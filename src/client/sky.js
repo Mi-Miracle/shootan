@@ -1,0 +1,67 @@
+import * as THREE from 'three';
+import { clamp, lerp, smoothstep } from '../sim/rng.js';
+
+const C = (h) => new THREE.Color(h);
+// Кольори за висотою сонця: [висота, зеніт, обрій, світло, сила світла, небесне світло, сила]
+const KEYS = [
+  [-0.3, C('#0a1322'), C('#1b2938'), C('#8fabd4'), 0.85, C('#55698a'), 1.0],
+  [-0.08, C('#101a2b'), C('#3b3d47'), C('#8fabd4'), 0.5, C('#5b6880'), 1.0],
+  [0.06, C('#35506e'), C('#d3905f'), C('#ff9d5c'), 1.3, C('#a39aa6'), 1.5],
+  [0.28, C('#4f7da3'), C('#c3c6b8'), C('#ffe0b0'), 2.6, C('#aebfc9'), 1.9],
+  [1.0, C('#4a80b0'), C('#b9c9cc'), C('#fff1d8'), 3.1, C('#b9cad4'), 2.1],
+];
+
+export class Sky {
+  constructor(scene) {
+    this.scene = scene; this.horizon = C('#fff'); this.top = C('#fff'); this.day = 1;
+    scene.fog = new THREE.FogExp2('#fff', 0.0038);
+    this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true;
+    const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -0.0004; s.normalBias = 0.05; this.setShadowRange(65);
+    this.hemi = new THREE.HemisphereLight('#fff', '#8a8068', 1);
+    scene.add(this.sun, this.sun.target, this.hemi);
+    this.u = { top: { value: this.top }, hor: { value: this.horizon }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: C('#fff') }, night: { value: 0 }, t: { value: 0 } };
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: this.u,
+      vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position = p.xyww; }',
+      fragmentShader: `varying vec3 d; uniform vec3 top, hor, sunDir, sunCol; uniform float night, t;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        float fb(vec2 p){ return n(p)*.5 + n(p*2.1)*.27 + n(p*4.3)*.15 + n(p*8.7)*.08; }
+        void main(){
+          vec3 v = normalize(d); float y = max(v.y, 0.);
+          vec3 c = mix(hor, top, pow(smoothstep(0., .75, y), .6));
+          float s = max(dot(v, sunDir), 0.);
+          c += sunCol * (pow(s, 1400.) * 2.5 + pow(s, 24.) * .16) * (1. - night);
+          vec3 moon = normalize(vec3(-sunDir.x, max(.35, -sunDir.y), -sunDir.z)); float m = max(dot(v, moon), 0.);
+          c += vec3(.75,.82,.95) * (smoothstep(.99965, .99975, m) + pow(m, 260.) * .12) * night;
+          if (v.y > .02) {
+            vec2 p = v.xz / (v.y + .12) * 1.3 + t * .004; float cl = smoothstep(.46, .82, fb(p)) * smoothstep(.02, .22, v.y);
+            vec2 sp = vec2(atan(v.x, v.z) * 110., v.y * 130.), g = floor(sp); c += step(.982, h(g)) * smoothstep(.16, .05, length(fract(sp) - .5)) * (.3 + h(g + 7.)) * smoothstep(.4, 1., night) * (1. - cl);
+            c = mix(c, mix(hor * 1.06 + sunCol * .06, hor * .8, night), cl * .75);
+          }
+          gl_FragColor = vec4(c, 1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
+  }
+  setShadowRange(r) { this.range = r; const c = this.sun.shadow.camera; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); c.updateProjectionMatrix(); }
+
+  update(hour, focus, t) {
+    const a = (hour - 6) / 12 * Math.PI, el = Math.sin(a), dir = new THREE.Vector3(Math.cos(a) * 0.9, el, 0.42).normalize();
+    let i = 0; while (i < KEYS.length - 2 && el > KEYS[i + 1][0]) i++;
+    const A = KEYS[i], B = KEYS[i + 1], k = clamp((el - A[0]) / (B[0] - A[0]), 0, 1);
+    this.top.lerpColors(A[1], B[1], k); this.horizon.lerpColors(A[2], B[2], k);
+    this.sun.color.lerpColors(A[3], B[3], k); this.sun.intensity = lerp(A[4], B[4], k);
+    this.hemi.color.lerpColors(A[5], B[5], k); this.hemi.intensity = lerp(A[6], B[6], k);
+    this.day = smoothstep(-0.12, 0.2, el);
+    this.scene.fog.color.copy(this.horizon);
+    this.u.sunDir.value.copy(dir); this.u.sunCol.value.copy(this.sun.color); this.u.night.value = 1 - smoothstep(-0.16, 0.04, el); this.u.t.value = t;
+    // Вночі світить місяць з протилежного боку
+    const L = el > -0.05 ? dir.clone().setY(Math.max(dir.y, 0.14)) : new THREE.Vector3(-dir.x, Math.max(0.35, -dir.y), -dir.z);
+    L.normalize();
+    const texel = this.range * 2 / this.sun.shadow.mapSize.x, snap = (v) => Math.round(v / (texel * 8)) * texel * 8;
+    this.sun.target.position.set(snap(focus.x), snap(focus.y), snap(focus.z)); this.sun.position.copy(this.sun.target.position).addScaledVector(L, 130);
+  }
+}

@@ -1,0 +1,52 @@
+// Усі звуки синтезуються на льоту, без файлів.
+export class Sound {
+  constructor() { this.ctx = null; this.volume = 0.7; this.ear = { x: 0, y: 0, z: 0, yaw: 0 }; }
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    const c = (this.ctx = new AudioContext());
+    this.out = c.createGain(); this.out.gain.value = this.volume; const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
+    const len = c.sampleRate * 2; this.noise = c.createBuffer(1, len, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.wind = this.loop(380, 0.03); this.crickets = c.createGain(); this.crickets.gain.value = 0;
+    const o = c.createOscillator(), am = c.createOscillator(), ag = c.createGain(); o.frequency.value = 4300; am.type = 'square'; am.frequency.value = 17; ag.gain.value = 0; am.connect(ag.gain); o.connect(ag).connect(this.crickets).connect(this.out); o.start(); am.start();
+  }
+  setVolume(v) { this.volume = v; if (this.ctx) this.out.gain.value = v; }
+  loop(freq, vol) {
+    const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol; s.connect(f).connect(g).connect(this.out); s.start(); return { f, g };
+  }
+  ambience(t, night) {
+    if (!this.ctx) return; const n = this.ctx.currentTime, w = 0.5 + 0.3 * Math.sin(t * 0.21) + 0.2 * Math.sin(t * 0.47);
+    this.wind.g.gain.setTargetAtTime(0.02 + w * 0.045, n, 0.5); this.wind.f.frequency.setTargetAtTime(260 + w * 320, n, 0.5); this.crickets.gain.setTargetAtTime(night * 0.004, n, 1);
+  }
+  dest(pos, range = 60) {
+    if (!pos) return this.out;
+    const e = this.ear, dx = pos.x - e.x, dz = pos.z - e.z, d = Math.hypot(dx, dz), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+    g.gain.value = Math.max(0, 1 - d / range) ** 1.6; p.pan.value = d < 0.5 ? 0 : 0.8 * (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / d; g.connect(p).connect(this.out); return g;
+  }
+  hiss(dur, freq, vol, { type = 'lowpass', end = freq, q = 0.7, delay = 0, pos, range } = {}) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, end), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f).connect(g).connect(this.dest(pos, range)); s.start(t, Math.random() * 1.2); s.stop(t + dur);
+  }
+  tone(dur, f0, f1, vol, { type = 'sine', delay = 0, pos, range, trem = 0 } = {}) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); lp.type = 'lowpass'; lp.frequency.value = 900;
+    if (trem) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = trem; lg.gain.value = f0 * 0.22; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + dur); }
+    g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.08, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(lp).connect(g).connect(this.dest(pos, range)); o.start(t); o.stop(t + dur);
+  }
+  shot(item) {
+    const [dur, f, v] = { pistol: [0.28, 3800, 0.55], shotgun: [0.6, 2400, 0.95], rifle: [0.75, 3000, 0.95], ak: [0.32, 3200, 0.65] }[item] ?? [0.3, 3000, 0.6];
+    this.hiss(dur, f, v, { end: 160 }); this.hiss(0.05, 6000, v * 0.5, { type: 'highpass' }); this.tone(dur * 0.5, 150, 42, v * 0.9); this.hiss(1.5, 700, v * 0.13, { end: 120, delay: 0.09 });
+    if (item === 'rifle') { this.click(0.5); this.click(0.85); }
+  }
+  click(delay = 0, v = 0.16) { this.hiss(0.035, 2600, v, { type: 'bandpass', q: 3, delay }); }
+  reload(dur) { this.click(0.1); this.click(dur * 0.35); this.click(dur * 0.7, 0.2); this.click(dur * 0.92, 0.24); }
+  swing() { this.hiss(0.2, 500, 0.16, { type: 'bandpass', end: 1500, q: 1.4 }); }
+  hit(pos) { this.hiss(0.12, 900, 0.4, { end: 180, pos }); this.tone(0.1, 130, 60, 0.35, { pos }); }
+  step(surface, loud) { const [f, v] = { wood: [420, 0.2], water: [1200, 0.18], grass: [1500, 0.075], road: [800, 0.1] }[surface]; this.hiss(surface === 'water' ? 0.25 : 0.09, f * (0.85 + Math.random() * 0.3), v * loud, { type: surface === 'grass' ? 'bandpass' : 'lowpass', end: f * 0.5 }); if (surface === 'wood') this.tone(0.07, 110, 70, 0.14 * loud); }
+  growl(pos, angry) { const f = 75 + Math.random() * 45; this.tone(angry ? 0.75 : 1.2, f * (angry ? 1.6 : 1), f * 0.75, angry ? 0.42 : 0.24, { type: 'sawtooth', trem: angry ? 31 : 19, pos, range: 48 }); this.hiss(angry ? 0.6 : 0.9, 600, angry ? 0.12 : 0.06, { type: 'bandpass', q: 2, end: 350, pos, range: 48 }); }
+  hurt() { this.hiss(0.16, 500, 0.45, { end: 120 }); this.tone(0.25, 190, 110, 0.3, { type: 'triangle' }); }
+  use(kind) { if (kind === 'drink') for (let i = 0; i < 4; i++) this.tone(0.12, 220, 330, 0.12, { delay: i * 0.35 }); else if (kind === 'food') for (let i = 0; i < 4; i++) this.hiss(0.08, 1500, 0.12, { type: 'bandpass', delay: i * 0.3 }); else for (let i = 0; i < 3; i++) this.hiss(0.25, 2600, 0.06, { type: 'bandpass', delay: i * 0.5 }); }
+  pickup() { this.hiss(0.1, 1100, 0.14, { type: 'bandpass', end: 600 }); }
+  heart() { this.tone(0.13, 62, 45, 0.5); this.tone(0.13, 55, 40, 0.35, { delay: 0.2 }); }
+}

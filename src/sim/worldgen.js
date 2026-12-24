@@ -15,13 +15,14 @@ const PLACES = [
   { kind: 'cabin', x: -330, z: 20, r: 13 },
   { kind: 'cabin', x: -110, z: -285, r: 13 },
   { kind: 'cabin', x: 60, z: 310, r: 13 },
+  { name: 'Заправка', kind: 'station', x: 122, z: 62, r: 24 },
 ];
-const ROADS = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 5], [2, 7], [4, 8]];
+const ROADS = [[0, 1], [0, 3], [0, 4], [1, 5], [2, 7], [4, 8], [0, 11], [11, 2]];
 
 // ---------- будівлі ----------
 class Builder {
   constructor(type, x, y, z, rot) {
-    this.b = { type, x, y, z, rot, boxes: [], roofs: [], doors: [], loot: [], glass: [] };
+    this.b = { type, x, y, z, rot, boxes: [], roofs: [], doors: [], loot: [], props: [], leaves: [], panes: [] };
   }
   rotXZ(x, z) {
     const [rx, rz] = [[x, z], [z, -x], [-x, -z], [-z, x]][this.b.rot];
@@ -36,6 +37,12 @@ class Builder {
     this.b.boxes.push(o);
     return o;
   }
+  // Видима модель; hit = [ширина, висота, глибина] невидимої перешкоди
+  prop(type, x, z, q = 0, hit = null, y = 0.1) {
+    const [wx, wz] = this.rotXZ(x, z);
+    this.b.props.push({ type, x: wx, y: this.b.y + y, z: wz, rot: (this.b.rot + q) % 4 * Math.PI / 2 });
+    if (hit) this.box(x, y, z, hit[q % 2 ? 2 : 0], hit[1], hit[q % 2 ? 0 : 2], 'hidden');
+  }
   // Стіна вздовж осі x або z з отворами {at, w, y0, y1}
   wall(axis, fixed, from, to, h, holes, mat, t = 0.2) {
     const seg = (a, b, y0, y1) => {
@@ -49,6 +56,10 @@ class Builder {
       const a = o.at - o.w / 2, b = o.at + o.w / 2;
       seg(cur, a, 0, h); seg(a, b, 0, o.y0); seg(a, b, o.y1, h);
       if (o.y0 > 0) this.frame(axis, fixed, o);
+      if (o.door) { // прочинені двері: тільки вигляд
+        const [x, z] = axis === 'x' ? [a + 0.03, fixed] : [fixed, a + 0.03], [wx, wz] = this.rotXZ(x, z);
+        this.b.leaves.push({ x: wx, y: this.b.y + 0.1, z: wz, rot: this.b.rot * Math.PI / 2 + (axis === 'x' ? 0 : -Math.PI / 2) - 1.75, w: o.w - 0.06, h: 2.08 });
+      }
       cur = b;
     }
     seg(cur, to, 0, h);
@@ -57,6 +68,7 @@ class Builder {
     const bar = (at, y, w, h) => axis === 'x'
       ? this.box(at, y, fixed, w, h, 0.26, 'trim', true) : this.box(fixed, y, at, 0.26, h, w, 'trim', true);
     const H = o.y1 - o.y0;
+    if (o.y0 > 0) { const [x, z] = axis === 'x' ? this.rotXZ(o.at, fixed) : this.rotXZ(fixed, o.at); this.b.panes.push({ x, y: this.b.y + o.y0 + H / 2, z, w: o.w, h: H, rot: this.b.rot * Math.PI / 2 + (axis === 'x' ? 0 : Math.PI / 2) }); }
     bar(o.at, o.y0 - 0.06, o.w + 0.16, 0.08); bar(o.at, o.y1 - 0.02, o.w + 0.16, 0.08);
     bar(o.at - o.w / 2 - 0.02, o.y0, 0.08, H); bar(o.at + o.w / 2 + 0.02, o.y0, 0.08, H);
     bar(o.at, o.y0, 0.05, H); bar(o.at, o.y0 + H * 0.62, o.w, 0.05);
@@ -79,51 +91,59 @@ class Builder {
   }
 }
 
-const DOOR = (at) => ({ at, w: 1.15, y0: 0, y1: 2.2 });
+const DOOR = (at) => ({ at, w: 1.15, y0: 0, y1: 2.2, door: true });
 const WIN = (at, w = 1.1) => ({ at, w, y0: 1.0, y1: 2.05 });
 
-function table(b, x, z, t) {
-  b.box(x, 0.82, z, 1.3, 0.07, 0.8, 'furn');
-  for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(x + i * 0.57, 0.1, z + j * 0.32, 0.07, 0.72, 0.07, 'furn', true);
-  b.loot(t, x - 0.3, 0.9, z); b.loot(t, x + 0.35, 0.9, z + 0.1);
+// Меблі: видима модель плюс прості невидимі перешкоди
+function table(b, x, z, t, chairs = true) {
+  b.prop('table', x, z, 0, [1.3, 0.79, 0.8]);
+  if (chairs) { b.prop('chair', x - 0.3, z + 0.72, 2); b.prop('chair', x + 0.95, z + 0.05, 1); }
+  b.loot(t, x - 0.35, 0.9, z + 0.05); b.loot(t, x + 0.35, 0.9, z - 0.05);
 }
 function shelf(b, x, z, along, t) {
   const w = along === 'x' ? 1.6 : 0.45, d = along === 'x' ? 0.45 : 1.6;
-  for (const y of [0.15, 0.75, 1.35, 1.95]) b.box(x, y, z, w, 0.05, d, 'furn');
-  for (const s of [-1, 1]) along === 'x' ? b.box(x + s * 0.8, 0.1, z, 0.05, 1.9, d, 'furn') : b.box(x, 0.1, z + s * 0.8, w, 1.9, 0.05, 'furn');
+  b.prop('shelf', x, z, along === 'x' ? 0 : 1);
+  for (const y of [0.15, 0.75, 1.35, 1.95]) b.box(x, y, z, w, 0.05, d, 'hidden');
+  for (const s of [-1, 1]) along === 'x' ? b.box(x + s * 0.8, 0.1, z, 0.05, 1.9, d, 'hidden') : b.box(x, 0.1, z + s * 0.8, w, 1.9, 0.05, 'hidden');
   const o = along === 'x' ? [0.4, 0] : [0, 0.4];
   b.loot(t, x + o[0], 0.8, z + o[1]); b.loot(t, x - o[0], 1.4, z - o[1]);
 }
-function bed(b, x, z) {
-  b.box(x, 0.1, z, 1.0, 0.35, 2.0, 'furn'); b.box(x, 0.45, z, 0.95, 0.14, 1.9, 'cloth'); b.box(x, 0.59, z - 0.7, 0.7, 0.1, 0.4, 'trim', true);
-}
+const bed = (b, x, z) => b.prop('bed', x, z, 0, [1.0, 0.5, 2.0]);
+const wardrobe = (b, x, z, r) => b.prop('wardrobe', x, z, r, [1.2, 2.0, 0.6]);
+const stove = (b, x, z, r = 0) => b.prop('stove', x, z, r, [0.6, 0.86, 0.6]);
+const fridge = (b, x, z, r = 0) => b.prop('fridge', x, z, r, [0.62, 1.6, 0.62]);
+const crate = (b, x, z, y = 0.1) => b.prop('crate', x, z, 0, [1.1, 1.0, 1.1], y);
+const barrel = (b, x, z) => b.prop('barrel', x, z, 0, [0.56, 0.88, 0.56]);
+const workbench = (b, x, z, r, t) => { b.prop('workbench', x, z, r, [1.9, 0.82, 0.7]); b.loot(t, x + (r % 2 ? 0 : 0.5), 0.94, z + (r % 2 ? 0.5 : 0)); b.loot(t, x - (r % 2 ? 0 : 0.4), 0.94, z - (r % 2 ? 0.4 : 0)); };
 
 const TEMPLATES = {
   house(b, mat, roof) {
     b.shell(8, 6, 2.8, mat);
     b.wall('x', 3, -4, 4, 2.8, [DOOR(-1.5), WIN(1.8)], mat); b.wall('x', -3, -4, 4, 2.8, [WIN(-1.8), WIN(1.8)], mat);
     b.wall('z', -4, -3, 3, 2.8, [WIN(0)], mat); b.wall('z', 4, -3, 3, 2.8, [WIN(0.3)], mat);
-    b.door(-1.5, 3, 0, 1); b.roof(8, 6, 2.95, 2.1, roof);
-    bed(b, -3.2, -1.75); table(b, 1.4, -2.2, 'home'); shelf(b, 3.6, -1.7, 'z', 'home');
-    b.loot('home', 2.8, 0.1, 1.9);
+    b.door(-1.5, 3, 0, 1); b.roof(8, 6, 2.95, 2.1, roof); b.prop('chimney', 2.2, -1.2, 0, null, 3.6);
+    bed(b, -3.3, -1.8); table(b, 1.7, -2.3, 'home'); shelf(b, 3.62, -1.5, 'z', 'home'); stove(b, -1.5, -2.55); wardrobe(b, -3.55, 1.95, 1);
+    b.prop('rug', -0.6, 0.2, 0); b.prop('lamp', -2.4, -2.6, 0); b.prop('curtain', 1.8, 2.86, 2); b.prop('curtain', 1.8, -2.86, 0);
+    b.loot('home', 2.8, 0.1, 1.9); b.loot('home', -0.4, 0.12, 0.4);
   },
   bighouse(b, mat, roof) {
     b.shell(11, 7, 2.9, mat);
     b.wall('x', 3.5, -5.5, 5.5, 2.9, [WIN(-3.4), DOOR(0.2), WIN(3.4)], mat); b.wall('x', -3.5, -5.5, 5.5, 2.9, [WIN(-3.4), WIN(0.8), WIN(3.6)], mat);
     b.wall('z', -5.5, -3.5, 3.5, 2.9, [WIN(0)], mat); b.wall('z', 5.5, -3.5, 3.5, 2.9, [WIN(0)], mat);
     b.wall('z', -1.5, -3.5, 3.5, 2.9, [{ at: 1.4, w: 1.7, y0: 0, y1: 2.2 }], mat, 0.15);
-    b.door(0.2, 3.5, 0, 1); b.roof(11, 7, 3.05, 2.5, roof);
-    bed(b, -4.8, -2.2); shelf(b, -2.6, -3.15, 'x', 'home'); table(b, 3.6, -2.7, 'home'); shelf(b, 5.1, 2.0, 'z', 'home');
-    b.loot('home', -4.7, 0.1, 2.7); b.loot('home', 0.2, 0.1, -2.8);
+    b.door(0.2, 3.5, 0, 1); b.roof(11, 7, 3.05, 2.5, roof); b.prop('chimney', -2.5, -1.4, 0, null, 3.9);
+    bed(b, -4.8, -2.3); shelf(b, -2.6, -3.12, 'x', 'home'); wardrobe(b, -1.9, -1.3, 3); b.prop('rug', -3.6, 0.5, 1); b.prop('lamp', -5.1, 1.2, 0);
+    table(b, 3.4, -2.7, 'home'); shelf(b, 5.12, 1.9, 'z', 'home'); stove(b, 1.95, -3.05); fridge(b, 5.05, -3.0); b.prop('sofa', -0.95, -1.4, 1, [1.9, 0.75, 0.85]); b.prop('rug', 1.4, 0.2, 0);
+    b.prop('tv', 2.6, 1.1, 3, [1.1, 0.95, 0.45]); b.prop('curtain', 3.4, 3.36, 2); b.prop('curtain', -3.4, 3.36, 2);
+    b.loot('home', -4.7, 0.1, 2.7); b.loot('home', 0.4, 0.12, -0.6); b.loot('home', -2.8, 0.1, 2.9);
   },
   shop(b, mat) {
     b.shell(10, 8, 3.2, mat, 'concrete');
     b.wall('x', 4, -5, 5, 3.2, [WIN(-3, 2.4), { at: 0, w: 1.6, y0: 0, y1: 2.3 }, WIN(3, 2.4)], mat); b.wall('x', -4, -5, 5, 3.2, [], mat);
     b.wall('z', -5, -4, 4, 3.2, [], mat); b.wall('z', 5, -4, 4, 3.2, [WIN(1)], mat);
-    b.door(0, 4, 0, 1); b.box(0, 3.35, 0, 10.7, 0.25, 8.7, 'concrete');
-    b.box(0, 2.6, 4.15, 6, 0.6, 0.08, 'sign', true);
+    b.door(0, 4, 0, 1); b.box(0, 3.35, 0, 10.7, 0.25, 8.7, 'concrete'); b.prop('shopsign', 0, 4.14, 0, null, 2.55);
     shelf(b, -3.2, -0.4, 'z', 'shop'); shelf(b, -1.4, -0.4, 'z', 'shop'); shelf(b, 1.0, -3.6, 'x', 'shop'); shelf(b, -3.4, -3.6, 'x', 'shop');
-    b.box(3.4, 0.1, -0.6, 0.6, 0.95, 2.4, 'furn'); b.loot('shop', 3.4, 1.05, -0.2);
+    b.prop('counter', 3.4, -0.6, 0, [0.7, 0.95, 2.4]); b.loot('shop', 3.4, 1.05, -0.2); fridge(b, 4.55, -3.5); fridge(b, 3.9, -3.5); crate(b, -4.3, 2.9);
   },
   barn(b, mat, roof) {
     b.shell(9, 14, 4.4, mat, 'dirt');
@@ -131,15 +151,23 @@ const TEMPLATES = {
     b.wall('x', 7, -4.5, 4.5, 4.4, [gate], mat); b.wall('x', -7, -4.5, 4.5, 4.4, [gate], mat);
     b.wall('z', -4.5, -7, 7, 4.4, [WIN(-3), WIN(3)], mat); b.wall('z', 4.5, -7, 7, 4.4, [WIN(-3), WIN(3)], mat);
     b.door(0, 7, 0, 1); b.door(0, -7, 0, -1); b.roof(9, 14, 4.55, 2.8, roof);
-    b.box(-3.5, 0.1, -4.8, 1.4, 1.2, 1.2, 'hay'); b.box(-3.5, 0.1, -3.4, 1.4, 1.2, 1.2, 'hay'); b.box(-3.5, 1.3, -4.1, 1.4, 1.2, 1.2, 'hay');
-    b.loot('farm', -3.5, 1.3, -3.2); table(b, 3.5, -3.2, 'farm'); shelf(b, 4.1, 3.6, 'z', 'farm'); b.loot('farm', -3.2, 0.1, 4.4);
+    for (const [x, z, y] of [[-3.5, -4.8, 0.1], [-3.5, -3.3, 0.1], [-3.5, -4.05, 0.95], [-3.4, 0.6, 0.1]]) b.prop('hay', x, z, 0, [1.4, 0.85, 1.2], y);
+    b.loot('farm', -3.5, 0.95, -3.0); workbench(b, 3.85, -3.4, 1, 'farm'); shelf(b, 4.1, 3.6, 'z', 'farm'); b.loot('garage', -3.2, 0.1, 4.4); barrel(b, 3.9, 5.9); barrel(b, 3.2, 6.1); b.prop('tyres', -3.7, 5.8, 0, [0.7, 0.9, 0.7]);
   },
   shed(b, mat, roof) {
     b.shell(3.6, 3.6, 2.4, mat);
     b.wall('x', 1.8, -1.8, 1.8, 2.4, [DOOR(0)], mat); b.wall('x', -1.8, -1.8, 1.8, 2.4, [], mat);
     b.wall('z', -1.8, -1.8, 1.8, 2.4, [], mat); b.wall('z', 1.8, -1.8, 1.8, 2.4, [WIN(0, 0.7)], mat);
     b.door(0, 1.8, 0, 1); b.roof(3.6, 3.6, 2.55, 1.0, roof, 0.3);
-    shelf(b, -0.4, -1.45, 'x', 'farm'); b.loot('home', -1.2, 0.1, 0.6);
+    shelf(b, -0.4, -1.42, 'x', 'farm'); b.loot('home', -1.2, 0.1, 0.6); barrel(b, 1.3, -1.3);
+  },
+  garage(b, mat, roof) {
+    b.shell(6.4, 8, 3, mat, 'concrete');
+    b.wall('x', 4, -3.2, 3.2, 3, [{ at: 0, w: 3.6, y0: 0, y1: 2.6 }], mat); b.wall('x', -4, -3.2, 3.2, 3, [WIN(1.4)], mat);
+    b.wall('z', -3.2, -4, 4, 3, [WIN(0)], mat); b.wall('z', 3.2, -4, 4, 3, [], mat);
+    b.door(0, 4, 0, 1); b.roof(6.4, 8, 3.15, 1.3, roof, 0.3);
+    workbench(b, -1.2, -3.5, 0, 'garage'); shelf(b, 2.8, -1.8, 'z', 'garage'); b.prop('tyres', 2.6, 1.0, 0, [0.7, 0.9, 0.7]); barrel(b, -2.7, 2.9); barrel(b, -2.7, -1.6);
+    b.loot('garage', 1.3, 0.1, -3.2); b.loot('garage', -2.5, 0.1, 1.2);
   },
   barracks(b) {
     const m = 'concrete';
@@ -147,8 +175,8 @@ const TEMPLATES = {
     b.wall('x', 3.5, -7.5, 7.5, 3, [WIN(-5.5), DOOR(-3), WIN(0), DOOR(3), WIN(5.5)], m); b.wall('x', -3.5, -7.5, 7.5, 3, [WIN(-5), WIN(0), WIN(5)], m);
     b.wall('z', -7.5, -3.5, 3.5, 3, [], m); b.wall('z', 7.5, -3.5, 3.5, 3, [], m);
     b.door(-3, 3.5, 0, 1); b.door(3, 3.5, 0, 1); b.box(0, 3.15, 0, 15.6, 0.25, 7.6, 'roofG');
-    for (const x of [-6.7, -4.6, 4.6, 6.7]) bed(b, x, -2.3);
-    table(b, 0, -2.7, 'military'); shelf(b, -2.4, -3.15, 'x', 'military'); shelf(b, 2.5, -3.15, 'x', 'military');
+    for (const x of [-6.7, -4.6, 4.6, 6.7]) { bed(b, x, -2.3); b.loot('military', x + 0.1, 0.62, -1.9); }
+    table(b, 0, -2.7, 'military'); shelf(b, -2.4, -3.12, 'x', 'military'); shelf(b, 2.5, -3.12, 'x', 'military'); b.prop('locker', -7.1, 0.6, 1, [1.2, 1.9, 0.5]); b.prop('locker', 7.1, 0.6, 3, [1.2, 1.9, 0.5]);
     b.loot('military', -6.9, 0.1, 2.6); b.loot('military', 6.9, 0.1, 2.6);
   },
   hangar(b) {
@@ -157,16 +185,15 @@ const TEMPLATES = {
     b.wall('x', 9, -6, 6, 5, [gate], 'metal'); b.wall('x', -9, -6, 6, 5, [DOOR(4)], 'metal');
     b.wall('z', -6, -9, 9, 5, [], 'metal'); b.wall('z', 6, -9, 9, 5, [], 'metal');
     b.door(0, 9, 0, 1); b.door(4, -9, 0, -1); b.roof(12, 18, 5.15, 2, 'metal', 0.2);
-    for (const [x, z, h] of [[-4.8, -7, 1.1], [-3.5, -7, 1.1], [-4.8, -5.7, 1.1], [4.8, 2, 1.1], [4.8, 3.4, 1.1]]) b.box(x, 0.1, z, 1.2, h, 1.2, 'crate');
-    b.loot('military', -4.8, 1.2, -5.7); b.loot('military', -3.5, 1.2, -7); b.loot('military', 4.8, 1.2, 3.4);
-    table(b, 5, -4, 'military'); shelf(b, -5.6, 3, 'z', 'military');
+    for (const [x, z] of [[-4.8, -7], [-3.5, -7], [-4.8, -5.7], [4.8, 2], [4.8, 3.4]]) crate(b, x, z);
+    b.loot('military', -4.8, 1.12, -5.7); b.loot('military', -3.5, 1.12, -7); b.loot('military', 4.8, 1.12, 3.4);
+    workbench(b, 5.4, -4, 1, 'military'); shelf(b, -5.6, 3, 'z', 'military'); shelf(b, -5.6, 6, 'z', 'garage'); barrel(b, 5.4, 7.8); barrel(b, 4.7, 8.1); b.prop('tyres', -5.3, 0.4, 0, [0.7, 0.9, 0.7]);
   },
 };
 
-function wreck(b, color) {
-  b.box(0, 0.35, 0, 1.75, 0.6, 4.1, color); b.box(0, 0.95, -0.2, 1.5, 0.55, 2.0, 'glass'); b.box(0, 1.5, -0.2, 1.45, 0.06, 1.9, color);
-  for (const [i, j] of [[-1, -1.3], [1, -1.3], [-1, 1.3], [1, 1.3]]) b.box(i * 0.8, 0, j, 0.22, 0.62, 0.62, 'tyre', true);
-  b.loot('home', 1.6, 0.03, 0.4);
+function wreck(b) {
+  b.prop('wreck', 0, 0, 0); b.box(0, 0.25, 0, 1.65, 0.65, 3.7, 'hidden'); b.box(0, 0.9, 0.2, 1.4, 0.65, 2.0, 'hidden');
+  b.loot('garage', 1.6, 0.03, 0.4);
 }
 
 const WALLS = ['plasterW', 'plasterY', 'plasterB', 'brick', 'wood'];
@@ -177,7 +204,7 @@ export function generateWorld(cfg = WORLD) {
   const places = PLACES.map((p) => ({ ...p }));
   const terrain = new Terrain(cfg, places);
   const col = new Colliders(terrain);
-  const buildings = [], wells = [], roads = [];
+  const buildings = [], wells = [], roads = [], props = [], pumps = [], wires = [];
 
   const put = (type, x, z, rot, mat, roof) => {
     const b = new Builder(type, x, terrain.height(x, z), z, rot);
@@ -186,17 +213,23 @@ export function generateWorld(cfg = WORLD) {
   };
   const putWreck = (x, z, rot) => {
     const b = new Builder('wreck', x, terrain.height(x, z), z, rot);
-    wreck(b, rng.pick(['carR', 'carB', 'carW'])); buildings.push(b.b);
+    wreck(b); buildings.push(b.b);
   };
   const putFence = (x0, z0, x1, z1, h, mat) => {
     const b = new Builder('fence', (x0 + x1) / 2, terrain.height((x0 + x1) / 2, (z0 + z1) / 2), (z0 + z1) / 2, 0);
-    b.box(0, -0.6, 0, Math.max(0.15, Math.abs(x1 - x0)), h + 0.6, Math.max(0.15, Math.abs(z1 - z0)), mat);
-    buildings.push(b.b);
+    b.box(0, -0.6, 0, Math.max(0.15, Math.abs(x1 - x0)), h + 0.6, Math.max(0.15, Math.abs(z1 - z0)), mat === 'wood' ? 'hidden' : mat);
+    b.b.fence = { x0, z0, x1, z1, h, mat }; buildings.push(b.b);
   };
   const putWell = (x, z) => {
     const y = terrain.height(x, z);
     wells.push({ x, y, z });
     col.add({ cyl: true, x, z, r: 0.75, minY: y - 1, maxY: y + 0.9, mat: 'concrete' });
+  };
+
+  const putProp = (type, x, z, rot = 0, r = 0, h = 1) => {
+    const y = terrain.height(x, z), o = { type, x, y, z, rot }; props.push(o);
+    if (r) col.add({ cyl: true, x, z, r, minY: y - 1, maxY: y + h, mat: type === 'pole' ? 'wood' : 'metal' });
+    return o;
   };
 
   for (const p of places) {
@@ -206,6 +239,7 @@ export function generateWorld(cfg = WORLD) {
       for (let i = 0; i < p.rows; i++) for (const side of [-1, 1]) {
         const u = (i + 0.5) * 15 - len / 2 + rng.range(-0.8, 0.8);
         let type = rng.pick(['house', 'house', 'bighouse', 'bighouse', 'shed']);
+        if (side < 0 && i === (shopSlot + 2) % p.rows) type = 'garage';
         if (side < 0 && i === shopSlot) type = 'shop';
         if (side > 0 && i === barnSlot) type = 'barn';
         const v = side * (type === 'barn' ? 14.5 : type === 'shed' ? 9.5 : 11);
@@ -218,6 +252,15 @@ export function generateWorld(cfg = WORLD) {
           putFence(ax, az, bx, bz, 1.2, 'wood');
         }
       }
+      let last = null;
+      for (let i = 0; i <= p.rows; i++) {
+        const [x, z] = at(i * 15 - len / 2, -4.3), o = putProp('pole', x, z, p.axis === 'x' ? 0 : Math.PI / 2, 0.14, 7);
+        if (last) wires.push([last, o]); last = o;
+      }
+      for (let i = 0; i < 9; i++) {
+        const [x, z] = at(rng.range(-len / 2, len / 2), rng.pick([-5.2, 5.2])), type = rng.pick(['bench', 'bin', 'barrel', 'junk', 'woodpile', 'junk']);
+        if (!col.near(x, z, 1).length) putProp(type, x, z, (p.axis === 'x' ? 0 : Math.PI / 2) + rng.range(-0.3, 0.3), { bin: 0.35, barrel: 0.3, woodpile: 0.6 }[type] ?? 0, 0.9);
+      }
       const [wx, wz] = at(rng.pick([-7.5, 7.5]), 5.5); putWell(wx, wz);
       for (let i = 0; i < 3; i++) { const [cx, cz] = at(rng.range(-len / 2, len / 2), rng.pick([-3.4, 3.4])); putWreck(cx, cz, p.axis === 'x' ? 1 : 0); }
     } else if (p.kind === 'military') {
@@ -226,10 +269,22 @@ export function generateWorld(cfg = WORLD) {
       putFence(p.x - w, p.z - d, p.x + w, p.z - d, 2.6, 'concrete'); putFence(p.x + w, p.z - d, p.x + w, p.z + d, 2.6, 'concrete');
       putFence(p.x - w, p.z + d, p.x - 6, p.z + d, 2.6, 'concrete'); putFence(p.x + 1, p.z + d, p.x + w, p.z + d, 2.6, 'concrete');
       putFence(p.x - w, p.z - d, p.x - w, p.z - 4, 2.6, 'concrete'); putFence(p.x - w, p.z + 3, p.x - w, p.z + d, 2.6, 'concrete');
+      for (const [x, z, a] of [[-12, 28, 0], [6, 28, 0], [-34, -10, 1], [-34, 9, 1]]) { const m = new Builder('bags', p.x + x, terrain.height(p.x + x, p.z + z), p.z + z, a); m.prop('sandbags', 0, 0, 0, [2.6, 0.95, 0.6], 0); buildings.push(m.b); }
+      for (const [x, z] of [[34, -28], [-34, 28]]) { const m = new Builder('tower', p.x + x, terrain.height(p.x + x, p.z + z), p.z + z, 0); m.prop('tower', 0, 0, 0, null, 0); for (const i of [-1.1, 1.1]) for (const j of [-1.1, 1.1]) m.box(i, 0, j, 0.2, 4.2, 0.2, 'hidden'); buildings.push(m.b); }
+      for (const [x, z] of [[-2, 6], [-1, 7.4], [12, -4]]) putProp('barrel', p.x + x, p.z + z, 0, 0.3, 0.9);
       putWell(p.x - 6, p.z); putWreck(p.x - 2, p.z + 14, 0); putWreck(p.x + 6, p.z - 6, 1);
     } else if (p.kind === 'farm') {
       put('barn', p.x - 12, p.z - 6, 0, 'wood'); put('barn', p.x + 14, p.z - 8, 0, 'wood'); put('bighouse', p.x, p.z + 18, 2); put('shed', p.x + 20, p.z + 14, 3, 'wood');
       putWell(p.x, p.z + 4); putWreck(p.x + 4, p.z - 18, 1);
+      for (const [x, z] of [[-3, -9], [-1, -11], [2, -9.5]]) putProp('hayroll', p.x + x, p.z + z, rng.range(0, 3), 0.8, 1.4);
+      putProp('woodpile', p.x + 7, p.z + 14, 0, 0.6, 0.9);
+    } else if (p.kind === 'station') {
+      put('shop', p.x - 11, p.z - 4, 1, 'plasterW'); put('garage', p.x - 11, p.z + 9, 1, 'brick', 'roofG');
+      const c = new Builder('canopy', p.x + 2, terrain.height(p.x, p.z), p.z - 4, 0);
+      c.box(0, 4.2, 0, 7, 0.45, 9, 'trim'); c.box(0, 4.14, 0, 6.6, 0.07, 8.6, 'metal'); c.box(0, -0.5, 0, 1.3, 0.66, 6.4, 'concrete');
+      for (const z of [-2.6, 2.6]) c.box(0, 0, z, 0.24, 4.2, 0.24, 'trim');
+      for (const z of [-1.2, 1.2]) { c.prop('pump', 0, z, 0, [0.6, 1.5, 0.9], 0.16); const [x, zz] = c.rotXZ(0, z); pumps.push({ x, y: c.b.y, z: zz }); }
+      buildings.push(c.b); putWreck(p.x + 12, p.z + 10, 1); putProp('bin', p.x - 5, p.z - 0.5, 0, 0.35, 0.9); putProp('junk', p.x + 9, p.z - 12, 1);
     } else put('shed', p.x, p.z, rng.int(0, 3), 'wood');
   }
 
@@ -249,8 +304,16 @@ export function generateWorld(cfg = WORLD) {
 
   for (const b of buildings) for (const o of b.boxes) if (!o.ghost) col.add(o);
 
+  const S = 500, roadMask = new Uint8Array(S * S), half = cfg.size / 2, res = cfg.size / S;
+  for (const r of roads) for (let i = 1; i < r.pts.length; i++) {
+    const [a, b] = [r.pts[i - 1], r.pts[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
+    for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, w = r.w * 0.75;
+      for (let u = Math.floor((x - w + half) / res); u <= (x + w + half) / res; u++) for (let v = Math.floor((z - w + half) / res); v <= (z + w + half) / res; v++) if (u >= 0 && v >= 0 && u < S && v < S) roadMask[v * S + u] = 1; }
+  }
+  const isRoad = (x, z) => !!roadMask[Math.floor((z + half) / res) * S + Math.floor((x + half) / res)];
+
   const nearRoad = (x, z, m) => roads.some((r) => r.pts.some((p, i) => i && segDist(x, z, r.pts[i - 1], p) < r.w + m));
-  const nearPlace = (x, z) => places.some((p) => Math.hypot(x - p.x, z - p.z) < p.r * (p.kind === 'cabin' ? 0.55 : 0.85));
+  const nearPlace = (x, z) => places.some((p) => Math.hypot(x - p.x, z - p.z) < p.r * (p.kind === 'cabin' ? 0.55 : 0.9));
   const trees = [], bushes = [], rocks = [];
   for (let i = 0; i < 11000 && trees.length < 3000; i++) {
     const x = rng.range(-470, 470), z = rng.range(-470, 470), y = terrain.height(x, z);
@@ -275,6 +338,23 @@ export function generateWorld(cfg = WORLD) {
   const lootSpots = [];
   for (const b of buildings) for (const l of b.loot) lootSpots.push({ ...l, chance: LOOT.spotChance });
 
+  // Автомобілі: перша машина в кожному селі на ходу, решту треба ремонтувати
+  const carSpots = [];
+  const carAt = (p, ready, type) => {
+    for (let i = 0; i < 200; i++) {
+      const a = rng.range(0, 6.28), r = rng.range(3, p.r * 0.95), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      if (terrain.height(x, z) < 2 || terrain.slope(x, z) > 0.18 || carSpots.some((c) => Math.hypot(c.x - x, c.z - z) < 8)) continue;
+      if (col.near(x, z, 3).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) - c.r : Math.hypot(x - Math.max(c.minX, Math.min(c.maxX, x)), z - Math.max(c.minZ, Math.min(c.maxZ, z)))) < 2.9)) continue;
+      carSpots.push({ type, x, z, yaw: rng.range(-3.1, 3.1), ready }); return;
+    }
+  };
+  const types = ['niva', 'volga', 'bus']; let ti = 0;
+  for (const p of places) {
+    if (p.kind === 'village') { carAt(p, true, types[ti++ % 3]); carAt(p, false, types[ti++ % 3]); }
+    else if (p.kind !== 'cabin') carAt(p, false, p.kind === 'military' ? 'bus' : types[ti++ % 3]);
+    else if (ti++ % 2) carAt({ ...p, r: 22 }, false, 'niva');
+  }
+
   // Точки появи: берег, далеко від поселень
   const spawns = [];
   for (let a = 0; a < 72; a++) {
@@ -287,7 +367,8 @@ export function generateWorld(cfg = WORLD) {
       }
     }
   }
-  return { cfg, terrain, col, places, buildings, wells, roads, trees, bushes, rocks, lootSpots, spawns };
+  for (let i = 0; i < 9; i++) { const s = spawns[Math.floor(i / 9 * spawns.length)], l = Math.hypot(s.x, s.z), k = (l + 3) / l; props.push({ type: 'boat', x: s.x * k, y: terrain.height(s.x * k, s.z * k) - 0.05, z: s.z * k, rot: Math.atan2(s.x, s.z) + rng.range(-0.5, 0.5) }); }
+  return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, lootSpots, carSpots, spawns };
 }
 
 export function segDist(x, z, a, b) {

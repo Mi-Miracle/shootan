@@ -5,6 +5,11 @@
 - Клієнт змінює світ лише через `connection.send(input)` та `connection.act(action)`. Перевірки дій живуть у `src/sim/world.js`.
 - Для онлайну: зробити `NetConnection` з тим самим інтерфейсом, що й `LocalConnection` у `src/client/connection.js`.
 - Числа балансу тримати в `src/sim/config.js`, предмети в `src/sim/items.js`, 3D-моделі предметів у `src/client/items3d.js`.
+- Речі: `src/sim/inventory.js` (сітка, контейнери), модулі зброї й деталі авто лежать у `att`, вміст у `cargo`. Нова річ потребує запису в `items.js` і моделі в `MODELS` з `items3d.js`.
+- Транспорт: фізика в `src/sim/vehicles.js`, моделі в `src/client/vehicles3d.js`.
+- Екрани: `inventory-ui.js` (перетягування), `mapview.js` (мапа), `doll.js` (фігура гравця), `hud.js` (решта).
+- `dev/gallery.html?v=items|humans|face|cars|props` показує моделі окремо від гри (лише в режимі dev).
+- Збереження: ключ у `connection.js` і поле `v` у `world.js`. Якщо формат змінився, збільшити обидва.
 - Тексти в грі українською.
 - Моделі, текстури й звуки створюються кодом, зовнішніх файлів немає.
 - Перевірка: `npm test`, `npm run build`. У режимі dev є `window.__game`; `window.__manual = true` зупиняє цикл, далі кадри крутить `__game.frame(ms)`.

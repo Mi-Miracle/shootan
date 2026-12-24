@@ -34,8 +34,9 @@ export class Sound {
     g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.08, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     o.connect(lp).connect(g).connect(this.dest(pos, range)); o.start(t); o.stop(t + dur);
   }
-  shot(item) {
-    const [dur, f, v] = { pistol: [0.28, 3800, 0.55], shotgun: [0.6, 2400, 0.95], rifle: [0.75, 3000, 0.95], ak: [0.32, 3200, 0.65] }[item] ?? [0.3, 3000, 0.6];
+  shot(item, quiet, pos) {
+    if (quiet) { this.hiss(0.14, 1900, 0.26, { end: 260, pos }); this.tone(0.07, 120, 60, 0.2, { pos }); this.click(0.03, 0.12); return; }
+    const [dur, f, v] = { mp5: [0.22, 3500, 0.5], svd: [0.7, 3100, 0.95], pistol: [0.28, 3800, 0.55], shotgun: [0.6, 2400, 0.95], rifle: [0.75, 3000, 0.95], ak: [0.32, 3200, 0.65] }[item] ?? [0.3, 3000, 0.6];
     this.hiss(dur, f, v, { end: 160 }); this.hiss(0.05, 6000, v * 0.5, { type: 'highpass' }); this.tone(dur * 0.5, 150, 42, v * 0.9); this.hiss(1.5, 700, v * 0.13, { end: 120, delay: 0.09 });
     if (item === 'rifle') { this.click(0.5); this.click(0.85); }
   }
@@ -47,6 +48,17 @@ export class Sound {
   growl(pos, angry) { const f = 75 + Math.random() * 45; this.tone(angry ? 0.75 : 1.2, f * (angry ? 1.6 : 1), f * 0.75, angry ? 0.42 : 0.24, { type: 'sawtooth', trem: angry ? 31 : 19, pos, range: 48 }); this.hiss(angry ? 0.6 : 0.9, 600, angry ? 0.12 : 0.06, { type: 'bandpass', q: 2, end: 350, pos, range: 48 }); }
   hurt() { this.hiss(0.16, 500, 0.45, { end: 120 }); this.tone(0.25, 190, 110, 0.3, { type: 'triangle' }); }
   use(kind) { if (kind === 'drink') for (let i = 0; i < 4; i++) this.tone(0.12, 220, 330, 0.12, { delay: i * 0.35 }); else if (kind === 'food') for (let i = 0; i < 4; i++) this.hiss(0.08, 1500, 0.12, { type: 'bandpass', delay: i * 0.3 }); else for (let i = 0; i < 3; i++) this.hiss(0.25, 2600, 0.06, { type: 'bandpass', delay: i * 0.5 }); }
+  /** Двигун власної машини: оберти ростуть зі швидкістю, кожна «передача» скидає тон. */
+  engine(on, speed = 0, gas = 0, type = 'niva') {
+    const c = this.ctx; if (!c) return;
+    if (!this.eng) { const f = c.createBiquadFilter(), g = c.createGain(), a = c.createOscillator(), b = c.createOscillator(), n = c.createBufferSource(), ng = c.createGain(); a.type = 'sawtooth'; b.type = 'square'; f.type = 'lowpass'; g.gain.value = 0; n.buffer = this.noise; n.loop = true; ng.gain.value = 0.25; a.connect(f); b.connect(f); n.connect(ng).connect(f); f.connect(g).connect(this.out); a.start(); b.start(); n.start(); this.eng = { f, g, a, b }; }
+    const e = this.eng, t = c.currentTime, s = Math.abs(speed), gear = Math.min(3, Math.floor(s / 6.5)), rpm = on ? 0.28 + (s - gear * 6.5) / 6.5 * 0.55 + gear * 0.06 + Math.abs(gas) * 0.12 : 0.15, base = { niva: 62, volga: 54, bus: 48 }[type] * (0.6 + rpm * 1.5);
+    e.a.frequency.setTargetAtTime(base, t, 0.08); e.b.frequency.setTargetAtTime(base * 0.502, t, 0.08); e.f.frequency.setTargetAtTime(170 + rpm * 520 + Math.abs(gas) * 260, t, 0.08); e.g.gain.setTargetAtTime(on ? 0.075 + Math.abs(gas) * 0.055 : 0, t, on ? 0.12 : 0.25);
+  }
+  starter() { for (let i = 0; i < 4; i++) this.tone(0.13, 95, 70, 0.22, { type: 'sawtooth', delay: i * 0.14 }); }
+  crash(pos, k) { const v = Math.min(0.9, 0.25 + k * 0.05); this.hiss(0.35, 2600, v, { end: 200, pos }); this.tone(0.25, 110, 45, v, { type: 'square', pos }); this.hiss(0.6, 5200, v * 0.35, { type: 'highpass', delay: 0.05, pos }); }
+  horn(pos) { for (const f of [370, 466]) this.tone(0.65, f, f, 0.32, { type: 'square', pos, range: 120 }); }
+  door(pos) { this.hiss(0.1, 700, 0.4, { end: 150, pos }); this.click(0.06, 0.2); }
   pickup() { this.hiss(0.1, 1100, 0.14, { type: 'bandpass', end: 600 }); }
   heart() { this.tone(0.13, 62, 45, 0.5); this.tone(0.13, 55, 40, 0.35, { delay: 0.2 }); }
 }

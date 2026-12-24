@@ -3,7 +3,7 @@ export class Input {
   constructor(el, on) {
     this.el = el; this.on = on; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.dx = 0; this.dy = 0; this.fire = false; this.ads = false; this.crouch = false; this.sens = 1; this.active = false; this.locked = false; this.dragLook = false; this.zoom = 1;
     addEventListener('keydown', (e) => {
-      if (['Tab', 'Space', 'F1'].includes(e.code) && on.playing()) e.preventDefault();
+      if (['Tab', 'Space', 'F1', 'AltLeft'].includes(e.code) && on.playing()) e.preventDefault();
       if (e.repeat) return; this.keys.add(e.code); on.key(e.code);
       if (e.code === 'KeyC' && this.active) this.crouch = !this.crouch;
     });
@@ -18,8 +18,8 @@ export class Input {
     el.addEventListener('mousedown', (e) => { if (!this.active) return; if (!this.locked) { this.lock(); if (!this.dragLook) return; } if (e.button === 0) this.fire = true; if (e.button === 2) this.ads = true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false; if (e.button === 2) this.ads = false; });
     addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('wheel', (e) => this.active && on.wheel(Math.sign(e.deltaY)));
-    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; if (was && !this.locked && this.active) on.unlock(); });
+    addEventListener('wheel', (e) => this.active && on.wheel(Math.sign(e.deltaY)), { passive: true });
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; if (this.locked && !this.active) document.exitPointerLock(); /* захоплення запізнилося: вже відкрито інвентар чи меню */ if (was && !this.locked && this.active) on.unlock(); });
   }
   async lock() {
     try { await this.el.requestPointerLock(); this.dragLook = false; }

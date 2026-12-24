@@ -1,4 +1,5 @@
 import { ZOMBIE, PLAYER } from './config.js';
+import { carDistance } from './vehicles.js';
 
 const TAU = Math.PI * 2;
 const wrap = (a) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -55,7 +56,7 @@ export function stepZombie(world, z, dt) {
       if (z.state !== 'chase') { world.emit({ type: 'growl', x: z.x, y: z.y, z: z.z, angry: true }); z.growl = 3; }
       z.state = 'chase'; z.target = near.id; z.lost = 0; z.tx = near.x; z.tz = near.z;
     } else {
-      const loud = near.grounded ? (near.pace > 5 ? 15 : near.pace > 2.5 ? 6 : 0) : 0;
+      const loud = near.vehicle === null && near.grounded ? (near.pace > 5 ? 15 : near.pace > 2.5 ? 6 : 0) * world.quietness(near) : 0;
       if (nd < loud) alertZombie(z, near.x, near.z);
     }
   }
@@ -69,7 +70,7 @@ export function stepZombie(world, z, dt) {
       if (z.lost < 1.2) { z.tx = p.x; z.tz = p.z; } // ще секунду «відчуває», куди побіг гравець
       if (z.lost > ZOMBIE.loseAfter) { z.state = 'search'; z.timer = 8; }
       gx = z.tx; gz = z.tz; speed = z.speed;
-      const d = Math.hypot(p.x - z.x, p.z - z.z), dy = Math.abs(p.y - z.y);
+      const car = p.vehicle === null ? null : world.carOf(p), d = car ? carDistance(car, z.x, z.z) + 0.75 : Math.hypot(p.x - z.x, p.z - z.z), dy = Math.abs(p.y - z.y);
       if (z.attack > 0) {
         z.attack -= dt; speed = 0.6;
         if (z.attack <= 0) {

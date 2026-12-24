@@ -1,55 +1,71 @@
 import { ITEMS } from './items.js';
+import { VEHICLES } from './vehicles.js';
 
-// Інвентар: масив комірок, у кожній null або { item, count, ammo? }.
-export const makeSlots = (n) => new Array(n).fill(null);
+/*
+ * Предмет: { uid, item, count, ammo?, att?: {слот: предмет}, cargo?: [предмети з cx, cy, cr] }.
+ * Гравець має gear: {слот: предмет}. Автомобіль теж має uid, att і cargo, тож працює як сховище.
+ */
+export const cargoSize = (o) => (o.type ? VEHICLES[o.type].cargo : ITEMS[o.item].cargo) ?? null;
+export const maxStack = (it) => ITEMS[it.item].stack ?? 1;
+export const sizeOf = (it, r = it.cr) => { const [w, h] = ITEMS[it.item].size; return r ? [h, w] : [w, h]; };
 
-/** Кладе предмет в інвентар. Повертає, скільки не влізло. */
-export function addStack(slots, stack) {
-  const max = ITEMS[stack.item].stack ?? 1;
-  let left = stack.count;
-  if (max > 1) {
-    for (const s of slots) {
-      if (!left) break;
-      if (s && s.item === stack.item && s.count < max) {
-        const n = Math.min(left, max - s.count);
-        s.count += n; left -= n;
-      }
-    }
-  }
-  for (let i = 0; i < slots.length && left > 0; i++) {
-    if (slots[i]) continue;
-    const n = Math.min(left, max);
-    slots[i] = { ...stack, count: n };
-    left -= n;
-  }
-  return left;
+export function makeItem(uid, item, count = 1, extra = {}) {
+  const d = ITEMS[item], it = { uid, item, count };
+  if (d.mag) it.ammo = 0;
+  if (Array.isArray(d.att)) it.att = {};
+  if (d.cargo) it.cargo = [];
+  return Object.assign(it, extra);
 }
 
-export const countItem = (slots, item) =>
-  slots.reduce((sum, s) => sum + (s && s.item === item ? s.count : 0), 0);
+export function canPlace(owner, it, x, y, r) {
+  const size = cargoSize(owner); if (!size) return false;
+  const [w, h] = sizeOf(it, r);
+  if (x < 0 || y < 0 || x + w > size[0] || y + h > size[1]) return false;
+  return owner.cargo.every((o) => { if (o === it) return true; const [ow, oh] = sizeOf(o); return x >= o.cx + ow || o.cx >= x + w || y >= o.cy + oh || o.cy >= y + h; });
+}
 
-/** Забирає до n предметів. Повертає, скільки забрали. */
-export function takeItem(slots, item, n) {
+export function findSpace(owner, it) {
+  const size = cargoSize(owner); if (!size) return null;
+  const [w, h] = ITEMS[it.item].size;
+  for (const r of w === h ? [0] : [0, 1]) for (let y = 0; y < size[1]; y++) for (let x = 0; x < size[0]; x++) if (canPlace(owner, it, x, y, r)) return { x, y, r };
+  return null;
+}
+
+export function putInCargo(owner, it, x, y, r) { it.cx = x; it.cy = y; it.cr = r ? 1 : 0; owner.cargo.push(it); }
+
+export const containersOf = (p) => ['body', 'legs', 'vest', 'back'].map((s) => p.gear[s]).filter((g) => g?.cargo);
+
+export function* inside(it) {
+  yield it;
+  for (const a of Object.values(it.att ?? {})) if (a) yield* inside(a);
+  for (const c of it.cargo ?? []) yield* inside(c);
+}
+export function* allItems(p) { for (const g of Object.values(p.gear)) if (g) yield* inside(g); }
+
+export const countItem = (p, item) => { let n = 0; for (const it of allItems(p)) if (it.item === item) n += it.count; return n; };
+export const hasItem = (p, uid) => { for (const it of allItems(p)) if (it.uid === uid) return it; return null; };
+
+/** Забирає до n штук. Повертає, скільки забрали. */
+export function takeItem(p, item, n) {
   let got = 0;
-  for (let i = slots.length - 1; i >= 0 && got < n; i--) {
-    const s = slots[i];
-    if (!s || s.item !== item) continue;
-    const k = Math.min(n - got, s.count);
-    s.count -= k; got += k;
-    if (!s.count) slots[i] = null;
+  for (const c of containersOf(p)) for (const it of [...c.cargo].reverse()) {
+    if (it.item !== item || got >= n) continue;
+    const k = Math.min(n - got, it.count); it.count -= k; got += k;
+    if (!it.count) c.cargo.splice(c.cargo.indexOf(it), 1);
   }
   return got;
 }
 
-export function moveSlot(slots, from, to) {
-  if (from === to || !slots[from] || !(to in slots)) return;
-  const a = slots[from], b = slots[to];
-  const max = ITEMS[a.item].stack ?? 1;
-  if (b && b.item === a.item && max > 1) {
-    const n = Math.min(a.count, max - b.count);
-    b.count += n; a.count -= n;
-    if (!a.count) slots[from] = null;
-    return;
-  }
-  slots[to] = a; slots[from] = b;
+/** Доливає стак у такі самі стаки. Змінює it.count. */
+export function mergeInto(p, it) {
+  const max = maxStack(it); if (max < 2) return;
+  for (const c of containersOf(p)) for (const o of c.cargo) if (o !== it && o.item === it.item && o.count < max && it.count > 0) { const k = Math.min(it.count, max - o.count); o.count += k; it.count -= k; }
+}
+
+/** Шукає предмет у дереві: { it, where }. */
+export function search(root, uid, where) {
+  if (root.uid === uid) return { it: root, where };
+  for (const [slot, a] of Object.entries(root.att ?? {})) if (a) { const r = search(a, uid, { kind: 'att', owner: root, slot }); if (r) return r; }
+  for (const c of root.cargo ?? []) { const r = search(c, uid, { kind: 'cargo', owner: root }); if (r) return r; }
+  return null;
 }

@@ -55,7 +55,7 @@ export class Sky {
     this.top.lerpColors(A[1], B[1], k); this.horizon.lerpColors(A[2], B[2], k);
     this.sun.color.lerpColors(A[3], B[3], k); this.sun.intensity = lerp(A[4], B[4], k);
     this.hemi.color.lerpColors(A[5], B[5], k); this.hemi.intensity = lerp(A[6], B[6], k);
-    this.day = smoothstep(-0.12, 0.2, el);
+    this.day = smoothstep(-0.12, 0.2, el); this.env = lerp(0.07, 0.5, this.day); this.scene.environmentIntensity = this.env;
     this.scene.fog.color.copy(this.horizon);
     this.u.sunDir.value.copy(dir); this.u.sunCol.value.copy(this.sun.color); this.u.night.value = 1 - smoothstep(-0.16, 0.04, el); this.u.t.value = t;
     // Вночі світить місяць з протилежного боку

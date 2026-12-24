@@ -1,0 +1,108 @@
+import { ATT, GEAR, ITEMS, fitsAtt, weaponStats } from '../sim/items.js';
+import { allItems, canPlace, cargoSize, containersOf, hasItem, sizeOf } from '../sim/inventory.js';
+import { VEHICLES, carTrouble } from '../sim/vehicles.js';
+import { Doll } from './doll.js';
+
+const C = 42, LEFT = ['head', 'face', 'body', 'hands', 'legs', 'feet'], RIGHT = ['shoulder', 'shoulder2', 'holster', 'melee', 'vest', 'back'];
+const esc = (s) => s.replace(/"/g, '&quot;');
+
+/** Екран інвентарю: поруч, персонаж, спорядження. Тільки показує стан світу і шле дії. */
+export class InventoryUI {
+  constructor(root, icons, act) {
+    this.icons = icons; this.act = act; this.doll = new Doll(icons); this.drag = null; this.sig = '';
+    root.insertAdjacentHTML('beforeend', `<div class="inv" id="inv" hidden>
+      <section class="col near" data-ground><h2>Поруч</h2><div class="body" id="i-near"></div></section>
+      <section class="col me"><div class="gear" id="i-gl"></div><canvas id="i-doll" width="420" height="840"></canvas><div class="gear" id="i-gr"></div><div class="sum" id="i-sum"></div></section>
+      <section class="col mine"><h2>Спорядження</h2><div class="body" id="i-mine"></div></section>
+      <p class="help"><kbd>ЛКМ</kbd>тягнути <kbd>R</kbd>повернути <kbd>2×ЛКМ</kbd>вжити, взяти <kbd>ПКМ</kbd>меню <kbd>1–8</kbd>у швидку комірку</p></div><div class="tip" id="i-tip" hidden></div><div class="ctx" id="i-ctx" hidden></div>`);
+    this.$ = (id) => root.querySelector(`#${id}`); this.el = this.$('inv'); this.root = root; this.ctx = this.$('i-doll').getContext('2d'); this.bind();
+  }
+  get open() { return !this.el.hidden; }
+  show(v) { this.el.hidden = !v; this.sig = ''; if (!v) { this.stop(); this.$('i-tip').hidden = this.$('i-ctx').hidden = true; this.hover = null; } }
+
+  // ---------- розмітка ----------
+  img(it, r = 0) { const [w, h] = ITEMS[it.item].size; return `<img draggable="false" alt="${esc(ITEMS[it.item].name)}" src="${this.icons.get(it)}" style="width:${w * C}px;height:${h * C}px;${r ? `transform:translate(${h * C}px,0) rotate(90deg);transform-origin:0 0;` : ''}">`; }
+  note(it) { const d = ITEMS[it.item]; return d.mag ? `${it.ammo}/${weaponStats(it).mag}` : it.count > 1 ? it.count : ''; }
+  hot(it) { const i = this.me.hotbar.indexOf(it.uid); return i >= 0 ? `<em>${i + 1}</em>` : ''; }
+  tile(it, style = '', r = 0) { const [w, h] = sizeOf(it, r); return `<div class="it${this.me.held === it.uid ? ' held' : ''}" data-uid="${it.uid}" style="width:${w * C}px;height:${h * C}px;${style}">${this.img(it, r)}${this.hot(it)}<small>${this.note(it)}</small></div>`; }
+  grid(o) { const [w, h] = cargoSize(o); return `<div class="grid" data-grid="${o.uid}" style="width:${w * C}px;height:${h * C}px">${o.cargo.map((it) => this.tile(it, `left:${it.cx * C}px;top:${it.cy * C}px;`, it.cr)).join('')}</div>`; }
+  fitImg(it) { return `<img class="fit" draggable="false" alt="${esc(ITEMS[it.item].name)}" src="${this.icons.get(it)}">`; }
+  atts(o) { return `<div class="atts">${Object.keys(o.type ? o.att : Object.fromEntries(ITEMS[o.item].att.map((s) => [s, 1]))).map((s) => { const a = o.att[s]; return `<div class="att" data-att="${s}" data-owner="${o.uid}"${a ? ` data-uid="${a.uid}"` : ''}>${a ? this.fitImg(a) : ''}<span>${ATT[s]}</span></div>`; }).join('')}</div>`; }
+  slot(s) { const it = this.me.gear[s]; return `<div class="gs${it ? '' : ' empty'}${it && this.me.held === it.uid ? ' held' : ''}" data-gear="${s}"${it ? ` data-uid="${it.uid}"` : ''}>${it ? this.fitImg(it) + this.hot(it) + `<small>${this.note(it)}</small>` : `<span>${GEAR[s]}</span>`}</div>`; }
+
+  update(world, me, t) {
+    this.world = world; this.me = me; if (!this.open) return;
+    if (!this.drag) {
+      const near = world.nearbyLoot(me).map((l) => l.it), cars = world.nearbyCars(me).slice(0, 1), sig = JSON.stringify([me.gear, me.hotbar, me.held, near, cars.map((v) => [v.uid, v.att, v.cargo, Math.round(v.fuel), Math.round(v.hp)])]);
+      if (sig !== this.sig) {
+        this.sig = sig; this.doll.set(me);
+        const keep = [this.$('i-near').scrollTop, this.$('i-mine').scrollTop];
+        this.$('i-near').innerHTML = `${cars.map((v) => { const d = VEHICLES[v.type], bad = carTrouble(v); return `<div class="box"><h3>${d.name}<b>${Math.round(v.hp)}%</b></h3><div class="meter"><i style="width:${v.fuel / d.tank * 100}%"></i></div><p>Пальне ${Math.round(v.fuel)} з ${d.tank} л. ${bad ?? 'На ходу'}.</p>${this.atts(v)}<h4>Багажник</h4>${this.grid(v)}</div>`; }).join('')}<div class="flow">${near.map((it) => this.tile(it)).join('')}</div>${near.length || cars.length ? '' : '<p>Тут нічого немає. Перетягни сюди річ, щоб викинути.</p>'}`;
+        this.$('i-gl').innerHTML = LEFT.map((s) => this.slot(s)).join(''); this.$('i-gr').innerHTML = RIGHT.map((s) => this.slot(s)).join('');
+        const guns = ['shoulder', 'shoulder2', 'holster'].map((s) => me.gear[s]).filter((g) => g && Array.isArray(ITEMS[g.item].att)), boxes = containersOf(me);
+        this.$('i-mine').innerHTML = guns.map((g) => `<div class="box gun"><h3>${ITEMS[g.item].name}<b>${this.note(g)}</b></h3><div class="big" data-uid="${g.uid}">${this.fitImg(g)}</div>${this.atts(g)}</div>`).join('') + boxes.map((o) => `<div class="box"><h3>${ITEMS[o.item].name}</h3>${this.grid(o)}</div>`).join('') || '<p>Одяг із кишенями дає місце для речей.</p>';
+        const n = [...allItems(me)].length; this.$('i-sum').textContent = `Захист від укусів ${Math.round(world.armorOf(me) * 100)}%, речей ${n}`;
+        [this.$('i-near').scrollTop, this.$('i-mine').scrollTop] = keep;
+      }
+    }
+    if (this.doll.h) this.doll.draw(this.ctx, t);
+  }
+
+  // ---------- опис і меню ----------
+  describe(it) {
+    const d = ITEMS[it.item], b = []; if (d.kind === 'weapon') { const s = weaponStats(it); b.push(`Шкода ${Math.round(s.damage)}${s.pellets ? ` × ${s.pellets}` : ''}`); if (s.mag) b.push(`Набої: ${ITEMS[s.ammo].name}`, `Розкид ${s.spread.toFixed(2)}°, віддача ${s.kick.toFixed(1)}`, `Чутно за ${Math.round(s.noise)} м`); if (s.zoom > 1) b.push(`Збільшення ${s.zoom}×`); }
+    if (d.mod) for (const [k, v] of Object.entries(d.mod)) { const p = Math.round((v - 1) * 100); b.push({ spread: `Розкид ${p}%`, kick: `Віддача ${p}%`, noise: `Гучність ${p > 0 ? '+' : ''}${p}%`, damage: `Шкода ${p}%`, zoom: `Збільшення ${v}×`, magAdd: `Магазин +${v}`, reload: `Перезарядка +${p}%` }[k]); }
+    if (d.light) b.push('Світить удвічі яскравіше, клавіша F'); if (d.fits) b.push(`Для: ${d.fits.map((f) => ITEMS[f].name).join(', ')}`);
+    if (d.food) b.push(`Їжа +${d.food}`); if (d.water) b.push(`Вода +${d.water}`); if (d.heal) b.push(`Здоров'я +${d.heal}`); if (d.stopBleed) b.push('Спиняє кров'); if (d.armor) b.push(`Захист ${Math.round(d.armor * 100)}%`); if (d.quiet) b.push('Тихі кроки'); if (d.cargo) b.push(`Місця: ${d.cargo[0]}×${d.cargo[1]}`); if (d.fuel) b.push(`Пальне +${d.fuel} л`); if (d.repair) b.push(`Ремонт авто +${d.repair}%`); if (d.kind === 'part') b.push('Деталь автомобіля');
+    return `<b>${d.name}${it.count > 1 ? ` (${it.count})` : ''}</b>${b.map((x) => `<span>${x}</span>`).join('')}`;
+  }
+  menu(it, x, y) {
+    const d = ITEMS[it.item], mine = !!hasItem(this.me, it.uid), worn = Object.values(this.me.gear).includes(it), a = [];
+    if (!mine) a.push(['Взяти', () => this.act({ type: 'take', uid: it.uid })]);
+    if (d.kind === 'weapon') a.push(this.me.held === it.uid ? ['Прибрати', () => this.act({ type: 'holster' })] : ['Взяти в руки', () => this.act({ type: 'use', uid: it.uid })]);
+    if (d.kind === 'wear' && !worn) a.push(['Вдягнути', () => this.act({ type: 'use', uid: it.uid })]);
+    if (d.kind === 'food') a.push(['З\'їсти', () => this.act({ type: 'use', uid: it.uid })]); if (d.kind === 'drink') a.push(['Випити', () => this.act({ type: 'use', uid: it.uid })]);
+    if (d.kind === 'medical' || d.kind === 'service') a.push(['Використати', () => this.act({ type: 'use', uid: it.uid })]);
+    if (d.kind === 'att' || d.kind === 'part') a.push(['Встановити', () => this.act({ type: 'use', uid: it.uid })]);
+    if (this.world.locate(this.me, it.uid)?.where.kind === 'att') a.push(['Зняти', () => this.act({ type: 'take', uid: it.uid })]);
+    if (it.count > 1) a.push(['Розділити', () => this.act({ type: 'split', uid: it.uid })]);
+    if (mine) a.push(['Викинути', () => this.act({ type: 'drop', uid: it.uid })]);
+    const m = this.$('i-ctx'); m.innerHTML = a.map(([n], i) => `<button data-n="${i}">${n}</button>`).join(''); m.hidden = false; m.style.left = `${Math.min(x, innerWidth - 190)}px`; m.style.top = `${Math.min(y, innerHeight - a.length * 36 - 12)}px`; m.onclick = (e) => { const n = e.target.dataset.n; if (n) a[n][1](); m.hidden = true; }; this.$('i-tip').hidden = true;
+  }
+
+  // ---------- миша ----------
+  uidAt(e) { const q = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-uid]'); return q ? +q.dataset.uid : null; }
+  item(uid) { return uid === null ? null : this.world.locate(this.me, uid)?.it ?? null; }
+  owner(uid) { return this.world.nearbyCars(this.me).find((v) => v.uid === uid) ?? this.item(uid); }
+  target(x, y) {
+    const D = this.drag, q = document.elementFromPoint(x, y); if (!q) return null; const g = q.closest('[data-grid]'), s = q.closest('[data-gear]'), a = q.closest('[data-att]');
+    if (g) { const o = this.owner(+g.dataset.grid), b = g.getBoundingClientRect(), [w, h] = sizeOf(D.it, D.r), k = Math.round((x - b.left) / C - w / 2), l = Math.round((y - b.top) / C - h / 2), S = o && cargoSize(o); if (!o) return null; const X = Math.max(0, Math.min(S[0] - w, k)), Y = Math.max(0, Math.min(S[1] - h, l)), cx = Math.floor((x - b.left) / C), cy = Math.floor((y - b.top) / C), same = o.cargo.find((c) => c !== D.it && c.item === D.it.item && (ITEMS[c.item].stack ?? 1) > c.count && cx >= c.cx && cy >= c.cy && cx < c.cx + sizeOf(c)[0] && cy < c.cy + sizeOf(c)[1]); return { el: g, box: [X * C, Y * C, w * C, h * C], ok: !!same || canPlace(o, D.it, X, Y, D.r), to: { kind: 'cargo', owner: o.uid, x: same ? cx : X, y: same ? cy : Y, r: D.r } }; }
+    if (a) { const o = this.owner(+a.dataset.owner); return { el: a, ok: !!o && fitsAtt(o, a.dataset.att, D.it), to: { kind: 'att', owner: +a.dataset.owner, slot: a.dataset.att } }; }
+    if (s) return { el: s, ok: !!ITEMS[D.it.item].slots?.includes(s.dataset.gear), to: { kind: 'gear', slot: s.dataset.gear } };
+    const big = q.closest('.gun .big'); if (big) { const o = this.owner(+big.dataset.uid), slot = ITEMS[D.it.item].att; return { el: big, ok: typeof slot === 'string' && fitsAtt(o, slot, D.it), to: { kind: 'att', owner: o?.uid, slot } }; }
+    if (q.closest('[data-ground]') || !q.closest('.col')) return { el: this.el.querySelector('.near'), ok: true, to: { kind: 'ground' } };
+    return null;
+  }
+  ghost() { const D = this.drag, [w, h] = sizeOf(D.it, D.r); D.el.innerHTML = this.img(D.it, D.r); D.el.style.width = `${w * C}px`; D.el.style.height = `${h * C}px`; this.move(D.x, D.y); }
+  move(x, y) {
+    const D = this.drag, [w, h] = sizeOf(D.it, D.r); D.x = x; D.y = y; D.el.style.translate = `${x - w * C / 2}px ${y - h * C / 2}px`; this.mark?.classList.remove('ok', 'no'); this.cell?.remove();
+    const T = (D.t = this.target(x, y)); if (!T) return; if (T.box) { this.cell = document.createElement('div'); this.cell.className = `cell ${T.ok ? 'ok' : 'no'}`; Object.assign(this.cell.style, { left: `${T.box[0]}px`, top: `${T.box[1]}px`, width: `${T.box[2]}px`, height: `${T.box[3]}px` }); T.el.append(this.cell); } else { this.mark = T.el; T.el.classList.add(T.ok ? 'ok' : 'no'); }
+  }
+  stop() { this.drag?.el.remove(); this.drag = this.press = null; this.mark?.classList.remove('ok', 'no'); this.cell?.remove(); this.sig = ''; }
+  bind() {
+    let turn = null; const doll = this.$('i-doll'); doll.addEventListener('pointerdown', (e) => { turn = e.clientX; });
+    this.el.addEventListener('pointerdown', (e) => { this.$('i-ctx').hidden = true; const it = this.item(this.uidAt(e)); if (!it) return; if (e.button === 2) this.menu(it, e.clientX, e.clientY); else if (e.button === 0) this.press = { it, x: e.clientX, y: e.clientY }; });
+    this.el.addEventListener('dblclick', (e) => { const it = this.item(this.uidAt(e)); if (it) this.act({ type: hasItem(this.me, it.uid) ? (this.world.locate(this.me, it.uid).where.kind === 'att' ? 'take' : 'use') : 'take', uid: it.uid }); });
+    addEventListener('pointermove', (e) => {
+      if (!this.open) return; if (turn !== null) { this.doll.yaw += (e.clientX - turn) * 0.012; turn = e.clientX; }
+      const p = this.press; if (p && !this.drag && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) { const el = document.createElement('div'); el.className = 'ghost'; this.root.append(el); this.drag = { it: p.it, r: p.it.cr ?? 0, el, x: e.clientX, y: e.clientY }; this.$('i-tip').hidden = true; this.ghost(); }
+      if (this.drag) { this.move(e.clientX, e.clientY); return; }
+      const uid = this.uidAt(e), it = this.item(uid), t = this.$('i-tip'); this.hover = it; t.hidden = !it || !this.$('i-ctx').hidden; if (it) { if (t.dataset.u !== `${uid}`) { t.dataset.u = uid; } t.innerHTML = this.describe(it); t.style.left = `${Math.min(e.clientX + 18, innerWidth - 290)}px`; t.style.top = `${Math.min(e.clientY + 18, innerHeight - t.offsetHeight - 8)}px`; }
+    });
+    addEventListener('pointerup', () => { turn = null; const D = this.drag; if (D) { if (D.t?.ok) this.act({ type: 'put', uid: D.it.uid, to: D.t.to }); this.stop(); } this.press = null; });
+  }
+  key(c) {
+    if (c === 'KeyR' && this.drag) { this.drag.r = this.drag.r ? 0 : 1; this.ghost(); }
+    if (/^Digit[1-8]$/.test(c) && this.hover && hasItem(this.me, this.hover.uid)) this.act({ type: 'assign', uid: this.hover.uid, i: +c[5] - 1 });
+  }
+}

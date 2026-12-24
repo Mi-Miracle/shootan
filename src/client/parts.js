@@ -1,20 +1,77 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// Збирає модель з простих фігур в одну геометрію з кольорами вершин.
-export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-export const cyl = (r0, r1, h, n = 8) => new THREE.CylinderGeometry(r0, r1, h, n);
-export const ball = (r, n = 1) => new THREE.IcosahedronGeometry(r, n);
-export const cap = (r, h) => new THREE.CapsuleGeometry(r, h, 3, 8);
-
-export function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
-  const g = geo.index ? geo.toNonIndexed() : geo.clone();
-  g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
-  g.deleteAttribute('uv');
-  const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+// Збирає модель з частин в одну геометрію. Кожна частина має матеріал: matte, metal, wood, glass, label.
+export const box = (w, h, d, r = 0) => (r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d));
+export const cyl = (r0, r1, h, n = 14) => new THREE.CylinderGeometry(r0, r1, h, n);
+export const ball = (r, n = 2) => new THREE.IcosahedronGeometry(r, n);
+export const cap = (r, h) => new THREE.CapsuleGeometry(r, h, 4, 12);
+export const torus = (r, t, n = 24, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 8, n, arc);
+export const lathe = (pts, n = 20) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
+/** Бічний профіль [z, y] з товщиною по x і фаскою. */
+export function profile(pts, w, bevel = 0.003, holes = []) {
+  const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
+  for (const h of holes) s.holes.push(new THREE.Path(h.map(([z, y]) => new THREE.Vector2(z, y))));
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, w - bevel * 2), bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6 });
+  g.translate(0, 0, -(w - bevel * 2) / 2); g.rotateY(-Math.PI / 2); // форма (z, y) стає площиною zy
   return g;
 }
-export const merge = (parts) => { const g = mergeGeometries(parts); g.computeBoundingSphere(); return g; };
+
+export function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, m = 'matte') {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+  const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.userData.m = m;
+  return g;
+}
+/** Скорочення: P('metal', geo, color, [x,y,z], [rx,ry,rz], [sx,sy,sz]) */
+export const P = (m, geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) => part(geo, color, ...p, ...r, ...s, m);
+
+const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint'];
+export function merge(parts) {
+  const by = KINDS.map((k) => parts.filter((g) => (g.userData.m ?? 'matte') === k)), used = by.map((l, i) => [l, i]).filter(([l]) => l.length);
+  const g = mergeGeometries(used.map(([l]) => mergeGeometries(l)), true);
+  g.groups.forEach((q, i) => { q.materialIndex = used[i][1]; }); g.computeBoundingSphere(); g.computeBoundingBox();
+  return g;
+}
+export { mergeGeometries, mergeVertices, toCreasedNormals };
+
+const NOISE = `
+float pH(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float pN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
+ return mix(mix(mix(pH(i), pH(i+vec3(1,0,0)), f.x), mix(pH(i+vec3(0,1,0)), pH(i+vec3(1,1,0)), f.x), f.y), mix(mix(pH(i+vec3(0,0,1)), pH(i+vec3(1,0,1)), f.x), mix(pH(i+vec3(0,1,1)), pH(i+vec3(1,1,1)), f.x), f.y), f.z); }`;
+
+/** Додає матеріалу процедурні деталі в координатах моделі. body: код, що бачить vObj, diffuseColor, а bump рахує рельєф. */
+export function detailed(mat, body, bump = null, uniforms = {}) {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj;${Object.keys(uniforms).map((u) => `uniform ${uniforms[u].type} ${u};`).join('')}${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${body}`);
+    if (bump) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float hB = ${bump}; vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float dt = dot(dx, r1);
+        vec3 gr = sign(dt) * (dFdx(hB) * r1 + dFdy(hB) * r2); normal = normalize(abs(dt) * normal - gr); }`);
+  };
+  mat.customProgramCacheKey = () => body + bump;
+  return mat;
+}
+
+const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
+/** Фарба кузова: бруд знизу, іржа за станом. */
+export function carPaint(color, rust) {
+  return detailed(std({ color, roughness: 0.38, metalness: 0.25 }), 'float ru = smoothstep(1. - uRust, 1.12 - uRust, pN(vObj * 7.) * .7 + pN(vObj * 31.) * .45); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.05,.026) * (.5 + pN(vObj * 60.)), ru); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2,.16,.1), clamp((.62 - vObj.y) * 1.3, 0., .75) * pN(vObj * 9.) + .1 * pN(vObj * 40.));', null, { uRust: { value: rust, type: 'float' } });
+}
+export const mats = {
+  matte: detailed(std({ roughness: 0.78 }), 'diffuseColor.rgb *= .84 + .3 * pN(vObj * 90.) * pN(vObj * 13.) + .06;'),
+  metal: detailed(std({ roughness: 0.42, metalness: 0.72 }), 'float sc = pN(vec3(vObj.x * 60., vObj.y * 200., vObj.z * 14.)); diffuseColor.rgb *= .8 + .45 * sc * sc + .12 * pN(vObj * 30.);'),
+  wood: detailed(std({ roughness: 0.6 }), 'float gr = pN(vec3(vObj.x * 50., vObj.y * 130. + 5. * pN(vObj * 11.), vObj.z * 7.)); diffuseColor.rgb *= .6 + .62 * gr + .1 * pN(vObj * vec3(300., 300., 30.));'),
+  glass: std({ roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.55 }),
+  paint: carPaint('#7f8a86', 0.3),
+  label: new THREE.MeshStandardMaterial({ roughness: 0.6, vertexColors: true }),
+};
+export const MATS = KINDS.map((k) => mats[k]);
 export const vertexMat = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });

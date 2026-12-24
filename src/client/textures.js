@@ -15,7 +15,7 @@ function grain(g, n, amount, seed) {
   const d = g.getImageData(0, 0, n, n);
   for (let i = 0; i < n * n; i++) {
     const x = i % n, y = (i / n) | 0;
-    const v = (hash2(x, y, seed) - 0.5) * amount + (noise2(x / 9, y / 9, seed) - 0.5) * amount * 1.4;
+    const v = (hash2(x, y, seed) - 0.5) * amount + (noise2(x / 9, y / 9, seed) - 0.5) * amount * 1.4 + (noise2(x / 60, y / 60, seed + 5) - 0.5) * amount;
     for (let k = 0; k < 3; k++) d.data[i * 4 + k] += v;
   }
   g.putImageData(d, 0, 0);
@@ -34,7 +34,9 @@ const painters = {
     for (let i = 0; i < k; i++) {
       g.fillStyle = `rgba(${rnd(i) > 0.5 ? '255,235,200' : '20,10,0'},${rnd(i, 7) * 0.16})`; g.fillRect(i * w, 0, w, n);
       for (let j = 0; j < 9; j++) { g.fillStyle = 'rgba(30,18,8,.13)'; g.fillRect(i * w + rnd(i * 9 + j) * w, 0, 1, n); }
-      g.fillStyle = dark; g.fillRect(i * w, 0, 2, n);
+      g.fillStyle = dark; g.fillRect(i * w, 0, 4, n);
+      for (let j = 0; j < 5; j++) { const y = rnd(i * 7 + j, 21) * n; g.fillStyle = 'rgba(25,14,6,.35)'; g.beginPath(); g.ellipse(i * w + w * (0.3 + rnd(j, i) * 0.4), y, 3, 6, 0, 0, 7); g.fill(); }
+      const cut = rnd(i, 22) * n; g.fillStyle = dark; g.fillRect(i * w, cut, w, 3);
     }
     grain(g, n, 18, 5);
   },
@@ -61,6 +63,14 @@ const painters = {
     for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(125,66,30,${0.1 + rnd(i) * 0.25})`; g.fillRect(rnd(i, 1) * n, rnd(i, 2) * n, 3 + rnd(i, 3) * 12, 10 + rnd(i, 4) * 60); }
     grain(g, n, 16, 2);
   },
+  wallpaper: (base, ink, kind) => (g, n) => {
+    g.fillStyle = base; g.fillRect(0, 0, n, n); g.fillStyle = g.strokeStyle = ink;
+    if (kind === 'stripe') for (let i = 0; i < 16; i++) { g.globalAlpha = i % 2 ? 0.5 : 0.18; g.fillRect(i * n / 16, 0, n / (i % 2 ? 90 : 34), n); }
+    else for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const px = (x + (y % 2) / 2) * n / 8, py = (y + 0.5) * n / 8; g.globalAlpha = 0.5; for (let k = 0; k < 5; k++) { g.beginPath(); g.ellipse(px + Math.cos(k * 1.257) * n * 0.016, py + Math.sin(k * 1.257) * n * 0.016, n * 0.013, n * 0.008, k * 1.257, 0, 7); g.fill(); } g.lineWidth = 2; g.beginPath(); g.moveTo(px, py + n * 0.02); g.quadraticCurveTo(px + n * 0.02, py + n * 0.04, px, py + n * 0.06); g.stroke(); }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 14; i++) { const x = rnd(i, 11) * n, y = rnd(i, 12) * n, q = g.createRadialGradient(x, y, 0, x, y, 20 + rnd(i, 13) * n * 0.16); q.addColorStop(0, 'rgba(70,52,28,.2)'); q.addColorStop(1, 'rgba(70,52,28,0)'); g.fillStyle = q; g.fillRect(0, 0, n, n); }
+    grain(g, n, 14, 12);
+  },
   flat: (base, amount = 18) => (g, n) => { g.fillStyle = base; g.fillRect(0, 0, n, n); grain(g, n, amount, 4); },
 };
 
@@ -75,10 +85,14 @@ const DEFS = {
   carR: [painters.flat('#8b3b2c', 26), 1.5], carB: [painters.flat('#456272', 26), 1.5], carW: [painters.flat('#b9b6a8', 26), 1.5],
 };
 
+Object.assign(DEFS, { paperA: [painters.wallpaper('#a99f7c', '#6f6a45', 'flower'), 1.6], paperB: [painters.wallpaper('#8d9a8c', '#5a6b60', 'stripe'), 1.6], paperC: [painters.wallpaper('#b08f72', '#7c4a38', 'flower'), 1.6], paperD: [painters.wallpaper('#9c9688', '#6e6a60', 'stripe'), 1.6] });
+const BUMP = { brick: 3, roofR: 4, roofG: 4, roofB: 4, wood: 2.5, floor: 1.5, metal: 2, concrete: 1, furn: 1.5, crate: 2 };
+
 export function makeMaterials() {
   const out = {};
   for (const [k, [paint, tile]] of Object.entries(DEFS)) {
-    const m = new THREE.MeshLambertMaterial({ map: tex(canvas(256, paint)) });
+    const m = new THREE.MeshLambertMaterial({ map: tex(canvas(512, paint)) });
+    if (BUMP[k]) { m.bumpMap = m.map; m.bumpScale = BUMP[k]; }
     m.userData.tile = tile; out[k] = m;
   }
   return out;
@@ -123,4 +137,43 @@ export function paintIsland(map, size = 1024) {
 
 export function islandTexture(c) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+// ---------- листя з прозорістю ----------
+const leafTex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+const bleed = (g, n, rgb) => { const d = g.getImageData(0, 0, n, n); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] < 8) { d.data[i] = rgb[0]; d.data[i + 1] = rgb[1]; d.data[i + 2] = rgb[2]; d.data[i + 3] = 1; } g.putImageData(d, 0, 0); };
+export const FOLIAGE = {
+  // Гілка сосни: росте зліва направо
+  pine: () => leafTex(canvas(512, (g, n) => {
+    const twig = (x, y, a, l, w, depth) => {
+      const ex = x + Math.cos(a) * l, ey = y + Math.sin(a) * l; g.strokeStyle = '#4b3826'; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
+      const k = Math.floor(l / 3.2); for (let i = 0; i < k; i++) { const t = i / k, px = x + (ex - x) * t, py = y + (ey - y) * t; for (const s of [-1, 1]) { const v = rnd(i * 3 + s, x + y), na = a + s * (0.62 + v * 0.45), nl = 17 + v * 13; g.strokeStyle = `rgb(${52 + v * 40 | 0},${82 + v * 46 | 0},${42 + v * 26 | 0})`; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(na) * nl, py + Math.sin(na) * nl); g.stroke(); } }
+      if (depth) for (let i = 1; i < 8; i++) for (const s of [-1, 1]) { const t = i / 8.5, v = rnd(i, s + 5); twig(x + (ex - x) * t, y + (ey - y) * t, a + s * (0.75 + v * 0.25), (1 - t * 0.72) * l * 0.42, 2.5, 0); }
+    };
+    twig(4, n / 2, 0, n * 0.93, 7, 1); bleed(g, n, [58, 84, 44]);
+  })),
+  birch: () => leafTex(canvas(512, (g, n) => leaves(g, n, 330, 15, [[118, 134, 58], [134, 146, 62], [96, 118, 52], [158, 152, 62]], [112, 126, 56]))),
+  bush: () => leafTex(canvas(512, (g, n) => leaves(g, n, 420, 13, [[78, 100, 48], [94, 112, 54], [64, 86, 42], [112, 116, 60]], [78, 98, 46]))),
+  grass: () => leafTex(canvas(256, (g, n) => {
+    for (let i = 0; i < 48; i++) { const x = (0.08 + rnd(i, 31) * 0.84) * n, h = (0.35 + rnd(i, 32) * 0.6) * n, lean = (rnd(i, 33) - 0.5) * n * 0.36, w = 2.2 + rnd(i, 34) * 2.6, v = rnd(i, 35), q = g.createLinearGradient(0, n, 0, n - h); q.addColorStop(0, `rgb(${58 + v * 20 | 0},${68 + v * 18 | 0},34)`); q.addColorStop(1, v > 0.72 ? 'rgb(178,164,104)' : `rgb(${118 + v * 44 | 0},${130 + v * 26 | 0},${62 + v * 20 | 0})`); g.fillStyle = q; g.beginPath(); g.moveTo(x - w, n); g.quadraticCurveTo(x - w * 0.4, n - h * 0.55, x + lean, n - h); g.quadraticCurveTo(x + w * 0.7, n - h * 0.5, x + w, n); g.fill(); }
+    bleed(g, n, [104, 112, 56]);
+  })),
+};
+function leaves(g, n, count, size, cols, edge) {
+  g.strokeStyle = '#4f4030'; for (let i = 0; i < 9; i++) { g.lineWidth = 3; const a = -Math.PI / 2 + (i - 4) * 0.33; g.beginPath(); g.moveTo(n / 2, n * 0.92); g.quadraticCurveTo(n / 2 + Math.cos(a) * n * 0.2, n * 0.6, n / 2 + Math.cos(a) * n * 0.42, n * 0.56 + Math.sin(a) * n * 0.38); g.stroke(); }
+  for (let i = 0; i < count; i++) {
+    const a = rnd(i, 41) * 6.283, r = Math.sqrt(rnd(i, 42)) * n * 0.45, x = n / 2 + Math.cos(a) * r, y = n / 2 + Math.sin(a) * r, c = cols[i % cols.length], k = 0.62 + 0.5 * (i / count) + (rnd(i, 43) - 0.5) * 0.2;
+    g.save(); g.translate(x, y); g.rotate(rnd(i, 44) * 6.283); g.fillStyle = `rgb(${c.map((v) => Math.min(255, v * k) | 0)})`; const s = size * (0.75 + rnd(i, 45) * 0.6); g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(-s * 0.2, -s * 0.8, s, 0); g.quadraticCurveTo(-s * 0.2, s * 0.8, -s, 0); g.fill(); g.strokeStyle = 'rgba(20,25,10,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-s, 0); g.lineTo(s, 0); g.stroke(); g.restore();
+  }
+  bleed(g, n, edge);
+}
+/** Матеріал листя: м'яке світло з обох боків, крони не тануть удалині. */
+export function leafMaterial(map, { sway = 0, time } = {}) {
+  const m = new THREE.MeshLambertMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true });
+  m.onBeforeCompile = (s) => {
+    if (sway) { s.uniforms.uT = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat ph = instanceMatrix[3].x * .5 + instanceMatrix[3].z * .37; transformed.x += position.y * ${sway.toFixed(3)} * sin(uT * 1.6 + ph); transformed.z += position.y * ${(sway * 0.6).toFixed(3)} * cos(uT * 1.3 + ph);`); }
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 tx = vMapUv * vec2(textureSize(map, 0)); float lod = .5 * log2(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx)))); diffuseColor.a *= 1. + .28 * max(0., lod); }')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+  };
+  m.customProgramCacheKey = () => `leaf${sway}`; return m;
 }

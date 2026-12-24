@@ -4,11 +4,13 @@ import { World } from '../src/sim/world.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { allItems, countItem, containersOf, sizeOf, cargoSize } from '../src/sim/inventory.js';
 import { ITEMS, LOOT_TABLES, weaponStats } from '../src/sim/items.js';
+import { hurtAnimal, makeAnimal } from '../src/sim/animals.js';
 import { makeZombie } from '../src/sim/zombies.js';
 import { carTrouble } from '../src/sim/vehicles.js';
 
 const map = generateWorld();
-const fresh = () => { const w = new World({ map, seed: 5 }), p = w.addPlayer('p'); w.vehicles = w.vehicles.filter((v) => Math.hypot(v.x - map.places[0].x, v.z - map.places[0].z) > 90); return [w, p]; };
+const fresh = () => { const w = new World({ map, seed: 5 }), p = w.addPlayer('p'); w.animals = []; bare(w, p); w.vehicles = w.vehicles.filter((v) => !v.starter && Math.hypot(v.x - map.places[0].x, v.z - map.places[0].z) > 90); return [w, p]; };
+const bare = (w, p) => { p.gear.shoulder = p.gear.melee = null; p.gear.body.cargo = []; p.gear.legs.cargo = []; p.hotbar.fill(null); p.held = null; w.stow(p, w.make('bandage')); w.stow(p, w.make('apple', 2)); };
 const run = (w, sec) => { for (let i = 0; i < sec * 60; i++) w.step(); };
 const tele = (w, p, x, z) => { p.x = x; p.z = z; p.y = map.terrain.height(x, z); p.vx = p.vy = p.vz = 0; };
 const arm = (w, p, item, ammo) => { const it = w.make(item, 1, { ammo }); for (const s of ITEMS[item].slots) if (!p.gear[s]) { p.gear[s] = it; break; } p.held = it.uid; return it; };
@@ -84,7 +86,7 @@ test('поява далеко від зомбі', () => { const [w, p] = fresh()
 
 test('голод і спрага вбивають, спорядження падає на землю', () => {
   const [w, p] = fresh(); w.zombies = []; p.food = p.water = 0; p.hp = 1; const before = w.loot.size; run(w, 3);
-  assert.equal(p.alive, false); assert.equal(w.loot.size, before + 3); w.action('p', { type: 'respawn' }); assert.equal(p.alive, true); assert.equal(has(p, 'bandage'), 1);
+  assert.equal(p.alive, false); assert.equal(w.loot.size, before + 3); w.action('p', { type: 'respawn' }); assert.equal(p.alive, true); assert.equal(has(p, 'bandage'), 2); assert.equal(p.gear.shoulder.item, 'ak');
 });
 test('бинт зупиняє кровотечу', () => {
   const [w, p] = fresh(); w.zombies = []; p.bleeding = 2; assert.ok(p.hotbar[0], 'бинт у швидкій комірці');
@@ -127,7 +129,7 @@ test('броня зменшує шкоду', () => {
   const [w, p] = fresh(); w.hurt(p, 10, 'zombie'); const a = 100 - p.hp; p.hp = 100; p.gear.vest = w.make('platevest'); p.gear.head = w.make('helmet'); w.hurt(p, 10, 'zombie'); assert.ok(100 - p.hp < a * 0.7);
 });
 
-const carTest = () => { const w = new World({ map, seed: 5 }), p = w.addPlayer('p'); w.zombies = []; const v = w.vehicles[0]; const r = map.roads.find((q) => q.pts.length > 5).pts; v.x = r[5][0]; v.z = r[5][1]; v.y = map.terrain.height(v.x, v.z); v.yaw = Math.atan2(-(r[8][0] - r[5][0]), -(r[8][1] - r[5][1])); tele(w, p, v.x, v.z); return [w, p, v]; };
+const carTest = () => { const w = new World({ map, seed: 5 }), p = w.addPlayer('p'); bare(w, p); w.animals = []; w.zombies = []; w.vehicles = w.vehicles.filter((q) => !q.starter); const v = w.vehicles[0]; const r = map.roads.find((q) => q.pts.length > 5).pts; v.x = r[5][0]; v.z = r[5][1]; v.y = map.terrain.height(v.x, v.z); v.yaw = Math.atan2(-(r[8][0] - r[5][0]), -(r[8][1] - r[5][1])); tele(w, p, v.x, v.z); return [w, p, v]; };
 test('машина їде, повертає, гальмує, випускає водія', () => {
   const [w, p, v] = carTest(); assert.equal(carTrouble(v), null); w.enterCar(p, v); const x = v.x, z = v.z, f = v.fuel, yaw = v.yaw;
   w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.hypot(v.x - x, v.z - z) > 6, `${Math.hypot(v.x - x, v.z - z)}`); assert.ok(v.speed > 4 && v.fuel < f); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) < 0.5);
@@ -147,6 +149,59 @@ test('багажник тримає речі, машина збиває зомб
 test('машина не проїжджає крізь стіни', () => {
   const [w, p, v] = carTest(), b = map.buildings.find((q) => q.type === 'barracks'), i = b.inside; v.x = i.minX - 8; v.z = b.z; v.yaw = -Math.PI / 2; v.y = map.terrain.height(v.x, v.z); w.vehicles = [v];
   w.enterCar(p, v); w.setInput('p', { mz: 1 }); run(w, 4); assert.ok(v.x < i.minX, `${v.x} ${i.minX}`); assert.ok(v.hp < 85);
+});
+test('машина стоїть рівно, стрибає з пагорба і не вибухає', () => {
+  const [w, p, v] = carTest(); w.enterCar(p, v); run(w, 2); assert.ok(Math.abs(v.y - map.terrain.height(v.x, v.z)) < 0.12, `${v.y - map.terrain.height(v.x, v.z)}`);
+  v.y += 2; let min = 9; for (let i = 0; i < 240; i++) { w.step(); min = Math.min(min, v.y - map.terrain.height(v.x, v.z)); } assert.ok(min > -0.35 && Math.abs(v.vy) < 0.1 && Math.abs(v.pitch) < 0.4, `${min} ${v.vy} ${v.pitch}`);
+  // довга їзда туди-сюди по бездоріжжю
+  for (let s = 0; s < 40; s++) { w.setInput('p', { mz: 1, mx: Math.sin(s) }); p.hp = 100; v.hp = 100; v.fuel = 20; run(w, 1); assert.ok(Number.isFinite(v.x + v.y + v.yaw + v.pitch + v.roll) && Math.abs(v.w) < 5 && Math.abs(v.speed) < 40, `${s}`); }
+});
+test('машина штовхає машину', () => {
+  const [w, p, v] = carTest(), f = [-Math.sin(v.yaw), -Math.cos(v.yaw)], o = w.vehicles[1]; Object.assign(o, { x: v.x + f[0] * 9, z: v.z + f[1] * 9, yaw: v.yaw, settled: false }); o.y = map.terrain.height(o.x, o.z); w.vehicles = [v, o]; const x = o.x, z = o.z;
+  w.enterCar(p, v); w.setInput('p', { mz: 1 }); run(w, 3); assert.ok(Math.hypot(o.x - x, o.z - z) > 0.5); assert.ok(Math.hypot(o.x - v.x, o.z - v.z) > 2.5);
+});
+test('на старті є зброя з набоями і справна машина поруч', () => {
+  const w = new World({ map, seed: 11 }); for (let i = 0; i < 8; i++) { const p = i ? (w.respawn(w.players.get('p')), w.players.get('p')) : w.addPlayer('p'), v = w.vehicles.filter((q) => q.starter); assert.equal(v.length, 1); assert.equal(carTrouble(v[0]), null); assert.ok(Math.hypot(v[0].x - p.x, v[0].z - p.z) < 45); assert.equal(p.gear.shoulder.ammo, 30); assert.equal(has(p, 'ammo545'), 60); assert.ok(v[0].cargo.length >= 4); }
+});
+const field = (() => { for (let i = 0; i < 4000; i++) { const x = Math.sin(i * 3.1) * 300, z = Math.cos(i * 1.7) * 300; if (map.terrain.height(x, z) > 3 && map.terrain.slope(x, z) < 0.12 && !map.isRoad(x, z) && !map.col.near(x, z, 26).length && !map.bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 8)) return [x, z]; } throw new Error('немає поля'); })();
+test('зір: дистанція залежить від пози, часу доби й напрямку', () => {
+  const spot = (d, input, hour, back) => { const [w, p] = fresh(); w.time = hour; tele(w, p, ...field); w.setInput('p', input); const z = makeZombie(w, field[0] + d, field[1]); z.yaw = back ? -Math.PI / 2 : Math.PI / 2; z.timer = 99; z.tx = z.x; z.tz = z.z; w.zombies = [z]; run(w, 6); return z.state; };
+  assert.equal(spot(8, {}, 12), 'chase'); assert.equal(spot(24, {}, 12), 'idle'); assert.equal(spot(8, { crouch: true }, 12), 'idle'); assert.equal(spot(10, {}, 24), 'idle'); assert.equal(spot(8, {}, 12, true), 'idle');
+});
+test('слух: біг чутно, присівши ні, стіни глушать, камінь відвертає', () => {
+  const [w, p] = fresh(); tele(w, p, ...field); const z = makeZombie(w, field[0] + 6, field[1]); z.yaw = -Math.PI / 2; w.zombies = [z];
+  p.pace = 6; w.noise(p.x, p.z, 11, p); assert.equal(z.state, 'search'); assert.ok(p.loud >= 11);
+  z.state = 'idle'; w.noise(p.x, p.z, 1.2, p); assert.equal(z.state, 'idle');
+  const b = map.buildings.find((q) => q.type === 'house').inside; z.x = (b.minX + b.maxX) / 2; z.z = b.minZ - 6; w.noise((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 12); assert.equal(z.state, 'idle');
+  tele(w, p, ...field); z.x = field[0] + 22; z.z = field[1]; w.setInput('p', { yaw: -Math.PI / 2 }); w.step(); w.action('p', { type: 'throw' }); run(w, 3); assert.equal(z.state, 'search');
+});
+test('тихе вбивство ззаду', () => {
+  const [w, p] = fresh(); tele(w, p, ...field); arm(w, p, 'knife'); const z = makeZombie(w, field[0] + 1.3, field[1]); z.yaw = -Math.PI / 2; z.timer = 99; z.tx = z.x; z.tz = z.z; w.zombies = [z];
+  w.setInput('p', { yaw: -Math.PI / 2, pitch: -0.2, crouch: true, fire: true }); run(w, 0.6); assert.equal(z.state, 'dead');
+});
+test('тварини: тікають, нападають, дають м\'ясо', () => {
+  const [w, p] = fresh(); w.zombies = []; tele(w, p, ...field); const d = makeAnimal(w, 'deer', field[0] + 14, field[1]); w.animals = [d]; run(w, 3); assert.ok(Math.hypot(d.x - p.x, d.z - p.z) > 18, d.state);
+  const wolf = makeAnimal(w, 'wolf', field[0] + 9, field[1]); wolf.yaw = Math.PI / 2; w.animals = [wolf]; run(w, 6); assert.ok(p.hp < 100); p.hp = 100; p.bleeding = 0;
+  const hare = makeAnimal(w, 'hare', p.x + 1.2, p.z); w.animals = [hare]; hurtAnimal(w, hare, 50, p, 0, 0); assert.equal(hare.state, 'dead'); arm(w, p, 'knife'); p.input = { ...p.input, yaw: -Math.PI / 2, pitch: -0.9 }; w.step(); w.action('p', { type: 'interact' }); run(w, 4); assert.equal(has(p, 'rawmeat'), 1); assert.equal(w.animals.length, 0);
+});
+test('вогнище: скласти, посмажити, зігрітися', () => {
+  const [w, p] = fresh(); w.zombies = []; tele(w, p, ...field); w.stow(p, w.make('wood', 4)); w.stow(p, w.make('matches', 5)); w.stow(p, w.make('rawmeat', 1)); p.warmth = 20; w.time = 24;
+  w.action('p', { type: 'craft', id: 'fire' }); run(w, 3.5); assert.equal(w.fires.length, 1); assert.equal(has(p, 'wood'), 1); assert.equal(has(p, 'matches'), 4);
+  const f = w.fires[0]; w.setInput('p', { yaw: Math.atan2(-(f.x - p.x), -(f.z - p.z)), pitch: -0.85 }); w.step(); w.action('p', { type: 'interact' }); run(w, 4); assert.equal(has(p, 'meat'), 1); assert.equal(has(p, 'rawmeat'), 0); run(w, 5); assert.ok(p.warmth > 22, `${p.warmth}`);
+});
+test('дощ і ніч морозять, хвороба й перелом лікуються', () => {
+  const [w, p] = fresh(); w.zombies = []; tele(w, p, ...field); w.time = 24; w.weather = { rain: 1, to: 1, next: 999 }; const a = p.warmth; run(w, 60); assert.ok(p.wet > 0.4 && p.warmth < a, `${p.wet} ${p.warmth}`);
+  p.sick = 80; p.broken = true; const c = w.make('pills'), s = w.make('splint'); w.stow(p, c); w.stow(p, s); w.action('p', { type: 'use', uid: c.uid }); run(w, 2); assert.equal(p.sick, 0); w.action('p', { type: 'use', uid: s.uid }); run(w, 4); assert.equal(p.broken, false);
+});
+test('брудна зброя клинить, R виправляє, набір чистить', () => {
+  const [w, p] = fresh(); w.zombies = []; tele(w, p, ...field); const g = arm(w, p, 'ak', 30); g.cond = 0; for (let i = 0; i < 20 && !g.jam; i++) { g.ammo = 30; w.setInput('p', { fire: true }); run(w, 0.5); } assert.ok(g.jam);
+  w.setInput('p', {}); w.step(); w.action('p', { type: 'reload' }); run(w, 1.5); assert.equal(g.jam, false); const k = w.make('cleankit'); w.stow(p, k); w.action('p', { type: 'use', uid: k.uid }); run(w, 5); assert.equal(g.cond, 100);
+});
+test('дерево дає дрова, викинута річ падає й лишається досяжною, паркан можна перелізти', () => {
+  const [w, p] = fresh(); w.zombies = []; const t = map.trees.find((q) => map.terrain.slope(q.x, q.z) < 0.1 && map.terrain.height(q.x, q.z) > 3); tele(w, p, t.x + 1.3, t.z); arm(w, p, 'axe'); w.setInput('p', { yaw: Math.PI / 2, pitch: -0.2, fire: true }); run(w, 8); assert.ok(has(p, 'wood') + [...w.loot.values()].filter((l) => l.it.item === 'wood').length >= 1);
+  tele(w, p, ...field); w.setInput('p', {}); const a = w.make('stew'); w.stow(p, a); w.action('p', { type: 'drop', uid: a.uid }); const l = w.loot.get(a.uid); assert.ok(l.fly); run(w, 3); assert.ok(!l.fly); assert.ok(Math.abs(l.y - map.terrain.height(l.x, l.z)) < 0.05); assert.ok(w.nearbyLoot(p).includes(l));
+  const y = p.y; w.map = { ...map, col: Object.create(map.col) }; const c = { minX: p.x + 0.9, maxX: p.x + 1.1, minZ: p.z - 3, maxZ: p.z + 3, minY: y - 1, maxY: y + 1.1, stamp: 0 }; const near = map.col.near.bind(map.col); w.map.col.near = (x, z, r, out) => { const o = near(x, z, r, out); if (x + r > c.minX && x - r < c.maxX) o.push(c); return o; };
+  const x0 = p.x; w.setInput('p', { yaw: -Math.PI / 2, mz: 1 }); run(w, 1); assert.ok(p.x < x0 + 1); w.setInput('p', { yaw: -Math.PI / 2, mz: 1, jump: true }); run(w, 1); assert.ok(p.x > x0 + 1.2, `${p.x - x0}`);
 });
 test('збереження і завантаження', () => {
   const [w, p] = fresh(); p.kills = 7; p.gear.back = w.make('backpack'); w.stow(p, w.make('medkit')); const g = arm(w, p, 'ak', 12); g.att.optic = w.make('reddot'); run(w, 1);

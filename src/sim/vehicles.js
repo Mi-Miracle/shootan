@@ -2,9 +2,9 @@ import { hash2 } from './rng.js';
 
 // len, wid, h: габарити; base: колісна база; off: швидкість поза дорогою; seat: очі водія [x, y, z], машина дивиться в -z
 export const VEHICLES = {
-  niva: { name: 'Нива', len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 22, accel: 6, off: 0.85, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },
-  volga: { name: 'Волга', len: 4.75, wid: 1.8, h: 1.48, base: 2.8, track: 1.47, wheelR: 0.33, max: 28, accel: 6.6, off: 0.55, cargo: [8, 5], tank: 55, seat: [-0.38, 1.08, 0.2] },
-  bus: { name: 'Буханка', len: 4.4, wid: 1.94, h: 2.08, base: 2.3, track: 1.45, wheelR: 0.37, max: 18, accel: 4.6, off: 0.75, cargo: [8, 8], tank: 70, seat: [-0.45, 1.62, -1.15] },
+  niva: { mass: 1200, name: 'Нива', len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 22, accel: 6, off: 0.85, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },
+  volga: { mass: 1450, name: 'Волга', len: 4.75, wid: 1.8, h: 1.48, base: 2.8, track: 1.47, wheelR: 0.33, max: 28, accel: 6.6, off: 0.55, cargo: [8, 5], tank: 55, seat: [-0.38, 1.08, 0.2] },
+  bus: { mass: 1900, name: 'Буханка', len: 4.4, wid: 1.94, h: 2.08, base: 2.3, track: 1.45, wheelR: 0.37, max: 18, accel: 4.6, off: 0.75, cargo: [8, 8], tank: 70, seat: [-0.45, 1.62, -1.15] },
 };
 export const CAR_SLOTS = ['battery', 'plug', 'wheel1', 'wheel2', 'wheel3', 'wheel4'];
 export const wheelCount = (v) => [1, 2, 3, 4].filter((i) => v.att[`wheel${i}`]).length;
@@ -51,79 +51,122 @@ export function rayCar(v, ox, oy, oz, dx, dy, dz) {
 }
 
 export function makeCar(world, spot, ready) {
-  const type = spot.type, v = { uid: world.newId(), type, x: spot.x, z: spot.z, y: world.map.terrain.height(spot.x, spot.z), yaw: spot.yaw, pitch: 0, roll: 0, vx: 0, vz: 0, speed: 0, steer: 0, spin: 0,
+  const type = spot.type, v = { uid: world.newId(), type, x: spot.x, z: spot.z, y: world.map.terrain.height(spot.x, spot.z), yaw: spot.yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, susp: [0, 0, 0, 0], slip: 0, speed: 0, steer: 0, spin: 0,
     hp: ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [] };
   const miss = ready ? [] : ['battery', 'plug', 'wheel1', 'wheel3'].filter(() => world.rng.chance(0.42));
   for (const s of CAR_SLOTS) v.att[s] = miss.includes(s) ? null : world.make(s.startsWith('wheel') ? 'wheel' : s);
   return v;
 }
 
+/*
+ * Фізика: чотири пружини з амортизаторами, перенесення ваги, окреме зчеплення передніх і задніх шин,
+ * обертання за інерцією та удари з імпульсом. Усе в розрахунку на одиницю маси.
+ * w: швидкість повороту (додатна ліворуч), pv/rv: швидкості тангажа й крену, susp: стиск пружин.
+ */
+const G = 9.8, SAG = 0.085, STIFF = G / (4 * SAG), DAMP = 2.0;
+const WHEELS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+const lim = (v, m) => Math.max(-m, Math.min(m, v));
+
+/** Імпульс у точці (rx, rz) відносно центру вздовж нормалі. Повертає силу удару. */
+function strike(v, rx, rz, nx, nz, bounce, other = null, ox = 0, oz = 0) {
+  const I = (d) => (d.len ** 2 + d.wid ** 2) / 12, d = VEHICLES[v.type], rn = rz * nx - rx * nz;
+  let vn = (v.vx + v.w * rz) * nx + (v.vz - v.w * rx) * nz, k = 1 / d.mass + rn * rn / (I(d) * d.mass), on = 0, od = null;
+  if (other) { od = VEHICLES[other.type]; on = oz * nx - ox * nz; vn -= (other.vx + other.w * oz) * nx + (other.vz - other.w * ox) * nz; k += 1 / od.mass + on * on / (I(od) * od.mass); }
+  if (vn >= 0) return 0;
+  const j = -(1 + bounce) * vn / k;
+  v.vx += nx * j / d.mass; v.vz += nz * j / d.mass; v.w = lim(v.w + j * rn / (I(d) * d.mass), 4);
+  if (other) { other.vx -= nx * j / od.mass; other.vz -= nz * j / od.mass; other.w = lim(other.w - j * on / (I(od) * od.mass), 4); other.settled = false; }
+  return -vn;
+}
+const circles = (v) => { const d = VEHICLES[v.type], r = d.wid / 2 * 0.96, off = d.len / 2 - r; return [r, [-off, 0, off].map((k) => toWorld(v, 0, k))]; };
+
 export function stepCar(world, v, dt) {
   const d = VEHICLES[v.type], p = v.driver === null ? null : world.players.get(v.driver), I = p?.input, T = world.map.terrain;
-  if (!p && Math.abs(v.vx) + Math.abs(v.vz) < 0.02 && v.settled) return;
-  const ok = p && !carTrouble(v), gas = ok ? I.mz : 0;
-  v.throttle = gas;
-  let fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), sp = v.vx * fx + v.vz * fz;
-  const road = world.map.isRoad(v.x, v.z), max = d.max * (road ? 1 : d.off) * (v.hp < 25 ? 0.6 : 1);
+  if (!p && v.settled) return;
+  const ok = p && !carTrouble(v), gas = ok ? I.mz : 0, hand = !!I?.jump || !p, h = d.h * 0.36;
+  v.throttle = gas; v.locked = hand && !!p;
 
-  const steer = (I?.mx ?? 0) * (0.58 / (1 + Math.abs(sp) * 0.085));
-  v.steer += (steer - v.steer) * Math.min(1, dt * 5.5);
+  // Підвіска
+  const t = d.track / 2, b = d.base / 2; let up = 0, tp = 0, tr = 0, front = 0, rear = 0;
+  WHEELS.forEach(([sx, sz], i) => {
+    const lx = sx * t, lz = sz * b, [wx, wz] = toWorld(v, lx, lz), c = T.height(wx, wz) - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
+    v.susp[i] = Math.max(-SAG, c);
+    const load = c < -SAG ? 0 : Math.max(0, STIFF * (c + SAG) + DAMP * lim((v.susp[i] - was) / dt, 4) + (c > 0.13 ? STIFF * 5 * (c - 0.13) : 0));
+    up += load; tp += -lz * load; tr += lx * load; if (sz < 0) front += load; else rear += load;
+  });
+  const total = Math.min(1.8, up / G), fL = Math.min(1.6, front / (G / 2)), rL = Math.min(1.6, rear / (G / 2));
+
+  // Шини
+  let fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); const rx = -fz, rz = fx;
+  let vf = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz;
+  const road = world.map.isRoad(v.x, v.z), wet = 1 - world.weather.rain * 0.24, mu = (road ? 0.95 : 0.52 + d.off * 0.2) * wet, max = d.max * (road ? 1 : d.off) * (v.hp < 25 ? 0.6 : 1);
+  v.steer += ((I?.mx ?? 0) * (0.6 / (1 + Math.abs(vf) * 0.075)) - v.steer) * Math.min(1, dt * 5.5);
   let a = 0;
-  if (gas > 0) a = sp < -0.5 ? 13 : d.accel * Math.max(0, 1 - sp / max) * 1.25; else if (gas < 0) a = sp > 0.5 ? -13 : -d.accel * 0.7 * Math.max(0, 1 + sp / 6);
-  const hand = !!I?.jump || !p, slope = (T.height(v.x + fx * 1.5, v.z + fz * 1.5) - T.height(v.x - fx * 1.5, v.z - fz * 1.5)) / 3;
-  if (!hand) a -= 6 * slope;
-  sp += a * dt;
-  const drag = (hand ? 9 : 0.7) + Math.abs(sp) * (road ? 0.03 : 0.09) + (v.y < -0.25 ? 12 : 0);
-  sp = Math.sign(sp) * Math.max(0, Math.abs(sp) - drag * dt);
+  if (gas > 0) a = vf < -0.5 ? 11 : d.accel * Math.max(0, 1 - vf / max) * 1.3; else if (gas < 0) a = vf > 0.5 ? -11 : -d.accel * 0.75 * Math.max(0, 1 + vf / 6);
+  a = lim(a, mu * G * total);
+  const slope = (T.height(v.x + fx * 1.5, v.z + fz * 1.5) - T.height(v.x - fx * 1.5, v.z - fz * 1.5)) / 3, side = (T.height(v.x + rx, v.z + rz) - T.height(v.x - rx, v.z - rz)) / 2;
+  a -= G * 0.75 * lim(slope, 0.8) * total;
+  const cs = Math.cos(v.steer), sn = Math.sin(v.steer), grip = 13, slipF = (vs - v.w * b) * cs - vf * sn, slipR = vs + v.w * b;
+  const F = lim(-slipF * grip, mu * G * fL), R = lim(-slipR * grip * (hand && p ? 0.4 : 1), mu * G * rL * (hand && p ? 0.38 : 1));
+  const as = (F * cs + R) / 2 - G * 0.75 * lim(side, 0.8) * total * (Math.abs(vf) + Math.abs(vs) > 0.6 ? 1 : 0), af = a - F * sn / 2;
+  vf += af * dt; vs += as * dt;
+  const drag = ((hand ? (p ? 5.5 : 9) * mu : 0.35) + Math.abs(vf) * (road ? 0.022 : 0.07) + vf * vf * 0.0008) * total + (v.y < -0.25 ? 12 : 0);
+  vf = Math.sign(vf) * Math.max(0, Math.abs(vf) - drag * dt);
+  v.w += (-F * cs * b + R * b) / 2 / ((d.len ** 2 + d.wid ** 2) / 12) * dt; v.w *= 1 - 0.35 * dt;
+  if (Math.abs(vf) + Math.abs(vs) < 0.25 && !gas) { v.w *= 1 - Math.min(1, dt * 10); vs *= 1 - Math.min(1, dt * 10); }
+  v.slip = total > 0.2 ? Math.abs(slipR) + (hand && p ? Math.abs(vf) * 0.3 : 0) : 0;
+  v.vx = fx * vf + rx * vs; v.vz = fz * vf + rz * vs;
+  v.yaw += v.w * dt; v.x += v.vx * dt; v.z += v.vz * dt;
 
-  v.yaw -= sp / d.base * Math.tan(v.steer) * dt * (hand && p ? 1.35 : 1);
-  fx = -Math.sin(v.yaw); fz = -Math.cos(v.yaw);
-  // Бічне ковзання: ручник і ґрунт тримають гірше
-  const lx = v.vx - fx * (v.vx * fx + v.vz * fz), lz = v.vz - fz * (v.vx * fx + v.vz * fz), keep = Math.exp(-dt * (hand && p ? 2 : road ? 11 : 6.5));
-  v.vx = fx * sp + lx * keep; v.vz = fz * sp + lz * keep;
-  v.x += v.vx * dt; v.z += v.vz * dt;
+  // Кузов: гальмування клює носом, поворот кренить назовні
+  const fall = v.vy; v.vy = (v.vy ?? 0) + (up - G) * dt; v.y += v.vy * dt;
+  v.pv += (tp + lim(af, 12) * h * 0.8) / (d.len ** 2 / 10) * dt; v.rv += (tr + lim(as, 12) * h * 0.75) / (d.wid ** 2 / 4.2) * dt;
+  v.pv *= 1 - Math.min(1, 1.2 * dt); v.rv *= 1 - Math.min(1, 1.6 * dt);
+  v.pitch = lim(v.pitch + v.pv * dt, 0.85); v.roll = lim(v.roll + v.rv * dt, 0.75);
+  const g0 = T.height(v.x, v.z); if (v.y < g0 - 0.3) { v.y = g0 - 0.3; v.vy = Math.max(0, v.vy); }
+  if (fall < -5.5 && total > 1.5 && !(v.bump > 0)) { v.bump = 1; v.hp = Math.max(0, v.hp + (fall + 5.5) * 3); world.emit({ type: 'crash', x: v.x, y: v.y, z: v.z, hit: -fall }); }
+  v.bump = Math.max(0, (v.bump ?? 0) - dt);
 
-  const r = d.wid / 2 * 0.96, off = d.len / 2 - r;
-  for (const k of [-off, 0, off]) {
-    let [cx, cz] = toWorld(v, 0, k);
+  // Удари об світ та інші машини
+  const [r, ring] = circles(v);
+  const blow = (hit, x, z, k) => { if (hit > 2.5) { v.hp = Math.max(0, v.hp - (hit - 2.5) * 3 * k); world.emit({ type: 'crash', x, y: v.y + 0.6, z, hit }); world.noise(x, z, 14 + hit * 2, p); if (p && hit > 10) world.hurt(p, (hit - 10) * 4 * k, 'crash'); } };
+  for (const at of ring) {
+    let [cx, cz] = at;
     for (const c of world.map.col.near(cx, cz, r)) {
       if (c.maxY < v.y + 0.4 || c.minY > v.y + d.h) continue;
-      const qx = c.cyl ? c.x : Math.max(c.minX, Math.min(c.maxX, cx)), qz = c.cyl ? c.z : Math.max(c.minZ, Math.min(c.maxZ, cz)), R = r + (c.cyl ? c.r : 0);
+      const qx = c.cyl ? c.x : Math.max(c.minX, Math.min(c.maxX, cx)), qz = c.cyl ? c.z : Math.max(c.minZ, Math.min(c.maxZ, cz)), rr = r + (c.cyl ? c.r : 0);
       let nx = cx - qx, nz = cz - qz; const dist = Math.hypot(nx, nz);
-      if (dist >= R) continue;
+      if (dist >= rr) continue;
       if (dist < 1e-4) { nx = v.x - (c.cyl ? c.x : (c.minX + c.maxX) / 2); nz = v.z - (c.cyl ? c.z : (c.minZ + c.maxZ) / 2); }
       const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
-      v.x += nx * (R - dist); v.z += nz * (R - dist); cx += nx * (R - dist); cz += nz * (R - dist);
-      const hit = -(v.vx * nx + v.vz * nz);
-      if (hit > 0) {
-        v.vx += nx * hit * 1.15; v.vz += nz * hit * 1.15; v.yaw += Math.sign(k) * (nx * Math.cos(v.yaw) - nz * Math.sin(v.yaw)) * Math.min(0.04, hit * 0.006);
-        if (hit > 3) { v.hp = Math.max(0, v.hp - (hit - 3) * 3.2); world.emit({ type: 'crash', x: cx, y: v.y + 0.6, z: cz, hit }); if (p && hit > 10) world.hurt(p, (hit - 10) * 4, 'crash'); }
-      }
+      v.x += nx * (rr - dist); v.z += nz * (rr - dist); cx += nx * (rr - dist); cz += nz * (rr - dist);
+      blow(strike(v, cx - nx * r - v.x, cz - nz * r - v.z, nx, nz, 0.18), cx, cz, 1);
     }
   }
-  for (const o of world.vehicles) if (o !== v) {
-    const dx = v.x - o.x, dz = v.z - o.z, l = Math.hypot(dx, dz) || 1, min = (d.len + VEHICLES[o.type].len) * 0.3;
-    if (l < min) { const k = min - l; v.x += dx / l * k; v.z += dz / l * k; v.vx *= 0.8; v.vz *= 0.8; }
+  for (const o of world.vehicles) if (o !== v && Math.abs(o.x - v.x) < 6 && Math.abs(o.z - v.z) < 6 && Math.abs(o.y - v.y) < 1.8) {
+    const [q, other] = circles(o);
+    for (const [ax, az] of circles(v)[1]) for (const [bx, bz] of other) {
+      let nx = ax - bx, nz = az - bz; const l = Math.hypot(nx, nz) || 1; if (l >= r + q) continue; nx /= l; nz /= l;
+      const k = (r + q - l) / 2; v.x += nx * k; v.z += nz * k; o.x -= nx * k; o.z -= nz * k; o.settled = false;
+      const hit = strike(v, ax - nx * r - v.x, az - nz * r - v.z, nx, nz, 0.15, o, bx + nx * q - o.x, bz + nz * q - o.z); if (hit > 2.5) { blow(hit, ax, az, 0.7); o.hp = Math.max(0, o.hp - (hit - 2.5) * 2); }
+    }
   }
-  const lim = T.half - 14; v.x = Math.max(-lim, Math.min(lim, v.x)); v.z = Math.max(-lim, Math.min(lim, v.z));
+  const edge = T.half - 14; v.x = lim(v.x, edge); v.z = lim(v.z, edge);
 
-  v.speed = v.vx * fx + v.vz * fz; v.spin += v.speed / d.wheelR * dt;
-  const H = (x, z) => { const [wx, wz] = toWorld(v, x, z); return T.height(wx, wz); }, t = d.track / 2, b = d.base / 2;
-  const fl = H(-t, -b), fr = H(t, -b), rl = H(-t, b), rr = H(t, b), k = Math.min(1, dt * 14), y = (fl + fr + rl + rr) / 4;
-  v.y += (y - v.y) * Math.min(1, dt * 20); v.pitch += (Math.atan2((fl + fr - rl - rr) / 2, d.base) - v.pitch) * k; v.roll += (Math.atan2((fr + rr - fl - rl) / 2, d.track) - v.roll) * k;
-  v.settled = !p && Math.abs(v.speed) < 0.02 && Math.abs(y - v.y) < 0.01;
+  fx = -Math.sin(v.yaw); fz = -Math.cos(v.yaw); v.speed = v.vx * fx + v.vz * fz; v.spin += v.speed / d.wheelR * dt;
+  v.rest = !p && Math.hypot(v.vx, v.vz) < 0.06 && Math.abs(v.vy) + Math.abs(v.pv) + Math.abs(v.rv) + Math.abs(v.w) < 0.05 ? (v.rest ?? 0) + dt : 0; v.settled = v.rest > 0.5;
+  if (v.settled) v.vx = v.vz = v.speed = 0;
 
   if (ok) {
     v.fuel = Math.max(0, v.fuel - (0.006 + Math.abs(gas) * 0.045) * dt);
-    if ((v.noiseIn = (v.noiseIn ?? 0) - dt) < 0) { v.noiseIn = 0.6; world.noise(v.x, v.z, gas ? 48 : 22); }
+    if ((v.noiseIn = (v.noiseIn ?? 0) - dt) < 0) { v.noiseIn = 0.6; world.noise(v.x, v.z, gas ? 30 : 14, p); }
     if (v.y < -0.7) v.hp = Math.max(0, v.hp - 6 * dt);
   }
-  const fast = Math.hypot(v.vx, v.vz);
-  for (const z of world.zombies) {
-    if (z.state === 'dead' || Math.abs(z.x - v.x) > 4 || Math.abs(z.z - v.z) > 4) continue;
-    if (fast > 3.5 && carDistance(v, z.x, z.z) < 0.3) {
-      world.hurtZombie(z, fast * 11, p ?? { id: null, x: v.x, z: v.z, kills: 0 }, v.vx / fast * 1.6, v.vz / fast * 1.6, true);
-      world.emit({ type: 'thump', x: z.x, y: z.y + 0.9, z: z.z }); v.vx *= 0.9; v.vz *= 0.9; v.hp = Math.max(0, v.hp - 1.2);
-    }
+  const fast = Math.hypot(v.vx, v.vz); if (fast < 3) return;
+  const hitter = p ?? { id: null, x: v.x, z: v.z, kills: 0 };
+  for (const [list, hurt] of [[world.zombies, 'hurtZombie'], [world.animals, 'hurtAnimal']]) for (const z of list) {
+    if (z.state === 'dead' || Math.abs(z.x - v.x) > 4 || Math.abs(z.z - v.z) > 4 || carDistance(v, z.x, z.z) > 0.3) continue;
+    world[hurt](z, fast * 11, hitter, v.vx / fast * fast * 0.35, v.vz / fast * fast * 0.35, true); if (z.state === 'dead') { z.vy = Math.min(5, fast * 0.32); z.grounded = false; }
+    const m = z.type === 'cow' || z.type === 'deer' ? 0.72 : z.type ? 0.93 : 0.9; world.emit({ type: 'thump', x: z.x, y: z.y + 0.9, z: z.z }); v.vx *= m; v.vz *= m; v.hp = Math.max(0, v.hp - (m < 0.8 ? 8 : 1.2));
   }
 }

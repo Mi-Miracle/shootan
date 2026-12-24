@@ -32,7 +32,7 @@ class Body {
     b.hips.position.y = HY - 0.02 - Math.abs(s) * amp * 0.07 - limp * Math.max(0, s) * 0.12; b.hips.rotation.set(-0.04 - run * 0.08, s * amp * 0.14, c * amp * 0.05 + limp * s * 0.25);
     b.legL.rotation.set(legF(s) + 0.06, 0, 0); b.legR.rotation.set(legF(-s) * (1 - limp) + 0.06, 0, 0); b.shinL.rotation.x = knee(c); b.shinR.rotation.x = knee(-c) * (1 - limp * 1.6); b.footL.rotation.x = -b.legL.rotation.x * 0.4 - b.shinL.rotation.x * 0.45; b.footR.rotation.x = -b.legR.rotation.x * 0.4 - b.shinR.rotation.x * 0.45;
     b.spine.rotation.set(-0.12 - run * 0.14 - C * 0.05 + stun * 0.35, -s * amp * 0.13, w * 0.04 + this.tilt * 0.12); b.chest.rotation.set(-0.12 - run * 0.08, -s * amp * 0.16 + w2 * 0.05, this.tilt * 0.12);
-    b.neck.rotation.set(0.08 - 0.1 * C, 0, 0); b.head.rotation.set(0.12 + run * 0.12 + C * 0.1, w2 * 0.25 * (1 - C), this.tilt * 0.5 + w * 0.1 + (C ? Math.sin(t * 9 + z.id) * 0.04 : 0));
+    const A = (this.alert = lerp(this.alert ?? 0, z.state === 'alert' ? 1 : 0, Math.min(1, dt * 6))); b.neck.rotation.set(0.08 - 0.1 * C + A * 0.16, Math.sin(t * 1.9 + z.id) * 0.35 * A, 0); b.head.rotation.set(0.12 + run * 0.12 + C * 0.1, w2 * 0.25 * (1 - C), this.tilt * 0.5 + w * 0.1 + (C ? Math.sin(t * 9 + z.id) * 0.04 : 0));
     const hit = z.attack > 0 ? Math.sin((1 - z.attack / 0.42) * Math.PI) : 0;
     b.armL.rotation.set(0.12 + C * 1.15 - s * amp * 0.45 + hit * 0.55, 0, 0.1 - C * 0.12); b.armR.rotation.set(0.12 + C * 0.9 + s * amp * 0.45 + hit * 0.95, 0, -0.1 + C * 0.12);
     b.foreL.rotation.set(0.35 + C * (0.2 + w * 0.12) - hit * 0.3, 0, 0); b.foreR.rotation.set(0.3 + C * (0.45 - w * 0.15) - hit * 0.5, 0, 0); b.handL.rotation.set(-0.25 * C + 0.2, 0, 0); b.handR.rotation.set(-0.3 * C + 0.25, 0, 0);

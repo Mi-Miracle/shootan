@@ -1,0 +1,41 @@
+import { SURVIVAL } from './config.js';
+import { ITEMS } from './items.js';
+import { containersOf } from './inventory.js';
+import { buildingAt } from './senses.js';
+import { clamp } from './rng.js';
+
+/* Погода, тепло, хвороба, вогнище і ремесло. */
+export const makeWeather = (rng) => ({ rain: 0, to: 0, next: rng.range(150, 320) });
+export function stepWeather(world, dt) {
+  const w = world.weather, r = world.rng; w.next -= dt;
+  if (w.next < 0) { w.to = w.to > 0 ? 0 : r.chance(0.6) ? r.range(0.45, 1) : 0; w.next = w.to > 0 ? r.range(90, 210) : r.range(180, 420); }
+  w.rain += clamp(w.to - w.rain, -dt * 0.05, dt * 0.05);
+}
+
+/** Повітря, вітер, одяг, вогонь: скільки градусів відчуває гравець. */
+export function feltTemp(world, p) {
+  const roof = !!buildingAt(world, p.x, p.z), car = p.vehicle !== null; let warm = 0;
+  for (const g of Object.values(p.gear)) if (g) warm += ITEMS[g.item].warm ?? 0;
+  let t = 17 - world.nightness() * 11 - (roof || car ? 0 : world.weather.rain * 4) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 : 0) + (car ? 10 : 0) + (p.pace > 5 ? 4 : 0);
+  for (const f of world.fires) if (f.fuel > 0) { const d = Math.hypot(f.x - p.x, f.z - p.z); if (d < 5) t += 26 * (1 - d / 5) + 4; }
+  return t;
+}
+export function stepSurvival(world, p, dt) {
+  const C = SURVIVAL, roof = p.vehicle !== null || !!buildingAt(world, p.x, p.z), near = world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 4);
+  p.wet = clamp(p.wet + (p.y < -0.6 && !roof ? 0.4 : !roof && world.weather.rain > 0.15 ? world.weather.rain * 0.012 : near ? -0.045 : -0.006) * dt, 0, 1);
+  p.felt = feltTemp(world, p); p.warmth = clamp(p.warmth + clamp((p.felt - C.comfort) * 0.045, -0.7, 1.6) * dt, 0, 100);
+  if (p.sick > 0) { p.sick = Math.max(0, p.sick - dt * C.heal); p.cough = (p.cough ?? 6) - dt; if (p.cough < 0) { p.cough = world.rng.range(9, 20); world.noise(p.x, p.z, 9, p); world.emit({ type: 'cough', player: p.id }); } }
+}
+
+// need: що витрачається; tool: потрібне, але лишається
+export const RECIPES = {
+  fire: { name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, смажить м\'ясо й відлякує вовків' },
+  splint: { name: 'Шина', need: { wood: 1, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
+  rags: { name: 'Бинти з одягу', cloth: true, need: {}, out: ['bandage', 2], time: 2.5, about: 'Рве зайву річ із тканини' },
+  furgloves: { name: 'Рукавиці зі шкіри', need: { hide: 1 }, tool: 'knife', out: ['gloves', 1], time: 3, about: 'Тепло для рук' },
+  furpack: { name: 'Рюкзак зі шкіри', need: { hide: 4 }, tool: 'knife', out: ['backpack', 1], time: 5, about: 'Місце 7×6' },
+};
+export const cargoCount = (p, item) => containersOf(p).reduce((s, c) => s + c.cargo.reduce((n, i) => n + (i.item === item ? i.count : 0), 0), 0);
+export const clothOf = (p) => containersOf(p).flatMap((c) => c.cargo).find((i) => ITEMS[i.item].cloth && !i.cargo?.length);
+export const has = (p, item) => Object.values(p.gear).some((g) => g?.item === item) || cargoCount(p, item) > 0;
+export const canCraft = (p, id) => { const R = RECIPES[id]; return !!R && Object.entries(R.need).every(([i, n]) => cargoCount(p, i) >= n) && (!R.tool || has(p, R.tool)) && (!R.cloth || !!clothOf(p)); };

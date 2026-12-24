@@ -76,7 +76,7 @@ export class Colliders {
 
   /** Найближче влучання променя в статичний світ: {t, kind} або null. */
   raycast(ox, oy, oz, dx, dy, dz, max) {
-    let best = max, kind = null;
+    let best = max, kind = null, col = null;
     const stamp = ++this.stamp;
     for (let s = 0; s <= max + 2; s += 2) {
       if (s - 12 > best) break;
@@ -86,7 +86,7 @@ export class Colliders {
         if (c.stamp === stamp) continue;
         c.stamp = stamp;
         const t = c.cyl ? rayCylinder(ox, oy, oz, dx, dy, dz, c) : rayBox(ox, oy, oz, dx, dy, dz, c);
-        if (t !== null && t < best) { best = t; kind = c.mat ?? 'wood'; }
+        if (t !== null && t < best) { best = t; kind = c.mat ?? 'wood'; col = c; }
       }
     }
     for (let s = 1; s < best + 1; s += 1) {
@@ -100,7 +100,7 @@ export class Colliders {
         return { t: Math.max(0, hi), kind: 'ground' };
       }
     }
-    return kind ? { t: best, kind } : null;
+    return kind ? { t: best, kind, col } : null;
   }
 
   clear(ax, ay, az, bx, by, bz) {

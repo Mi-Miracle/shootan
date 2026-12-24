@@ -1,8 +1,8 @@
 import { ZOMBIE, PLAYER } from './config.js';
+import { buildingAt, sees, wrap } from './senses.js';
 import { carDistance } from './vehicles.js';
 
 const TAU = Math.PI * 2;
-const wrap = (a) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 
 export function makeZombie(world, x, z) {
   const r = world.rng;
@@ -10,34 +10,16 @@ export function makeZombie(world, x, z) {
     id: world.newId(), x, z, y: world.map.terrain.height(x, z), vx: 0, vy: 0, vz: 0, grounded: true,
     yaw: r.range(-Math.PI, Math.PI), hp: ZOMBIE.hp, state: 'idle', homeX: x, homeZ: z, look: r.int(0, 5),
     speed: r.range(ZOMBIE.runMin, ZOMBIE.runMax), timer: r.range(0, 4), sense: r.next() * 0.25, target: null,
-    tx: x, tz: z, lost: 0, stuck: 0, dodge: 0, dodgeSide: 1, attack: 0, cool: 0, stun: 0, deadFor: 0, growl: r.range(2, 9), pace: 0,
+    tx: x, tz: z, lost: 0, stuck: 0, dodge: 0, dodgeSide: 1, attack: 0, cool: 0, stun: 0, deadFor: 0, growl: r.range(2, 9), pace: 0, aware: 0,
   };
-}
-
-const buildingAt = (world, x, z) => world.map.buildings.find((b) => b.inside
-  && x > b.inside.minX && x < b.inside.maxX && z > b.inside.minZ && z < b.inside.maxZ);
-
-function canSee(world, z, p, d) {
-  const night = world.nightness();
-  let range = ZOMBIE.sightDay + (ZOMBIE.sightNight - ZOMBIE.sightDay) * night;
-  if (p.crouched) range *= 0.45; else if (p.pace > 5) range *= 1.2;
-  if (p.flashlight && night > 0.4) range *= 1.7;
-  if (z.state === 'chase') range *= 1.5;
-  if (d > range) return false;
-  const dx = p.x - z.x, dz = p.z - z.z;
-  const facing = (-Math.sin(z.yaw) * dx - Math.cos(z.yaw) * dz) / (d || 1);
-  if (z.state !== 'chase' && facing < 0.2 && d > (p.crouched ? 1.4 : 3)) return false;
-  return world.map.col.clear(z.x, z.y + 1.55, z.z, p.x, p.y + (p.crouched ? 0.9 : 1.5), p.z);
-}
-
-export function alertZombie(z, x, zz) {
-  if (z.state === 'dead' || z.state === 'chase') return;
-  z.state = 'search'; z.tx = x; z.tz = zz; z.timer = 14;
 }
 
 export function stepZombie(world, z, dt) {
   const col = world.map.col, rng = world.rng;
-  if (z.state === 'dead') { z.deadFor += dt; return; }
+  if (z.state === 'dead') { // тіло летить від удару і ковзає
+    if (z.deadFor < 3) { const k = z.grounded ? Math.exp(-dt * 5) : 1; z.vx *= k; z.vz *= k; col.move(z, 0.3, 0.5, 0.3, PLAYER.gravity, dt); }
+    z.deadFor += dt; return;
+  }
 
   let near = null, nd = Infinity;
   for (const p of world.players.values()) {
@@ -49,16 +31,17 @@ export function stepZombie(world, z, dt) {
   z.cool -= dt; z.stun -= dt; z.dodge -= dt; z.growl -= dt;
   if (z.growl < 0) { z.growl = z.state === 'chase' ? rng.range(1.5, 4) : rng.range(6, 16); if (nd < 45) world.emit({ type: 'growl', x: z.x, y: z.y, z: z.z, angry: z.state === 'chase' }); }
 
+  // Зір наповнює настороженість поступово, а помічає лише коли вона повна. Слух керує станом search у senses.js
   z.sense -= dt;
   if (z.sense < 0) {
-    z.sense = 0.22;
-    if (canSee(world, z, near, nd)) {
-      if (z.state !== 'chase') { world.emit({ type: 'growl', x: z.x, y: z.y, z: z.z, angry: true }); z.growl = 3; }
-      z.state = 'chase'; z.target = near.id; z.lost = 0; z.tx = near.x; z.tz = near.z;
-    } else {
-      const loud = near.vehicle === null && near.grounded ? (near.pace > 5 ? 15 : near.pace > 2.5 ? 6 : 0) * world.quietness(near) : 0;
-      if (nd < loud) alertZombie(z, near.x, near.z);
-    }
+    const tick = 0.2; z.sense = tick; const chase = z.state === 'chase', k = sees(world, z, near, nd, ZOMBIE.sight * (chase ? ZOMBIE.chaseSight : 1), chase);
+    if (chase) { if (k > 0) { z.target = near.id; z.lost = 0; z.tx = near.x; z.tz = near.z; } }
+    else if (k > 0) {
+      z.aware += (0.3 + k * 3.2) * tick;
+      if (z.aware >= 1) { z.state = 'chase'; z.target = near.id; z.lost = 0; z.tx = near.x; z.tz = near.z; world.emit({ type: 'growl', x: z.x, y: z.y, z: z.z, angry: true, spot: true }); z.growl = 3; }
+      else if (z.aware > 0.3 && z.state !== 'alert') { z.state = 'alert'; z.timer = 3; }
+      if (z.state === 'alert') { z.tx = near.x; z.tz = near.z; z.timer = 3; }
+    } else z.aware = Math.max(0, z.aware - 0.16 * tick);
   }
 
   let speed = 0, gx = z.tx, gz = z.tz;
@@ -68,7 +51,7 @@ export function stepZombie(world, z, dt) {
     if (!p || !p.alive) { z.state = 'idle'; z.timer = 2; z.attack = 0; }
     else {
       if (z.lost < 1.2) { z.tx = p.x; z.tz = p.z; } // ще секунду «відчуває», куди побіг гравець
-      if (z.lost > ZOMBIE.loseAfter) { z.state = 'search'; z.timer = 8; }
+      if (z.lost > ZOMBIE.loseAfter) { z.state = 'search'; z.timer = 9; z.aware = 0.55; }
       gx = z.tx; gz = z.tz; speed = z.speed;
       const car = p.vehicle === null ? null : world.carOf(p), d = car ? carDistance(car, z.x, z.z) + 0.75 : Math.hypot(p.x - z.x, p.z - z.z), dy = Math.abs(p.y - z.y);
       if (z.attack > 0) {
@@ -84,9 +67,12 @@ export function stepZombie(world, z, dt) {
       }
     }
   } else if (z.state === 'search') {
-    z.timer -= dt; speed = z.speed * 0.62;
-    if (Math.hypot(gx - z.x, gz - z.z) < 1.5) speed = 0;
+    z.timer -= dt; speed = z.speed * 0.5;
+    if (Math.hypot(gx - z.x, gz - z.z) < 1.5) { speed = 0; z.yaw = wrap(z.yaw + Math.sin(z.timer * 1.1 + z.id) * dt * 1.6); } // роззирається
     if (z.timer < 0) { z.state = 'idle'; z.timer = 1; z.homeX = z.x; z.homeZ = z.z; }
+  } else if (z.state === 'alert') { // придивляється, потім повільно йде глянути
+    z.timer -= dt; speed = z.aware > 0.6 ? ZOMBIE.walk * 1.5 : 0;
+    if (z.timer < 0) { z.state = z.aware > 0.5 ? 'search' : 'idle'; z.timer = 6; }
   } else {
     z.timer -= dt;
     if (z.timer < 0) {
@@ -120,7 +106,7 @@ export function stepZombie(world, z, dt) {
   const dist = Math.hypot(dx, dz);
   if (dist > 0.05) { dx /= dist; dz /= dist; } else { dx = dz = 0; }
   if (z.dodge > 0) { const s = z.dodgeSide; [dx, dz] = [dx * 0.25 - dz * s, dz * 0.25 + dx * s]; }
-  if (speed > 0 || z.attack > 0 || (z.state === 'chase' && dist > 0.1)) {
+  if (speed > 0 || z.attack > 0 || z.state === 'alert' || (z.state === 'chase' && dist > 0.1)) {
     const want = Math.atan2(-dx, -dz);
     if (dx || dz) z.yaw = wrap(z.yaw + wrap(want - z.yaw) * Math.min(1, dt * 7));
   }

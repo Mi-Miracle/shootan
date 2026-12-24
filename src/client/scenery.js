@@ -164,6 +164,7 @@ function details(map, group, lods) {
       for (let i = 0; i <= n; i++) { const [x, y, z] = at(i / n), h = hash2(x, z, 4); if (f.mat !== 'wood') { put('cpost', x, y, z, a); continue; } if (h > 0.07) put('picket', x, y - 0.05, z, a + (h - 0.5) * 0.12, V(1, 0.94 + h * 0.1, 1)); if (i % 12 === 0) put('post', x, y, z, a); }
     }
   }
+  decor(map, put);
   const D = '#6d4c30', D2 = '#5a3d26';
   const EXTRA = {
     doorleaf: () => merge([P('wood', box(1, 1, 0.045), D, [0.5, 0.5, 0]), ...[-1, 1].flatMap((s) => [P('wood', box(0.72, 0.32, 0.012), D2, [0.5, 0.74, s * 0.026]), P('wood', box(0.72, 0.36, 0.012), D2, [0.5, 0.27, s * 0.026]), P('metal', box(0.1, 0.012, 0.03), '#a9a08a', [0.9, 0.49, s * 0.05])])]),
@@ -172,7 +173,7 @@ function details(map, group, lods) {
     post: () => merge([P('wood', box(0.1, 1.4, 0.1), '#5f4932', [0, 0.6, -0.05])]), cpost: () => merge([P('matte', box(0.24, 2.75, 0.24), '#8b8a83', [0, 1.3, 0]), P('metal', box(0.03, 0.45, 0.03), '#55504a', [0, 2.85, 0], [0.4, 0, 0])]),
     wreck: wreckGeo,
   };
-  const geos = {}, glassSide = propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; }), rust = wreckMats(), quiet = new Set(['rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards']), groups = new Map();
+  const geos = {}, glassSide = propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; }), rust = wreckMats(), quiet = new Set(['rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox']), groups = new Map();
   for (const [k, list] of sets) {
     const [cx, cz, type] = k.split('|'), geo = (geos[type] ??= (PROPS[type] ?? EXTRA[type])()), im = new THREE.InstancedMesh(geo, type === 'wreck' ? rust : ['pane', 'shards'].includes(type) ? glassSide : propMats, list.length);
     list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); im.castShadow = !quiet.has(type); im.receiveShadow = true; if (type === 'pane') im.renderOrder = 1;
@@ -183,6 +184,38 @@ function details(map, group, lods) {
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); group.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#1b1b1b' })));
 }
 const H4 = Math.PI / 4;
+
+/** Дрібниці без колізій: наличники, ринви, картини, батареї, пеньки, гриби. */
+function decor(map, put) {
+  const T = map.terrain, home = ['house', 'bighouse', 'shop'];
+  for (const b of map.buildings) {
+    const I = b.inside; if (!I) continue; const lived = home.includes(b.type), cx = (I.minX + I.maxX) / 2, cz = (I.minZ + I.maxZ) / 2, roof = b.boxes.find((o) => o.mat === 'ceil')?.minY ?? b.y + 2.8;
+    if (lived || b.type === 'barracks') for (const p of b.panes) {
+      // Напрям назовні від середини будинку
+      const side = Math.abs(p.x - cx) / (I.maxX - I.minX) > Math.abs(p.z - cz) / (I.maxZ - I.minZ), nx = side ? Math.sign(p.x - cx) : 0, nz = side ? 0 : Math.sign(p.z - cz), rot = Math.atan2(nx, nz), rx = Math.cos(rot), rz = -Math.sin(rot);
+      for (const [k, out] of [[1, 0.115], [-1, 0.115]]) {
+        const X = p.x + nx * out * k, Z = p.z + nz * out * k, bar = (dx, dy, w, h, d) => put('bar', X + rx * dx, p.y + dy, Z + rz * dx, rot, V(w, h, d));
+        bar(0, p.h / 2 + 0.05, p.w + 0.22, 0.1, 0.035); bar(-p.w / 2 - 0.05, 0, 0.1, p.h, 0.035); bar(p.w / 2 + 0.05, 0, 0.1, p.h, 0.035);
+        put('sill', X, p.y - p.h / 2 - 0.02, Z, k > 0 ? rot : rot + Math.PI, V(p.w + 0.26, 1, 1));
+      }
+      put('bar', p.x, p.y, p.z, rot, V(0.045, p.h, 0.04)); put('bar', p.x, p.y + p.h * 0.18, p.z, rot, V(p.w, 0.045, 0.04));
+      const h = hash2(p.x * 3, p.z * 3, 8);
+      if (lived && b.type !== 'shop' && p.w < 1.6) { for (const s of [-1, 1]) put('shutter', p.x + nx * 0.1 + rx * s * (p.w / 2 + 0.34), p.y, p.z + nz * 0.1 + rz * s * (p.w / 2 + 0.34), rot, V(1, p.h / 1.05, 1)); if (h > 0.55) put('flowers', p.x + nx * 0.1, p.y - p.h / 2 - 0.13, p.z + nz * 0.1, rot); }
+      if (lived && p.y - b.y < 2.2) { const X = p.x - nx * 0.1, Z = p.z - nz * 0.1; if (!b.props.some((q) => Math.hypot(q.x - X, q.z - Z) < 0.95)) put('radiator', X, b.y + 0.1, Z, rot + Math.PI); }
+    }
+    if (lived) {
+      for (const [x, z] of [[I.minX - 0.16, I.minZ - 0.16], [I.maxX + 0.16, I.maxZ + 0.16]]) { const y = T.height(x, z); put('pipe', x, y, z, 0, V(1, roof - y + 0.1, 1)); }
+      put('bulb', cx, roof - 0.01, cz, 0);
+      // Картини на вільних ділянках стін
+      for (let i = 0; i < 9; i++) { const u = hash2(b.x + i, b.z, 5), s = i % 4, m = 0.8, x = s < 2 ? I.minX + m + u * (I.maxX - I.minX - m * 2) : s === 2 ? I.minX + 0.115 : I.maxX - 0.115, z = s > 1 ? I.minZ + m + u * (I.maxZ - I.minZ - m * 2) : s === 0 ? I.minZ + 0.115 : I.maxZ - 0.115; if (b.panes.some((p) => Math.hypot(p.x - x, p.z - z) < 1.25) || b.doors.some((d) => Math.hypot((d.ox + d.ix) / 2 - x, (d.oz + d.iz) / 2 - z) < 1.6)) continue; put('picture', x, b.y + 1.65, z, [0, Math.PI, Math.PI / 2, -Math.PI / 2][s]); if (i > 4) break; }
+      b.doors.slice(0, 1).forEach((d) => { const l = Math.hypot(d.ox - d.ix, d.oz - d.iz) || 1, nx = (d.ox - d.ix) / l, nz = (d.oz - d.iz) / l, rot = Math.atan2(nx, nz), dx = Math.abs(nx) > 0.5 ? (nx > 0 ? I.maxX : I.minX) : d.ox, dz = Math.abs(nz) > 0.5 ? (nz > 0 ? I.maxZ : I.minZ) : d.oz; put('step', dx + nx * 0.06, b.y + 0.0, dz + nz * 0.06, rot); put('mailbox', dx + nx * 0.1 + Math.cos(rot) * 0.95, b.y, dz + nz * 0.1 - Math.sin(rot) * 0.95, rot); });
+      if (hash2(b.x, b.z, 6) > 0.45) put('dish', I.maxX + 0.1, roof - 0.5, I.minZ + 0.9, Math.PI / 2);
+    }
+  }
+  // Ліс: пеньки, колоди, гриби, каміння
+  map.trees.forEach((t, i) => { const h = hash2(t.x, t.z, 11), a = h * 40, x = t.x + Math.cos(a) * 1.7, z = t.z + Math.sin(a) * 1.7, type = h < 0.035 ? 'stump' : h < 0.06 ? 'log' : h < 0.17 ? 'mushrooms' : h < 0.24 ? 'pebbles' : null; if (!type || T.slope(x, z) > 0.35 || T.height(x, z) < 2 || map.isRoad(x, z) || map.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 11)) return; put(type, x, T.height(x, z), z, i); });
+  for (const r of map.rocks) if (hash2(r.x, r.z, 3) > 0.5) { const x = r.x + r.s + 0.4, z = r.z; put('pebbles', x, T.height(x, z), z, r.rot); }
+}
 
 /** Трава лише навколо камери: клітинки світу завжди дають той самий кущик. */
 class Grass {

@@ -1,11 +1,14 @@
-import { TICK, PLAYER, ZOMBIE, TIME, LOOT } from './config.js';
+import { hurtAnimal, SPECIES, spawnAnimals, stepAnimal } from './animals.js';
+import { ANIMALS, SENSES, SURVIVAL, TICK, PLAYER, ZOMBIE, TIME, LOOT } from './config.js';
 import { GEAR, ITEMS, FISTS, fitsAtt, rollLoot, weaponStats } from './items.js';
 import { allItems, canPlace, cargoSize, containersOf, countItem, findSpace, hasItem, inside, makeItem, maxStack, mergeInto, putInCargo, search, takeItem } from './inventory.js';
 import { rayCylinder, raySphere } from './physics.js';
 import { makeRng, clamp, smoothstep } from './rng.js';
+import { buildingAt, exposure, footNoise, makeNoise } from './senses.js';
+import { RECIPES, canCraft, clothOf, has, makeWeather, stepSurvival, stepWeather } from './survival.js';
 import { VEHICLES, carDistance, carTrouble, makeCar, pushFromCar, rayCar, stepCar, toWorld } from './vehicles.js';
 import { generateWorld } from './worldgen.js';
-import { alertZombie, makeZombie, separateZombies, stepZombie } from './zombies.js';
+import { makeZombie, separateZombies, stepZombie } from './zombies.js';
 
 const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, ads: false };
 
@@ -24,10 +27,13 @@ export class World {
     this.loot = new Map();
     this.events = [];
     this.respawns = [];
+    this.animals = []; this.animalRespawns = []; this.fires = []; this.stones = [];
+    this.weather = makeWeather(this.rng);
     this.lootTimer = LOOT.respawnEvery;
     this.vehicles = map.carSpots.map((s) => makeCar(this, s, s.ready));
     map.lootSpots.forEach((s, i) => { if (this.rng.chance(s.chance)) this.spawnLootAt(i); });
     while (this.zombies.length < ZOMBIE.count) this.spawnZombie();
+    for (const [type, [groups, n]] of Object.entries(ANIMALS.herd)) for (let i = 0; i < groups; i++) spawnAnimals(this, type, n);
   }
 
   newId() { return this.nextId++; }
@@ -36,9 +42,10 @@ export class World {
   drainEvents() { const e = this.events; this.events = []; return e; }
   get hour() { return this.time % 24; }
   nightness() { const h = this.hour; return h < 12 ? 1 - smoothstep(4.5, 6.5, h) : smoothstep(19.5, 21.5, h); }
-  make(item, count = 1, { ammo, mods } = {}) {
+  make(item, count = 1, { ammo, mods, cond } = {}) {
     const it = makeItem(this.newId(), item, count);
     if (ammo !== undefined) it.ammo = ammo;
+    if (ITEMS[item].mag) it.cond = cond ?? 100;
     for (const m of mods ?? []) if (!it.att[ITEMS[m].att]) it.att[ITEMS[m].att] = makeItem(this.newId(), m);
     return it;
   }
@@ -55,16 +62,37 @@ export class World {
   respawn(p) {
     // Подалі від зомбі, щоб перші секунди були спокійні
     const quiet = this.map.spawns.filter((q) => !this.zombies.some((b) => b.state !== 'dead' && Math.hypot(b.x - q.x, b.z - q.z) < 55));
-    const s = this.rng.pick(quiet.length ? quiet : this.map.spawns);
+    const near = quiet.filter((q) => this.carPlace(q, 13)); // щоб машину було видно одразу
+    const s = this.rng.pick(near.length ? near : quiet.length ? quiet : this.map.spawns);
     Object.assign(p, {
       x: s.x, z: s.z, y: this.map.terrain.height(s.x, s.z), vx: 0, vy: 0, vz: 0, grounded: true, landing: 0,
       yaw: Math.atan2(s.x, s.z), pitch: 0, crouched: false, pace: 0, alive: true, vehicle: null,
       hp: 100, food: 75, water: 70, stamina: 100, winded: false, bleeding: 0, flashlight: false,
       gear: Object.fromEntries(Object.keys(GEAR).map((k) => [k, null])), hotbar: new Array(PLAYER.hotbar).fill(null), held: null,
-      cool: 0, trigger: false, action: null, kills: 0, bornAt: this.time, cause: null,
+      cool: 0, trigger: false, action: null, kills: 0,
+      warmth: 85, wet: 0, sick: 0, broken: false, felt: 20, exposure: 0.5, loud: 0, watched: 0, bornAt: this.time, cause: null,
     });
-    for (const [slot, item] of Object.entries(PLAYER.start)) p.gear[slot] = this.make(item);
-    this.stow(p, this.make('bandage')); this.stow(p, this.make('apple', 2));
+    for (const [slot, item] of Object.entries(PLAYER.start)) { const it = p.gear[slot] = this.make(item); if (ITEMS[item].mag) it.ammo = ITEMS[item].mag; this.autoHot(p, it); if (slot === 'shoulder') p.held = it.uid; }
+    for (const [item, n] of PLAYER.pockets) this.stow(p, this.make(item, n));
+    this.giveCar(p);
+  }
+
+  /** Рівне вільне місце для авто біля точки. */
+  carPlace(p, far) {
+    const T = this.map.terrain, ok = (x, z) => T.height(x, z) > 1.3 && T.slope(x, z) < 0.3 && !this.map.col.near(x, z, 3).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 2.6 : x > c.minX - 2.6 && x < c.maxX + 2.6 && z > c.minZ - 2.6 && z < c.maxZ + 2.6)) && !this.vehicles.some((v) => !v.starter && Math.hypot(v.x - x, v.z - z) < 6);
+    for (let r = 5; r < far; r += 3) for (let i = 0; i < 14; i++) { const a = Math.atan2(p.x, p.z) + (i % 2 ? 1 : -1) * i * 0.24, x = p.x - Math.sin(a) * r, z = p.z - Math.cos(a) * r; if (ok(x, z)) return { x, z }; }
+    return null;
+  }
+
+  /** Справна машина поруч із місцем появи. Одна на гру: після смерті переїжджає до гравця. */
+  giveCar(p) {
+    const at = this.carPlace(p, 45);
+    if (!at) return;
+    const old = this.vehicles.find((v) => v.starter); if (old && old.driver !== null) return;
+    this.vehicles = this.vehicles.filter((v) => v !== old);
+    const v = makeCar(this, { type: 'niva', x: at.x, z: at.z, yaw: Math.atan2(at.x, at.z) }, true); v.starter = true; v.hp = 100; v.fuel = 35;
+    v.cargo = old?.cargo ?? []; if (!old) for (const i of PLAYER.trunk) { const it = this.make(i), f = findSpace(v, it); if (f) putInCargo(v, it, f.x, f.y, f.r); }
+    this.vehicles.push(v);
   }
 
   setInput(id, input) { const p = this.players.get(id); if (p) p.input = { ...NO_INPUT, ...input }; }
@@ -95,8 +123,10 @@ export class World {
         if (v) { if (v.att.battery) v.lights = !v.lights; } else p.flashlight = !p.flashlight;
         this.emit({ type: 'click', player: id }); break;
       }
-      case 'horn': { const v = this.carOf(p); if (v?.att.battery) { this.noise(v.x, v.z, 90); this.emit({ type: 'horn', x: v.x, y: v.y, z: v.z }); } break; }
+      case 'horn': { const v = this.carOf(p); if (v?.att.battery) { this.noise(v.x, v.z, 60, p); this.emit({ type: 'horn', x: v.x, y: v.y, z: v.z }); } break; }
       case 'interact': this.interact(p); break;
+      case 'craft': this.craft(p, a.id); break;
+      case 'throw': this.throwStone(p); break;
     }
   }
 
@@ -143,9 +173,9 @@ export class World {
   giveOrDrop(p, it) { if (!this.stow(p, it)) this.dropNear(p, it); }
   dropNear(p, it) {
     const r = this.rng.range(-0.5, 0.5), f = this.rng.range(0.7, 1.1);
-    let x = p.x - Math.sin(p.yaw + r) * f, z = p.z - Math.cos(p.yaw + r) * f;
-    if (!this.map.col.clear(p.x, p.y + 0.8, p.z, x, p.y + 0.8, z)) { x = p.x; z = p.z; }
-    this.placeLoot(it, x, p.y + 0.8, z);
+    // Річ справді падає: летить, відскакує й котиться
+    const l = this.placeLoot(it, p.x, p.y + 0.9, p.z), s = Math.sin(p.yaw + r), c = Math.cos(p.yaw + r);
+    Object.assign(l, { y: p.y + 0.9, vx: -s * f * 2.4 + p.vx * 0.5, vz: -c * f * 2.4 + p.vz * 0.5, vy: 1.2, grounded: false, fly: true });
   }
 
   takeItem(p, f) {
@@ -216,7 +246,7 @@ export class World {
     const have = new Set(); for (const it of allItems(p)) have.add(it.uid);
     p.hotbar = p.hotbar.map((u) => (have.has(u) ? u : null));
     if (p.held !== null && !have.has(p.held)) this.hold(p, null);
-    if (p.action && !have.has(p.action.uid)) p.action = null;
+    if (p.action?.uid !== undefined && !have.has(p.action.uid)) p.action = null;
   }
 
   hold(p, uid) {
@@ -242,7 +272,9 @@ export class World {
       if (slot) this.put(p, uid, { kind: 'att', owner: v.uid, slot }); else this.say(p, v ? 'Тут уже все встановлено' : 'Підійди до автомобіля');
       return;
     }
+    if (d.kind === 'material') { this.say(p, 'Це для майстрування: дивись в інвентарі'); return; }
     if (!d.time || p.action) return;
+    if (d.kind === 'care' && !(this.heldItem(p)?.cond < 100)) { this.say(p, this.heldItem(p)?.cond === undefined ? 'Візьми зброю в руки' : 'Зброя чиста'); return; }
     if (!mine) { this.takeItem(p, f); if (!hasItem(p, uid)) return; }
     if (d.kind === 'service' && !this.nearbyCars(p).length) { this.say(p, 'Підійди до автомобіля'); return; }
     p.action = { type: 'use', uid, item: it.item, t: 0, dur: d.time };
@@ -251,6 +283,7 @@ export class World {
 
   startReload(p) {
     const s = this.heldItem(p), def = this.weaponOf(p);
+    if (s?.jam && !p.action) { p.action = { type: 'unjam', uid: s.uid, t: 0, dur: 1.2 }; this.emit({ type: 'reload', player: p.id, dur: 1.2 }); return; }
     if (p.action || p.vehicle !== null || !def.mag || s.ammo >= def.mag) return;
     if (!countItem(p, def.ammo)) { this.say(p, `Немає набоїв: ${ITEMS[def.ammo].name}`); return; }
     p.action = { type: 'reload', uid: s.uid, t: 0, dur: def.reload };
@@ -259,8 +292,12 @@ export class World {
 
   finishAction(p) {
     const a = p.action; p.action = null;
+    if (a.type === 'craft') return this.finishCraft(p, a.id);
+    if (a.type === 'skin') return this.finishSkin(p, a.id);
+    if (a.type === 'cook') { if (a.fire.fuel > 0 && takeItem(p, 'rawmeat', 1)) { this.giveOrDrop(p, this.make('meat')); this.tidy(p); } return; }
     const it = hasItem(p, a.uid);
     if (!it) return;
+    if (a.type === 'unjam') { it.jam = false; return; }
     if (a.type === 'reload') { const def = weaponStats(it); it.ammo += takeItem(p, def.ammo, def.mag - it.ammo); this.tidy(p); return; }
     const d = ITEMS[it.item];
     if (d.kind === 'service') {
@@ -272,6 +309,10 @@ export class World {
     p.water = clamp(p.water + (d.water ?? 0), 0, 100);
     p.hp = clamp(p.hp + (d.heal ?? 0), 0, 100);
     if (d.stopBleed) p.bleeding = 0;
+    if (d.splint && p.broken) { p.broken = false; this.say(p, 'Нога знову слухається'); }
+    if (d.cure) p.sick = 0;
+    if (d.raw && this.rng.chance(0.6)) { p.sick = 100; this.say(p, 'Від сирого м\'яса нудить'); }
+    if (d.kind === 'care') { const g = this.heldItem(p); if (g?.cond !== undefined) { g.cond = 100; g.jam = false; } }
     if (!--it.count) this.detach(p, this.locate(p, it.uid));
     this.tidy(p);
   }
@@ -293,6 +334,9 @@ export class World {
     };
     for (const l of this.loot.values()) if (Math.abs(l.x - p.x) < 3 && Math.abs(l.z - p.z) < 3) test('loot', l, l.x, l.y + 0.08, l.z, PLAYER.reach);
     if (best) return best;
+    for (const f of this.fires) test('fire', f, f.x, f.y + 0.2, f.z, 3);
+    for (const a of this.animals) if (a.state === 'dead' && Math.abs(a.x - p.x) < 4 && Math.abs(a.z - p.z) < 4) test('animal', a, a.x, a.y + 0.25, a.z, 3);
+    if (best) return best;
     for (const w of this.map.wells) test('well', w, w.x, w.y + 0.8, w.z, 3);
     for (const w of this.map.pumps) test('pump', w, w.x, w.y + 1.1, w.z, 2.6);
     if (best) return best;
@@ -310,6 +354,21 @@ export class World {
       p.water = Math.min(100, p.water + 20); this.emit({ type: 'use', player: p.id, kind: 'drink' }); p.cool = 0.5;
       return;
     }
+    if (f.kind === 'animal') {
+      if (!['knife', 'axe'].some((t) => has(p, t))) { this.say(p, 'Потрібен ніж або сокира'); return; }
+      p.action = { type: 'skin', id: f.ref.id, t: 0, dur: 2.5 + SPECIES[f.ref.type].meat * 0.5, label: `Розбираю: ${SPECIES[f.ref.type].name}` }; this.emit({ type: 'use', player: p.id, kind: 'service' });
+      return;
+    }
+    if (f.kind === 'fire') {
+      const F = f.ref, raw = has(p, 'rawmeat');
+      if (F.fuel <= 0 || !raw) {
+        if (F.fuel <= 0 && !has(p, 'matches')) this.say(p, 'Потрібні сірники'); else if (!takeItem(p, 'wood', 1)) this.say(p, F.fuel > 0 ? 'Принеси сире м\'ясо або дрова' : 'Потрібні дрова');
+        else { if (F.fuel <= 0) takeItem(p, 'matches', 1); F.fuel = Math.min(600, Math.max(0, F.fuel) + SURVIVAL.woodTime); this.emit({ type: 'use', player: p.id, kind: 'service' }); this.tidy(p); }
+        return;
+      }
+      p.action = { type: 'cook', fire: F, t: 0, dur: 3, label: 'Смажу м\'ясо' }; this.emit({ type: 'sizzle', x: F.x, y: F.y, z: F.z });
+      return;
+    }
     if (f.kind === 'pump') {
       const v = this.vehicles.filter((c) => carDistance(c, f.ref.x, f.ref.z) < 6).sort((a, b) => carDistance(a, f.ref.x, f.ref.z) - carDistance(b, f.ref.x, f.ref.z))[0];
       if (!v) { this.say(p, 'Під\'їдь автомобілем до колонки'); return; }
@@ -318,6 +377,53 @@ export class World {
     }
     this.takeItem(p, { it: f.ref.it, where: { kind: 'ground', loot: f.ref } });
   }
+
+  // ---------- ремесло, полювання, каміння ----------
+  craft(p, id) {
+    if (p.action || p.vehicle !== null || !canCraft(p, id)) return;
+    if (RECIPES[id].place && this.map.terrain.height(p.x, p.z) < 0.3) { this.say(p, 'Тут мокро'); return; }
+    this.hold(p, null); p.action = { type: 'craft', id, t: 0, dur: RECIPES[id].time, label: RECIPES[id].name }; this.emit({ type: 'use', player: p.id, kind: 'service' });
+  }
+  finishCraft(p, id) {
+    if (!canCraft(p, id)) return;
+    const R = RECIPES[id]; if (R.cloth) this.detach(p, this.locate(p, clothOf(p).uid));
+    for (const [i, n] of Object.entries(R.need)) takeItem(p, i, n);
+    if (R.out) this.giveOrDrop(p, this.make(...R.out));
+    if (R.place) { let x = p.x - Math.sin(p.yaw) * 1.3, z = p.z - Math.cos(p.yaw) * 1.3; if (!this.map.col.clear(p.x, p.y + 0.5, p.z, x, p.y + 0.5, z)) { x = p.x; z = p.z; } this.fires.push({ id: this.newId(), x, y: Math.max(this.map.terrain.height(x, z), p.y - 0.4), z, fuel: SURVIVAL.fireTime }); }
+    this.tidy(p); this.emit({ type: 'pickup', player: p.id });
+  }
+  finishSkin(p, id) {
+    const a = this.animals.find((q) => q.id === id && q.state === 'dead'); if (!a || Math.hypot(a.x - p.x, a.z - p.z) > 4) return;
+    const S = SPECIES[a.type]; this.animals.splice(this.animals.indexOf(a), 1);
+    for (const [i, n] of [['rawmeat', S.meat], ['hide', S.hide]]) for (let k = n; k > 0; k -= 4) this.giveOrDrop(p, this.make(i, Math.min(4, k)));
+    this.tidy(p); this.emit({ type: 'pickup', player: p.id });
+  }
+  /** Камінець відвертає увагу: шум там, де він упав. */
+  throwStone(p) {
+    if (p.vehicle !== null || p.action || p.cool > 0) return;
+    p.cool = 0.9; const c = Math.cos(p.pitch + 0.12), eye = p.y + (p.crouched ? PLAYER.crouchEye : PLAYER.eye);
+    this.stones.push({ id: this.newId(), x: p.x, y: eye - 0.1, z: p.z, vx: -Math.sin(p.yaw) * c * 17 + p.vx, vy: Math.sin(p.pitch + 0.12) * 17, vz: -Math.cos(p.yaw) * c * 17 + p.vz, grounded: false, t: 0, hits: 0 });
+    this.emit({ type: 'throw', player: p.id });
+  }
+  stepThings(dt) {
+    const col = this.map.col;
+    for (const s of this.stones) {
+      s.t += dt; const l = Math.hypot(s.vx, s.vy, s.vz) || 1, h = s.grounded ? null : col.raycast(s.x, s.y, s.z, s.vx / l, s.vy / l, s.vz / l, l * dt + 0.05);
+      if (h) { s.hits++; this.noise(s.x, s.z, SENSES.stone / s.hits); this.emit({ type: 'stone', x: s.x, y: s.y, z: s.z, k: 1 / s.hits }); if (h.kind === 'ground') { s.vy = Math.abs(s.vy) * 0.35; s.vx *= 0.5; s.vz *= 0.5; } else { s.vx *= -0.3; s.vz *= -0.3; } if (s.hits > 3) s.grounded = true; }
+      else if (!s.grounded) { s.vy -= 12 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; }
+    }
+    this.stones = this.stones.filter((s) => s.t < 8);
+    for (const l of this.loot.values()) if (l.fly) {
+      col.move(l, 0.1, 0.12, 0.03, 12, dt); l.rot += Math.hypot(l.vx, l.vz) * dt * 1.6;
+      if (l.grounded) { if (l.landing > 1.4) { l.vy = l.landing * 0.32; l.grounded = false; this.emit({ type: 'drop', x: l.x, y: l.y, z: l.z }); } const k = Math.exp(-dt * 9); l.vx *= k; l.vz *= k; if (Math.hypot(l.vx, l.vz) < 0.05 && l.grounded) { for (const q of ['vx', 'vy', 'vz', 'fly', 'grounded', 'landing']) delete l[q]; } }
+    }
+    for (const f of this.fires) f.fuel -= dt * (1 + (buildingAt(this, f.x, f.z) ? 0 : this.weather.rain * 2));
+    this.fires = this.fires.filter((f) => f.fuel > -300);
+    for (const a of this.animals) stepAnimal(this, a, dt);
+    this.animals = this.animals.filter((a) => a.state !== 'dead' || a.dead < 240);
+    for (let i = this.animalRespawns.length - 1; i >= 0; i--) { const q = this.animalRespawns[i]; if ((q.t -= dt) < 0) { this.animalRespawns.splice(i, 1); spawnAnimals(this, q.type, 1, 100); } }
+  }
+  hurtAnimal(a, dmg, p, dx, dz) { hurtAnimal(this, a, dmg, p, dx, dz); }
 
   enterCar(p, v) {
     if (v.driver !== null) return;
@@ -346,10 +452,17 @@ export class World {
     return out;
   }
 
+  /** Верх невисокої перешкоди попереду, на яку можна залізти, або 0. */
+  ledge(p) {
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), x = p.x + fx * 0.65, z = p.z + fz * 0.65; let top = 0;
+    for (const c of this.map.col.near(x, z, 0.4)) { if (c.tree || !(c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 0.25 : x > c.minX - 0.25 && x < c.maxX + 0.25 && z > c.minZ - 0.25 && z < c.maxZ + 0.25) || c.minY > p.y + 1.7) continue; if (c.maxY > p.y + 1.55) return 0; if (c.maxY > p.y + PLAYER.step) top = Math.max(top, c.maxY); }
+    return top;
+  }
+
   // ---------- шкода ----------
   hurt(p, dmg, cause, bleed = false, from = null) {
     if (!p.alive) return;
-    if (cause === 'zombie') {
+    if (cause === 'zombie' || SPECIES[cause]) {
       const a = this.armorOf(p), v = this.carOf(p);
       dmg *= 1 - a; if (bleed && this.rng.chance(a)) bleed = false;
       if (v) { v.hp = Math.max(0, v.hp - dmg * 0.4); dmg *= 0.4; bleed = false; this.emit({ type: 'thump', x: v.x, y: v.y + 1, z: v.z }); }
@@ -393,31 +506,43 @@ export class World {
       let speed = wading ? c.swim : p.crouched ? c.crouch : sprint ? c.sprint : c.walk;
       if (I.ads || p.action) speed *= 0.62;
       if (p.hp < 25) speed *= 0.85;
+      if (p.broken) { speed *= 0.42; sprint = false; }
+      const steep = p.grounded ? this.map.terrain.height(p.x, p.z) >= p.y - 0.05 ? this.map.terrain.slope(p.x, p.z) : 0 : 0; if (steep > 0.5) speed *= Math.max(0.35, 1.5 - steep); // круті схили сповільнюють
       p.stamina = clamp(p.stamina + (sprint ? -c.staminaDrain : moving ? c.staminaRegen * 0.7 : c.staminaRegen) * dt, 0, 100);
 
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = (mx * cos - mz * sin) * speed, wz = (-mx * sin - mz * cos) * speed;
       const k = Math.min(1, dt * (p.grounded ? 11 : 2.2));
       p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k;
-      if (I.jump && p.grounded && !p.crouched && !wading && p.stamina > 8) { p.vy = c.jump; p.grounded = false; p.stamina -= 8; }
+      if (I.jump && p.grounded && !p.crouched && !wading && !p.broken && p.stamina > 8 && !p.jumped) {
+        const top = this.ledge(p); p.vy = top ? Math.sqrt(2 * c.gravity * (top - p.y + 0.12)) : c.jump; p.vault = top ? 0.55 : 0; p.grounded = false; p.stamina -= top ? 12 : 8;
+      }
+      p.jumped = I.jump;
+      if (p.vault > 0) { p.vault -= dt; p.vx = -Math.sin(p.yaw) * 3.4; p.vz = -Math.cos(p.yaw) * 3.4; }
 
       const ox = p.x, oz = p.z;
       this.map.col.move(p, c.radius, p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
       for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 4 && Math.abs(q.z - p.z) < 4) pushFromCar(q, p, c.radius);
       if (p.y < -1.3) { p.y = -1.3; p.vy = 0; p.grounded = true; }
       p.pace = Math.hypot(p.x - ox, p.z - oz) / dt;
-      if (p.landing > 9.5) this.hurt(p, (p.landing - 9.5) * 13, 'fall');
+      if (p.landing > 4) this.noise(p.x, p.z, SENSES.land * this.quietness(p), p);
+      if (p.landing > 9.5) { this.hurt(p, (p.landing - 9.5) * 11, 'fall'); if (p.alive && this.rng.chance((p.landing - 9) * 0.3)) { p.broken = true; this.say(p, 'Зламано ногу, потрібна шина'); } }
       if (!p.alive) return;
     }
 
-    const effort = sprint ? 1.8 : 1;
+    if ((p.senseIn = (p.senseIn ?? 0) - dt) < 0) { p.senseIn = 0.1; p.exposure = exposure(this, p); p.watched = this.zombies.reduce((m, z) => Math.max(m, z.state === 'chase' && z.target === p.id && z.lost < 1 ? 2 : z.state === 'alert' && Math.hypot(z.x - p.x, z.z - p.z) < 40 ? Math.min(1, z.aware) : 0), 0); }
+    p.loud = Math.max(0, (p.loud ?? 0) - (6 + p.loud * 1.6) * dt);
+    if ((p.stepIn = (p.stepIn ?? 0) - dt) < 0) { p.stepIn = 0.4; const n = footNoise(this, p); if (n) this.noise(p.x, p.z, n, p); }
+    stepSurvival(this, p, dt);
+    const effort = (sprint ? 1.8 : 1) * (p.sick > 0 ? 2.4 : 1);
     p.food = Math.max(0, p.food - c.foodPerSec * effort * dt);
     p.water = Math.max(0, p.water - c.waterPerSec * effort * dt);
     let dh = 0, cause = 'starve';
     if (!p.food) dh -= c.starvePerSec;
     if (!p.water) { dh -= c.starvePerSec; cause = 'thirst'; }
+    if (p.warmth < SURVIVAL.coldAt) { dh -= SURVIVAL.coldPerSec * (1 - p.warmth / SURVIVAL.coldAt); cause = 'cold'; }
     if (p.bleeding) { dh -= c.bleedPerSec * p.bleeding; cause = 'bleed'; }
-    if (!dh && p.food > 45 && p.water > 45) dh = c.regenPerSec;
+    if (!dh && p.food > 45 && p.water > 45 && !p.sick && p.warmth > 35) dh = c.regenPerSec;
     p.hp = Math.min(100, p.hp + dh * dt);
     if (p.hp <= 0) { this.kill(p, cause); return; }
 
@@ -434,8 +559,10 @@ export class World {
     if (!def.auto && !def.melee && !fresh) return;
     const s = this.heldItem(p);
     if (def.mag) {
+      if (s.jam) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.say(p, 'Заклинило: натисни R'); } return; }
       if (s.ammo <= 0) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.startReload(p); } return; }
-      s.ammo--;
+      s.ammo--; s.cond = Math.max(0, (s.cond ?? 100) - (def.auto ? 0.09 : 0.25));
+      if (s.cond < 75 && this.rng.chance(((75 - s.cond) / 75) ** 2 * 0.07)) s.jam = true;
     } else if (p.stamina < 6) return; else p.stamina -= def.tire;
     p.cool = def.rate;
 
@@ -443,6 +570,7 @@ export class World {
     let spread = def.melee ? 0 : def.spread;
     if (!def.melee && !def.fixedSpread) spread *= (I.ads ? 1 : 3) * (sprint ? 2 : p.pace > 1 ? 1.5 : 1) * (p.crouched ? 0.75 : 1);
     if (def.mag && !I.ads && !def.fixedSpread) spread = Math.max(spread, 1.2);
+    if (def.mag && p.warmth < 35) spread += 0.6; // тремтять руки
     const hits = [];
     for (let i = 0; i < (def.pellets ?? 1); i++) {
       const a = this.rng.range(0, Math.PI * 2), r = Math.sqrt(this.rng.next()) * spread * Math.PI / 180;
@@ -450,13 +578,24 @@ export class World {
       hits.push(this.trace(p, p.x, eye, p.z, -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp, def));
     }
     this.emit({ type: def.melee ? 'melee' : 'shot', player: p.id, item: s && def !== FISTS ? s.item : 'fists', quiet: s?.att?.muzzle?.item === 'silencer', kick: def.kick, x: p.x, y: eye, z: p.z, hits });
-    this.noise(p.x, p.z, def.noise);
+    this.noise(p.x, p.z, def.noise, p);
   }
 
+  /** Куля летить дугою: відрізки по 45 м, ствол пристріляно на 100 м. */
   trace(p, x, y, z, dx, dy, dz, def) {
-    const max = def.range ?? 320;
+    const max = def.range ?? 320, speed = def.melee || def.pellets ? 0 : def.speed ?? 700, up = speed ? 9.8 * 100 / (2 * speed * speed) : 0;
+    let gone = 0, h = null; const hl = Math.hypot(dx, dz) || 1;
+    if (!speed) return this.traceLine(p, x, y, z, dx, dy, dz, def, max, 0);
+    while (gone < max) {
+      const l = Math.min(45, max - gone), drop = (s) => up * s - 9.8 * s * s / (2 * speed * speed), sy = dy + (drop(gone + l) - drop(gone)) / l, n = Math.hypot(dx, sy, dz);
+      h = this.traceLine(p, x, y, z, dx / n, sy / n, dz / n, def, l, gone); if (h.kind) return h;
+      x = h.x; y = h.y; z = h.z; gone += l;
+    }
+    return h;
+  }
+  traceLine(p, x, y, z, dx, dy, dz, def, max, gone) {
     const wall = this.map.col.raycast(x, y, z, dx, dy, dz, max);
-    let t = wall ? wall.t : max, kind = wall?.kind ?? null, victim = null, head = false, car = null;
+    let t = wall ? wall.t : max, kind = wall?.kind ?? null, victim = null, head = false, car = null, beast = null;
     for (const v of this.vehicles) { const h = rayCar(v, x, y, z, dx, dy, dz); if (h !== null && h < t) { t = h; kind = 'metal'; car = v; } }
     for (const b of this.zombies) {
       if (b.state === 'dead') continue;
@@ -467,11 +606,25 @@ export class World {
       if (th !== null && th < t && (tb === null || th <= tb + 0.15)) { t = th; victim = b; head = true; kind = 'flesh'; }
       else if (tb !== null && tb < t) { t = tb; victim = b; head = false; kind = 'flesh'; }
     }
-    if (victim) {
-      const drop = def.melee ? 1 : clamp(1.15 - t / (def.pellets ? 45 : 400), 0.25, 1);
-      this.hurtZombie(victim, def.damage * drop * (head ? 3 : 1), p, dx, dz, def.melee);
-    } else if (car && !def.melee) car.hp = Math.max(0, car.hp - def.damage * 0.06);
-    return { x: x + dx * t, y: y + dy * t, z: z + dz * t, kind, head, dead: victim?.state === 'dead' };
+    for (const b of this.animals) {
+      if (b.state === 'dead') continue;
+      const along = (b.x - x) * dx + (b.z - z) * dz; if (along < -2 || along > t + 2) continue;
+      const s = Math.sin(b.yaw), c = Math.cos(b.yaw), low = b.bend ? 0.45 : 1;
+      for (const [f, hh, r, hd] of SPECIES[b.type].parts) { const q = raySphere(x, y, z, dx, dy, dz, b.x - s * f, b.y + hh * (hd ? low : 1), b.z - c * f, r + (def.melee ? 0.25 : 0)); if (q !== null && q < t) { t = q; beast = b; victim = null; head = !!hd; kind = 'flesh'; } }
+    }
+    const fall = def.melee ? 1 : clamp(1.15 - (gone + t) / (def.pellets ? 45 : 400), 0.25, 1); let dmg = def.damage * fall * (head ? 3 : 1);
+    if (beast) this.hurtAnimal(beast, dmg, p, dx, dz);
+    else if (victim) {
+      // Удар у спину тому, хто не помітив, вбиває одразу
+      const sneak = def.melee && def !== FISTS && victim.state !== 'chase' && victim.aware < 0.6 && -Math.sin(victim.yaw) * dx - Math.cos(victim.yaw) * dz > 0.3; if (sneak) { dmg = 999; this.say(p, 'Тихе вбивство'); }
+      this.hurtZombie(victim, dmg, p, dx, dz, def.melee);
+    } else if (car && t < max) { if (!def.melee) car.hp = Math.max(0, car.hp - def.damage * 0.06); }
+    else if (wall?.col?.tree && def.chop) this.chop(p, wall.col);
+    return { x: x + dx * t, y: y + dy * t, z: z + dz * t, kind: t < max ? kind : null, head, dead: (victim ?? beast)?.state === 'dead' };
+  }
+  chop(p, tree) {
+    tree.chops = (tree.chops ?? 0) + 1; if (tree.chops > 24) { this.say(p, 'З цього дерева досить'); return; }
+    if (tree.chops % 4 === 0) this.giveOrDrop(p, this.make('wood'));
   }
 
   hurtZombie(z, dmg, p, dx, dz, melee) {
@@ -485,9 +638,7 @@ export class World {
     if (this.rng.chance(0.28)) { const l = rollLoot('home', this.rng); this.placeLoot(this.make(l.item, l.count, l), z.x + 0.5, z.y + 0.6, z.z); }
   }
 
-  noise(x, z, r) {
-    for (const b of this.zombies) if (b.state !== 'chase' && Math.hypot(b.x - x, b.z - z) < r) alertZombie(b, x + this.rng.range(-4, 4), z + this.rng.range(-4, 4));
-  }
+  noise(x, z, r, who = null) { makeNoise(this, x, z, r, who); }
 
   // ---------- лут і зомбі ----------
   placeLoot(it, x, y, z, spot = -1) {
@@ -524,10 +675,11 @@ export class World {
     this.time += dt / TIME.secondsPerHour;
     for (const v of this.vehicles) stepCar(this, v, dt);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
+    stepWeather(this, dt); this.stepThings(dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
     const live = this.zombies.filter((z) => z.state !== 'dead');
     separateZombies(live);
-    for (const v of this.vehicles) for (const z of live) if (Math.abs(z.x - v.x) < 4 && Math.abs(z.z - v.z) < 4) pushFromCar(v, z, ZOMBIE.radius);
+    for (const v of this.vehicles) for (const z of [...live, ...this.animals]) if (Math.abs(z.x - v.x) < 4 && Math.abs(z.z - v.z) < 4) pushFromCar(v, z, ZOMBIE.radius);
     for (const p of this.players.values()) if (p.alive && p.vehicle === null) for (const z of live) {
       if (Math.abs(p.y - z.y) > 1.6) continue;
       const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 0.01;
@@ -544,21 +696,21 @@ export class World {
 
   // ---------- збереження ----------
   save() {
-    const players = [...this.players.values()].map(({ input, action, ...p }) => p);
-    return { v: 2, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()], vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vz: 0 })) };
+    const players = [...this.players.values()].map(({ input, action, vault, ...p }) => p);
+    return { v: 3, weather: this.weather, fires: this.fires, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()], vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   load(data) {
-    if (data?.v !== 2 || data.seed !== this.map.cfg.seed) return false;
-    this.time = data.time;
+    if (data?.v !== 3 || data.seed !== this.map.cfg.seed) return false;
+    this.time = data.time; this.weather = data.weather; this.fires = data.fires;
     this.loot = new Map(data.loot.map((l) => [l.id, l]));
-    this.vehicles = data.vehicles;
     this.nextId = Math.max(data.nextId, this.nextId);
     for (const p of data.players) {
-      const q = this.addPlayer(p.id, p), car = p.vehicle !== null && this.vehicles.find((v) => v.uid === p.vehicle);
+      const q = this.addPlayer(p.id, p); this.vehicles = data.vehicles; const car = p.vehicle !== null && this.vehicles.find((v) => v.uid === p.vehicle);
       if (car) { q.vehicle = car.uid; this.leaveCar(q); }
     }
-    this.zombies = this.zombies.filter((z) => this.farFromPlayers(z.x, z.z, 30));
+    this.loot = new Map(data.loot.map((l) => [l.id, l]));
+    this.zombies = this.zombies.filter((z) => this.farFromPlayers(z.x, z.z, 30)); this.animals = this.animals.filter((z) => this.farFromPlayers(z.x, z.z, 30));
     return true;
   }
 }

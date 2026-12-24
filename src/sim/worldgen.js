@@ -321,7 +321,7 @@ export function generateWorld(cfg = WORLD) {
     const roll = rng.next(), type = fbm(x / 130, z / 130, cfg.seed + 77, 2) > 0.52 ? 'birch' : 'pine', s = rng.range(0.75, 1.35), rot = rng.range(0, 6.28);
     if (y < 2 || terrain.slope(x, z) > 0.9 || roll > (density - 0.36) * 4.5 || nearPlace(x, z) || nearRoad(x, z, 2)) continue;
     trees.push({ type: rng.chance(0.12) ? (type === 'pine' ? 'birch' : 'pine') : type, x, y, z, s, rot });
-    col.add({ cyl: true, x, z, r: 0.26 * s, minY: y - 1, maxY: y + 7 * s, mat: 'wood' });
+    col.add({ cyl: true, x, z, r: 0.26 * s, minY: y - 1, maxY: y + 7 * s, mat: 'wood', tree: true });
   }
   for (let i = 0; i < 3000 && bushes.length < 900; i++) {
     const x = rng.range(-470, 470), z = rng.range(-470, 470), y = terrain.height(x, z), s = rng.range(0.7, 1.4);

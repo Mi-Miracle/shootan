@@ -1,7 +1,7 @@
 import { TICK } from '../sim/config.js';
 import { World } from '../sim/world.js';
 
-const KEY = 'shutan-save-2';
+const KEY = 'shutan-save-3';
 
 /**
  * Однокористувацьке «з'єднання»: світ живе прямо тут.

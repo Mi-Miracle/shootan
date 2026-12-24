@@ -6,14 +6,15 @@ export class Sound {
     const c = (this.ctx = new AudioContext());
     this.out = c.createGain(); this.out.gain.value = this.volume; const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
     const len = c.sampleRate * 2; this.noise = c.createBuffer(1, len, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.wind = this.loop(380, 0.03); this.crickets = c.createGain(); this.crickets.gain.value = 0;
+    this.wind = this.loop(380, 0.03); this.rain = this.loop(2600, 0); this.fire = this.loop(620, 0); this.skid = this.loop(1500, 0); this.skid.f.type = 'bandpass'; this.skid.f.Q.value = 5; this.crickets = c.createGain(); this.crickets.gain.value = 0;
     const o = c.createOscillator(), am = c.createOscillator(), ag = c.createGain(); o.frequency.value = 4300; am.type = 'square'; am.frequency.value = 17; ag.gain.value = 0; am.connect(ag.gain); o.connect(ag).connect(this.crickets).connect(this.out); o.start(); am.start();
   }
   setVolume(v) { this.volume = v; if (this.ctx) this.out.gain.value = v; }
   loop(freq, vol) {
     const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol; s.connect(f).connect(g).connect(this.out); s.start(); return { f, g };
   }
-  ambience(t, night) {
+  ambience(t, night, rain = 0, roof = false, fire = 0, skid = 0) {
+    if (this.ctx) { const n = this.ctx.currentTime; this.rain.g.gain.setTargetAtTime(rain * (roof ? 0.05 : 0.085), n, 0.4); this.rain.f.frequency.setTargetAtTime(roof ? 900 : 3200, n, 0.3); this.fire.g.gain.setTargetAtTime(fire * 0.11, n, 0.2); this.skid.g.gain.setTargetAtTime(skid * 0.4, n, 0.06); if (fire > 0.1 && Math.random() < fire * 0.09) this.hiss(0.03, 3500, 0.12 * fire, { type: 'bandpass', q: 2 }); }
     if (!this.ctx) return; const n = this.ctx.currentTime, w = 0.5 + 0.3 * Math.sin(t * 0.21) + 0.2 * Math.sin(t * 0.47);
     this.wind.g.gain.setTargetAtTime(0.02 + w * 0.045, n, 0.5); this.wind.f.frequency.setTargetAtTime(260 + w * 320, n, 0.5); this.crickets.gain.setTargetAtTime(night * 0.004, n, 1);
   }
@@ -46,6 +47,20 @@ export class Sound {
   hit(pos) { this.hiss(0.12, 900, 0.4, { end: 180, pos }); this.tone(0.1, 130, 60, 0.35, { pos }); }
   step(surface, loud) { const [f, v] = { wood: [420, 0.2], water: [1200, 0.18], grass: [1500, 0.075], road: [800, 0.1] }[surface]; this.hiss(surface === 'water' ? 0.25 : 0.09, f * (0.85 + Math.random() * 0.3), v * loud, { type: surface === 'grass' ? 'bandpass' : 'lowpass', end: f * 0.5 }); if (surface === 'wood') this.tone(0.07, 110, 70, 0.14 * loud); }
   growl(pos, angry) { const f = 75 + Math.random() * 45; this.tone(angry ? 0.75 : 1.2, f * (angry ? 1.6 : 1), f * 0.75, angry ? 0.42 : 0.24, { type: 'sawtooth', trem: angry ? 31 : 19, pos, range: 48 }); this.hiss(angry ? 0.6 : 0.9, 600, angry ? 0.12 : 0.06, { type: 'bandpass', q: 2, end: 350, pos, range: 48 }); }
+  /** Голоси тварин. */
+  animal(kind, pos, scared) {
+    const o = (r, x = {}) => ({ pos, range: r, ...x });
+    if (kind === 'wolf') { if (scared) { this.tone(0.3, 420, 260, 0.3, o(60, { type: 'triangle' })); return; } this.tone(2.4, 290, 430, 0.3, o(120, { type: 'triangle', trem: 5 })); this.tone(1.6, 430, 250, 0.22, o(120, { type: 'triangle', delay: 2.1 })); }
+    else if (kind === 'deer') { this.tone(scared ? 0.35 : 0.9, scared ? 380 : 210, scared ? 260 : 150, 0.32, o(80, { type: 'sawtooth', trem: 22 })); }
+    else if (kind === 'boar') for (let i = 0; i < (scared ? 2 : 3); i++) { this.tone(0.18, scared ? 330 : 105, scared ? 210 : 75, 0.36, o(50, { type: 'sawtooth', trem: 37, delay: i * 0.27 })); this.hiss(0.16, 500, 0.15, o(50, { type: 'bandpass', delay: i * 0.27 })); }
+    else if (kind === 'cow') this.tone(1.5, scared ? 190 : 135, scared ? 150 : 108, 0.42, o(90, { type: 'sawtooth', trem: 6 }));
+    else if (kind === 'chicken') for (let i = 0; i < (scared ? 6 : 3); i++) this.tone(0.09, scared ? 900 : 560, scared ? 620 : 700, 0.16, o(35, { type: 'square', delay: i * (scared ? 0.11 : 0.22) }));
+    else if (scared) this.tone(0.2, 1300, 900, 0.14, o(30));
+  }
+  bite(pos) { this.tone(0.35, 180, 90, 0.5, { type: 'sawtooth', trem: 40, pos }); this.hiss(0.12, 1800, 0.35, { end: 300, pos }); }
+  stone(pos, k) { this.hiss(0.05, 2300, 0.5 * k, { type: 'bandpass', q: 2, pos, range: 45 }); this.tone(0.05, 420, 200, 0.3 * k, { pos, range: 45 }); }
+  cough() { for (const d of [0, 0.32]) { this.hiss(0.16, 900, 0.32, { type: 'bandpass', end: 380, delay: d }); this.tone(0.13, 190, 120, 0.2, { type: 'sawtooth', delay: d }); } }
+  sizzle(pos) { this.hiss(2.8, 5200, 0.13, { type: 'highpass', pos, range: 25 }); }
   hurt() { this.hiss(0.16, 500, 0.45, { end: 120 }); this.tone(0.25, 190, 110, 0.3, { type: 'triangle' }); }
   use(kind) { if (kind === 'drink') for (let i = 0; i < 4; i++) this.tone(0.12, 220, 330, 0.12, { delay: i * 0.35 }); else if (kind === 'food') for (let i = 0; i < 4; i++) this.hiss(0.08, 1500, 0.12, { type: 'bandpass', delay: i * 0.3 }); else for (let i = 0; i < 3; i++) this.hiss(0.25, 2600, 0.06, { type: 'bandpass', delay: i * 0.5 }); }
   /** Двигун власної машини: оберти ростуть зі швидкістю, кожна «передача» скидає тон. */

@@ -13,13 +13,13 @@ export const ITEMS = {
   // ---------- зброя ----------
   knife: { name: 'Мисливський ніж', kind: 'weapon', melee: true, size: [2, 1], slots: ['melee'], damage: 36, rate: 0.48, range: 1.75, noise: 2, tire: 4 },
   bat: { name: 'Бита', kind: 'weapon', melee: true, size: [5, 1], slots: ['melee', ...LONG], damage: 42, rate: 0.7, range: 2.2, noise: 6, tire: 6 },
-  axe: { name: 'Сокира', kind: 'weapon', melee: true, size: [4, 2], slots: ['melee', ...LONG], damage: 58, rate: 0.8, range: 2.15, noise: 8, tire: 7 },
-  pistol: { name: 'ПМ', kind: 'weapon', size: [3, 2], slots: ['holster'], damage: 36, mag: 8, rate: 0.17, spread: 1.0, reload: 1.7, ammo: 'ammo9', noise: 85, kick: 1.3, att: ['muzzle', 'under'] },
-  mp5: { name: 'MP5', kind: 'weapon', size: [5, 2], slots: LONG, damage: 31, mag: 30, rate: 0.078, auto: true, spread: 0.85, reload: 2.2, ammo: 'ammo9', noise: 90, kick: 0.6, att: ['optic', 'muzzle', 'under', 'mag', 'stock'] },
-  shotgun: { name: 'ІЖ-43', kind: 'weapon', size: [7, 2], slots: LONG, damage: 17, pellets: 9, mag: 2, rate: 0.35, spread: 3.4, reload: 2.6, ammo: 'ammo12', noise: 130, kick: 4, fixedSpread: true, att: ['under'] },
-  rifle: { name: 'Гвинтівка Мосіна', kind: 'weapon', size: [8, 2], slots: LONG, damage: 115, mag: 5, rate: 1.35, spread: 0.15, reload: 3.0, ammo: 'ammo762', noise: 160, kick: 3.6, att: ['optic', 'muzzle'] },
-  ak: { name: 'АК-74', kind: 'weapon', size: [6, 2], slots: LONG, damage: 44, mag: 30, rate: 0.1, auto: true, spread: 0.8, reload: 2.4, ammo: 'ammo545', noise: 145, kick: 0.95, att: ['optic', 'muzzle', 'under', 'mag', 'stock'] },
-  svd: { name: 'СВД', kind: 'weapon', size: [8, 2], slots: LONG, damage: 88, mag: 10, rate: 0.32, spread: 0.2, reload: 2.7, ammo: 'ammo762', noise: 160, kick: 2.6, att: ['optic', 'muzzle', 'stock'] },
+  axe: { name: 'Сокира', kind: 'weapon', melee: true, size: [4, 2], slots: ['melee', ...LONG], damage: 58, rate: 0.8, range: 2.15, noise: 8, tire: 7, chop: true },
+  pistol: { name: 'ПМ', kind: 'weapon', size: [3, 2], slots: ['holster'], damage: 36, mag: 8, rate: 0.17, spread: 1.0, reload: 1.7, ammo: 'ammo9', noise: 48, speed: 315, kick: 1.3, att: ['muzzle', 'under'] },
+  mp5: { name: 'MP5', kind: 'weapon', size: [5, 2], slots: LONG, damage: 31, mag: 30, rate: 0.078, auto: true, spread: 0.85, reload: 2.2, ammo: 'ammo9', noise: 52, speed: 400, kick: 0.6, att: ['optic', 'muzzle', 'under', 'mag', 'stock'] },
+  shotgun: { name: 'ІЖ-43', kind: 'weapon', size: [7, 2], slots: LONG, damage: 17, pellets: 9, mag: 2, rate: 0.35, spread: 3.4, reload: 2.6, ammo: 'ammo12', noise: 75, kick: 4, fixedSpread: true, att: ['under'] },
+  rifle: { name: 'Гвинтівка Мосіна', kind: 'weapon', size: [8, 2], slots: LONG, damage: 115, mag: 5, rate: 1.35, spread: 0.15, reload: 3.0, ammo: 'ammo762', noise: 90, speed: 850, kick: 3.6, att: ['optic', 'muzzle'] },
+  ak: { name: 'АК-74', kind: 'weapon', size: [6, 2], slots: LONG, damage: 44, mag: 30, rate: 0.1, auto: true, spread: 0.8, reload: 2.4, ammo: 'ammo545', noise: 78, speed: 900, kick: 0.95, att: ['optic', 'muzzle', 'under', 'mag', 'stock'] },
+  svd: { name: 'СВД', kind: 'weapon', size: [8, 2], slots: LONG, damage: 88, mag: 10, rate: 0.32, spread: 0.2, reload: 2.7, ammo: 'ammo762', noise: 90, speed: 830, kick: 2.6, att: ['optic', 'muzzle', 'stock'] },
 
   // ---------- модифікації: множники до характеристик ----------
   reddot: { name: 'Коліматор', kind: 'att', att: 'optic', fits: ['ak', 'mp5', 'rifle', 'svd'], size: [2, 1], mod: { spread: 0.8, zoom: 1.35 } },
@@ -45,24 +45,34 @@ export const ITEMS = {
   water: { name: 'Пляшка води', kind: 'drink', stack: 1, size: [1, 2], water: 55, time: 1.8 },
   cola: { name: 'Газованка', kind: 'drink', stack: 2, size: [1, 1], water: 28, food: 6, time: 1.5 },
   bandage: { name: 'Бинт', kind: 'medical', stack: 4, size: [1, 1], heal: 5, stopBleed: true, time: 2.2 },
-  medkit: { name: 'Аптечка', kind: 'medical', stack: 1, size: [3, 2], heal: 60, stopBleed: true, time: 4 },
+  medkit: { name: 'Аптечка', kind: 'medical', stack: 1, size: [3, 2], heal: 60, stopBleed: true, splint: true, time: 4 },
+  pills: { name: 'Антибіотики', kind: 'medical', stack: 4, size: [1, 1], cure: true, time: 1.5 },
+  splint: { name: 'Шина', kind: 'medical', stack: 1, size: [1, 3], splint: true, time: 3.5 },
+  rawmeat: { name: 'Сире м\'ясо', kind: 'food', stack: 4, size: [1, 1], food: 18, raw: true, time: 2 },
+  meat: { name: 'Смажене м\'ясо', kind: 'food', stack: 4, size: [1, 1], food: 42, water: 4, time: 2.2 },
+
+  // ---------- матеріали ----------
+  wood: { name: 'Дрова', kind: 'material', stack: 4, size: [2, 1] },
+  hide: { name: 'Шкура', kind: 'material', stack: 4, size: [2, 1] },
+  matches: { name: 'Сірники', kind: 'material', stack: 20, size: [1, 1] },
+  cleankit: { name: 'Набір для чищення', kind: 'care', size: [2, 1], time: 4 },
 
   // ---------- одяг ----------
-  beanie: { name: 'В\'язана шапка', kind: 'wear', size: [2, 1], slots: ['head'], armor: 0.01 },
-  cap: { name: 'Кепка', kind: 'wear', size: [2, 1], slots: ['head'], armor: 0.01 },
-  helmet: { name: 'Військовий шолом', kind: 'wear', size: [2, 2], slots: ['head'], armor: 0.14 },
-  mask: { name: 'Балаклава', kind: 'wear', size: [1, 1], slots: ['face'], armor: 0.01 },
-  gasmask: { name: 'Протигаз', kind: 'wear', size: [2, 2], slots: ['face'], armor: 0.05 },
-  hoodie: { name: 'Худі', kind: 'wear', size: [3, 2], slots: ['body'], cargo: [5, 2], armor: 0.02 },
-  jacket: { name: 'Мисливська куртка', kind: 'wear', size: [3, 3], slots: ['body'], cargo: [6, 4], armor: 0.06 },
-  milcoat: { name: 'Військовий кітель', kind: 'wear', size: [3, 3], slots: ['body'], cargo: [7, 4], armor: 0.09 },
-  chestrig: { name: 'Розвантаження', kind: 'wear', size: [3, 2], slots: ['vest'], cargo: [6, 2], armor: 0.05 },
-  platevest: { name: 'Бронежилет', kind: 'wear', size: [3, 3], slots: ['vest'], cargo: [4, 2], armor: 0.26 },
-  gloves: { name: 'Робочі рукавиці', kind: 'wear', size: [2, 1], slots: ['hands'], armor: 0.03 },
-  jeans: { name: 'Джинси', kind: 'wear', size: [2, 2], slots: ['legs'], cargo: [5, 2], armor: 0.02 },
-  cargopants: { name: 'Штани карго', kind: 'wear', size: [2, 3], slots: ['legs'], cargo: [6, 3], armor: 0.05 },
-  sneakers: { name: 'Кросівки', kind: 'wear', size: [2, 1], slots: ['feet'], quiet: 0.7, armor: 0 },
-  boots: { name: 'Військові черевики', kind: 'wear', size: [2, 2], slots: ['feet'], armor: 0.05 },
+  beanie: { name: 'В\'язана шапка', kind: 'wear', size: [2, 1], slots: ['head'], armor: 0.01, warm: 3, cloth: true },
+  cap: { name: 'Кепка', kind: 'wear', size: [2, 1], slots: ['head'], armor: 0.01, warm: 0.5, cloth: true },
+  helmet: { name: 'Військовий шолом', kind: 'wear', size: [2, 2], slots: ['head'], armor: 0.14, warm: 0.5 },
+  mask: { name: 'Балаклава', kind: 'wear', size: [1, 1], slots: ['face'], armor: 0.01, warm: 1.5, cloth: true },
+  gasmask: { name: 'Протигаз', kind: 'wear', size: [2, 2], slots: ['face'], armor: 0.05, warm: 0.5 },
+  hoodie: { name: 'Худі', kind: 'wear', size: [3, 2], slots: ['body'], cargo: [5, 2], armor: 0.02, warm: 4, cloth: true },
+  jacket: { name: 'Мисливська куртка', kind: 'wear', size: [3, 3], slots: ['body'], cargo: [6, 4], armor: 0.06, warm: 7, cloth: true },
+  milcoat: { name: 'Військовий кітель', kind: 'wear', size: [3, 3], slots: ['body'], cargo: [7, 4], armor: 0.09, warm: 7, cloth: true },
+  chestrig: { name: 'Розвантаження', kind: 'wear', size: [3, 2], slots: ['vest'], cargo: [6, 2], armor: 0.05, warm: 0.5 },
+  platevest: { name: 'Бронежилет', kind: 'wear', size: [3, 3], slots: ['vest'], cargo: [4, 2], armor: 0.26, warm: 2 },
+  gloves: { name: 'Робочі рукавиці', kind: 'wear', size: [2, 1], slots: ['hands'], armor: 0.03, warm: 2 },
+  jeans: { name: 'Джинси', kind: 'wear', size: [2, 2], slots: ['legs'], cargo: [5, 2], armor: 0.02, warm: 2.5, cloth: true },
+  cargopants: { name: 'Штани карго', kind: 'wear', size: [2, 3], slots: ['legs'], cargo: [6, 3], armor: 0.05, warm: 3.5, cloth: true },
+  sneakers: { name: 'Кросівки', kind: 'wear', size: [2, 1], slots: ['feet'], quiet: 0.7, armor: 0, warm: 0.5 },
+  boots: { name: 'Військові черевики', kind: 'wear', size: [2, 2], slots: ['feet'], armor: 0.05, warm: 2 },
   schoolbag: { name: 'Шкільний рюкзак', kind: 'wear', size: [3, 3], slots: ['back'], cargo: [6, 4] },
   backpack: { name: 'Туристичний рюкзак', kind: 'wear', size: [4, 4], slots: ['back'], cargo: [7, 6] },
   milpack: { name: 'Армійський рюкзак', kind: 'wear', size: [4, 5], slots: ['back'], cargo: [8, 7] },
@@ -99,22 +109,22 @@ export function fitsAtt(owner, slot, it) {
 // [предмет, вага, мін, макс]
 export const LOOT_TABLES = {
   home: [
-    ['apple', 8, 1, 3], ['stew', 6, 1, 1], ['beans', 7, 1, 1], ['chocolate', 6, 1, 2], ['water', 10, 1, 1], ['cola', 7, 1, 2], ['bandage', 9, 1, 2], ['medkit', 1, 1, 1],
+    ['apple', 8, 1, 3], ['stew', 6, 1, 1], ['beans', 7, 1, 1], ['chocolate', 6, 1, 2], ['water', 10, 1, 1], ['cola', 7, 1, 2], ['bandage', 9, 1, 2], ['medkit', 1, 1, 1], ['pills', 3, 1, 2], ['matches', 6, 3, 10], ['wood', 3, 1, 2],
     ['knife', 5, 1, 1], ['bat', 4, 1, 1], ['pistol', 4, 1, 1], ['ammo9', 9, 6, 16], ['ammo12', 4, 2, 6], ['shotgun', 1.5, 1, 1],
     ['beanie', 3, 1, 1], ['cap', 4, 1, 1], ['mask', 2, 1, 1], ['jacket', 4, 1, 1], ['cargopants', 3, 1, 1], ['gloves', 3, 1, 1], ['schoolbag', 5, 1, 1], ['backpack', 1.5, 1, 1],
   ],
   shop: [
-    ['apple', 9, 1, 3], ['stew', 12, 1, 2], ['beans', 12, 1, 2], ['chocolate', 13, 1, 3], ['water', 18, 1, 1], ['cola', 15, 1, 2], ['bandage', 8, 1, 2], ['medkit', 3, 1, 1], ['schoolbag', 3, 1, 1],
+    ['apple', 9, 1, 3], ['stew', 12, 1, 2], ['beans', 12, 1, 2], ['chocolate', 13, 1, 3], ['water', 18, 1, 1], ['cola', 15, 1, 2], ['bandage', 8, 1, 2], ['medkit', 3, 1, 1], ['schoolbag', 3, 1, 1], ['pills', 5, 1, 3], ['matches', 6, 4, 12],
   ],
   farm: [
-    ['axe', 9, 1, 1], ['knife', 5, 1, 1], ['apple', 7, 1, 3], ['shotgun', 6, 1, 1], ['ammo12', 11, 3, 8], ['rifle', 3, 1, 1], ['ammo762', 6, 4, 8], ['scope', 1, 1, 1],
+    ['axe', 9, 1, 1], ['wood', 9, 1, 3], ['cleankit', 2, 1, 1], ['knife', 5, 1, 1], ['apple', 7, 1, 3], ['shotgun', 6, 1, 1], ['ammo12', 11, 3, 8], ['rifle', 3, 1, 1], ['ammo762', 6, 4, 8], ['scope', 1, 1, 1],
     ['jacket', 5, 1, 1], ['gloves', 5, 1, 1], ['backpack', 3, 1, 1], ['jerrycan', 6, 1, 1], ['toolbox', 5, 1, 1], ['plug', 5, 1, 1], ['wheel', 4, 1, 1], ['battery', 3, 1, 1],
   ],
   garage: [
     ['jerrycan', 14, 1, 1], ['toolbox', 11, 1, 1], ['plug', 13, 1, 1], ['wheel', 13, 1, 1], ['battery', 11, 1, 1], ['gloves', 6, 1, 1], ['bat', 5, 1, 1], ['cola', 6, 1, 1], ['bandage', 5, 1, 1], ['cap', 4, 1, 1], ['gunlight', 2, 1, 1],
   ],
   military: [
-    ['ak', 7, 1, 1], ['mp5', 6, 1, 1], ['svd', 2.5, 1, 1], ['pistol', 5, 1, 1], ['ammo545', 15, 15, 40], ['ammo762', 8, 5, 14], ['ammo9', 9, 10, 26], ['medkit', 6, 1, 1], ['bandage', 6, 1, 3], ['stew', 5, 1, 2],
+    ['ak', 7, 1, 1], ['mp5', 6, 1, 1], ['svd', 2.5, 1, 1], ['pistol', 5, 1, 1], ['ammo545', 15, 15, 40], ['ammo762', 8, 5, 14], ['ammo9', 9, 10, 26], ['medkit', 6, 1, 1], ['bandage', 6, 1, 3], ['stew', 5, 1, 2], ['cleankit', 5, 1, 1], ['pills', 3, 1, 2],
     ['reddot', 4, 1, 1], ['scope', 3, 1, 1], ['silencer', 3.5, 1, 1], ['brake', 4, 1, 1], ['grip', 4, 1, 1], ['gunlight', 4, 1, 1], ['bigmag', 4, 1, 1], ['stock', 4, 1, 1],
     ['helmet', 4, 1, 1], ['gasmask', 3, 1, 1], ['milcoat', 4, 1, 1], ['platevest', 3, 1, 1], ['chestrig', 4, 1, 1], ['cargopants', 4, 1, 1], ['boots', 5, 1, 1], ['milpack', 3, 1, 1],
   ],
@@ -126,7 +136,7 @@ export function rollLoot(table, rng) {
   let r = rng.next() * rows.reduce((s, row) => s + row[1], 0), row = rows[0];
   for (const q of rows) { r -= q[1]; if (r <= 0) { row = q; break; } }
   const out = { item: row[0], count: rng.int(row[2], row[3]) }, def = ITEMS[row[0]];
-  if (def.mag) out.ammo = rng.int(0, def.mag);
+  if (def.mag) { out.ammo = rng.int(0, def.mag); out.cond = rng.int(table === 'military' ? 55 : 35, 100); }
   if (Array.isArray(def.att)) out.mods = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'att' && ITEMS[k].fits.includes(row[0]) && rng.chance(table === 'military' ? 0.09 : 0.03));
   return out;
 }

@@ -1,0 +1,136 @@
+import * as THREE from 'three';
+import { SPECIES } from '../sim/animals.js';
+import { clamp, lerp, noise2 } from '../sim/rng.js';
+import { P, ball, cyl, detailed, merge, MATS } from './parts.js';
+import { capsule, ellipsoid, mesh, smax, smin } from './sdf.js';
+
+/*
+ * Тварини: одна сітка з формул відстані на скелеті. Морда в -z, нуль на землі.
+ * neck: основа шиї, head: потилиця, nose: кінчик морди [y, z]; f/b: передні й задні ноги [x, y стегна, z, y коліна, z коліна, z стопи].
+ */
+const FORM = {
+  deer: { cell: 0.021, chest: [0.98, -0.36, 0.165, 0.225, 0.26], belly: [0.99, 0.03, 0.155, 0.19, 0.34], rump: [1.0, 0.4, 0.16, 0.205, 0.24], neck: [1.1, -0.52, 0.115], head: [1.5, -0.8, 0.08], nose: [1.43, -1.07, 0.036], f: [0.1, 0.9, -0.4, 0.48, -0.41, -0.4, 0.07, 0.03, 0.022], b: [0.1, 0.92, 0.42, 0.5, 0.5, 0.43, 0.098, 0.034, 0.023], ear: [0.14, 0.055, 1], tail: [1.08, 0.61, 0.98, 0.68, 0.035], coat: ['#7d5534', '#b79468', '#e2d6bd'], hoof: 1 },
+  boar: { cell: 0.021, chest: [0.57, -0.28, 0.2, 0.29, 0.31], belly: [0.54, 0.05, 0.19, 0.24, 0.34], rump: [0.52, 0.34, 0.17, 0.215, 0.22], neck: [0.6, -0.44, 0.19], head: [0.56, -0.62, 0.135], nose: [0.4, -0.95, 0.052], f: [0.12, 0.45, -0.3, 0.24, -0.3, -0.3, 0.085, 0.042, 0.032], b: [0.11, 0.45, 0.33, 0.25, 0.4, 0.34, 0.1, 0.042, 0.032], ear: [0.1, 0.05, 0.7], tail: [0.6, 0.53, 0.42, 0.58, 0.012], coat: ['#3a3029', '#564738', '#2a231e'], hoof: 1, mane: 1 },
+  wolf: { cell: 0.0165, chest: [0.6, -0.26, 0.13, 0.195, 0.22], belly: [0.62, 0.03, 0.11, 0.145, 0.28], rump: [0.61, 0.3, 0.115, 0.155, 0.18], neck: [0.68, -0.38, 0.115], head: [0.82, -0.55, 0.085], nose: [0.765, -0.8, 0.032], f: [0.08, 0.54, -0.28, 0.3, -0.27, -0.29, 0.06, 0.032, 0.026], b: [0.08, 0.56, 0.3, 0.32, 0.4, 0.33, 0.078, 0.034, 0.026], ear: [0.09, 0.04, 0.35], tail: [0.63, 0.44, 0.36, 0.7, 0.048], coat: ['#6f6b64', '#a79d8c', '#d3cbbb'], mane: 0.5 },
+  hare: { cell: 0.0095, chest: [0.15, -0.09, 0.055, 0.07, 0.085], belly: [0.16, 0.0, 0.06, 0.078, 0.11], rump: [0.155, 0.09, 0.07, 0.09, 0.095], neck: [0.19, -0.13, 0.042], head: [0.235, -0.165, 0.04], nose: [0.215, -0.225, 0.018], f: [0.03, 0.12, -0.1, 0.06, -0.1, -0.12, 0.022, 0.013, 0.011], b: [0.045, 0.13, 0.1, 0.05, 0.16, 0.06, 0.045, 0.017, 0.014], ear: [0.125, 0.019, 0.12], tail: [0.18, 0.18, 0.19, 0.2, 0.024], coat: ['#8a7354', '#b5a184', '#e9e2d2'] },
+  cow: { cell: 0.027, chest: [1.02, -0.45, 0.25, 0.34, 0.38], belly: [0.98, 0.05, 0.285, 0.34, 0.48], rump: [1.04, 0.55, 0.245, 0.3, 0.3], neck: [1.14, -0.72, 0.18], head: [1.33, -1.0, 0.125], nose: [1.14, -1.32, 0.078], f: [0.15, 0.85, -0.5, 0.42, -0.5, -0.5, 0.105, 0.055, 0.042], b: [0.16, 0.9, 0.58, 0.46, 0.67, 0.6, 0.14, 0.06, 0.044], ear: [0.15, 0.055, 1.5], tail: [1.2, 0.83, 0.55, 0.88, 0.022], coat: ['#d9d3c6', '#3a2c24', '#e8e2d6'], hoof: 1 },
+};
+const memo = {}, C = (c) => new THREE.Color(c);
+
+function shape(F) {
+  const { chest, belly, rump, neck, head, nose, f, b, ear, tail } = F, leg = (x, y, z, [lx, y0, z0, y1, z1, z2, r0, r1, r2]) => {
+    const ax = Math.abs(x); return Math.min(smin(capsule(ax, y, z, [lx * 0.85, y0, z0], [lx, y1, z1], r0, r1), capsule(ax, y, z, [lx, y1, z1], [lx, r2 * 1.8, z2], r1 * 0.95, r2), r1 * 0.8), ellipsoid(ax, y, z, [lx, r2 * 0.9, z2 - r2 * 0.5], [r2 * 1.25, r2 * 1.05, r2 * 1.7]));
+  };
+  const e = (x, y, z, [cy, cz, rx, ry, rz]) => ellipsoid(x, y, z, [0, cy, cz], [rx, ry, rz]), K = belly[2];
+  return (x, y, z) => {
+    let d = smin(smin(e(x, y, z, chest), e(x, y, z, belly), K * 0.9), e(x, y, z, rump), K * 0.9);
+    d = smin(d, capsule(x, y, z, [0, neck[0], neck[1]], [0, head[0], head[1]], neck[2], head[2] * 0.82), K * 0.6);
+    let h = smin(ellipsoid(x, y, z, [0, head[0], head[1]], [head[2] * 0.86, head[2] * 1.05, head[2] * 1.15]), capsule(x, y, z, [0, head[0] * 0.72 + nose[0] * 0.28, head[1] * 0.72 + nose[1] * 0.28], [0, nose[0], nose[1]], head[2] * 0.62, nose[2]), head[2] * 0.6);
+    const ax = Math.abs(x), ez = lerp(head[1], nose[1], 0.3), ey = lerp(head[0], nose[0], 0.3) + head[2] * 0.42;
+    h = smin(h, capsule(ax, y, z, [head[2] * 0.4, ey + head[2] * 0.2, ez + head[2] * 0.2], [head[2] * 0.62, ey + head[2] * 0.12, ez - head[2] * 0.05], head[2] * 0.16), head[2] * 0.3); // надбрівʼя
+    h = smax(h, -ellipsoid(ax, y, z, [nose[2] * 0.5, nose[0] + nose[2] * 0.3, nose[1] - nose[2] * 0.95], [nose[2] * 0.22, nose[2] * 0.3, nose[2] * 0.4]), nose[2] * 0.2); // ніздрі
+    const my = lerp(head[0], nose[0], 0.8) - nose[2] * 0.42; h = smax(h, -Math.max(Math.abs(y - my - (z - nose[1]) * -0.1) - nose[2] * 0.07, z - lerp(head[1], nose[1], 0.55), -(h + nose[2] * 0.22)), nose[2] * 0.12);
+    d = smin(d, h, head[2] * 0.5);
+    const a = [head[2] * 0.55, head[0] + head[2] * 0.75, head[1] + head[2] * 0.35], [el, er, es] = ear, tip = [a[0] + el * Math.min(1, es) * 0.85, a[1] + el * (es > 1.2 ? 0.05 : 1 - es * 0.45), a[2] + el * 0.25];
+    const back = capsule(ax, y, z, a, [(a[0] + tip[0]) / 2, (a[1] + tip[1]) / 2, (a[2] + tip[2]) / 2], er * 0.5, er * 0.62), top = capsule(ax, y, z, [(a[0] + tip[0]) / 2, (a[1] + tip[1]) / 2, (a[2] + tip[2]) / 2], tip, er * 0.62, er * 0.16);
+    d = smin(d, smax(Math.min(back, top), -capsule(ax, y, z, [a[0] + er * 0.1, a[1] + er * 0.4, a[2] - er * 0.65], [tip[0], tip[1], tip[2] - er * 0.55], er * 0.42, er * 0.1), er * 0.2), er * 0.35);
+    d = smin(d, smin(leg(x, y, z, f), leg(x, y, z, b), 0.01), K * 0.45);
+    d = smin(d, capsule(x, y, z, [0, tail[0], tail[1]], [0, tail[2], tail[3]], tail[4], tail[4] * 0.8), tail[4] * 0.8);
+    if (F.hoof === 1 && F.mane === 1) d = smin(d, ellipsoid(x, y, z, [0, chest[0] + chest[3] * 0.85, chest[1] + 0.05], [0.05, 0.1, 0.36]), 0.12);
+    return d + (noise2(x * 2 / K + z * 2.6 / K, y * 2.4 / K + 7, 3) - 0.5) * F.cell * (F.mane ? 0.9 : 0.4);
+  };
+}
+function paint(F, type) {
+  const [A, B2, U] = F.coat.map(C), dark = C('#1a1613'), nose = C(type === 'boar' ? '#6a4a40' : type === 'cow' ? '#a87f72' : '#1f1a18'), hoof = C('#221c17');
+  return (x, y, z, c, nx, ny) => {
+    const n = noise2(x * 40 + z * 18, y * 40 + z * 30, 5), big = noise2(x * 4.2 + 3 + z * 2.6, y * 3.4 + z * 1.4, 9), low = clamp((F.belly[0] - F.belly[3] * 0.45 - y) / (F.belly[3] * 0.5), 0, 1) * clamp(-ny * 1.4 + 0.2, 0, 1);
+    if (type === 'cow') c.copy(big > 0.52 ? B2 : A); else c.copy(A).lerp(B2, clamp(big * 0.5 + (type === 'wolf' ? clamp((F.rump[0] + 0.02 - y) * 5, 0, 0.8) : 0.05), 0, 1)).lerp(U, low * 0.8);
+    if (type === 'deer') { if (z > 0.55 && y > 0.8) c.lerp(U, 0.8); if (z < -0.7 && y < F.head[0] - 0.02) c.lerp(U, 0.35); }
+    if (type === 'hare' && z > 0.15 && y > 0.15) c.lerp(U, 0.8);
+    if (type === 'wolf' && z < -0.6 && y < 0.78) c.lerp(U, 0.6);
+    if (y < F.f[3] * 0.8) c.lerp(dark, type === 'deer' || type === 'boar' ? 0.35 : 0.05); if (F.hoof && y < F.f[8] * 1.7) c.copy(hoof);
+    if (z < F.nose[1] - F.nose[2] * 0.35) c.copy(nose);
+    c.multiplyScalar(0.72 + n * 0.5);
+  };
+}
+const fur = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 'diffuseColor.rgb *= .72 + .5 * pN(vec3(vObj.x * 190., vObj.y * 150., vObj.z * 38.));', '.003 * pN(vec3(vObj.x * 190., vObj.y * 150., vObj.z * 38.))');
+
+const BONES = ['body', 'neck', 'head', 'fl', 'fl2', 'fr', 'fr2', 'bl', 'bl2', 'br', 'br2', 'tail'];
+function build(type) {
+  if (memo[type]) return memo[type];
+  const F = FORM[type], S = SPECIES[type], [fx, fy, fz, ky, kz] = F.f, [bx, by, bz, hy, hz] = F.b;
+  const at = { body: [0, F.belly[0], 0], neck: [0, F.neck[0], F.neck[1]], head: [0, F.head[0], F.head[1]], fl: [-fx, fy, fz], fl2: [-fx, ky, kz], fr: [fx, fy, fz], fr2: [fx, ky, kz], bl: [-bx, by, bz], bl2: [-bx, hy, hz], br: [bx, by, bz], br2: [bx, hy, hz], tail: [0, F.tail[0], F.tail[1]] };
+  const W = F.chest[2] + 0.1, g = mesh(shape(F), [-Math.max(W, F.head[2] + F.ear[0] + 0.05), -0.02, F.nose[1] - 0.08], [Math.max(W, F.head[2] + F.ear[0] + 0.05), F.head[0] + F.head[2] + F.ear[0] + 0.06, Math.max(F.rump[1] + F.rump[4], F.tail[3]) + 0.09], F.cell, paint(F, type));
+  const q = g.attributes.position, n = q.count, I = new Uint16Array(n * 4), WT = new Float32Array(n * 4), id = (b) => BONES.indexOf(b);
+  for (let i = 0; i < n; i++) {
+    const x = q.getX(i), y = q.getY(i), z = q.getZ(i), s = x < 0 ? 'l' : 'r', w = {}, put = (a, b, t) => { t = clamp(t, 0, 1); w[a] = (w[a] ?? 0) + 1 - t; w[b] = (w[b] ?? 0) + t; };
+    const front = z < (fz + bz) / 2, [, ly, , ky2, , , r0, r1] = front ? F.f : F.b, L = (front ? 'f' : 'b') + s, dn = (z - F.neck[1]) * (F.head[1] - F.neck[1]) + (y - F.neck[0]) * (F.head[0] - F.neck[0]), nl = (F.head[1] - F.neck[1]) ** 2 + (F.head[0] - F.neck[0]) ** 2, t = dn / nl;
+    if (t > 0 && y > F.f[1] * 0.8 && z < F.neck[1] + F.neck[2]) { if (t < 0.75) put('body', 'neck', t / 0.35); else put('neck', 'head', (t - 0.75) / 0.25); }
+    else if (z > F.tail[1] + F.tail[4] * 0.5 && y > by * 0.55 && Math.abs(x) < F.tail[4] * 1.7) put('body', 'tail', 1);
+    else if (y < ly) { if (y > ky2 + r1) { const lz = lerp(front ? F.f[2] : F.b[2], front ? F.f[4] : F.b[4], clamp((ly - y) / (ly - ky2), 0, 1)), low = F.belly[0] - F.belly[3] * 1.06; put('body', L, clamp((ly - y) / (r0 * 1.5), 0, 1) * (y < low ? 1 : clamp((r0 * 1.7 - Math.abs(z - lz)) / (r0 * 0.6), 0, 1) * clamp((Math.abs(x) - (front ? F.f[0] : F.b[0]) + r0 * 1.3) / (r0 * 0.6), 0, 1))); } else put(L, `${L}2`, (ky2 + r1 - y) / (r1 * 2)); } else put('body', 'body', 0);
+    Object.entries(w).filter((e) => e[1] > 0).slice(0, 4).forEach(([b, v], k) => { I[i * 4 + k] = id(b); WT[i * 4 + k] = v; });
+    const sum = WT[i * 4] + WT[i * 4 + 1] + WT[i * 4 + 2] + WT[i * 4 + 3]; for (let k = 0; k < 4; k++) WT[i * 4 + k] /= sum || 1;
+  }
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(WT, 4));
+  // Очі, роги, ікла
+  const H = F.head, N = F.nose, ez = lerp(H[1], N[1], 0.3), ey = lerp(H[0], N[0], 0.3) + H[2] * 0.42, ex = [], r = H[2] * (type === 'hare' ? 0.2 : 0.13);
+  for (const s of [-1, 1]) {
+    ex.push(P('glass', ball(r * 1.06), '#201812', [s * H[2] * 0.6, ey, ez]), P('matte', ball(r), type === 'wolf' ? '#a8761e' : '#1a100a', [s * H[2] * 0.6, ey, ez]), P('matte', ball(r * 0.45), '#050403', [s * (H[2] * 0.6 + r * 0.68), ey, ez - r * 0.25]));
+    if (type === 'deer') { const B = [[0.03, 1.56, -0.76], [0.13, 1.74, -0.68], [0.24, 1.96, -0.7], [0.25, 2.15, -0.84]], limb = (a, b2, r0, r1) => { const A = new THREE.Vector3(a[0] * s, a[1], a[2]), E = new THREE.Vector3(b2[0] * s, b2[1], b2[2]), d = E.clone().sub(A), c = cyl(r1, r0, d.length(), 9); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); ex.push(P('matte', c, '#8c7350', A.add(E).multiplyScalar(0.5).toArray()), P('matte', ball(r1 * 1.04, 1), '#a99068', E.toArray())); }; limb(B[0], B[1], 0.021, 0.018); limb(B[1], B[2], 0.018, 0.013); limb(B[2], B[3], 0.013, 0.005); limb(B[0], [0.07, 1.66, -0.93], 0.014, 0.004); limb(B[1], [0.15, 1.83, -0.88], 0.013, 0.004); limb(B[2], [0.33, 2.1, -0.6], 0.011, 0.004); }
+    if (type === 'boar') ex.push(P('matte', new THREE.ConeGeometry(0.014, 0.1, 9), '#ddd3b8', [s * 0.062, 0.415, -0.84], [-0.25, 0, -s * 0.45]));
+    if (type === 'cow') ex.push(P('matte', new THREE.ConeGeometry(0.028, 0.2, 10), '#cbbd9c', [s * 0.15, 1.52, -0.93], [0.25, 0, -s * 0.75]));
+  }
+  if (type === 'cow') ex.push(P('matte', ball(0.13), '#c79a8c', [0, 0.66, 0.42], [0, 0, 0], [1, 0.72, 1.1]), ...[-1, 1].flatMap((s) => [-1, 1].map((k) => P('matte', cyl(0.016, 0.012, 0.07, 8), '#b98577', [s * 0.05, 0.56, 0.42 + k * 0.06]))));
+  const extra = merge(ex.slice(0, type === 'cow' ? -5 : undefined)).translate(0, -H[0], -H[1]), udder = type === 'cow' ? merge(ex.slice(-5)).translate(0, -F.belly[0], 0) : null;
+  return (memo[type] = { g, at, extra, udder, F, S });
+}
+const PARENT = { neck: 'body', head: 'neck', fl2: 'fl', fr2: 'fr', bl2: 'bl', br2: 'br' };
+
+function chickenGeo() {
+  return memo.hen ??= (() => {
+    const A = C('#a5562c'), W = C('#d9a05c'), D = C('#2b2422'), R = C('#b3241c'), skin = (x, y, z) => { let d = smin(ellipsoid(x, y, z, [0, 0.2, 0.01], [0.075, 0.08, 0.11]), capsule(x, y, z, [0, 0.23, -0.07], [0, 0.345, -0.1], 0.047, 0.027), 0.05); d = smin(d, ellipsoid(x, y, z, [0, 0.36, -0.107], [0.026, 0.028, 0.031]), 0.02); d = smin(d, ellipsoid(x, y, z, [0, 0.275, 0.12], [0.026, 0.085, 0.05]), 0.05); d = smin(d, ellipsoid(Math.abs(x), y, z, [0.07, 0.2, 0.015], [0.018, 0.052, 0.085]), 0.008); return d + (noise2(x * 90 + z * 60, y * 90, 3) - 0.5) * 0.006; };
+    const g = mesh(skin, [-0.12, 0.09, -0.17], [0.12, 0.41, 0.2], 0.0085, (x, y, z, c) => { const n = noise2(x * 110 + z * 60, y * 110, 4); c.copy(A).lerp(W, clamp((y - 0.24) * 4 * (z < 0 ? 1 : 0), 0, 0.7)); if (z > 0.1 && y > 0.24) c.lerp(D, 0.85); c.multiplyScalar(0.62 + n * 0.75); });
+    const ex = merge([P('matte', new THREE.ConeGeometry(0.0095, 0.03, 7), '#d3a13a', [0, 0.355, -0.148], [-Math.PI / 2, 0, 0]), ...[0, 1, 2, 3].map((i) => P('matte', ball(0.0095, 1), R, [0, 0.392 - Math.abs(i - 1.2) * 0.004, -0.128 + i * 0.013], [0, 0, 0], [0.35, 1.3, 0.8])), P('matte', ball(0.009, 1), R, [0, 0.33, -0.134], [0, 0, 0], [0.6, 1.5, 0.6]), ...[-1, 1].map((s) => P('matte', ball(0.0045, 1), '#120c08', [s * 0.024, 0.366, -0.116]))]);
+    const leg = merge([P('matte', cyl(0.006, 0.0055, 0.13, 6), '#c39334', [0, -0.065, 0]), ...[-0.5, 0, 0.5, Math.PI].map((a) => P('matte', cyl(0.004, 0.0025, 0.045, 5), '#c39334', [-Math.sin(a) * 0.02, -0.13, -Math.cos(a) * 0.02], [-Math.PI / 2, a, 0, 'YXZ']))]);
+    return { g, ex, leg };
+  })();
+}
+
+export class AnimalModel {
+  constructor(type) {
+    this.type = type; this.root = new THREE.Group(); this.phase = Math.random() * 6; const mk = (g, m, to) => { const q = new THREE.Mesh(g, m); q.castShadow = true; to.add(q); return q; };
+    if (type === 'chicken') { const H = chickenGeo(); this.body = new THREE.Group(); this.root.add(this.body); mk(H.g, fur, this.body); mk(H.ex, MATS, this.body); this.legs = [-1, 1].map((s) => { const q = mk(H.leg, MATS, this.root); q.position.set(s * 0.032, 0.135, 0.01); return q; }); return; }
+    const M = build(type); this.M = M; this.b = {};
+    for (const n of BONES) { const b = new THREE.Bone(), o = PARENT[n] ? M.at[PARENT[n]] : n === 'body' ? [0, 0, 0] : M.at.body, p = M.at[n]; b.position.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); this.b[n] = b; if (n !== 'body') this.b[PARENT[n] ?? 'body'].add(b); }
+    this.root.add(this.b.body); this.skin = new THREE.SkinnedMesh(M.g, fur); this.skin.castShadow = this.skin.receiveShadow = true; this.skin.frustumCulled = false; this.root.add(this.skin); this.root.updateMatrixWorld(true); this.skin.bind(new THREE.Skeleton(BONES.map((n) => this.b[n])));
+    mk(M.extra, MATS, this.b.head); if (M.udder) mk(M.udder, MATS, this.b.body);
+  }
+  pose(a, dt, t) {
+    const S = SPECIES[a.type], dead = a.state === 'dead', fall = dead ? clamp(a.dead / 0.6, 0, 1) ** 2 : 0, side = a.seed > 0.5 ? 1 : -1, run = clamp((a.pace - S.walk * 1.6) / (S.run * 0.6), 0, 1), amp = clamp(a.pace / Math.max(0.3, S.walk), 0, 1) * lerp(0.38, 0.85, run), big = S.h;
+    this.phase += dt * (a.pace > 0.1 ? lerp(5.2, 15, run) / Math.sqrt(big / 0.9) : 0); const s = (o) => Math.sin(this.phase + o);
+    if (a.type === 'chicken') { this.body.position.y = dead ? lerp(0, -0.1, fall) : Math.abs(s(0)) * amp * 0.012; this.body.rotation.set(dead ? 0 : a.bend * (Math.sin(t * 3 + a.seed * 9) > 0.1 ? -0.85 : -0.1), 0, dead ? fall * 1.5 * side : s(0) * amp * 0.09); this.body.position.z = 0; this.legs.forEach((q, i) => { q.rotation.x = dead ? 0.9 : s(i * Math.PI) * amp; q.visible = !dead; }); return; }
+    const b = this.b, k = Math.min(1, dt * 6), to = (q, x, y = 0, z = 0) => { q.rotation.x += (x - q.rotation.x) * k; q.rotation.y += (y - q.rotation.y) * k; q.rotation.z += (z - q.rotation.z) * k; }, M = this.M;
+    b.body.rotation.z = fall * 1.48 * side; b.body.position.y = lerp(M.at.body[1] + (run ? Math.max(0, s(0.6)) * 0.13 * run * big : Math.abs(s(0)) * 0.012), M.F.belly[2] * 0.92, fall); b.body.rotation.x = dead ? 0 : s(0.3) * 0.1 * run;
+    if (dead) { for (const [n, x] of [['fl', 0.35], ['fr', 0.1], ['bl', -0.3], ['br', -0.05]]) { to(b[n], x); to(b[`${n}2`], n[0] === 'f' ? -0.3 : 0.35); } to(b.neck, -0.25, 0, 0); to(b.head, -0.2, 0, -side * 0.15); return; }
+    // Крок навхрест, галоп парами
+    const ph = { fl: lerp(0, 0, run), fr: lerp(Math.PI, 0.55, run), bl: lerp(Math.PI, 2.7, run), br: lerp(0, 3.2, run) };
+    for (const n in ph) { const v = s(ph[n]), c = Math.cos(this.phase + ph[n]); b[n].rotation.x = v * amp; b[`${n}2`].rotation.x = n[0] === 'f' ? -Math.max(0, c) * amp * 1.35 : Math.max(0, c) * amp * 1.1 - Math.max(0, v) * 0.2 * amp; }
+    const graze = a.bend ? { deer: -1.75, cow: -1.15, boar: -0.35, hare: -0.35 }[a.type] ?? 0 : 0, alert = a.state === 'alert' ? 1 : 0, look = Math.sin(t * 0.6 + a.seed * 20) * 0.3 * (1 - run) * (a.bend ? 0.3 : 1), bite = a.bite > 0 ? Math.sin((1 - a.bite / 0.35) * Math.PI) : 0;
+    to(b.neck, graze + alert * 0.22 - run * 0.3 - (a.state === 'attack' ? 0.18 : 0), look); b.neck.rotation.x += bite * 0.3; to(b.head, (a.bend ? 0.55 + Math.sin(t * 5 + a.seed * 9) * 0.07 : 0) + run * 0.2, look * 0.7);
+    to(b.tail, a.type === 'wolf' ? run * 0.9 : 0, Math.sin(t * (a.type === 'cow' ? 2 : 4) + a.seed * 9) * 0.35);
+  }
+}
+
+export class AnimalView {
+  constructor(scene) { this.scene = scene; this.map = new Map(); for (const t of Object.keys(FORM)) build(t); chickenGeo(); }
+  update(world, cam, dt, t) {
+    const seen = new Set();
+    for (const a of world.animals) {
+      const d = Math.hypot(a.x - cam.x, a.z - cam.z); if (d > (a.type === 'hare' || a.type === 'chicken' ? 80 : 170)) continue;
+      seen.add(a.id); let m = this.map.get(a.id); if (!m) { m = new AnimalModel(a.type); m.root.position.set(a.x, a.y, a.z); m.yaw = a.yaw; m.root.scale.setScalar(0.94 + a.seed * 0.12); this.map.set(a.id, m); this.scene.add(m.root); }
+      const P0 = m.root.position, k = Math.min(1, dt * 18); P0.set(lerp(P0.x, a.x, k), lerp(P0.y, a.y, k), lerp(P0.z, a.z, k)); m.yaw += (((a.yaw - m.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * Math.min(1, dt * 12); m.root.rotation.y = m.yaw; m.pose(a, dt, t);
+      if (a.state === 'dead' && a.dead > 230) P0.y -= (a.dead - 230) * 0.05;
+    }
+    for (const [id, m] of this.map) if (!seen.has(id)) { this.scene.remove(m.root); m.skin?.skeleton.dispose(); this.map.delete(id); }
+  }
+}

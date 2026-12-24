@@ -10,7 +10,9 @@ const SHAPES = {
   hp: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
 };
 const NAMES = { hp: 'Здоров\'я', water: 'Вода', food: 'Їжа' };
-const CAUSE = { zombie: 'Тебе загризли зомбі', starve: 'Смерть від голоду', thirst: 'Смерть від спраги', bleed: 'Смерть від втрати крові', fall: 'Смертельне падіння', crash: 'Загибель в аварії' };
+const CAUSE = { zombie: 'Тебе загризли зомбі', starve: 'Смерть від голоду', thirst: 'Смерть від спраги', bleed: 'Смерть від втрати крові', fall: 'Смертельне падіння', crash: 'Загибель в аварії', cold: 'Смерть від холоду', wolf: 'Тебе загризли вовки', boar: 'Тебе вбив кабан' };
+const EYE = 'M12 5C6.500 5 2.700 9.300 1.500 12c1.200 2.700 5 7 10.500 7s9.300-4.300 10.500-7C21.300 9.300 17.500 5 12 5zm0 11.500a4.500 4.500 0 1 1 0-9 4.500 4.500 0 0 1 0 9zm0-2.300a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400z', EAR = 'M12 2a7 7 0 0 0-7 7h2.500a4.500 4.500 0 1 1 9 0c0 2.300-1.200 3.300-2.500 4.500-1.300 1.200-2.500 2.500-2.500 4.500a1.800 1.800 0 0 1-3.300 1L6 20.300A4.300 4.300 0 0 0 14 18c0-1 .600-1.600 1.700-2.700C17.200 14 19 12.300 19 9a7 7 0 0 0-7-7zm0 4a3 3 0 0 0-3 3h2.200a.800.800 0 1 1 1.300.600L11 11l1.500 1.700 1.500-1.400A3 3 0 0 0 12 6z';
+const ILL = { cold: ['Холодно', 'M11 2h2v4l2.500-2 1.200 1.600L13 8.500v2.600l2.300-1.300.500-4.500 2 .200-.300 3.200 3-1.700 1 1.700-3 1.700 3 1.400-.900 1.800-4.100-1.900L14 12l2.500 1.500 4.100-1.900.900 1.800-3 1.400 3 1.700-1 1.700-3-1.700.300 3.200-2 .200-.500-4.500L13 13.900v2.600l3.700 2.900-1.200 1.600L13 19v3h-2v-3l-2.500 2-1.200-1.600 3.700-2.900v-2.600l-2.300 1.500-.500 4.500-2-.200.300-3.200-3 1.700-1-1.700 3-1.700-3-1.400.900-1.800L7.500 13.500 10 12 7.500 10.500l-4.100 1.900-.900-1.800 3-1.400-3-1.700 1-1.700 3 1.700-.300-3.200 2-.200.500 4.500L11 11.100V8.500L7.300 5.600 8.500 4 11 6z'], wet: ['Промок', SHAPES.water], sick: ['Хвороба', 'M12 2a8 8 0 0 0-8 8c0 3 1.500 5 3.500 6.300V20h9v-3.700C18.500 15 20 13 20 10a8 8 0 0 0-8-8zM8.500 9a1.700 1.700 0 1 1 0 3.400 1.700 1.700 0 0 1 0-3.400zm7 0a1.700 1.700 0 1 1 0 3.400 1.700 1.700 0 0 1 0-3.400z'], broken: ['Перелом', 'M5 3a3 3 0 0 1 3 2.200L9.500 9 7 11l-3-4.200A2.500 2.500 0 0 1 5 3zm4 8 2-1.500 1.500 2.500 2.500-.500 3.500 5.300A2.800 2.800 0 1 1 15 20.500L12 14.500l-2 .300z'] };
 const clock = (h) => `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 export const lived = (h) => { const d = Math.floor(h / 24), r = Math.floor(h % 24); return `${d ? `${d} дн. ` : ''}${r} год.`; };
 
@@ -25,7 +27,7 @@ export class Hud {
         <div class="prompt" id="prompt"></div><div class="say" id="say" role="status"></div><div class="hint" id="hint"><kbd>Tab</kbd>інвентар <kbd>M</kbd>мапа <kbd>Esc</kbd>усі клавіші</div>
         <div class="act" id="act"><span></span><div><i></i></div></div>
         <div class="stats"><div class="bleed" id="bleed" hidden><svg viewBox="0 0 24 24"><path d="${SHAPES.water}"/></svg><span></span></div>${Object.entries(SHAPES).map(([k, d]) => `<div class="st" id="s-${k}"><u></u><svg viewBox="0 0 24 24"><defs><clipPath id="c-${k}"><rect x="0" y="0" width="24" height="24"/></clipPath></defs><path class="bg" d="${d}"/><path class="fg" d="${d}" clip-path="url(#c-${k})"/></svg></div>`).join('')}</div>
-        <div class="stam"><i id="stam"></i></div><div class="bar" id="bar"></div><div class="ammo" id="ammo"></div>
+        <div class="ills" id="ills"></div><div class="sense" id="sense"><div id="eye"><svg viewBox="0 0 24 24"><path d="${EYE}"/></svg><i></i></div><div id="ear"><svg viewBox="0 0 24 24"><path d="${EAR}"/></svg><i></i></div></div><div class="stam"><i id="stam"></i></div><div class="bar" id="bar"></div><div class="ammo" id="ammo"></div>
         <div class="dash" id="dash" hidden><div class="spd"><b id="d-s">0</b>км/год</div><div class="meter"><i id="d-f"></i></div><p id="d-t"></p><p class="k"><kbd>E</kbd>вийти <kbd>V</kbd>камера <kbd>F</kbd>фари <kbd>H</kbd>сигнал <kbd>Пробіл</kbd>ручник</p></div>
       </div>
       <nav class="tabs" id="tabs" hidden><button data-t="inv">Інвентар</button><button data-t="map">Мапа</button><button data-t="">Закрити</button></nav>
@@ -48,18 +50,23 @@ export class Hud {
     for (const k of ['hp', 'water', 'food']) this.set(k, Math.ceil(me[k]), (n) => { this.$(`c-${k}`).firstChild.setAttribute('y', 24 - 1.5 - n * 0.21); const e = this.$(`s-${k}`); e.classList.toggle('low', n < 35); e.classList.toggle('crit', n < 15); e.setAttribute('aria-label', `${NAMES[k]} ${n}`); });
     this.set('bl', me.bleeding, (n) => { const e = this.$('bleed'); e.hidden = !n; e.lastChild.textContent = n > 1 ? n : ''; });
     this.set('st', Math.round(me.stamina), (n) => { const e = this.$('stam'); e.style.width = `${n}%`; e.parentNode.style.opacity = n > 98 ? 0 : 1; }); this.set('wi', me.winded, (v) => this.$('stam').classList.toggle('w', v));
+    // Помітність: око показує, наскільки гравця видно й чи хтось дивиться, вухо показує гучність
+    const see = Math.round(Math.min(1, me.exposure ?? 0) * 20) * 5, loud = Math.round(Math.min(1, Math.sqrt((me.loud ?? 0) / 60)) * 20) * 5, look = me.watched >= 2 ? 'hunt' : me.watched > 0 ? 'spot' : '';
+    this.set('ey', see, (v) => { const e = this.$('eye'); e.lastChild.style.width = `${v}%`; e.style.opacity = 0.45 + v / 180; }); this.set('ea', loud, (v) => { const e = this.$('ear'); e.lastChild.style.width = `${v}%`; e.style.opacity = 0.45 + v / 180; }); this.set('lk', look, (v) => { this.$('eye').className = v; });
+    const ills = [me.warmth < 45 && ['cold', me.warmth < 25], me.wet > 0.3 && ['wet', me.wet > 0.75], me.sick > 0 && ['sick', true], me.broken && ['broken', true]].filter(Boolean);
+    this.set('il', JSON.stringify(ills), () => { this.$('ills').innerHTML = ills.map(([k, bad]) => `<div class="${bad ? 'bad' : ''}"><svg viewBox="0 0 24 24"><path d="${ILL[k][1]}"/></svg><span>${ILL[k][0]}</span></div>`).join(''); });
     this.set('ck', clock(world.hour), (v) => { this.$('clock').textContent = v; });
     const turn = ((-me.yaw / (Math.PI * 2) + 0.5) % 1 + 1) % 1 + 0.5; this.$('tape').style.translate = `${-turn * 8 * 64}px`; // 1 = північ посередині стрічки
     const bar = me.hotbar.map((u, i) => { const it = u && hasItem(me, u); if (!it) return `<div class="slot"><em>${i + 1}</em></div>`; const d = ITEMS[it.item], n = d.mag ? it.ammo : countItem(me, it.item) > 1 ? countItem(me, it.item) : ''; return `<div class="slot ${me.held === u ? 'on' : ''}"><em>${i + 1}</em><img src="${this.icons.get(it)}" alt="${d.name}"><small>${n}</small></div>`; }).join('');
     this.set('bar', bar, (v) => { this.$('bar').innerHTML = v; });
     const w = world.heldItem(me), d = w && ITEMS[w.item];
-    this.set('am', car ? '' : d?.mag ? `<b>${w.ammo}</b> ${countItem(me, d.ammo)}<span>${d.name}</span>` : `<span>${d ? d.name : ''}</span>`, (v) => { this.$('ammo').innerHTML = v; });
+    this.set('am', car ? '' : d?.mag ? `<b>${w.ammo}</b> ${countItem(me, d.ammo)}<span class="${w.jam ? 'jam' : ''}">${w.jam ? 'Заклинило, R' : d.name}</span>` : `<span>${d ? d.name : ''}</span>`, (v) => { this.$('ammo').innerHTML = v; });
     this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; });
     if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.set('ds', Math.round(Math.abs(car.speed) * 3.6 * 1.4), (v) => { this.$('d-s').textContent = v; }); this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad ?? `${D.name}: пальне ${Math.round(car.fuel)} л, стан ${Math.round(car.hp)}%`, (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
     this.inv.update(world, me, t); if (!this.mapv.el.hidden) this.mapv.draw(me, lastCar);
     this.set('pr', prompt, (v) => { this.$('prompt').innerHTML = v; }); this.set('sc', scope, (v) => { this.$('lens').hidden = !v; });
     const c = this.$('cross'); c.style.opacity = ads || !me.alive || car ? 0 : 0.8; c.style.setProperty('--s', `${spread}px`);
-    const a = me.action, A = this.$('act'); this.set('ac', !!a, (v) => A.classList.toggle('on', v)); if (a) { A.firstChild.textContent = a.type === 'reload' ? 'Перезарядка' : ITEMS[a.item].name; A.querySelector('i').style.width = `${a.t / a.dur * 100}%`; }
+    const a = me.action, A = this.$('act'); this.set('ac', !!a, (v) => A.classList.toggle('on', v)); if (a) { A.firstChild.textContent = a.label ?? (a.type === 'reload' ? 'Перезарядка' : a.type === 'unjam' ? 'Усуваю заклин' : ITEMS[a.item]?.name ?? ''); A.querySelector('i').style.width = `${a.t / a.dur * 100}%`; }
     this.flash = Math.max(0, (this.flash ?? 0) - dt * 1.6); this.$('blood').style.opacity = Math.min(1, this.flash * 0.8 + Math.max(0, 1 - me.hp / 40) * 0.55);
     this.set('dead', me.alive, (v) => { this.$('dead').hidden = v; if (!v) this.$('cause').textContent = `${CAUSE[me.cause] ?? ''}. Прожито ${lived((me.diedAt ?? world.time) - me.bornAt)}, убито зомбі: ${me.kills}`; });
   }

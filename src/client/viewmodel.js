@@ -52,7 +52,7 @@ export class ViewModel {
     if (G) {
       this.curl(R, 0.85); this.curl(L, 0.62); R.position.set(G.R[0] + 0.021, G.R[1] - 0.004, G.R[2] + 0.088); orient(R, 1, [0.22, -0.42, 0.88], [-1, 0.05, 0.05]); L.visible = R.visible = true;
       const grip = this.att.under?.item === 'grip', pistol = this.kind === 'pistol'; let l = grip ? [-0.02, G.under[0] - 0.055, G.under[1] + 0.085] : pistol ? [-0.024, G.L[1] - 0.012, G.L[2] + 0.075] : [G.L[0] - 0.036, G.L[1] - 0.048, G.L[2] + 0.072], arm = grip ? [-0.35, -0.5, 0.8] : pistol ? [-0.5, -0.4, 0.78] : [-0.42, -0.42, 0.8], palm = grip || pistol ? [1, 0.1, 0] : [0.55, 1, 0.15];
-      if (me.action?.type === 'reload') { // магазин: вниз, пауза, назад
+      if (me.action?.type === 'reload' || me.action?.type === 'unjam') { // магазин: вниз, пауза, назад
         const f = clamp(me.action.t / me.action.dur, 0, 1), up = Math.min(1, Math.sin(f * Math.PI) * 3), d = Math.sin(clamp((f - 0.12) / 0.62, 0, 1) * Math.PI), m = [-0.02, -0.12, -0.06];
         P0.rotation.x += up * 0.22; P0.rotation.z += up * 0.42; P0.position.y -= up * 0.03; P0.position.x -= up * 0.04; l = l.map((v, i) => lerp(v, m[i], up)); l[1] -= d * 0.24; l[2] += d * 0.12; arm = [-0.5, -0.75, 0.45]; if (f > 0.84) R.position.x += Math.sin((f - 0.84) / 0.16 * Math.PI) * 0.01;
       }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Збирає модель з частин в одну геометрію. Кожна частина має матеріал: matte, metal, wood, glass, label.
@@ -9,11 +10,22 @@ export const ball = (r, n = 2) => new THREE.IcosahedronGeometry(r, n);
 export const cap = (r, h) => new THREE.CapsuleGeometry(r, h, 4, 12);
 export const torus = (r, t, n = 24, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 8, n, arc);
 export const lathe = (pts, n = 20) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
+/** Заокруглює кути контуру: зрізає їх двічі, але не більше ніж на cut. */
+export function soften(pts, cut = 0.014) {
+  for (let k = 0; k < 2; k++) pts = pts.flatMap((p, i) => { const n = pts[(i + 1) % pts.length], dz = n[0] - p[0], dy = n[1] - p[1], t = Math.min(0.28, cut / (k + 1) / (Math.hypot(dz, dy) || 1)); return [[p[0] + dz * t, p[1] + dy * t], [n[0] - dz * t, n[1] - dy * t]]; });
+  return pts;
+}
+/** Ділить великі трикутники, вигинає вершини функцією bend(x, y, z) і згладжує нормалі. */
+export function bent(g, bend, edge = 0.16, crease = 0.55) {
+  g.computeBoundingBox(); const s = g.boundingBox.getSize(new THREE.Vector3()), big = Math.max(s.x, s.y, s.z) > edge * 1.6, m = g.userData.m; let q = big ? new TessellateModifier(edge, 4).modify(g) : g; const a = q.attributes.position;
+  for (let i = 0; i < a.count; i++) a.setXYZ(i, ...bend(a.getX(i), a.getY(i), a.getZ(i)));
+  if (big) q = toCreasedNormals(q, crease); q.userData.m = m; return q;
+}
 /** Бічний профіль [z, y] з товщиною по x і фаскою. */
 export function profile(pts, w, bevel = 0.003, holes = []) {
   const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
   for (const h of holes) s.holes.push(new THREE.Path(h.map(([z, y]) => new THREE.Vector2(z, y))));
-  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, w - bevel * 2), bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, w - bevel * 2), bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: bevel > 0.007 ? 4 : 2, curveSegments: 6 });
   g.translate(0, 0, -(w - bevel * 2) / 2); g.rotateY(-Math.PI / 2); // форма (z, y) стає площиною zy
   return g;
 }
@@ -67,7 +79,7 @@ export function carPaint(color, rust) {
 }
 export const mats = {
   matte: detailed(std({ roughness: 0.78 }), 'diffuseColor.rgb *= .84 + .3 * pN(vObj * 90.) * pN(vObj * 13.) + .06;'),
-  metal: detailed(std({ roughness: 0.42, metalness: 0.72 }), 'float sc = pN(vec3(vObj.x * 60., vObj.y * 200., vObj.z * 14.)); diffuseColor.rgb *= .8 + .45 * sc * sc + .12 * pN(vObj * 30.);'),
+  metal: detailed(std({ roughness: 0.42, metalness: 0.72 }), 'float sc = pN(vec3(vObj.x * 60., vObj.y * 200., vObj.z * 14.)); diffuseColor.rgb *= .8 + .45 * sc * sc + .12 * pN(vObj * 30.); float ed = smoothstep(220., 800., length(fwidth(vNormal)) / max(length(fwidth(vObj)), 1e-5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34,.34,.33), ed * (.25 + .6 * pN(vObj * 55.)));'),
   wood: detailed(std({ roughness: 0.6 }), 'float gr = pN(vec3(vObj.x * 50., vObj.y * 130. + 5. * pN(vObj * 11.), vObj.z * 7.)); diffuseColor.rgb *= .6 + .62 * gr + .1 * pN(vObj * vec3(300., 300., 30.));'),
   glass: std({ roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.55 }),
   paint: carPaint('#7f8a86', 0.3),

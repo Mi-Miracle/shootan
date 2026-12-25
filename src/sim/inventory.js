@@ -12,7 +12,7 @@ export const sizeOf = (it, r = it.cr) => { const [w, h] = ITEMS[it.item].size; r
 
 export function makeItem(uid, item, count = 1, extra = {}) {
   const d = ITEMS[item], it = { uid, item, count };
-  if (d.mag) it.ammo = 0;
+  if (d.mag || d.cap) it.ammo = 0;
   if (Array.isArray(d.att)) it.att = {};
   if (d.cargo) it.cargo = [];
   return Object.assign(it, extra);

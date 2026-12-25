@@ -7,7 +7,7 @@ export const PLAYER = {
   walk: 3.9, sprint: 6.8, crouch: 1.8, swim: 1.9, jump: 5.2, gravity: 15, step: 0.45,
   climb: 1.7, climbFast: 2.6, climbTire: 7, // драбина: м/с, швидко (Shift) і скільки витривалості на це йде
   hotbar: 8, start: { body: 'hoodie', legs: 'jeans', feet: 'sneakers', shoulder: 'ak', melee: 'knife' },
-  pockets: [['ammo545', 60], ['bandage', 2], ['matches', 8], ['apple', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
+  pockets: [['magak', 1, 30], ['ammo545', 30], ['bandage', 2], ['matches', 8], ['apple', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
   foodPerSec: 100 / (30 * 60), waterPerSec: 100 / (22 * 60),
   starvePerSec: 0.45,
   bloodPerSec: 0.55, bloodRegen: 0.12, bloodLow: 50, bloodFaint: 1.1, bloodHit: 4, // кров: втрата на рану за секунду, відновлення, від якої позначки падає здоров'я і як швидко, втрата від кривавого удару
@@ -29,7 +29,12 @@ export const SENSES = { run: 11, walk: 4.5, sneak: 1.2, land: 7, focus: 0.8, sid
 export const ANIMALS = { active: 170, respawn: 300, herd: { deer: [3, 3], boar: [3, 2], wolf: [2, 3], hare: [7, 1], cow: [2, 2], chicken: [3, 3] } }; // [груп, у групі]
 // Речі в руках: від скількох клітинок річ важка (не бігаєш) і як вона сповільнює
 export const HANDS = { heavy: 12, slow: 0.75 };
-export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3, heal: 0.35, fireTime: 240, woodTime: 90 };
+// Рани, хвороби, переливання. germs: бруд у рані (росте, поки вона відкрита; з germsFrom може загноїтись), infect і chill: шанс за секунду,
+// draw…: здавання крові, bagHours: скільки ігрових годин кров придатна, dirtyWater: шанс холери від води з річки
+export const HEALTH = { germsOpen: 0.12, germsClean: 0.03, germsFrom: 20, infect: 0.0001, chill: 0.004, dirtyWater: 0.35, drawFrom: 60, drawn: 35, bag: 45, bagHours: 72 };
+// Набивання магазинів: секунд на набій, скільки йде, щоб вийняти й вернути магазин
+export const LOADING = { each: 0.32, lead: 1 };
+export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3, fireTime: 240, woodTime: 90 };
 
 /*
  * Матеріали. hard: наскільки мнуть кузов; bounce: відскок; pierce: яка частка сили кулі лишається після пробиття (0: не пробити).

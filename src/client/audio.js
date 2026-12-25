@@ -44,6 +44,7 @@ export class Sound {
   }
   click(delay = 0, v = 0.16) { this.hiss(0.035, 2600, v, { type: 'bandpass', q: 3, delay }); }
   reload(dur) { this.click(0.1); this.click(dur * 0.35); this.click(dur * 0.7, 0.2); this.click(dur * 0.92, 0.24); }
+  vomit() { this.tone(0.5, 170, 80, 0.3, { type: 'sawtooth', trem: 23 }); this.hiss(0.5, 900, 0.22, { type: 'bandpass', q: 1.2, end: 350, delay: 0.12 }); this.hiss(0.35, 1500, 0.14, { end: 400, delay: 0.5 }); }
   swing() { this.hiss(0.2, 500, 0.16, { type: 'bandpass', end: 1500, q: 1.4 }); }
   hit(pos) { this.hiss(0.12, 900, 0.4, { end: 180, pos }); this.tone(0.1, 130, 60, 0.35, { pos }); }
   step(surface, loud) { const [f, v] = { wood: [420, 0.2], water: [1200, 0.18], grass: [1500, 0.075], road: [800, 0.1] }[surface]; this.hiss(surface === 'water' ? 0.25 : 0.09, f * (0.85 + Math.random() * 0.3), v * loud, { type: surface === 'grass' ? 'bandpass' : 'lowpass', end: f * 0.5 }); if (surface === 'wood') this.tone(0.07, 110, 70, 0.14 * loud); }

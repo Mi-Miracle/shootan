@@ -1,4 +1,4 @@
-import { ITEMS, fitsAtt, weaponStats } from './items.js';
+import { ITEMS, fed, fitsAtt, weaponStats } from './items.js';
 import { hasItem, maxStack } from './inventory.js';
 import { RECIPES, canCraft, cargoCount } from './survival.js';
 
@@ -24,10 +24,14 @@ export function combos(world, p, b) {
   const gun = [a, b].find((i) => ITEMS[i.item].mag && hasItem(p, i.uid)), add = gun === a ? b : a, d = ITEMS[add.item];
   if (gun) {
     const s = weaponStats(gun);
-    if (d.kind === 'ammo' && s.ammo === add.item) out.push({ kind: 'reload', id: 'reload', name: `Зарядити: ${ITEMS[gun.item].name}`, ok: gun.ammo < s.mag && !gun.jam, why: gun.jam ? 'Зброю заклинило' : 'Магазин повний' });
-    if (d.kind === 'att' && fitsAtt(gun, d.att, add)) out.push({ kind: 'att', id: 'att', name: `Встановити: ${d.name}`, ok: true });
+    if (d.kind === 'ammo' && s.ammo === add.item && fed(gun.item)) out.push({ kind: 'fill', id: 'fill', name: `Набити магазин: ${ITEMS[gun.item].name}`, ok: !!gun.att.mag && gun.ammo < s.mag, why: gun.att.mag ? 'Магазин повний' : 'У зброї немає магазина' });
+    else if (d.kind === 'ammo' && s.ammo === add.item) out.push({ kind: 'reload', id: 'reload', name: `Зарядити: ${ITEMS[gun.item].name}`, ok: gun.ammo < s.mag && !gun.jam, why: gun.jam ? 'Зброю заклинило' : 'Магазин повний' });
+    if (['att', 'mag'].includes(d.kind) && fitsAtt(gun, d.att, add)) out.push({ kind: 'att', id: 'att', name: `${d.cap ? 'Вставити' : 'Встановити'}: ${d.name}`, ok: true });
     if (d.kind === 'care' && gun.cond !== undefined && hasItem(p, add.uid)) out.push({ kind: 'clean', id: 'clean', name: `Почистити: ${ITEMS[gun.item].name}`, ok: gun.cond < 100, why: 'Зброя чиста' });
   }
+  const mag = [a, b].find((i) => ITEMS[i.item].cap), rounds = mag === a ? b : a;
+  if (mag && ITEMS[mag.item].ammo === rounds.item) out.push({ kind: 'fill', id: 'fill', name: `Набити: ${ITEMS[mag.item].name}`, ok: mag.ammo < ITEMS[mag.item].cap && hasItem(p, mag.uid), why: hasItem(p, mag.uid) ? 'Магазин повний' : 'Спершу візьми магазин' });
+  if ([a, b].some((i) => i.item === 'ivset')) { const bag = a.item === 'ivset' ? b : a; if (ITEMS[bag.item].needs === 'ivset') out.push({ kind: 'use', id: 'use', name: `Перелити: ${ITEMS[bag.item].name}`, uid: bag.uid, ok: hasItem(p, a.uid) && hasItem(p, b.uid), why: 'Спершу візьми обидві речі' }); }
   if (a.item === b.item) { if (maxStack(a) > 1 && a.count < maxStack(a)) out.push({ kind: 'stack', id: 'stack', name: 'Скласти разом', ok: true }); return out; }
   const near = nearItems(world, p);
   for (const [id, R] of Object.entries(RECIPES)) {

@@ -1,7 +1,7 @@
 import { TICK } from '../sim/config.js';
 import { World } from '../sim/world.js';
 
-const KEYS = { island: ['shutan-save-4', 'shutan-save-3'], zone: ['shutan-zone-1'] }; // у кожної мапи своє збереження; старіше світ уміє прочитати сам
+const KEYS = { island: ['shutan-save-5', 'shutan-save-4', 'shutan-save-3'], zone: ['shutan-zone-2', 'shutan-zone-1'] }; // у кожної мапи своє збереження; старіше світ уміє прочитати сам
 const saved = (map) => KEYS[map].map((k) => localStorage.getItem(k)).find(Boolean) ?? null;
 
 /**

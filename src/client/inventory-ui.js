@@ -3,6 +3,7 @@ import { allItems, canPlace, cargoSize, containersOf, hasItem, sizeOf } from '..
 import { VEHICLES, carTrouble, slotsOf } from '../sim/vehicles.js';
 import { combos, inHands, nearItems, takesPart } from '../sim/combine.js';
 import { RECIPES, canCraft, cargoCount, clothOf, has } from '../sim/survival.js';
+import { ILLS, MEDS, bloodName, illName, spoiled, stage } from '../sim/health.js';
 import { Doll } from './doll.js';
 
 const C = 42, LEFT = ['head', 'face', 'body', 'hands', 'legs', 'feet'], RIGHT = ['shoulder', 'shoulder2', 'holster', 'melee', 'vest', 'back', 'carry'];
@@ -25,7 +26,17 @@ export class InventoryUI {
 
   // ---------- розмітка ----------
   img(it, r = 0) { const [w, h] = ITEMS[it.item].size; return `<img draggable="false" alt="${esc(ITEMS[it.item].name)}" src="${this.icons.get(it)}" style="width:${w * C}px;height:${h * C}px;${r ? `transform:translate(${h * C}px,0) rotate(90deg);transform-origin:0 0;` : ''}">`; }
-  note(it) { const d = ITEMS[it.item]; return d.mag ? `${it.ammo}/${weaponStats(it).mag}` : it.count > 1 ? it.count : ''; }
+  note(it) { const d = ITEMS[it.item]; if (d.cap) { const g = this.gunOf(it); return `${g ? g.ammo : it.ammo}/${d.cap}`; } if (it.item === 'bloodbag') return it.known ? it.blood.replace('-', '−') : '?'; if (d.uses && it.left) return it.left; if (d.load === 'mag' && !it.att.mag) return 'без маг.'; return d.mag ? `${it.ammo}/${weaponStats(it).mag}` : it.count > 1 ? it.count : ''; }
+  /** Зброя, у якій стоїть цей магазин. */
+  gunOf(it) { const w = this.world.locate(this.me, it.uid)?.where; return w?.kind === 'att' ? w.owner : null; }
+  /** Стан здоров'я: кров, рани, хвороби, ліки й що робити. */
+  health() {
+    const m = this.me, l = [], add = (bad, name, about = '') => l.push(`<li class="${bad ? 'bad' : ''}"><b>${name}</b>${about ? `<span>${about}</span>` : ''}</li>`);
+    if (m.bleeding) add(true, `Відкриті рани: ${m.bleeding}`, m.tie > 0 ? `Джгут протримає ще ${Math.ceil(m.tie)} с, перев'яжи` : 'Бинт спинить кров, джгут дасть час'); if (m.blood < 60) add(m.blood < 45, 'Мало крові', 'Переливання: фізрозчин або сумісна кров');
+    if (m.germs >= 20) add(m.germs > 50, 'Рана брудна', 'Обробити антисептиком, доки не загноїлась'); if (m.broken) add(true, 'Зламана нога', 'Потрібна шина. Знеболювальне дає ходити'); if (m.warmth < 45) add(m.warmth < 25, 'Замерзаєш', 'Вогонь, сухий одяг, дах');
+    for (const [k, v] of Object.entries(m.ills)) add(v >= 35, `${illName(k, v)}, ${stage(v)}`, ILLS[k].about); for (const [k, t] of Object.entries(m.meds)) l.push(`<li class="ok"><b>${MEDS[k]}</b><span>ще ${t > 60 ? `${Math.round(t / 60)} хв` : `${Math.ceil(t / 5) * 5} с`}</span></li>`);
+    return `<div class="box health"><h3>Стан<b>${m.bloodKnown ? `Група ${bloodName(m.bloodType)}` : 'Група крові невідома'}</b></h3>${l.length ? `<ul>${l.join('')}</ul>` : '<p>Здоров\'я в порядку.</p>'}</div>`;
+  }
   hot(it) { const i = this.me.hotbar.indexOf(it.uid); return i >= 0 ? `<em>${i + 1}</em>` : ''; }
   tile(it, style = '', r = 0) { const [w, h] = sizeOf(it, r); return `<div class="it${this.me.held === it.uid ? ' held' : ''}${this.mates?.has(it.uid) ? ' mate' : ''}" data-uid="${it.uid}" style="width:${w * C}px;height:${h * C}px;${style}">${this.img(it, r)}${this.hot(it)}<small>${this.note(it)}</small></div>`; }
   grid(o) { const [w, h] = cargoSize(o); return `<div class="grid" data-grid="${o.uid}" style="width:${w * C}px;height:${h * C}px">${o.cargo.map((it) => this.tile(it, `left:${it.cx * C}px;top:${it.cy * C}px;`, it.cr)).join('')}</div>`; }
@@ -53,7 +64,7 @@ export class InventoryUI {
   update(world, me, t) {
     this.world = world; this.me = me; if (!this.open) return;
     if (!this.drag) {
-      const near = world.nearbyLoot(me).map((l) => l.it), cars = world.nearbyCars(me).slice(0, 1), sig = JSON.stringify([me.gear, me.hotbar, me.held, near, cars.map((v) => [v.uid, v.att, v.cargo, Math.round(v.fuel), Math.round(v.hp), v.raw])]);
+      const near = world.nearbyLoot(me).map((l) => l.it), cars = world.nearbyCars(me).slice(0, 1), sig = JSON.stringify([me.gear, me.hotbar, me.held, near, cars.map((v) => [v.uid, v.att, v.cargo, Math.round(v.fuel), Math.round(v.hp), v.raw]), me.ills && Object.entries(me.ills).map(([k, v]) => [k, stage(v), v >= 80]), Object.entries(me.meds).map(([k, t]) => [k, Math.ceil(t / 5)]), me.bleeding, Math.ceil(me.tie), me.germs >= 20, me.germs > 50, me.blood < 60, me.blood < 45, me.broken, me.warmth < 45, me.warmth < 25, me.bloodKnown]);
       if (sig !== this.sig) {
         this.sig = sig; this.doll.set(me); this.mates = new Set([...allItems(me), ...near].filter((it) => combos(world, me, it).some((c) => c.ok)).map((it) => it.uid));
         const keep = [this.$('i-near').scrollTop, this.$('i-mine').scrollTop];
@@ -61,7 +72,7 @@ export class InventoryUI {
         this.$('i-gl').innerHTML = LEFT.map((s) => this.slot(s)).join(''); this.$('i-gr').innerHTML = RIGHT.map((s) => this.slot(s)).join('');
         const guns = ['shoulder', 'shoulder2', 'holster'].map((s) => me.gear[s]).filter((g) => g && Array.isArray(ITEMS[g.item].att)), boxes = containersOf(me); if (me.gear.carry?.cargo) boxes.unshift(me.gear.carry);
         this.$('i-mine').innerHTML = guns.map((g) => `<div class="box gun"><h3>${ITEMS[g.item].name}<b>${this.note(g)}</b></h3><div class="big" data-uid="${g.uid}">${this.fitImg(g)}</div>${this.atts(g)}</div>`).join('') + boxes.map((o) => `<div class="box"><h3>${ITEMS[o.item].name}</h3>${this.grid(o)}</div>`).join('') || '<p>Одяг із кишенями дає місце для речей.</p>';
-        this.$('i-mine').insertAdjacentHTML('afterbegin', this.handBox()); this.$('i-mine').insertAdjacentHTML('beforeend', `<div class="box craft"><h3>Майстрування</h3>${Object.keys(RECIPES).map((id) => this.recipe(id)).join('')}</div>`);
+        this.$('i-mine').insertAdjacentHTML('afterbegin', this.handBox() + this.health()); this.$('i-mine').insertAdjacentHTML('beforeend', `<div class="box craft"><h3>Майстрування</h3>${Object.keys(RECIPES).map((id) => this.recipe(id)).join('')}</div>`);
         const n = [...allItems(me)].length; this.$('i-sum').textContent = `Захист ${Math.round(world.armorOf(me) * 100)}%, речей ${n}, відчувається ${Math.round(me.felt)}°, тепло тіла ${Math.round(me.warmth)}%`;
         [this.$('i-near').scrollTop, this.$('i-mine').scrollTop] = keep;
       }
@@ -73,10 +84,13 @@ export class InventoryUI {
   describe(it) {
     const d = ITEMS[it.item], b = []; if (d.kind === 'weapon') { const s = weaponStats(it); b.push(`Шкода ${Math.round(s.damage)}${s.pellets ? ` × ${s.pellets}` : ''}`); if (s.mag) b.push(`Набої: ${ITEMS[s.ammo].name}`, `Розкид ${s.spread.toFixed(2)}°, віддача ${s.kick.toFixed(1)}`, `Чутно за ${Math.round(s.noise)} м`); if (s.zoom > 1) b.push(`Збільшення ${s.zoom}×`); }
     if (it.cond !== undefined) b.unshift(`Стан ${Math.round(it.cond)}%${it.jam ? ', заклинило' : it.cond < 50 ? ', може клинити' : ''}`);
-    if (d.warm) b.push(`Тепло +${d.warm}°`); if (d.cure) b.push('Лікує хворобу'); if (d.splint) b.push('Лікує перелом'); if (d.raw) b.push('Сире: може стати зле, посмаж на вогнищі'); if (d.kind === 'material') b.push('Для майстрування'); if (d.kind === 'care') b.push('Чистить зброю, що в руках'); if (d.chop) b.push('Рубає дерева на дрова'); if (d.sharp && !d.chop) b.push('Гостре: можна білувати дичину'); if (d.silent) b.push('Майже безшумний, стріли можна підібрати'); if (d.tough > 1) b.push('Саморобка: зношується й клинить частіше');
-    if (d.mod) for (const [k, v] of Object.entries(d.mod)) { const p = Math.round((v - 1) * 100); b.push({ spread: `Розкид ${p}%`, kick: `Віддача ${p}%`, noise: `Гучність ${p > 0 ? '+' : ''}${p}%`, damage: `Шкода ${p}%`, zoom: `Збільшення ${v}×`, magAdd: `Магазин +${v}`, reload: `Перезарядка +${p}%` }[k]); }
+    if (d.warm) b.push(`Тепло +${d.warm}°`); if (d.med) for (const k of Object.keys(d.med)) b.push({ abx: 'Проти запалення, холери й зараження. Для важкої форми потрібно дві', pain: 'Знімає біль і жар, зі зламаною ногою можна йти', morphine: 'Сильно знеболює: зі зламаною ногою можна бігти', rush: 'Повні сили на хвилину, рятує від несумісної крові', vitamins: 'Зміцнюють: рідше хворієш, застуда минає швидше', coal: 'Допомагає від отруєння' }[k]);
+    if (d.clean) b.push('Знезаражує рани'); if (d.tie) b.push(`Миттю спиняє кров на ${d.tie} с, далі потрібен бинт`); if (d.draw) b.push('Бере 35% твоєї крові в пакет про запас'); if (d.needs) b.push(`Потрібно: ${ITEMS[d.needs].name}`); if (d.test) b.push('Показує твою групу, потім групу в пакеті без етикетки'); if (it.item === 'ivset') b.push('Для пакета крові або фізрозчину, на один раз'); if (it.item === 'chlorine') b.push('Річкову воду можна пити без ризику');
+    if (it.item === 'bloodbag') b.push(it.known ? `Група ${bloodName(it.blood)}` : it.own ? 'Твоя кров, групу не перевірено' : 'Етикетка стерлася: перевір тестом', spoiled(this.world, it) ? 'Зіпсувалася: небезпечно' : 'Чужа несумісна кров шкодить');
+    if (d.cap) b.push(`Набої: ${ITEMS[d.ammo].name}`); if (d.splint) b.push('Лікує перелом'); if (d.raw) b.push('Сире: може стати зле, посмаж на вогнищі'); if (d.kind === 'material') b.push('Для майстрування'); if (d.kind === 'care') b.push('Чистить зброю, що в руках'); if (d.chop) b.push('Рубає дерева на дрова'); if (d.sharp && !d.chop) b.push('Гостре: можна білувати дичину'); if (d.silent) b.push('Майже безшумний, стріли можна підібрати'); if (d.tough > 1) b.push('Саморобка: зношується й клинить частіше');
+    if (d.mod) for (const [k, v] of Object.entries(d.mod)) { const p = Math.round((v - 1) * 100); b.push({ spread: `Розкид ${p}%`, kick: `Віддача ${p}%`, noise: `Гучність ${p > 0 ? '+' : ''}${p}%`, damage: `Шкода ${p}%`, zoom: `Збільшення ${v}×`, reload: `Перезарядка +${p}%` }[k]); }
     if (d.light) b.push('Світить удвічі яскравіше, клавіша F'); if (d.fits) b.push(`Для: ${d.fits.map((f) => ITEMS[f].name).join(', ')}`);
-    if (d.food) b.push(`Їжа +${d.food}`); if (d.water) b.push(`Вода +${d.water}`); if (d.heal) b.push(`Здоров'я +${d.heal}`); if (d.blood) b.push(`Кров +${d.blood}`); if (d.stopBleed) b.push('Спиняє кров'); if (d.armor) b.push(`Захист ${Math.round(d.armor * 100)}%`); if (d.quiet) b.push('Тихі кроки'); if (d.cargo) b.push(`Місця: ${d.cargo[0]}×${d.cargo[1]}`); if (d.fuel) b.push(`Пальне +${d.fuel} л`); if (d.repair) b.push(`Ремонт авто +${d.repair}%`); if (d.kind === 'part') b.push('Деталь автомобіля'); if (d.mount) b.push(`Встановити: ${d.mount} с з набором інструментів`); if (d.on) b.push('Ставиться на двигун'); if (d.panel) b.push('Підходить до будь-якого авто'); if (d.slots?.includes('carry')) b.push('Велика: можна нести в руках'); if (d.uses) b.push(`Вистачить на ремонтів: ${it.left ?? d.uses}`, 'Деталі знімає й ставить без витрат');
+    if (d.food) b.push(`Їжа +${d.food}`); if (d.water) b.push(`Вода +${d.water}`); if (d.heal) b.push(`Здоров'я +${d.heal}`); if (d.blood) b.push(`Кров +${d.blood}`); if (d.stopBleed) b.push('Спиняє кров'); if (d.armor) b.push(`Захист ${Math.round(d.armor * 100)}%`); if (d.quiet) b.push('Тихі кроки'); if (d.cargo) b.push(`Місця: ${d.cargo[0]}×${d.cargo[1]}`); if (d.fuel) b.push(`Пальне +${d.fuel} л`); if (d.repair) b.push(`Ремонт авто +${d.repair}%`); if (d.kind === 'part') b.push('Деталь автомобіля'); if (d.mount) b.push(`Встановити: ${d.mount} с з набором інструментів`); if (d.on) b.push('Ставиться на двигун'); if (d.panel) b.push('Підходить до будь-якого авто'); if (d.slots?.includes('carry')) b.push('Велика: можна нести в руках'); if (d.uses) b.push(`Вистачить на разів: ${it.left ?? d.uses}`); if (d.repair) b.push('Деталі знімає й ставить без витрат');
     return `<b>${d.name}${it.count > 1 ? ` (${it.count})` : ''}</b>${b.map((x) => `<span>${x}</span>`).join('')}`;
   }
   menu(it, x, y) {
@@ -89,6 +103,8 @@ export class InventoryUI {
     if (d.kind === 'wear' && (!worn || inHand)) a.push(['Вдягнути', () => this.act({ type: 'use', uid: it.uid })]);
     if (d.kind === 'food') a.push(['З\'їсти', () => this.act({ type: 'use', uid: it.uid })]); if (d.kind === 'drink') a.push(['Випити', () => this.act({ type: 'use', uid: it.uid })]);
     if (['medical', 'service', 'care'].includes(d.kind)) a.push(['Використати', () => this.act({ type: 'use', uid: it.uid })]);
+    const gun = this.gunOf(it); if (mine && d.cap) { if ((gun ?? it).ammo < d.cap) a.push(['Набити набоями', () => this.act({ type: 'fill', uid: it.uid })]); if ((gun ?? it).ammo) a.push(['Розрядити', () => this.act({ type: 'unload', uid: it.uid })]); if (!gun) a.push(['Вставити у зброю', () => this.act({ type: 'use', uid: it.uid })]); }
+    if (mine && d.mag) { if (it.att?.mag) a.push(['Вийняти магазин', () => this.act({ type: 'take', uid: it.att.mag.uid })]); if (it.ammo) a.push(['Розрядити', () => this.act({ type: 'unload', uid: it.uid })]); }
     if (d.kind === 'att' || d.kind === 'part') a.push(['Встановити', () => this.act({ type: 'use', uid: it.uid })]);
     if (this.world.locate(this.me, it.uid)?.where.kind === 'att') a.push(['Зняти', () => this.act({ type: 'take', uid: it.uid })]);
     if (it.count > 1) a.push(['Розділити', () => this.act({ type: 'split', uid: it.uid })]);

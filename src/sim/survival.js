@@ -24,7 +24,6 @@ export function stepSurvival(world, p, dt) {
   const C = SURVIVAL, roof = p.vehicle !== null || !!buildingAt(world, p.x, p.z), near = world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 4);
   p.wet = clamp(p.wet + (p.y < -0.6 && !roof ? 0.4 : !roof && world.weather.rain > 0.15 ? world.weather.rain * 0.012 : near ? -0.045 : -0.006) * dt, 0, 1);
   p.felt = feltTemp(world, p); p.warmth = clamp(p.warmth + clamp((p.felt - C.comfort) * 0.045, -0.7, 1.6) * dt, 0, 100);
-  if (p.sick > 0) { p.sick = Math.max(0, p.sick - dt * C.heal); p.cough = (p.cough ?? 6) - dt; if (p.cough < 0) { p.cough = world.rng.range(9, 20); world.noise(p.x, p.z, 9, p); world.emit({ type: 'cough', player: p.id }); } }
 }
 
 // need: що витрачається; tool: потрібне, але лишається; with: чим можна зробити, додаючи до речі в руках
@@ -32,6 +31,7 @@ export const RECIPES = {
   fire: { name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, смажить м\'ясо й відлякує вовків' },
   splint: { name: 'Шина', need: { wood: 1, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
   rags: { name: 'Бинти з одягу', cloth: true, need: {}, with: 'knife', out: ['bandage', 2], time: 2.5, about: 'Рве зайву річ із тканини' },
+  tourniquet: { name: 'Джгут', need: { hide: 1 }, tool: 'knife', out: ['tourniquet', 1], time: 2.5, about: 'Миттю спиняє кров на дві з половиною хвилини' },
   furgloves: { name: 'Рукавиці зі шкіри', need: { hide: 1 }, tool: 'knife', out: ['gloves', 1], time: 3, about: 'Тепло для рук' },
   carframe: { name: 'Каркас «Запорожця»', need: { scrap: 8 }, tool: 'toolbox', frame: 'zaz', time: 9, about: 'Голий кузов на рівному місці перед тобою. Далі постав на нього двигун, двері, колеса та інше' },
   cardoor: { name: 'Двері авто', need: { scrap: 3 }, tool: 'toolbox', out: ['door', 1], time: 5, about: 'Підходять з будь-якого боку' },
@@ -46,6 +46,7 @@ export const RECIPES = {
   pipegun: { name: 'Самопал', need: { wood: 1, scrap: 2 }, tool: 'toolbox', out: ['pipegun', 1], time: 6, about: 'Один постріл 12 калібру зблизька. Клинить' },
   pipeshot: { name: 'Саморобна рушниця', need: { wood: 2, scrap: 3 }, tool: 'toolbox', out: ['pipeshot', 1], time: 7, about: 'Труба на дошці, 12 калібр. Клинить' },
   borz: { name: 'Саморобний ПП', need: { wood: 1, scrap: 5 }, tool: 'toolbox', out: ['borz', 1], time: 9, about: 'Стріляє чергами набоями 9×18. Клинить часто' },
+  magborz: { name: 'Саморобний магазин', need: { scrap: 1 }, tool: 'toolbox', out: ['magborz', 1], time: 4, about: 'До саморобного ПП, 24 набої' },
   sawnoff: { name: 'Обріз', need: { shotgun: 1 }, tool: 'toolbox', out: ['sawnoff', 1], time: 5, about: 'Зі своєї двостволки: влазить у кобуру, зблизька страшний' },
   furpack: { name: 'Рюкзак зі шкіри', need: { hide: 4 }, tool: 'knife', out: ['backpack', 1], time: 5, about: 'Місце 7×6' },
 };

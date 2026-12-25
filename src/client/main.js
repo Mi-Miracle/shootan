@@ -1,17 +1,23 @@
 import * as THREE from 'three';
 import { ITEMS } from '../sim/items.js';
+import { wornStats } from '../sim/wear.js';
 import { hasItem } from '../sim/inventory.js';
-import { PLAYER } from '../sim/config.js';
+import { FORAGE, PLAYER } from '../sim/config.js';
 import { generateWorld } from '../sim/worldgen.js';
+import { generateZone } from '../sim/zone.js';
+import { buildingAt } from '../sim/senses.js';
 import { lerp } from '../sim/rng.js';
 import { Sound } from './audio.js';
 import { LocalConnection } from './connection.js';
+import { Debris } from './debris.js';
 import { Effects } from './effects.js';
+import { Post } from './post.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
-import { Icons, groundMesh, makeEnv } from './items3d.js';
+import { Icons, groundMesh, itemKey, makeEnv } from './items3d.js';
 import { VEHICLES, carTrouble } from '../sim/vehicles.js';
 import { buildScenery } from './scenery.js';
+import { buildZone } from './zonescene.js';
 import { Sky } from './sky.js';
 import { paintIsland } from './textures.js';
 import { ViewModel } from './viewmodel.js';
@@ -19,30 +25,34 @@ import { CarView } from './vehicles3d.js';
 import { AnimalView } from './animals3d.js';
 import { World3D } from './world3d.js';
 import { SPECIES } from '../sim/animals.js';
+import { JOBS, KINDS } from '../sim/zombies.js';
 import { has } from '../sim/survival.js';
+import { combos } from '../sim/combine.js';
 import { ZombieView } from './zombies3d.js';
 
 const canvas = document.querySelector('#view'), ui = document.querySelector('#ui');
-const load = document.createElement('div'); load.className = 'load'; load.textContent = 'Створюю острів…'; ui.append(load);
-await new Promise((r) => setTimeout(r, 40));
+const load = document.createElement('div'); load.className = 'load'; ui.append(load);
 
-const opts = { quality: 'mid', sens: 1, volume: 0.7 };
+const opts = { quality: 'mid', sens: 1, volume: 0.7, map: 'zone' }; // map: zone | island
 try { Object.assign(opts, JSON.parse(localStorage.getItem('shutan-opts'))); } catch { /* типові */ }
 
-const map = generateWorld(), island = paintIsland(map);
+load.textContent = opts.map === 'island' ? 'Створюю острів…' : 'Створюю Зону…'; await new Promise((r) => setTimeout(r, 40));
+const ZONE = opts.map !== 'island', map = ZONE ? generateZone() : generateWorld(), island = ZONE ? null : paintIsland(map);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, 1100); camera.rotation.order = 'YXZ'; scene.add(camera);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, ZONE ? 7000 : 1100); camera.rotation.order = 'YXZ'; scene.add(camera);
 const env = makeEnv(renderer); scene.environment = env;
-const sky = new Sky(scene), scenery = buildScenery(map, island, scene), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), animals = new AnimalView(scene), extra = new World3D(scene, map), vm = new ViewModel(env), sound = new Sound();
+const sky = new Sky(scene), scenery = ZONE ? buildZone(map, scene, renderer, sky) : buildScenery(map, island, scene), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), vm = new ViewModel(env), sound = new Sound();
+const amp = new THREE.AmbientLight('#dfe8d8', 0); scene.add(amp); let seeing = false; // підсилювач світла приладу нічного бачення
 const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.position.set(0.15, -0.15, 0); torch.target.position.set(0, -0.05, -5); camera.add(torch, torch.target);
 
 const conn = new LocalConnection(map), layer = document.createElement('div'); ui.append(layer);
 let mode = 'menu', open = null; // open: inv | map
 const hud = new Hud(layer, new Icons(), map, island, { do: (a) => conn.act(a), open: (o) => setOpen(o), respawn: () => { conn.act({ type: 'respawn' }); face(); setOpen(null); hud.hint(); } });
+const HOLD = 0.35; let grab = null; // E на речі чи тілі: коротко або з затримкою { kind, ref, t }
 let third = false, lastCar = null, carYaw = null, idleLook = 0;
 const input = new Input(canvas, {
-  playing: () => mode === 'play',
+  playing: () => mode === 'play', up: (c) => { if (c === 'KeyE') useKey(false); },
   unlock: () => { if (mode === 'play' && !open && conn.me.alive) setMode('menu'); },
   wheel: (d) => { // лише зброя зі швидких комірок
     const me = conn.me, l = me.hotbar.map((u, i) => [u, i]).filter(([u]) => u && ITEMS[hasItem(me, u)?.item]?.kind === 'weapon'); if (!l.length || me.vehicle !== null) return;
@@ -52,37 +62,54 @@ const input = new Input(canvas, {
     if (mode !== 'play') return;
     if (c === 'Escape') { if (open) setOpen(null); else setMode('menu'); return; }
     if (!conn.me.alive) return;
-    if (c === 'Tab' || c === 'KeyI') setOpen(open === 'inv' ? null : 'inv'); else if (c === 'KeyM') setOpen(open === 'map' ? null : 'map');
+    if (c === 'Tab' || c === 'KeyI') setOpen(open === 'inv' ? null : 'inv'); else if (c === 'KeyM') { if (open === 'map') setOpen(null); else openMap(); }
     if (open) { if (open === 'inv') hud.inv.key(c); return; }
     if (/^Digit[1-8]$/.test(c)) conn.act({ type: 'hot', i: +c[5] - 1 }); else if (c === 'KeyV' && conn.me.vehicle !== null) third = !third;
-    else { const a = { KeyE: 'interact', KeyR: 'reload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster' }[c]; if (a) conn.act({ type: a }); }
+    else { if (c === 'KeyE' && useKey(true)) return; const a = { KeyE: 'interact', KeyR: 'reload', KeyU: 'unload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster', KeyB: 'check', KeyN: 'nv' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
   },
 });
+/** Мапа паперова: розгортається, лише коли вона є з собою. */
+function openMap() { if (has(conn.me, 'map')) { setOpen('map'); sound.paper(); } else hud.say('Мапи немає. Шукай паперову в будинках, крамницях і на заправках'); }
+/** E: коротко кладе в інвентар (тіло: обшук, вогнище: підкинути чи смажити), довго бере в руки (тіло: розбирає ножем, вогнище: відкриває його вікно). true, якщо чекаємо на відпускання. */
+function useKey(down) {
+  if (down) { const me = conn.me, f = me.vehicle === null && !me.climb ? conn.world.findInteract(me) : null; grab = ['loot', 'body', 'fire'].includes(f?.kind) ? { ...f, t: 0 } : null; return !!grab; }
+  const g = grab; grab = null; if (!g || mode !== 'play' || open) return;
+  if (g.kind === 'body') setOpen('inv'); else if (g.kind === 'fire') conn.act({ type: 'interact' }); else conn.act(conn.world.locate(conn.me, g.ref.it.uid) ? { type: 'take', uid: g.ref.it.uid } : { type: 'interact' });
+}
+function holdKey(dt) {
+  if (!grab || open || !conn.me.alive) { grab = null; return 0; } if ((grab.t += dt) < HOLD) return grab.t / HOLD;
+  const g = grab; grab = null; if (g.kind === 'fire') setOpen('inv'); else if (g.kind === 'body') conn.act({ type: 'butcher', id: g.ref.id }); else conn.act({ type: 'put', uid: g.ref.it.uid, to: { kind: 'gear', slot: 'carry' } }); return 0;
+}
+// Q: додати річ, на яку дивишся, до тієї, що в руках. Кілька варіантів: вибір в інвентарі
+function join() {
+  const me = conn.me, f = me.vehicle === null ? conn.world.findInteract(me) : null, l = f?.kind === 'loot' ? combos(conn.world, me, f.ref.it).filter((c) => c.ok) : [];
+  if (l.length > 1) { setOpen('inv'); hud.inv.choose(f.ref.it, innerWidth / 2 - 90, innerHeight / 2 - 60); } else conn.act({ type: 'join' });
+}
 const face = () => { input.yaw = conn.me.yaw; input.pitch = 0; input.crouch = false; };
 
 // ---------- меню ----------
 const menu = document.createElement('div'); menu.className = 'menu'; ui.append(menu);
 let started = false;
 function drawMenu() {
-  const can = started || LocalConnection.hasSave(), key = (k, t) => `<span><kbd>${k}</kbd>${t}</span>`;
-  menu.innerHTML = `<h1>Шутан</h1><p>Острів після зараження. Шукай їжу, воду та зброю, тримайся тихо і доживи до ранку.</p>
+  const can = started || LocalConnection.hasSave(conn.kind), key = (k, t) => `<span><kbd>${k}</kbd>${t}</span>`;
+  menu.innerHTML = `<h1>Шутан</h1><p>${ZONE ? 'Чорнобильська зона після зараження, 24 км від краю до краю.' : 'Острів після зараження.'} Шукай їжу, воду та зброю, тримайся тихо і доживи до ранку.</p>
     <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}<button id="new" class="${can ? 'alt' : ''}">Нова гра</button></div>
-    <div class="opts"><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
+    <div class="opts"><label for="mp">Мапа</label><select id="mp"><option value="zone">Чорнобильська зона</option><option value="island">Острів</option></select><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
     <label for="se">Чутливість миші</label><input id="se" type="range" min="0.2" max="3" step="0.05"><label for="vo">Гучність</label><input id="vo" type="range" min="0" max="1" step="0.05"></div>
-    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'перезарядка, заклин'], ['E', 'взяти, сісти в авто, розібрати здобич'], ['1–8', 'швидкі комірки'], ['X', 'прибрати зброю'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'мапа'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
-  const $ = (s) => menu.querySelector(s); $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
+    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['B', 'глянути, скільки набоїв'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти в сумку, обшукати, сісти в авто, зламати палицю з куща'], ['E тримати', 'взяти в руки, розібрати тіло ножем, облаштувати вогнище'], ['1–8', 'швидкі комірки'], ['Q', 'поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'паперова мапа, якщо вона є'], ['F', 'ліхтарик, фари'], ['N', 'нічне бачення, якщо є на шоломі'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
+  const $ = (s) => menu.querySelector(s); $('#mp').value = ZONE ? 'zone' : 'island'; $('#mp').onchange = (e) => { opts.map = e.target.value; if (started) conn.save(); apply(); location.reload(); }; $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
   $('#q').onchange = (e) => { opts.quality = e.target.value; apply(); }; $('#se').oninput = (e) => { opts.sens = +e.target.value; apply(); }; $('#vo').oninput = (e) => { opts.volume = +e.target.value; apply(); };
-  if (can) $('#cont').onclick = () => { if (!started) conn.reset(true); begin(!started); };
-  let sure = !can; $('#new').onclick = (e) => { if (!sure) { sure = true; e.target.textContent = 'Стерти прогрес і почати'; return; } conn.reset(false); begin(true); };
+  if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true); debris.clear(); } begin(!started); };
+  let sure = !can; $('#new').onclick = (e) => { if (!sure) { sure = true; e.target.textContent = 'Стерти прогрес і почати'; return; } conn.reset(false); debris.clear(); begin(true); };
 }
 function begin(turn) { started = true; if (turn) { face(); hud.sig = {}; } sound.start(); setMode('play'); if (turn) { hud.hint(); carYaw = null; } conn.save(); }
 function setMode(m) {
   mode = m; menu.hidden = m !== 'menu'; hud.hud.hidden = m === 'menu'; if (m === 'menu') { open = null; hud.open(null); sound.engine(false); hud.$('dead').hidden = true; hud.sig = {}; input.setActive(false); if (started) conn.save(); drawMenu(); } else input.setActive(conn.me.alive);
 }
-function setOpen(o) { open = o; hud.open(o); input.setActive(!o && conn.me.alive); }
+function setOpen(o) { if (o === 'map' && !has(conn.me, 'map')) o = open; open = o; hud.open(o); input.setActive(!o && conn.me.alive); }
 function apply() {
   const q = { low: [0.75, 0, 0.35], mid: [1, 60, 0.75], high: [Math.min(2, devicePixelRatio), 90, 1] }[opts.quality] ?? [1, 60, 0.75];
-  renderer.setPixelRatio(q[0]); sky.sun.castShadow = q[1] > 0; if (q[1]) sky.setShadowRange(q[1]); scenery.grass.density = q[2]; scenery.grass.last = null; scenery.setReach({ low: 0.6, mid: 1, high: 1.5 }[opts.quality] ?? 1); zombies.range = { low: 110, mid: 150, high: 165 }[opts.quality] ?? 150; input.sens = opts.sens; sound.setVolume(opts.volume); resize();
+  renderer.setPixelRatio(q[0]); post.level = { low: 0, mid: 1, high: 2 }[opts.quality] ?? 1; sky.sun.castShadow = q[1] > 0; if (q[1]) sky.setShadowRange(q[1]); scenery.grass.density = q[2]; scenery.grass.last = null; scenery.setReach({ low: 0.6, mid: 1, high: 1.5 }[opts.quality] ?? 1); zombies.range = { low: 110, mid: 150, high: 165 }[opts.quality] ?? 150; input.sens = opts.sens; sound.setVolume(opts.volume); resize();
   try { localStorage.setItem('shutan-opts', JSON.stringify(opts)); } catch { /* сховище недоступне */ }
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -97,15 +124,30 @@ function handle(e) {
       sound.shot(e.item, e.quiet); if (mine) { const k = e.kick; vm.shot(k); recoil += k * 0.011 * (input.ads ? 0.75 : 1); input.yaw += (Math.random() - 0.5) * k * 0.006; }
       fx.shot(camera.localToWorld(new THREE.Vector3(input.ads ? 0 : 0.17, -0.1, -0.9)), e.hits, e.quiet); mark(e.hits); break;
     }
-    case 'melee': if (mine) { sound.swing(); vm.melee(); } mark(e.hits); break;
+    case 'windup': if (mine) { sound.swing(); vm.melee(); } break;
+    case 'melee': mark(e.hits); break;
+    case 'rung': if (mine) sound.rung(1.3); break;
     case 'growl': sound.growl(e, e.angry); break;
     case 'zdeath': sound.growl(e, false); break;
+    case 'scream': sound.scream(e); if (Math.hypot(e.x - me.x, e.z - me.z) < 12) shake = Math.min(1, shake + 0.4); break;
+    case 'gut': sound.bite(e); fx.burst({ ...e, y: e.y + 0.2, kind: 'flesh' }, 16); break;
     case 'call': sound.animal(e.kind, e, e.scared); break;
     case 'bite': sound.bite(e); break;
     case 'stone': sound.stone(e, e.k); fx.burst({ ...e, kind: 'ground' }, 3); break;
     case 'drop': sound.stone(e, 0.35); break;
     case 'throw': sound.swing(); vm.melee(); break;
+    case 'round': if (mine) sound.click(0, 0.1); break;
+    case 'vomit': sound.vomit(); if (mine) { shake = Math.min(1, shake + 0.7); input.pitch = Math.max(-1.3, input.pitch - 0.5); hud.sick(); } break;
     case 'cough': sound.cough(); shake = Math.min(1, shake + 0.4); break;
+    case 'map': if (mine) openMap(); break;
+    case 'radio': if (mine) { hud.radio(e.text); sound.static(); } break;
+    case 'check': if (mine) { sound.click(0.35, 0.12); sound.click(1.75, 0.16); } break;
+    case 'rustle': sound.hiss(0.5, 2400, 0.12, { type: 'bandpass', q: 0.6, pos: e }); break;
+    case 'forage': if (e.kind === 'bush') { sound.hiss(0.05, 1500, 0.4, { type: 'bandpass', q: 2, pos: e }); fx.matter(e, 'leaf', 14); } else sound.stone(e, 0.5); break;
+    case 'ignite': sound.hiss(0.7, 900, 0.22, { end: 2600, pos: e }); break;
+    case 'fireout': sound.hiss(1.4, 5200, 0.16, { type: 'highpass', pos: e }); fx.smoke(e.x, e.y + 0.4, e.z, '#8b8883', 0.5, 2.4, 0.9, 0.5); break;
+    case 'build': sound.stone(e, 0.9); break;
+    case 'snap': sound.break(e, 'wood', 0.5); break;
     case 'sizzle': sound.sizzle(e); break;
     case 'swing': sound.hiss(0.2, 400, 0.2, { type: 'bandpass', end: 900, pos: e }); break;
     case 'hurt': if (mine) { sound.hurt(); shake = Math.min(1, shake + e.dmg / 22); hud.hurt(e.x === undefined ? null : Math.atan2(e.x - me.x, -(e.z - me.z)) + me.yaw); } break;
@@ -114,7 +156,12 @@ function handle(e) {
     case 'empty': case 'click': case 'equip': sound.click(); break;
     case 'pickup': sound.pickup(); break;
     case 'use': sound.use(e.kind); break;
-    case 'crash': sound.crash(e, e.hit); fx.burst({ ...e, kind: 'metal' }, 12); if (me.vehicle !== null) shake = Math.min(1, shake + e.hit / 14); break;
+    case 'break': debris.smash(scenery.look(e.id), e); sound.break(e, e.mat, e.kind === 'bush' ? 0.25 : Math.hypot(e.x - me.x, e.z - me.z) < 1.5 ? 0.7 : 1); break;
+    case 'glass': fx.matter(e, 'glass', e.big ? 80 : 18); sound.break(e, 'glass', e.big ? 1 : 0.5); break;
+    case 'part': sound.break(e, 'metal', 0.6); if (e.lost && !ITEMS[e.part.replace(/[LR]$/, '')]) debris.scrap(cars.scrap(e.uid, e.part), e); break;
+    case 'mount': sound.break(e, 'metal', 0.35); break;
+    case 'pop': sound.pop(e); fx.smoke(e.x, e.y, e.z, '#8f8a80', 0.3, 0.9, 0.4, 0.5); break;
+    case 'crash': sound.crash(e, e.hit); fx.matter(e, 'metal', Math.min(40, 6 + e.hit * 2)); if (e.mat && e.mat !== 'metal') fx.matter(e, e.mat, 12); if (me.vehicle !== null) shake = Math.min(1, shake + e.hit / 14); break;
     case 'thump': sound.hit(e); fx.burst({ ...e, kind: 'flesh' }, 8); break;
     case 'horn': sound.horn(e); break;
     case 'enter': sound.door(e); if (me.vehicle !== null) { const v = w0().carOf(me); if (v && !carTrouble(v)) sound.starter(); } break;
@@ -131,17 +178,18 @@ function mark(hits) {
 const lootMeshes = new Map(); let lootIn = 0;
 function syncLoot(world, x, z) {
   for (const l of world.loot.values()) {
-    const near = Math.abs(l.x - x) < 42 && Math.abs(l.z - z) < 42, m = lootMeshes.get(l.id);
-    if (near && !m) { const g = groundMesh(l.it); g.position.set(l.x, l.y, l.z); g.rotation.y = l.rot; scene.add(g); lootMeshes.set(l.id, g); } else if (!near && m) { scene.remove(m); lootMeshes.delete(l.id); }
+    const near = Math.abs(l.x - x) < 42 && Math.abs(l.z - z) < 42, key = near && itemKey(l.it); let m = lootMeshes.get(l.id); if (near && m && m.userData.key !== key) { scene.remove(m); m = null; } // набоїв поменшало чи побільшало
+    if (near && !m) { const g = groundMesh(l.it); g.userData.key = key; g.position.set(l.x, l.y, l.z); g.rotation.y = l.rot; scene.add(g); lootMeshes.set(l.id, g); } else if (!near && m) { scene.remove(m); lootMeshes.delete(l.id); }
   }
   for (const [id, g] of lootMeshes) if (!world.loot.has(id)) { scene.remove(g); lootMeshes.delete(id); }
 }
 
 // ---------- кадр ----------
-let last = performance.now(), t = 0, eye = PLAYER.eye, eyeY = null, walked = 0, beat = 0, fps = 60;
+const VIEW = ZONE && (({ x, z }) => ({ x, z, y: map.terrain.height(x, z) }))(map.plan.structs.find((s) => s.type === 'wheel'));
+let last = performance.now(), t = 0, eye = PLAYER.eye, eyeY = null, walked = 0, beat = 0, rungAt = 0, fps = 60;
 function surface(me) {
   if (me.y < 0.1) return 'water'; if (me.vehicle !== null) return 'road';
-  if (map.buildings.some((b) => b.inside && me.x > b.inside.minX && me.x < b.inside.maxX && me.z > b.inside.minZ && me.z < b.inside.maxZ)) return 'wood';
+  if (buildingAt(conn.world, me.x, me.z)) return ZONE ? 'road' : 'wood';
   return map.isRoad(me.x, me.z) ? 'road' : 'grass';
 }
 function loop(now) {
@@ -162,10 +210,11 @@ function frame(now) {
   }
   const w = conn.world, p = conn.position(), car = me.vehicle === null ? null : w.carOf(me); if (car) lastCar = car; else carYaw = null; if (lastCar && !w.vehicles.includes(lastCar)) lastCar = null;
   const st = w.weaponOf(me), zoom = me.held !== null && st.mag ? Math.max(1.32, st.zoom * (st.zoom > 1 ? 1.15 : 1.32)) : 1, scoped = vm.scope && vm.ads > 0.82 && me.held !== null;
-  cars.update(w, camera.position, dt, car ? p : null, car?.uid, !third);
+  scenery.sync(w); cars.update(w, camera.position, dt, car ? p : null, car?.uid, !third);
   if (mode === 'menu' && !started) {
-    const v = map.places[0], a = t * 0.03 + 2.2, x = v.x + Math.cos(a) * 62, z = v.z + Math.sin(a) * 62;
-    camera.position.set(x, map.terrain.height(x, z) + 15, z); camera.lookAt(v.x, v.y + 3, v.z); camera.fov = 60; sky.update(16.9, v, t);
+    // Титульний краєвид: село на острові або парк із колесом у Прип'яті
+    const v = ZONE ? VIEW : map.places[0], a = t * 0.03 + 2.2, R = ZONE ? 75 : 62, x = v.x + Math.cos(a) * R, z = v.z + Math.sin(a) * R; if (ZONE) map.focus([v], 2);
+    camera.position.set(x, map.terrain.height(x, z) + (ZONE ? 24 : 15), z); camera.lookAt(v.x, v.y + (ZONE ? 11 : 3), v.z); camera.fov = 60; sky.update(16.9, v, t);
   } else {
     const dead = !me.alive; eye = lerp(eye, dead ? 0.25 : me.crouched ? PLAYER.crouchEye : PLAYER.eye, Math.min(1, dt * (dead ? 5 : 11)));
     if (eyeY === null || Math.abs(p.y - eyeY) > 1.2 || !me.grounded) eyeY = p.y; else eyeY = lerp(eyeY, p.y, Math.min(1, dt * 16));
@@ -184,25 +233,30 @@ function frame(now) {
     sound.engine(!!car && !carTrouble(car) && mode === 'play' && me.alive, car?.speed, car?.throttle, car?.type);
     const base = 72 * Math.PI / 360, fov = lerp(72, Math.atan(Math.tan(base) / zoom) * 360 / Math.PI, vm.ads) + (car ? Math.min(8, Math.abs(car.speed) * 0.3) : me.pace > 5 ? 4 : 0); camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 12)); input.zoom = lerp(1, 1 / zoom, vm.ads);
     sky.update(w.hour, p, t, w.weather.rain);
-    if (mode === 'play' && me.grounded && me.pace > 0.5) { walked += me.pace * dt; if (walked > (me.pace > 5 ? 2.5 : 1.75)) { walked = 0; sound.step(surface(me), me.crouched ? 0.35 : me.pace > 5 ? 1.3 : 0.8); } }
+    if (me.climb) { if (Math.floor(me.y / 0.31) !== rungAt) { rungAt = Math.floor(me.y / 0.31); if (mode === 'play') sound.rung(me.pace > 2 ? 1 : 0.6); } }
+    else if (mode === 'play' && me.grounded && me.pace > 0.5) { walked += me.pace * dt; if (walked > (me.pace > 5 ? 2.5 : 1.75)) { walked = 0; sound.step(surface(me), me.crouched ? 0.35 : me.pace > 5 ? 1.3 : 0.8); } }
     if (me.alive && me.hp < 30 && mode === 'play' && (beat -= dt) < 0) { beat = 0.6 + me.hp / 45; sound.heart(); }
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; const roof = map.buildings.some((b) => b.inside && p.x > b.inside.minX && p.x < b.inside.maxX && p.z > b.inside.minZ && p.z < b.inside.maxZ); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
-  torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : 13) : 0; scenery.water.position.set(0, Math.sin(t * 0.5) * 0.04, 0);
-  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); fx.update(dt);
+  sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
+  const worn = wornStats(me), nv = started && me.alive && me.nv && !!worn.nv; sound.keen = !!worn.hear;
+  if (nv !== seeing) { seeing = nv; renderer.toneMappingExposure = nv ? 2.6 : 0.95; amp.intensity = nv ? 0.95 : 0; renderer.domElement.classList.toggle('nv', nv); document.body.classList.toggle('nvon', nv); }
+  torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : worn.light ? 24 : 13) : 0; scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
+  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); fx.update(dt); debris.update(mode === 'play' ? dt : 0, sound);
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 
-  renderer.info.reset(); renderer.clear(); renderer.render(scene, camera);
+  renderer.info.reset(); post.render(scene, camera, sky);
   if (started && me.alive && !car) {
-    vm.set(me.action?.type === 'use' ? hasItem(me, me.action.uid) : w.heldItem(me), me.gear); vm.update(mode === 'play' ? dt : 0, me, { dx, dy, ads: input.ads && input.active }, sky, camera.aspect);
+    vm.set(me.climb ? null : me.action?.type === 'use' ? hasItem(me, me.action.uid) : me.action?.type === 'rounds' ? hasItem(me, me.action.uid) : me.gear.carry ?? w.heldItem(me), me.gear); vm.update(mode === 'play' ? dt : 0, me, { dx, dy, ads: input.ads && input.active, cam: camera }, sky, camera.aspect);
     renderer.clearDepth(); renderer.render(vm.scene, vm.cam);
   }
   if (mode === 'play') {
-    const f = me.alive && !open && !car ? w.findInteract(me) : null, name = (l) => `${ITEMS[l.it.item].name}${l.it.count > 1 ? ` (${l.it.count})` : ''}`;
-    const prompt = !f ? '' : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'fire' ? (f.ref.fuel > 0 ? has(me, 'rawmeat') ? 'Посмажити м\'ясо' : has(me, 'wood') ? 'Підкинути дрова' : 'Вогнище гріє' : 'Розпалити знову') : f.kind === 'well' ? 'Пити з криниці' : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник і ремонт` : name(f.ref)}`;
+    const f = me.alive && !open && !car && !me.climb ? w.findInteract(me) : null, name = (l) => `${ITEMS[l.it.item].name}${l.it.count > 1 ? ` (${l.it.count})` : ''}`;
+    const mix = f?.kind === 'loot' ? combos(w, me, f.ref.it)[0] : null;
+    const prompt = !f ? '' : f.kind === 'car' && f.ref.att.seat === null ? `<kbd>Tab</kbd>Збирати: ${VEHICLES[f.ref.type].name}` : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'body' ? `Обшукати: ${KINDS[f.ref.kind].name}, ${JOBS[f.ref.job].name}</span><span class="sub">тримай <kbd>E</kbd>розібрати ножем` : f.kind === 'fire' ? `${f.ref.fuel > 0 ? w.rawFood(me) ? `Смажити: ${ITEMS[w.rawFood(me).item].name}` : 'Підкинути у вогонь' : 'Розпалити'}</span><span class="sub">тримай <kbd>E</kbd>посуд, рожен, каміння, піч` : f.kind === 'bush' ? w.pickedOf(f.ref.id) >= FORAGE.bush.max ? 'Кущ обламано' : 'Зламати палицю' : f.kind === 'rock' ? w.pickedOf(f.ref.id) >= FORAGE.rock.max ? 'Дрібного каміння вже немає' : 'Набрати каміння' : f.kind === 'well' ? (w.canFill(me) ? 'Набрати води' : 'Пити з криниці') : f.kind === 'pond' ? (ZONE ? has(me, 'chlorine') ? 'Знезаразити воду й напитися' : 'Напитися: вода брудна' : 'Морська вода солона') : f.kind === 'ladder' ? 'Лізти драбиною</span><span class="sub"><kbd>W</kbd>вгору <kbd>S</kbd>вниз <kbd>Пробіл</kbd>відпустити' : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник, деталі й ремонт` : `${name(f.ref)}</span><span class="sub">тримай <kbd>E</kbd>в руки${mix ? ` <kbd>Q</kbd>${mix.ok ? mix.name : `${mix.name}. ${mix.why}`}` : ''}`}`; hud.$('prompt').style.setProperty('--hold', holdKey(dt));
     hud.update(w, me, dt, { ads: vm.ads > 0.5, prompt, scope: scoped, t, car, lastCar, spread: st.mag ? 5 + (st.spread ?? 1) * 3 + Math.min(me.pace, 6) * 1.5 + vm.kick * 12 : 4 });
   }
 }
+if (ZONE) { map.focus([VIEW], 99); scenery.build(9e9); } // перший краєвид складаємо, поки видно напис
 drawMenu(); hud.hud.hidden = true; apply(); renderer.compile(scene, camera); load.remove(); requestAnimationFrame(loop);
-if (import.meta.env.DEV) window.__game = { frame, conn, input, renderer, scene, camera, sky, map, vm, hud, cars, animals, extra, scenery, setMode, setOpen, begin, get fps() { return fps; } };
+if (import.meta.env.DEV) window.__game = { frame, handle, conn, input, renderer, scene, camera, sky, map, vm, hud, cars, debris, fx, post, animals, extra, scenery, setMode, setOpen, begin, get fps() { return fps; } };

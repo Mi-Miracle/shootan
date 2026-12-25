@@ -1,11 +1,32 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2, noise2 } from '../sim/rng.js';
+import { PANEL, PICKET, SECTION } from '../sim/worldgen.js';
 import { P, ball, box, cyl, merge, mergeVertices, part, vertexMat } from './parts.js';
 import { PROPS, propMats } from './props3d.js';
 import { FOLIAGE, detailTexture, islandTexture, leafMaterial, makeMaterials } from './textures.js';
+import { ZONE_PROPS } from './zoneprops.js';
+import { fallen, ruined } from './homeprops.js';
+import './placeprops.js';
 import { wreckGeo, wreckMats } from './vehicles3d.js';
 
+let DETAIL = null;
+/** Земля з дрібною фактурою. paint: код, що домальовує поверхню (дороги великої мапи). */
+export function groundMaterial(map, { uniforms = {}, head = '', paint = '' } = {}) {
+  const m = new THREE.MeshLambertMaterial(map ? { map } : { vertexColors: true }), detail = DETAIL ??= { value: detailTexture() }, F = map ? ['.31', '.047', '1.37'] : ['.3125', '.046875', '1.3671875'], chunkMap = map ? '#include <map_fragment>' : '#include <color_fragment>'; // велика мапа: частоти, що збігаються на межі ділянок
+  m.onBeforeCompile = (s) => {
+    s.uniforms.detail = detail; Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D detail;' + head)
+      .replace(chunkMap, `${chunkMap}\n${paint}\nfloat dt1 = texture2D(detail, vW.xz * ${F[0]}).r, dt2 = texture2D(detail, vW.xz * ${F[1]}).r;\ndiffuseColor.rgb *= .62 + .42 * dt1 + .34 * dt2;
+        float nearK = exp(-length(vViewPosition) * .035), dt3 = texture2D(detail, vW.xz * ${F[2]}).r; vec2 gB = nearK * (vec2(texture2D(detail, (vW.xz + vec2(.05, 0.)) * ${F[0]}).r - texture2D(detail, (vW.xz - vec2(.05, 0.)) * ${F[0]}).r, texture2D(detail, (vW.xz + vec2(0., .05)) * ${F[0]}).r - texture2D(detail, (vW.xz - vec2(0., .05)) * ${F[0]}).r) * .5
+          + vec2(texture2D(detail, (vW.xz + vec2(.012, 0.)) * ${F[2]}).r - texture2D(detail, (vW.xz - vec2(.012, 0.)) * ${F[2]}).r, texture2D(detail, (vW.xz + vec2(0., .012)) * ${F[2]}).r - texture2D(detail, (vW.xz - vec2(0., .012)) * ${F[2]}).r) * .3); float grn = step(diffuseColor.r, diffuseColor.g * 1.02);
+        diffuseColor.rgb *= 1. + (dt3 - .5) * .5 * nearK; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.03, .78), smoothstep(.5, .75, dt2) * .55 * grn);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal = normalize(normal - (viewMatrix * vec4(gB.x, 0., gB.y, 0.)).xyz);`);
+  };
+  return m;
+}
 function terrainMesh(map, island) {
   const T = map.terrain, n = T.cells + 1, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
@@ -15,71 +36,66 @@ function terrainMesh(map, island) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.MeshLambertMaterial({ map: islandTexture(island) }), detail = { value: detailTexture() };
-  m.onBeforeCompile = (s) => {
-    s.uniforms.detail = detail;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D detail;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat dt1 = texture2D(detail, vW.xz * .31).r, dt2 = texture2D(detail, vW.xz * .047).r;\ndiffuseColor.rgb *= .62 + .42 * dt1 + .34 * dt2;');
-  };
+  const m = groundMaterial(islandTexture(island));
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true;
   return mesh;
 }
 
-function buildingMeshes(map, group) {
-  const mats = makeMaterials(), buckets = new Map();
-  const push = (mat, x, z, geo) => {
-    const k = `${mat}|${Math.floor((x + 500) / 170)}|${Math.floor((z + 500) / 170)}`;
-    if (!buckets.has(k)) buckets.set(k, []);
-    const t = mats[mat].userData.tile, p = geo.attributes.position, nn = geo.attributes.normal, u = geo.attributes.uv;
-    for (let i = 0; i < p.count; i++) {
-      const ax = Math.abs(nn.getX(i)), ay = Math.abs(nn.getY(i)), az = Math.abs(nn.getZ(i));
-      if (ay > ax && ay > az) u.setXY(i, p.getX(i) / t, p.getZ(i) / t); else if (ax > az) u.setXY(i, p.getZ(i) / t, p.getY(i) / t); else u.setXY(i, p.getX(i) / t, p.getY(i) / t);
-    }
-    buckets.get(k).push(geo);
-  };
-  const WALLS = ['plasterW', 'plasterY', 'plasterB', 'brick', 'wood'];
+let MATS = null; const materials = () => { if (!MATS) { MATS = makeMaterials(); for (const m of [MATS.roofR, MATS.roofG, MATS.roofB]) m.side = THREE.DoubleSide; } return MATS; };
+/** Накопичує трикутники однієї поверхні без проміжних геометрій: у місті на ділянку припадають тисячі коробок. */
+class Faces {
+  constructor(tile, ox, oz) { this.t = tile; this.ox = ox; this.oz = oz; this.y0 = 0; this.p = []; this.n = []; this.u = []; }
+  tri(x, y, z, nx, ny, nz) { const t = this.t, Y = y - this.y0, ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz); this.p.push(x - this.ox, y, z - this.oz); this.n.push(nx, ny, nz); if (ay > ax && ay > az) this.u.push(x / t, z / t); else if (ax > az) this.u.push(z / t, Y / t); else this.u.push(x / t, Y / t); }
+  geometry() { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), n)); return g; }
+}
+const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+// Кути грані f у порядку двох трикутників: номери вздовж x, y, z
+const CORNERS = [[[1, 1, 1], [1, 0, 1], [1, 1, 0], [1, 0, 1], [1, 0, 0], [1, 1, 0]], [[0, 1, 0], [0, 0, 0], [0, 1, 1], [0, 0, 0], [0, 0, 1], [0, 1, 1]], [[0, 1, 0], [0, 1, 1], [1, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]], [[0, 0, 1], [0, 0, 0], [1, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]], [[0, 1, 1], [0, 0, 1], [1, 1, 1], [0, 0, 1], [1, 0, 1], [1, 1, 1]], [[1, 1, 0], [1, 0, 0], [0, 1, 0], [1, 0, 0], [0, 0, 0], [0, 1, 0]]];
+
+function* buildingMeshes(map, group, lods) {
+  const mats = materials(), buckets = new Map(), CH = map.zone ? 128 : 170, ox = map.ox ?? 0, oz = map.oz ?? 0; let own = null, level = 0; // own: лише для цієї будівлі, видно зблизька; level: від якої висоти рахувати малюнок стін
+  const bucket = (mat, x, z) => { const to = own ?? buckets, k = own ? mat : `${mat}|${Math.floor((x + 500) / CH)}|${Math.floor((z + 500) / CH)}`; let f = to.get(k); if (!f) to.set(k, f = new Faces(mats[mat].userData.tile, ox, oz)); f.y0 = level; return f; };
+  const WALLS = ['plasterW', 'plasterY', 'plasterB', 'brick', 'wood', 'panel', 'tileW', 'tileB'], X = [0, 0], Y = [0, 0], Z = [0, 0];
   for (const b of map.buildings) {
-    const I = b.inside, paper = I && (['house', 'bighouse'].includes(b.type) ? ['paperA', 'paperB', 'paperC', 'paperD'][Math.floor(hash2(b.x, b.z, 3) * 4)] : b.type === 'shop' ? 'plasterW' : null);
+    if (b.fence && !b.boxes.some((o) => o.mat !== 'hidden')) continue;
+    level = b.slim ? b.y + 0.1 : 0; const I = b.inside, paper = b.paper ?? (I && (['house', 'bighouse'].includes(b.type) ? ['paperA', 'paperB', 'paperC', 'paperD'][Math.floor(hash2(b.x, b.z, 3) * 4)] : b.type === 'shop' ? 'plasterW' : null)), mine = new Map(), dark = b.slim ? new Faces(1, ox, oz) : null;
     for (const o of b.boxes) {
-      if (o.mat === 'hidden') continue;
-      const g = new THREE.BoxGeometry(o.maxX - o.minX, o.maxY - o.minY, o.maxZ - o.minZ);
-      g.translate((o.minX + o.maxX) / 2, (o.minY + o.maxY) / 2, (o.minZ + o.maxZ) / 2);
-      const flat = g.toNonIndexed(), wall = paper && !o.ghost && WALLS.includes(o.mat), base = I && o.maxY < b.y + 0.2;
-      if (!wall && !base) { push(o.mat, b.x, b.z, flat); continue; }
-      // Кожна грань окремо: усередині шпалери, зовні фасад, знизу цоколь
-      const cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2, C = [[o.maxX, cz], [o.minX, cz], [cx, cz], [cx, cz], [cx, o.maxZ], [cx, o.minZ]];
-      for (let f = 0; f < 6; f++) {
-        const q = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = flat.attributes[k]; q.setAttribute(k, new THREE.BufferAttribute(a.array.slice(f * 6 * a.itemSize, (f + 1) * 6 * a.itemSize), a.itemSize)); }
-        const [x, z] = C[f], inn = I && x > I.minX + 0.01 && x < I.maxX - 0.01 && z > I.minZ + 0.01 && z < I.maxZ - 0.01;
-        push(base ? (f === 2 ? o.mat : 'concrete') : inn ? paper : o.mat, b.x, b.z, q);
+      if (o.mat === 'hidden') continue; own = o.inner ? mine : null;
+      const wall = paper && !o.ghost && !o.inner && o.minY < b.y + (b.h ?? 99) - 0.75 && WALLS.includes(o.mat), base = I && !o.inner && o.maxY < b.y + 0.2, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2; X[0] = o.minX; X[1] = o.maxX; Y[0] = o.minY; Y[1] = o.maxY; Z[0] = o.minZ; Z[1] = o.maxZ;
+      for (let f = 0; f < 6; f++) { // усередині шпалери, зовні фасад, знизу цоколь
+        const [nx, ny, nz] = SIDES[f]; let mat = o.mat; if (o.inner && ny && Y[1] - Y[0] > 2) continue; // торців високих перегородок не видно
+        if (base) mat = f === 2 ? o.mat : 'concrete'; else if (wall) { const x = nx ? X[nx > 0 ? 1 : 0] : cx, z = nz ? Z[nz > 0 ? 1 : 0] : cz; if (x > I.minX + 0.01 && x < I.maxX - 0.01 && z > I.minZ + 0.01 && z < I.maxZ - 0.01) mat = paper; }
+        const to = bucket(mat, b.x, b.z); for (const [i, j, k] of CORNERS[f]) to.tri(X[i], Y[j], Z[k], nx, ny, nz);
       }
     }
+    own = null;
     for (const r of b.roofs) {
       const w = r.w / 2, d = r.d / 2, along = r.w >= r.d, y0 = r.y - 0.05, y1 = r.y + r.h, th = 0.12;
       const P = along
         ? { a: [-w, y0, d], b: [w, y0, d], c: [w, y1, 0], e: [-w, y1, 0], f: [w, y0, -d], h: [-w, y0, -d] }
         : { a: [w, y0, d], b: [w, y0, -d], c: [0, y1, -d], e: [0, y1, d], f: [-w, y0, -d], h: [-w, y0, d] };
-      const tri = [], gable = [], q = (t, A, B, C, D) => t.push(...A, ...B, ...C, ...A, ...C, ...D), low = (v) => [v[0], v[1] - th, v[2]];
+      const tri = [], gable = [], q = (t, A, B, C, D) => t.push(A, B, C, A, C, D), low = (v) => [v[0], v[1] - th, v[2]];
       q(tri, P.a, P.b, P.c, P.e); q(tri, P.f, P.h, P.e, P.c);
       q(tri, low(P.e), low(P.c), low(P.b), low(P.a)); q(tri, low(P.c), low(P.e), low(P.h), low(P.f));
       q(tri, low(P.a), low(P.b), P.b, P.a); q(tri, low(P.f), low(P.h), P.h, P.f);
       q(tri, low(P.b), low(P.c), P.c, P.b); q(tri, low(P.c), low(P.f), P.f, P.c); q(tri, low(P.e), low(P.a), P.a, P.e); q(tri, low(P.h), low(P.e), P.e, P.h);
       const inset = (v) => along ? [Math.sign(v[0]) * (w - 0.45), v[1] - 0.06, v[2]] : [v[0], v[1] - 0.06, Math.sign(v[2]) * (d - 0.45)];
-      gable.push(...inset(P.b), ...inset(P.f), ...inset(P.c), ...inset(P.h), ...inset(P.a), ...inset(P.e));
+      gable.push(inset(P.b), inset(P.f), inset(P.c), inset(P.h), inset(P.a), inset(P.e));
+      const c = [1, 0, -1, 0][b.rot], sn = [0, 1, 0, -1][b.rot];
       for (const [mat, t] of [[r.mat, tri], [b.boxes.find((o) => o.mat !== 'floor' && o.mat !== 'ceil' && o.mat !== 'concrete' && o.mat !== 'dirt')?.mat ?? 'wood', gable]]) {
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(t), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(t.length / 3 * 2), 2));
-        g.rotateY(b.rot * Math.PI / 2); g.translate(b.x, b.y, b.z); g.computeVertexNormals();
-        push(mat, b.x, b.z, g);
+        const to = bucket(mat, b.x, b.z), W = t.map(([x, y, z]) => [x * c + z * sn, y, z * c - x * sn]);
+        for (let i = 0; i < W.length; i += 3) { const [A, B, C] = [W[i], W[i + 1], W[i + 2]], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...nn) || 1; for (const p of [A, B, C]) to.tri(b.x + p[0], b.y + p[1], b.z + p[2], nn[0] / l, nn[1] / l, nn[2] / l); }
       }
     }
+    if (mine.size) { // зблизька справжні кімнати, здалеку темні вікна
+      const near = []; for (const [mat, f] of mine) { const m = new THREE.Mesh(f.geometry(), mats[mat]); m.receiveShadow = true; group.add(m); near.push(m); }
+      for (const p of b.panes) { const c = Math.cos(p.rot) * p.w / 2, s = -Math.sin(p.rot) * p.w / 2, h = p.h / 2, nx = Math.sin(p.rot), nz = Math.cos(p.rot); for (const k of [1, -1]) for (const [u, v] of k > 0 ? [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] : [[1, -1], [-1, -1], [-1, 1], [1, -1], [-1, 1], [1, 1]]) dark.tri(p.x + c * u, p.y + h * v, p.z + s * u, nx * k, 0, nz * k); }
+      const far = dark.p.length ? [new THREE.Mesh(dark.geometry(), mats.glass)] : []; if (far.length) group.add(...far); lods.push({ x: b.x, z: b.z, r: Math.max(b.w ?? 10, b.d ?? 10) / 2, near, far, cut: 125, max: 9e9 });
+    }
+    if (b.boxes.length > 250) yield;
   }
-  for (const m of [mats.roofR, mats.roofG, mats.roofB]) m.side = THREE.DoubleSide;
-  for (const [k, list] of buckets) {
-    const mesh = new THREE.Mesh(mergeGeometries(list), mats[k.split('|')[0]]);
-    mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
-  }
+  yield; let n = 0;
+  for (const [k, f] of buckets) { const mesh = new THREE.Mesh(f.geometry(), mats[k.split('|')[0]]); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); if (f.p.length > 40000 || ++n % 4 === 0) yield; }
 }
 
 function jitter(g, amount, seed) {
@@ -112,7 +128,7 @@ function cards(list, center, [r0, g0, b0] = [1, 1, 1]) {
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z), R = (i, s) => hash2(i, s, 71);
 const pineCrown = (tiers, per, wide) => cards(Array.from({ length: tiers }, (_, t) => Array.from({ length: per }, (_, i) => {
-  const f = t / (tiers - 1), y = 1.7 + f * 6.1, L = (1 - f) ** 0.8 * 2.35 + 0.5, a = i / per * Math.PI * 2 + t * 2.4 + R(t * 9 + i, 1) * 0.5;
+  const f = t / (tiers - 1), y = 2.5 + f * 5.3, L = (1 - f) ** 0.8 * 2.35 + 0.5, a = i / per * Math.PI * 2 + t * 2.4 + R(t * 9 + i, 1) * 0.5;
   return { p: V(0, y + (R(t * 9 + i, 2) - 0.5) * 0.4, 0), root: true, w: L * (0.85 + R(i, t) * 0.3), h: L * 0.85 * wide, ry: a, rz: 0.12 + f * 0.55 - R(i, t + 3) * 0.2, rx: (R(i, t + 5) - 0.5) * 0.9, bend: 0.26 * (1 - f), k: 0.62 + f * 0.38 + (R(i, t + 8) - 0.5) * 0.15 };
 })).flat(), V(0, 4, 0));
 const blob = (n, size, blobs, center, s) => cards(Array.from({ length: n }, (_, i) => { const [x, y, z, r] = blobs[i % blobs.length], a = R(i, s) * 6.283, u = R(i, s + 1) * 2 - 1, q = Math.sqrt(1 - u * u), d = r * (0.45 + R(i, s + 2) * 0.5); return { p: V(x + Math.cos(a) * q * d, y + u * d * 0.85, z + Math.sin(a) * q * d), w: size * (0.8 + R(i, s + 3) * 0.5), h: size * (0.8 + R(i, s + 4) * 0.5), ry: R(i, s + 5) * 6.28, rx: (R(i, s + 6) - 0.5) * 2.6, rz: (R(i, s + 7) - 0.5) * 1.6, k: 0.66 + 0.4 * (u * 0.5 + 0.5) }; }), center);
@@ -126,69 +142,89 @@ const PLANTS = {
   rock: { near: () => [shade(jitter(mergeVertices(part(ball(1, 3), '#8a877f', 0, 0.1, 0, 0, 0, 0, 1, 0.72, 0.9)), 0.16, 60), -0.6, 0.6, 0.55), null] },
 };
 
-function plants(map, group, lods) {
-  const leaf = Object.fromEntries(['pine', 'birch', 'bush'].map((k) => [k, leafMaterial(FOLIAGE[k]())])), bark = barkMat(), stone = vertexMat({ flatShading: true }), CH = 80;
-  const sets = { pine: [], birch: [], bush: map.bushes, rock: map.rocks };
+let GREEN = null; // матеріали й моделі рослин спільні для всіх ділянок
+const greenery = () => GREEN ??= { leaf: Object.fromEntries(['pine', 'birch', 'bush', 'red'].map((k) => [k, k === 'red' ? null : leafMaterial(FOLIAGE[k]())])), bark: barkMat(), stone: vertexMat({ flatShading: true }), geo: {} };
+export const plantGeo = (kind) => { const G = greenery(), k = kind === 'red' ? 'pine' : kind; if (kind === 'red') G.leaf.red ??= leafMaterial(FOLIAGE.red()); return G.geo[k] ??= { near: PLANTS[k].near(), far: PLANTS[k].far?.() }; };
+plantGeo.kit = greenery;
+/** far: картки дерев для великої мапи (kind → { geo, mat }). */
+function* plants(map, group, lods, note, cardsOf = null) {
+  const G = greenery(), { bark, stone, leaf } = G, CH = map.zone ? 64 : 80, ox = map.ox ?? 0, oz = map.oz ?? 0;
+  const sets = { pine: [], birch: [], red: [], bush: map.bushes, rock: map.rocks };
   for (const t of map.trees) sets[t.type].push(t);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), col = new THREE.Color();
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), col = new THREE.Color(), at = V(0, 0, 0), sc = V(1, 1, 1);
   for (const [kind, list] of Object.entries(sets)) {
-    const near = PLANTS[kind].near(), far = PLANTS[kind].far?.(), chunks = new Map();
+    if (!list.length) continue; const { near, far } = plantGeo(kind), chunks = new Map(), card = cardsOf?.[kind];
     for (const o of list) { const k = `${Math.floor(o.x / CH)}|${Math.floor(o.z / CH)}`; if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(o); }
     for (const [key, c] of chunks) {
-      const make = (geo, mat, leafy) => {
+      const make = (geo, mat, leafy, near) => {
         if (!geo) return null; const im = new THREE.InstancedMesh(geo, mat, c.length);
         c.forEach((o, i) => {
-          m4.compose(V(o.x, o.y - (kind === 'rock' ? 0.05 : 0.12), o.z), q.setFromAxisAngle(up, o.rot), V(o.s, o.s * (0.9 + hash2(i, 3, 1) * 0.25), o.s)); im.setMatrixAt(i, m4);
+          m4.compose(at.set(o.x - ox, o.y - (kind === 'rock' ? 0.05 : 0.12), o.z - oz), q.setFromAxisAngle(up, o.rot), sc.set(o.s, o.s * (0.9 + hash2(i, 3, 1) * 0.25), o.s)); im.setMatrixAt(i, m4); note(o.brk, im, i, m4, near);
           im.setColorAt(i, leafy ? col.setRGB(0.86 + hash2(i, 7, 2) * 0.32, 0.88 + hash2(i, 5, 2) * 0.2, 0.8 + hash2(i, 9, 2) * 0.25) : col.setScalar(0.85 + hash2(i, 5, 2) * 0.2));
         });
         im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; group.add(im); return im;
       };
-      const [kx, kz] = key.split('|').map(Number), N = [make(near[0], kind === 'rock' ? stone : bark), make(near[1], leaf[kind], true)].filter(Boolean), F = far ? [make(far[0], bark), make(far[1], leaf[kind], true)].filter(Boolean) : null;
-      if (F) { for (const f of F) f.castShadow = false; lods.push({ x: (kx + 0.5) * CH, z: (kz + 0.5) * CH, near: N, far: F, cut: 95, max: kind === 'bush' ? 230 : 9e9 }); }
+      const [kx, kz] = key.split('|').map(Number), N = [make(near[0], kind === 'rock' ? stone : bark, false, true), make(near[1], leaf[kind], true, true)].filter(Boolean), F = far ? [make(far[0], bark), make(far[1], leaf[kind], true)].filter(Boolean) : null, C = card ? [make(card.geo, card.mat, true)] : null;
+      for (const f of [...F ?? [], ...C ?? []]) f.castShadow = false;
+      if (F) lods.push({ x: (kx + 0.5) * CH, z: (kz + 0.5) * CH, near: N, far: F, cut: map.zone ? 48 : 95, max: kind === 'bush' ? (map.zone ? 170 : 230) : C ? 150 : 9e9, card: C });
+      else if (map.zone) lods.push({ x: (kx + 0.5) * CH, z: (kz + 0.5) * CH, near: N, far: [], cut: 330, max: 9e9 });
     }
+    yield;
   }
 }
 
-/** Меблі, стовпи, човни, двері, шибки, паркани: інстанси за ділянками, далекі не малюємо. */
-function details(map, group, lods) {
-  const CH = 90, sets = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1);
-  const put = (type, x, y, z, rot, scale = one) => { const k = `${Math.floor(x / CH)}|${Math.floor(z / CH)}|${type}`; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(m4.compose(V(x, y, z), q.setFromAxisAngle(up, rot), scale).clone()); };
-  for (const p of map.props) put(p.type, p.x, p.y, p.z, p.rot);
-  for (const w of map.wells) put('well', w.x, w.y, w.z, hash2(w.x, w.z, 1) * 6);
-  for (const b of map.buildings) {
-    for (const p of b.props) put(p.type, p.x, p.y, p.z, p.rot);
-    for (const l of b.leaves) put('doorleaf', l.x, l.y, l.z, l.rot, V(l.w, l.h, 1));
-    b.panes.forEach((p, i) => { if (hash2(p.x, p.z, i) > 0.3) put('pane', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); else put('shards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); });
-    if (b.fence) {
-      const f = b.fence, L = Math.hypot(f.x1 - f.x0, f.z1 - f.z0), a = -Math.atan2(f.z1 - f.z0, f.x1 - f.x0), step = f.mat === 'wood' ? 0.17 : 2.6, n = Math.round(L / step), at = (t) => { const x = f.x0 + (f.x1 - f.x0) * t, z = f.z0 + (f.z1 - f.z0) * t; return [x, map.terrain.height(x, z), z]; };
-      for (let i = 0; i <= n; i++) { const [x, y, z] = at(i / n), h = hash2(x, z, 4); if (f.mat !== 'wood') { put('cpost', x, y, z, a); continue; } if (h > 0.07) put('picket', x, y - 0.05, z, a + (h - 0.5) * 0.12, V(1, 0.94 + h * 0.1, 1)); if (i % 12 === 0) put('post', x, y, z, a); }
-    }
-  }
-  decor(map, put);
-  const D = '#6d4c30', D2 = '#5a3d26';
-  const EXTRA = {
+const H4 = Math.PI / 4, GEOS = {}; let GLASSY = null, RUSTY = null, WIRE = null;
+const glassMats = () => GLASSY ??= propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; });
+const TALL = /^(roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|truck|buswreck|btr|bigpipe)/;
+const quiet = new Set(['rebar', 'logseat', 'radio', 'helm', 'guitar', 'capsule', 'cement', 'papers', 'books', 'rubble', 'debris', 'boards', 'bottles', 'toys', 'gasmasks', 'carpet', 'poster', 'board', 'noticeboard', 'ivy', 'mural', 'picture', 'doorfall', 'mattress', 'rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox', 'winframe']);
+const D = '#6d4c30', D2 = '#5a3d26';
+const EXTRA = {
+    ruin: (type, seed) => ruined(type, +seed), fallen: (type, seed) => fallen(type, +(seed ?? 0)),
     doorleaf: () => merge([P('wood', box(1, 1, 0.045), D, [0.5, 0.5, 0]), ...[-1, 1].flatMap((s) => [P('wood', box(0.72, 0.32, 0.012), D2, [0.5, 0.74, s * 0.026]), P('wood', box(0.72, 0.36, 0.012), D2, [0.5, 0.27, s * 0.026]), P('metal', box(0.1, 0.012, 0.03), '#a9a08a', [0.9, 0.49, s * 0.05])])]),
     pane: () => merge([P('glass', box(1, 1, 0.006), '#9fb6b8')]), shards: () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.1, -0.5, 0, -0.5, 0.3, 0, 0.5, 0.5, 0, 0.0, 0.5, 0, 0.5, -0.1, 0, 0.5, -0.5, 0, 0.5, -0.25, 0, 0.2, -0.5, 0]), 3)); g.computeVertexNormals(); return merge([P('glass', g, '#9fb6b8')]); },
     picket: () => merge([P('wood', box(0.12, 1.15, 0.022), '#85694a', [0, 0.62, 0.03]), P('wood', new THREE.CylinderGeometry(0, 0.085, 0.09, 4).rotateY(H4).scale(1, 1, 0.19), '#85694a', [0, 1.24, 0.03]), ...[0.35, 0.95].map((y) => P('wood', box(0.19, 0.07, 0.035), '#6b5338', [0, y, 0]))]),
     post: () => merge([P('wood', box(0.1, 1.4, 0.1), '#5f4932', [0, 0.6, -0.05])]), cpost: () => merge([P('matte', box(0.24, 2.75, 0.24), '#8b8a83', [0, 1.3, 0]), P('metal', box(0.03, 0.45, 0.03), '#55504a', [0, 2.85, 0], [0.4, 0, 0])]),
-    wreck: wreckGeo,
+    wreck: wreckGeo, cpanel: () => merge([P('matte', box(1, 1.24, 0.13), '#8f8e86', [0, 0.38, 0]), P('matte', box(1, 0.05, 0.17), '#7d7c75', [0, 0.98, 0]), ...[-1, 1].flatMap((s) => [0, 1, 2, 3].flatMap((i) => [0, 1, 2].map((j) => P('matte', new THREE.ConeGeometry(0.155, 0.05, 4).rotateX(H4 * 2 * s), i + j & 1 ? '#96958d' : '#8a8981', [-0.375 + i * 0.25, 0.18 + j * 0.3, s * 0.085], [0, 0, 0], [0.8, 0.95, 1]))))]),
   };
-  const geos = {}, glassSide = propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; }), rust = wreckMats(), quiet = new Set(['rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox']), groups = new Map();
+/** Модель за назвою. Назва з двокрапкою має параметри: sign:ЯНІВ, stack:130:5. */
+export const propGeo = (type) => { if (GEOS[type]) return GEOS[type]; const [name, ...a] = type.split(':'); return (GEOS[type] = (PROPS[name] ?? ZONE_PROPS[name] ?? EXTRA[name])(...a)); };
+/** Меблі, стовпи, човни, двері, шибки, паркани: інстанси за ділянками, далекі не малюємо. */
+function* details(map, group, lods, note) {
+  const CH = map.zone ? 64 : 90, ROOM = 32, ox = map.ox ?? 0, oz = map.oz ?? 0, sets = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1);
+  // room: річ у кімнаті, її видно лише зблизька й на сусідніх поверхах
+  const put = (type, x, y, z, rot, scale = one, brk, after = false, room = false) => { const c = room ? ROOM : CH, k = `${Math.floor(x / c)}|${Math.floor(z / c)}|${type}|${room ? Math.floor(y / 6) : ''}`; if (!sets.has(k)) sets.set(k, []); const m = m4.compose(V(x - ox, y, z - oz), q.setFromAxisAngle(up, rot), scale).clone(); m.brk = brk; m.after = after; sets.get(k).push(m); };
+  for (const p of map.props) put(p.type, p.x, p.y, p.z, p.rot, one, p.brk);
+  for (const w of map.wells) put('well', w.x, w.y, w.z, hash2(w.x, w.z, 1) * 6, one, w.brk);
+  for (const b of map.buildings) {
+    const I = b.slim && b.inside, room = (x, z) => !!I && x > I.minX && x < I.maxX && z > I.minZ && z < I.maxZ;
+    for (const p of b.props) if (!p.far) put(p.type, p.x, p.y, p.z, p.rot, one, p.brk, false, !TALL.test(p.type) && room(p.x, p.z) && p.y < b.y + b.h - 0.9);
+    for (const l of b.leaves) put('doorleaf', l.x, l.y, l.z, l.rot, V(l.w, l.h, 1), l.brk, false, !!l.inner);
+    for (const p of b.panes) { if (p.whole) put('pane', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk); put('shards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk, p.whole); if (b.slim) put('winframe', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); } // друге видно, коли шибку вибито
+    if (b.fence) {
+      const f = b.fence, L = Math.hypot(f.x1 - f.x0, f.z1 - f.z0), a = -Math.atan2(f.z1 - f.z0, f.x1 - f.x0), wood = f.mat === 'wood', step = wood ? PICKET : PANEL, n = Math.round(L / step), at = (t) => { const x = f.x0 + (f.x1 - f.x0) * t, z = f.z0 + (f.z1 - f.z0) * t; return [x, map.terrain.height(x, z), z]; };
+      for (let i = 0; i <= n; i++) { const [x, y, z] = at(i / n), h = hash2(x, z, 4), part = f.parts[Math.min(f.parts.length - 1, Math.floor(i / (wood ? SECTION : 1)))]; if (!wood) { put('cpost', x, y, z, a, one, part.brk); continue; } if (h > 0.07) put('picket', x, y - 0.05, z, a + (h - 0.5) * 0.12, V(1, 0.94 + h * 0.1, 1), part.brk); if (i % 12 === 0) put('post', x, y, z, a); }
+      if (!wood) for (const p of f.parts) put('cpanel', p.x, p.y, p.z, p.rot, V(p.len, f.h, 1), p.brk);
+    }
+  }
+  yield; decor(map, put); yield;
+  const glassSide = glassMats(), rust = RUSTY ??= wreckMats(), groups = new Map(); let made = 0;
   for (const [k, list] of sets) {
-    const [cx, cz, type] = k.split('|'), geo = (geos[type] ??= (PROPS[type] ?? EXTRA[type])()), im = new THREE.InstancedMesh(geo, type === 'wreck' ? rust : ['pane', 'shards'].includes(type) ? glassSide : propMats, list.length);
-    list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); im.castShadow = !quiet.has(type); im.receiveShadow = true; if (type === 'pane') im.renderOrder = 1;
-    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck'].includes(type), g = `${cx}|${cz}|${far}`; if (!groups.has(g)) { const q2 = new THREE.Group(); group.add(q2); groups.set(g, q2); lods.push({ x: (+cx + 0.5) * CH, z: (+cz + 0.5) * CH, near: [q2], far: [], cut: far ? 420 : 120, max: 9e9 }); } groups.get(g).add(im);
+    const [cx, cz, type, level] = k.split('|'), room = level !== '', geo = propGeo(type), im = new THREE.InstancedMesh(geo, type === 'wreck' ? rust : ['pane', 'shards'].includes(type) ? glassSide : propMats, list.length);
+    list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); list.forEach((m, i) => { if (m.brk !== undefined) note(m.brk, im, i, m, true, m.after); }); im.castShadow = !room && !quiet.has(type.split(':')[0]); im.receiveShadow = true; if (type === 'pane') im.renderOrder = 1;
+    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier'].includes(type) || /^(sign|ladder|mural|downpipe):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } groups.get(g).add(im); if (++made % 24 === 0) yield;
   }
   // Дроти між стовпами провисають
-  const pts = []; for (const [a, b] of map.wires) for (const s of [-0.6, 0.6]) { const o = (p) => [p.x + Math.sin(p.rot) * s + Math.cos(p.rot) * 0.1, p.y + 6.93, p.z + Math.cos(p.rot) * s - Math.sin(p.rot) * 0.1], A = o(a), B = o(b); let last = A; for (let i = 1; i <= 10; i++) { const t = i / 10, c = A.map((v, k) => v + (B[k] - v) * t); c[1] -= Math.sin(t * Math.PI) * 0.5; pts.push(...last, ...c); last = c; } }
-  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); group.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#1b1b1b' })));
+  const pts = []; for (const [a, b] of map.wires) for (const s of [-0.6, 0.6]) { const o = (p) => [p.x - ox + Math.sin(p.rot) * s + Math.cos(p.rot) * 0.1, p.y + 6.93, p.z - oz + Math.cos(p.rot) * s - Math.sin(p.rot) * 0.1], A = o(a), B = o(b); let last = A; for (let i = 1; i <= 10; i++) { const t = i / 10, c = A.map((v, k) => v + (B[k] - v) * t); c[1] -= Math.sin(t * Math.PI) * 0.5; pts.push(...last, ...c); last = c; } }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); const wires = new THREE.LineSegments(wg, WIRE ??= new THREE.LineBasicMaterial({ color: '#1b1b1b' })); group.add(wires); const full = wg.attributes.position.array.slice();
+  // Стовп упав: дроти від нього зникають
+  return (broken) => { const a = wg.attributes.position.array; a.set(full); map.wires.forEach(([p, q], i) => { if (broken.has(p.brk) || broken.has(q.brk)) a.fill(0, i * 120, (i + 1) * 120); }); wg.attributes.position.needsUpdate = true; };
 }
-const H4 = Math.PI / 4;
 
 /** Дрібниці без колізій: наличники, ринви, картини, батареї, пеньки, гриби. */
 function decor(map, put) {
   const T = map.terrain, home = ['house', 'bighouse', 'shop'];
   for (const b of map.buildings) {
+    if (b.slim && ['panel', 'hall'].includes(b.type)) { const I = b.inside; for (const p of b.panes) { const h = hash2(p.x * 3, p.z * 3 + p.y, 8); if (h > 0.16 || p.w > 2) continue; const nx = Math.sin(p.rot), nz = Math.cos(p.rot), s = p.x + nx < I.minX || p.x + nx > I.maxX || p.z + nz < I.minZ || p.z + nz > I.maxZ ? -1 : 1; if (Math.min(p.x - I.minX, I.maxX - p.x, p.z - I.minZ, I.maxZ - p.z) < -0.3) continue; put(h > 0.07 ? 'curtain' : 'ruin:curtain:0', p.x + nx * s * 0.2, p.y - 1.35, p.z + nz * s * 0.2, p.rot + (s < 0 ? Math.PI : 0)); } }
     const I = b.inside; if (!I) continue; const lived = home.includes(b.type), cx = (I.minX + I.maxX) / 2, cz = (I.minZ + I.maxZ) / 2, roof = b.boxes.find((o) => o.mat === 'ceil')?.minY ?? b.y + 2.8;
     if (lived || b.type === 'barracks') for (const p of b.panes) {
       // Напрям назовні від середини будинку
@@ -218,28 +254,27 @@ function decor(map, put) {
 }
 
 /** Трава лише навколо камери: клітинки світу завжди дають той самий кущик. */
-class Grass {
+export class Grass {
   constructor(map, scene, time) {
     this.map = map; this.R = 44; this.step = 0.62; this.max = 14000; this.last = null; this.density = 1;
     const list = [0, 1.05, 2.1].map((a, i) => ({ p: V(0, 0.24, 0), w: 0.52, h: 0.52, rx: 0, ry: 0, a, i })), g = new THREE.BufferGeometry(), pos = [], uv = [], nor = [], col = [], idx = [];
-    for (const { a, i } of list) { const dx = Math.cos(a) * 0.36, dz = Math.sin(a) * 0.36, o = i * 4; pos.push(-dx, 0, -dz, dx, 0, dz, -dx + dz * 0.2, 0.5, -dz - dx * 0.2, dx + dz * 0.2, 0.5, dz - dx * 0.2); uv.push(0, 0, 1, 0, 0, 1, 1, 1); for (let k = 0; k < 4; k++) { nor.push(0, 1, 0); const c = k < 2 ? 0.55 : 1; col.push(c, c, c); } idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+    for (const { a, i } of list) { const dx = Math.cos(a) * 0.36, dz = Math.sin(a) * 0.36, o = i * 4; pos.push(-dx, 0, -dz, dx, 0, dz, -dx + dz * 0.2, 0.5, -dz - dx * 0.2, dx + dz * 0.2, 0.5, dz - dx * 0.2); uv.push(0, 0, 1, 0, 0, 1, 1, 1); for (let k = 0; k < 4; k++) { nor.push(0, 1, 0); const c = k < 2 ? 0.8 : 1; col.push(c, c, c); } idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); g.setIndex(idx);
     const m = leafMaterial(FOLIAGE.grass(), { sway: 0.22, time });
     this.mesh = new THREE.InstancedMesh(g, m, this.max); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; scene.add(this.mesh);
-    const { terrain, buildings } = map;
-    this.houses = buildings.filter((b) => b.inside); this.terrain = terrain;
+    this.terrain = map.terrain; this.edge = map.terrain.half - 2;
   }
   update(x, z) {
     if (this.last && Math.hypot(x - this.last[0], z - this.last[1]) < 5) return;
     this.last = [x, z];
     const { step: st, R, terrain, map: M } = this, a = this.mesh.instanceMatrix.array, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
-    const houses = this.houses.filter((b) => Math.hypot(b.x - x, b.z - z) < R + 14).map((b) => b.inside);
+    const houses = M.buildings.filter((b) => b.inside && Math.hypot(b.x - x, b.z - z) < R + Math.max(14, b.w ?? 0, b.d ?? 0)).map((b) => b.inside);
     let n = 0; const max = this.max * this.density, k = Math.ceil(R / st), cx = Math.round(x / st), cz = Math.round(z / st);
     for (let i = -k; i <= k && n < max; i++) for (let j = -k; j <= k && n < max; j++) {
       const gx = cx + i, gz = cz + j, h = hash2(gx, gz, 1), d = Math.hypot(i, j) * st;
       if (d > R || h > (1 - d / R * 0.75) * this.density * 1.15) continue;
       const wx = (gx + hash2(gx, gz, 2) - 0.5) * st, wz = (gz + hash2(gx, gz, 3) - 0.5) * st;
-      if (Math.abs(wx) > 498 || Math.abs(wz) > 498 || M.isRoad(wx, wz) || noise2(wx / 7, wz / 7, 4) < 0.24) continue;
+      if (Math.abs(wx) > this.edge || Math.abs(wz) > this.edge || M.isRoad(wx, wz) || noise2(wx / 7, wz / 7, 4) < 0.24) continue;
       const y = terrain.height(wx, wz);
       if (y < 2.3 || houses.some((b) => wx > b.minX - 0.3 && wx < b.maxX + 0.3 && wz > b.minZ - 0.3 && wz < b.maxZ + 0.3)) continue;
       const sc = 0.7 + hash2(gx, gz, 5) * 0.9;
@@ -249,21 +284,46 @@ class Grass {
   }
 }
 
-export function buildScenery(map, island, scene) {
-  const time = { value: 0 }, group = new THREE.Group(), lods = []; scene.add(group);
-  group.add(terrainMesh(map, island)); buildingMeshes(map, group); plants(map, group, lods); details(map, group, lods);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshPhongMaterial({ color: '#3a5f68', transparent: true, opacity: 0.86, shininess: 90, specular: '#8fa6ad' }));
+/** Усе нерухоме на ділянці (або на цілому острові). Генератор: велика мапа складає ділянки потроху між кадрами. */
+export function* buildPatch(map, ground, breakables, cardsOf) {
+  const group = new THREE.Group(), lods = [], ox = map.ox ?? 0, oz = map.oz ?? 0, move = new THREE.Matrix4().makeTranslation(ox, 0, oz); group.position.set(ox, 0, oz); group.add(ground); yield; yield* buildingMeshes(map, group, lods); yield;
+  // Де намальовано кожну крихку річ: номер з map.breakables дає список інстансів
+  const seen = new Map(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), show = (r, on) => { r.im.setMatrixAt(r.i, on ? r.m : HIDE); r.im.instanceMatrix.needsUpdate = true; };
+  const note = (id, im, i, m, near, after = false) => { if (id === undefined) return; if (!seen.has(id)) seen.set(id, []); const r = { im, i, m: m.clone(), near, after }; seen.get(id).push(r); if (after) show(r, false); };
+  yield* plants(map, group, lods, note, cardsOf); const cutWires = yield* details(map, group, lods, note), stumps = new Map();
+  const flip = (id, gone, broken) => {
+    for (const r of seen.get(id) ?? []) show(r, r.after ? gone : !gone); const o = breakables[id];
+    if (o?.kind === 'tree') { if (gone) { const m = new THREE.Mesh(propGeo('stump'), propMats); m.position.set(o.x - ox, o.y - 0.02, o.z - oz); m.rotation.y = o.rot; m.scale.setScalar(o.s * 0.85); m.castShadow = m.receiveShadow = true; group.add(m); m.updateMatrixWorld(true); stumps.set(id, m); } else { group.remove(stumps.get(id)); stumps.delete(id); } }
+    if (o?.kind === 'pole') cutWires(broken);
+  };
+  const look = (id) => (seen.get(id) ?? []).filter((r) => r.near && !r.after).map((r) => ({ geo: r.im.geometry, mat: r.im.material, m: move.clone().multiply(r.m) }));
+  return { group, lods, flip, look };
+}
+export function lodStep(lods, cam, reach) {
+  for (const l of lods) {
+    const d = Math.max(0, Math.hypot(l.x - cam.x, l.z - cam.z) - (l.r ?? 45)), off = l.y0 !== undefined && (cam.y < l.y0 || cam.y > l.y1), k = off ? 2 : d < l.cut * reach ? 0 : d < (l.card ? l.max * reach : l.max) ? 1 : 2; if (k === l.on) continue; l.on = k;
+    for (const m of l.near) m.visible = k === 0; for (const m of l.far) m.visible = k === 1; for (const m of l.card ?? []) m.visible = k === 2;
+  }
+}
+export function makeWater(scene, time, size = 4000) {
+  const at = { value: new THREE.Vector2() }, water = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshPhongMaterial({ color: '#3a5f68', transparent: true, opacity: 0.86, shininess: 90, specular: '#8fa6ad' })); water.at = at.value;
   water.material.onBeforeCompile = (s) => {
-    s.uniforms.uT = time;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = vec2(position.x, -position.y);');
+    s.uniforms.uT = time; s.uniforms.uAt = at;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform vec2 uAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = vec2(position.x, -position.y) + uAt;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform float uT;')
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         vec2 w = vec2(cos(vP.x*.9+uT*1.1)+cos(vP.y*.7+vP.x*.5-uT*.9)+.6*cos(vP.x*2.3-vP.y*1.9+uT*1.7), cos(vP.y*.8-uT)+cos(vP.x*.6-vP.y*.6+uT*1.2)+.6*cos(vP.y*2.7+vP.x*1.4-uT*1.5));
         normal = normalize(normal + (viewMatrix * vec4(w.x, 0., w.y, 0.)).xyz * .055);`);
   };
-  water.rotation.x = -Math.PI / 2; scene.add(water);
-  const grass = new Grass(map, scene, time);
-  let reach = 1;
-  const update = (cam) => { grass.update(cam.x, cam.z); for (const l of lods) { const d = Math.max(0, Math.hypot(l.x - cam.x, l.z - cam.z) - 45), n = d < l.cut * reach; for (const m of l.near) m.visible = n; for (const m of l.far) m.visible = !n && d < l.max; } };
-  return { grass, water, time, group, update, setReach: (v) => { reach = v; } };
+  water.rotation.x = -Math.PI / 2; scene.add(water); return water;
+}
+export const finish = (it) => { for (let r = it.next(); ; r = it.next()) if (r.done) return r.value; };
+
+export function buildScenery(map, island, scene) {
+  const time = { value: 0 }, patch = finish(buildPatch(map, terrainMesh(map, island), map.breakables)); scene.add(patch.group);
+  let world = null, done = new Set(), reach = 1; const { flip, look, lods } = patch;
+  /** Ховає зламане у цьому світі й повертає ціле, якщо світ новий. */
+  const sync = (w) => { if (w !== world) { world = w; for (const id of done) if (!w.broken.has(id)) flip(id, false, w.broken); done = new Set([...done].filter((id) => w.broken.has(id))); } if (done.size !== w.broken.size) for (const id of w.broken) if (!done.has(id)) { done.add(id); flip(id, true, w.broken); } };
+  const water = makeWater(scene, time), grass = new Grass(map, scene, time);
+  return { grass, water, time, group: patch.group, update: (cam) => { grass.update(cam.x, cam.z); lodStep(lods, cam, reach); }, sync, look, setReach: (v) => { reach = v; for (const l of lods) l.on = -1; } };
 }

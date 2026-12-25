@@ -5,10 +5,13 @@ export const WORLD = { seed: 2026, size: 1000, cells: 250 };
 export const PLAYER = {
   radius: 0.35, height: 1.8, crouchHeight: 1.15, eye: 1.65, crouchEye: 1.0,
   walk: 3.9, sprint: 6.8, crouch: 1.8, swim: 1.9, jump: 5.2, gravity: 15, step: 0.45,
+  climb: 1.7, climbFast: 2.6, climbTire: 7, // драбина: м/с, швидко (Shift) і скільки витривалості на це йде
   hotbar: 8, start: { body: 'hoodie', legs: 'jeans', feet: 'sneakers', shoulder: 'ak', melee: 'knife' },
-  pockets: [['ammo545', 60], ['bandage', 2], ['matches', 8], ['apple', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
+  pockets: [['magak', 1, 30], ['ammo545', 30], ['bandage', 2], ['matches', 8], ['apple', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew', 'map', 'compass'],
   foodPerSec: 100 / (30 * 60), waterPerSec: 100 / (22 * 60),
-  starvePerSec: 0.45, bleedPerSec: 0.5, regenPerSec: 0.35,
+  starvePerSec: 0.45,
+  bloodPerSec: 0.55, bloodRegen: 0.12, bloodLow: 50, bloodFaint: 1.1, bloodHit: 4, // кров: втрата на рану за секунду, відновлення, від якої позначки падає здоров'я і як швидко, втрата від кривавого удару
+  regenPerSec: 0.35,
   staminaDrain: 11, staminaRegen: 13, reach: 2.7,
 };
 
@@ -17,13 +20,55 @@ export const ZOMBIE = {
   walk: 0.8, runMin: 4.3, runMax: 5.7,
   sight: 28, chaseSight: 1.55, loseAfter: 5,
   damage: [6, 12], bleedChance: 0.28, windup: 0.42, cooldown: 1.15,
-  activeRange: 170, corpseTime: 60, respawnTime: 240,
+  activeRange: 170, reachUp: 1.3, // вище від себе не дістає: з даху авто чи плит гравця не вдарить
+  corpseTime: 420, respawnTime: 1800, hordes: 2, horde: [6, 9], // скільки секунд лежить тіло, через скільки замість убитого приходить інший; орди на острові
 };
 
 // Помітність. run/walk/sneak: на скільки метрів чутно кроки; focus/side: косинуси половини кута зору
 export const SENSES = { run: 11, walk: 4.5, sneak: 1.2, land: 7, focus: 0.8, side: 0.2, stone: 15 };
-export const ANIMALS = { active: 170, respawn: 300, herd: { deer: [3, 3], boar: [3, 2], wolf: [2, 3], hare: [7, 1], cow: [2, 2], chicken: [3, 3] } }; // [груп, у групі]
-export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3, heal: 0.35, fireTime: 240, woodTime: 90 };
+export const ANIMALS = { active: 170, respawn: 1800, carcass: 600, herd: { deer: [3, 3], boar: [3, 2], wolf: [2, 3], hare: [6, 1], cow: [2, 2], chicken: [3, 3], fox: [3, 1], dog: [1, 3], moose: [2, 1], horse: [1, 4], bear: [1, 1] } }; // respawn: за скільки секунд вертається вбита; [груп, у групі]
+// Речі в руках: від скількох клітинок річ важка (не бігаєш) і як вона сповільнює
+export const HANDS = { heavy: 12, slow: 0.75 };
+// Рани, хвороби, переливання. germs: бруд у рані (росте, поки вона відкрита; з germsFrom може загноїтись), infect і chill: шанс за секунду,
+// draw…: здавання крові, bagHours: скільки ігрових годин кров придатна, dirtyWater: шанс холери від води з річки
+export const HEALTH = { germsOpen: 0.12, germsClean: 0.03, germsFrom: 20, infect: 0.0001, chill: 0.004, dirtyWater: 0.35, drawFrom: 60, drawn: 35, bag: 45, bagHours: 72 };
+// Набої по одному, секунд: [підготувати, на кожен набій, закрити]. mag: магазин у руках, решта за видом зброї (load)
+export const LOADING = { mag: [0.35, 0.32, 0], break: [0.7, 0.6, 0.5], drum: [0.6, 0.36, 0.45], shells: [0.4, 0.5, 0.5], bolt: [0.75, 0.42, 0.6], string: [0.3, 1, 0.3] };
+export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3 };
+// Вогнище й кухня, секунд: start: скільки горить нове, max: найбільше пального, roast на рожні, fry у сухому посуді, burn: коли згорить, stick на палиці в руках (і stickReach м до вогню),
+// rest: здоров'я за секунду на колоді біля вогню; boil: вода чиста, soup: юшка готова; rich: наскільки юшка ситніша; sip: ковток води; dirty: шанс холери з брудного ковтка; radio: пауза між передачами
+export const CAMP = { start: 240, max: 600, roast: 25, fry: 18, burn: 60, stick: 13, stickBurn: 32, stickReach: 2.1, boil: 20, soup: 35, rich: 1.25, sip: 22, dirty: 0.35, radio: [70, 130], torch: 180, rest: 0.3 };
+// Куди сягає рука по гілки й каміння: скільки дає один кущ чи камінь, за скільки секунд відростає (знаходиться) знову
+export const FORAGE = { bush: { item: 'stick', n: 1, max: 3, time: 1.7 }, rock: { item: 'stone', n: 2, max: 10, time: 1.5 }, regrow: 1800 };
+
+/*
+ * Матеріали. hard: наскільки мнуть кузов; bounce: відскок; pierce: яка частка сили кулі лишається після пробиття (0: не пробити).
+ * Міцність речі = матеріал × об'єм: tough: кДж удару на 1 м³, hp: запас проти куль і зброї на 1 м³,
+ * guard: слабші за це удари не шкодять зовсім (кулаки 18, ніж 36, АК 44, сокира 58, гвинтівка 115).
+ */
+export const MATTER = {
+  concrete: { hard: 1.15, bounce: 0.1, pierce: 0, tough: 400, hp: 8000, guard: 50 }, brick: { hard: 1.05, bounce: 0.1, pierce: 0, tough: 300, hp: 6000, guard: 40 }, metal: { hard: 0.95, bounce: 0.2, pierce: 0, tough: 250, hp: 40000, guard: 25 },
+  wood: { hard: 0.8, bounce: 0.15, pierce: 0.6, tough: 100, hp: 1600, guard: 6 }, glass: { hard: 0.1, bounce: 0, pierce: 0.95, tough: 0, hp: 1, guard: 0 }, hay: { hard: 0.2, bounce: 0.03, pierce: 0.3, tough: 4, hp: 200, guard: 0 },
+  sand: { hard: 0.55, bounce: 0.02, pierce: 0, tough: 40, hp: 2500, guard: 10 }, rubber: { hard: 0.35, bounce: 0.45, pierce: 0, tough: 12, hp: 4000, guard: 30 },
+};
+/*
+ * Що ламається: усе, крім будівель, а в будівлях двері й вікна. vol: об'єм самого матеріалу в м³ (бочка порожня, тож мала),
+ * noise: як далеко чути; soft: [радіус, висота] для речей, крізь які можна пройти. Дерева, каміння й бетонні секції рахують об'єм за розміром.
+ */
+export const BREAK = {
+  pane: { mat: 'glass', vol: 0.01, noise: 24 }, door: { mat: 'wood', vol: 0.11, noise: 26 },
+  fence: { mat: 'wood', vol: 0.03, noise: 22 }, wall: { mat: 'concrete', vol: 1, noise: 60 }, pole: { mat: 'wood', vol: 0.6, noise: 45 }, tree: { mat: 'wood', vol: 0.75, noise: 45 }, bush: { mat: 'wood', vol: 0.012, noise: 8, tender: true, soft: [0.5, 0.8] }, rock: { mat: 'concrete', vol: 2.7, noise: 50, soft: [0.8, 0.7] }, well: { mat: 'concrete', vol: 0.6, noise: 50 },
+  crate: { mat: 'wood', vol: 0.05, noise: 22 }, table: { mat: 'wood', vol: 0.05, noise: 18 }, chair: { mat: 'wood', vol: 0.012, noise: 14, soft: [0.24, 0.9] }, shelf: { mat: 'wood', vol: 0.07, noise: 20 }, bed: { mat: 'wood', vol: 0.1, noise: 18 }, wardrobe: { mat: 'wood', vol: 0.14, noise: 24 }, sofa: { mat: 'wood', vol: 0.12, noise: 16 }, workbench: { mat: 'wood', vol: 0.12, noise: 20 }, counter: { mat: 'wood', vol: 0.2, noise: 22 }, bench: { mat: 'wood', vol: 0.04, noise: 18, soft: [0.5, 0.75] }, woodpile: { mat: 'wood', vol: 0.8, noise: 24 }, junk: { mat: 'wood', vol: 0.015, noise: 12, soft: [0.5, 0.25] }, boat: { mat: 'wood', vol: 0.3, noise: 24, soft: [0.8, 0.6] }, tower: { mat: 'wood', vol: 1.3, noise: 60 },
+  // Побут і установи
+  cot: { mat: 'metal', vol: 0.02, noise: 20 }, medbed: { mat: 'metal', vol: 0.02, noise: 20 }, crib: { mat: 'metal', vol: 0.006, noise: 16 }, gurney: { mat: 'metal', vol: 0.012, noise: 20 }, surgery: { mat: 'metal', vol: 0.05, noise: 26 }, sideboard: { mat: 'wood', vol: 0.2, noise: 26 }, armchair: { mat: 'wood', vol: 0.07, noise: 14 }, desk: { mat: 'wood', vol: 0.05, noise: 18 }, cabinet: { mat: 'wood', vol: 0.09, noise: 22 }, kitchen: { mat: 'wood', vol: 0.1, noise: 22 }, piano: { mat: 'wood', vol: 0.4, noise: 40 },
+  sink: { mat: 'concrete', vol: 0.012, noise: 22 }, toilet: { mat: 'concrete', vol: 0.012, noise: 22 }, bath: { mat: 'metal', vol: 0.05, noise: 30 }, washer: { mat: 'metal', vol: 0.02, noise: 24 }, safe: { mat: 'metal', vol: 0.3, noise: 40 }, console: { mat: 'metal', vol: 0.05, noise: 28 }, barstand: { mat: 'wood', vol: 0.4, noise: 24 },
+  barrel: { mat: 'metal', vol: 0.004, noise: 34 }, bin: { mat: 'metal', vol: 0.002, noise: 26 }, stove: { mat: 'metal', vol: 0.03, noise: 26 }, fridge: { mat: 'metal', vol: 0.03, noise: 26 }, tv: { mat: 'metal', vol: 0.006, noise: 22 }, locker: { mat: 'metal', vol: 0.02, noise: 28 }, lamp: { mat: 'metal', vol: 0.001, noise: 14, soft: [0.16, 1.6] }, pump: { mat: 'metal', vol: 0.06, noise: 40 }, wreck: { mat: 'metal', vol: 1, noise: 60 },
+  hay: { mat: 'hay', vol: 1.4, noise: 8 }, hayroll: { mat: 'hay', vol: 2.8, noise: 10 }, tyres: { mat: 'rubber', vol: 0.12, noise: 12 }, sandbags: { mat: 'sand', vol: 1.5, noise: 14 },
+};
+/* Пошкодження авто: from: швидкість удару (м/с), з якої лишаються вм'ятини; depth: метрів на 1 м/с; решта: пороги для деталей. */
+export const CRASH = { from: 2.5, depth: 0.026, maxDepth: 0.5, dents: 16, holes: 24, lamp: 4, mirror: 3, window: 5.5, bumperLoose: 5, bumperOff: 9, hoodUp: 7, hoodOff: 14, windshield: 6, tyre: 9, bend: 8, doorOff: 11, flatDrop: 0.075 };
 
 export const TIME = { startHour: 9, secondsPerHour: 60 };
-export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70 };
+export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70, zoneChance: 0.3, zoneHours: 48 }; // zone…: велика мапа, де лут повертається через стільки ігрових годин
+// Велика мапа: ближні ділянки (у клітинках від гравця), скільки зомбі тримати водночас, на якій частці ділянок ходить орда, з якої відстані звірів прибирати
+export const ZONE_LIFE = { active: 1, zombies: 80, horde: 0.07, herdLost: 460 };

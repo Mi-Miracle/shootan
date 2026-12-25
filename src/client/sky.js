@@ -13,7 +13,7 @@ const KEYS = [
 
 export class Sky {
   constructor(scene) {
-    this.scene = scene; this.horizon = C('#fff'); this.top = C('#fff'); this.day = 1;
+    this.scene = scene; this.horizon = C('#fff'); this.top = C('#fff'); this.day = 1; this.haze = 0.0038; // густина серпанку в ясний день
     scene.fog = new THREE.FogExp2('#fff', 0.0038);
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true;
     const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -0.0004; s.normalBias = 0.05; this.setShadowRange(65);
@@ -49,6 +49,7 @@ export class Sky {
   setShadowRange(r) { this.range = r; const c = this.sun.shadow.camera; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); c.updateProjectionMatrix(); }
 
   update(hour, focus, t, rain = 0) {
+    this.rain = rain;
     const a = (hour - 6) / 12 * Math.PI, el = Math.sin(a), dir = new THREE.Vector3(Math.cos(a) * 0.9, el, 0.42).normalize();
     let i = 0; while (i < KEYS.length - 2 && el > KEYS[i + 1][0]) i++;
     const A = KEYS[i], B = KEYS[i + 1], k = clamp((el - A[0]) / (B[0] - A[0]), 0, 1);
@@ -57,7 +58,7 @@ export class Sky {
     this.hemi.color.lerpColors(A[5], B[5], k); this.hemi.intensity = lerp(A[6], B[6], k);
     this.day = smoothstep(-0.12, 0.2, el); this.env = lerp(0.07, 0.5, this.day); this.scene.environmentIntensity = this.env;
     if (rain > 0) { const g = lerp(0.05, 0.44, this.day), c = new THREE.Color(g * 0.95, g, g * 1.05); this.top.lerp(c.clone().multiplyScalar(0.8), rain * 0.9); this.horizon.lerp(c, rain * 0.85); this.sun.intensity *= 1 - rain * 0.72; this.hemi.intensity *= 1 - rain * 0.12; }
-    this.scene.fog.density = 0.0038 + rain * 0.0062;
+    this.scene.fog.density = this.haze * (1 + rain * 1.63);
     this.scene.fog.color.copy(this.horizon);
     this.u.sunDir.value.copy(dir); this.u.sunCol.value.copy(this.sun.color); this.u.night.value = 1 - smoothstep(-0.16, 0.04, el); this.u.t.value = t;
     // Вночі світить місяць з протилежного боку

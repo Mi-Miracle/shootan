@@ -17,9 +17,9 @@ export function soften(pts, cut = 0.014) {
 }
 /** Ділить великі трикутники, вигинає вершини функцією bend(x, y, z) і згладжує нормалі. */
 export function bent(g, bend, edge = 0.16, crease = 0.55) {
-  g.computeBoundingBox(); const s = g.boundingBox.getSize(new THREE.Vector3()), big = Math.max(s.x, s.y, s.z) > edge * 1.6, m = g.userData.m; let q = big ? new TessellateModifier(edge, 4).modify(g) : g; const a = q.attributes.position;
+  g.computeBoundingBox(); const s = g.boundingBox.getSize(new THREE.Vector3()), big = Math.max(s.x, s.y, s.z) > edge * 1.6, data = g.userData; let q = big ? new TessellateModifier(edge, 14).modify(g) : g; const a = q.attributes.position;
   for (let i = 0; i < a.count; i++) a.setXYZ(i, ...bend(a.getX(i), a.getY(i), a.getZ(i)));
-  if (big) q = toCreasedNormals(q, crease); q.userData.m = m; return q;
+  if (big) q = toCreasedNormals(q, crease); q.userData = data; return q;
 }
 /** Бічний профіль [z, y] з товщиною по x і фаскою. */
 export function profile(pts, w, bevel = 0.003, holes = []) {
@@ -45,6 +45,7 @@ export const P = (m, geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) =>
 
 const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint'];
 export function merge(parts) {
+  if (merge.wreck) parts = merge.wreck(parts); // побита річ: див. ruined() у homeprops.js
   const by = KINDS.map((k) => parts.filter((g) => (g.userData.m ?? 'matte') === k)), used = by.map((l, i) => [l, i]).filter(([l]) => l.length);
   const g = mergeGeometries(used.map(([l]) => mergeGeometries(l)), true);
   g.groups.forEach((q, i) => { q.materialIndex = used[i][1]; }); g.computeBoundingSphere(); g.computeBoundingBox();
@@ -62,7 +63,7 @@ export function detailed(mat, body, bump = null, uniforms = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj;${Object.keys(uniforms).map((u) => `uniform ${uniforms[u].type} ${u};`).join('')}${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vObj;${Object.keys(uniforms).map((u) => `uniform ${uniforms[u].type} ${u}${uniforms[u].size ? `[${uniforms[u].size}]` : ''};`).join('')}${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${body}`);
     if (bump) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float hB = ${bump}; vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float dt = dot(dx, r1);
@@ -73,9 +74,11 @@ export function detailed(mat, body, bump = null, uniforms = {}) {
 }
 
 const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
-/** Фарба кузова: бруд знизу, іржа за станом. */
+/** Фарба кузова: лак, бруд знизу, іржа за станом; де метал зім'ято (aWear), фарба здерта до заліза. */
 export function carPaint(color, rust) {
-  return detailed(std({ color, roughness: 0.38, metalness: 0.25 }), 'float ru = smoothstep(1. - uRust, 1.12 - uRust, pN(vObj * 7.) * .7 + pN(vObj * 31.) * .45); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.05,.026) * (.5 + pN(vObj * 60.)), ru); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2,.16,.1), clamp((.62 - vObj.y) * 1.3, 0., .75) * pN(vObj * 9.) + .1 * pN(vObj * 40.));', null, { uRust: { value: rust, type: 'float' } });
+  const m = detailed(new THREE.MeshPhysicalMaterial({ vertexColors: true, color, roughness: 0.42, metalness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.16 }), 'float uR = uRust + .13 * smoothstep(.95, .4, vObj.y) - .07, ru = smoothstep(1. - uR, 1.16 - uR, pN(vObj * 6.) * .56 + pN(vObj * 27.) * .36 + pN(vObj * 95.) * .23); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.21,.085,.035), vec3(.07,.035,.022), pN(vObj * 21.)) * (.55 + pN(vObj * 80.)), ru * .92); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2,.16,.1), clamp((.62 - vObj.y) * 1.3, 0., .75) * pN(vObj * 9.) + .1 * pN(vObj * 40.)); float sw = smoothstep(.62, .8, min(vWear, 1.) * .55 + pN(vObj * vec3(38., 19., 38.)) * .3 + pN(vObj * 9.) * .3) * step(.05, vWear); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.3,.3,.29), vec3(.13,.07,.04), pN(vObj * 24.)), sw * .9);', null, { uRust: { value: rust, type: 'float' } }), old = m.onBeforeCompile;
+  m.onBeforeCompile = (s) => { old(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWear; varying float vWear;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = aWear;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWear;'); };
+  m.customProgramCacheKey = () => 'carpaint'; return m;
 }
 export const mats = {
   matte: detailed(std({ roughness: 0.78 }), 'diffuseColor.rgb *= .84 + .3 * pN(vObj * 90.) * pN(vObj * 13.) + .06;'),

@@ -1,0 +1,169 @@
+import { clamp, fbm, lerp, noise2, smoothstep } from './rng.js';
+
+/*
+ * Зона відчуження в масштабі 1:1. Початок координат: 51.325° пн. ш., 30.15° сх. д.; x на схід, z на південь, метри.
+ * Положення місць близькі до справжніх, вулиці спрощено до сітки (стіни в грі паралельні осям).
+ */
+export const ZONE = { seed: 1986, size: 24064, chunk: 256, zone: true };
+export const PRIPYAT = [-6470, -8840], NPP = [-3554, -7150], TOWN = [5000, 5415], DUGA = [-6050, 2330], CHB2 = [-5500, 1850], YANIV = [-7000, -7480], TOWERS = [-2184, -6183];
+
+/* kind: city, npp, town, village, military, farm, station, checkpoint, rail, dump, cabin; r: радіус, flat: [пів ширини, пів глибини, висота] вирівняної ділянки */
+export const ZONE_PLACES = [
+  { name: 'Прип\'ять', kind: 'city', x: PRIPYAT[0], z: PRIPYAT[1], r: 900, big: true, flat: [800, 800, 8] },
+  { name: 'ЧАЕС', kind: 'npp', x: NPP[0], z: NPP[1], r: 480, big: true, flat: [460, 420, 6.5] },
+  { name: 'Чорнобиль', kind: 'town', x: TOWN[0], z: TOWN[1], r: 800, big: true, flat: [760, 660, 9] },
+  { name: 'Чорнобиль-2', kind: 'military', x: CHB2[0], z: CHB2[1], r: 190, flat: [190, 170, 9] },
+  { name: 'РЛС «Дуга»', kind: 'duga', x: DUGA[0] + 130, z: DUGA[1], r: 390, big: true, flat: [430, 60, 9] },
+  { name: 'Станція Янів', kind: 'rail', x: YANIV[0], z: YANIV[1], r: 230, flat: [330, 70, 7] },
+  { name: 'Рудий ліс', kind: 'redforest', x: -5900, z: -6350, r: 850 },
+  { name: 'Градирні', kind: 'towers', x: TOWERS[0], z: TOWERS[1], r: 190, flat: [220, 170, 6] },
+  { name: 'Копачі', kind: 'village', x: -1640, z: -2500, r: 210, axis: 'z', rows: 15, lanes: 1 },
+  { name: 'Лелів', kind: 'village', x: 215, z: 1230, r: 200, axis: 'x', rows: 13, lanes: 1 },
+  { name: 'Залісся', kind: 'village', x: 1500, z: 7700, r: 330, axis: 'x', rows: 22, lanes: 2 },
+  { name: 'Черевач', kind: 'village', x: -700, z: 11050, r: 190, axis: 'x', rows: 12, lanes: 1 },
+  { name: 'Корогод', kind: 'village', x: -9140, z: 6500, r: 330, axis: 'x', rows: 22, lanes: 2 },
+  { name: 'Чистогалівка', kind: 'village', x: -9660, z: -4800, r: 230, axis: 'x', rows: 15, lanes: 1 },
+  { name: 'Новошепеличі', kind: 'village', x: -9700, z: -9500, r: 250, axis: 'z', rows: 16, lanes: 1 },
+  { name: 'Зимовище', kind: 'village', x: 2300, z: -10600, r: 210, axis: 'x', rows: 13, lanes: 1 },
+  { name: 'Паришів', kind: 'village', x: 10600, z: 2560, r: 250, axis: 'x', rows: 16, lanes: 1 },
+  { name: 'Купувате', kind: 'village', x: 8200, z: 10000, r: 230, axis: 'x', rows: 14, lanes: 1 },
+  { name: 'КПП «Лелів»', kind: 'checkpoint', x: -230, z: 250, r: 45 },
+  { name: 'КПП «Дитятки»', kind: 'checkpoint', x: -1080, z: 11720, r: 45 },
+  { name: 'Звалище техніки', kind: 'dump', x: -11250, z: -4930, r: 120, flat: [130, 110, 8] },
+  // За мотивами «Сталкера». plan: розкладка в stalker.js
+  { name: 'Кордон', kind: 'camp', plan: 'cordon', x: -900, z: 10300, r: 140, flat: [138, 100, 6] },
+  { name: 'АТП', kind: 'factory', plan: 'atp', x: 900, z: 9300, r: 120, flat: [118, 92, 9] },
+  { name: 'Звалище', kind: 'dump', plan: 'junk', x: 1900, z: 5200, r: 140, flat: [140, 115, 14] },
+  { name: 'НДІ «Агропром»', kind: 'lab', plan: 'agro', x: -4600, z: -300, r: 140, flat: [135, 115, 12] },
+  { name: 'Завод «Росток»', kind: 'factory', plan: 'rostok', x: 2700, z: 1900, r: 170, flat: [168, 128, 10] },
+  { name: 'Армійські склади', kind: 'army', plan: 'sklad', x: -2600, z: 1500, r: 145, flat: [142, 120, 8.5] },
+  { name: 'Янтар', kind: 'lab', plan: 'yantar', x: -8500, z: -2600, r: 130, flat: [130, 95, 8.5] },
+  { name: 'Темна долина', kind: 'factory', plan: 'darkv', x: 6300, z: -3200, r: 140, flat: [136, 115, 11.5] },
+  { name: 'Затон', kind: 'camp', plan: 'zaton', x: 440, z: -4000, r: 130, flat: [125, 105, 3.2] },
+  { name: 'Завод «Юпітер»', kind: 'factory', plan: 'jup', x: -9700, z: 2900, r: 175, flat: [172, 132, 9.5] },
+  { name: 'Колгосп «Полісся»', kind: 'farm', x: -7700, z: 6050, r: 60 },
+  { name: 'Ферма', kind: 'farm', x: 3000, z: 7350, r: 60 }, { name: 'Ферма', kind: 'farm', x: 8300, z: -900, r: 60 },
+  { name: 'Лісництво', kind: 'farm', x: -3350, z: 5650, r: 60 },
+  ...[[-7900, -1700], [-3300, 3000], [2200, -400], [7100, -4300], [-10900, 1400], [6900, 8900], [-5200, 9000], [10400, -7300], [-1800, 4400], [3600, 11200], [-11000, 9800], [900, 3900], [9300, 6900], [-7600, 3600], [5200, -8900], [-4400, -2300]].map(([x, z]) => ({ kind: 'cabin', x, z, r: 14 })),
+];
+
+export const RIVERS = [
+  { name: 'Прип\'ять', w: 105, pts: [[-12300, -12000], [-10500, -11500], [-8500, -11000], [-6000, -10350], [-4400, -9950], [-2500, -9450], [0, -8000], [2500, -5500], [4600, -2300], [5300, 1800], [5500, 3600], [6300, 4700], [7600, 5600], [9500, 6350], [12300, 7700]] },
+  { name: 'Уж', w: 17, pts: [[-12300, 9000], [-8000, 9700], [-4000, 10500], [0, 10000], [3500, 9000], [6000, 7600], [7300, 6400], [7700, 5700]] },
+];
+/** Ставок-охолоджувач: відрізок із пів шириною. */
+export const POND = { name: 'Ставок-охолоджувач', a: [-1450, -7000], b: [3250, -2650], w: 830 };
+
+/* w: пів ширини; kind: asphalt, dirt, street, rail */
+const R = (kind, w, pts) => ({ kind, w, raw: pts });
+const LINES = [
+  R('asphalt', 3.6, [[-1250, 12300], [-1080, 11720], [-600, 11050], [-300, 10400], [-300, 10090], [-300, 9985], [-300, 9750], [300, 9100], [1500, 7700], [3200, 6400], [4250, 5415], [5000, 5415]]),
+  R('asphalt', 3.6, [[4650, 4755], [4300, 4400], [3000, 3300], [1400, 2100], [215, 1230], [-230, 250], [-700, -900], [-1640, -2500], [-3000, -4200], [-3450, -5500], [-3554, -6500], [-3554, -6780]]),
+  R('asphalt', 3.6, [[-3554, -6500], [-4300, -6560], [-5400, -6750], [-6050, -7150], [-6320, -7480], [-6320, -7800], [-6320, -8090]]),
+  R('asphalt', 3, [[-700, -900], [-2500, -300], [-4200, 700], [-5100, 1650], [-5500, 1850]]),
+  R('asphalt', 3, [[4250, 5415], [1500, 5700], [-2500, 6000], [-6000, 6400], [-9140, 6500], [-12300, 6300]]),
+  R('asphalt', 3, [[-1640, -2500], [-4000, -3300], [-7000, -4300], [-9660, -4800], [-12300, -5200]]),
+  R('dirt', 2, [[-9660, -4800], [-8700, -6300], [-7900, -7200], [-7000, -7410], [-6320, -7480]]),
+  R('asphalt', 3, [[-7220, -8990], [-8000, -9150], [-8900, -9400], [-9700, -9500]]),
+  R('asphalt', 3.2, [[5000, 4755], [5250, 4320], [5560, 4200], [5690, 4200], [6070, 4200], [6500, 4200], [7600, 3800], [9200, 3000], [10600, 2560], [12300, 2300]]),
+  R('dirt', 2, [[9200, 3000], [8500, 500], [7500, -2500], [6000, -5600], [4000, -8500], [2300, -10600], [300, -10200], [-900, -9600], [-1206, -9250], [-1206, -8910], [-1206, -8530], [-1206, -8260], [-1900, -7850], [-2700, -7350], [-3000, -6900], [-3554, -6500]]),
+  R('dirt', 2, [[5350, 6070], [5600, 6800], [5600, 7500], [5600, 7770], [5600, 7885], [5600, 8200], [6500, 9100], [8200, 10000], [9000, 12300]]),
+  R('dirt', 1.7, [[-9140, 6500], [-8300, 4600], [-7000, 3000], [-5700, 2020], [-5500, 1850]]),
+  R('dirt', 1.7, [[-9660, -4800], [-8700, -2100], [-7300, 500], [-6300, 1600], [-5500, 1850]]),
+  R('dirt', 1.7, [[215, 1230], [1300, 300], [2700, -900], [3900, -1500]]),
+  R('dirt', 1.7, [[1500, 7700], [-900, 7300], [-3300, 5700], [-2500, 6000]]),
+  R('dirt', 1.7, [[-2184, -6180], [-2700, -5900], [-3450, -5500]]),
+  R('dirt', 2, [[-300, 10400], [-520, 10330], [-765, 10300]]), R('asphalt', 3, [[300, 9100], [520, 9250], [770, 9310]]), R('dirt', 2, [[1500, 5700], [1600, 5400], [1750, 5200]]),
+  R('asphalt', 3, [[-4200, 700], [-4500, 400], [-4620, 100], [-4620, -170]]), R('asphalt', 3, [[1400, 2100], [2000, 1950], [2510, 1900]]), R('asphalt', 3, [[-230, 250], [-1200, 1000], [-2000, 1450], [-2450, 1500]]),
+  R('dirt', 1.7, [[-8855, -2500], [-8740, -2590], [-8640, -2600]]), R('dirt', 2, [[7230, -3300], [6900, -3180], [6450, -3200]]), R('dirt', 2, [[-1640, -2690], [-1300, -2900], [-600, -3400], [0, -3900], [290, -4000]]),
+  R('asphalt', 3, [[-7600, 3750], [-8300, 3200], [-9000, 2920], [-9510, 2900]]),
+  R('rail', 1.5, [[-12300, -7600], [-9000, -7510], [-7400, -7480], [-6600, -7480], [-5600, -7680], [-3900, -7760], [-2500, -7780], [-1600, -7900], [-1194, -8240], [-1194, -8530], [-1194, -8910], [-1194, -9350], [-700, -9850], [2000, -10200], [7000, -10350], [12300, -10500]]),
+];
+/* Мости: прямокутник настилу, y: верх. Стоять уздовж осей. */
+export const BRIDGES = [
+  { x0: 5690, x1: 6070, z0: 4194, z1: 4206, y: 7, axis: 'x' }, { x0: -306, x1: -294, z0: 9985, z1: 10090, y: 6, axis: 'z' },
+  { x0: -1212, x1: -1191, z0: -8955, z1: -8575, y: 7, axis: 'z' }, { x0: 5594, x1: 5606, z0: 7770, z1: 7885, y: 6, axis: 'z' },
+];
+
+function smooth(pts, step = 26) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i - 1] ?? pts[i], b = pts[i], c = pts[i + 1], d = pts[i + 2] ?? c, L = Math.hypot(c[0] - b[0], c[1] - b[1]), n = Math.max(1, Math.round(L / step)), m0 = Math.min(1, L / (Math.hypot(b[0] - a[0], b[1] - a[1]) || L)), m1 = Math.min(1, L / (Math.hypot(d[0] - c[0], d[1] - c[1]) || L));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t, h = [2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, -2 * t3 + 3 * t2, t3 - t2];
+      out.push([0, 1].map((j) => h[0] * b[j] + h[1] * (c[j] - a[j]) / 2 * m0 + h[2] * c[j] + h[3] * (d[j] - b[j]) / 2 * m1));
+    }
+  }
+  out.push(pts.at(-1)); return out;
+}
+export const zoneRoads = () => LINES.map(({ kind, w, raw }) => ({ kind, w, pts: smooth(raw) }));
+
+const near = (px, pz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t); };
+const touches = (a, b, m, x0, z0, x1, z1) => Math.min(a[0], b[0]) - m < x1 && Math.max(a[0], b[0]) + m > x0 && Math.min(a[1], b[1]) - m < z1 && Math.max(a[1], b[1]) + m > z0;
+
+/** Рельєф Полісся: рахується плитками 256 м тоді, коли до них дійшла черга. */
+export class ZoneTerrain {
+  constructor(cfg, places, roads) {
+    this.size = cfg.size; this.half = cfg.size / 2; this.seed = cfg.seed; this.chunk = cfg.chunk; this.cell = 4; this.cells = cfg.chunk / 4; this.n = cfg.size / cfg.chunk; this.tiles = new Map();
+    this.roads = roads; this.flats = places.filter((p) => p.flat || ['village', 'farm', 'checkpoint'].includes(p.kind)).map((p) => (p.flat ? { x: p.x, z: p.z, w: p.flat[0], d: p.flat[1], y: p.flat[2], m: 130 } : { x: p.x, z: p.z, w: p.r, d: p.r, y: null, m: 90 }));
+    this.all = this.feats(-this.half, -this.half, this.half, this.half);
+    this.last = null; this.lastKey = -1;
+    for (const p of places) p.y = this.at(p.x, p.z);
+  }
+  /** Що впливає на рельєф у прямокутнику. */
+  feats(x0, z0, x1, z1) {
+    const segs = [], rivers = [];
+    for (const r of this.roads) for (let i = 1; i < r.pts.length; i++) if (touches(r.pts[i - 1], r.pts[i], 40, x0, z0, x1, z1)) segs.push([r.pts[i - 1], r.pts[i], r.w]);
+    for (const r of RIVERS) { const p = r.line ??= smooth(r.pts, 120); for (let i = 1; i < p.length; i++) if (touches(p[i - 1], p[i], r.w * 1.3 + 75, x0, z0, x1, z1)) rivers.push([p[i - 1], p[i], r.w]); }
+    return { segs, rivers, flats: this.flats.filter((f) => f.x - f.w - f.m < x1 && f.x + f.w + f.m > x0 && f.z - f.d - f.m < z1 && f.z + f.d + f.m > z0), pond: touches(POND.a, POND.b, POND.w + 60, x0, z0, x1, z1), decks: BRIDGES.filter((b) => b.x0 - 60 < x1 && b.x1 + 60 > x0 && b.z0 - 60 < z1 && b.z1 + 60 > z0) };
+  }
+  /** Точна висота землі (без мосту) у точці. F: заздалегідь відібрані об'єкти. */
+  at(x, z, F = this.all, fast = false) {
+    const s = this.seed, big = 4.6 + fbm(x / 1700, z / 1700, s, 2) * 9.5;
+    let calm = 1; if (!fast) for (const [a, b, w] of F.segs) { const d = near(x, z, a, b); if (d < w + 30) calm = Math.min(calm, smoothstep(w + 2, w + 30, d)); }
+    let flat = 0, y = big; for (const f of F.flats) { const d = Math.max(Math.abs(x - f.x) - f.w, Math.abs(z - f.z) - f.d), k = smoothstep(f.m, 0, d); if (k > flat) { flat = k; y = f.y ?? big; } }
+    let h = big; const k = calm * (1 - flat);
+    if (k > 0) { h += (fbm(x / 210, z / 210, s + 9, 3) - 0.46) * 11 * k; const m = noise2(x / 330, z / 330, s + 31); if (m > 0.84) h -= (m - 0.84) / 0.16 * 13 * k; }
+    h = lerp(h, y, flat); if (h < 3.4 && k < 1) h = lerp(3.4, h, k);
+    if (F.pond) { const d = near(x, z, POND.a, POND.b) + (noise2(x / 160, z / 160, s + 3) - 0.5) * 60; h = lerp(-5, Math.max(h, 4.5), smoothstep(POND.w, POND.w + 26, d)); }
+    for (const [a, b, w0] of F.rivers) { const d = near(x, z, a, b), w = w0 * (0.85 + noise2(x / 140, z / 140, s + 5) * 0.3); if (d < w + 60) h = Math.min(h, lerp(-4, h, smoothstep(w * 0.75, w + (w0 > 50 ? 55 : 16), d))); }
+    for (const b of F.decks) { // насип підводить дорогу до мосту
+      const along = b.axis === 'x' ? Math.max(b.x0 - x, x - b.x1) : Math.max(b.z0 - z, z - b.z1), side = b.axis === 'x' ? Math.abs(z - (b.z0 + b.z1) / 2) - (b.z1 - b.z0) / 2 : Math.abs(x - (b.x0 + b.x1) / 2) - (b.x1 - b.x0) / 2;
+      if (along > -6 && along < 60 && side < 26) h = lerp(h, Math.max(h, b.y - 0.12), smoothstep(26, 3, side) * smoothstep(60, 12, along));
+    }
+    return h;
+  }
+  /** Груба сітка n × n на всю Зону: великі форми й вода, без насипів під дорогами. */
+  rough(n) {
+    const out = new Float32Array(n * n), s = this.size / (n - 1), K = 16, roads = this.roads; this.roads = [];
+    for (let J = 0; J < n; J += K) for (let I = 0; I < n; I += K) { const x0 = I * s - this.half, z0 = J * s - this.half, F = this.feats(x0, z0, x0 + K * s, z0 + K * s); for (let j = J; j < Math.min(n, J + K); j++) for (let i = I; i < Math.min(n, I + K); i++) out[j * n + i] = this.at(i * s - this.half, j * s - this.half, F, true); }
+    this.roads = roads; return out;
+  }
+  tile(cx, cz) {
+    const key = cz * this.n + cx; if (key === this.lastKey) return this.last;
+    let t = this.tiles.get(key);
+    if (!t) {
+      const x0 = cx * this.chunk - this.half, z0 = cz * this.chunk - this.half, n = this.cells + 1, F = this.feats(x0, z0, x0 + this.chunk, z0 + this.chunk); t = new Float32Array(n * n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) t[j * n + i] = this.at(x0 + i * 4, z0 + j * 4, F);
+      t.decks = F.decks.length ? F.decks : null; this.tiles.set(key, t); if (this.tiles.size > 220) for (const k of [...this.tiles.keys()].slice(0, 60)) this.tiles.delete(k);
+    }
+    this.lastKey = key; return (this.last = t);
+  }
+  /** Висота, на якій стоять ноги: земля або настил мосту. bare: лише земля. */
+  height(x, z, bare = false) {
+    const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.size - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), H = this.tile(cx, cz);
+    if (H.decks && !bare) for (const b of H.decks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return b.y;
+    const gx = (X - cx * this.chunk) / 4, gz = (Z - cz * this.chunk) / 4, ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, n = this.cells + 1, i = iz * n + ix, b = H[i + 1], c = H[i + n];
+    if (fx + fz <= 1) { const a = H[i]; return a + (b - a) * fx + (c - a) * fz; }
+    const d = H[i + n + 1]; return d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
+  }
+  slope(x, z) { const e = 2; return Math.hypot(this.height(x + e, z) - this.height(x - e, z), this.height(x, z + e) - this.height(x, z - e)) / (2 * e); }
+}
+
+/** Наскільки густий ліс у точці, 0..1 (без огляду на дороги й будівлі). */
+export function woods(x, z) {
+  const f = fbm(x / 420, z / 420, ZONE.seed + 55, 3), red = smoothstep(950, 700, Math.hypot(x + 5900, z + 6350));
+  return Math.max(smoothstep(0.4, 0.56, f), red * 0.9);
+}
+export const redness = (x, z) => smoothstep(900, 600, Math.hypot(x + 5900, z + 6350) + (noise2(x / 90, z / 90, 8) - 0.5) * 260);
+export { near as segDistance };

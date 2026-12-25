@@ -1,19 +1,32 @@
+import { CRASH, MATTER } from './config.js';
+import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash } from './damage.js';
+import { partFor } from './items.js';
 import { hash2 } from './rng.js';
 
 // len, wid, h: габарити; base: колісна база; off: швидкість поза дорогою; seat: очі водія [x, y, z], машина дивиться в -z
+// belt: низ вікон; cabin: від лобового до заднього скла; hood: чи є капот; lamp: [x, y] фари, якщо вона не на звичному місці; rear: двигун ззаду, повітряне охолодження
 export const VEHICLES = {
-  niva: { mass: 1200, name: 'Нива', len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 22, accel: 6, off: 0.85, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },
-  volga: { mass: 1450, name: 'Волга', len: 4.75, wid: 1.8, h: 1.48, base: 2.8, track: 1.47, wheelR: 0.33, max: 28, accel: 6.6, off: 0.55, cargo: [8, 5], tank: 55, seat: [-0.38, 1.08, 0.2] },
-  bus: { mass: 1900, name: 'Буханка', len: 4.4, wid: 1.94, h: 2.08, base: 2.3, track: 1.45, wheelR: 0.37, max: 18, accel: 4.6, off: 0.75, cargo: [8, 8], tank: 70, seat: [-0.45, 1.62, -1.15] },
+  niva: { mass: 1200, name: 'Нива', len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 22, accel: 6, off: 0.85, belt: 0.99, cabin: [-0.62, 1.7], hood: true, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },
+  volga: { mass: 1450, name: 'Волга', len: 4.75, wid: 1.8, h: 1.48, base: 2.8, track: 1.47, wheelR: 0.33, max: 28, accel: 6.6, off: 0.55, belt: 0.93, cabin: [-0.68, 1.4], hood: true, cargo: [8, 5], tank: 55, seat: [-0.38, 1.08, 0.2] },
+  bus: { mass: 1900, name: 'Буханка', len: 4.4, wid: 1.94, h: 2.08, base: 2.3, track: 1.45, wheelR: 0.37, max: 18, accel: 4.6, off: 0.75, belt: 1.32, cabin: [-2.02, 2.1], hood: false, cargo: [8, 8], tank: 70, seat: [-0.45, 1.62, -1.15], lamp: [0.68, 0.88] },
+  zhiguli: { mass: 1080, name: 'Жигулі', len: 4.13, wid: 1.66, h: 1.44, base: 2.42, track: 1.38, wheelR: 0.31, max: 27, accel: 6.8, off: 0.55, belt: 0.91, cabin: [-0.74, 1.34], hood: true, cargo: [7, 4], tank: 39, seat: [-0.36, 1.06, 0.12] },
+  lanos: { mass: 1070, name: 'Ланос', len: 4.08, wid: 1.68, h: 1.43, base: 2.52, track: 1.42, wheelR: 0.3, max: 31, accel: 7.6, off: 0.45, belt: 0.94, cabin: [-0.96, 1.72], hood: true, cargo: [7, 4], tank: 48, seat: [-0.36, 1.07, 0.02] },
+  pickup: { mass: 1950, name: 'Пікап', len: 5.05, wid: 1.8, h: 1.78, base: 2.95, track: 1.52, wheelR: 0.38, max: 27, accel: 6.4, off: 0.88, belt: 1.16, cabin: [-1.0, 0.96], hood: true, cargo: [10, 8], tank: 75, seat: [-0.4, 1.37, -0.08] },
+  van: { mass: 1750, name: 'Бусик', len: 4.75, wid: 1.86, h: 1.95, base: 2.92, track: 1.58, wheelR: 0.33, max: 26, accel: 5.6, off: 0.55, belt: 1.16, cabin: [-1.6, 2.24], hood: true, cargo: [10, 9], tank: 80, seat: [-0.45, 1.42, -0.5], lamp: [0.63, 0.72] },
+  zaz: { mass: 840, name: 'Запорожець', len: 3.77, wid: 1.57, h: 1.4, base: 2.16, track: 1.26, wheelR: 0.3, max: 23, accel: 5.4, off: 0.72, belt: 0.88, cabin: [-0.8, 1.1], hood: true, rear: true, cargo: [6, 4], tank: 40, seat: [-0.33, 1.04, 0.1], lamp: [0.57, 0.63] },
 };
-export const CAR_SLOTS = ['battery', 'plug', 'wheel1', 'wheel2', 'wheel3', 'wheel4'];
+export const CAR_SLOTS = ['engine', 'carb', 'gen', 'rad', 'battery', 'plug', 'hood', 'trunk', 'doorL', 'doorR', 'seat', 'wheel1', 'wheel2', 'wheel3', 'wheel4'];
+/** Гнізда цієї моделі: у «Запорожця» немає радіатора, у «Буханки» капота. */
+export const slotsOf = (type) => CAR_SLOTS.filter((s) => !(s === 'rad' && VEHICLES[type].rear) && !(s === 'hood' && !VEHICLES[type].hood));
+/** Гніздо кришки спереду: у «Запорожця» там багажник. */
+export const frontLid = (type) => (VEHICLES[type].rear ? 'trunk' : 'hood');
+const NEED = { engine: 'двигуна', carb: 'карбюратора', gen: 'генератора', rad: 'радіатора', battery: 'акумулятора', plug: 'свічки запалювання', seat: 'сидіння водія' };
 export const wheelCount = (v) => [1, 2, 3, 4].filter((i) => v.att[`wheel${i}`]).length;
 
 /** Чому не їде, або null. */
 export function carTrouble(v) {
+  for (const s in NEED) if (v.att[s] === null) return `Немає ${NEED[s]}`;
   if (v.hp <= 0) return 'Двигун розбитий, потрібен набір інструментів';
-  if (!v.att.battery) return 'Немає акумулятора';
-  if (!v.att.plug) return 'Немає свічки запалювання';
   if (wheelCount(v) < 4) return `Бракує коліс: ${4 - wheelCount(v)}`;
   if (v.fuel <= 0) return 'Порожній бак';
   return null;
@@ -42,19 +55,43 @@ export function pushFromCar(v, b, r) {
 /** Промінь проти кузова в його власних координатах. */
 export function rayCar(v, ox, oy, oz, dx, dy, dz) {
   const d = VEHICLES[v.type], [lx, lz] = toLocal(v, ox, oz), s = Math.sin(v.yaw), c = Math.cos(v.yaw), ldx = dx * c - dz * s, ldz = dx * s + dz * c;
-  let t0 = 0, t1 = Infinity;
-  for (const [o, k, lo, hi] of [[lx, ldx, -d.wid / 2, d.wid / 2], [oy, dy, v.y + 0.3, v.y + d.h], [lz, ldz, -d.len / 2, d.len / 2]]) {
-    if (Math.abs(k) < 1e-9) { if (o < lo || o > hi) return null; continue; }
-    const a = (lo - o) / k, b = (hi - o) / k; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); if (t0 > t1) return null;
-  }
-  return t0;
+  // Два ящики: низ з капотом і багажником та кабіна
+  const box = (y0, y1, z0, z1) => {
+    let t0 = 0, t1 = Infinity;
+    for (const [o, k, lo, hi] of [[lx, ldx, -d.wid / 2, d.wid / 2], [oy, dy, v.y + y0, v.y + y1], [lz, ldz, z0, z1]]) {
+      if (Math.abs(k) < 1e-9) { if (o < lo || o > hi) return Infinity; continue; }
+      const a = (lo - o) / k, b = (hi - o) / k; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); if (t0 > t1) return Infinity;
+    }
+    return t0;
+  };
+  const t = Math.min(box(0.1, d.belt, -d.len / 2, d.len / 2), box(d.belt, d.h, ...d.cabin)); return t === Infinity ? null : t;
+}
+
+const RARE = [['carb', 0.22], ['gen', 0.18], ['rad', 0.18], ['engine', 0.08], ['doorL', 0.12], ['doorR', 0.18], ['hood', 0.16], ['trunk', 0.14], ['seat', 0.08]]; // чого може бракувати покинутому авто
+/** Голий каркас: жодної деталі, скла, фар і бамперів, лише ґрунтовка. */
+export function bareFrame(v) {
+  for (const s of slotsOf(v.type)) v.att[s] = null;
+  Object.assign(v, { hp: 40, fuel: 0, raw: true }); Object.assign(v.wear.glass, { front: 1, rear: 1, left: 1, right: 1 });
+  for (const s of ['bumperF', 'bumperR', 'lampL', 'lampR', 'tailL', 'tailR']) v.wear.off[s] = 2;
+}
+/** Важку деталь треба знімати й ставити інструментами. Повертає, чому не вийде, або null. */
+export function mountTrouble(v, slot, part, putting) {
+  const has = (s) => v.att[s];
+  if (v.driver !== null || Math.abs(v.speed) > 0.5) return 'Спершу зупини авто й вийди';
+  if (putting && v.att[slot]) return 'Спершу зніми стару деталь';
+  if (putting && part.on && !has(part.on)) return 'Спершу постав двигун';
+  if (!putting && slot === 'engine' && (has('carb') || has('gen'))) return 'Спершу зніми карбюратор і генератор';
+  if (slot === 'engine' && v.att.hood) return VEHICLES[v.type].rear ? 'Спершу зніми кришку двигуна' : 'Спершу зніми капот';
+  return null;
 }
 
 export function makeCar(world, spot, ready) {
   const type = spot.type, v = { uid: world.newId(), type, x: spot.x, z: spot.z, y: world.map.terrain.height(spot.x, spot.z), yaw: spot.yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, susp: [0, 0, 0, 0], slip: 0, speed: 0, steer: 0, spin: 0,
-    hp: ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [] };
+    hp: ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [], wear: freshWear() };
+  if (spot.frame) { bareFrame(v); return v; }
   const miss = ready ? [] : ['battery', 'plug', 'wheel1', 'wheel3'].filter(() => world.rng.chance(0.42));
-  for (const s of CAR_SLOTS) v.att[s] = miss.includes(s) ? null : world.make(s.startsWith('wheel') ? 'wheel' : s);
+  if (!ready) RARE.forEach(([s, c], i) => { if (hash2(spot.x, spot.z, 40 + i) < c) miss.push(s); });
+  for (const s of slotsOf(type)) v.att[s] = miss.includes(s) ? null : world.make(partFor(s));
   return v;
 }
 
@@ -89,18 +126,20 @@ export function stepCar(world, v, dt) {
   // Підвіска
   const t = d.track / 2, b = d.base / 2; let up = 0, tp = 0, tr = 0, front = 0, rear = 0;
   WHEELS.forEach(([sx, sz], i) => {
-    const lx = sx * t, lz = sz * b, [wx, wz] = toWorld(v, lx, lz), c = T.height(wx, wz) - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
+    const low = v.att[`wheel${i + 1}`]?.flat ? CRASH.flatDrop : 0; // спущене колесо просідає
+    const lx = sx * t, lz = sz * b, [wx, wz] = toWorld(v, lx, lz), c = T.height(wx, wz) - low - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
     v.susp[i] = Math.max(-SAG, c);
     const load = c < -SAG ? 0 : Math.max(0, STIFF * (c + SAG) + DAMP * lim((v.susp[i] - was) / dt, 4) + (c > 0.13 ? STIFF * 5 * (c - 0.13) : 0));
     up += load; tp += -lz * load; tr += lx * load; if (sz < 0) front += load; else rear += load;
   });
-  const total = Math.min(1.8, up / G), fL = Math.min(1.6, front / (G / 2)), rL = Math.min(1.6, rear / (G / 2));
+  const flats = flatTyres(v), blown = flats.filter(Boolean).length, total = Math.min(1.8, up / G), fL = Math.min(1.6, front / (G / 2)), rL = Math.min(1.6, rear / (G / 2));
 
   // Шини
   let fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); const rx = -fz, rz = fx;
   let vf = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz;
-  const road = world.map.isRoad(v.x, v.z), wet = 1 - world.weather.rain * 0.24, mu = (road ? 0.95 : 0.52 + d.off * 0.2) * wet, max = d.max * (road ? 1 : d.off) * (v.hp < 25 ? 0.6 : 1);
-  v.steer += ((I?.mx ?? 0) * (0.6 / (1 + Math.abs(vf) * 0.075)) - v.steer) * Math.min(1, dt * 5.5);
+  const road = world.map.isRoad(v.x, v.z), wet = 1 - world.weather.rain * 0.24, mu = (road ? 0.95 : 0.52 + d.off * 0.2) * wet * (1 - blown * 0.09), max = d.max * (road ? 1 : d.off) * (v.hp < 25 ? 0.6 : 1) * (1 - blown * 0.13);
+  const pull = p && Math.abs(vf) > 1 ? v.wear.bent + ((flats[1] ? 1 : 0) - (flats[0] ? 1 : 0)) * 0.035 : 0; // погнута підвіска або спущене переднє колесо
+  v.steer += ((I?.mx ?? 0) * (0.6 / (1 + Math.abs(vf) * 0.075)) + pull - v.steer) * Math.min(1, dt * 5.5);
   let a = 0;
   if (gas > 0) a = vf < -0.5 ? 11 : d.accel * Math.max(0, 1 - vf / max) * 1.3; else if (gas < 0) a = vf > 0.5 ? -11 : -d.accel * 0.75 * Math.max(0, 1 + vf / 6);
   a = lim(a, mu * G * total);
@@ -129,9 +168,13 @@ export function stepCar(world, v, dt) {
 
   // Удари об світ та інші машини
   const [r, ring] = circles(v);
-  const blow = (hit, x, z, k) => { if (hit > 2.5) { v.hp = Math.max(0, v.hp - (hit - 2.5) * 3 * k); world.emit({ type: 'crash', x, y: v.y + 0.6, z, hit }); world.noise(x, z, 14 + hit * 2, p); if (p && hit > 10) world.hurt(p, (hit - 10) * 4 * k, 'crash'); } };
+  const blow = (hit, x, z, k, mat) => { if (hit > 2.5) { v.hp = Math.max(0, v.hp - (hit - 2.5) * 3 * k); world.emit({ type: 'crash', x, y: v.y + 0.6, z, hit, mat }); world.noise(x, z, 14 + hit * 2, p); if (p && hit > 10) world.hurt(p, (hit - 10) * 4 * k, 'crash'); } };
   for (const at of ring) {
     let [cx, cz] = at;
+    for (const c of world.map.soft.near(cx, cz, r)) if (Math.hypot(cx - c.x, cz - c.z) < r + c.r * 0.6 && c.maxY > v.y + 0.1 && c.minY < v.y + d.h) { // стільці, кущі, лавки, двері: зносить, якщо вистачає сили
+      const sp = Math.hypot(v.vx, v.vz), kj = d.mass * sp * sp / 2000, need = breakForce(world, c); if (sp < 1 || kj < need) continue;
+      const k = Math.sqrt(1 - need / kj); smash(world, c.brk, v.vx / sp, v.vz / sp, sp, p); v.vx *= k; v.vz *= k; if (need > 2) blow(Math.min(sp, 2.6 + need * 0.1), c.x, c.z, 0.5, matterOf(c));
+    }
     for (const c of world.map.col.near(cx, cz, r)) {
       if (c.maxY < v.y + 0.4 || c.minY > v.y + d.h) continue;
       const qx = c.cyl ? c.x : Math.max(c.minX, Math.min(c.maxX, cx)), qz = c.cyl ? c.z : Math.max(c.minZ, Math.min(c.maxZ, cz)), rr = r + (c.cyl ? c.r : 0);
@@ -139,8 +182,14 @@ export function stepCar(world, v, dt) {
       if (dist >= rr) continue;
       if (dist < 1e-4) { nx = v.x - (c.cyl ? c.x : (c.minX + c.maxX) / 2); nz = v.z - (c.cyl ? c.z : (c.minZ + c.maxZ) / 2); }
       const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+      const mat = matterOf(c), M = MATTER[mat], px = cx - nx * r - v.x, pz = cz - nz * r - v.z, vn = -((v.vx + v.w * pz) * nx + (v.vz - v.w * px) * nz), kj = vn > 0 ? d.mass * vn * vn / 2000 : 0, need = breakForce(world, c), wide = c.cyl ? c.r : 0.75;
+      if (kj >= need) { // перешкода не витримала: забирає частину енергії, решту швидкості авто зберігає
+        const lost = vn - Math.sqrt(Math.max(0, vn * vn - need * 2000 / d.mass)), felt = Math.min(vn, lost + vn * 0.16);
+        v.vx += nx * lost; v.vz += nz * lost; v.w = lim(v.w + (pz * nx - px * nz) * lost * 0.12, 4); smash(world, c.brk, -nx, -nz, vn, p);
+        blow(Math.max(2.6, felt), v.x + px, v.z + pz, M.hard * 0.8, mat); crumple(world, v, v.x + px, v.z + pz, nx, nz, felt, mat, wide); continue;
+      }
       v.x += nx * (rr - dist); v.z += nz * (rr - dist); cx += nx * (rr - dist); cz += nz * (rr - dist);
-      blow(strike(v, cx - nx * r - v.x, cz - nz * r - v.z, nx, nz, 0.18), cx, cz, 1);
+      const hit = strike(v, cx - nx * r - v.x, cz - nz * r - v.z, nx, nz, M.bounce); blow(hit, cx - nx * r, cz - nz * r, M.hard, mat); crumple(world, v, cx - nx * r, cz - nz * r, nx, nz, hit, mat, wide);
     }
   }
   for (const o of world.vehicles) if (o !== v && Math.abs(o.x - v.x) < 6 && Math.abs(o.z - v.z) < 6 && Math.abs(o.y - v.y) < 1.8) {
@@ -148,7 +197,7 @@ export function stepCar(world, v, dt) {
     for (const [ax, az] of circles(v)[1]) for (const [bx, bz] of other) {
       let nx = ax - bx, nz = az - bz; const l = Math.hypot(nx, nz) || 1; if (l >= r + q) continue; nx /= l; nz /= l;
       const k = (r + q - l) / 2; v.x += nx * k; v.z += nz * k; o.x -= nx * k; o.z -= nz * k; o.settled = false;
-      const hit = strike(v, ax - nx * r - v.x, az - nz * r - v.z, nx, nz, 0.15, o, bx + nx * q - o.x, bz + nz * q - o.z); if (hit > 2.5) { blow(hit, ax, az, 0.7); o.hp = Math.max(0, o.hp - (hit - 2.5) * 2); }
+      const hit = strike(v, ax - nx * r - v.x, az - nz * r - v.z, nx, nz, 0.15, o, bx + nx * q - o.x, bz + nz * q - o.z); if (hit > 2.5) { blow(hit, ax - nx * r, az - nz * r, 0.7, 'metal'); o.hp = Math.max(0, o.hp - (hit - 2.5) * 2); crumple(world, v, ax - nx * r, az - nz * r, nx, nz, hit * 0.8, 'metal', 0.5); crumple(world, o, bx + nx * q, bz + nz * q, -nx, -nz, hit * 0.8, 'metal', 0.5); }
     }
   }
   const edge = T.half - 14; v.x = lim(v.x, edge); v.z = lim(v.z, edge);
@@ -167,6 +216,6 @@ export function stepCar(world, v, dt) {
   for (const [list, hurt] of [[world.zombies, 'hurtZombie'], [world.animals, 'hurtAnimal']]) for (const z of list) {
     if (z.state === 'dead' || Math.abs(z.x - v.x) > 4 || Math.abs(z.z - v.z) > 4 || carDistance(v, z.x, z.z) > 0.3) continue;
     world[hurt](z, fast * 11, hitter, v.vx / fast * fast * 0.35, v.vz / fast * fast * 0.35, true); if (z.state === 'dead') { z.vy = Math.min(5, fast * 0.32); z.grounded = false; }
-    const m = z.type === 'cow' || z.type === 'deer' ? 0.72 : z.type ? 0.93 : 0.9; world.emit({ type: 'thump', x: z.x, y: z.y + 0.9, z: z.z }); v.vx *= m; v.vz *= m; v.hp = Math.max(0, v.hp - (m < 0.8 ? 8 : 1.2));
+    const m = z.type === 'cow' || z.type === 'deer' ? 0.72 : z.type ? 0.93 : 0.9; world.emit({ type: 'thump', x: z.x, y: z.y + 0.9, z: z.z }); if (fast > 8) crackSome(world, v, z.x, z.z, fast); v.vx *= m; v.vz *= m; v.hp = Math.max(0, v.hp - (m < 0.8 ? 8 : 1.2));
   }
 }

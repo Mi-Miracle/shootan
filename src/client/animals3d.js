@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SPECIES } from '../sim/animals.js';
+import { ANIMALS } from '../sim/config.js';
 import { clamp, lerp, noise2 } from '../sim/rng.js';
 import { P, ball, cyl, detailed, merge, MATS } from './parts.js';
 import { capsule, ellipsoid, mesh, smax, smin } from './sdf.js';
@@ -12,6 +13,11 @@ const FORM = {
   deer: { cell: 0.021, chest: [0.98, -0.36, 0.165, 0.225, 0.26], belly: [0.99, 0.03, 0.155, 0.19, 0.34], rump: [1.0, 0.4, 0.16, 0.205, 0.24], neck: [1.1, -0.52, 0.115], head: [1.5, -0.8, 0.08], nose: [1.43, -1.07, 0.036], f: [0.1, 0.9, -0.4, 0.48, -0.41, -0.4, 0.07, 0.03, 0.022], b: [0.1, 0.92, 0.42, 0.5, 0.5, 0.43, 0.098, 0.034, 0.023], ear: [0.14, 0.055, 1], tail: [1.08, 0.61, 0.98, 0.68, 0.035], coat: ['#7d5534', '#b79468', '#e2d6bd'], hoof: 1 },
   boar: { cell: 0.021, chest: [0.57, -0.28, 0.2, 0.29, 0.31], belly: [0.54, 0.05, 0.19, 0.24, 0.34], rump: [0.52, 0.34, 0.17, 0.215, 0.22], neck: [0.6, -0.44, 0.19], head: [0.56, -0.62, 0.135], nose: [0.4, -0.95, 0.052], f: [0.12, 0.45, -0.3, 0.24, -0.3, -0.3, 0.085, 0.042, 0.032], b: [0.11, 0.45, 0.33, 0.25, 0.4, 0.34, 0.1, 0.042, 0.032], ear: [0.1, 0.05, 0.7], tail: [0.6, 0.53, 0.42, 0.58, 0.012], coat: ['#3a3029', '#564738', '#2a231e'], hoof: 1, mane: 1 },
   wolf: { cell: 0.0165, chest: [0.6, -0.26, 0.13, 0.195, 0.22], belly: [0.62, 0.03, 0.11, 0.145, 0.28], rump: [0.61, 0.3, 0.115, 0.155, 0.18], neck: [0.68, -0.38, 0.115], head: [0.82, -0.55, 0.085], nose: [0.765, -0.8, 0.032], f: [0.08, 0.54, -0.28, 0.3, -0.27, -0.29, 0.06, 0.032, 0.026], b: [0.08, 0.56, 0.3, 0.32, 0.4, 0.33, 0.078, 0.034, 0.026], ear: [0.09, 0.04, 0.35], tail: [0.63, 0.44, 0.36, 0.7, 0.048], coat: ['#6f6b64', '#a79d8c', '#d3cbbb'], mane: 0.5 },
+  dog: { cell: 0.0155, chest: [0.5, -0.22, 0.11, 0.16, 0.19], belly: [0.52, 0.03, 0.092, 0.115, 0.24], rump: [0.51, 0.26, 0.1, 0.13, 0.155], neck: [0.57, -0.32, 0.085], head: [0.7, -0.45, 0.076], nose: [0.65, -0.65, 0.03], f: [0.07, 0.45, -0.24, 0.25, -0.23, -0.25, 0.05, 0.027, 0.023], b: [0.07, 0.47, 0.26, 0.27, 0.34, 0.28, 0.065, 0.029, 0.023], ear: [0.075, 0.034, 0.9], tail: [0.55, 0.38, 0.72, 0.55, 0.024], coat: ['#7a5630', '#2c241d', '#b59a76'] },
+  fox: { cell: 0.012, chest: [0.34, -0.17, 0.068, 0.1, 0.13], belly: [0.35, 0.02, 0.063, 0.08, 0.17], rump: [0.345, 0.18, 0.068, 0.09, 0.11], neck: [0.39, -0.23, 0.06], head: [0.47, -0.32, 0.056], nose: [0.43, -0.48, 0.017], f: [0.045, 0.3, -0.18, 0.16, -0.175, -0.19, 0.032, 0.018, 0.015], b: [0.045, 0.31, 0.18, 0.18, 0.24, 0.2, 0.043, 0.019, 0.015], ear: [0.078, 0.033, 0.25], tail: [0.36, 0.26, 0.2, 0.6, 0.05], coat: ['#a4521f', '#c4702f', '#e6ddcd'], mane: 0.4 },
+  bear: { cell: 0.028, chest: [0.82, -0.42, 0.26, 0.33, 0.4], belly: [0.78, 0.05, 0.27, 0.31, 0.46], rump: [0.8, 0.5, 0.26, 0.33, 0.34], neck: [0.9, -0.68, 0.22], head: [0.99, -0.98, 0.165], nose: [0.85, -1.33, 0.058], f: [0.17, 0.68, -0.46, 0.34, -0.46, -0.48, 0.135, 0.088, 0.078], b: [0.17, 0.7, 0.54, 0.36, 0.6, 0.52, 0.16, 0.092, 0.08], ear: [0.08, 0.055, 0.8], tail: [0.92, 0.8, 0.84, 0.86, 0.05], coat: ['#40291a', '#5f4228', '#2a1e17'], mane: 0.6 },
+  moose: { cell: 0.027, chest: [1.43, -0.45, 0.22, 0.33, 0.36], belly: [1.4, 0.05, 0.21, 0.27, 0.46], rump: [1.4, 0.52, 0.21, 0.28, 0.32], neck: [1.55, -0.68, 0.17], head: [1.74, -1.0, 0.118], nose: [1.45, -1.44, 0.092], f: [0.14, 1.27, -0.5, 0.68, -0.5, -0.5, 0.1, 0.045, 0.034], b: [0.14, 1.3, 0.55, 0.72, 0.66, 0.56, 0.135, 0.048, 0.036], ear: [0.17, 0.055, 1.1], tail: [1.5, 0.82, 1.4, 0.87, 0.035], coat: ['#3b2b20', '#54402e', '#8f8068'], hoof: 1, mane: 0.6 },
+  horse: { cell: 0.026, chest: [1.08, -0.45, 0.205, 0.28, 0.34], belly: [1.05, 0.05, 0.215, 0.27, 0.46], rump: [1.09, 0.52, 0.215, 0.275, 0.32], neck: [1.2, -0.64, 0.155], head: [1.58, -0.95, 0.105], nose: [1.24, -1.28, 0.062], f: [0.12, 0.96, -0.5, 0.5, -0.5, -0.5, 0.095, 0.042, 0.035], b: [0.12, 1.0, 0.55, 0.54, 0.65, 0.57, 0.13, 0.046, 0.036], ear: [0.105, 0.036, 0.25], tail: [1.22, 0.82, 0.55, 0.96, 0.045], coat: ['#a3763f', '#bd9358', '#e3d3ae'], hoof: 1 },
   hare: { cell: 0.0095, chest: [0.15, -0.09, 0.055, 0.07, 0.085], belly: [0.16, 0.0, 0.06, 0.078, 0.11], rump: [0.155, 0.09, 0.07, 0.09, 0.095], neck: [0.19, -0.13, 0.042], head: [0.235, -0.165, 0.04], nose: [0.215, -0.225, 0.018], f: [0.03, 0.12, -0.1, 0.06, -0.1, -0.12, 0.022, 0.013, 0.011], b: [0.045, 0.13, 0.1, 0.05, 0.16, 0.06, 0.045, 0.017, 0.014], ear: [0.125, 0.019, 0.12], tail: [0.18, 0.18, 0.19, 0.2, 0.024], coat: ['#8a7354', '#b5a184', '#e9e2d2'] },
   cow: { cell: 0.027, chest: [1.02, -0.45, 0.25, 0.34, 0.38], belly: [0.98, 0.05, 0.285, 0.34, 0.48], rump: [1.04, 0.55, 0.245, 0.3, 0.3], neck: [1.14, -0.72, 0.18], head: [1.33, -1.0, 0.125], nose: [1.14, -1.32, 0.078], f: [0.15, 0.85, -0.5, 0.42, -0.5, -0.5, 0.105, 0.055, 0.042], b: [0.16, 0.9, 0.58, 0.46, 0.67, 0.6, 0.14, 0.06, 0.044], ear: [0.15, 0.055, 1.5], tail: [1.2, 0.83, 0.55, 0.88, 0.022], coat: ['#d9d3c6', '#3a2c24', '#e8e2d6'], hoof: 1 },
 };
@@ -36,19 +42,25 @@ function shape(F) {
     d = smin(d, smax(Math.min(back, top), -capsule(ax, y, z, [a[0] + er * 0.1, a[1] + er * 0.4, a[2] - er * 0.65], [tip[0], tip[1], tip[2] - er * 0.55], er * 0.42, er * 0.1), er * 0.2), er * 0.35);
     d = smin(d, smin(leg(x, y, z, f), leg(x, y, z, b), 0.01), K * 0.45);
     d = smin(d, capsule(x, y, z, [0, tail[0], tail[1]], [0, tail[2], tail[3]], tail[4], tail[4] * 0.8), tail[4] * 0.8);
+    if (F.coat[0] === '#a3763f') d = smin(d, capsule(x * 1.8, y, z, [0, neck[0] + 0.17, neck[1] + 0.12], [0, head[0] + 0.12, head[1] + 0.09], 0.05, 0.045), 0.03); // стояча грива
+    if (F.coat[0] === '#3b2b20') d = smin(smin(d, ellipsoid(x, y, z, [0, chest[0] + 0.28, chest[1] - 0.02], [0.07, 0.14, 0.3]), 0.14), capsule(x, y, z, [0, head[0] - 0.12, head[1] - 0.02], [0, head[0] - 0.36, head[1] + 0.03], 0.045, 0.018), 0.06); // горб і борідка лося
     if (F.hoof === 1 && F.mane === 1) d = smin(d, ellipsoid(x, y, z, [0, chest[0] + chest[3] * 0.85, chest[1] + 0.05], [0.05, 0.1, 0.36]), 0.12);
     return d + (noise2(x * 2 / K + z * 2.6 / K, y * 2.4 / K + 7, 3) - 0.5) * F.cell * (F.mane ? 0.9 : 0.4);
   };
 }
 function paint(F, type) {
-  const [A, B2, U] = F.coat.map(C), dark = C('#1a1613'), nose = C(type === 'boar' ? '#6a4a40' : type === 'cow' ? '#a87f72' : '#1f1a18'), hoof = C('#221c17');
+  const [A, B2, U] = F.coat.map(C), dark = C('#1a1613'), nose = C(type === 'boar' ? '#6a4a40' : type === 'cow' ? '#a87f72' : type === 'horse' ? '#4a3f38' : '#1f1a18'), hoof = C('#221c17');
+  const nz = (z) => z < -0.2;
   return (x, y, z, c, nx, ny) => {
     const n = noise2(x * 40 + z * 18, y * 40 + z * 30, 5), big = noise2(x * 4.2 + 3 + z * 2.6, y * 3.4 + z * 1.4, 9), low = clamp((F.belly[0] - F.belly[3] * 0.45 - y) / (F.belly[3] * 0.5), 0, 1) * clamp(-ny * 1.4 + 0.2, 0, 1);
     if (type === 'cow') c.copy(big > 0.52 ? B2 : A); else c.copy(A).lerp(B2, clamp(big * 0.5 + (type === 'wolf' ? clamp((F.rump[0] + 0.02 - y) * 5, 0, 0.8) : 0.05), 0, 1)).lerp(U, low * 0.8);
     if (type === 'deer') { if (z > 0.55 && y > 0.8) c.lerp(U, 0.8); if (z < -0.7 && y < F.head[0] - 0.02) c.lerp(U, 0.35); }
     if (type === 'hare' && z > 0.15 && y > 0.15) c.lerp(U, 0.8);
     if (type === 'wolf' && z < -0.6 && y < 0.78) c.lerp(U, 0.6);
-    if (y < F.f[3] * 0.8) c.lerp(dark, type === 'deer' || type === 'boar' ? 0.35 : 0.05); if (F.hoof && y < F.f[8] * 1.7) c.copy(hoof);
+    if (type === 'fox') { if (z > 0.48) c.copy(U); else if (z < -0.36 && y < 0.445) c.lerp(U, 0.85); else if (z < -0.12 && y < 0.36 && nz(z)) c.lerp(U, 0.7); }
+    if (type === 'dog' && (z < -0.56 || (y < 0.42 && y > 0.3))) c.lerp(U, 0.5); if (type === 'moose' && y < 0.95) c.lerp(U, clamp((0.95 - y) * 3, 0, 0.85));
+    if (type === 'horse') { const nk = clamp((z - F.neck[1]) / (F.head[1] - F.neck[1]), -0.4, 1.3); if (z < -0.5 && y > F.neck[0] + (F.head[0] - F.neck[0]) * nk + 0.135 && Math.abs(x) < 0.045) c.lerp(dark, 0.9); if (z > 0.86) c.lerp(dark, 0.85); if (z < -1.14) c.lerp(U, 0.7); if (Math.abs(x) < 0.025 && y > 1.28 && z > -0.5) c.lerp(dark, 0.6); }
+    if (y < F.f[3] * 0.8) c.lerp(dark, { deer: 0.35, boar: 0.35, horse: 0.8, fox: 0.85, bear: 0.3 }[type] ?? 0.05); if (F.hoof && y < F.f[8] * 1.7) c.copy(hoof);
     if (z < F.nose[1] - F.nose[2] * 0.35) c.copy(nose);
     c.multiplyScalar(0.72 + n * 0.5);
   };
@@ -66,7 +78,7 @@ function build(type) {
     const x = q.getX(i), y = q.getY(i), z = q.getZ(i), s = x < 0 ? 'l' : 'r', w = {}, put = (a, b, t) => { t = clamp(t, 0, 1); w[a] = (w[a] ?? 0) + 1 - t; w[b] = (w[b] ?? 0) + t; };
     const front = z < (fz + bz) / 2, [, ly, , ky2, , , r0, r1] = front ? F.f : F.b, L = (front ? 'f' : 'b') + s, dn = (z - F.neck[1]) * (F.head[1] - F.neck[1]) + (y - F.neck[0]) * (F.head[0] - F.neck[0]), nl = (F.head[1] - F.neck[1]) ** 2 + (F.head[0] - F.neck[0]) ** 2, t = dn / nl;
     if (t > 0 && y > F.f[1] * 0.8 && z < F.neck[1] + F.neck[2]) { if (t < 0.75) put('body', 'neck', t / 0.35); else put('neck', 'head', (t - 0.75) / 0.25); }
-    else if (z > F.tail[1] + F.tail[4] * 0.5 && y > by * 0.55 && Math.abs(x) < F.tail[4] * 1.7) put('body', 'tail', 1);
+    else if (z > F.tail[1] + F.tail[4] * 0.5 && y > Math.min(by * 0.55, F.tail[2] - F.tail[4] * 2) && Math.abs(x) < F.tail[4] * 1.7) put('body', 'tail', 1);
     else if (y < ly) { if (y > ky2 + r1) { const lz = lerp(front ? F.f[2] : F.b[2], front ? F.f[4] : F.b[4], clamp((ly - y) / (ly - ky2), 0, 1)), low = F.belly[0] - F.belly[3] * 1.06; put('body', L, clamp((ly - y) / (r0 * 1.5), 0, 1) * (y < low ? 1 : clamp((r0 * 1.7 - Math.abs(z - lz)) / (r0 * 0.6), 0, 1) * clamp((Math.abs(x) - (front ? F.f[0] : F.b[0]) + r0 * 1.3) / (r0 * 0.6), 0, 1))); } else put(L, `${L}2`, (ky2 + r1 - y) / (r1 * 2)); } else put('body', 'body', 0);
     Object.entries(w).filter((e) => e[1] > 0).slice(0, 4).forEach(([b, v], k) => { I[i * 4 + k] = id(b); WT[i * 4 + k] = v; });
     const sum = WT[i * 4] + WT[i * 4 + 1] + WT[i * 4 + 2] + WT[i * 4 + 3]; for (let k = 0; k < 4; k++) WT[i * 4 + k] /= sum || 1;
@@ -77,6 +89,8 @@ function build(type) {
   for (const s of [-1, 1]) {
     ex.push(P('glass', ball(r * 1.06), '#201812', [s * H[2] * 0.6, ey, ez]), P('matte', ball(r), type === 'wolf' ? '#a8761e' : '#1a100a', [s * H[2] * 0.6, ey, ez]), P('matte', ball(r * 0.45), '#050403', [s * (H[2] * 0.6 + r * 0.68), ey, ez - r * 0.25]));
     if (type === 'deer') { const B = [[0.03, 1.56, -0.76], [0.13, 1.74, -0.68], [0.24, 1.96, -0.7], [0.25, 2.15, -0.84]], limb = (a, b2, r0, r1) => { const A = new THREE.Vector3(a[0] * s, a[1], a[2]), E = new THREE.Vector3(b2[0] * s, b2[1], b2[2]), d = E.clone().sub(A), c = cyl(r1, r0, d.length(), 9); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); ex.push(P('matte', c, '#8c7350', A.add(E).multiplyScalar(0.5).toArray()), P('matte', ball(r1 * 1.04, 1), '#a99068', E.toArray())); }; limb(B[0], B[1], 0.021, 0.018); limb(B[1], B[2], 0.018, 0.013); limb(B[2], B[3], 0.013, 0.005); limb(B[0], [0.07, 1.66, -0.93], 0.014, 0.004); limb(B[1], [0.15, 1.83, -0.88], 0.013, 0.004); limb(B[2], [0.33, 2.1, -0.6], 0.011, 0.004); }
+    if (type === 'moose') { const at = (x, y, z) => [s * x, y, z]; ex.push(P('matte', cyl(0.026, 0.03, 0.24, 10), '#7d6647', at(0.17, 1.86, -0.93), [0, 0, -s * 1.25]), P('matte', ball(0.17, 3), '#8c7552', at(0.42, 1.99, -0.88), [0.25, 0, s * 0.42], [1.2, 0.16, 1]));
+      for (let i = 0; i < 7; i++) { const a = -1.5 + i * 0.5; ex.push(P('matte', new THREE.ConeGeometry(0.021, 0.17, 8), '#a9926b', at(0.42 + Math.cos(a) * 0.23, 2.04 + Math.cos(a) * 0.09, -0.88 + Math.sin(a) * 0.19), [Math.sin(a) * 1.1, 0, -s * Math.cos(a) * 0.95])); } }
     if (type === 'boar') ex.push(P('matte', new THREE.ConeGeometry(0.014, 0.1, 9), '#ddd3b8', [s * 0.062, 0.415, -0.84], [-0.25, 0, -s * 0.45]));
     if (type === 'cow') ex.push(P('matte', new THREE.ConeGeometry(0.028, 0.2, 10), '#cbbd9c', [s * 0.15, 1.52, -0.93], [0.25, 0, -s * 0.75]));
   }
@@ -115,9 +129,9 @@ export class AnimalModel {
     // Крок навхрест, галоп парами
     const ph = { fl: lerp(0, 0, run), fr: lerp(Math.PI, 0.55, run), bl: lerp(Math.PI, 2.7, run), br: lerp(0, 3.2, run) };
     for (const n in ph) { const v = s(ph[n]), c = Math.cos(this.phase + ph[n]); b[n].rotation.x = v * amp; b[`${n}2`].rotation.x = n[0] === 'f' ? -Math.max(0, c) * amp * 1.35 : Math.max(0, c) * amp * 1.1 - Math.max(0, v) * 0.2 * amp; }
-    const graze = a.bend ? { deer: -1.75, cow: -1.15, boar: -0.35, hare: -0.35 }[a.type] ?? 0 : 0, alert = a.state === 'alert' ? 1 : 0, look = Math.sin(t * 0.6 + a.seed * 20) * 0.3 * (1 - run) * (a.bend ? 0.3 : 1), bite = a.bite > 0 ? Math.sin((1 - a.bite / 0.35) * Math.PI) : 0;
+    const graze = a.bend ? { deer: -1.75, cow: -1.15, boar: -0.35, hare: -0.35, moose: -0.75, horse: -1.35, fox: -0.5 }[a.type] ?? 0 : 0, alert = a.state === 'alert' ? 1 : 0, look = Math.sin(t * 0.6 + a.seed * 20) * 0.3 * (1 - run) * (a.bend ? 0.3 : 1), bite = a.bite > 0 ? Math.sin((1 - a.bite / 0.35) * Math.PI) : 0;
     to(b.neck, graze + alert * 0.22 - run * 0.3 - (a.state === 'attack' ? 0.18 : 0), look); b.neck.rotation.x += bite * 0.3; to(b.head, (a.bend ? 0.55 + Math.sin(t * 5 + a.seed * 9) * 0.07 : 0) + run * 0.2, look * 0.7);
-    to(b.tail, a.type === 'wolf' ? run * 0.9 : 0, Math.sin(t * (a.type === 'cow' ? 2 : 4) + a.seed * 9) * 0.35);
+    to(b.tail, ['wolf', 'fox', 'dog'].includes(a.type) ? run * 0.9 : 0, Math.sin(t * (a.type === 'cow' ? 2 : 4) + a.seed * 9) * 0.35);
   }
 }
 
@@ -129,7 +143,7 @@ export class AnimalView {
       const d = Math.hypot(a.x - cam.x, a.z - cam.z); if (d > (a.type === 'hare' || a.type === 'chicken' ? 80 : 170)) continue;
       seen.add(a.id); let m = this.map.get(a.id); if (!m) { m = new AnimalModel(a.type); m.root.position.set(a.x, a.y, a.z); m.yaw = a.yaw; m.root.scale.setScalar(0.94 + a.seed * 0.12); this.map.set(a.id, m); this.scene.add(m.root); }
       const P0 = m.root.position, k = Math.min(1, dt * 18); P0.set(lerp(P0.x, a.x, k), lerp(P0.y, a.y, k), lerp(P0.z, a.z, k)); m.yaw += (((a.yaw - m.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * Math.min(1, dt * 12); m.root.rotation.y = m.yaw; m.pose(a, dt, t);
-      if (a.state === 'dead' && a.dead > 230) P0.y -= (a.dead - 230) * 0.05;
+      if (a.state === 'dead' && a.dead > ANIMALS.carcass - 10) P0.y -= (a.dead - ANIMALS.carcass + 10) * 0.05;
     }
     for (const [id, m] of this.map) if (!seen.has(id)) { this.scene.remove(m.root); m.skin?.skeleton.dispose(); this.map.delete(id); }
   }

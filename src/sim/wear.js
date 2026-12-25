@@ -1,0 +1,185 @@
+/*
+ * Гардероб: увесь одяг, спорядження й модулі до них.
+ * tier 1..4: рівень, що вищий, то більше гнізд у att. armor: частка удару, яку тримає ціла річ; hp: скільки шкоди витримає, доки не порветься;
+ * warm: градуси; dry: частка дощу, яку не пускає; quiet: множник кроків; hide: наскільки гірше тебе видно (мінус: краще); air: захист від отрути;
+ * slow: на скільки сповільнює; hard: броня, лагодиться ремкомплектом, решта голкою. from: де трапляється { група: вага }.
+ */
+const W = (name, slot, tier, size, o) => ({ name, kind: 'wear', tier, size, slots: [slot], armor: 0, warm: 0, hp: 60, ...o });
+const P = (n) => Array.from({ length: n }, (_, i) => `pouch${i + 1}`);
+
+export const WEARABLES = {
+  // ---------- голова ----------
+  beanie: W('В\'язана шапка', 'head', 1, [2, 1], { armor: 0.01, warm: 3, hp: 30, cloth: true, from: { civ: 4, work: 3, hunt: 3 } }),
+  cap: W('Кепка', 'head', 1, [2, 1], { armor: 0.01, warm: 0.5, hp: 25, cloth: true, from: { civ: 5, work: 4, hunt: 5 } }),
+  bandana: W('Бандана', 'head', 1, [1, 1], { armor: 0.005, warm: 0.5, hp: 20, cloth: true, from: { civ: 3, work: 1 } }),
+  panama: W('Армійська панама', 'head', 1, [2, 1], { armor: 0.01, warm: 0.5, dry: 0.4, hide: 0.03, hp: 35, cloth: true, from: { hunt: 5, mil: 3 } }),
+  ushanka: W('Вушанка', 'head', 2, [2, 2], { armor: 0.03, warm: 6, dry: 0.3, hp: 55, cloth: true, att: ['patch'], from: { hunt: 4, civ: 2, mil: 2 } }),
+  beret: W('Берет десантника', 'head', 1, [2, 1], { armor: 0.01, warm: 1.5, hp: 35, cloth: true, att: ['patch'], from: { mil: 3 } }),
+  hardhat: W('Будівельна каска', 'head', 2, [2, 2], { armor: 0.08, hp: 90, hard: true, dry: 0.6, att: ['lamp', 'ears'], from: { work: 7 } }),
+  motohelmet: W('Мотоциклетний шолом', 'head', 2, [2, 2], { armor: 0.13, warm: 2, hp: 120, hard: true, dry: 1, att: ['lamp'], from: { civ: 2, work: 2 } }),
+  tankhelmet: W('Танковий шоломофон', 'head', 2, [2, 2], { armor: 0.07, warm: 4, hp: 80, dry: 0.4, att: ['visor', 'lamp'], from: { mil: 3 } }),
+  helmet: W('Сталевий шолом', 'head', 2, [2, 2], { armor: 0.14, warm: 0.5, hp: 160, hard: true, dry: 0.7, att: ['cover', 'lamp'], from: { mil: 6 } }),
+  kevlar: W('Кевларовий шолом', 'head', 3, [2, 2], { armor: 0.18, warm: 1, hp: 210, hard: true, dry: 0.7, att: ['visor', 'cover', 'lamp'], from: { mil: 3, tac: 5 } }),
+  opscore: W('Тактичний шолом', 'head', 4, [2, 2], { armor: 0.2, warm: 1, hp: 240, hard: true, dry: 0.6, att: ['visor', 'lamp', 'ears', 'cover', 'patch'], from: { tac: 4 } }),
+  altyn: W('Шолом «Алтин»', 'head', 4, [2, 2], { armor: 0.27, warm: 2, hp: 330, hard: true, dry: 1, slow: 0.03, att: ['visor', 'ears', 'cover', 'lamp'], from: { tac: 1.5 } }),
+  // ---------- обличчя ----------
+  mask: W('Балаклава', 'face', 1, [1, 1], { armor: 0.01, warm: 1.5, hide: 0.02, hp: 25, cloth: true, from: { civ: 2, mil: 4, hunt: 2 } }),
+  scarf: W('В\'язаний шарф', 'face', 1, [2, 1], { armor: 0.01, warm: 3, hp: 30, cloth: true, from: { civ: 4, hunt: 2 } }),
+  shemagh: W('Арафатка', 'face', 1, [1, 1], { armor: 0.01, warm: 2, hide: 0.03, air: 0.1, hp: 30, cloth: true, from: { mil: 3, hunt: 2 } }),
+  respirator: W('Респіратор', 'face', 2, [1, 1], { armor: 0.02, air: 0.35, hp: 40, att: ['filter'], from: { work: 5, med: 5 } }),
+  gasmask: W('Протигаз', 'face', 2, [2, 2], { armor: 0.05, warm: 0.5, air: 0.5, hp: 80, att: ['filter'], from: { mil: 4, med: 2, work: 1 } }),
+  panomask: W('Панорамний протигаз', 'face', 3, [2, 2], { armor: 0.07, warm: 1, air: 0.6, hp: 120, att: ['filter1', 'filter2', 'lining'], from: { mil: 1.5, tac: 2 } }),
+  warmask: W('Балістична маска', 'face', 3, [2, 1], { armor: 0.11, hp: 150, hard: true, att: ['lining', 'filter'], from: { tac: 2.5 } }),
+  // ---------- верх ----------
+  tshirt: W('Футболка', 'body', 1, [2, 1], { armor: 0.005, warm: 1, hp: 25, cloth: true, from: { civ: 5 } }),
+  telnyashka: W('Тільняшка', 'body', 1, [2, 2], { armor: 0.01, warm: 2.5, hp: 35, cloth: true, from: { civ: 2, mil: 2 } }),
+  shirt: W('Картата сорочка', 'body', 1, [2, 2], { cargo: [4, 1], armor: 0.01, warm: 2.5, hp: 35, cloth: true, from: { civ: 5, work: 2, hunt: 2 } }),
+  sweater: W('В\'язаний светр', 'body', 1, [3, 2], { cargo: [3, 1], armor: 0.02, warm: 6, hp: 45, cloth: true, from: { civ: 5, hunt: 1 } }),
+  hoodie: W('Худі', 'body', 1, [3, 2], { cargo: [5, 2], armor: 0.02, warm: 4, hp: 45, cloth: true, att: ['patch'], from: { civ: 6 } }),
+  tracktop: W('Спортивна кофта', 'body', 1, [3, 2], { cargo: [4, 2], armor: 0.015, warm: 3, quiet: 0.97, hp: 40, cloth: true, from: { civ: 5 } }),
+  denim: W('Джинсова куртка', 'body', 2, [3, 2], { cargo: [5, 2], armor: 0.04, warm: 4, hp: 65, cloth: true, att: ['patch', 'lining'], from: { civ: 4 } }),
+  leather: W('Шкіряна куртка', 'body', 2, [3, 3], { cargo: [5, 3], armor: 0.09, warm: 5, dry: 0.5, hp: 110, cloth: true, att: ['patch', 'lining'], from: { civ: 2.5 } }),
+  puffer: W('Пуховик', 'body', 2, [4, 3], { cargo: [6, 3], armor: 0.04, warm: 11, dry: 0.3, hp: 50, cloth: true, att: ['patch'], from: { civ: 3 } }),
+  raincoat: W('Дощовик', 'body', 1, [3, 2], { cargo: [4, 2], armor: 0.01, warm: 2, dry: 0.95, hide: -0.08, hp: 35, att: ['lining'], from: { civ: 3, hunt: 2, work: 2 } }),
+  medcoat: W('Лікарський халат', 'body', 1, [3, 2], { cargo: [5, 2], armor: 0.01, warm: 2, hide: -0.1, hp: 30, cloth: true, from: { med: 8 } }),
+  workjacket: W('Робоча куртка', 'body', 2, [3, 3], { cargo: [6, 3], armor: 0.05, warm: 5, dry: 0.3, hide: -0.12, hp: 90, cloth: true, att: ['clip', 'elbow'], from: { work: 8 } }),
+  vatnyk: W('Ватник', 'body', 2, [3, 3], { cargo: [5, 3], armor: 0.06, warm: 9, hp: 80, cloth: true, att: ['patch', 'elbow'], from: { work: 3, hunt: 4, civ: 1 } }),
+  jacket: W('Мисливська куртка', 'body', 2, [3, 3], { cargo: [6, 4], armor: 0.06, warm: 7, dry: 0.4, hide: 0.05, hp: 85, cloth: true, att: ['clip', 'lining', 'patch'], from: { hunt: 7, civ: 2 } }),
+  hazmat: W('Костюм хімзахисту', 'body', 2, [3, 3], { cargo: [4, 2], armor: 0.05, warm: 4, dry: 1, air: 0.25, hide: -0.12, hp: 75, att: ['clip'], from: { med: 2, mil: 1 } }),
+  milcoat: W('Військовий кітель', 'body', 2, [3, 3], { cargo: [7, 4], armor: 0.09, warm: 7, dry: 0.3, hide: 0.05, hp: 110, cloth: true, att: ['clip', 'lining', 'patch', 'elbow'], from: { mil: 7 } }),
+  ubacs: W('Бойова сорочка', 'body', 3, [3, 2], { cargo: [5, 2], armor: 0.07, warm: 3, quiet: 0.95, hide: 0.06, hp: 120, cloth: true, att: ['clip', 'patch', 'patch2', 'elbow'], from: { tac: 5, mil: 2 } }),
+  fieldjacket: W('Польова куртка М65', 'body', 3, [3, 3], { cargo: [8, 4], armor: 0.1, warm: 8, dry: 0.5, hide: 0.06, hp: 130, cloth: true, att: ['clip', 'lining', 'patch', 'patch2', 'elbow'], from: { mil: 3, tac: 1 } }),
+  gorka: W('Куртка «Гірка»', 'body', 3, [3, 3], { cargo: [8, 4], armor: 0.11, warm: 7, dry: 0.7, hide: 0.09, hp: 150, cloth: true, att: ['clip', 'lining', 'patch', 'patch2', 'elbow'], from: { mil: 2, tac: 3, hunt: 1 } }),
+  winterparka: W('Зимова камуфляжна парка', 'body', 3, [4, 3], { cargo: [8, 4], armor: 0.1, warm: 13, dry: 0.7, hp: 130, cloth: true, att: ['clip', 'lining', 'patch', 'elbow'], from: { mil: 2 } }),
+  ghillie: W('Маскувальний костюм «кікімора»', 'body', 3, [4, 3], { cargo: [5, 2], armor: 0.05, warm: 6, hide: 0.38, slow: 0.02, hp: 70, att: ['clip', 'lining'], from: { hunt: 0.8, tac: 1 } }),
+  softshell: W('Тактичний софтшел', 'body', 4, [3, 3], { cargo: [9, 4], armor: 0.12, warm: 9, dry: 0.9, quiet: 0.92, hide: 0.08, hp: 170, cloth: true, att: ['clip', 'clip2', 'lining', 'patch', 'patch2', 'elbow'], from: { tac: 4 } }),
+  // ---------- жилети ----------
+  hivis: W('Сигнальний жилет', 'vest', 1, [2, 2], { cargo: [3, 1], armor: 0.01, hide: -0.25, hp: 30, cloth: true, att: ['clip'], from: { work: 6 } }),
+  fishvest: W('Рибальський жилет', 'vest', 2, [3, 2], { cargo: [7, 2], armor: 0.02, warm: 1, hp: 50, cloth: true, att: ['pouch1', 'clip', 'flask'], from: { hunt: 5, civ: 1.5 } }),
+  belt: W('Ремінно-плечова система', 'vest', 2, [3, 2], { cargo: [4, 2], armor: 0.03, hp: 80, att: [...P(3), 'side', 'sheath', 'flask'], from: { mil: 5 } }),
+  chestrig: W('Розвантаження', 'vest', 2, [3, 2], { cargo: [6, 2], armor: 0.05, warm: 0.5, hp: 90, att: [...P(4), 'clip', 'sheath'], from: { mil: 5, tac: 2 } }),
+  smersh: W('Розвантаження «Смерш»', 'vest', 3, [3, 3], { cargo: [6, 3], armor: 0.05, hp: 120, att: [...P(5), 'clip', 'sheath', 'side', 'flask'], from: { mil: 2, tac: 3 } }),
+  policevest: W('Поліцейський бронежилет', 'vest', 2, [3, 3], { cargo: [3, 2], armor: 0.2, warm: 2, hp: 180, hard: true, att: ['plate1', 'pouch1', 'pouch2', 'clip', 'patch'], from: { mil: 2, tac: 2 } }),
+  platevest: W('Бронежилет', 'vest', 3, [3, 3], { cargo: [4, 2], armor: 0.26, warm: 2, hp: 260, hard: true, slow: 0.02, att: ['plate1', ...P(3), 'clip', 'sheath', 'side'], from: { mil: 3, tac: 2 } }),
+  carrier: W('Плитоноска', 'vest', 4, [3, 3], { cargo: [4, 2], armor: 0.14, warm: 1, hp: 240, hard: true, att: ['plate1', 'plate2', ...P(5), 'clip', 'clip2', 'sheath', 'side', 'patch'], from: { tac: 4 } }),
+  assaultvest: W('Штурмовий бронежилет', 'vest', 4, [4, 3], { cargo: [5, 2], armor: 0.32, warm: 3, hp: 380, hard: true, slow: 0.05, att: ['plate1', 'plate2', 'collar', 'groin', ...P(6), 'clip', 'sheath', 'side'], from: { tac: 1.8 } }),
+  // ---------- руки ----------
+  gloves: W('Робочі рукавиці', 'hands', 1, [2, 1], { armor: 0.03, warm: 2, hp: 50, att: ['insert'], from: { work: 7, civ: 1, hunt: 2 } }),
+  woolgloves: W('В\'язані рукавички', 'hands', 1, [2, 1], { armor: 0.005, warm: 3, hp: 25, from: { civ: 4 } }),
+  mittens: W('Хутряні рукавиці', 'hands', 2, [2, 1], { armor: 0.02, warm: 5, hp: 50, from: { hunt: 3, civ: 1 } }),
+  rubbergloves: W('Гумові рукавички', 'hands', 1, [1, 1], { armor: 0.005, warm: 0.5, air: 0.08, hp: 15, from: { med: 7 } }),
+  leathergloves: W('Шкіряні рукавички', 'hands', 2, [2, 1], { armor: 0.035, warm: 3, hp: 70, att: ['insert'], from: { civ: 2, hunt: 3 } }),
+  tacgloves: W('Тактичні рукавички', 'hands', 3, [2, 1], { armor: 0.045, warm: 2.5, hp: 90, att: ['insert', 'knuckle'], from: { mil: 3, tac: 4 } }),
+  armorgloves: W('Штурмові рукавиці', 'hands', 4, [2, 1], { armor: 0.07, warm: 3, hp: 130, att: ['insert', 'knuckle', 'patch'], from: { tac: 2 } }),
+  // ---------- штани ----------
+  shorts: W('Шорти', 'legs', 1, [2, 1], { cargo: [4, 1], armor: 0.005, warm: 0.5, hp: 25, cloth: true, from: { civ: 2 } }),
+  jeans: W('Джинси', 'legs', 1, [2, 2], { cargo: [5, 2], armor: 0.02, warm: 2.5, hp: 55, cloth: true, from: { civ: 7 } }),
+  slacks: W('Брюки', 'legs', 1, [2, 2], { cargo: [4, 2], armor: 0.01, warm: 2, hp: 35, cloth: true, from: { civ: 4, med: 4 } }),
+  trackpants: W('Спортивні штани', 'legs', 1, [2, 2], { cargo: [4, 2], armor: 0.01, warm: 2.5, quiet: 0.97, hp: 40, cloth: true, from: { civ: 5 } }),
+  workpants: W('Робочий комбінезон', 'legs', 2, [2, 3], { cargo: [6, 3], armor: 0.04, warm: 4, hp: 95, cloth: true, att: ['knee'], from: { work: 8 } }),
+  leatherpants: W('Шкіряні штани', 'legs', 2, [2, 2], { cargo: [4, 2], armor: 0.07, warm: 3.5, dry: 0.5, hp: 100, cloth: true, att: ['knee'], from: { civ: 1.5 } }),
+  wadded: W('Ватяні штани', 'legs', 2, [3, 2], { cargo: [5, 2], armor: 0.05, warm: 7, hp: 75, cloth: true, att: ['knee'], from: { hunt: 3, work: 2 } }),
+  cargopants: W('Штани карго', 'legs', 2, [2, 3], { cargo: [6, 3], armor: 0.05, warm: 3.5, hp: 85, cloth: true, att: ['flask', 'sheath', 'knee'], from: { hunt: 5, mil: 3, civ: 2 } }),
+  rubberpants: W('Гумові штани', 'legs', 2, [2, 3], { cargo: [3, 2], armor: 0.04, warm: 3, dry: 1, air: 0.1, hp: 70, from: { med: 1.5, hunt: 1.5, mil: 1 } }),
+  milpants: W('Армійські штани', 'legs', 2, [2, 3], { cargo: [6, 4], armor: 0.06, warm: 4, dry: 0.3, hide: 0.03, hp: 105, cloth: true, att: ['flask', 'sheath', 'knee'], from: { mil: 7 } }),
+  gorkapants: W('Штани «Гірка»', 'legs', 3, [2, 3], { cargo: [7, 4], armor: 0.08, warm: 5, dry: 0.7, hide: 0.05, hp: 140, cloth: true, att: ['flask', 'sheath', 'knee', 'pouch1'], from: { mil: 1.5, tac: 3, hunt: 1 } }),
+  winterpants: W('Зимові камуфляжні штани', 'legs', 3, [3, 3], { cargo: [6, 4], armor: 0.07, warm: 8, dry: 0.6, hp: 115, cloth: true, att: ['sheath', 'knee', 'pouch1'], from: { mil: 2 } }),
+  combatpants: W('Бойові штани', 'legs', 4, [2, 3], { cargo: [7, 4], armor: 0.1, warm: 4.5, dry: 0.5, hide: 0.05, hp: 160, cloth: true, att: ['flask', 'sheath', 'side', 'knee', 'pouch1', 'pouch2'], from: { tac: 4 } }),
+  // ---------- взуття ----------
+  shoes: W('Туфлі', 'feet', 1, [2, 1], { armor: 0.005, warm: 0.5, quiet: 1.1, hp: 30, from: { civ: 4, med: 4 } }),
+  sneakers: W('Кросівки', 'feet', 1, [2, 1], { quiet: 0.7, warm: 0.5, hp: 40, att: ['insole'], from: { civ: 7 } }),
+  gumboots: W('Гумові чоботи', 'feet', 1, [2, 2], { armor: 0.02, warm: 1, dry: 1, hp: 55, att: ['insole'], from: { hunt: 5, work: 3, civ: 1, med: 1 } }),
+  valenky: W('Валянки', 'feet', 1, [2, 2], { armor: 0.02, warm: 7, quiet: 0.75, hp: 45, from: { hunt: 2, civ: 1 } }),
+  hiking: W('Трекінгові черевики', 'feet', 2, [2, 2], { armor: 0.03, warm: 2.5, dry: 0.6, quiet: 0.88, hp: 90, att: ['insole'], from: { civ: 2, hunt: 5 } }),
+  workboots: W('Робочі черевики зі сталевим носком', 'feet', 2, [2, 2], { armor: 0.05, warm: 2, dry: 0.4, quiet: 1.1, hp: 110, att: ['insole'], from: { work: 7 } }),
+  kirza: W('Кирзові чоботи', 'feet', 2, [2, 2], { armor: 0.045, warm: 2.5, dry: 0.8, quiet: 1.05, hp: 100, att: ['insole', 'sheath'], from: { mil: 4, work: 2 } }),
+  boots: W('Військові черевики', 'feet', 2, [2, 2], { armor: 0.05, warm: 2, dry: 0.5, hp: 110, att: ['insole', 'sheath'], from: { mil: 7, hunt: 1 } }),
+  winterboots: W('Зимові берці', 'feet', 3, [2, 2], { armor: 0.055, warm: 5.5, dry: 0.8, hp: 130, att: ['insole', 'sheath'], from: { mil: 2 } }),
+  tacshoes: W('Тактичні кросівки', 'feet', 3, [2, 1], { armor: 0.03, warm: 1.5, dry: 0.4, quiet: 0.6, hp: 95, att: ['insole', 'sheath'], from: { tac: 3 } }),
+  assaultboots: W('Штурмові берці', 'feet', 4, [2, 2], { armor: 0.08, warm: 3, dry: 0.8, quiet: 0.82, hp: 170, att: ['insole', 'sheath', 'shin'], from: { tac: 3 } }),
+  // ---------- спина ----------
+  sling: W('Сумка через плече', 'back', 1, [2, 2], { cargo: [5, 3], hp: 40, from: { civ: 4, med: 2 } }),
+  sack: W('Речовий мішок', 'back', 1, [3, 3], { cargo: [6, 4], hp: 50, att: ['strap'], from: { hunt: 3, work: 3, mil: 2 } }),
+  schoolbag: W('Шкільний рюкзак', 'back', 1, [3, 3], { cargo: [6, 4], hp: 50, att: ['flask'], from: { civ: 5 } }),
+  sportbag: W('Спортивна сумка', 'back', 1, [4, 3], { cargo: [7, 4], hp: 55, slow: 0.02, from: { civ: 3 } }),
+  medpack: W('Рюкзак медика', 'back', 2, [3, 4], { cargo: [6, 6], hp: 85, hide: -0.05, att: [...P(2), 'patch', 'rain'], from: { med: 4 } }),
+  huntpack: W('Мисливський рюкзак', 'back', 2, [4, 4], { cargo: [7, 5], hp: 90, hide: 0.02, att: ['pouch1', 'flask', 'strap', 'rain'], from: { hunt: 5 } }),
+  backpack: W('Туристичний рюкзак', 'back', 2, [4, 4], { cargo: [7, 6], hp: 90, att: [...P(2), 'flask', 'strap', 'rain'], from: { civ: 1.5, hunt: 3 } }),
+  milpack: W('Армійський рюкзак', 'back', 3, [4, 5], { cargo: [8, 7], hp: 130, att: [...P(3), 'flask', 'strap', 'rain'], from: { mil: 4 } }),
+  assaultpack: W('Штурмовий рюкзак', 'back', 3, [3, 4], { cargo: [7, 6], hp: 150, hide: 0.02, att: [...P(4), 'flask', 'patch', 'rain'], from: { tac: 3, mil: 1 } }),
+  raidpack: W('Рейдовий рюкзак', 'back', 4, [4, 5], { cargo: [8, 8], hp: 180, slow: 0.02, att: [...P(4), 'flask', 'flask2', 'strap', 'rain', 'patch', 'clip'], from: { tac: 1.8 } }),
+  expedition: W('Експедиційний рюкзак', 'back', 4, [5, 5], { cargo: [8, 10], hp: 150, slow: 0.05, hide: -0.04, att: [...P(2), 'flask', 'flask2', 'strap', 'rain'], from: { hunt: 0.8, tac: 0.5 } }),
+};
+
+/* Модулі. att: гніздо без номера. Їхні armor, warm, dry, hide, air, quiet додаються до речі, hp у броні свій. */
+const M = (name, att, size, o) => ({ name, kind: 'module', att, size, ...o });
+export const MODULES = {
+  steelplate: M('Сталева плита', 'plate', [2, 2], { armor: 0.1, hp: 260, hard: true, slow: 0.025, from: { mil: 4, tac: 3, work: 1 } }),
+  ceramic: M('Керамічна плита', 'plate', [2, 2], { armor: 0.16, hp: 170, hard: true, slow: 0.012, from: { tac: 3, mil: 1 } }),
+  softplate: M('М\'який бронепакет', 'plate', [2, 2], { armor: 0.06, hp: 140, hard: true, from: { mil: 4, tac: 2 } }),
+  collar: M('Комір із броні', 'collar', [2, 1], { armor: 0.05, hp: 120, hard: true, from: { tac: 2 } }),
+  groin: M('Паховий щиток', 'groin', [2, 2], { armor: 0.05, hp: 130, hard: true, from: { tac: 2 } }),
+  visor: M('Броньоване забрало', 'visor', [2, 1], { armor: 0.08, hp: 140, hard: true, dry: 0.2, from: { tac: 2.5, mil: 1 } }),
+  goggles: M('Тактичні окуляри', 'visor', [2, 1], { armor: 0.02, air: 0.08, hp: 40, hard: true, from: { mil: 3, tac: 3 } }),
+  headlamp: M('Налобний ліхтар', 'lamp', [1, 1], { light: true, from: { work: 5, hunt: 3, mil: 2, civ: 1 } }),
+  nvg: M('Прилад нічного бачення', 'lamp', [2, 1], { nv: true, from: { tac: 2, mil: 0.7 } }),
+  headset: M('Активні навушники', 'ears', [2, 1], { hear: true, from: { tac: 2.5, mil: 1 } }),
+  helmetcover: M('Камуфляжний чохол на шолом', 'cover', [1, 1], { hide: 0.05, warm: 0.5, from: { mil: 4, tac: 2 } }),
+  filter: M('Фільтр до протигаза', 'filter', [1, 1], { air: 0.4, from: { mil: 4, med: 5, work: 1 } }),
+  fleece: M('Флісова підкладка', 'lining', [2, 1], { warm: 4, from: { civ: 2, hunt: 3, mil: 2 } }),
+  membrane: M('Непромокальна підкладка', 'lining', [2, 1], { warm: 1, dry: 0.6, from: { hunt: 2, tac: 2, mil: 1 } }),
+  flagpatch: M('Шеврон із прапором', 'patch', [1, 1], { from: { mil: 4, tac: 2 } }),
+  medpatch: M('Шеврон медика', 'patch', [1, 1], { from: { med: 3, mil: 1 } }),
+  elbowpads: M('Налокітники', 'elbow', [2, 1], { armor: 0.03, hp: 90, hard: true, from: { mil: 3, tac: 3, work: 1 } }),
+  kneepads: M('Наколінники', 'knee', [2, 1], { armor: 0.035, hp: 100, hard: true, from: { mil: 3, tac: 3, work: 3 } }),
+  shinguards: M('Щитки на гомілки', 'shin', [2, 2], { armor: 0.04, hp: 110, hard: true, from: { tac: 2 } }),
+  liners: M('Теплі вкладиші', 'insert', [1, 1], { warm: 2.5, from: { hunt: 2, mil: 2, civ: 1 } }),
+  knuckles: M('Накладки на кісточки', 'knuckle', [1, 1], { armor: 0.02, hp: 80, hard: true, from: { tac: 3 } }),
+  insoles: M('М\'які устілки', 'insole', [1, 1], { warm: 1, quiet: 0.86, from: { civ: 3, tac: 1, work: 1 } }),
+  woolsoles: M('Вовняні устілки', 'insole', [1, 1], { warm: 3, quiet: 0.94, from: { hunt: 3, mil: 1 } }),
+  bedroll: M('Каремат', 'strap', [3, 1], { warm: 1.5, rest: true, from: { hunt: 3, mil: 2 } }),
+  raincover: M('Чохол на рюкзак', 'rain', [1, 1], { dry: 0.25, hide: 0.03, from: { hunt: 2, mil: 2, tac: 1 } }),
+};
+/** Чим лагодити одяг і броню. */
+export const WEARCARE = {
+  sewkit: { name: 'Швацький набір', kind: 'care', size: [1, 1], time: 4, uses: 5, care: { on: 'cloth', add: 35, max: 100 }, from: { civ: 4, work: 1, hunt: 3, med: 1 } },
+  armorkit: { name: 'Ремкомплект броні', kind: 'care', size: [2, 2], time: 7, uses: 3, care: { on: 'armor', add: 45, max: 100 }, from: { mil: 3, tac: 3 } },
+};
+
+const ALL = { ...WEARABLES, ...MODULES, ...WEARCARE }, spread = (g, pool) => Object.entries(pool).filter(([, d]) => d.from?.[g]).map(([id, d]) => [id, d.from[g]]);
+/** Додає в таблицю луту рядки групи так, щоб уся група важила w. */
+export function dress(table, shares) {
+  for (const [g, w] of Object.entries(shares)) { const l = spread(g, ALL), sum = l.reduce((s, r) => s + r[1], 0); for (const [id, k] of l) { const row = table.find((r) => r[0] === id), q = k / sum * w; if (row) row[1] += q; else table.push([id, q, 1, 1]); } }
+}
+/** Що з цієї групи вдягають на таке місце: [[річ, вага]]. */
+export const closet = (g, slot) => spread(g, WEARABLES).filter(([id]) => WEARABLES[id].slots[0] === slot);
+
+// ---------- що дає вдягнене ----------
+/** Скільки лишилося від захисту: порване не тримає нічого, решта слабшає поступово. */
+export const firmness = (it) => { const c = it.cond ?? 100; return c <= 0 ? 0 : 0.4 + 0.006 * c; };
+const DRY = { body: 0.5, head: 0.2, legs: 0.2, feet: 0.1, back: 1, vest: 1, face: 0.1, hands: 0.1 }; // яку частку тіла річ накриває від дощу
+export const wornList = (p) => Object.entries(p.gear).filter(([s, g]) => g && s !== 'carry' && ALL[g.item]);
+/** Сума всього вдягненого з модулями. */
+export function wornStats(p) {
+  const S = { open: 1, warm: 0, dry: 0, quiet: 1, seen: 1, stale: 1, slow: 0, light: false, nv: false, hear: false };
+  for (const [slot, g] of wornList(p)) {
+    let dry = 0;
+    for (const it of [g, ...Object.values(g.att ?? {})]) {
+      const d = it && ALL[it.item]; if (!d) continue; const k = firmness(it);
+      S.open *= 1 - (d.armor ?? 0) * k; S.warm += (d.warm ?? 0) * (k ? 1 : 0.5); dry += (d.dry ?? 0) * (0.4 + 0.6 * k); S.quiet *= d.quiet ?? 1; S.seen *= 1 - (d.hide ?? 0); S.stale *= 1 - Math.min(1, (d.air ?? 0) * (k ? 1 : 0.3)); S.slow += d.slow ?? 0;
+      if (d.light) S.light = true; if (d.nv) S.nv = true; if (d.hear) S.hear = true;
+    }
+    S.dry += Math.min(1, dry) * (DRY[slot] === 1 ? 0.15 : DRY[slot]);
+  }
+  return { ...S, armor: Math.min(0.8, 1 - S.open), dry: Math.min(0.95, S.dry), air: 1 - S.stale, hide: S.seen, slow: Math.min(0.25, S.slow) };
+}
+/** Захист однієї речі разом із модулями. */
+export const guardOf = (it) => 1 - [it, ...Object.values(it.att ?? {})].reduce((o, a) => o * (a ? 1 - (ALL[a.item]?.armor ?? 0) * firmness(a) : 1), 1);
+/** Удар псує річ, а плити беруть більшу частину на себе. Повертає назви того, що щойно розвалилося. */
+export function batter(it, dmg) {
+  const plates = Object.values(it.att ?? {}).filter((a) => a && ALL[a.item]?.hp && (a.cond ?? 100) > 0), out = [], hit = (a, n) => { const was = a.cond ?? 100, hp = ALL[a.item]?.hp; if (!hp || was <= 0) return; a.cond = Math.max(0, was - n / hp * 100); if (!a.cond) out.push(ALL[a.item].name); };
+  for (const a of plates) hit(a, dmg * 0.65 / plates.length); hit(it, dmg * (plates.length ? 0.35 : 1)); return out;
+}
+/** Куди прийшовся удар: які речі він зачепив, зовнішня перша. */
+export function struck(p, r, low = false) { const zone = low || r > 0.78 ? ['legs', 'feet'] : r < 0.16 ? ['head', 'face'] : r < 0.6 ? ['vest', 'body'] : r < 0.68 ? ['back', 'body'] : ['hands', 'body']; return zone.map((s) => p.gear[s]).filter((g) => g && ALL[g.item]); }
+export const TIERS = ['', 'I', 'II', 'III', 'IV'];

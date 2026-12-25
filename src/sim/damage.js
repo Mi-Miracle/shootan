@@ -1,0 +1,131 @@
+import { BREAK, CRASH, MATTER } from './config.js';
+import { VEHICLES, frontLid, toLocal, toWorld } from './vehicles.js';
+
+/* Руйнування: матеріали, крихкі речі у світі, вм'ятини, скло й деталі автомобілів. */
+
+const WALL = { plasterW: 'brick', plasterY: 'brick', plasterB: 'brick', brick: 'brick', wood: 'wood', trim: 'concrete', roofR: 'wood', roofG: 'wood', roofB: 'wood', floor: 'wood' };
+/** Назва матеріалу перешкоди. */
+export const matterOf = (c) => { const m = c?.stuff ?? c?.mat; return MATTER[m] ? m : WALL[m] ?? 'concrete'; };
+
+// ---------- світ ----------
+/** Скільки кілоджоулів треба, щоб зламати перешкоду: матеріал × об'єм. Стіни будинків не ламаються. */
+export const breakForce = (world, c) => { if (c.brk === undefined) return Infinity; const o = world.map.breakables[c.brk]; return MATTER[o.mat].tough * o.vol; };
+
+/** Ламає річ. dx, dz: куди летять уламки, power: швидкість удару. */
+export function smash(world, id, dx = 0, dz = 0, power = 4, by = null) {
+  if (world.broken.has(id)) return false;
+  const o = world.map.breakables[id], B = BREAK[o.kind]; world.broken.add(id); world.brokenHp.delete(id); for (const c of o.cols) c.gone = true;
+  world.emit({ type: 'break', id, kind: o.kind, mat: B.mat, x: o.x, y: o.y, z: o.z, dx, dz, power }); world.noise(o.x, o.z, B.noise, by);
+  for (const l of world.loot.values()) if (!l.fly && o.cols.some((c) => !c.cyl && l.x > c.minX - 0.1 && l.x < c.maxX + 0.1 && l.z > c.minZ - 0.1 && l.z < c.maxZ + 0.1 && Math.abs(l.y - c.maxY) < 0.2)) Object.assign(l, { vx: 0, vy: 0, vz: 0, grounded: false, fly: true }); // речі, що лежали зверху, падають
+  if (B.mat === 'wood' && !B.tender && o.kind !== 'tree' && world.rng.chance(Math.min(1, o.vol * 14))) world.placeLoot(world.make('wood', o.vol > 0.5 ? 3 : 1), o.x + 0.3, o.y + 0.3, o.z);
+  if (B.mat === 'metal' && !B.soft) world.placeLoot(world.make('scrap', o.kind === 'wreck' ? 4 : o.vol > 0.01 ? 2 : 1), o.x + 0.3, o.y + 0.3, o.z);
+  return true;
+}
+
+/** Удар зброєю чи кулею. Слабкий для цього матеріалу не лишає й сліду: бетон кулаком не зламати. */
+export function wound(world, id, dmg, dx, dz, by) {
+  const o = world.map.breakables[id], M = MATTER[o.mat], hit = dmg - M.guard; if (hit <= 0 || BREAK[o.kind].tender || world.broken.has(id)) return false;
+  const left = (world.brokenHp.get(id) ?? M.hp * o.vol) - hit; if (left <= 0) smash(world, id, dx, dz, 5, by); else world.brokenHp.set(id, left); return true;
+}
+
+/** Шибки й двері, крізь які проходить відрізок довжиною max. */
+export function panesOnRay(world, x, y, z, dx, dy, dz, max) {
+  const out = [];
+  for (const p of world.map.panes) {
+    if (Math.abs(p.x - x) > max + 1 || Math.abs(p.z - z) > max + 1 || world.broken.has(p.id)) continue;
+    const nx = Math.sin(p.rot), nz = Math.cos(p.rot), k = dx * nx + dz * nz; if (Math.abs(k) < 1e-4) continue;
+    const t = ((p.x - x) * nx + (p.z - z) * nz) / k; if (t < 0 || t > max) continue;
+    if (Math.abs(y + dy * t - p.y) < p.h / 2 && Math.abs((x + dx * t - p.x) * nz - (z + dz * t - p.z) * nx) < p.w / 2) out.push({ id: p.id, t, mat: p.mat });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+// ---------- авто ----------
+/* dents: [x, y, z, напрям x, напрям z, глибина, радіус]; web: тріщини лобового [x, y, сила]; holes: сліди куль [x, y, z, грань];
+   glass: 1, якщо вибито; off: 1 деталь висить, 2 відлетіла; bent: кермо тягне вбік. */
+export const freshWear = () => ({ dents: [], web: [], holes: [], glass: { front: 0, rear: 0, left: 0, right: 0 }, off: {}, bent: 0 });
+export const flatTyres = (v) => [1, 2, 3, 4].map((i) => !!v.att[`wheel${i}`]?.flat);
+
+/** Колір, який панель забирає з собою, коли її зняли. */
+export const paintOf = (v) => (v.raw ? ['raw', 0] : [v.type, v.color]);
+const part = (world, v, name, stage, lx, y, lz) => {
+  const W = v.wear; if ((W.off[name] ?? 0) >= stage) return; W.off[name] = stage;
+  const [x, z] = toWorld(v, lx, lz), it = v.att[name];
+  if (stage > 1 && it) { // капот чи двері відлітають справжньою річчю, її можна підібрати й поставити назад
+    v.att[name] = null; it.dye ??= paintOf(v); if (world.placeLoot) Object.assign(world.placeLoot(it, x, v.y + y, z), { y: v.y + y + 0.3, vx: v.vx * 0.7, vz: v.vz * 0.7, vy: 3, grounded: false, fly: true });
+  }
+  world.emit({ type: 'part', uid: v.uid, part: name, lost: stage > 1, x, y: v.y + y, z, vx: v.vx, vz: v.vz });
+};
+const glassGone = (world, v, side, lx, y, lz) => {
+  if (v.wear.glass[side]) return; v.wear.glass[side] = 1; if (side === 'front') v.wear.web = [];
+  const [x, z] = toWorld(v, lx, lz); world.emit({ type: 'glass', x, y: v.y + y, z, vx: v.vx, vz: v.vz, big: true }); world.noise(x, z, 20);
+};
+/** Лобове скло клеєне: вкривається павутинням і вилітає лише після кількох ударів. Бокове гартоване: сиплеться одразу. */
+function crackFront(world, v, lx, y, power) {
+  const W = v.wear, d = VEHICLES[v.type]; if (W.glass.front) return;
+  W.web.push([lx, y, Math.min(1, power)]); const [x, z] = toWorld(v, lx, d.cabin[0]); world.emit({ type: 'glass', x, y: v.y + y, z, vx: v.vx, vz: v.vz });
+  if (W.web.length > 7 || W.web.reduce((s, w) => s + w[2], 0) > 3.4) glassGone(world, v, 'front', 0, (d.belt + d.h) / 2, d.cabin[0]);
+}
+/** Збите тіло закидає на лобове скло. */
+export function crackSome(world, v, x, z, speed) {
+  const d = VEHICLES[v.type], [lx, lz] = toLocal(v, x, z); if (lz < 0 && world.rng.chance(0.5)) crackFront(world, v, Math.max(-0.55, Math.min(0.55, lx)), d.belt + 0.18, speed / 30);
+}
+
+/**
+ * Удар по кузову в точці світу (x, z); (nx, nz): куди вминає; hit: швидкість; mat: матеріал перешкоди; wide: її півширина.
+ * Глибина залежить від твердості матеріалу й маси авто, широка стіна мне весь перед, стовп лишає жолоб.
+ */
+export function crumple(world, v, x, z, nx, nz, hit, mat, wide = 0.9) {
+  const M = MATTER[mat], d = VEHICLES[v.type], W = v.wear, force = (hit - CRASH.from) * M.hard; if (force <= 0) return;
+  const [lx, lz] = toLocal(v, x, z), s = Math.sin(v.yaw), c = Math.cos(v.yaw), ix = nx * c - nz * s, iz = nx * s + nz * c, deep = Math.min(CRASH.maxDepth, force * CRASH.depth * Math.sqrt(1300 / d.mass)), r = Math.min(0.95, wide + 0.22 + force * 0.012);
+  const X = Math.max(-d.wid / 2, Math.min(d.wid / 2, lx)), Z = Math.max(-d.len / 2, Math.min(d.len / 2, lz));
+  const same = W.dents.find((q) => Math.hypot(q[0] - X, q[2] - Z) < 0.35 && q[3] * ix + q[4] * iz > 0.8);
+  if (same) { same[5] = Math.min(CRASH.maxDepth, Math.hypot(same[5], deep)); same[6] = Math.max(same[6], r); }
+  else { if (W.dents.length >= CRASH.dents) W.dents.splice(W.dents.reduce((m, q, i, a) => (q[5] < a[m][5] ? i : m), 0), 1); W.dents.push([X, d.belt * 0.68, Z, ix, iz, deep, r]); }
+  W.rev = (W.rev ?? 0) + 1;
+
+  const F = force + CRASH.from, hx = d.wid / 2, front = iz > 0.55, rear = iz < -0.55, sides = Math.abs(X) < 0.35 && F > CRASH.lamp * 1.7 ? [-1, 1] : [Math.sign(X) || 1], nm = (q) => (q < 0 ? 'L' : 'R');
+  if (front || rear) {
+    if (F > CRASH.lamp) for (const q of sides) { const n = `${front ? 'lamp' : 'tail'}${nm(q)}`; if (!W.off[n]) { W.off[n] = 2; const [gx, gz] = toWorld(v, q * (hx - 0.2), front ? -d.len / 2 : d.len / 2); world.emit({ type: 'glass', x: gx, y: v.y + d.belt * 0.75, z: gz, vx: v.vx, vz: v.vz }); } }
+    if (F > CRASH.bumperLoose) part(world, v, front ? 'bumperF' : 'bumperR', F > CRASH.bumperOff ? 2 : 1, 0, 0.45, (front ? -1 : 1) * d.len / 2);
+    if (front) {
+      if (F > CRASH.hoodUp && d.hood && v.att[frontLid(v.type)] !== null) part(world, v, frontLid(v.type), F > CRASH.hoodOff ? 2 : 1, 0, d.belt, -d.len / 2 + 0.6);
+      if (F > CRASH.windshield) crackFront(world, v, world.rng.range(-0.45, 0.45), world.rng.range(d.belt + 0.1, d.h - 0.2), (F - 3) / 9);
+      if (F > CRASH.bend) W.bent = Math.max(-0.07, Math.min(0.07, W.bent + (Math.sign(X) || 1) * (F - CRASH.bend) * -0.006));
+    } else if (F > CRASH.window) glassGone(world, v, 'rear', 0, d.belt + 0.25, d.cabin[1]);
+  } else {
+    const q = Math.sign(X) || 1, side = q < 0 ? 'left' : 'right';
+    if (F > CRASH.mirror && Z < 0.3) part(world, v, `mirror${nm(q)}`, 2, q * hx, d.belt + 0.1, d.cabin[0] + 0.25);
+    if (F > CRASH.doorOff && Z > d.cabin[0] - 0.2 && Z < d.cabin[0] + 1.4 && v.att[`door${nm(q)}`]) part(world, v, `door${nm(q)}`, 2, q * (hx + 0.5), 0.5, d.cabin[0] + 0.7);
+    if (F > CRASH.window) glassGone(world, v, side, q * hx, d.belt + 0.25, 0.2);
+  }
+  if (F > CRASH.tyre) { const i = (Z < 0 ? 1 : 3) + (X > 0 ? 1 : 0); if (Math.abs(Math.abs(Z) - d.base / 2) < 0.95 && Math.abs(X) > hx * 0.4) popTyre(world, v, i); }
+}
+export function popTyre(world, v, i) {
+  const t = v.att[`wheel${i}`], d = VEHICLES[v.type]; if (!t || t.flat) return; t.flat = true; v.settled = false;
+  const [x, z] = toWorld(v, (i % 2 ? -1 : 1) * d.track / 2, (i < 3 ? -1 : 1) * d.base / 2); world.emit({ type: 'pop', x, y: v.y + 0.3, z }); world.noise(x, z, 26);
+}
+
+/** Влучання кулі або удар зброєю в точку світу. Повертає матеріал, у який влучило. */
+export function hitCar(world, v, x, y, z, def, by) {
+  const d = VEHICLES[v.type], W = v.wear, [lx, lz] = toLocal(v, x, z), ly = y - v.y, hx = d.wid / 2, hz = d.len / 2, side = Math.abs(lx) / hx > Math.abs(lz) / hz, up = ly > d.belt + 0.03, cabin = lz > d.cabin[0] - 0.1 && lz < d.cabin[1] + 0.1;
+  if (up && cabin && ly < d.h - 0.1) {
+    const q = Math.min(Math.abs(lz - d.cabin[0]), Math.abs(lz - d.cabin[1])) < 0.06 ? (lz < 0 ? 'front' : 'rear') : lx < 0 ? 'left' : 'right';
+    if (!W.glass[q]) { if (q === 'front') crackFront(world, v, lx, ly, def.melee ? 0.6 : 0.45); else glassGone(world, v, q, lx, ly, lz); return 'glass'; }
+    return 'metal';
+  }
+  if (side && ly < 0.72) for (let i = 1; i < 5; i++) if (Math.sign(lx) === (i % 2 ? -1 : 1) && Math.hypot(Math.abs(lz - (i < 3 ? -1 : 1) * d.base / 2), ly - d.wheelR) < d.wheelR) { if (v.att[`wheel${i}`]) { if (!def.melee || def.damage > 25) popTyre(world, v, i); return 'rubber'; } }
+  if (!side && lz < 0 && Math.abs(Math.abs(lx) - (d.lamp?.[0] ?? hx - 0.22)) < 0.14 && Math.abs(ly - (d.lamp?.[1] ?? d.belt - 0.25)) < 0.16) W.off[`lamp${lx < 0 ? 'L' : 'R'}`] = 2;
+  if (def.melee) return 'metal';
+  v.hp = Math.max(0, v.hp - def.damage * ((d.rear ? lz > d.cabin[1] : lz < d.cabin[0]) ? 0.09 : 0.02)); // влучання в мотор
+  W.holes.push([lx, ly, lz, side ? Math.sign(lx) : 0, side ? 0 : Math.sign(lz)]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1;
+  return 'metal';
+}
+
+/** Набір інструментів рихтує кузов, ставить скло, фари й бампери, латає шини, фарбує все в один колір. */
+export function mend(v) {
+  const W = v.wear; W.dents = W.dents.map((q) => [...q.slice(0, 5), q[5] * 0.35, q[6]]).filter((q) => q[5] > 0.03);
+  Object.assign(W, { web: [], holes: [], off: {}, bent: 0, glass: freshWear().glass, rev: (W.rev ?? 0) + 1 });
+  delete v.raw; for (const it of Object.values(v.att)) if (it) delete it.dye;
+  for (const i of [1, 2, 3, 4]) if (v.att[`wheel${i}`]) delete v.att[`wheel${i}`].flat;
+}

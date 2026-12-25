@@ -1,22 +1,24 @@
 import { SENSES } from './config.js';
 import { clamp } from './rng.js';
+import { wornStats } from './wear.js';
 
 /* Помітність: що видно (exposure) і що чутно (noise). Однаково діє на зомбі й тварин. */
 const TAU = Math.PI * 2;
 export const wrap = (a) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-export const buildingAt = (world, x, z) => world.map.buildings.find((b) => b.inside && x > b.inside.minX && x < b.inside.maxX && z > b.inside.minZ && z < b.inside.maxZ);
+export const buildingAt = (world, x, z) => world.map.buildingAt ? world.map.buildingAt(x, z) : world.map.buildings.find((b) => b.inside && x > b.inside.minX && x < b.inside.maxX && z > b.inside.minZ && z < b.inside.maxZ);
 
 /** 0..1: наскільки гравець впадає в око. Поза, рух, світло, кущі, трава, дощ. */
 export function exposure(world, p) {
   const car = p.vehicle === null ? null : world.carOf(p), night = world.nightness();
   let e = car ? 1 : p.crouched ? (p.pace > 0.5 ? 0.36 : 0.24) : p.pace > 5 ? 1 : p.pace > 0.6 ? 0.74 : 0.56;
-  const lit = car ? car.lights : p.flashlight, fire = world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 6);
+  const lit = car ? car.lights : p.flashlight, fire = !!p.gear?.carry?.lit || world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 6);
   e *= lit && night > 0.4 ? 1.1 : 1 - night * (fire ? 0.2 : 0.62);
   if (!car) {
     if (world.map.bushes.some((b) => Math.abs(b.x - p.x) < 1.4 && Math.abs(b.z - p.z) < 1.4)) e *= p.crouched ? 0.35 : 0.65;
     else if (p.crouched && !world.map.isRoad(p.x, p.z) && !buildingAt(world, p.x, p.z)) e *= 0.75;
   }
-  return clamp(e * (1 - world.weather.rain * 0.25), 0, 1.1);
+  if (!car && p.gear) e *= wornStats(p).hide;
+  return clamp(e * (1 - world.weather.rain * 0.25), 0, 1.2);
 }
 
 /** Сила, з якою істота бачить гравця: 0 це не бачить, далі що ближче, то більше. */

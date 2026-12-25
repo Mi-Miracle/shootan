@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { GRIPS, LOADS, MELEE } from '../src/client/motions.js';
+import { RECIPES } from '../src/sim/survival.js';
 import { World } from '../src/sim/world.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { allItems, countItem, containersOf, sizeOf, cargoSize } from '../src/sim/inventory.js';
@@ -285,7 +287,7 @@ test('велику деталь несуть у руках: без бігу й �
   const [w, p] = fresh(); w.zombies = []; tele(w, p, village.x, village.z); const e = w.make('engine'); w.giveOrDrop(p, e); assert.equal(p.gear.carry, e); const g = w.make('knife'); p.gear.melee = g; w.action('p', { type: 'use', uid: g.uid }); assert.equal(p.gear.carry, null); assert.equal(p.held, g.uid); assert.ok(w.loot.has(e.uid));
 });
 test('сильний удар зриває капот справжньою річчю, каркас варять з брухту', () => {
-  const [w, p, v] = crash('concrete', 17); assert.equal(v.att.hood, null); const l = [...w.loot.values()].find((q) => q.it.item === 'hood'); assert.deepEqual(l.it.dye, [v.type, v.color]);
+  const [w, p, v] = crash('concrete', 17); assert.equal(v.att.hood, null); const l = [...w.loot.values()].filter((q) => q.it.item === 'hood').sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[0]; assert.deepEqual(l.it.dye, [v.type, v.color]);
   w.leaveCar(p); w.vehicles = []; p.gear.back = w.make('milpack'); for (const i of [['toolbox', 1], ['scrap', 4], ['scrap', 4]]) w.stow(p, w.make(...i)); p.hp = 100; const r = map.roads.find((q) => q.pts.length > 5).pts; tele(w, p, r[5][0], r[5][1]); w.setInput('p', { yaw: Math.atan2(-(r[8][0] - r[5][0]), -(r[8][1] - r[5][1])) }); run(w, 0.2);
   w.action('p', { type: 'craft', id: 'carframe' }); run(w, 10); assert.equal(w.vehicles.length, 1); assert.ok(w.vehicles[0].raw && w.vehicles[0].type === 'zaz'); assert.equal(has(p, 'scrap'), 0);
 });
@@ -328,4 +330,30 @@ test('поєднання зі зброєю: набої з рук, модуль, 
 test('обмін у руках і Q на землі нічого не гублять', () => {
   const [w, p] = stuffed(), a = lay(w, p, 'wood'), b = lay(w, p, 'hide'), to = { kind: 'gear', slot: 'carry' }; w.action('p', { type: 'put', uid: a.uid, to }); w.action('p', { type: 'put', uid: b.uid, to }); assert.equal(p.gear.carry, b); assert.ok([...w.loot.values()].some((l) => l.it === a));
   const pack = w.make('schoolbag'); pack.cargo.push(Object.assign(w.make('stew'), { cx: 0, cy: 0, cr: 0 })); w.placeLoot(pack, p.x, p.y, p.z); p.gear.back = w.make('milpack'); w.action('p', { type: 'put', uid: pack.uid, to }); assert.equal(p.gear.carry, pack); w.action('p', { type: 'use', uid: pack.uid }); assert.equal(p.gear.back, pack); assert.equal(p.gear.carry.item, 'milpack');
+});
+
+// ---------- арсенал і кров ----------
+test('у кожної зброї є рухи рук, держак і набої', () => {
+  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon') { if (d.melee) assert.ok(GRIPS[id] && MELEE[d.grip], id); else { assert.ok(LOADS[id] && d.load, id); assert.equal(ITEMS[d.ammo]?.kind, 'ammo', id); } }
+  const found = new Set(Object.values(LOOT_TABLES).flat().map((r) => r[0])), made = new Set(Object.values(RECIPES).map((r) => r.out?.[0])); for (const [id, d] of Object.entries(ITEMS)) if (['weapon', 'ammo'].includes(d.kind)) assert.ok(found.has(id) || made.has(id), `${id} ніде взяти`);
+});
+test('кожна зброя ближнього бою влучає після замаху, а не одразу', () => {
+  for (const [id, d] of Object.entries(ITEMS)) if (d.melee) {
+    const [w, p] = fresh(); tele(w, p, ...field); arm(w, p, id); const z = makeZombie(w, field[0] + 1.3, field[1]); z.yaw = Math.PI / 2; z.timer = 99; z.tx = z.x; z.tz = z.z; w.zombies = [z]; const hp = z.hp;
+    w.setInput('p', { yaw: -Math.PI / 2, pitch: -0.25, fire: true }); w.step(); assert.equal(z.hp, hp, `${id}: без замаху`); w.setInput('p', { yaw: -Math.PI / 2, pitch: -0.25 }); run(w, d.rate * 0.4); assert.ok(z.hp < hp, `${id}: не влучив`);
+  }
+});
+test('арбалет стріляє тихо, стрілу можна підібрати, саморобки клинять частіше', () => {
+  const [w, p] = fresh(); w.zombies = []; w.loot.clear(); tele(w, p, ...field); const g = arm(w, p, 'crossbow', 1); let far = 0; const old = w.noise.bind(w); w.noise = (x, z, r, who) => { far = Math.max(far, r); old(x, z, r, who); };
+  for (let i = 0; i < 12; i++) { g.ammo = 1; w.setInput('p', { pitch: -0.4, fire: true }); w.step(); w.setInput('p', { pitch: -0.4 }); run(w, 0.7); } assert.ok(far < 12, `чутно за ${far} м`); assert.ok([...w.loot.values()].some((l) => l.it.item === 'bolt'));
+  assert.ok(ITEMS.borz.tough > 1 && !g.jam);
+});
+test('рана забирає кров, без крові падає здоров\'я, аптечка повертає', () => {
+  const [w, p] = fresh(); w.zombies = []; p.bleeding = 2; run(w, 10); assert.ok(p.blood < 92 && p.hp === 100, `кров ${p.blood}`); p.blood = 20; run(w, 5); assert.ok(p.hp < 99);
+  const k = w.make('medkit'); w.stow(p, k); const b = p.blood; w.action('p', { type: 'use', uid: k.uid }); run(w, 4.2); assert.equal(p.bleeding, 0); assert.ok(p.blood > b + 25);
+});
+test('зі своєї двостволки виходить обріз, з мотлоху решта саморобок', () => {
+  const [w, p] = fresh(); w.zombies = []; w.loot.clear(); tele(w, p, ...field); p.gear.back = w.make('milpack'); p.gear.shoulder = w.make('shotgun'); w.stow(p, w.make('toolbox')); w.action('p', { type: 'craft', id: 'sawnoff' }); run(w, 6);
+  const all = () => [...allItems(p), ...[...w.loot.values()].map((l) => l.it)]; assert.ok(all().some((i) => i.item === 'sawnoff')); assert.ok(!all().some((i) => i.item === 'shotgun'));
+  for (const id of ['shiv', 'nailbat', 'spear', 'sawclub', 'crossbow', 'pipegun', 'pipeshot', 'borz']) { for (const [i, n] of Object.entries(RECIPES[id].need)) w.dropNear(p, w.make(i, n)); w.action('p', { type: 'craft', id }); run(w, RECIPES[id].time + 0.5); assert.ok(all().some((i) => i.item === id), id); }
 });

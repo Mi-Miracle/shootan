@@ -108,7 +108,8 @@ function handle(e) {
       sound.shot(e.item, e.quiet); if (mine) { const k = e.kick; vm.shot(k); recoil += k * 0.011 * (input.ads ? 0.75 : 1); input.yaw += (Math.random() - 0.5) * k * 0.006; }
       fx.shot(camera.localToWorld(new THREE.Vector3(input.ads ? 0 : 0.17, -0.1, -0.9)), e.hits, e.quiet); mark(e.hits); break;
     }
-    case 'melee': if (mine) { sound.swing(); vm.melee(); } mark(e.hits); break;
+    case 'windup': if (mine) { sound.swing(); vm.melee(); } break;
+    case 'melee': mark(e.hits); break;
     case 'rung': if (mine) sound.rung(1.3); break;
     case 'growl': sound.growl(e, e.angry); break;
     case 'zdeath': sound.growl(e, false); break;

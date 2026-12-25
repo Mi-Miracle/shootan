@@ -26,6 +26,17 @@ if (v === 'cars') { // &one=niva&a=0.7: одна модель під кутом;
   if (one) { const d = +(q.get('d') ?? 5.4), tx = +(q.get('tx') ?? 0), ty = +(q.get('ty') ?? 0.75); cam.position.set(tx, +(q.get('y') ?? 1.9), -d); cam.lookAt(tx, ty, 0); } else { cam.position.set(0, 4.6, -13); cam.lookAt(0, 0.6, 1.6); }
 }
 if (v === 'props') { const { PROPS, propMats } = await lazy['../src/client/props3d.js'](); Object.keys(PROPS).forEach((k, i) => { const m = new THREE.Mesh(PROPS[k](), propMats); m.castShadow = true; m.position.set((i % 9 - 4) * 2.7, 0, Math.floor(i / 9) * 4); m.rotation.y = Math.PI + 0.4; s.add(m); }); cam.position.set(0, 9, -17); cam.lookAt(0, 0.5, 3); cam.fov = 45; }
+if (v === 'motion') { // рух від першої особи покадрово: &one=bat,ak&act=swing|reload|shot|run|use|draw|ads|walk
+  const { ViewModel } = await import('../src/client/viewmodel.js'), q = new URLSearchParams(location.search), ids = (q.get('one') ?? 'bat').split(','), acts = (q.get('act') ?? 'swing').split(','), n = +(q.get('n') ?? 8), W = Math.floor(1600 / n), H = Math.round(W * 0.62), light = { env: 0.6, hemi: new THREE.HemisphereLight('#cfe0ea', '#6b6a55', 1.2), sun: new THREE.DirectionalLight('#fff0d8', 2.4) }, rows = ids.length * acts.length, DUR = { swing: 0.5, reload: 2.4, shot: 0.3, run: 0.8, walk: 0.9, use: 1.8, draw: 0.35, ads: 0.3 };
+  r.setSize(1600, rows * H); r.setScissorTest(true); r.setClearColor('#7f8b86'); let row = 0;
+  for (const id of ids) for (const act of acts) {
+    const vm = new ViewModel(s.environment), D = ITEMS[id], it = id === 'fists' ? null : { item: id, uid: 1, att: {}, count: 1, cargo: [], ammo: 5 }, me = { gear: { body: { item: 'hoodie' }, ...(D?.kind === 'weapon' ? {} : { carry: it }) }, grounded: true, pace: act === 'run' ? 6 : act === 'walk' ? 2.5 : 0, y: 0, action: null }, dur = act === 'swing' && D?.rate ? D.rate : act === 'reload' ? D.reload : DUR[act], look = { dx: 0, dy: 0, ads: act === 'ads' }, side = +(q.get('side') ?? 0), step = (dt) => vm.update(dt, me, look, light, W / H);
+    vm.set(null, me.gear); step(0.05); vm.set(it, me.gear); if (act !== 'draw') { const a = look.ads; look.ads = false; for (let k = 0; k < 40; k++) step(0.05); look.ads = a; } if (act === 'swing') { for (let k = 0; k <= side; k++) vm.melee(); } if (act === 'shot') vm.shot(D.kick); if (act === 'use' || act === 'reload') me.action = { type: act, uid: 1, t: 0, dur };
+    for (let c = 0; c < n; c++) { const y = (rows - 1 - row) * H; r.setViewport(c * W, y, W, H); r.setScissor(c * W, y, W, H); r.clear(); r.render(vm.scene, vm.cam); for (let k = 0; k < 6; k++) { if (me.action) me.action.t += dur / (n - 1) / 6; step(dur / (n - 1) / 6); } }
+    row++;
+  }
+  window.done = true; throw new Error('hands: готово');
+}
 if (v === 'hands') { // усе, що можна тримати, від першої особи; &p=0..: сторінка; &one=wood,knife
   const { ViewModel } = await import('../src/client/viewmodel.js'), q = new URLSearchParams(location.search), one = q.get('one'), all = Object.keys(ITEMS), n = one ? 1 : 24, ids = one ? one.split(',') : all.slice(+(q.get('p') ?? 0) * n, (+(q.get('p') ?? 0) + 1) * n), cols = one ? Math.min(3, ids.length) : 6, rows = Math.ceil(ids.length / cols), W = Math.floor(1440 / cols), H = Math.round(W * 0.66);
   r.setSize(1440, rows * H); r.setScissorTest(true); r.setClearColor('#7f8b86'); const light = { env: 0.6, hemi: new THREE.HemisphereLight('#cfe0ea', '#6b6a55', 1.2), sun: new THREE.DirectionalLight('#fff0d8', 2.4) }, out = [];

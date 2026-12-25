@@ -36,10 +36,11 @@ export class Sound {
     o.connect(lp).connect(g).connect(this.dest(pos, range)); o.start(t); o.stop(t + dur);
   }
   shot(item, quiet, pos) {
+    if (item === 'crossbow') { this.tone(0.12, 210, 70, 0.3, { pos }); this.hiss(0.09, 1500, 0.2, { type: 'bandpass', end: 500, pos }); return; }
     if (quiet) { this.hiss(0.14, 1900, 0.26, { end: 260, pos }); this.tone(0.07, 120, 60, 0.2, { pos }); this.click(0.03, 0.12); return; }
-    const [dur, f, v] = { mp5: [0.22, 3500, 0.5], svd: [0.7, 3100, 0.95], pistol: [0.28, 3800, 0.55], shotgun: [0.6, 2400, 0.95], rifle: [0.75, 3000, 0.95], ak: [0.32, 3200, 0.65] }[item] ?? [0.3, 3000, 0.6];
+    const [dur, f, v] = { mp5: [0.22, 3500, 0.5], svd: [0.7, 3100, 0.95], pistol: [0.28, 3800, 0.55], shotgun: [0.6, 2400, 0.95], rifle: [0.75, 3000, 0.95], ak: [0.32, 3200, 0.65], aksu: [0.34, 3700, 0.72], tt: [0.3, 4100, 0.6], cobalt: [0.34, 3400, 0.6], ppsh: [0.2, 3700, 0.52], borz: [0.22, 2900, 0.5], pump: [0.6, 2300, 0.95], sawnoff: [0.55, 2900, 1], pipegun: [0.55, 2000, 0.95], pipeshot: [0.65, 2000, 0.95] }[item] ?? [0.3, 3000, 0.6];
     this.hiss(dur, f, v, { end: 160 }); this.hiss(0.05, 6000, v * 0.5, { type: 'highpass' }); this.tone(dur * 0.5, 150, 42, v * 0.9); this.hiss(1.5, 700, v * 0.13, { end: 120, delay: 0.09 });
-    if (item === 'rifle') { this.click(0.5); this.click(0.85); }
+    if (item === 'rifle') { this.click(0.5); this.click(0.85); } if (item === 'pump') { this.click(0.3, 0.24); this.click(0.48, 0.26); }
   }
   click(delay = 0, v = 0.16) { this.hiss(0.035, 2600, v, { type: 'bandpass', q: 3, delay }); }
   reload(dur) { this.click(0.1); this.click(dur * 0.35); this.click(dur * 0.7, 0.2); this.click(dur * 0.92, 0.24); }

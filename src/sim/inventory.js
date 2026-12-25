@@ -60,6 +60,7 @@ export function takeItem(p, item, n) {
     const k = Math.min(n - got, it.count); it.count -= k; got += k;
     if (!it.count) c.cargo.splice(c.cargo.indexOf(it), 1);
   }
+  for (const s of ['shoulder', 'shoulder2', 'holster', 'melee']) if (got < n && p.gear[s]?.item === item) { got++; p.gear[s] = null; } // зброя, що йде на переробку
   return got;
 }
 

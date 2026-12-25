@@ -81,7 +81,7 @@ export class World {
     Object.assign(p, {
       x: s.x, z: s.z, y: this.map.terrain.height(s.x, s.z), vx: 0, vy: 0, vz: 0, grounded: true, landing: 0,
       yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, pace: 0, alive: true, vehicle: null, climb: null,
-      hp: 100, food: 75, water: 70, stamina: 100, winded: false, bleeding: 0, flashlight: false,
+      hp: 100, food: 75, water: 70, stamina: 100, winded: false, blood: 100, bleeding: 0, strike: null, flashlight: false,
       gear: Object.fromEntries(Object.keys(GEAR).map((k) => [k, null])), hotbar: new Array(PLAYER.hotbar).fill(null), held: null,
       cool: 0, trigger: false, action: null, kills: 0,
       warmth: 85, wet: 0, sick: 0, broken: false, felt: 20, exposure: 0.5, loud: 0, watched: 0, bornAt: this.time, cause: null,
@@ -387,6 +387,7 @@ export class World {
     p.food = clamp(p.food + (d.food ?? 0), 0, 100);
     p.water = clamp(p.water + (d.water ?? 0), 0, 100);
     p.hp = clamp(p.hp + (d.heal ?? 0), 0, 100);
+    if (d.blood) p.blood = Math.min(100, (p.blood ?? 100) + d.blood);
     if (d.stopBleed) p.bleeding = 0;
     if (d.splint && p.broken) { p.broken = false; this.say(p, 'Нога знову слухається'); }
     if (d.cure) p.sick = 0;
@@ -438,7 +439,7 @@ export class World {
       return;
     }
     if (f.kind === 'animal') {
-      if (!['knife', 'axe'].some((t) => has(p, t))) { this.say(p, 'Потрібен ніж або сокира'); return; }
+      if (!Object.keys(ITEMS).some((t) => ITEMS[t].sharp && has(p, t))) { this.say(p, 'Потрібне щось гостре: ніж, сокира, мачете'); return; }
       p.action = { type: 'skin', id: f.ref.id, t: 0, dur: 2.5 + SPECIES[f.ref.type].meat * 0.5, label: `Розбираю: ${SPECIES[f.ref.type].name}` }; this.emit({ type: 'use', player: p.id, kind: 'service' });
       return;
     }
@@ -609,14 +610,14 @@ export class World {
       if (v) { v.hp = Math.max(0, v.hp - dmg * 0.4); const open = v.att.doorL === null || v.att.doorR === null; dmg *= open ? 0.8 : 0.4; bleed = bleed && open; this.emit({ type: 'thump', x: v.x, y: v.y + 1, z: v.z }); }
     }
     p.hp -= dmg;
-    if (bleed) p.bleeding = Math.min(3, p.bleeding + 1);
+    if (bleed) { p.bleeding = Math.min(3, p.bleeding + 1); p.blood = Math.max(0, (p.blood ?? 100) - PLAYER.bloodHit); }
     this.emit({ type: 'hurt', player: p.id, dmg, x: from?.x, z: from?.z });
     if (p.hp <= 0) this.kill(p, cause);
   }
 
   kill(p, cause) {
     if (p.vehicle !== null) this.leaveCar(p);
-    p.hp = 0; p.alive = false; p.climb = null; p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
+    p.hp = 0; p.alive = false; p.strike = null; p.climb = null; p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
     for (const [slot, g] of Object.entries(p.gear)) {
       p.gear[slot] = null;
       if (g) this.placeLoot(g, p.x + this.rng.range(-0.9, 0.9), p.y + 0.6, p.z + this.rng.range(-0.9, 0.9));
@@ -686,17 +687,19 @@ export class World {
     if (!p.food) dh -= c.starvePerSec;
     if (!p.water) { dh -= c.starvePerSec; cause = 'thirst'; }
     if (p.warmth < SURVIVAL.coldAt) { dh -= SURVIVAL.coldPerSec * (1 - p.warmth / SURVIVAL.coldAt); cause = 'cold'; }
-    if (p.bleeding) { dh -= c.bleedPerSec * p.bleeding; cause = 'bleed'; }
+    p.blood = clamp((p.blood ?? 100) + (p.bleeding ? -c.bloodPerSec * p.bleeding : p.food > 30 && p.water > 30 ? c.bloodRegen : 0) * dt, 0, 100);
+    if (p.blood < c.bloodLow) { dh -= c.bloodFaint * (1 - p.blood / c.bloodLow); cause = 'bleed'; }
     if (!dh && p.food > 45 && p.water > 45 && !p.sick && p.warmth > 35) dh = c.regenPerSec;
     p.hp = Math.min(100, p.hp + dh * dt);
     if (p.hp <= 0) { this.kill(p, cause); return; }
 
     if (p.action && (p.action.t += dt) >= p.action.dur) this.finishAction(p);
     p.cool -= dt;
-    if (p.vehicle === null && !p.climb) this.stepWeapon(p, sprint);
+    if (p.vehicle === null && !p.climb) this.stepWeapon(p, sprint, dt);
   }
 
-  stepWeapon(p, sprint) {
+  stepWeapon(p, sprint, dt) {
+    if (p.strike && (p.strike.t -= dt) <= 0) { const { def, item } = p.strike; p.strike = null; this.strike(p, def, item); }
     const I = p.input, fresh = I.fire && !p.trigger;
     p.trigger = I.fire;
     if (!I.fire || p.cool > 0 || p.action) return;
@@ -707,14 +710,15 @@ export class World {
     if (def.mag) {
       if (s.jam) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.say(p, 'Заклинило: натисни R'); } return; }
       if (s.ammo <= 0) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.startReload(p); } return; }
-      s.ammo--; s.cond = Math.max(0, (s.cond ?? 100) - (def.auto ? 0.09 : 0.25));
-      if (s.cond < 75 && this.rng.chance(((75 - s.cond) / 75) ** 2 * 0.07)) s.jam = true;
+      s.ammo--; s.cond = Math.max(0, (s.cond ?? 100) - (def.auto ? 0.09 : 0.25) * (def.wear ?? 1));
+      if (s.cond < 75 && this.rng.chance(((75 - s.cond) / 75) ** 2 * 0.07 * (def.tough ?? 1))) s.jam = true;
     } else if (p.stamina < 6) return; else p.stamina -= def.tire;
     p.cool = def.rate;
+    if (def.melee) { p.strike = { t: def.rate * (def.wind ?? 0.28), def, item: s && def !== FISTS ? s.item : 'fists' }; this.emit({ type: 'windup', player: p.id, item: p.strike.item }); return; } // удар влучає після замаху
 
     const eye = p.y + (p.crouched ? PLAYER.crouchEye : PLAYER.eye);
-    let spread = def.melee ? 0 : def.spread;
-    if (!def.melee && !def.fixedSpread) spread *= (I.ads ? 1 : 3) * (sprint ? 2 : p.pace > 1 ? 1.5 : 1) * (p.crouched ? 0.75 : 1);
+    let spread = def.spread;
+    if (!def.fixedSpread) spread *= (I.ads ? 1 : 3) * (sprint ? 2 : p.pace > 1 ? 1.5 : 1) * (p.crouched ? 0.75 : 1);
     if (def.mag && !I.ads && !def.fixedSpread) spread = Math.max(spread, 1.2);
     if (def.mag && p.warmth < 35) spread += 0.6; // тремтять руки
     const hits = []; this.through = [];
@@ -723,13 +727,21 @@ export class World {
       const yaw = p.yaw + Math.cos(a) * r, pitch = p.pitch + Math.sin(a) * r, cp = Math.cos(pitch);
       hits.push(this.trace(p, p.x, eye, p.z, -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp, def));
     }
-    this.emit({ type: def.melee ? 'melee' : 'shot', player: p.id, item: s && def !== FISTS ? s.item : 'fists', quiet: s?.att?.muzzle?.item === 'silencer', kick: def.kick, x: p.x, y: eye, z: p.z, hits: [...hits, ...this.through] });
+    if (def.silent && hits[0].kind && hits[0].kind !== 'glass' && this.rng.chance(0.7)) this.placeLoot(this.make(def.ammo), hits[0].x, hits[0].y, hits[0].z); // стрілу можна підібрати
+    this.emit({ type: 'shot', player: p.id, item: s.item, quiet: def.silent || s.att?.muzzle?.item === 'silencer', kick: def.kick, x: p.x, y: eye, z: p.z, hits: [...hits, ...this.through] });
     this.noise(p.x, p.z, def.noise, p);
+  }
+
+  /** Мить, коли зброя ближнього бою долітає до цілі. */
+  strike(p, def, item) {
+    const eye = p.y + (p.crouched ? PLAYER.crouchEye : PLAYER.eye), cp = Math.cos(p.pitch); this.through = [];
+    const h = this.trace(p, p.x, eye, p.z, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp, def);
+    this.emit({ type: 'melee', player: p.id, item, x: p.x, y: eye, z: p.z, hits: [h, ...this.through] }); this.noise(p.x, p.z, def.noise, p);
   }
 
   /** Куля летить дугою: відрізки по 45 м, ствол пристріляно на 100 м. */
   trace(p, x, y, z, dx, dy, dz, def) {
-    const max = def.range ?? 320, speed = def.melee || def.pellets ? 0 : def.speed ?? 700, up = speed ? 9.8 * 100 / (2 * speed * speed) : 0;
+    const max = def.range ?? def.far ?? 320, speed = def.melee || def.pellets ? 0 : def.speed ?? 700, up = speed ? 9.8 * (def.zero ?? 100) / (2 * speed * speed) : 0;
     let gone = 0, h = null; const hl = Math.hypot(dx, dz) || 1;
     if (!speed) return this.traceLine(p, x, y, z, dx, dy, dz, def, max, 0);
     while (gone < max) {

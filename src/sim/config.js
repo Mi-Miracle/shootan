@@ -9,7 +9,9 @@ export const PLAYER = {
   hotbar: 8, start: { body: 'hoodie', legs: 'jeans', feet: 'sneakers', shoulder: 'ak', melee: 'knife' },
   pockets: [['ammo545', 60], ['bandage', 2], ['matches', 8], ['apple', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
   foodPerSec: 100 / (30 * 60), waterPerSec: 100 / (22 * 60),
-  starvePerSec: 0.45, bleedPerSec: 0.5, regenPerSec: 0.35,
+  starvePerSec: 0.45,
+  bloodPerSec: 0.55, bloodRegen: 0.12, bloodLow: 50, bloodFaint: 1.1, bloodHit: 4, // кров: втрата на рану за секунду, відновлення, від якої позначки падає здоров'я і як швидко, втрата від кривавого удару
+  regenPerSec: 0.35,
   staminaDrain: 11, staminaRegen: 13, reach: 2.7,
 };
 

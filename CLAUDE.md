@@ -18,8 +18,10 @@
 - Старіння стін (патьоки, облуплення): `aged()` у `textures.js`, список `AGED`.
 - Декор без колізій (наличники, картини, пеньки) ставить `decor()` у `scenery.js`, моделі в `props3d.js`.
 - Руки: `gear.carry` тримає будь-яку річ; `burden`/`bulky` в `inventory.js`, числа `HANDS` у `config.js`. Речі з `carry` не гріють і не захищають. Поєднання (річ у руках + інша): `combos()` у `src/sim/combine.js`, дії `combine`/`join` у `world.js`; новий рецепт у `RECIPES` поєднується сам, `with` задає необов'язковий інструмент. Як річ лежить у кистях: таблиця `HOLD` у `viewmodel.js` (`wrap` у кулаку, `tray` на долоні, `handle` за ручку, інакше обома руками); нову річ перевірити в `dev/gallery.html?v=hands&one=назва`.
+- Зброя: записи в `items.js` (`grip` ближнього бою, `load` вид перезарядки, `wear`/`tough` для саморобок), моделі в `items3d.js` і `arms3d.js` (рухомі частини позначає `mv('mag'|'bolt'|'barrel'…)`), місця рук у `GUN`/`ARM_GUNS`. Рухи: `src/client/motions.js` (ключові пози ударів `MELEE`, хват `GRIPS`, перезарядка `LOADS`/`STAGE`), веде їх `work()` у `viewmodel.js`. Удар влучає після замаху: `p.strike` у `world.js`, мить 0.28 має збігатися з `HIT`. Дивитися покадрово: `dev/gallery.html?v=motion&one=bat,ak&act=swing|reload|shot|run|use|draw|ads`.
+- Кров (`p.blood`) окремо від здоров'я: рани забирають її, нижче `PLAYER.bloodLow` падає здоров'я.
 - Екрани: `inventory-ui.js` (перетягування), `mapview.js` (мапа), `doll.js` (фігура гравця), `hud.js` (решта).
-- `dev/gallery.html?v=items|hands|guns|humans|portrait|face|animals|cars|props` (для авто ще `&one=niva&hit=1..3&off=doorL,hood&frame=1`) показує моделі окремо від гри (лише в режимі dev).
+- `dev/gallery.html?v=items|hands|motion|guns|humans|portrait|face|animals|cars|props` (для авто ще `&one=niva&hit=1..3&off=doorL,hood&frame=1`) показує моделі окремо від гри (лише в режимі dev).
 - Збереження: ключ у `connection.js` і поле `v` у `world.js`. Якщо формат змінився, збільшити обидва.
 - Тексти в грі українською.
 - Моделі, текстури й звуки створюються кодом, зовнішніх файлів немає.

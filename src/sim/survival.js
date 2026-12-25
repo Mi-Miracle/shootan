@@ -37,10 +37,20 @@ export const RECIPES = {
   cardoor: { name: 'Двері авто', need: { scrap: 3 }, tool: 'toolbox', out: ['door', 1], time: 5, about: 'Підходять з будь-якого боку' },
   carhood: { name: 'Капот', need: { scrap: 3 }, tool: 'toolbox', out: ['hood', 1], time: 5, about: 'Закриває двигун' },
   cartrunk: { name: 'Кришка багажника', need: { scrap: 3 }, tool: 'toolbox', out: ['trunk', 1], time: 5, about: 'Для будь-якого авто' },
+  shiv: { name: 'Заточка', need: { scrap: 1, bandage: 1 }, out: ['shiv', 1], time: 3, about: 'Уламок металу, обмотаний ганчіркою' },
+  nailbat: { name: 'Дрюк із цвяхами', need: { wood: 2, scrap: 1 }, out: ['nailbat', 1], time: 4, about: 'Б\'є сильніше за биту' },
+  spear: { name: 'Спис', need: { wood: 2, scrap: 1, bandage: 1 }, out: ['spear', 1], time: 4.5, about: 'Найдовший: б\'є майже за три метри' },
+  sawclub: { name: 'Сокира з пилки', need: { wood: 1, scrap: 2 }, tool: 'toolbox', out: ['sawclub', 1], time: 5, about: 'Рубає і зомбі, і дерева' },
+  crossbow: { name: 'Арбалет', need: { wood: 3, scrap: 2, bandage: 1 }, tool: 'toolbox', out: ['crossbow', 1], time: 8, about: 'Майже безшумний, стріли можна підібрати' },
+  bolts: { name: 'Арбалетні стріли', need: { wood: 1, scrap: 1 }, tool: 'knife', out: ['bolt', 5], time: 3, about: 'П\'ять стріл' },
+  pipegun: { name: 'Самопал', need: { wood: 1, scrap: 2 }, tool: 'toolbox', out: ['pipegun', 1], time: 6, about: 'Один постріл 12 калібру зблизька. Клинить' },
+  pipeshot: { name: 'Саморобна рушниця', need: { wood: 2, scrap: 3 }, tool: 'toolbox', out: ['pipeshot', 1], time: 7, about: 'Труба на дошці, 12 калібр. Клинить' },
+  borz: { name: 'Саморобний ПП', need: { wood: 1, scrap: 5 }, tool: 'toolbox', out: ['borz', 1], time: 9, about: 'Стріляє чергами набоями 9×18. Клинить часто' },
+  sawnoff: { name: 'Обріз', need: { shotgun: 1 }, tool: 'toolbox', out: ['sawnoff', 1], time: 5, about: 'Зі своєї двостволки: влазить у кобуру, зблизька страшний' },
   furpack: { name: 'Рюкзак зі шкіри', need: { hide: 4 }, tool: 'knife', out: ['backpack', 1], time: 5, about: 'Місце 7×6' },
 };
 /** Що можна пустити в діло: у руках, у сумках і (near) на землі поруч. */
-const stock = (p, near = []) => [...(p.gear.carry ? [p.gear.carry] : []), ...containersOf(p).flatMap((c) => c.cargo), ...near];
+const stock = (p, near = []) => [...(p.gear.carry ? [p.gear.carry] : []), ...['shoulder', 'shoulder2', 'holster', 'melee'].map((s) => p.gear[s]).filter(Boolean), ...containersOf(p).flatMap((c) => c.cargo), ...near];
 export const cargoCount = (p, item, near) => stock(p, near).reduce((n, i) => n + (i.item === item ? i.count : 0), 0);
 export const clothOf = (p) => stock(p).find((i) => ITEMS[i.item].cloth && !i.cargo?.length);
 export const has = (p, item, near) => Object.values(p.gear).some((g) => g?.item === item) || cargoCount(p, item, near) > 0;

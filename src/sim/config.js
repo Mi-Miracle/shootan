@@ -42,6 +42,13 @@ export const CAMP = { start: 240, max: 600, roast: 25, fry: 18, burn: 60, stick:
 export const RADIO = { min: 1440, max: 1480, pause: [25, 45], log: 30 };
 // Дрібні речі, секунд: на скільки заводять будильник, скільки він дзвонить і як далеко (м), мелодія на гармошці й скільки сил вона дає біля вогню, фальшфеєр і як далеко його видно, лампа на повному жирі; throwUp: з якою силою кидають річ
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
+// Зсуви й радіація. cell: сторона клітини, у якій може бути гніздо (острів, Зона), chance: як часто; reveal: з якої відстані камертон виводить знахідку, hear: звідки він гуде;
+// dose: набирання за секунду в найгарячішому місці, fade: сама минає, hurtAt: з якої позначки болить; warn, peak: скільки триває заграва, calm: перерва між ними, skyDose і skyHurt просто неба
+export const RIFT = { cell: [170, 380], chance: [0.42, 0.4], hear: 38, reveal: 2.4, dose: 1.5, fade: 0.05, hurtAt: 45, hurt: 0.9, pill: 0.45, warn: 75, peak: 45, calm: [1500, 2700], skyDose: 1.5, skyHurt: 2.2 };
+// Риболовля й сильця, секунд. bite: коли клює, window: скільки є часу підсікти, bait: у скільки разів швидше з наживкою; snare: за скільки щось попадеться і як далеко треба відійти
+export const HUNT = { bite: [9, 26], window: 1.7, bait: 0.45, big: 0.22, snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
+// Сон: годин щонайбільше вдень, коли вставати, за годину: голод, спрага, здоров'я, кров; quiet: зомбі ближче не дадуть заснути
+export const SLEEP = { nap: 3, wake: 6.5, food: 2.4, water: 3.1, hp: 7, blood: 4, quiet: 35, fall: 4.5, beds: ['bed', 'cot', 'medbed', 'sofa', 'mattress', 'gurney'] };
 // Куди сягає рука по гілки й каміння: скільки дає один кущ чи камінь, за скільки секунд відростає (знаходиться) знову
 export const FORAGE = { bush: { item: 'stick', n: 1, max: 3, time: 1.7 }, rock: { item: 'stone', n: 2, max: 10, time: 1.5 }, regrow: 1800 };
 

@@ -1,3 +1,4 @@
+import { RIFTS, riftsNear } from './rift.js';
 import { RADIO } from './config.js';
 import { buildingAt } from './senses.js';
 import { wornStats } from './wear.js';
@@ -30,6 +31,8 @@ const where = (q, p, d) => `${sideOf(q.x - p.x, q.z - p.z)}, ${far(d)}`;
 /** Текст передачі станції id. */
 export function broadcast(world, p, id = 'weather') {
   const w = world.weather, places = by(world.map.places.filter((q) => q.name), p).filter(([q, d]) => d > q.r);
+  const S = world.storm; if (id === 'weather' && S.phase === 'warn') return `Увага, заграва. За ${Math.max(10, Math.round(S.t / 10) * 10)} секунд усім під дах`; if (id === 'weather' && S.phase === 'peak') return 'Не виходьте надвір. Не дивіться на небо';
+  if (id === 'weather' && S.t < 300) return 'Прилади сходять з розуму: найближчим часом буде заграва';
   if (id === 'weather') return `${w.to > w.rain + 0.1 ? 'Дощ сильнішає' : w.rain > 0.1 ? `Дощ ущухне десь за ${Math.max(1, Math.round(w.next / 60))} год` : w.next < 150 ? `За ${Math.max(1, Math.round(w.next / 60))} год може задощити` : 'Найближчим часом сухо'}. Повітря ${Math.round(17 - world.nightness() * 11 - w.rain * 4)}°${(w.mud ?? 0) > 0.35 ? '. Ґрунтові дороги розкисли' : (w.film ?? 0) > 0.3 ? '. Асфальт слизький' : ''}`;
   if (id === 'army') {
     const live = world.zombies.filter((z) => z.state !== 'dead'), horde = by(live.filter((z) => z.pack), p).find(([, d]) => d < 450);
@@ -39,7 +42,7 @@ export function broadcast(world, p, id = 'weather') {
   if (id === 'stalkers') { if (!places.length) return 'Хтось мовчки дихає в мікрофон'; const [q, d] = world.rng.pick(places.slice(0, 4)); return `${world.rng.pick(['Бачив там людей', 'Кажуть, ще не все винесли', 'Уночі туди не ходи', 'Там можна перечекати'])}: ${q.name}, ${where(q, p, d)}`; }
   if (id === 'rescue') {
     const well = by(world.map.wells, p)[0], car = by(world.vehicles.filter((v) => !v.starter && v.driver === null), p)[0], l = [];
-    if (well) l.push(`Чиста вода: криниця ${where(well[0], p, well[1])}`); if (car) l.push(`Покинуте авто ${where(car[0], p, car[1])}`); return l.length ? world.rng.pick(l) : 'Тримайтеся, допомога в дорозі';
+    const rift = by(riftsNear(world, p.x, p.z, 260), p)[0]; if (rift) l.push(`Обережно, ${RIFTS[rift[0].kind].name.toLowerCase()} ${where(rift[0], p, rift[1])}`); if (well) l.push(`Чиста вода: криниця ${where(well[0], p, well[1])}`); if (car) l.push(`Покинуте авто ${where(car[0], p, car[1])}`); return l.length ? world.rng.pick(l) : 'Тримайтеся, допомога в дорозі';
   }
   if (id === 'numbers') { // азимут і відстань до місця, де лишилася зброя
     const q = by(world.map.places.filter((o) => ['military', 'army', 'checkpoint', 'duga', 'lab', 'camp'].includes(o.kind)), p).find(([o, d]) => d > o.r); if (!q) return 'Нуль, нуль, нуль. Кінець передачі';

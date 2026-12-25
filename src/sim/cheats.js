@@ -5,6 +5,7 @@ import { ITEMS, fitsAtt, partFor } from './items.js';
 import { freshHealth } from './health.js';
 import { freshWear } from './damage.js';
 import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
+import { RIFTS, nestsNear, startStorm } from './rift.js';
 import { KINDS, rollZombie } from './zombies.js';
 
 /*
@@ -21,6 +22,8 @@ export const KITS = {
   medic: { name: 'Медик', items: [['medkit'], ['bandage', 5], ['tourniquet'], ['suture'], ['pills', 4], ['painkillers', 4], ['charcoal', 3], ['bloodbag'], ['ivset'], ['bloodtest']] },
   camp: { name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 18], ['tripod'], ['spit'], ['grill'], ['rack'], ['logseat'], ['canopy'], ['hide', 2], ['rope', 2], ['rawmeat', 3]] },
   craft: { name: 'Майстер', items: [['toolbox'], ['hammer'], ['sewkit'], ['knife'], ['axe'], ['scrap', 8], ['wire', 6], ['nails', 40], ['cloth', 20], ['tanned', 8], ['rope', 4], ['board', 4], ['powder', 8], ['glue', 3], ['tin', 4], ['fat', 4], ['stick', 5]] },
+  rift: { name: 'Зсуви й промені', items: [['tuner'], ['dosimeter'], ['leadcase'], ['iodar', 4], ['stone', 6], ['gasmask'], ['filter']] },
+  wild: { name: 'Рибалка, сильця, сон', items: [['rod'], ['snare', 3], ['bedroll'], ['guts', 4], ['matches', 5], ['wood', 6], ['spit'], ['fish', 2]] },
   toys: { name: 'Дрібниці', items: [['radio'], ['alarm'], ['harmonica'], ['lamp'], ['lighter'], ['flare', 1], ['flare', 1], ['torch']] },
   haul: { name: 'Вантаж і вода', items: [['woodchest'], ['metalchest'], ['drumbox'], ['ammocrate'], ['roofbox'], ['cooler'], ['toolcase'], ['canteen'], ['pot'], ['chlorine', 4], ['matches', 5], ['wood', 4], ['crowbar']] },
   tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
@@ -46,7 +49,7 @@ function kit(w, p, id) {
   for (const [i, n] of K.items) pack(w, p, full(w, i, n ?? 1)); w.tidy(p); w.say(p, `Набір «${K.name}» видано`);
 }
 function heal(w, p) {
-  const { bloodType, bloodKnown } = p; Object.assign(p, freshHealth(w.rng), { bloodType, bloodKnown, hp: 100, blood: 100, food: 100, water: 100, stamina: 100, winded: false, warmth: 90, wet: 0, broken: false, badWater: 0 });
+  const { bloodType, bloodKnown } = p; Object.assign(p, freshHealth(w.rng), { bloodType, bloodKnown, hp: 100, blood: 100, food: 100, water: 100, stamina: 100, winded: false, warmth: 90, wet: 0, broken: false, badWater: 0, rad: 0 });
 }
 function repair(w, p) {
   const fix = (it) => { if (!it) return; if (it.cond !== undefined) { it.cond = 100; it.jam = false; } for (const a of Object.values(it.att ?? {})) fix(a); };
@@ -61,6 +64,8 @@ function go(w, p, x, z) {
   Object.assign(p, { x: at[0], z: at[1], y: w.map.terrain.height(...at), vx: 0, vy: 0, vz: 0, climb: null, action: null, landing: 0, grounded: true });
 }
 
+/** Найближчий зсув, у якому ще не стоїш поруч. */
+function nearestRift(w, p) { for (const d of [150, 500, 1500]) { const l = nestsNear(w, p.x, p.z, d, true).flatMap((q) => q.list).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) > 20).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); if (l.length) return l[0]; } return null; }
 /** Дія cheat. Невідоме просто пропускаємо. */
 export function cheat(w, p, a) {
   if (!w.cheats) return; const f = (p.cheat ??= {});
@@ -71,6 +76,8 @@ export function cheat(w, p, a) {
     case 'give': give(w, p, a.item, a.n); break;
     case 'kit': kit(w, p, a.id); break;
     case 'fix': repair(w, p); break;
+    case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
+    case 'rift': { const a = nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
     case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;
     case 'animal': if (SPECIES[a.kind]) { const s = spot(w, p, 14, 0.8); if (s) w.animals.push(Object.assign(makeAnimal(w, a.kind, ...s), { herd: w.newId() })); } break;
     case 'car': if (VEHICLES[a.kind] && p.vehicle === null) { const s = spot(w, p, 7, 2.6); if (!s) { w.say(p, 'Тут немає рівного місця для авто'); break; } const v = makeCar(w, { type: a.kind, x: s[0], z: s[1], yaw: p.yaw + Math.PI / 2 }, true); v.hp = 100; v.fuel = VEHICLES[a.kind].tank; w.vehicles.push(v); } break;

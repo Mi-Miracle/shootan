@@ -22,6 +22,7 @@ export const KITS = {
   camp: { name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 18], ['tripod'], ['spit'], ['grill'], ['rack'], ['logseat'], ['canopy'], ['hide', 2], ['rope', 2], ['rawmeat', 3]] },
   craft: { name: 'Майстер', items: [['toolbox'], ['hammer'], ['sewkit'], ['knife'], ['axe'], ['scrap', 8], ['wire', 6], ['nails', 40], ['cloth', 20], ['tanned', 8], ['rope', 4], ['board', 4], ['powder', 8], ['glue', 3], ['tin', 4], ['fat', 4], ['stick', 5]] },
   toys: { name: 'Дрібниці', items: [['radio'], ['alarm'], ['harmonica'], ['lamp'], ['lighter'], ['flare', 1], ['flare', 1], ['torch']] },
+  haul: { name: 'Вантаж і вода', items: [['woodchest'], ['metalchest'], ['drumbox'], ['ammocrate'], ['roofbox'], ['cooler'], ['toolcase'], ['canteen'], ['pot'], ['chlorine', 4], ['matches', 5], ['wood', 4], ['crowbar']] },
   tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
 };
 

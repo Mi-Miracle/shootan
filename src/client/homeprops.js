@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { P, ball, box, cap, cyl, lathe, merge, torus } from './parts.js';
+import { STORE_PROPS } from './boxes3d.js';
 import { PROPS, letters } from './props3d.js';
 
 /* Побут покинутих будинків: меблі, сантехніка, сміття. Нуль на підлозі, спиною до -z. Настінне: нуль на стіні, лицем до +z. */
@@ -61,7 +62,7 @@ export const HOME = {
   ladder: (h) => { h = +h; return merge([...[-1, 1].flatMap((s) => [b('metal', 0.045, h, 0.045, '#8a5a3c', [s * 0.24, h / 2, 0]), b('metal', 0.045, 0.045, 0.5, '#8a5a3c', [s * 0.24, h, -0.24]), ...n(Math.max(1, Math.floor(h / 2.6)), (i) => b('metal', 0.03, 0.03, 0.26, RUST, [s * 0.24, 0.8 + i * 2.6, -0.13]))]), ...n(Math.floor((h - 0.7) / 0.31), (i) => P('metal', cyl(0.014, 0.014, 0.48, 6), i % 7 === 4 ? RUST : '#7c7f7d', [0, 0.28 + i * 0.31, 0], [0, 0, H]))]); },
   doorfall: () => merge([b('wood', 0.8, 0.045, 2, '#a39a80', [0, 0.05, 0], [0, 0.1, 0.03]), b('wood', 0.56, 0.05, 0.7, '#948b72', [0, 0.052, -0.45], [0, 0.1, 0.03]), b('wood', 0.56, 0.05, 0.8, '#948b72', [0, 0.052, 0.45], [0, 0.1, 0.03])]),
 };
-Object.assign(PROPS, HOME);
+Object.assign(PROPS, HOME, STORE_PROPS);
 
 /** Побита річ: частини випали або перекосилися, решта просіла. Береться та сама модель. */
 export function ruined(type, seed = 0) {

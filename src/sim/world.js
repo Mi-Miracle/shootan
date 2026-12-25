@@ -569,6 +569,8 @@ export class World {
   nearbyCars(p) { return this.vehicles.filter((v) => p.vehicle === v.uid || (Math.abs(p.y - v.y) < 2 && carDistance(v, p.x, p.z) < 1.9)).sort((a, b) => carDistance(a, p.x, p.z) - carDistance(b, p.x, p.z)); }
 
   /** На що дивиться гравець. Клієнт бере це для підказки. */
+  /** Чи нічого не затуляє точку на речі. Сама річ не рахується: упритул точка буває всередині неї. */
+  seesPart(ex, ey, ez, x, y, z, brk) { const l = Math.hypot(x - ex, y - ey, z - ez) || 1, h = this.map.col.raycast(ex, ey, ez, (x - ex) / l, (y - ey) / l, (z - ez) / l, l * 0.93); return !h || h.col?.brk === brk; }
   findInteract(p) {
     if (p.vehicle !== null) return { kind: 'exit' };
     const eye = p.y + (p.crouched ? PLAYER.crouchEye : PLAYER.eye), cp = Math.cos(p.pitch);
@@ -600,7 +602,7 @@ export class World {
     if (best) return best;
     for (const c of [...this.map.col.near(p.x, p.z, 2.3), ...this.map.soft.near(p.x, p.z, 2.3)]) { // шафи, скрині, крани
       const o = c.brk !== undefined && !c.gone && this.map.breakables[c.brk]; if (!o || (!STORES[o.kind] && !TAPS[o.kind]) || (TAPS[o.kind] && !STORES[o.kind] && o.ruin)) continue;
-      const [x, y, z] = aimAt(o, p.x, eye, p.z, dx, dy, dz), was = best; test(STORES[o.kind] ? 'box' : 'tap', o, x, y, z, BOXES.reach + 0.1); if (best !== was && !this.map.col.clear(p.x, eye, p.z, p.x + (x - p.x) * 0.93, eye + (y - eye) * 0.93, p.z + (z - p.z) * 0.93)) { best = was; score = was ? score : 0.86; }
+      const [x, y, z] = aimAt(o, p.x, eye, p.z, dx, dy, dz), was = best; test(STORES[o.kind] ? 'box' : 'tap', o, x, y, z, BOXES.reach + 0.1); if (best !== was && !this.seesPart(p.x, eye, p.z, x, y, z, c.brk)) { best = was; score = was ? score : 0.86; }
     }
     return best;
   }
@@ -1164,7 +1166,7 @@ export class World {
     const players = [...this.players.values()].map(({ input, action, vault, ...p }) => p);
     const zone = this.life?.save();
     const boxes = [...this.boxes.values()].filter((b) => b.mine || this.time - b.t < LOOT.boxHours);
-    return { v: 7, boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 3, zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 7, boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 4, zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   /** Збереження до магазинів і хвороб: кожна зброя дістає свій магазин, стара «хвороба» стає отруєнням. */
@@ -1197,7 +1199,7 @@ export class World {
       if (data.v < 6) for (const i of ['map', 'compass']) { const it = this.make(i); if (!this.stow(q, it, false)) this.lost = [...this.lost ?? [], [it, q]]; } // раніше мапа й компас були завжди
     }
     for (const v of this.vehicles) for (const s of slotsOf(v.type)) if (v.att[s] === undefined) v.att[s] = this.make(partFor(s)); for (const v of this.vehicles) for (const s of racksOf(v.type)) v.att[s] ??= null; // раніше двері, капот і двигун не були окремими речами
-    if (!this.life && (data.fleet ?? 0) < 3) for (const s of this.map.carSpots) if (s.late && (!data.fleet || s.late === 2) && !this.vehicles.some((v) => Math.hypot(v.x - s.x, v.z - s.z) < 7) && this.farFromPlayers(s.x, s.z, 7)) this.vehicles.push(makeCar(this, s, s.ready)); // збереження до появи нових авто
+    if (!this.life && (data.fleet ?? 0) < 4) for (const s of this.map.carSpots) if ((s.late === 3 || (s.late && (data.fleet ?? 0) < 3 && (!data.fleet || s.late === 2))) && !this.vehicles.some((v) => Math.hypot(v.x - s.x, v.z - s.z) < 7) && this.farFromPlayers(s.x, s.z, 7)) this.vehicles.push(makeCar(this, s, s.ready)); // збереження до появи нових авто
     this.loot = new Map(data.loot.map((l) => [l.id, l]));
     for (const [it, q] of this.lost ?? []) this.dropNear(q, it); delete this.lost;
     if (!this.life) { this.respawns = data.slain ?? []; this.animalRespawns = data.culled ?? []; this.zombies.splice(0, this.respawns.length); for (const q of this.animalRespawns) { const i = this.animals.findIndex((a) => a.type === q.type); if (i >= 0) this.animals.splice(i, 1); } } // вбиті лишаються вбитими, поки не мине час

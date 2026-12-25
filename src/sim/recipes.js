@@ -145,6 +145,9 @@ export const RECIPES = {
   gunkit: { cat: 'care', name: 'Ремкомплект зброяра', need: { scrap: 2, wire: 2, gunoil: 1, tape: 1 }, tool: 'toolbox', out: ['gunkit', 1], time: 9, about: 'Повертає зброї найкращий стан' },
   bonetape: { cat: 'care', name: 'Клейка стрічка', need: { cloth: 2, glue: 1 }, out: ['tape', 3], time: 4, about: 'Клапті, просочені кістковим клеєм' },
 
+  woodchest: { cat: 'mat', name: 'Дерев\'яна скриня', need: { board: 5, nails: 12, scrap: 1 }, tool: 'hammer', out: ['woodchest', 1], time: 9, about: 'Стоїть удома або їздить на даху чи в кузові авто' },
+  metalchest: { cat: 'mat', name: 'Залізна скриня', need: { scrap: 7 }, tool: 'toolbox', out: ['metalchest', 1], time: 10, about: 'Найбільша зі скринь, що їх можна нести' },
+
   // Авто
   carframe: { cat: 'car', name: 'Каркас «Запорожця»', need: { scrap: 8 }, tool: 'toolbox', frame: 'zaz', time: 9, about: 'Голий кузов на рівному місці перед тобою. Далі постав на нього двигун, двері, колеса та інше' },
   cardoor: { cat: 'car', name: 'Двері авто', need: { scrap: 3 }, tool: 'toolbox', out: ['door', 1], time: 5, about: 'Підходять з будь-якого боку' },

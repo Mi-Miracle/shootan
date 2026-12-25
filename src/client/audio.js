@@ -91,7 +91,7 @@ export class Sound {
   engine(on, speed = 0, gas = 0, type = 'niva') {
     const c = this.ctx; if (!c) return;
     if (!this.eng) { const f = c.createBiquadFilter(), g = c.createGain(), a = c.createOscillator(), b = c.createOscillator(), n = c.createBufferSource(), ng = c.createGain(); a.type = 'sawtooth'; b.type = 'square'; f.type = 'lowpass'; g.gain.value = 0; n.buffer = this.noise; n.loop = true; ng.gain.value = 0.25; a.connect(f); b.connect(f); n.connect(ng).connect(f); f.connect(g).connect(this.out); a.start(); b.start(); n.start(); this.eng = { f, g, a, b }; }
-    const e = this.eng, t = c.currentTime, s = Math.abs(speed), gear = Math.min(3, Math.floor(s / 6.5)), rpm = on ? 0.28 + (s - gear * 6.5) / 6.5 * 0.55 + gear * 0.06 + Math.abs(gas) * 0.12 : 0.15, base = { niva: 62, volga: 54, bus: 48, zhiguli: 60, lanos: 72, pickup: 46, van: 50, zaz: 66 }[type] * (0.6 + rpm * 1.5);
+    const e = this.eng, t = c.currentTime, s = Math.abs(speed), gear = Math.min(3, Math.floor(s / 6.5)), rpm = on ? 0.28 + (s - gear * 6.5) / 6.5 * 0.55 + gear * 0.06 + Math.abs(gas) * 0.12 : 0.15, base = { niva: 62, volga: 54, bus: 48, zhiguli: 60, lanos: 72, pickup: 46, van: 50, zaz: 66, golf: 70, uaz: 49, raptor: 41 }[type] * (0.6 + rpm * 1.5);
     e.a.frequency.setTargetAtTime(base, t, 0.08); e.b.frequency.setTargetAtTime(base * 0.502, t, 0.08); e.f.frequency.setTargetAtTime(170 + rpm * 520 + Math.abs(gas) * 260, t, 0.08); e.g.gain.setTargetAtTime(on ? 0.075 + Math.abs(gas) * 0.055 : 0, t, on ? 0.12 : 0.25);
   }
   starter() { for (let i = 0; i < 4; i++) this.tone(0.13, 95, 70, 0.22, { type: 'sawtooth', delay: i * 0.14 }); }
@@ -107,6 +107,15 @@ export class Sound {
   thud(pos) { this.tone(0.4, 75, 32, 0.8, { pos, range: 110 }); this.hiss(0.7, 900, 0.45, { end: 160, pos, range: 110 }); }
   pop(pos) { this.hiss(0.05, 2400, 0.8, { end: 300, pos }); this.hiss(1.3, 5200, 0.14, { type: 'highpass', end: 2500, delay: 0.04, pos }); }
   horn(pos) { for (const f of [370, 466]) this.tone(0.65, f, f, 0.32, { type: 'square', pos, range: 120 }); }
+  /** Дверцята, шухляда або віко: дерево рипить, залізо брязкає. */
+  open(pos, mat = 'wood', big = false) {
+    if (mat === 'metal' || mat === 'steel') { this.hiss(0.035, 2600, 0.25, { type: 'bandpass', q: 3, pos, range: 30 }); this.tone(0.25, big ? 90 : 240, big ? 70 : 190, 0.12, { type: 'triangle', pos, range: 30 }); this.hiss(big ? 0.9 : 0.22, big ? 420 : 900, 0.16, { type: 'bandpass', q: 3, end: big ? 260 : 1300, pos, range: 30 }); } else { for (let i = 0; i < 5; i++) this.tone(0.07, 320 + i * 38 + Math.random() * 30, 300 + i * 45, 0.035, { type: 'sawtooth', delay: i * 0.055, pos, range: 25 }); this.hiss(0.12, 500, 0.16, { end: 200, delay: 0.3, pos, range: 25 }); }
+  }
+  /** Кран чи колонка: тече або лише гуде в сухих трубах. */
+  tap(pos, kind) {
+    if (kind === 'dry') { this.tone(0.7, 95, 60, 0.13, { type: 'sawtooth', pos, range: 25 }); this.hiss(0.6, 500, 0.1, { type: 'bandpass', q: 4, end: 180, pos, range: 25 }); return; }
+    this.hiss(1.7, 1700, 0.2, { type: 'bandpass', q: 0.8, end: 2300, delay: 0.1, pos, range: 25 }); for (let i = 0; i < 9; i++) this.tone(0.05, 500 + Math.random() * 700, 900 + Math.random() * 500, 0.03, { delay: 0.2 + i * 0.17, pos, range: 25 });
+  }
   door(pos) { this.hiss(0.1, 700, 0.4, { end: 150, pos }); this.click(0.06, 0.2); }
   paper() { for (let i = 0; i < 5; i++) this.hiss(0.09 + Math.random() * 0.08, 2600 + Math.random() * 2200, 0.13, { type: 'bandpass', q: 0.8, delay: i * 0.1 + Math.random() * 0.05 }); }
   /** Передача рації: клацання тангенти й голос крізь вузьку смугу. id: станція, k: чистота. */

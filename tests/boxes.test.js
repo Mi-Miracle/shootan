@@ -35,6 +35,12 @@ test('Сховища: E відчиняє шафу, речі можна забр�
   w.time += LOOT.boxHours * 3; assert.equal(openStore(w, o).cargo[0], it, 'схованка гравця лишається'); w.action(1, { type: 'take', uid: it.uid }); run(w, 0.1); assert.ok(!b.cargo.length && has(p, 'beans'));
   const q = new World({ map, seed: 5 }); w.boxes.get(o.id).cargo.push(Object.assign(w.make('tape'), { cx: 0, cy: 0, cr: 0 })); assert.ok(q.load(JSON.parse(JSON.stringify(w.save())))); assert.equal(q.boxes.get(o.id).cargo[0].item, 'tape');
 });
+test('Сховища: шафа й холодильник відгукуються впритул і здалека', () => {
+  const [w, p] = fresh(); for (const kind of ['fridge', 'wardrobe', 'chest', 'seabox']) for (const d of [0.45, 0.9]) {
+    let ok = 0, all = 0; for (const o of first(kind, (q) => !q.ruin)) { all++; const c = o.cols[0]; if ([0, 1, 2, 3].some((i) => { const s = Math.sin(i * Math.PI / 2), k = Math.cos(i * Math.PI / 2), h = Math.abs(s) > 0.5 ? (c.maxX - c.minX) / 2 : (c.maxZ - c.minZ) / 2; Object.assign(p, { x: o.x + s * (h + d), z: o.z + k * (h + d), y: o.y }); p.yaw = Math.atan2(s, k); p.pitch = Math.atan2(Math.min(o.y + 1.1, c.maxY - 0.15) - p.y - 1.62, d); return w.findInteract(p)?.ref === o; })) ok++; }
+    assert.ok(all && ok / all > 0.7, `${kind} ${d}: ${ok} з ${all}`);
+  }
+});
 test('Сховища: повертаються за добу, розбите висипає вміст, сейф просить монтировку', () => {
   const [w] = fresh(), o = first('chest')[0]; const b = openStore(w, o); b.cargo = []; w.time += LOOT.boxHours + 1; let any = 0; for (let i = 0; i < 12; i++) { openStore(w, o); any += b.cargo.length; w.time += LOOT.boxHours + 1; } assert.ok(any > 5);
   b.cargo = [w.make('map')]; smash(w, o.id); assert.ok([...w.loot.values()].some((l) => l.it.item === 'map') && !w.boxes.has(o.id)); for (const c of o.cols) c.gone = false; assert.equal(STORES.safe.tool, 'crowbar');

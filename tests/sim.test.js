@@ -578,3 +578,12 @@ test('окреме вікно: читає шлях браузера з реєс�
   assert.equal(exeOf('    (Default)    REG_SZ    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --single-argument %1'), 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
   assert.ok(appable('C:\\X\\msedge.exe') && !appable('C:\\X\\firefox.exe') && !appable(null)); assert.equal(exeOf(''), null);
 });
+
+// ---------- верстаки ----------
+test('верстак стоїть щитом до стіни й не затуляє вікна', () => {
+  const l = map.buildings.flatMap((b) => b.props).filter((p) => p.type === 'workbench'); assert.ok(l.length >= 3, `верстаків ${l.length}`);
+  for (const p of l) { // щит з інструментами на локальному −z
+    const a = p.rot, bx = -Math.sin(a), bz = -Math.cos(a), y = p.y + 1.4, back = map.col.raycast(p.x, y, p.z, bx, 0, bz, 0.9), front = map.col.raycast(p.x, y, p.z, -bx, 0, -bz, 0.9);
+    assert.ok(back && back.kind !== 'ground', `позаду верстака нема стіни: ${p.x}, ${p.z}`); assert.ok(!front, `перед верстаком стіна: ${p.x}, ${p.z}`);
+  }
+});

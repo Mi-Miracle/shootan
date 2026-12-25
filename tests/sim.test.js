@@ -665,3 +665,13 @@ test('Ліхтарі й ПНБ: рівні, батарейки сідають, �
   for (const it of [a, ...p.gear.body.cargo]) if (ITEMS[it.item].beam) it.charge = 0; run(w, 0.3); assert.ok(!p.flashlight); w.stow(p, w.make('cells', 2)); w.action('p', { type: 'light' }); assert.ok(p.flashlight, 'нові батарейки');
   const L = (k) => Object.values({ ...ITEMS }).filter((d) => d.beam && d.beam.lvl === k).map((d) => d.beam.range); for (const k of [2, 3]) assert.ok(Math.min(...L(k)) > Math.max(...L(k - 1)) - 1, `рівень ${k}`);
 });
+test('Мутанти: зникає, стрибає, тисне на голову, лопається, кидає каміння', () => {
+  const [w, p] = roomy(); const put1 = (kind, d) => { const z = makeZombie(w, p.x, p.z - d, kind); Object.assign(z, { state: 'chase', target: p.id, lost: 0, tx: p.x, tz: p.z, y: p.y }); w.zombies = [z]; p.hp = 100; p.bleeding = 0; return z; };
+  for (const k of ['shade', 'leaper', 'whisper', 'bloat', 'hurler']) assert.ok(KINDS[k].mutant && KINDS[k].hp > 0);
+  let z = put1('shade', 14); run(w, 1.2); assert.ok(z.veil > 0.6, `прозорий ${z.veil}`); const e = w.drainEvents(); assert.ok(e.some((q) => q.type === 'track'), 'сліди'); w.hurtZombie(z, 10, p, 0, 1, false); run(w, 0.4); assert.ok(z.veil < 0.5, 'проявився');
+  z = put1('leaper', 7); z.leapIn = 0; let up = 0; run(w, 0.1); for (let i = 0; i < 60; i++) { w.step(); up = Math.max(up, z.y - p.y); } assert.ok(up > 0.5, `стрибнув ${up}`); assert.ok(p.hp < 100, 'дістав');
+  z = put1('whisper', 12); p.psy = 0; run(w, 5); assert.ok(p.psy > 0.8 && p.hp < 95, `${p.psy} ${p.hp}`); p.meds.calm = 60; run(w, 4); assert.ok(p.psy < 0.1); delete p.meds.calm;
+  z = put1('bloat', 6); w.hurtZombie(z, 9999, p, 0, 0, false); assert.equal(w.clouds.length, 1); assert.ok(z.cargo.some((i) => i.item === 'bilesac')); run(w, 16); assert.equal(w.clouds.length, 0);
+  z = put1('hurler', 14); z.liftIn = 0; run(w, 3); assert.ok(p.hp < 100, `каміння ${p.hp}`);
+  let n = 0; for (let i = 0; i < 400; i++) if (KINDS[rollZombie(w, p.x, p.z, 'redforest').kind].mutant) n++; assert.ok(n > 40 && n < 130, `${n}`);
+});

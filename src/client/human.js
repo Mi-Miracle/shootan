@@ -33,7 +33,7 @@ const fold = (x, y, z) => { // складки збираються біля лі
 const cutOf = (ax, y, long) => (long ? (ax - 0.343) * 0.287 - (y - 0.972) * 0.958 : (ax - 0.235) * 0.377 - (y - 1.27) * 0.926);
 /* Крій верху. g: наскільки вільний, long: довгі рукави, pk: кишені (1 нагрудні, 2 ще й бічні), hood: каптур за спиною, skirt: до якої висоти поли, puff: стьобані валики, shag: кудлатий. */
 const CUTS = {
-  tee: { g: 0.013 }, long: { g: 0.013, long: 1, pk: 1 }, plain: { g: 0.014, long: 1 }, heavy: { g: 0.024, long: 1, pk: 2 }, hood: { g: 0.02, long: 1, hood: 1, pouch: 1 },
+  bare: { g: 0.0025 },  tee: { g: 0.013 }, long: { g: 0.013, long: 1, pk: 1 }, plain: { g: 0.014, long: 1 }, heavy: { g: 0.024, long: 1, pk: 2 }, hood: { g: 0.02, long: 1, hood: 1, pouch: 1 },
   puffer: { g: 0.034, long: 1, puff: 1, hood: 1 }, coat: { g: 0.022, long: 1, skirt: 0.64, hood: 0 }, ghillie: { g: 0.034, long: 1, shag: 1, hood: 1, skirt: 0.7 },
 };
 const cutFor = (k) => CUTS[k] ?? CUTS.long;

@@ -27,6 +27,8 @@ export class Sound {
     if (Math.random() < near.static * dt * 9) this.hiss(0.03, 5200, 0.1 * near.static, { type: 'highpass' }); if (geiger !== null && Math.random() < geiger * dt) this.hiss(0.007, 3600, 0.16, { type: 'bandpass', q: 1.4 }); if (storm > 0.5 && Math.random() < dt * 0.35) this.hiss(2.6, 240, 0.4 * storm, { end: 70 });
     if (this.hushed !== hushed) { this.hushed = hushed; this.out.gain.setTargetAtTime(this.volume * (hushed ? 0.1 : 1), this.ctx.currentTime, 0.25); }
   }
+  /** Шептун у голові: гул і обривки шепоту то ліворуч, то праворуч. */
+  whisper(k, dt) { if (!this.ctx) return; const T = performance.now() / 1000; this.hum('psy', 41 + Math.sin(T * 1.9) * 7, k * 0.12, 'sawtooth'); this.hum('psy2', 1730 + Math.sin(T * 3.1) * 260, k * k * 0.012); if (Math.random() < k * dt * 7) { const a = Math.random() * 6.283, e = this.ear; this.hiss(0.12 + Math.random() * 0.3, 1600 + Math.random() * 2600, 0.24 * k, { type: 'bandpass', q: 5, end: 900 + Math.random() * 2500, pos: { x: e.x + Math.cos(a) * 2, z: e.z + Math.sin(a) * 2 }, range: 12 }); } }
   /** Розряд сухого грому. */
   zap(pos) { this.hiss(0.05, 7000, 0.8, { type: 'highpass', pos, range: 90 }); this.hiss(0.35, 2600, 0.6, { type: 'bandpass', q: 0.8, end: 300, pos, range: 110 }); this.tone(0.3, 140, 50, 0.5, { type: 'sawtooth', trem: 60, pos, range: 90 }); }
   /** Жар-яма: стовп полум'я. */

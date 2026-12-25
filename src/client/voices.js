@@ -14,6 +14,7 @@ export const VOICES = {
   screamer: { f: 172, size: 1.14, rough: 0.5, breath: 0.6, wet: 0, gain: 0.9 },
   brute: { f: 52, size: 0.8, rough: 0.6, breath: 0.4, wet: 0.15, gain: 1.15 },
   toxic: { f: 76, size: 0.92, rough: 0.6, breath: 0.55, wet: 0.8, gain: 1 },
+  shade: { f: 62, size: 0.84, rough: 0.35, breath: 1, wet: 0.35, gain: 0.8 }, leaper: { f: 150, size: 1.2, rough: 0.8, breath: 0.45, wet: 0.25, gain: 1 }, whisper: { f: 210, size: 1.1, rough: 0.15, breath: 1.1, wet: 0, gain: 0.7 }, bloat: { f: 58, size: 0.82, rough: 0.5, breath: 0.4, wet: 1, gain: 1.05 }, hurler: { f: 96, size: 0.88, rough: 0.9, breath: 0.3, wet: 0.1, gain: 1.05 },
   // Тварини: свої крики в CALLS. trem: дрижання голосу [разів за секунду, глибина]
   wolf: { f: 330, size: 1.0, rough: 0.1, breath: 0.12, wet: 0, gain: 0.9 },
   dog: { f: 300, size: 1.05, rough: 0.35, breath: 0.35, wet: 0, gain: 1 },

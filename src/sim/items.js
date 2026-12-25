@@ -220,6 +220,9 @@ export const ITEMS = {
   bone: { name: 'Кістка', kind: 'material', stack: 6, size: [2, 1] },
   guts: { name: 'Кишки', kind: 'material', stack: 4, size: [1, 1] },
   fat: { name: 'Жир', kind: 'material', stack: 4, size: [1, 1] },
+  // з мутантів: сировина для настоїв
+  veilgland: { name: 'Залоза тінника', kind: 'material', stack: 3, size: [1, 1] }, springtendon: { name: 'Сухожилля стрибуна', kind: 'material', stack: 3, size: [1, 1] }, thirdeye: { name: 'Око шептуна', kind: 'material', stack: 3, size: [1, 1] }, bilesac: { name: 'Міхур пухиря', kind: 'material', stack: 3, size: [1, 1] }, floatbone: { name: 'Кістка жбурляча', kind: 'material', stack: 3, size: [1, 1] },
+  shadebrew: { name: 'Настій тіні', kind: 'medical', stack: 2, size: [1, 1], med: { veil: 50 }, time: 2 }, springbrew: { name: 'Настій стрибуна', kind: 'medical', stack: 2, size: [1, 1], med: { spring: 90 }, time: 2 }, calmbrew: { name: 'Настій тиші', kind: 'medical', stack: 2, size: [1, 1], med: { calm: 240 }, time: 2 }, stonebrew: { name: 'Настій каменю', kind: 'medical', stack: 2, size: [1, 1], med: { stone: 90 }, time: 2 },
   feather: { name: 'Пір\'я', kind: 'material', stack: 12, size: [1, 1] },
   antler: { name: 'Ріг', kind: 'material', stack: 2, size: [2, 2] },
   rotorgan: { name: 'Заражені нутрощі', kind: 'material', stack: 4, size: [1, 1] },

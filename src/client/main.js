@@ -152,6 +152,10 @@ function handle(e) {
     case 'vomit': sound.vomit(); if (mine) { shake = Math.min(1, shake + 0.7); input.pitch = Math.max(-1.3, input.pitch - 0.5); hud.sick(); } break;
     case 'zap': sound.zap(e); rifts.zap(e); fx.burst({ ...e, kind: 'metal' }, 14); if (mine || Math.hypot(e.x - me.x, e.z - me.z) < 4) shake = Math.min(1, shake + 0.5); break;
     case 'fling': sound.hiss(0.7, 300, 0.5, { type: 'bandpass', q: 0.8, end: 1400, pos: e }); fx.matter(e, 'leaf', 16); break;
+    case 'track': fx.matter({ ...e, y: e.y + 0.04 }, 'ground', 2, 0.4); if (Math.hypot(e.x - me.x, e.z - me.z) < 14 && Math.random() < 0.3) sound.hiss(0.5, 420, 0.16, { type: 'bandpass', end: 900, pos: e, range: 14 }); break;
+    case 'leap': sound.growl(e, true, 'leaper', e.id); sound.hiss(0.3, 700, 0.3, { type: 'bandpass', end: 1500, pos: e, range: 30 }); break;
+    case 'hurl': sound.hiss(0.5, 240, 0.5, { type: 'bandpass', end: 1300, pos: e, range: 45 }); sound.stone(e, 0.8); break;
+    case 'pop': sound.hiss(0.5, 900, 1, { end: 90, pos: e, range: 80 }); sound.tone(0.35, 120, 36, 0.6, { pos: e, range: 80 }); fx.burst({ ...e, kind: 'flesh' }, 40); if (Math.hypot(e.x - me.x, e.z - me.z) < 8) shake = 1; break;
     case 'flare': sound.flare(e); fx.burst({ ...e, y: e.y + 0.3, kind: 'metal' }, 18); if (Math.hypot(e.x - me.x, e.z - me.z) < 6) shake = Math.min(1, shake + 0.4); break;
     case 'sizzle': sound.sizzle(e); fx.matter({ ...e, y: e.y + 0.05 }, 'water', 4, 0.5); break;
     case 'fold': sound.fold(e.from); if (mine) { shake = 1; hud.sick(); } break;
@@ -267,7 +271,7 @@ function frame(now) {
     if (me.alive && me.hp < 30 && mode === 'play' && (beat -= dt) < 0) { beat = 0.6 + me.hp / 45; sound.heart(); }
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; sound.wall ??= (q) => { const e = sound.ear, m = conn.me; return !w0().map.col.clear(q.x, (q.y ?? m.y) + 1.4, q.z, e.x, m.y + 1.6, e.z); }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
+  sound.whisper(started && mode === 'play' && me.alive ? me.psy ?? 0 : 0, dt); sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; sound.wall ??= (q) => { const e = sound.ear, m = conn.me; return !w0().map.col.clear(q.x, (q.y ?? m.y) + 1.4, q.z, e.x, m.y + 1.6, e.z); }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
   sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), nv = started && me.alive && me.nv ? worn.nv || 0 : 0; sound.keen = !!worn.hear;
   if (nv !== seeing) { seeing = nv; const [ex, am] = NV[nv]; renderer.toneMappingExposure = ex; amp.intensity = am; for (const k of [1, 2, 3]) { renderer.domElement.classList.toggle(`nv${k}`, nv === k); document.body.classList.toggle(`nvon${k}`, nv === k); } }
   { const B = started && me.alive && !car ? me.beam : null; if (B) { const o = BEAM_AT[B.at]; torch.position.set(...o); torch.distance = B.range; torch.angle = B.angle; torch.color.set(B.tint); torch.intensity = B.low && Math.sin(t * 31) * Math.sin(t * 7.3) > 0.55 ? B.power * 0.15 : B.power; } else torch.intensity = 0; } scenery.water.position.y = Math.sin(t * 0.5) * 0.04;

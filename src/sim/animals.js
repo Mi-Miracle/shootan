@@ -1,3 +1,4 @@
+import { flames } from './camp.js';
 import { ANIMALS, PLAYER } from './config.js';
 import { sees, wrap } from './senses.js';
 
@@ -53,7 +54,7 @@ export function stepAnimal(world, a, dt) {
   const flee = (x, z, t) => { if (a.state !== 'flee' && d < 80) world.emit({ type: 'call', kind: a.type, x: a.x, y: a.y, z: a.z, scared: true }); const y = Math.atan2(a.x - x, a.z - z) + r.range(-0.5, 0.5); a.state = 'flee'; a.timer = t; a.tx = a.x + Math.sin(y) * 45; a.tz = a.z + Math.cos(y) * 45; };
   if (a.sense < 0) {
     a.sense = 0.25;
-    const k = sees(world, a, p, d, S.see, !S.home, S.h * 0.9), fire = world.fires.find((f) => f.fuel > 0 && Math.hypot(f.x - a.x, f.z - a.z) < 13);
+    const k = sees(world, a, p, d, S.see, !S.home, S.h * 0.9), fire = flames(world).find((f) => Math.hypot(f.x - a.x, f.z - a.z) < 13);
     if (S.hunter) {
       if (fire) flee(fire.x, fire.z, 4); // хижаки бояться вогню
       else if (k > 0 && a.state !== 'attack' && a.state !== 'flee') for (const b of world.animals) if (b.type === a.type && b.state !== 'dead' && Math.hypot(b.x - a.x, b.z - a.z) < 25) { b.state = 'attack'; b.target = p.id; b.timer = 9; }

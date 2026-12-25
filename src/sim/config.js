@@ -7,7 +7,7 @@ export const PLAYER = {
   walk: 3.9, sprint: 6.8, crouch: 1.8, swim: 1.9, jump: 5.2, gravity: 15, step: 0.45,
   climb: 1.7, climbFast: 2.6, climbTire: 7, // драбина: м/с, швидко (Shift) і скільки витривалості на це йде
   hotbar: 8, start: { body: 'hoodie', legs: 'jeans', feet: 'sneakers', shoulder: 'ak', melee: 'knife' },
-  pockets: [['magak', 1, 30], ['ammo545', 30], ['bandage', 2], ['matches', 8], ['apple', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
+  pockets: [['magak', 1, 30], ['ammo545', 30], ['bandage', 2], ['matches', 8], ['apple', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew', 'map', 'compass'],
   foodPerSec: 100 / (30 * 60), waterPerSec: 100 / (22 * 60),
   starvePerSec: 0.45,
   bloodPerSec: 0.55, bloodRegen: 0.12, bloodLow: 50, bloodFaint: 1.1, bloodHit: 4, // кров: втрата на рану за секунду, відновлення, від якої позначки падає здоров'я і як швидко, втрата від кривавого удару
@@ -34,7 +34,12 @@ export const HANDS = { heavy: 12, slow: 0.75 };
 export const HEALTH = { germsOpen: 0.12, germsClean: 0.03, germsFrom: 20, infect: 0.0001, chill: 0.004, dirtyWater: 0.35, drawFrom: 60, drawn: 35, bag: 45, bagHours: 72 };
 // Набої по одному, секунд: [підготувати, на кожен набій, закрити]. mag: магазин у руках, решта за видом зброї (load)
 export const LOADING = { mag: [0.35, 0.32, 0], break: [0.7, 0.6, 0.5], drum: [0.6, 0.36, 0.45], shells: [0.4, 0.5, 0.5], bolt: [0.75, 0.42, 0.6], string: [0.3, 1, 0.3] };
-export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3, fireTime: 240, woodTime: 90 };
+export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3 };
+// Вогнище й кухня, секунд: start: скільки горить нове, max: найбільше пального, roast на рожні, fry у сухому посуді, burn: коли згорить, stick на палиці в руках (і stickReach м до вогню),
+// rest: здоров'я за секунду на колоді біля вогню; boil: вода чиста, soup: юшка готова; rich: наскільки юшка ситніша; sip: ковток води; dirty: шанс холери з брудного ковтка; radio: пауза між передачами
+export const CAMP = { start: 240, max: 600, roast: 25, fry: 18, burn: 60, stick: 13, stickBurn: 32, stickReach: 2.1, boil: 20, soup: 35, rich: 1.25, sip: 22, dirty: 0.35, radio: [70, 130], torch: 180, rest: 0.3 };
+// Куди сягає рука по гілки й каміння: скільки дає один кущ чи камінь, за скільки секунд відростає (знаходиться) знову
+export const FORAGE = { bush: { item: 'stick', n: 1, max: 3, time: 1.7 }, rock: { item: 'stone', n: 2, max: 10, time: 1.5 }, regrow: 1800 };
 
 /*
  * Матеріали. hard: наскільки мнуть кузов; bounce: відскок; pierce: яка частка сили кулі лишається після пробиття (0: не пробити).

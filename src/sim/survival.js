@@ -1,6 +1,6 @@
 import { SURVIVAL } from './config.js';
 import { ITEMS } from './items.js';
-import { containersOf } from './inventory.js';
+import { allItems, containersOf, loaded } from './inventory.js';
 import { buildingAt } from './senses.js';
 import { clamp } from './rng.js';
 
@@ -17,7 +17,7 @@ export function feltTemp(world, p) {
   const roof = !!buildingAt(world, p.x, p.z), car = p.vehicle !== null, V = car && world.carOf(p), shut = car && V.att.doorL !== null && V.att.doorR !== null; let warm = 0;
   for (const [s, g] of Object.entries(p.gear)) if (g && s !== 'carry') warm += ITEMS[g.item].warm ?? 0;
   let t = 17 - world.nightness() * 11 - (roof || car ? 0 : world.weather.rain * 4) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 : 0) + (car ? (shut ? 10 : 2) : 0) + (p.pace > 5 ? 4 : 0);
-  for (const f of world.fires) if (f.fuel > 0) { const d = Math.hypot(f.x - p.x, f.z - p.z); if (d < 5) t += 26 * (1 - d / 5) + 4; }
+  for (const f of world.fires) if (f.fuel > 0) { const d = Math.hypot(f.x - p.x, f.z - p.z); const R = f.up?.stove ? 6.5 : 5; if (d < R) t += (f.up?.stove ? 32 : 26) * (1 - d / R) + 4; }
   return t;
 }
 export function stepSurvival(world, p, dt) {
@@ -28,7 +28,23 @@ export function stepSurvival(world, p, dt) {
 
 // need: що витрачається; tool: потрібне, але лишається; with: чим можна зробити, додаючи до речі в руках
 export const RECIPES = {
-  fire: { name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, смажить м\'ясо й відлякує вовків' },
+  fire: { name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, відлякує звірів. Далі його можна обкласти камінням, поставити рожен або скласти піч' },
+  brushfire: { name: 'Багаття з палиць', need: { stick: 4, matches: 1 }, place: true, time: 3, about: 'Те саме вогнище, коли дров немає' },
+  snap: { name: 'Зламати палицю на дрова', need: { stick: 1 }, out: ['wood', 1], time: 1.4, about: 'Голими руками' },
+  skewer: { name: 'М\'ясо на палиці', need: { stick: 1, rawmeat: 1 }, out: ['skewraw', 1], time: 1.8, about: 'Візьми в руки й стань біля вогню: засмажиться саме. Не проґав, бо згорить' },
+  torch: { name: 'Смолоскип', need: { stick: 1, bandage: 1, fat: 1 }, out: ['torch', 1], time: 2.5, about: 'Світить три хвилини й відлякує звірів' },
+  ragtorch: { name: 'Смолоскип із ганчір\'я', need: { stick: 1, bandage: 2 }, out: ['torch', 1], time: 2.5, about: 'Світить три хвилини й відлякує звірів' },
+  hiderope: { name: 'Мотузка зі шкіри', need: { hide: 1 }, tool: 'knife', out: ['rope', 2], time: 3, about: 'Дві мотузки' },
+  gutrope: { name: 'Мотузка з кишок', need: { guts: 2 }, out: ['rope', 1], time: 3, about: 'Міцна, хоч і пахне' },
+  bottlesil: { name: 'Глушник із пляшки', need: { bottle: 1, tape: 1 }, out: ['bottlesil', 1], time: 3, about: 'Для ПМ, MP5 та АК. Витримає 25 пострілів' },
+  pipesil: { name: 'Глушник із труби', need: { scrap: 2, tape: 1 }, tool: 'toolbox', out: ['pipesil', 1], time: 6, about: 'На 140 пострілів, підходить і до гвинтівок' },
+  flint: { name: 'Кам\'яний ніж', need: { stone: 2 }, out: ['flint', 1], time: 3, about: 'Каменем об камінь. Ріже туші, швидко тупиться' },
+  stoneaxe: { name: 'Кам\'яна сокира', need: { stick: 1, stone: 2, rope: 1 }, out: ['stoneaxe', 1], time: 5, about: 'Рубає дерева на дрова' },
+  whetstone: { name: 'Точильний камінь', need: { stone: 3 }, out: ['whetstone', 1], time: 4, about: 'Гострить ножі й сокири' },
+  gunoil: { name: 'Мастило з жиру', need: { fat: 2, bottle: 1 }, out: ['gunoil', 1], time: 4, about: 'Для догляду за вогнепальною зброєю' },
+  magpouch: { name: 'Підсумок для магазинів', need: { hide: 1, rope: 1 }, tool: 'knife', out: ['magpouch', 1], time: 5, about: 'Чіпляється на розвантаження, бронежилет або рюкзак' },
+  utilpouch: { name: 'Універсальний підсумок', need: { hide: 2, rope: 1 }, tool: 'knife', out: ['utilpouch', 1], time: 5, about: 'Шість клітинок під будь-що' },
+  tinpot: { name: 'Казанок із бляшанок', need: { tin: 2 }, tool: 'knife', out: ['tinpot', 1], time: 4, about: 'Варить юшку на двох і кип\'ятить воду' },
   cutham: { name: 'Нарізати окіст', need: { haunch: 1 }, tool: 'knife', out: ['rawmeat', 3], time: 3, about: 'Три шматки м\'яса' },
   catgut: { name: 'Хірургічна нитка', need: { guts: 1, iodine: 1 }, tool: 'knife', out: ['suture', 1], time: 5, about: 'З вичищених кишок. Зашиває рани' },
   bonesplint: { name: 'Шина з кісток', need: { bone: 2, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
@@ -58,6 +74,6 @@ export const RECIPES = {
 /** Що можна пустити в діло: у руках, у сумках і (near) на землі поруч. */
 const stock = (p, near = []) => [...(p.gear.carry ? [p.gear.carry] : []), ...['shoulder', 'shoulder2', 'holster', 'melee'].map((s) => p.gear[s]).filter(Boolean), ...containersOf(p).flatMap((c) => c.cargo), ...near];
 export const cargoCount = (p, item, near) => stock(p, near).reduce((n, i) => n + (i.item === item ? i.count : 0), 0);
-export const clothOf = (p) => stock(p).find((i) => ITEMS[i.item].cloth && !i.cargo?.length);
-export const has = (p, item, near) => Object.values(p.gear).some((g) => g?.item === item) || cargoCount(p, item, near) > 0;
+export const clothOf = (p) => stock(p).find((i) => ITEMS[i.item].cloth && !loaded(i));
+export const has = (p, item, near) => { for (const i of allItems(p)) if (i.item === item) return true; return !!near?.some((i) => i.item === item); };
 export const canCraft = (p, id, near) => { const R = RECIPES[id]; return !!R && Object.entries(R.need).every(([i, n]) => cargoCount(p, i, near) >= n) && (!R.tool || has(p, R.tool, near)) && (!R.cloth || !!clothOf(p)); };

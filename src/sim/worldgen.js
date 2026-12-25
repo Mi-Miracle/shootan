@@ -358,6 +358,8 @@ export function generateWorld(cfg = WORLD) {
     if (y < 1.8 || nearPlace(x, z) || nearRoad(x, z, 1)) continue;
     bushes.push({ x, y, z, s, rot: rng.range(0, 6.28) });
   }
+  const rb = makeRng(cfg.seed + 4177); let more = 0; // густіші кущі з окремим випадком і в кінці списку: решта острова й номери речей не змінюються
+  const extra = []; for (let i = 0; i < 4000 && more < 900; i++) { const x = rb.range(-470, 470), z = rb.range(-470, 470), y = terrain.height(x, z), s = rb.range(0.7, 1.35), rot = rb.range(0, 6.28); if (y < 1.8 || nearPlace(x, z) || nearRoad(x, z, 0.7)) continue; extra.push({ x, y, z, s, rot }); more++; }
   for (let i = 0; i < 1500 && rocks.length < 190; i++) {
     const x = rng.range(-480, 480), z = rng.range(-480, 480), y = terrain.height(x, z), s = rng.range(0.5, 2.1);
     if (y < -1.5 || nearPlace(x, z) || nearRoad(x, z, 3)) continue;
@@ -405,7 +407,7 @@ export function generateWorld(cfg = WORLD) {
     }
   }
   for (let i = 0; i < 9; i++) { const s = spawns[Math.floor(i / 9 * spawns.length)], l = Math.hypot(s.x, s.z), k = (l + 3) / l; props.push({ type: 'boat', x: s.x * k, y: terrain.height(s.x * k, s.z * k) - 0.05, z: s.z * k, rot: Math.atan2(s.x, s.z) + rng.range(-0.5, 0.5) }); }
-  const soft = new Colliders(terrain), breakables = makeBreakables({ buildings, props, wells, trees, rocks, bushes }, (c) => soft.add(c));
+  bushes.push(...extra); const soft = new Colliders(terrain), breakables = makeBreakables({ buildings, props, wells, trees, rocks, bushes }, (c) => soft.add(c));
   const panes = breakables.filter((o) => o.flat);
   return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, breakables, panes, soft, lootSpots, carSpots, spawns, ladders: buildings.flatMap((b) => b.ladders) };
 }

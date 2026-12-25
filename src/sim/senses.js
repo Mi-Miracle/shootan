@@ -10,7 +10,7 @@ export const buildingAt = (world, x, z) => world.map.buildingAt ? world.map.buil
 export function exposure(world, p) {
   const car = p.vehicle === null ? null : world.carOf(p), night = world.nightness();
   let e = car ? 1 : p.crouched ? (p.pace > 0.5 ? 0.36 : 0.24) : p.pace > 5 ? 1 : p.pace > 0.6 ? 0.74 : 0.56;
-  const lit = car ? car.lights : p.flashlight, fire = world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 6);
+  const lit = car ? car.lights : p.flashlight, fire = !!p.gear?.carry?.lit || world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 6);
   e *= lit && night > 0.4 ? 1.1 : 1 - night * (fire ? 0.2 : 0.62);
   if (!car) {
     if (world.map.bushes.some((b) => Math.abs(b.x - p.x) < 1.4 && Math.abs(b.z - p.z) < 1.4)) e *= p.crouched ? 0.35 : 0.65;

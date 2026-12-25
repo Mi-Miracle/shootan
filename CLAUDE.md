@@ -26,6 +26,10 @@
 - E: `useKey`/`holdKey` у `main.js`, коротко в сумку, довше за `HOLD` у руки (на тілі: обшук або ніж). Вікно рук в інвентарі: `#i-hand`, `handBox()`.
 - Кров (`p.blood`) окремо від здоров'я: рани забирають її, нижче `PLAYER.bloodLow` падає здоров'я.
 - Хвороби, ліки, переливання: `src/sim/health.js` (`ILLS`, `MEDS`, `suits`, `treat`, `medTrouble`), числа `HEALTH` у `config.js`. Стан: `p.ills`, `p.meds`, `p.germs`, `p.tie`, `p.bloodType`. Нові ліки: запис у `items.js` з `med: { дія: секунди }` або прапорцем (`clean`, `tie`, `draw`, `test`, `needs`), опис у `describe()`, модель, місце в луті. Пакет крові носить `blood`, `known`, `own`, `made`.
+- Табір: `src/sim/camp.js`: вогнище це власник гнізд (`f.uid`, `f.att`, `f.up`), моди `FIRE_MODS`, посуд `vol`/`cook` (вода `water`, `dirty`, `boil`, юшка `soup`), палиця з м'ясом `onStick`, смолоскип `lit`, рація `broadcast`. Числа `CAMP`, кущі й каміння `FORAGE`, узяте звідти `world.picked`. Моделі: `campfire3d.js`, `flame.js`, `campitems.js`, дивитися `?v=camp`. Нові кущі в `worldgen.js`/`zone.js` додавати лише в кінець списку, щоб номери не зсунулися.
+- Модулі одягу: гнізда в `att` речі `kind: 'wear'`, підсумки `kind: 'module'` з `cargo` і `only` (`accepts` в `inventory.js`), на тілі малює `wornMods` з `items3d.js`.
+- Догляд за зброєю: `care: { on, add, max }`, перевірка `careTrouble`; `life` у саморобних глушників. Стан `cond` мають і леза.
+- Екран не показує нічого про зброю: кількість набоїв лише через `check` (B), `inspect()` у `viewmodel.js`. Мапа й компас працюють, лише коли вони в речах (`has(me, 'map')`).
 - Екрани: `inventory-ui.js` (перетягування), `mapview.js` (мапа), `doll.js` (фігура гравця), `hud.js` (решта).
 - `dev/gallery.html?v=items|hands|motion|guns|humans|zombies|brute|beasts|portrait|face|animals|cars|props` (для авто ще `&one=niva&hit=1..3&off=doorL,hood&frame=1`) показує моделі окремо від гри (лише в режимі dev).
 - Збереження: ключ у `connection.js` і поле `v` у `world.js`. Якщо формат змінився, збільшити обидва.

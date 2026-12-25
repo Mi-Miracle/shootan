@@ -12,21 +12,26 @@ export const sizeOf = (it, r = it.cr) => { const [w, h] = ITEMS[it.item].size; r
 
 export function makeItem(uid, item, count = 1, extra = {}) {
   const d = ITEMS[item], it = { uid, item, count };
-  if (d.mag || d.cap) it.ammo = 0;
+  if (d.mag || d.cap) it.ammo = 0; if (d.vol) it.water = 0;
   if (Array.isArray(d.att)) it.att = {};
   if (d.cargo) it.cargo = [];
   return Object.assign(it, extra);
 }
 
+/** Чи бере це сховище такі речі: у підсумок для магазинів яблуко не покладеш. */
+export const accepts = (owner, it) => { const o = owner.item && ITEMS[owner.item].only; return !o || o.includes(ITEMS[it.item].kind); };
+/** Річ із чимось усередині: у сумку її вже не покладеш. */
+export const loaded = (it) => !!it.cargo?.length || !!it.soup || (ITEMS[it.item].kind === 'cookware' && it.water > 0) || (ITEMS[it.item].kind === 'wear' && Object.values(it.att ?? {}).some(Boolean));
+
 export function canPlace(owner, it, x, y, r) {
-  const size = cargoSize(owner); if (!size) return false;
+  const size = cargoSize(owner); if (!size || !accepts(owner, it)) return false;
   const [w, h] = sizeOf(it, r);
   if (x < 0 || y < 0 || x + w > size[0] || y + h > size[1]) return false;
   return owner.cargo.every((o) => { if (o === it) return true; const [ow, oh] = sizeOf(o); return x >= o.cx + ow || o.cx >= x + w || y >= o.cy + oh || o.cy >= y + h; });
 }
 
 export function findSpace(owner, it) {
-  const size = cargoSize(owner); if (!size) return null;
+  const size = cargoSize(owner); if (!size || !accepts(owner, it)) return null;
   const [w, h] = ITEMS[it.item].size;
   for (const r of w === h ? [0] : [0, 1]) for (let y = 0; y < size[1]; y++) for (let x = 0; x < size[0]; x++) if (canPlace(owner, it, x, y, r)) return { x, y, r };
   return null;
@@ -34,10 +39,11 @@ export function findSpace(owner, it) {
 
 export function putInCargo(owner, it, x, y, r) { it.cx = x; it.cy = y; it.cr = r ? 1 : 0; owner.cargo.push(it); }
 
-export const containersOf = (p) => ['body', 'legs', 'vest', 'back'].map((s) => p.gear[s]).filter((g) => g?.cargo);
+/** Кишені й сумки гравця. Підсумки з призначенням ідуть першими: магазин сам лягає у свій. */
+export const containersOf = (p) => { const worn = ['body', 'legs', 'vest', 'back'].map((s) => p.gear[s]).filter(Boolean), pouch = worn.flatMap((g) => Object.values(g.att ?? {})).filter((a) => a?.cargo && ITEMS[a.item].kind === 'module'); return [...pouch.filter((a) => ITEMS[a.item].only), ...worn.filter((g) => g.cargo), ...pouch.filter((a) => !ITEMS[a.item].only)]; };
 
 /** Велика річ займає обидві руки й заважає бігти. */
-export const bulky = (it) => { const d = ITEMS[it.item]; return d.kind !== 'weapon' && (!!d.slots?.includes('carry') || d.size[0] * d.size[1] >= HANDS.heavy || !!it.cargo?.length); };
+export const bulky = (it) => { const d = ITEMS[it.item]; return d.kind !== 'weapon' && (!!d.slots?.includes('carry') || d.size[0] * d.size[1] >= HANDS.heavy || (loaded(it) && d.kind !== 'cookware')); };
 /** Річ, що просто лежить у руках (зброя, взята до бою, не рахується). */
 export const burden = (p) => (p.gear.carry && p.gear.carry.uid !== p.held ? p.gear.carry : null);
 

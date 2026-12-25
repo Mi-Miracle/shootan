@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Human, LOOK_COUNT, clothMat, isShell, skinMat, wearBone, wearGeo, zombieLook } from './human.js';
+import { itemKey, wornMods } from './items3d.js';
 import { MATS } from './parts.js';
 import { JOBS, KINDS } from '../sim/zombies.js';
 import { ZOMBIE } from '../sim/config.js';
@@ -8,13 +9,13 @@ import { clamp, lerp } from '../sim/rng.js';
 const tint = (m, c) => { const q = m.clone(); q.color.set(c); return q; }, SICK = [tint(skinMat, '#b7cc8c'), tint(clothMat, '#c3cfa0')], PALE = tint(skinMat, '#f1e6f2');
 const SIZE = { brute: [1.14, 1.12, 1.14], runner: [0.9, 1.01, 0.9], screamer: [0.92, 1.03, 0.92] };
 /** Що видно на зомбі: змінилося, коли з тіла щось зняли. */
-const wearKey = (z) => Object.values(z.att).map((a) => a?.item ?? '').join();
+const wearKey = (z) => Object.values(z.att).map((a) => (a ? itemKey(a) : '')).join();
 export class Body {
   constructor(z) {
     this.wear = wearKey(z); const i = z.clothed && !z.att.body ? 1 : z.look % LOOK_COUNT; this.fat = z.kind === 'brute' ? 1 : 0; this.h = new Human(zombieLook(i, !!this.fat), `z${i}`); this.root = this.h.root; if (this.fat) for (const q of this.h.hands) q.scale.set(1.3, 1.08, 1.25); if (this.fat) this.h.b.head.scale.setScalar(1.1);
     this.phase = z.id * 1.7; this.chase = 0; this.yaw = z.yaw; this.root.position.set(z.x, z.y, z.z); this.root.scale.set(...(SIZE[z.kind] ?? [1, 1, 1])).multiplyScalar(0.96 + (z.id % 7) * 0.013);
     if (z.kind === 'toxic') { this.h.headMesh.material = SICK[0]; this.h.body.material = SICK[1]; for (const q of this.h.hands) q.material = SICK[0]; } else if (z.kind === 'screamer') this.h.headMesh.material = PALE;
-    this.gear = []; for (const s of ['head', 'face', 'vest', 'back']) { const id = z.att[s]?.item; if (id && wearBone(id)) { const q = new THREE.Mesh(wearGeo(id), isShell(id) ? clothMat : MATS); this.h.attach(q, wearBone(id)); if (this.fat && s === 'vest') { q.scale.set(1.45, 1.05, 1.72); q.position.y += 0.05; q.rotation.x = -0.12; } else if (this.fat && s === 'back') q.position.z += 0.07; this.gear.push(q); } } this.limp = (z.id % 3) * 0.13; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.near = null;
+    this.gear = []; for (const s of ['head', 'face', 'vest', 'back']) { const id = z.att[s]?.item; if (id && wearBone(id)) { const q = new THREE.Mesh(wearGeo(id), isShell(id) ? clothMat : MATS); this.h.attach(q, wearBone(id)); if (this.fat && s === 'vest') { q.scale.set(1.45, 1.05, 1.72); q.position.y += 0.05; q.rotation.x = -0.12; } else if (this.fat && s === 'back') q.position.z += 0.07; for (const m of wornMods(z.att[s])) q.add(m); this.gear.push(q); } } this.limp = (z.id % 3) * 0.13; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.near = null;
   }
   detail(d) { // дрібниці видно лише зблизька
     const near = d < 28, shadow = d < 60; for (const q of this.gear) q.visible = d < 90; if (near === this.near && shadow === this.sh) return; this.near = near; this.sh = shadow;

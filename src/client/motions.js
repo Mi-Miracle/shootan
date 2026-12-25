@@ -18,7 +18,7 @@ export function track(t, keys) {
 export const GRIPS = {
   knife: { r: 0.0125, R: -0.062 }, shiv: { r: 0.0135, R: -0.055 }, machete: { r: 0.0148, R: -0.12 }, hammer: { r: 0.0168, R: -0.155 }, pan: { r: 0.0135, R: -0.115 },
   bat: { r: 0.0145, R: -0.15, L: -0.245 }, nailbat: { r: 0.0175, R: -0.15, L: -0.245 }, axe: { r: 0.0155, R: -0.09, L: -0.235 }, sawclub: { r: 0.0175, R: -0.13, L: -0.245 }, crowbar: { r: 0.0108, R: -0.1, L: -0.215 }, shovel: { r: 0.0155, R: -0.02, L: -0.33 }, sledge: { r: 0.0165, R: -0.12, L: -0.32 },
-  fork: { r: 0.0155, R: -0.42, L: -0.02 }, spear: { r: 0.0152, R: -0.45, L: -0.06 },
+  fork: { r: 0.0155, R: -0.42, L: -0.02 }, spear: { r: 0.0152, R: -0.45, L: -0.06 }, flint: { r: 0.0135, R: -0.06 }, stoneaxe: { r: 0.0155, R: -0.12, L: -0.26 },
 };
 const k = (t, p, d, e, how = 'io') => ({ t, p: V(p), q: face(d, e), how });
 function face(d, e) { const y = V(d).normalize(), z = V(e).negate(); z.addScaledVector(y, -z.dot(y)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z)); }

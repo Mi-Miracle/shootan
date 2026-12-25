@@ -3,7 +3,8 @@ import { ITEMS } from '../sim/items.js';
 import { carColor } from './carspecs.js';
 import { MATS, P, ball, box, cap, carPaint, cyl, lathe, mats, merge, profile, soften, torus } from './parts.js';
 import { ARMS, ARM_GUNS, mv } from './arms3d.js';
-import { clothMat, foldedGeo, isShell, skinMat, wearGeo } from './human.js';
+import { CAMP_MODELS } from './campitems.js';
+import { clothMat, foldedGeo, isShell, skinMat, wearBone, wearGeo } from './human.js';
 
 const H = Math.PI / 2, STEEL = '#4a4d50', DARK = '#26282a', BLACK = '#17181a', BRASS = '#b98d44', BAKE = '#6e3118', WOOD = '#8a4f28', WOOD2 = '#6b3d1f';
 const tube = (r0, z0, z1, y, c, m = 'metal', r1 = r0, x = 0, n = 16) => P(m, cyl(r0, r1, Math.abs(z1 - z0), n), c, [x, y, (z0 + z1) / 2], [H, 0, 0]);
@@ -12,8 +13,8 @@ const pr = (m, pts, w, c, x = 0, bev = 0.003, holes) => { const round = bev >= 0
 const ribs = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / (n - 1))).flat();
 const guard = (z, y, w = 0.055, c = DARK) => [b('metal', 0.009, 0.0025, w, c, [0, y - 0.03, z]), b('metal', 0.009, 0.03, 0.0025, c, [0, y - 0.015, z - w / 2]), hook(z + 0.003, y)];
 
-// ---------- етикетки: один атлас 5×5 ----------
-const CELL = { stew: 0, beans: 1, chocolate: 2, water: 3, cola: 4, ammo9: 5, ammo12: 6, ammo762: 7, ammo545: 8, cross: 9, bandage: 10, oil: 11, battery: 12, tool: 13, ammo25: 14, pain: 15, coal: 16, vita: 17, salts: 18, chlor: 19, iodine: 20, saline: 21, blood: 22, test: 23, kit: 24 }, CELLS = 5;
+// ---------- етикетки: один атлас 6×6 ----------
+const CELL = { stew: 0, beans: 1, chocolate: 2, water: 3, cola: 4, ammo9: 5, ammo12: 6, ammo762: 7, ammo545: 8, cross: 9, bandage: 10, oil: 11, battery: 12, tool: 13, ammo25: 14, pain: 15, coal: 16, vita: 17, salts: 18, chlor: 19, iodine: 20, saline: 21, blood: 22, test: 23, kit: 24, map: 25, lube: 26, gunkit: 27 }, CELLS = 6;
 function atlas() {
   const k = 256, n = k * CELLS, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
   const cell = (id, bg, f) => { const i = CELL[id]; g.save(); g.translate((i % CELLS) * k, Math.floor(i / CELLS) * k); g.beginPath(); g.rect(0, 0, k, k); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, k, k); f(); for (let q = 0; q < 260; q++) { g.fillStyle = `rgba(${q % 2 ? '0,0,0' : '255,240,210'},${Math.random() * 0.09})`; g.fillRect(Math.random() * k, Math.random() * k, 1 + Math.random() * 14, 1 + Math.random() * 2); } g.restore(); };
@@ -36,15 +37,21 @@ function atlas() {
   cell('iodine', '#ece2c8', () => { twice((x) => { g.fillStyle = '#7a3a16'; g.fillRect(x - 58, 40, 116, 26); t('АНТИСЕПТИК', x, 118, 18, '#40220e'); t('зовнішнє', x, 150, 18, '#40220e', 400); }); });
   cell('saline', '#dfeaec', () => { t('NaCl 0,9%', 128, 92, 44, '#1f5c86'); t('ФІЗРОЗЧИН', 128, 138, 34, '#1f5c86'); t('500 мл', 128, 176, 28, '#3b4a50', 400); for (let i = 0; i < 6; i++) { g.fillStyle = '#4a5a60'; g.fillRect(18, 60 + i * 28, 22, 3); } });
   cell('blood', '#eee6da', () => { t('КРОВ', 128, 86, 52, '#8c1d18'); t('450 мл', 128, 124, 28, '#40302c', 400); g.strokeStyle = '#8c1d18'; g.lineWidth = 5; g.strokeRect(50, 146, 156, 72); t('AB0 Rh', 128, 194, 34, '#8c1d18'); });
+  cell('map', '#d8cba0', () => { // обкладинка складеної мапи
+    for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(120,96,52,.45)'; g.lineWidth = 2; g.beginPath(); for (let a = 0; a < 6.4; a += 0.3) g.lineTo(150 + Math.cos(a) * (14 + i * 15 + Math.sin(a * 3 + i) * 7), 168 + Math.sin(a) * (10 + i * 11 + Math.cos(a * 2) * 6)); g.stroke(); }
+    g.strokeStyle = '#4b79a0'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, 232); g.bezierCurveTo(90, 150, 120, 250, 256, 130); g.stroke(); g.strokeStyle = '#9c3a28'; g.lineWidth = 4; g.beginPath(); g.moveTo(30, 256); g.lineTo(120, 150); g.lineTo(256, 176); g.stroke();
+    g.fillStyle = '#e6dcb8'; g.fillRect(22, 18, 212, 78); g.strokeStyle = '#5a4a2a'; g.lineWidth = 3; g.strokeRect(22, 18, 212, 78); t('МАПА', 128, 62, 42, '#4a3514'); t('1 : 50 000', 128, 86, 20, '#4a3514', 400); });
+  cell('lube', '#d9b13a', () => { twice((x) => { t('МАСТИЛО', x, 108, 25, '#2a1a0c'); t('збройове', x, 142, 22, '#2a1a0c', 400); }); g.fillStyle = '#7a1f14'; g.fillRect(0, 170, k, 26); });
+  cell('gunkit', '#4b543b', () => { g.strokeStyle = '#cfc9a8'; g.lineWidth = 5; g.strokeRect(14, 60, 228, 130); t('РЕМКОМПЛЕКТ', 128, 122, 32, '#d8d2b0'); t('зброяра', 128, 162, 28, '#d8d2b0', 400); });
   const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; return x;
 }
 mats.label.map = atlas();
-function L(id, geo, p, r, s) {
+export function L(id, geo, p, r, s) {
   const g = P('label', geo, '#ffffff', p, r, s), u = g.attributes.uv, i = CELL[id];
   for (let k = 0; k < u.count; k++) u.setXY(k, ((i % CELLS) + 0.01 + u.getX(k) * 0.98) / CELLS, 1 - (Math.floor(i / CELLS) + 0.99 - u.getY(k) * 0.98) / CELLS);
   return g;
 }
-const wrap = (r, h) => new THREE.CylinderGeometry(r, r, h, 24, 1, true);
+export const wrap = (r, h) => new THREE.CylinderGeometry(r, r, h, 24, 1, true);
 
 const pin = (z, y, w, R = 0.0028, c = STEEL) => P('metal', cyl(R, R, w, 10), c, [0, y, z], [0, 0, H]);
 const screw = (x, y, z, R = 0.004) => [P('metal', cyl(R, R, 0.0025, 14), STEEL, [x, y, z], [0, 0, H]), b('metal', 0.0028, R * 0.3, R * 1.7, BLACK, [x, y, z], [0.5, 0, 0])];
@@ -57,7 +64,7 @@ const shellRound = (x, y, z, r = 0.0055, l = 0.03, rx = 0) => [P('metal', cyl(r,
 
 // Зброя дивиться в -z, нуль біля спускового гачка. Решта зброї в arms3d.js.
 const MODELS = {
-  ...ARMS,
+  ...ARMS, ...CAMP_MODELS,
   ak: () => [
     pr('metal', [[-0.2, -0.004], [0.115, -0.004], [0.122, 0.01], [0.122, 0.046], [-0.2, 0.046]], 0.033, DARK), pr('metal', [[-0.135, 0.046], [0.112, 0.046], [0.114, 0.062], [0.102, 0.073], [-0.135, 0.073]], 0.031, DARK, 0, 0.007),
     ...ribs(6, (i) => [b('metal', 0.031, 0.0035, 0.007, DARK, [0, 0.0735, -0.11 + i * 0.035])]), b('metal', 0.004, 0.016, 0.075, '#8b8d8c', [0.0165, 0.052, -0.055]), ...mv('bolt', P('metal', cyl(0.0045, 0.0045, 0.03, 10), STEEL, [0.03, 0.052, -0.095], [0, 0, H])), b('metal', 0.003, 0.009, 0.12, STEEL, [0.0185, 0.03, -0.01], [0.06, 0, 0]),
@@ -235,11 +242,43 @@ export const looseCount = (it) => (ITEMS[it.item].kind === 'ammo' && it.item !==
 const LOOSE = { ammo9: [0.0055, 0.024], ammo762: [0.0062, 0.05], ammo545: [0.0052, 0.042], ammo25: [0.0052, 0.03] }, SPOT = [[0, 0, 0.1], [0.02, 0.008, -0.25], [-0.021, 0.004, 0.35], [0.041, -0.006, 0.15], [-0.042, -0.005, -0.3]];
 const looseGeo = (id, n) => geoOf(`${id}-${n}`, () => SPOT.slice(0, n).flatMap(([x, z, a]) => (id === 'ammo12' ? [P('matte', cyl(0.0095, 0.0095, 0.045, 14), '#a0281e', [0, 0.0095, -0.006], [H, 0, 0]), P('metal', cyl(0.01, 0.01, 0.014, 14), BRASS, [0, 0.01, 0.021], [H, 0, 0])] : shellRound(0, LOOSE[id][0], 0, ...LOOSE[id], H)).map((g) => g.rotateY(a).translate(x * (id === 'ammo12' ? 1.15 : 0.8), 0, z))));
 
+/* Де на одязі висять модулі: [x, y, z, поворот навколо y, розмір] у метрах фігури, перед це -z. */
+const CHEST = 1.24, FRONT = { pouch1: [-0.105, 1.12, -0.198, 0.12], pouch2: [0.105, 1.12, -0.198, -0.12], pouch3: [-0.19, 1.12, -0.07, 1.25], pouch4: [0.19, 1.12, -0.07, -1.25], clip: [0.1, 1.33, -0.172, -0.1, 0.85], side: [0.2, 1.1, -0.02, 0], sheath: [-0.115, 1.36, -0.165, 0], flask: [0.2, 0.98, 0.08, -1.4] };
+const REAR = { schoolbag: [0.135, 0.13], backpack: [0.155, 0.19], milpack: [0.18, 0.22] };
+/** Моделі підсумків, рації, ножа, фляги на жилеті чи рюкзаку, у тих самих координатах, що й wearGeo. */
+export function wornMods(it) {
+  const id = it.item, B = REAR[id], out = [];
+  for (const [slot, a] of Object.entries(it.att ?? {})) if (a && (wearBone(id) === 'chest' || slot === 'clip')) { // на куртці видно лише рацію
+    const at = B ? { pouch1: [-B[0] - 0.05, 0.99, 0.135 + B[1] / 2, 1.57], pouch2: [B[0] + 0.05, 0.99, 0.135 + B[1] / 2, -1.57], flask: [B[0] + 0.045, 1.17, 0.135 + B[1] / 2, -1.57] }[slot] : FRONT[slot]; if (!at) continue;
+    const plate = id === 'platevest' && slot.startsWith('pouch') ? -0.022 : 0, m = itemModel(a), q = new THREE.Group(); q.add(m); q.position.set(at[0], at[1] - CHEST, at[2] + (B ? 0 : plate)); q.rotation.y = at[3]; if (at[4]) q.scale.setScalar(at[4]);
+    if (slot === 'sheath') { m.rotation.set(-H, 0, 0); q.add(new THREE.Mesh(geoOf('scabbard', () => [P('matte', box(0.042, 0.17, 0.014, 0.006), '#2b2a22', [0, -0.086, 0]), P('metal', box(0.044, 0.01, 0.017, 0.003), '#6a6a5c', [0, -0.012, 0])]), MATS)); } if (slot === 'side') m.rotation.set(-1.45, 0, 0); out.push(q);
+  }
+  return out;
+}
+
+/** Прозоре вікно магазина: видно, доки доходять набої. Повертає group.fill(частка). */
+const WINDOWS = {};
+export function magWindow(id, geo, drum = false) {
+  if (WINDOWS[id]) return WINDOWS[id];
+  const G = (WINDOWS[id] = new THREE.Group()), bb = geo.boundingBox ?? (geo.computeBoundingBox(), geo.boundingBox), c = bb.getCenter(new THREE.Vector3()), list = [], add = (g, m, p, r = [0, 0, 0]) => { const q = new THREE.Mesh(g, m); q.position.set(...p); q.rotation.set(...r); G.add(q); return q; };
+  const brass = (WINDOWS.brass ??= new THREE.MeshStandardMaterial({ color: '#d9a94e', metalness: 0.75, roughness: 0.32 })), dark = (WINDOWS.dark ??= new THREE.MeshStandardMaterial({ color: '#0b0b0a', roughness: 0.9 }));
+  if (drum) { const n = 24, R = 0.052, z = bb.max.z + 0.001; add(new THREE.RingGeometry(R - 0.01, R + 0.01, 48), dark, [c.x, bb.min.y + 0.071, z]); for (let i = 0; i < n; i++) { const a = Math.PI / 2 - (i + 0.5) / n * Math.PI * 2; list.push(add(new THREE.SphereGeometry(0.0052, 10, 6), brass, [c.x + Math.cos(a) * R, bb.min.y + 0.071 + Math.sin(a) * R, z])); } }
+  else {
+    const probe = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(), hit = (o, d) => { ray.set(new THREE.Vector3(...o), new THREE.Vector3(...d)); return ray.intersectObject(probe)[0]?.point; }, n = 10, y0 = bb.max.y - 0.018, y1 = bb.min.y + 0.02, st = (y0 - y1) / n;
+    for (let i = 0; i < n; i++) {
+      const y = y0 - (i + 0.5) * st, f = hit([c.x, y, 1], [0, 0, -1]), k = hit([c.x, y, -1], [0, 0, 1]); if (!f || !k) continue; const z = (f.z + k.z) / 2, w = (f.z - k.z) * 0.62, up = hit([c.x, y + st * 0.5, 1], [0, 0, -1]), lean = up ? Math.atan2(up.z - f.z, st * 0.5) : 0, pair = [];
+      for (const q of [-1, 1]) { const s = hit([q, y, z], [-q, 0, 0]); if (!s) continue; add(new THREE.BoxGeometry(0.0016, st * 1.04, w * 1.12), dark, [s.x, y, z], [lean, 0, 0]); pair.push(add(new THREE.CapsuleGeometry(Math.min(st * 0.4, 0.0062), w * 0.72, 4, 8), brass, [s.x, y, z], [H + lean * 0.5, 0, 0])); }
+      list.push(pair);
+    }
+  }
+  G.fill = (k) => list.forEach((l, i) => { for (const q of [l].flat()) q.visible = i < Math.ceil(k * list.length - 0.001); }); return G;
+}
+
 /** Модель предмета з усіма модифікаціями. */
 export function itemModel(it) {
   const id = it.item, d = ITEMS[id], g = new THREE.Group(), add = (geo, mat = MATS) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; g.add(q); return q; };
   if (d.kind === 'wear') {
-    if (isShell(id)) add(wearGeo(id), clothMat); else if (['gasmask', 'platevest', 'chestrig', 'schoolbag', 'backpack', 'milpack'].includes(id)) add(wearGeo(id)); else { const f = foldedGeo(id); for (const q of f.geo) add(q, f.mat); }
+    if (isShell(id)) add(wearGeo(id), clothMat); else if (['gasmask', 'platevest', 'chestrig', 'schoolbag', 'backpack', 'milpack'].includes(id)) { add(wearGeo(id)); for (const q of wornMods(it)) g.add(q); } else { const f = foldedGeo(id); for (const q of f.geo) add(q, f.mat); }
     return g;
   }
   if (d.kind === 'weapon') for (const [k, geo] of Object.entries(partsOf(id))) { const q = add(geo); q.name = k; if (k === 'slack' || (k === 'arrow' && it.ammo === 0)) q.visible = false; if (it.ammo === 0 && k === 'taut') q.visible = false; if (it.ammo === 0 && k === 'slack') q.visible = true; }
@@ -256,14 +295,14 @@ export function itemModel(it) {
   return g;
 }
 const PAINTS = {}, colorOf = (it) => (it.dye ? carColor(it.dye) : '#8d9492'), paintOf = (it) => (PAINTS[colorOf(it)] ??= MATS.with(5, carPaint(colorOf(it), 0.24))); // двері й капот зберігають колір авто, з якого їх знято
-export const itemKey = (it) => `${it.item}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}${looseCount(it) || ''}|${Object.values(it.att ?? {}).filter(Boolean).map((a) => a.item)}`;
+export const itemKey = (it) => `${it.item}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}${looseCount(it) || ''}|${Object.entries(it.att ?? {}).filter(([, a]) => a).map(([s, a]) => (ITEMS[it.item].kind === 'wear' ? s : '') + a.item)}`;
 
 export function groundMesh(it) {
   const id = it.item, d = ITEMS[id], m = itemModel(it), g = new THREE.Group(); g.add(m);
   if (d.kind === 'weapon') { m.rotation.set(...(upright(id) ? [H, 0, 0] : [0, 0, H])); m.position.y = 0.02; }
   else if (['schoolbag', 'backpack', 'milpack', 'platevest', 'chestrig'].includes(id)) m.rotation.x = -H;
-  else if (d.kind === 'att' || d.cap) { m.rotation.z = H; m.position.y = 0.02; }
-  else if (['bloodbag', 'bloodkit', 'saline'].includes(id)) m.rotation.x = -H;
+  else if (['bottlesil', 'pipesil'].includes(id)) m.position.y = 0.03; else if (d.kind === 'att' || d.cap) { m.rotation.z = H; m.position.y = 0.02; }
+  else if (['bloodbag', 'bloodkit', 'saline', 'magpouch', 'medpouch', 'utilpouch', 'radio', 'canteen'].includes(id)) m.rotation.x = d.kind === 'module' ? H : -H;
   if (!['weapon', 'att'].includes(d.kind)) { const bb = new THREE.Box3().setFromObject(g, true), c = bb.getCenter(new THREE.Vector3()); m.position.x -= c.x; m.position.z -= c.z; m.position.y -= bb.min.y; }
   return g;
 }
@@ -292,6 +331,7 @@ export class Icons {
     else if (['platevest', 'chestrig'].includes(id)) p.rotation.set(0.08, Math.PI - 0.35, 0);
     else if (d.kind === 'wear') p.rotation.set(1.05, Math.PI, 0, 'XYZ');
     else if (['bloodbag', 'bloodkit', 'saline'].includes(id)) p.rotation.set(0, -0.25, 0); else if (['ivset', 'suture', 'morphine', 'adrenaline', 'tourniquet'].includes(id)) p.rotation.set(1.0, id === 'morphine' || id === 'adrenaline' ? H * 0.6 : 0, 0, 'XYZ');
+    else if (['stick', 'skewraw', 'skewer', 'skewburnt', 'torch'].includes(id)) p.rotation.set(...(id === 'torch' ? [H - 0.15, 0, 0] : [0.25, H, 0])); else if (['magpouch', 'medpouch', 'utilpouch', 'radio'].includes(id)) p.rotation.set(0.12, Math.PI - 0.4, 0); else if (id === 'canteen') p.rotation.set(0.08, Math.PI - 0.3, 0); else if (id === 'map' || id === 'compass') p.rotation.set(1.15, 0.12, 0, 'XYZ');
     else if (looseCount(it)) p.rotation.set(0.95, -0.9, 0, 'XYZ');
     else if (id === 'chocolate') p.rotation.set(1.2, H, 0.0, 'XYZ'); else if (id === 'wheel') p.rotation.set(1.1, 0.2, 0); else if (id === 'door') p.rotation.set(1.25, H, 0, 'XYZ'); else if (id === 'hood' || id === 'trunk') p.rotation.set(0.95, -0.35, 0); else if (id === 'rad') p.rotation.set(0.25, -0.35, 0); else if (id === 'seat') p.rotation.set(0.2, Math.PI - 0.6, 0); else if (id === 'jerrycan') p.rotation.set(0.15, H * 0.75, 0); else p.rotation.set(0.42, -0.5, 0);
     p.updateMatrixWorld(true);

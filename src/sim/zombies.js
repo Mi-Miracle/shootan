@@ -57,6 +57,7 @@ export function rollZombie(world, x, z, place = null) {
 /** Після смерті в тіла з'являються кишені й уміст сумок. */
 export function fillBody(world, z) {
   const r = world.rng, table = JOBS[z.job].table, add = (o, n) => { for (let i = 0; i < n; i++) { const l = rollLoot(table, r), it = world.make(l.item, l.count, l), s = findSpace(o, it); if (s) putInCargo(o, it, s.x, s.y, s.r); } };
+  const vest = z.att.vest; if (vest) { if (r.chance(0.5)) { const m = vest.att.pouch1 = world.make('magpouch'), it = world.make('magak', 1, { ammo: r.int(3, 30) }); if (r.chance(0.6)) putInCargo(m, it, 0, 0, 0); } if (r.chance(0.12)) vest.att.clip = world.make('radio'); }
   z.pockets = [6, 3]; z.cargo = []; add(z, r.pick([0, 1, 1, 2, 3])); for (const [s, it] of Object.entries(z.att)) if (it?.cargo) add(it, s === 'back' ? r.int(1, 4) : r.chance(0.35) ? 1 : 0);
 }
 /** Орда тримається разом і час від часу йде далі. */

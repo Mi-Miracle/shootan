@@ -1,5 +1,6 @@
-import { ITEMS, fed, fitsAtt, weaponStats } from './items.js';
-import { hasItem, maxStack } from './inventory.js';
+import { holdsWater } from './camp.js';
+import { ITEMS, careTrouble, fed, fitsAtt, freeSlot, weaponStats } from './items.js';
+import { hasItem, loaded, maxStack } from './inventory.js';
 import { RECIPES, canCraft, cargoCount } from './survival.js';
 
 /*
@@ -8,7 +9,7 @@ import { RECIPES, canCraft, cargoCount } from './survival.js';
  */
 export const inHands = (world, p) => p.gear.carry ?? world.heldItem(p);
 export const nearItems = (world, p) => world.nearbyLoot(p).map((l) => l.it);
-export const isCloth = (it) => !!ITEMS[it.item].cloth && !it.cargo?.length;
+export const isCloth = (it) => !!ITEMS[it.item].cloth && !loaded(it);
 const worn = (p, it) => Object.entries(p.gear).some(([s, g]) => s !== 'carry' && g === it);
 
 /** Чи бере річ участь у рецепті. */
@@ -27,8 +28,15 @@ export function combos(world, p, b) {
     if (d.kind === 'ammo' && s.ammo === add.item && fed(gun.item)) out.push({ kind: 'fill', id: 'fill', name: `Набити магазин: ${ITEMS[gun.item].name}`, ok: !!gun.att.mag && gun.ammo < s.mag, why: gun.att.mag ? 'Магазин повний' : 'У зброї немає магазина' });
     else if (d.kind === 'ammo' && s.ammo === add.item) out.push({ kind: 'reload', id: 'reload', name: `Зарядити: ${ITEMS[gun.item].name}`, ok: gun.ammo < s.mag && !gun.jam, why: gun.jam ? 'Зброю заклинило' : 'Магазин повний' });
     if (['att', 'mag'].includes(d.kind) && fitsAtt(gun, d.att, add)) out.push({ kind: 'att', id: 'att', name: `${d.cap ? 'Вставити' : 'Встановити'}: ${d.name}`, ok: true });
-    if (d.kind === 'care' && gun.cond !== undefined && hasItem(p, add.uid)) out.push({ kind: 'clean', id: 'clean', name: `Почистити: ${ITEMS[gun.item].name}`, ok: gun.cond < 100, why: 'Зброя чиста' });
   }
+  const tool = [a, b].find((i) => ITEMS[i.item].care), arm = tool && (tool === a ? b : a);
+  if (tool && ITEMS[arm.item].kind === 'weapon' && hasItem(p, tool.uid) && hasItem(p, arm.uid)) { const bad = careTrouble(tool, arm); out.push({ kind: 'clean', id: 'clean', name: `${{ whetstone: 'Нагострити', tape: 'Підмотати стрічкою', gunkit: 'Відремонтувати' }[tool.item] ?? 'Почистити'}: ${ITEMS[arm.item].name}`, ok: !bad, why: bad }); }
+  // Модулі на одяг: підсумок, рація, фляга; ніж і пістолет у свої місця
+  const wear = [a, b].find((i) => ITEMS[i.item].kind === 'wear' && ITEMS[i.item].att), bit = wear && (wear === a ? b : a);
+  if (wear && ITEMS[bit.item].kind !== 'wear') { const s = freeSlot(wear, bit); if (s) out.push({ kind: 'clip', id: 'clip', name: `Причепити: ${ITEMS[bit.item].name}`, slot: s, ok: true }); }
+  const pot = [a, b].find((i) => ITEMS[i.item].cook && holdsWater(i)) ?? [a, b].find((i) => holdsWater(i)), jug = pot && (pot === a ? b : a);
+  if (pot && (jug.item === 'water' || holdsWater(jug))) out.push({ kind: 'pour', id: 'pour', name: `Налити в: ${ITEMS[pot.item].name}`, to: pot.uid, ok: !pot.soup && (pot.water ?? 0) < holdsWater(pot) && (jug.item === 'water' || jug.water > 0), why: jug.item !== 'water' && !(jug.water > 0) ? 'Нема що лити' : 'Місця для води немає' });
+  const pill = [a, b].find((i) => i.item === 'chlorine'), dirt = pill && (pill === a ? b : a); if (dirt?.dirty) out.push({ kind: 'pure', id: 'pure', name: 'Знезаразити воду', ok: true });
   const mag = [a, b].find((i) => ITEMS[i.item].cap), rounds = mag === a ? b : a;
   if (mag && ITEMS[mag.item].ammo === rounds.item) out.push({ kind: 'fill', id: 'fill', name: `Набити: ${ITEMS[mag.item].name}`, ok: mag.ammo < ITEMS[mag.item].cap && hasItem(p, mag.uid), why: hasItem(p, mag.uid) ? 'Магазин повний' : 'Спершу візьми магазин' });
   if ([a, b].some((i) => i.item === 'ivset')) { const bag = a.item === 'ivset' ? b : a; if (ITEMS[bag.item].needs === 'ivset') out.push({ kind: 'use', id: 'use', name: `Перелити: ${ITEMS[bag.item].name}`, uid: bag.uid, ok: hasItem(p, a.uid) && hasItem(p, b.uid), why: 'Спершу візьми обидві речі' }); }

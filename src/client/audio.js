@@ -95,6 +95,9 @@ export class Sound {
   pop(pos) { this.hiss(0.05, 2400, 0.8, { end: 300, pos }); this.hiss(1.3, 5200, 0.14, { type: 'highpass', end: 2500, delay: 0.04, pos }); }
   horn(pos) { for (const f of [370, 466]) this.tone(0.65, f, f, 0.32, { type: 'square', pos, range: 120 }); }
   door(pos) { this.hiss(0.1, 700, 0.4, { end: 150, pos }); this.click(0.06, 0.2); }
+  paper() { for (let i = 0; i < 5; i++) this.hiss(0.09 + Math.random() * 0.08, 2600 + Math.random() * 2200, 0.13, { type: 'bandpass', q: 0.8, delay: i * 0.1 + Math.random() * 0.05 }); }
+  /** Рація: клацання тангенти, шипіння, уривки голосу. */
+  static() { this.click(0, 0.2); this.hiss(2.6, 1900, 0.09, { type: 'bandpass', q: 0.9 }); for (let i = 0; i < 9; i++) this.tone(0.1 + Math.random() * 0.12, 170 + Math.random() * 90, 150 + Math.random() * 60, 0.07, { type: 'square', delay: 0.25 + i * 0.22, trem: 28 }); this.click(2.6, 0.2); }
   pickup() { this.hiss(0.1, 1100, 0.14, { type: 'bandpass', end: 600 }); }
   heart() { this.tone(0.13, 62, 45, 0.5); this.tone(0.13, 55, 40, 0.35, { delay: 0.2 }); }
 }

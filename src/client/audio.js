@@ -20,14 +20,22 @@ export class Sound {
     const t = c.currentTime; h.o.frequency.setTargetAtTime(freq, t, 0.08); h.o2.frequency.setTargetAtTime(freq * 1.006 + 1.5, t, 0.08); h.g.gain.setTargetAtTime(vol, t, 0.12);
   }
   /** Зсуви довкола, камертон у руках, дозиметр і заграва. near: { frost, static, hush, lift } 0..1; geiger: клацань за секунду, null: вимкнений. */
-  rifts(near, tuner, geiger, storm, dt, hushed) {
-    if (!this.ctx) return; const T = performance.now() / 1000; this.hum('frost', 1180 + Math.sin(T * 0.7) * 60, near.frost ** 2 * 0.012); this.hum('static', 100 + Math.sin(T * 11) * 2, near.static ** 2 * 0.035, 'sawtooth'); this.hum('lift', 66 + Math.sin(T * 1.7) * 9, near.lift ** 2 * 0.09, 'triangle');
+  rifts(near, tuner, geiger, storm, dt, hushed, beep = null) {
+    if (!this.ctx) return; const T = performance.now() / 1000; this.hum('frost', 1180 + Math.sin(T * 0.7) * 60, near.frost ** 2 * 0.012); this.hum('static', 100 + Math.sin(T * 11) * 2, near.static ** 2 * 0.035, 'sawtooth'); this.hum('lift', 66 + Math.sin(T * 1.7) * 9, near.lift ** 2 * 0.09, 'triangle'); this.hum('burn', 74 + Math.sin(T * 5.3) * 6, near.burn ** 2 * 0.06, 'sawtooth'); this.hum('press', 31 + Math.sin(T * 0.8) * 2, near.press ** 2 * 0.16, 'square'); this.hum('echo', 620 + Math.sin(T * 0.43) * 190, near.echo ** 2 * 0.014, 'triangle'); if (Math.random() < near.acid * dt * 7) this.tone(0.09, 160 + Math.random() * 180, 420, 0.09 * near.acid, { top: 1200 });
+    if (beep) { this.beepIn = (this.beepIn ?? 0) - dt; if (this.beepIn <= 0) { this.beepIn = 1.15 - beep.k; this.tone(0.05, beep.f, beep.f, 0.05 + beep.k * 0.05, { type: 'square', top: 5000 }); } }
     this.hum('tuner', 392 + tuner * 262, tuner ** 1.5 * 0.075); this.hum('tuner2', (392 + tuner * 262) * 2.76, tuner ** 2 * 0.018); this.hum('storm', 46 + Math.sin(T * 0.9) * 5, storm * 0.16, 'sawtooth'); this.hum('storm2', 233 + Math.sin(T * 0.31) * 31, storm ** 2 * 0.03, 'triangle');
     if (Math.random() < near.static * dt * 9) this.hiss(0.03, 5200, 0.1 * near.static, { type: 'highpass' }); if (geiger !== null && Math.random() < geiger * dt) this.hiss(0.007, 3600, 0.16, { type: 'bandpass', q: 1.4 }); if (storm > 0.5 && Math.random() < dt * 0.35) this.hiss(2.6, 240, 0.4 * storm, { end: 70 });
     if (this.hushed !== hushed) { this.hushed = hushed; this.out.gain.setTargetAtTime(this.volume * (hushed ? 0.1 : 1), this.ctx.currentTime, 0.25); }
   }
   /** Розряд сухого грому. */
   zap(pos) { this.hiss(0.05, 7000, 0.8, { type: 'highpass', pos, range: 90 }); this.hiss(0.35, 2600, 0.6, { type: 'bandpass', q: 0.8, end: 300, pos, range: 110 }); this.tone(0.3, 140, 50, 0.5, { type: 'sawtooth', trem: 60, pos, range: 90 }); }
+  /** Жар-яма: стовп полум'я. */
+  flare(pos) { this.hiss(1.4, 700, 0.9, { q: 0.5, end: 160, pos, range: 90 }); this.hiss(0.18, 2600, 0.5, { type: 'bandpass', pos, range: 80 }); this.tone(0.5, 90, 38, 0.5, { pos, range: 90 }); }
+  sizzle(pos) { this.hiss(0.6, 5200, 0.22, { type: 'highpass', pos, range: 18 }); }
+  /** Луна: той самий звук тричі, щоразу далі. */
+  fold(pos) { for (let i = 0; i < 3; i++) this.tone(0.5, 760 - i * 120, 190, 0.16 / (i + 1), { type: 'triangle', delay: i * 0.16, top: 3000, pos: i ? pos : undefined, range: 60 }); this.hiss(0.5, 400, 0.4, { type: 'bandpass', end: 3800 }); }
+  /** Зсув спрацював на камінець. */
+  settle(kind, pos) { this.tone(0.7, { frost: 900, hush: 60, lift: 220, press: 48, acid: 300, echo: 640 }[kind] ?? 200, 40, 0.3, { type: 'triangle', top: 2500, pos, range: 60 }); this.hiss(0.6, kind === 'frost' ? 6000 : 700, 0.4, { type: 'bandpass', end: 200, pos, range: 60 }); }
   /** Далека сирена: іде заграва. */
   siren() { for (let i = 0; i < 3; i++) { this.tone(3.6, 190, 415, 0.07, { type: 'triangle', delay: i * 5.2 }); this.tone(2, 415, 170, 0.06, { type: 'triangle', delay: i * 5.2 + 3.2 }); } }
   splash(pos, k = 1) { this.hiss(0.28 * k, 1500, 0.3 * k, { type: 'bandpass', q: 0.7, end: 500, pos, range: 40 }); for (let i = 0; i < 3; i++) this.tone(0.07, 500 + Math.random() * 500, 900, 0.05 * k, { delay: 0.06 + i * 0.07, pos, range: 30 }); }

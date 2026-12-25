@@ -43,7 +43,7 @@ export function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx
 /** Скорочення: P('metal', geo, color, [x,y,z], [rx,ry,rz], [sx,sy,sz]) */
 export const P = (m, geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) => part(geo, color, ...p, ...r, ...s, m);
 
-const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint'];
+const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint', 'glow'];
 export function merge(parts) {
   if (merge.wreck) parts = merge.wreck(parts); // побита річ: див. ruined() у homeprops.js
   const by = KINDS.map((k) => parts.filter((g) => (g.userData.m ?? 'matte') === k)), used = by.map((l, i) => [l, i]).filter(([l]) => l.length);
@@ -87,6 +87,7 @@ export const mats = {
   glass: std({ roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.55 }),
   paint: carPaint('#7f8a86', 0.3),
   label: new THREE.MeshStandardMaterial({ roughness: 0.6, vertexColors: true }),
+  glow: new THREE.MeshBasicMaterial({ vertexColors: true }), // світиться сам
 };
 export const MATS = KINDS.map((k) => mats[k]);
 export const vertexMat = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });

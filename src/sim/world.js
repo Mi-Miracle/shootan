@@ -1,3 +1,4 @@
+import { lamps, stepLight, toggleLight, toggleNv } from './light.js';
 import { hurtAnimal, SPECIES, spawnAnimals, stepAnimal } from './animals.js';
 import { combos, inHands, isCloth, nearItems } from './combine.js';
 import { batter, firmness, guardOf, struck, wornList, wornStats } from './wear.js';
@@ -152,7 +153,7 @@ export class World {
       case 'assign': if (a.i >= 0 && a.i < PLAYER.hotbar && hasItem(p, a.uid)) { p.hotbar = p.hotbar.map((u) => (u === a.uid ? null : u)); p.hotbar[a.i] = a.uid; } break;
       case 'reload': this.startReload(p); break;
       case 'use': this.useItem(p, a.uid, a.target); break;
-      case 'nv': if (p.nv || wornStats(p).nv) { p.nv = !p.nv; this.emit({ type: 'click', player: id }); } else this.say(p, 'Потрібен прилад нічного бачення на шоломі'); break;
+      case 'nv': if (toggleNv(this, p)) this.emit({ type: 'click', player: id }); break;
       case 'fill': this.startRounds(p, a.uid, false, null, a.n); break;
       case 'seat': { const it = hasItem(p, a.uid), gun = it && ITEMS[it.item].cap && this.gunFor(p, it); if (gun) this.startSwap(p, gun, it); else this.say(p, 'Немає зброї під цей магазин'); break; }
       case 'unload': if (p.action?.type === 'rounds') p.action = null; else this.startRounds(p, a.uid ?? burden(p)?.uid ?? p.held, true, null, a.n); break;
@@ -173,7 +174,7 @@ export class World {
       case 'split': this.split(p, a.uid, a.n); break;
       case 'light': {
         const v = this.carOf(p);
-        if (v) { if (v.att.battery) v.lights = !v.lights; } else p.flashlight = !p.flashlight;
+        if (v) { if (v.att.battery) v.lights = !v.lights; } else toggleLight(this, p);
         this.emit({ type: 'click', player: id }); break;
       }
       case 'horn': { const v = this.carOf(p); if (v?.att.battery) { this.noise(v.x, v.z, 60, p); this.emit({ type: 'horn', x: v.x, y: v.y, z: v.z }); } break; }
@@ -798,11 +799,13 @@ export class World {
     if (!S) { for (const it of [...Object.values(a.att), ...a.cargo]) if (it) lay(it); if (!p.gear.hands) { soil(p, 30); this.say(p, 'Без рукавиць: гниль потрапила в подряпини, потрібен антисептик'); } }
     if (left) this.say(p, 'Не все влізло: решта лежить поруч'); this.tidy(p); this.emit({ type: 'gut', x: a.x, y: a.y, z: a.z }); this.emit({ type: 'pickup', player: p.id });
   }
+  /** Болт із кишені: летить замість камінця, коли руки вільні. */
+  toss(p) { return takeItem(p, 'tossbolt', 1) ? this.make('tossbolt') : null; }
   /** Кидок відвертає увагу: шум там, де річ упала. Летить дрібна річ із рук, а коли руки порожні або зі зброєю, то камінець. */
   throwStone(p) {
     if (p.vehicle !== null || p.action || p.cool > 0) return;
-    const c0 = burden(p); if (c0) {
-      if (bulky(c0)) { this.say(p, 'Завелике, щоб кинути'); return; } const one = c0.count > 1 ? this.make(c0.item) : c0; if (one === c0) p.gear.carry = null; else c0.count--;
+    const c0 = burden(p) ?? this.toss(p); if (c0) {
+      if (bulky(c0)) { this.say(p, 'Завелике, щоб кинути'); return; } const own = c0 === p.gear.carry, one = own && c0.count > 1 ? this.make(c0.item) : c0; if (one !== c0) c0.count--; else if (own) p.gear.carry = null;
       const k = Math.cos(p.pitch + 0.2), v = GADGET.throwUp, l = this.placeLoot(one, p.x, p.y + 1, p.z); p.cool = 0.9; if (one.lit) one.left ??= burnOf(one);
       Object.assign(l, { y: p.y + (p.crouched ? PLAYER.crouchEye : PLAYER.eye) - 0.1, vx: -Math.sin(p.yaw) * k * v + p.vx, vy: Math.sin(p.pitch + 0.2) * v, vz: -Math.cos(p.yaw) * k * v + p.vz, grounded: false, fly: true, thrown: true }); this.tidy(p); this.emit({ type: 'throw', player: p.id }); return;
     }
@@ -901,7 +904,7 @@ export class World {
       const v = this.carOf(p); if (v) { const had = v.att.doorL; if (!maul(this, v, from?.x ?? v.x, from?.z ?? v.z, dmg)) { if (had && !v.att.doorL) this.say(p, 'Твої двері вибито!'); return; } } // у кабіні дістають лише крізь вибиті двері водія
       const a = this.armorOf(p);
       for (const g of struck(p, this.rng.next(), SPECIES[cause] && cause !== 'bear' && cause !== 'moose')) { for (const n of batter(g, dmg * 0.8)) this.say(p, `${n}: подерто вщент`); if (guardOf(g) > 0.12) break; } // броня не пускає удар далі
-      dmg *= 1 - a; if (bleed && this.rng.chance(a)) bleed = false;
+      dmg *= (1 - a) * (p.gift?.hurt ?? 1); if (bleed && this.rng.chance(a)) bleed = false;
     }
     p.hp -= dmg;
     if (bleed) { p.bleeding = Math.min(3, p.bleeding + 1); p.blood = Math.max(0, p.blood - PLAYER.bloodHit); soil(p, cause === 'zombie' ? this.rng.range(20, 45) : SPECIES[cause] ? 25 : 8); }
@@ -944,7 +947,7 @@ export class World {
       sprint = I.sprint && moving && mz > 0.3 && !p.crouched && !p.winded && (!I.ads || this.weaponOf(p).melee) && !wading && p.action?.type !== 'use' && !load;
       let speed = wading ? c.swim : p.crouched ? c.crouch : sprint ? c.sprint : c.walk;
       if ((I.ads && !this.weaponOf(p).melee) || p.action) speed *= 0.62; else if (load) speed *= HANDS.slow;
-      if (p.cheat?.fast) speed *= 3; speed *= 1 - wornStats(p).slow; if (p.hp < 25 && !numb(p)) speed *= 0.85;
+      if (p.cheat?.fast) speed *= 3; speed *= (1 - wornStats(p).slow) * (p.gift?.speed ?? 1); if (p.hp < 25 && !numb(p)) speed *= 0.85;
       if (p.broken) { speed *= limp(p); if (!p.meds.morphine) sprint = false; }
       if (sprint && p.action?.type === 'rounds') p.action = null; // побіг: набивати ніколи
       const steep = p.grounded ? this.map.terrain.height(p.x, p.z) >= p.y - 0.05 ? this.map.terrain.slope(p.x, p.z) : 0 : 0; if (steep > 0.5) speed *= Math.max(0.35, 1.5 - steep); // круті схили сповільнюють
@@ -955,7 +958,7 @@ export class World {
       const k = Math.min(1, dt * (p.grounded ? 11 : 2.2));
       p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k;
       if (I.jump && p.grounded && !p.crouched && !wading && !p.broken && p.stamina > 8 && !p.jumped) {
-        const top = this.ledge(p); p.vy = top ? Math.sqrt(2 * c.gravity * (top - p.y + 0.12)) : c.jump; p.vault = top ? 0.55 : 0; p.grounded = false; p.stamina -= top ? 12 : 8;
+        const top = this.ledge(p); p.vy = top ? Math.sqrt(2 * c.gravity * (top - p.y + 0.12)) : c.jump * Math.sqrt(p.gift?.jump ?? 1); p.vault = top ? 0.55 : 0; p.grounded = false; p.stamina -= top ? 12 : 8;
       }
       p.jumped = I.jump;
       if (p.vault > 0) { p.vault -= dt; p.vx = -Math.sin(p.yaw) * 3.4; p.vz = -Math.cos(p.yaw) * 3.4; for (const q of panesOnRay(this, p.x, p.y + 0.9, p.z, -Math.sin(p.yaw), 0, -Math.cos(p.yaw), 0.6)) if (q.mat === 'glass') smash(this, q.id, -Math.sin(p.yaw), -Math.cos(p.yaw), 3, p); }
@@ -972,7 +975,7 @@ export class World {
       if (!p.alive) return;
     }
 
-    if ((p.senseIn = (p.senseIn ?? 0) - dt) < 0) { p.senseIn = 0.1; if (p.nv && !wornStats(p).nv) p.nv = false; p.exposure = exposure(this, p); p.watched = this.zombies.reduce((m, z) => Math.max(m, z.state === 'chase' && z.target === p.id && z.lost < 1 ? 2 : z.state === 'alert' && Math.hypot(z.x - p.x, z.z - p.z) < 40 ? Math.min(1, z.aware) : 0), 0); }
+    if ((p.senseIn = (p.senseIn ?? 0) - dt) < 0) { p.senseIn = 0.1; stepLight(this, p, 0.1); p.exposure = exposure(this, p); p.watched = this.zombies.reduce((m, z) => Math.max(m, z.state === 'chase' && z.target === p.id && z.lost < 1 ? 2 : z.state === 'alert' && Math.hypot(z.x - p.x, z.z - p.z) < 40 ? Math.min(1, z.aware) : 0), 0); }
     p.loud = Math.max(0, (p.loud ?? 0) - (6 + p.loud * 1.6) * dt);
     if ((p.stepIn = (p.stepIn ?? 0) - dt) < 0) { p.stepIn = 0.4; const n = footNoise(this, p); if (n) this.noise(p.x, p.z, n, p); }
     stepSurvival(this, p, dt); stepDirty(this, p, dt); stepHands(this, p, dt); let radio = null; for (const i of allItems(p)) if (i.on && i.item === 'radio') radio = i; stepRadio(this, p, dt, radio);
@@ -1202,7 +1205,7 @@ export class World {
     this.loot = new Map(data.loot.map((l) => [l.id, l]));
     this.nextId = Math.max(data.nextId, this.nextId);
     for (const p of data.players) {
-      const q = this.addPlayer(p.id, p); this.vehicles = data.vehicles; const car = p.vehicle !== null && this.vehicles.find((v) => v.uid === p.vehicle);
+      const q = this.addPlayer(p.id, p); if (!lamps(this, q).length && !q.lampGiven) { q.lampGiven = true; this.stow(q, this.make('penlight')); } this.vehicles = data.vehicles; const car = p.vehicle !== null && this.vehicles.find((v) => v.uid === p.vehicle);
       if (car) { q.vehicle = car.uid; this.leaveCar(q); }
       if (data.v < 6) for (const i of ['map', 'compass']) { const it = this.make(i); if (!this.stow(q, it, false)) this.lost = [...this.lost ?? [], [it, q]]; } // раніше мапа й компас були завжди
     }

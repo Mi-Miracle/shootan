@@ -22,7 +22,8 @@ export const KITS = {
   medic: { name: 'Медик', items: [['medkit'], ['bandage', 5], ['tourniquet'], ['suture'], ['pills', 4], ['painkillers', 4], ['charcoal', 3], ['bloodbag'], ['ivset'], ['bloodtest']] },
   camp: { name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 18], ['tripod'], ['spit'], ['grill'], ['rack'], ['logseat'], ['canopy'], ['hide', 2], ['rope', 2], ['rawmeat', 3]] },
   craft: { name: 'Майстер', items: [['toolbox'], ['hammer'], ['sewkit'], ['knife'], ['axe'], ['scrap', 8], ['wire', 6], ['nails', 40], ['cloth', 20], ['tanned', 8], ['rope', 4], ['board', 4], ['powder', 8], ['glue', 3], ['tin', 4], ['fat', 4], ['stick', 5]] },
-  rift: { name: 'Зсуви й промені', items: [['tuner'], ['dosimeter'], ['leadcase'], ['iodar', 4], ['stone', 6], ['gasmask'], ['filter']] },
+  rift: { name: 'Зсуви й промені', wear: ['leadbelt'], mods: ['spark4', 'leadtwin', 'leadtwin'], items: [['oracle'], ['seeker'], ['beeper'], ['tuner'], ['tossbolt', 20], ['emberheart'], ['worldweight'], ['suncore'], ['dosimeter'], ['leadcase'], ['iodar', 4], ['stone', 6], ['gasmask'], ['filter']] },
+  light: { name: 'Світло й ніч', wear: ['opscore'], mods: ['nvg3'], items: [['penlight'], ['torchlight'], ['searchlight'], ['cells', 8], ['headlamp'], ['helmlamp'], ['helmlamp2'], ['nvg1'], ['nvg'], ['gunlight2'], ['bandlamp']] },
   wild: { name: 'Рибалка, сильця, сон', items: [['rod'], ['snare', 3], ['bedroll'], ['guts', 4], ['matches', 5], ['wood', 6], ['spit'], ['fish', 2]] },
   toys: { name: 'Дрібниці', items: [['radio'], ['alarm'], ['harmonica'], ['lamp'], ['lighter'], ['flare', 1], ['flare', 1], ['torch']] },
   haul: { name: 'Вантаж і вода', items: [['woodchest'], ['metalchest'], ['drumbox'], ['ammocrate'], ['roofbox'], ['cooler'], ['toolcase'], ['canteen'], ['pot'], ['chlorine', 4], ['matches', 5], ['wood', 4], ['crowbar']] },
@@ -65,7 +66,7 @@ function go(w, p, x, z) {
 }
 
 /** Найближчий зсув, у якому ще не стоїш поруч. */
-function nearestRift(w, p) { for (const d of [150, 500, 1500]) { const l = nestsNear(w, p.x, p.z, d, true).flatMap((q) => q.list).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) > 20).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); if (l.length) return l[0]; } return null; }
+function nearestRift(w, p, kind) { for (const d of [150, 500, 1500]) { const l = nestsNear(w, p.x, p.z, d, true).flatMap((q) => q.list).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) > 20 && (!kind || a.kind === kind)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); if (l.length) return l[0]; } return null; }
 /** Дія cheat. Невідоме просто пропускаємо. */
 export function cheat(w, p, a) {
   if (!w.cheats) return; const f = (p.cheat ??= {});
@@ -77,7 +78,7 @@ export function cheat(w, p, a) {
     case 'kit': kit(w, p, a.id); break;
     case 'fix': repair(w, p); break;
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
-    case 'rift': { const a = nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
+    case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
     case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;
     case 'animal': if (SPECIES[a.kind]) { const s = spot(w, p, 14, 0.8); if (s) w.animals.push(Object.assign(makeAnimal(w, a.kind, ...s), { herd: w.newId() })); } break;
     case 'car': if (VEHICLES[a.kind] && p.vehicle === null) { const s = spot(w, p, 7, 2.6); if (!s) { w.say(p, 'Тут немає рівного місця для авто'); break; } const v = makeCar(w, { type: a.kind, x: s[0], z: s[1], yaw: p.yaw + Math.PI / 2 }, true); v.hp = 100; v.fuel = VEHICLES[a.kind].tank; w.vehicles.push(v); } break;

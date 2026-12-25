@@ -1,3 +1,4 @@
+import { RELICS } from '../sim/relics.js';
 import * as THREE from 'three';
 import { MATS, P, lathe, merge } from './parts.js';
 import { GUN, OPTIC_LINE, itemKey, itemModel, magMouth } from './items3d.js';
@@ -36,7 +37,7 @@ const blend = (h, a, b, t) => { h.position.copy(a.p).lerp(b.p, t); h.quaternion.
 
 /* Як тримати річ: wrap у кулаку, tray на долоні, handle за ручку, hug обома руками. turn: поворот моделі, щоб довга сторона стала вздовж кулака. */
 const PALM = 0.0145, UP = { turn: [-H, 0, 0] }, HOLD = {
-  water: ['wrap', { up: 0.05 }], cola: ['wrap'], stew: ['wrap'], beans: ['wrap'], pills: ['wrap'], grip: ['wrap'], gunlight: ['wrap', UP], silencer: ['wrap', UP], scope: ['wrap', UP], stock: ['wrap', UP], splint: ['wrap', { ...UP, up: 0.15 }],
+  water: ['wrap', { up: 0.05 }], cola: ['wrap'], stew: ['wrap'], beans: ['wrap'], pills: ['wrap'], grip: ['wrap'], gunlight: ['wrap', UP], gunlight2: ['wrap', UP], silencer: ['wrap', UP], scope: ['wrap', UP], stock: ['wrap', UP], splint: ['wrap', { ...UP, up: 0.15 }],
   apple: ['tray', { ball: true }], ...Object.fromEntries(['reddot', 'brake', 'ammo9', 'ammo12', 'ammo762', 'ammo545', 'chocolate', 'bandage', 'rawmeat', 'meat', 'matches', 'cleankit', 'plug', 'gloves', 'ammo25', 'painkillers', 'charcoal', 'salts', 'chlorine', 'bloodtest', 'tourniquet', 'suture', 'ivset', 'liver', 'heart', 'kidney', 'offal', 'rotmeat', 'rotorgan', 'guts', 'fat', 'feather'].map((k) => [k, ['tray']])),
   ...Object.fromEntries(Object.keys(ITEMS).filter((k) => ITEMS[k].cap).map((k) => [k, ['wrap', { up: k === 'drumppsh' ? 0 : 0.16 }]])), bone: ['wrap', { ...UP, up: 0 }], antler: ['wrap', { ...UP, up: 0.12 }], vitamins: ['wrap'], iodine: ['wrap', { up: 0.1 }], morphine: ['wrap', { turn: [H, 0, 0] }], adrenaline: ['wrap', { turn: [H, 0, 0] }], bloodbag: ['wrap', { up: -0.28, yaw: 0.2 }], bloodkit: ['wrap', { up: -0.28, yaw: 0.2 }], saline: ['wrap', { up: -0.28, yaw: 0.2 }],
   medkit: ['handle'], toolbox: ['handle'], battery: ['handle'], jerrycan: ['handle', { turn: [0, H, 0] }],
@@ -45,7 +46,9 @@ const PALM = 0.0145, UP = { turn: [-H, 0, 0] }, HOLD = {
   stick: ['rod', { up: 0.2, dir: [-0.35, 0.75, -0.75] }], torch: ['rod', { up: 0.24, dir: [-0.12, 0.93, -0.3] }], ...Object.fromEntries(['skewraw', 'skewer', 'skewburnt'].map((k) => [k, ['rod', { up: 0.34, dir: [-0.22, 0.2, -1] }]])),
   bottlesil: ['wrap', UP], pipesil: ['wrap', UP], radio: ['wrap', { up: 0.12, turn: [0, Math.PI, 0] }], canteen: ['wrap', { up: 0.02 }], bottle: ['wrap', { up: 0.05 }], tin: ['wrap'], gunoil: ['wrap', { up: 0.1 }], whetstone: ['tray'], tape: ['tray'], rope: ['tray'], stone: ['tray'], charred: ['tray'], map: ['tray'], compass: ['tray'],
   magpouch: ['hug', { low: 0.1, turn: [0, Math.PI, 0] }], medpouch: ['hug', { low: 0.1, turn: [0, Math.PI, 0] }], utilpouch: ['hug', { low: 0.1, turn: [0, Math.PI, 0] }], pot: ['hug', { low: 0.05, near: 0, tilt: 0.12 }], tinpot: ['hug', { low: 0.05, near: 0, tilt: 0.12 }], gunkit: ['hug', { low: 0.1 }],
-  rod: ['rod', { up: 0.46, dir: [-0.1, 0.62, -0.95] }], tuner: ['rod', { up: 0.115, dir: [-0.12, 0.9, -0.42] }], dosimeter: ['tray'], snare: ['tray'], iodar: ['wrap'], leadcase: ['tray'], fish: ['tray'], friedfish: ['tray'], frostbead: ['tray'], stormseed: ['tray'], hushstone: ['tray'], airstone: ['tray'],
+  ...Object.fromEntries([...Object.keys(RELICS), 'beeper', 'seeker', 'oracle', 'tossbolt', 'spark1', 'spark2', 'spark4', 'leadshell', 'leadtwin'].map((k) => [k, ['tray']])),
+  penlight: ['rod', { up: 0.12, dir: [-0.12, 0.2, -1], at: [0.17, -0.15, -0.42] }], torchlight: ['rod', { up: 0.12, dir: [-0.12, 0.2, -1], at: [0.17, -0.16, -0.42] }], searchlight: ['handle'], cells: ['tray'],
+  rod: ['rod', { up: 0.46, dir: [-0.1, 0.62, -0.95] }], tuner: ['rod', { up: 0.115, dir: [-0.12, 0.9, -0.42] }], dosimeter: ['tray'], snare: ['tray'], iodar: ['wrap'], leadcase: ['tray'], fish: ['tray'], friedfish: ['tray'],
   flare: ['rod', { up: 0.3, dir: [-0.12, 0.93, -0.3] }], lamp: ['tray'], ...Object.fromEntries(['lighter', 'alarm', 'jerky', 'pemmican', 'cloth', 'nails', 'wire', 'glue', 'powder', 'ammo39', 'ammo939'].map((k) => [k, ['tray']])), harmonica: ['tray'], waterskin: ['wrap', { up: 0.1 }], tanned: ['hug', { near: 0 }], board: ['hug', { near: 0, turn: [0, H, 0] }], grill: ['hug', { near: 0, tilt: 0.7 }], ...Object.fromEntries(['tripod', 'spit', 'rack', 'logseat', 'canopy'].map((k) => [k, ['hug', { near: 0, turn: [0, H, 0] }]])),
   ...Object.fromEntries(Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'box').map((k) => [k, k === 'toolcase' ? ['handle'] : ['hug', { low: 0.3, near: 0 }]])),
   door: ['hug', { turn: [0, H, 0], tilt: 0.95 }], hood: ['hug', { tilt: 0.95 }], trunk: ['hug', { tilt: 0.95 }], wheel: ['hug', { tilt: 0.9 }],
@@ -89,7 +92,7 @@ export class ViewModel {
     if (pose === 'wrap') { // циліндр у кулаку: пальці обходять його з далекого боку
       const r = Math.min(s.x, s.z) / 2; orient(R, 1, [0.42, -0.2, 0.88], [-1, 0, 0]); basis(palm(R, 0, 0, -1), V(o.yaw ?? 0, 0, 1)); gun.position.copy(palm(R, -PALM - r, -0.082, 0)).addScaledVector(V(0, 1, 0).applyQuaternion(gun.quaternion), s.y * (o.up ?? 0)); H0.top = V(0, s.y / 2, 0).applyQuaternion(gun.quaternion).add(gun.position); H0.curl = Math.round(clamp((0.028 / (r + 0.009) - 0.18) / 1.05, 0.1, 0.95) * 20) / 20;
     } else if (pose === 'rod') { // довга палиця: кисть біля нижнього кінця, верх перед очима
-      const T = V(...(o.dir ?? [-0.1, 0.9, -0.4])).normalize(), at = V(0.2, -0.24, -0.4), e = gripPose(1, at, T, 0.013, ELBOW.R); H0.hip = [0, 0, 0]; R.position.copy(e.p); R.quaternion.copy(e.q); bendWrist(R, ELBOW.R); H0.curl = 0.9;
+      const T = V(...(o.dir ?? [-0.1, 0.9, -0.4])).normalize(), at = V(...(o.at ?? [0.2, -0.24, -0.4])), e = gripPose(1, at, T, 0.013, ELBOW.R); H0.hip = [0, 0, 0]; R.position.copy(e.p); R.quaternion.copy(e.q); bendWrist(R, ELBOW.R); H0.curl = 0.9;
       gun.quaternion.setFromUnitVectors(V(0, 0, -1), T); m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); gun.position.copy(at).addScaledVector(T, s.z * o.up);
     } else if (pose === 'tray') { // на відкритій долоні
       orient(R, 1, [0.34, -0.36, 0.87], [-0.12, 1, 0]); basis(palm(R, -1, 0, 0), palm(R, 0, 1, 0)); gun.position.copy(palm(R, -PALM - s.y / 2 - (o.ball ? -0.004 : 0.002), o.ball ? -0.088 : -0.078, 0)); H0.curl = o.ball ? 0.4 : 0.1;

@@ -7,7 +7,7 @@ export const PLAYER = {
   walk: 3.9, sprint: 6.8, crouch: 1.8, swim: 1.9, jump: 5.2, gravity: 15, step: 0.45,
   climb: 1.7, climbFast: 2.6, climbTire: 7, // драбина: м/с, швидко (Shift) і скільки витривалості на це йде
   hotbar: 8, start: { body: 'hoodie', legs: 'jeans', feet: 'sneakers', shoulder: 'ak', melee: 'knife' },
-  pockets: [['magak', 1, 30], ['ammo545', 30], ['bandage', 2], ['matches', 8], ['apple', 2], ['map', 1], ['compass', 1]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
+  pockets: [['magak', 1, 30], ['ammo545', 30], ['bandage', 2], ['matches', 8], ['apple', 2], ['map', 1], ['compass', 1], ['penlight', 1], ['cells', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
   foodPerSec: 100 / (30 * 60), waterPerSec: 100 / (22 * 60),
   starvePerSec: 0.45,
   bloodPerSec: 0.55, bloodRegen: 0.12, bloodLow: 50, bloodFaint: 1.1, bloodHit: 4, // кров: втрата на рану за секунду, відновлення, від якої позначки падає здоров'я і як швидко, втрата від кривавого удару
@@ -46,7 +46,9 @@ export const RADIO = { min: 1440, max: 1480, pause: [25, 45], log: 30 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
 // Зсуви й радіація. cell: сторона клітини, у якій може бути гніздо (острів, Зона), chance: як часто; reveal: з якої відстані камертон виводить знахідку, hear: звідки він гуде;
 // dose: набирання за секунду в найгарячішому місці, fade: сама минає, hurtAt: з якої позначки болить; warn, peak: скільки триває заграва, calm: перерва між ними, skyDose і skyHurt просто неба
-export const RIFT = { cell: [170, 380], chance: [0.42, 0.4], hear: 38, reveal: 2.4, dose: 1.5, fade: 0.05, hurtAt: 45, hurt: 0.9, pill: 0.45, warn: 75, peak: 45, calm: [1500, 2700], skyDose: 1.5, skyHurt: 2.2 };
+export const RIFT = { cell: [170, 380], chance: [0.42, 0.4], hear: 38, reveal: 2.4, dose: 1.5, fade: 0.05, hurtAt: 45, hurt: 0.9, pill: 0.45, warn: 75, peak: 45, calm: [1500, 2700], skyDose: 1.5, skyHurt: 2.2,
+  // на скільки секунд зсув вщухає від камінця й від болта; полум'я Жар-ями: скільки палає, відпочиває, шкода; Гніт: як тягне й чавить; калюжа; луна кидає на [від, до] м
+  still: [5, 14], flare: [1.3, 1.7, 34], press: [30, 34], acid: 5, echo: [9, 17], black: 0.1, rare: 0.28 };
 // Риболовля й сильця, секунд. bite: коли клює, window: скільки є часу підсікти, bait: у скільки разів швидше з наживкою; snare: за скільки щось попадеться і як далеко треба відійти
 export const HUNT = { bite: [9, 26], window: 1.7, bait: 0.45, big: 0.22, snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
 // Сон: годин щонайбільше вдень, коли вставати, за годину: голод, спрага, здоров'я, кров; quiet: зомбі ближче не дадуть заснути

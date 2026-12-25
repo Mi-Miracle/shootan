@@ -1,17 +1,18 @@
 import { rollBlood } from './health.js';
 import { rackFits } from './racks.js';
+import { RELICS } from './relics.js';
 import { MODULES, WEARABLES, WEARCARE, dress } from './wear.js';
 // size: [ширина, висота] у клітинках. slots: куди можна вдягнути. cargo: власна сітка.
 export const GEAR = {
-  head: 'Голова', face: 'Обличчя', body: 'Верх', vest: 'Жилет', hands: 'Руки', legs: 'Штани', feet: 'Взуття', back: 'Спина',
-  shoulder: 'Плече', shoulder2: 'Друге плече', holster: 'Кобура', melee: 'Пояс', carry: 'В руках',
+  head: 'Голова', face: 'Обличчя', body: 'Верх', vest: 'Жилет', hands: 'Руки', legs: 'Штани', feet: 'Взуття', back: 'Спина', waist: 'Ремінь',
+  shoulder: 'Плече', shoulder2: 'Друге плече', holster: 'Кобура', melee: 'Петля', carry: 'В руках',
 };
 export const ATT = {
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
   engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Сидіння',
   pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
   plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр',
-  lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол',
+  lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
   fover: 'Над вогнем', fgrate: 'Решітка', fside1: 'Поруч', fside2: 'Поруч', froof: 'Навіс',
   pot: 'Посуд', pot2: 'Плита', pot3: 'Плита', pot4: 'На жарі', spit1: 'Рожен', spit2: 'Рожен', spit3: 'Рожен', grill1: 'Решітка', grill2: 'Решітка', dry1: 'Сушити', dry2: 'Сушити', dry3: 'Сушити', dry4: 'Сушити', dry5: 'Сушити', dry6: 'Сушити',
   battery: 'Акумулятор', plug: 'Свічка', wheel1: 'Колесо ПЛ', wheel2: 'Колесо ПП', wheel3: 'Колесо ЗЛ', wheel4: 'Колесо ЗП',
@@ -83,7 +84,8 @@ export const ITEMS = {
   pipesil: { name: 'Глушник із труби', kind: 'att', att: 'muzzle', fits: ['pistol', 'glock', 'uzi', 'mp5', 'ak', 'akm', 'sks', 'rifle', 'svd'], size: [3, 1], mod: { noise: 0.28, damage: 0.9, spread: 1.08 }, hush: true, life: 140 },
   brake: { name: 'Дульне гальмо', kind: 'att', att: 'muzzle', fits: ['mp5', 'ak', 'akm', 'sks', 'rifle', 'svd'], size: [1, 1], mod: { kick: 0.62, noise: 1.1 } },
   grip: { name: 'Передня ручка', kind: 'att', att: 'under', fits: ['mp5', 'ak', 'akm', 'aksu'], size: [1, 2], mod: { kick: 0.75, spread: 0.85 } },
-  gunlight: { name: 'Ліхтар на зброю', kind: 'att', att: 'under', fits: ['pistol', 'glock', 'mp5', 'ak', 'akm', 'aksu', 'shotgun'], size: [1, 1], mod: {}, light: true },
+  gunlight: { name: 'Ліхтар на зброю', kind: 'att', att: 'under', fits: ['pistol', 'glock', 'mp5', 'ak', 'akm', 'aksu', 'shotgun'], size: [1, 1], mod: {}, light: true, beam: { lvl: 2, power: 30, range: 70, angle: 0.5, tint: '#fff4de', life: 1800 } },
+  gunlight2: { name: 'Тактичний ліхтар', kind: 'att', att: 'under', fits: ['pistol', 'glock', 'mp5', 'ak', 'akm', 'aksu', 'shotgun', 'saiga'], size: [2, 1], mod: {}, light: true, beam: { lvl: 3, power: 58, range: 110, angle: 0.44, tint: '#f1f6ff', life: 1500 } },
   stock: { name: 'Тактичний приклад', kind: 'att', att: 'stock', fits: ['mp5', 'ak', 'akm', 'svd'], size: [3, 2], mod: { kick: 0.78, spread: 0.85 } },
 
   // ---------- магазини ----------
@@ -118,16 +120,21 @@ export const ITEMS = {
   flare: { name: 'Фальшфеєр', kind: 'light', size: [1, 2] },
   lamp: { name: 'Лампа з бляшанки', kind: 'light', size: [1, 2] },
   lighter: { name: 'Запальничка', kind: 'tool', size: [1, 1], sparks: 40 }, // sparks: скільки разів підпалить, іде замість сірників
+  // ліхтарі: beam пояснено в light.js
+  penlight: { name: 'Кишеньковий ліхтарик', kind: 'gadget', size: [1, 1], beam: { lvl: 1, power: 13, range: 42, angle: 0.5, tint: '#ffe9bd', life: 2400 } },
+  torchlight: { name: 'Ліхтар «Промінь»', kind: 'gadget', size: [1, 2], beam: { lvl: 2, power: 26, range: 70, angle: 0.52, tint: '#fff0d0', life: 2100 } },
+  searchlight: { name: 'Прожектор «Маяк»', kind: 'gadget', size: [2, 2], beam: { lvl: 3, power: 90, range: 150, angle: 0.36, tint: '#eef4ff', life: 1200 } },
+  cells: { name: 'Батарейки', kind: 'material', stack: 8, size: [1, 1] },
   dosimeter: { name: 'Дозиметр', kind: 'gadget', size: [1, 1] },
   tuner: { name: 'Камертон', kind: 'gadget', size: [1, 2] },
+  beeper: { name: 'Детектор «Маячок»', kind: 'gadget', size: [1, 2] },
+  seeker: { name: 'Детектор «Шукач»', kind: 'gadget', size: [2, 2] },
+  oracle: { name: 'Детектор «Око»', kind: 'gadget', size: [2, 2] },
+  tossbolt: { name: 'Болти зі стрічкою', kind: 'material', stack: 20, size: [1, 1] },
   rod: { name: 'Вудка', kind: 'gadget', size: [5, 1] },
   snare: { name: 'Сильце', kind: 'gadget', stack: 3, size: [1, 1] },
-  leadcase: { name: 'Свинцевий футляр', kind: 'module', att: 'pouch', size: [2, 2], cargo: [2, 2], only: ['find'] },
-  // знахідки зі зсувів. rad: доза за секунду, gift: що робить у кишені (множники; cold: скільки тепла забирає)
-  frostbead: { name: 'Паморозяна намистина', kind: 'find', size: [1, 1], rad: 0.1, gift: { bleed: 0.3, cold: 0.12 } },
-  stormseed: { name: 'Зерно грому', kind: 'find', size: [1, 1], rad: 0.12, gift: { wind: 1.7, thirst: 1.7 } },
-  hushstone: { name: 'Німий камінь', kind: 'find', size: [1, 1], rad: 0.11, gift: { quiet: 0.35, hunger: 1.7 } },
-  airstone: { name: 'Леткий камінь', kind: 'find', size: [1, 1], rad: 0.12, gift: { fall: 0.2, wind: 0.8 } },
+  leadcase: { name: 'Свинцевий футляр', kind: 'module', att: 'pouch', size: [2, 2], cargo: [2, 2], only: ['find'], shield: true },
+  ...RELICS,
   alarm: { name: 'Будильник', kind: 'gadget', size: [1, 1] },
   harmonica: { name: 'Губна гармошка', kind: 'gadget', size: [2, 1] },
   // Модулі вогнища: стають у гнізда f.att (camp.js)
@@ -358,8 +365,8 @@ for (const [t, rows] of Object.entries({
 })) LOOT_TABLES[t].push(...rows);
 // Для радіації, зсувів і полювання
 for (const [t, rows] of Object.entries({
-  home: [['dosimeter', 1.2, 1, 1], ['rod', 1.5, 1, 1]], shop: [['rod', 2, 1, 1]], medical: [['iodar', 7, 1, 3], ['dosimeter', 2, 1, 1]], farm: [['snare', 4, 1, 2], ['rod', 3, 1, 1]], garage: [['tuner', 1.4, 1, 1], ['dosimeter', 1.5, 1, 1], ['rod', 1.5, 1, 1]],
-  military: [['dosimeter', 5, 1, 1], ['iodar', 5, 1, 3], ['leadcase', 2.5, 1, 1], ['tuner', 1.6, 1, 1]], hunter: [['snare', 6, 1, 2]], soldier: [['iodar', 3, 1, 2], ['dosimeter', 2, 1, 1]], medic: [['iodar', 5, 1, 3]], lab: [['iodar', 8, 1, 4], ['dosimeter', 8, 1, 1], ['tuner', 5, 1, 1], ['leadcase', 5, 1, 1]],
+  home: [['cells', 6, 1, 4], ['penlight', 4, 1, 1], ['torchlight', 1.2, 1, 1], ['dosimeter', 1.2, 1, 1], ['rod', 1.5, 1, 1]], shop: [['cells', 9, 2, 6], ['penlight', 4, 1, 1], ['torchlight', 2, 1, 1], ['rod', 2, 1, 1]], medical: [['iodar', 7, 1, 3], ['dosimeter', 2, 1, 1]], farm: [['snare', 4, 1, 2], ['rod', 3, 1, 1]], garage: [['cells', 5, 1, 4], ['torchlight', 4, 1, 1], ['searchlight', 1.6, 1, 1], ['tossbolt', 9, 4, 12], ['beeper', 1, 1, 1], ['tuner', 1.4, 1, 1], ['dosimeter', 1.5, 1, 1], ['rod', 1.5, 1, 1]],
+  military: [['cells', 6, 2, 6], ['searchlight', 1.6, 1, 1], ['gunlight2', 1.6, 1, 1], ['beeper', 3, 1, 1], ['seeker', 1.4, 1, 1], ['oracle', 0.4, 1, 1], ['dosimeter', 5, 1, 1], ['iodar', 5, 1, 3], ['leadcase', 2.5, 1, 1], ['tuner', 1.6, 1, 1]], hunter: [['snare', 6, 1, 2]], worker: [['tossbolt', 6, 3, 8]], soldier: [['beeper', 0.8, 1, 1], ['iodar', 3, 1, 2], ['dosimeter', 2, 1, 1]], medic: [['iodar', 5, 1, 3]], lab: [['iodar', 8, 1, 4], ['dosimeter', 8, 1, 1], ['tuner', 5, 1, 1], ['leadcase', 5, 1, 1], ['beeper', 5, 1, 1], ['seeker', 4, 1, 1], ['oracle', 1.5, 1, 1], ['tossbolt', 4, 5, 12]],
 })) LOOT_TABLES[t].push(...rows);
 // Одяг, спорядження й моди: скільки ваги таблиці віддано кожній групі з wear.js
 for (const [t, shares] of Object.entries({

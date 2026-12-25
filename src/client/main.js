@@ -13,6 +13,7 @@ import { Debris } from './debris.js';
 import { Effects } from './effects.js';
 import { Post } from './post.js';
 import { onDosimeter, Hud } from './hud.js';
+import { drawScan } from './scanner.js';
 import { Input } from './input.js';
 import { Icons, groundMesh, itemKey, makeEnv } from './items3d.js';
 import { VEHICLES, carTrouble, surface as grip } from '../sim/vehicles.js';
@@ -46,12 +47,13 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, ZONE ? 7000 : 1100); camera.rotation.order = 'YXZ'; scene.add(camera);
 const env = makeEnv(renderer); scene.environment = env;
 const sky = new Sky(scene), scenery = ZONE ? buildZone(map, scene, renderer, sky) : buildScenery(map, island, scene), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), rifts = new Rifts3D(scene, map), vm = new ViewModel(env), sound = new Sound();
-const amp = new THREE.AmbientLight('#dfe8d8', 0); scene.add(amp); let seeing = false; // підсилювач світла приладу нічного бачення
+const amp = new THREE.AmbientLight('#dfe8d8', 0); scene.add(amp); let seeing = 0; const NV = [[0.95, 0], [1.9, 0.6], [2.6, 0.95], [3, 1.35]], BEAM_AT = { gun: [0.12, -0.12, -0.3], head: [0.02, 0.12, 0], hand: [0.2, -0.22, -0.2], pocket: [-0.18, -0.25, 0] }; // підсилювач світла приладу нічного бачення
 const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.position.set(0.15, -0.15, 0); torch.target.position.set(0, -0.05, -5); camera.add(torch, torch.target);
 
 const conn = new LocalConnection(map), layer = document.createElement('div'); ui.append(layer);
 let mode = 'menu', open = null; // open: inv | notes | radio | map | cheat
 const hud = new Hud(layer, new Icons(), map, island, { do: (a) => conn.act(a), open: (o) => setOpen(o), respawn: () => { conn.act({ type: 'respawn' }); face(); setOpen(null); hud.hint(); } });
+const QUIET = Object.fromEntries(['frost', 'static', 'hush', 'lift', 'burn', 'press', 'acid', 'echo'].map((k) => [k, 0])), BEEPS = { beeper: 1450, seeker: 1900, oracle: 2350 }; // тиша зсувів; висота писку детекторів
 const HOLD = 0.35; let grab = null; // E на речі чи тілі: коротко або з затримкою { kind, ref, t }
 let third = false, lastCar = null, carYaw = null, idleLook = 0;
 const input = new Input(canvas, {
@@ -150,6 +152,10 @@ function handle(e) {
     case 'vomit': sound.vomit(); if (mine) { shake = Math.min(1, shake + 0.7); input.pitch = Math.max(-1.3, input.pitch - 0.5); hud.sick(); } break;
     case 'zap': sound.zap(e); rifts.zap(e); fx.burst({ ...e, kind: 'metal' }, 14); if (mine || Math.hypot(e.x - me.x, e.z - me.z) < 4) shake = Math.min(1, shake + 0.5); break;
     case 'fling': sound.hiss(0.7, 300, 0.5, { type: 'bandpass', q: 0.8, end: 1400, pos: e }); fx.matter(e, 'leaf', 16); break;
+    case 'flare': sound.flare(e); fx.burst({ ...e, y: e.y + 0.3, kind: 'metal' }, 18); if (Math.hypot(e.x - me.x, e.z - me.z) < 6) shake = Math.min(1, shake + 0.4); break;
+    case 'sizzle': sound.sizzle(e); fx.matter({ ...e, y: e.y + 0.05 }, 'water', 4, 0.5); break;
+    case 'fold': sound.fold(e.from); if (mine) { shake = 1; hud.sick(); } break;
+    case 'settle': sound.settle(e.kind, e); fx.matter({ ...e, y: e.y + 0.1 }, { acid: 'water', lift: 'leaf' }[e.kind] ?? 'ground', 12, 0.8); break;
     case 'reveal': sound.tone(1.6, 1318, 1312, 0.12, { pos: e, top: 5000 }); sound.tone(1.9, 1976, 1970, 0.06, { pos: e, delay: 0.12, top: 5000 }); break;
     case 'storm': if (e.phase === 'warn') sound.siren(); break;
     case 'cast': sound.swing(); sound.splash(e, 0.6); break;
@@ -262,10 +268,10 @@ function frame(now) {
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; sound.wall ??= (q) => { const e = sound.ear, m = conn.me; return !w0().map.col.clear(q.x, (q.y ?? m.y) + 1.4, q.z, e.x, m.y + 1.6, e.z); }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
-  sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), nv = started && me.alive && me.nv && !!worn.nv; sound.keen = !!worn.hear;
-  if (nv !== seeing) { seeing = nv; renderer.toneMappingExposure = nv ? 2.6 : 0.95; amp.intensity = nv ? 0.95 : 0; renderer.domElement.classList.toggle('nv', nv); document.body.classList.toggle('nvon', nv); }
-  torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : worn.light ? 24 : 13) : 0; scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
-  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); rifts.update(w, camera.position, sky, dt, t, camera.fov, renderer.domElement.height); { const on = started && mode === 'play' && me.alive; sound.rifts(on && !car ? rifts.near : { frost: 0, static: 0, hush: 0, lift: 0 }, on ? me.hum ?? 0 : 0, on && onDosimeter(me) ? 0.35 + (me.dose ?? 0) * 34 : null, on ? w.storm.k * (roof ? 0.45 : 1) : 0, dt, on && me.riftKind === 'hush' && me.rift !== null); } fx.update(dt); debris.update(mode === 'play' ? dt : 0, sound);
+  sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), nv = started && me.alive && me.nv ? worn.nv || 0 : 0; sound.keen = !!worn.hear;
+  if (nv !== seeing) { seeing = nv; const [ex, am] = NV[nv]; renderer.toneMappingExposure = ex; amp.intensity = am; for (const k of [1, 2, 3]) { renderer.domElement.classList.toggle(`nv${k}`, nv === k); document.body.classList.toggle(`nvon${k}`, nv === k); } }
+  { const B = started && me.alive && !car ? me.beam : null; if (B) { const o = BEAM_AT[B.at]; torch.position.set(...o); torch.distance = B.range; torch.angle = B.angle; torch.color.set(B.tint); torch.intensity = B.low && Math.sin(t * 31) * Math.sin(t * 7.3) > 0.55 ? B.power * 0.15 : B.power; } else torch.intensity = 0; } scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
+  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); rifts.update(w, camera.position, sky, dt, t, camera.fov, renderer.domElement.height); { const on = started && mode === 'play' && me.alive; sound.rifts(on && !car ? rifts.near : QUIET, on && me.gear.carry?.item === 'tuner' ? me.hum ?? 0 : 0, on && onDosimeter(me) ? 0.35 + (me.dose ?? 0) * 34 : null, on ? w.storm.k * (roof ? 0.45 : 1) : 0, dt, on && me.riftKind === 'hush' && me.rift !== null, on && me.hum > 0 && BEEPS[me.gear.carry?.item] ? { k: me.hum, f: BEEPS[me.gear.carry.item] } : null); drawScan(me, on, t); } fx.update(dt); debris.update(mode === 'play' ? dt : 0, sound);
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 
   renderer.info.reset(); post.render(scene, camera, sky);

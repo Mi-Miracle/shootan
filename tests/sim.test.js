@@ -598,7 +598,7 @@ test('чит-меню: безсмертя, набої, невидимість, �
 test('чит-меню: видати, набори, створити, час, погода, перенести, політ', () => {
   const [w, p] = fresh(); w.cheats = true; w.zombies = []; const c = (a) => w.action('p', { type: 'cheat', ...a });
   c({ do: 'give', item: 'svd' }); assert.ok([...allItems(p)].some((i) => i.item === 'svd') || [...w.loot.values()].some((l) => l.it.item === 'svd'));
-  for (const [id, K] of Object.entries(KITS)) { for (const [i] of K.items) assert.ok(ITEMS[i], `${id}: ${i}`); for (const i of [...K.wear ?? [], ...K.mods ?? []]) assert.ok(ITEMS[i], `${id}: ${i}`); c({ do: 'kit', id }); } assert.equal(p.gear.head.item, 'opscore'); assert.equal(p.gear.head.att.lamp.item, 'nvg');
+  for (const [id, K] of Object.entries(KITS)) { for (const [i] of K.items) assert.ok(ITEMS[i], `${id}: ${i}`); for (const i of [...K.wear ?? [], ...K.mods ?? []]) assert.ok(ITEMS[i], `${id}: ${i}`); c({ do: 'kit', id }); } assert.equal(p.gear.head.item, 'opscore'); assert.ok(ITEMS[p.gear.head.att.lamp.item].nv);
   c({ do: 'zombie', kind: 'brute', n: 3 }); assert.equal(w.zombies.filter((z) => z.kind === 'brute').length, 3); c({ do: 'clear' }); assert.equal(w.zombies.length, 0); c({ do: 'animal', kind: 'bear' }); assert.ok(w.animals.some((a) => a.type === 'bear'));
   const n = w.vehicles.length; c({ do: 'car', kind: 'lanos' }); assert.equal(w.vehicles.length, n + 1); const t = w.time; c({ do: 'time', h: 2 }); assert.ok(w.time > t && Math.abs(w.hour - 2) < 0.01); c({ do: 'rain', v: 1 }); assert.equal(w.weather.rain, 1);
   c({ do: 'go', x: village.x, z: village.z }); assert.ok(Math.hypot(p.x - village.x, p.z - village.z) < 60); c({ do: 'set', key: 'fly', on: true }); p.input.jump = true; run(w, 1); p.input.jump = false; assert.ok(p.y > map.terrain.height(p.x, p.z) + 8); c({ do: 'set', key: 'fly', on: false }); run(w, 4); assert.ok(p.alive && p.hp > 99);
@@ -657,4 +657,11 @@ test('голоси зомбі: чистий звук без тріску, кож
   const rms = (s) => Math.sqrt(s.reduce((q, v) => q + v * v, 0) / s.length);
   for (const k of Object.keys(VOICES)) for (const m of ['idle', 'angry', 'death']) { const s = voice(k, m, 3); assert.ok(s.length > 4000 && s.every(Number.isFinite), `${k} ${m}`); let top = 0; for (const v of s) top = Math.max(top, Math.abs(v)); assert.ok(top <= 1.001 && rms(s) > 0.02, `${k} ${m} ${top}`); assert.ok(Math.abs(s[0]) < 0.05 && Math.abs(s[s.length - 1]) < 0.05, 'без клацання на краях'); }
   const a = voice('walker', 'idle', 1), b = voice('walker', 'idle', 2); assert.ok(a.length !== b.length || a.some((v, i) => Math.abs(v - b[i]) > 0.01));
+});
+test('Ліхтарі й ПНБ: рівні, батарейки сідають, запасні стають самі', () => {
+  const [w, p] = fresh(); strip(p); w.action('p', { type: 'light' }); assert.ok(!p.flashlight, 'без ліхтаря темно');
+  const a = w.make('torchlight'); put(w, p, 'jacket'); w.stow(p, w.make('penlight')); w.stow(p, a); w.action('p', { type: 'light' }); assert.ok(p.flashlight); assert.equal(p.beam.range, ITEMS.torchlight.beam.range, 'світить кращий');
+  a.charge = 0.001; run(w, 0.4); assert.ok(p.flashlight, 'перейшов на слабший'); assert.equal(p.beam.range, ITEMS.penlight.beam.range);
+  for (const it of [a, ...p.gear.body.cargo]) if (ITEMS[it.item].beam) it.charge = 0; run(w, 0.3); assert.ok(!p.flashlight); w.stow(p, w.make('cells', 2)); w.action('p', { type: 'light' }); assert.ok(p.flashlight, 'нові батарейки');
+  const L = (k) => Object.values({ ...ITEMS }).filter((d) => d.beam && d.beam.lvl === k).map((d) => d.beam.range); for (const k of [2, 3]) assert.ok(Math.min(...L(k)) > Math.max(...L(k - 1)) - 1, `рівень ${k}`);
 });

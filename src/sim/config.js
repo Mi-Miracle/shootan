@@ -25,5 +25,29 @@ export const SENSES = { run: 11, walk: 4.5, sneak: 1.2, land: 7, focus: 0.8, sid
 export const ANIMALS = { active: 170, respawn: 300, herd: { deer: [3, 3], boar: [3, 2], wolf: [2, 3], hare: [7, 1], cow: [2, 2], chicken: [3, 3] } }; // [груп, у групі]
 export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3, heal: 0.35, fireTime: 240, woodTime: 90 };
 
+/*
+ * Матеріали. hard: наскільки мнуть кузов; bounce: відскок; pierce: яка частка сили кулі лишається після пробиття (0: не пробити).
+ * Міцність речі = матеріал × об'єм: tough: кДж удару на 1 м³, hp: запас проти куль і зброї на 1 м³,
+ * guard: слабші за це удари не шкодять зовсім (кулаки 18, ніж 36, АК 44, сокира 58, гвинтівка 115).
+ */
+export const MATTER = {
+  concrete: { hard: 1.15, bounce: 0.1, pierce: 0, tough: 400, hp: 8000, guard: 50 }, brick: { hard: 1.05, bounce: 0.1, pierce: 0, tough: 300, hp: 6000, guard: 40 }, metal: { hard: 0.95, bounce: 0.2, pierce: 0, tough: 250, hp: 40000, guard: 25 },
+  wood: { hard: 0.8, bounce: 0.15, pierce: 0.6, tough: 100, hp: 1600, guard: 6 }, glass: { hard: 0.1, bounce: 0, pierce: 0.95, tough: 0, hp: 1, guard: 0 }, hay: { hard: 0.2, bounce: 0.03, pierce: 0.3, tough: 4, hp: 200, guard: 0 },
+  sand: { hard: 0.55, bounce: 0.02, pierce: 0, tough: 40, hp: 2500, guard: 10 }, rubber: { hard: 0.35, bounce: 0.45, pierce: 0, tough: 12, hp: 4000, guard: 30 },
+};
+/*
+ * Що ламається: усе, крім будівель, а в будівлях двері й вікна. vol: об'єм самого матеріалу в м³ (бочка порожня, тож мала),
+ * noise: як далеко чути; soft: [радіус, висота] для речей, крізь які можна пройти. Дерева, каміння й бетонні секції рахують об'єм за розміром.
+ */
+export const BREAK = {
+  pane: { mat: 'glass', vol: 0.01, noise: 24 }, door: { mat: 'wood', vol: 0.11, noise: 26 },
+  fence: { mat: 'wood', vol: 0.03, noise: 22 }, wall: { mat: 'concrete', vol: 1, noise: 60 }, pole: { mat: 'wood', vol: 0.6, noise: 45 }, tree: { mat: 'wood', vol: 0.75, noise: 45 }, bush: { mat: 'wood', vol: 0.012, noise: 8, tender: true, soft: [0.5, 0.8] }, rock: { mat: 'concrete', vol: 2.7, noise: 50, soft: [0.8, 0.7] }, well: { mat: 'concrete', vol: 0.6, noise: 50 },
+  crate: { mat: 'wood', vol: 0.05, noise: 22 }, table: { mat: 'wood', vol: 0.05, noise: 18 }, chair: { mat: 'wood', vol: 0.012, noise: 14, soft: [0.24, 0.9] }, shelf: { mat: 'wood', vol: 0.07, noise: 20 }, bed: { mat: 'wood', vol: 0.1, noise: 18 }, wardrobe: { mat: 'wood', vol: 0.14, noise: 24 }, sofa: { mat: 'wood', vol: 0.12, noise: 16 }, workbench: { mat: 'wood', vol: 0.12, noise: 20 }, counter: { mat: 'wood', vol: 0.2, noise: 22 }, bench: { mat: 'wood', vol: 0.04, noise: 18, soft: [0.5, 0.75] }, woodpile: { mat: 'wood', vol: 0.8, noise: 24 }, junk: { mat: 'wood', vol: 0.015, noise: 12, soft: [0.5, 0.25] }, boat: { mat: 'wood', vol: 0.3, noise: 24, soft: [0.8, 0.6] }, tower: { mat: 'wood', vol: 1.3, noise: 60 },
+  barrel: { mat: 'metal', vol: 0.004, noise: 34 }, bin: { mat: 'metal', vol: 0.002, noise: 26 }, stove: { mat: 'metal', vol: 0.03, noise: 26 }, fridge: { mat: 'metal', vol: 0.03, noise: 26 }, tv: { mat: 'metal', vol: 0.006, noise: 22 }, locker: { mat: 'metal', vol: 0.02, noise: 28 }, lamp: { mat: 'metal', vol: 0.001, noise: 14, soft: [0.16, 1.6] }, pump: { mat: 'metal', vol: 0.06, noise: 40 }, wreck: { mat: 'metal', vol: 1, noise: 60 },
+  hay: { mat: 'hay', vol: 1.4, noise: 8 }, hayroll: { mat: 'hay', vol: 2.8, noise: 10 }, tyres: { mat: 'rubber', vol: 0.12, noise: 12 }, sandbags: { mat: 'sand', vol: 1.5, noise: 14 },
+};
+/* Пошкодження авто: from: швидкість удару (м/с), з якої лишаються вм'ятини; depth: метрів на 1 м/с; решта: пороги для деталей. */
+export const CRASH = { from: 2.5, depth: 0.026, maxDepth: 0.5, dents: 16, holes: 24, lamp: 4, mirror: 3, window: 5.5, bumperLoose: 5, bumperOff: 9, hoodUp: 7, hoodOff: 14, windshield: 6, tyre: 9, bend: 8, flatDrop: 0.075 };
+
 export const TIME = { startHour: 9, secondsPerHour: 60 };
 export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70 };

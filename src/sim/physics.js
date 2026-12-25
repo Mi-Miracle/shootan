@@ -22,7 +22,7 @@ export class Colliders {
     for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
       for (let cz = Math.floor((z - r) / CELL); cz <= Math.floor((z + r) / CELL); cz++) {
         const list = this.grid.get(key(cx, cz));
-        if (list) for (const c of list) if (c.stamp !== stamp) { c.stamp = stamp; out.push(c); }
+        if (list) for (const c of list) if (c.stamp !== stamp) { c.stamp = stamp; if (!c.gone) out.push(c); }
       }
     return out;
   }
@@ -83,10 +83,10 @@ export class Colliders {
       const list = this.grid.get(key(Math.floor((ox + dx * s) / CELL), Math.floor((oz + dz * s) / CELL)));
       if (!list) continue;
       for (const c of list) {
-        if (c.stamp === stamp) continue;
+        if (c.stamp === stamp || c.gone || c.noRay) continue;
         c.stamp = stamp;
         const t = c.cyl ? rayCylinder(ox, oy, oz, dx, dy, dz, c) : rayBox(ox, oy, oz, dx, dy, dz, c);
-        if (t !== null && t < best) { best = t; kind = c.mat ?? 'wood'; col = c; }
+        if (t !== null && t < best) { best = t; kind = c.stuff ?? c.mat ?? 'wood'; col = c; }
       }
     }
     for (let s = 1; s < best + 1; s += 1) {

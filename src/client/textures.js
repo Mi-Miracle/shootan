@@ -169,7 +169,7 @@ function leaves(g, n, count, size, cols, edge) {
 }
 /** Матеріал листя: м'яке світло з обох боків, крони не тануть удалині. */
 export function leafMaterial(map, { sway = 0, time } = {}) {
-  const m = new THREE.MeshLambertMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true });
+  const m = new THREE.MeshLambertMaterial({ map, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true });
   m.onBeforeCompile = (s) => {
     if (sway) { s.uniforms.uT = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat ph = instanceMatrix[3].x * .5 + instanceMatrix[3].z * .37; transformed.x += position.y * ${sway.toFixed(3)} * sin(uT * 1.6 + ph); transformed.z += position.y * ${(sway * 0.6).toFixed(3)} * cos(uT * 1.3 + ph);`); }
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 tx = vMapUv * vec2(textureSize(map, 0)); float lod = .5 * log2(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx)))); diffuseColor.a *= 1. + .28 * max(0., lod); }')

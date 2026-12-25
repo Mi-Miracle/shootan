@@ -1,7 +1,8 @@
 import { hurtAnimal, SPECIES, spawnAnimals, stepAnimal } from './animals.js';
-import { ANIMALS, SENSES, SURVIVAL, TICK, PLAYER, ZOMBIE, TIME, LOOT } from './config.js';
+import { ANIMALS, MATTER, SENSES, SURVIVAL, TICK, PLAYER, ZOMBIE, TIME, LOOT } from './config.js';
 import { GEAR, ITEMS, FISTS, fitsAtt, rollLoot, weaponStats } from './items.js';
 import { allItems, canPlace, cargoSize, containersOf, countItem, findSpace, hasItem, inside, makeItem, maxStack, mergeInto, putInCargo, search, takeItem } from './inventory.js';
+import { hitCar, freshWear, matterOf, mend, panesOnRay, smash, wound } from './damage.js';
 import { rayCylinder, raySphere } from './physics.js';
 import { makeRng, clamp, smoothstep } from './rng.js';
 import { buildingAt, exposure, footNoise, makeNoise } from './senses.js';
@@ -29,6 +30,8 @@ export class World {
     this.respawns = [];
     this.animals = []; this.animalRespawns = []; this.fires = []; this.stones = [];
     this.weather = makeWeather(this.rng);
+    this.broken = new Set(); this.brokenHp = new Map(); this.through = []; // номери зламаних речей з map.breakables, недобиті, пробите кулею
+    for (const o of map.breakables) for (const c of o.cols) { c.gone = false; c.chops = 0; }
     this.lootTimer = LOOT.respawnEvery;
     this.vehicles = map.carSpots.map((s) => makeCar(this, s, s.ready));
     map.lootSpots.forEach((s, i) => { if (this.rng.chance(s.chance)) this.spawnLootAt(i); });
@@ -302,7 +305,7 @@ export class World {
     const d = ITEMS[it.item];
     if (d.kind === 'service') {
       const v = this.nearbyCars(p)[0]; if (!v) return;
-      if (d.fuel) v.fuel = Math.min(VEHICLES[v.type].tank, v.fuel + d.fuel); else v.hp = Math.min(100, v.hp + d.repair);
+      if (d.fuel) v.fuel = Math.min(VEHICLES[v.type].tank, v.fuel + d.fuel); else { v.hp = Math.min(100, v.hp + d.repair); mend(v); }
       this.say(p, d.fuel ? `У баку ${Math.round(v.fuel)} л` : `Стан автомобіля: ${Math.round(v.hp)}%`);
     }
     p.food = clamp(p.food + (d.food ?? 0), 0, 100);
@@ -338,7 +341,7 @@ export class World {
     for (const a of this.animals) if (a.state === 'dead' && Math.abs(a.x - p.x) < 4 && Math.abs(a.z - p.z) < 4) test('animal', a, a.x, a.y + 0.25, a.z, 3);
     if (best) return best;
     for (const w of this.map.wells) test('well', w, w.x, w.y + 0.8, w.z, 3);
-    for (const w of this.map.pumps) test('pump', w, w.x, w.y + 1.1, w.z, 2.6);
+    for (const w of this.map.pumps) if (!this.broken.has(w.prop.brk)) test('pump', w, w.x, w.y + 1.1, w.z, 2.6);
     if (best) return best;
     for (const v of this.vehicles) { const t = rayCar(v, p.x, eye, p.z, dx, dy, dz); if (t !== null && t < 2.6) return { kind: 'car', ref: v }; }
     return null;
@@ -409,6 +412,7 @@ export class World {
     const col = this.map.col;
     for (const s of this.stones) {
       s.t += dt; const l = Math.hypot(s.vx, s.vy, s.vz) || 1, h = s.grounded ? null : col.raycast(s.x, s.y, s.z, s.vx / l, s.vy / l, s.vz / l, l * dt + 0.05);
+      if (!s.grounded) for (const q of panesOnRay(this, s.x, s.y, s.z, s.vx / l, s.vy / l, s.vz / l, h ? h.t : l * dt + 0.05)) if (q.mat === 'glass') { smash(this, q.id, s.vx / l, s.vz / l, 4); s.vx *= 0.75; s.vz *= 0.75; }
       if (h) { s.hits++; this.noise(s.x, s.z, SENSES.stone / s.hits); this.emit({ type: 'stone', x: s.x, y: s.y, z: s.z, k: 1 / s.hits }); if (h.kind === 'ground') { s.vy = Math.abs(s.vy) * 0.35; s.vx *= 0.5; s.vz *= 0.5; } else { s.vx *= -0.3; s.vz *= -0.3; } if (s.hits > 3) s.grounded = true; }
       else if (!s.grounded) { s.vy -= 12 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; }
     }
@@ -518,7 +522,7 @@ export class World {
         const top = this.ledge(p); p.vy = top ? Math.sqrt(2 * c.gravity * (top - p.y + 0.12)) : c.jump; p.vault = top ? 0.55 : 0; p.grounded = false; p.stamina -= top ? 12 : 8;
       }
       p.jumped = I.jump;
-      if (p.vault > 0) { p.vault -= dt; p.vx = -Math.sin(p.yaw) * 3.4; p.vz = -Math.cos(p.yaw) * 3.4; }
+      if (p.vault > 0) { p.vault -= dt; p.vx = -Math.sin(p.yaw) * 3.4; p.vz = -Math.cos(p.yaw) * 3.4; for (const q of panesOnRay(this, p.x, p.y + 0.9, p.z, -Math.sin(p.yaw), 0, -Math.cos(p.yaw), 0.6)) if (q.mat === 'glass') smash(this, q.id, -Math.sin(p.yaw), -Math.cos(p.yaw), 3, p); }
 
       const ox = p.x, oz = p.z;
       this.map.col.move(p, c.radius, p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
@@ -571,13 +575,13 @@ export class World {
     if (!def.melee && !def.fixedSpread) spread *= (I.ads ? 1 : 3) * (sprint ? 2 : p.pace > 1 ? 1.5 : 1) * (p.crouched ? 0.75 : 1);
     if (def.mag && !I.ads && !def.fixedSpread) spread = Math.max(spread, 1.2);
     if (def.mag && p.warmth < 35) spread += 0.6; // тремтять руки
-    const hits = [];
+    const hits = []; this.through = [];
     for (let i = 0; i < (def.pellets ?? 1); i++) {
       const a = this.rng.range(0, Math.PI * 2), r = Math.sqrt(this.rng.next()) * spread * Math.PI / 180;
       const yaw = p.yaw + Math.cos(a) * r, pitch = p.pitch + Math.sin(a) * r, cp = Math.cos(pitch);
       hits.push(this.trace(p, p.x, eye, p.z, -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp, def));
     }
-    this.emit({ type: def.melee ? 'melee' : 'shot', player: p.id, item: s && def !== FISTS ? s.item : 'fists', quiet: s?.att?.muzzle?.item === 'silencer', kick: def.kick, x: p.x, y: eye, z: p.z, hits });
+    this.emit({ type: def.melee ? 'melee' : 'shot', player: p.id, item: s && def !== FISTS ? s.item : 'fists', quiet: s?.att?.muzzle?.item === 'silencer', kick: def.kick, x: p.x, y: eye, z: p.z, hits: [...hits, ...this.through] });
     this.noise(p.x, p.z, def.noise, p);
   }
 
@@ -593,8 +597,8 @@ export class World {
     }
     return h;
   }
-  traceLine(p, x, y, z, dx, dy, dz, def, max, gone) {
-    const wall = this.map.col.raycast(x, y, z, dx, dy, dz, max);
+  traceLine(p, x, y, z, dx, dy, dz, def, max, gone, power = 1) {
+    const solid = this.map.col.raycast(x, y, z, dx, dy, dz, max), thin = this.map.soft.raycast(x, y, z, dx, dy, dz, max), wall = thin?.col && !(solid && solid.t <= thin.t) ? thin : solid;
     let t = wall ? wall.t : max, kind = wall?.kind ?? null, victim = null, head = false, car = null, beast = null;
     for (const v of this.vehicles) { const h = rayCar(v, x, y, z, dx, dy, dz); if (h !== null && h < t) { t = h; kind = 'metal'; car = v; } }
     for (const b of this.zombies) {
@@ -612,19 +616,31 @@ export class World {
       const s = Math.sin(b.yaw), c = Math.cos(b.yaw), low = b.bend ? 0.45 : 1;
       for (const [f, hh, r, hd] of SPECIES[b.type].parts) { const q = raySphere(x, y, z, dx, dy, dz, b.x - s * f, b.y + hh * (hd ? low : 1), b.z - c * f, r + (def.melee ? 0.25 : 0)); if (q !== null && q < t) { t = q; beast = b; victim = null; head = !!hd; kind = 'flesh'; } }
     }
-    const fall = def.melee ? 1 : clamp(1.15 - (gone + t) / (def.pellets ? 45 : 400), 0.25, 1); let dmg = def.damage * fall * (head ? 3 : 1);
+    const fall = def.melee ? 1 : clamp(1.15 - (gone + t) / (def.pellets ? 45 : 400), 0.25, 1); let dmg = def.damage * power * fall * (head ? 3 : 1);
+    for (const q of panesOnRay(this, x, y, z, dx, dy, dz, t)) { // шибки сиплються, двері тримаються довше й послаблюють кулю
+      this.through.push({ x: x + dx * q.t, y: y + dy * q.t, z: z + dz * q.t, kind: q.mat });
+      if (q.mat === 'glass') { smash(this, q.id, dx, dz, 6, p); if (def === FISTS && this.rng.chance(0.5)) { this.say(p, 'Порізався об скло'); this.hurt(p, 4, 'bleed', true); } }
+      else { wound(this, q.id, def.damage * power * (def.chop ? 1.6 : 1), dx, dz, p); dmg *= MATTER[q.mat].pierce; }
+    }
     if (beast) this.hurtAnimal(beast, dmg, p, dx, dz);
     else if (victim) {
       // Удар у спину тому, хто не помітив, вбиває одразу
       const sneak = def.melee && def !== FISTS && victim.state !== 'chase' && victim.aware < 0.6 && -Math.sin(victim.yaw) * dx - Math.cos(victim.yaw) * dz > 0.3; if (sneak) { dmg = 999; this.say(p, 'Тихе вбивство'); }
       this.hurtZombie(victim, dmg, p, dx, dz, def.melee);
-    } else if (car && t < max) { if (!def.melee) car.hp = Math.max(0, car.hp - def.damage * 0.06); }
+    } else if (car && t < max) { if (def !== FISTS) kind = hitCar(this, car, x + dx * (t + 0.01), y + dy * (t + 0.01), z + dz * (t + 0.01), def, p); }
+    else if (wall?.col?.brk !== undefined && !(wall.col.tree && def.melee)) {
+      const c = wall.col, left = def.melee ? 0 : MATTER[matterOf(c)].pierce * power; wound(this, c.brk, def.damage * power * (def.chop && kind === 'wood' ? 1.6 : 1), dx, dz, p);
+      if (left > 0.2) { // тонке дерево куля пробиває й летить далі слабшою
+        this.through.push({ x: x + dx * t, y: y + dy * t, z: z + dz * t, kind }); const was = c.gone; c.gone = true; const r = this.traceLine(p, x, y, z, dx, dy, dz, def, max, gone, left); c.gone = was; return r;
+      }
+    }
     else if (wall?.col?.tree && def.chop) this.chop(p, wall.col);
     return { x: x + dx * t, y: y + dy * t, z: z + dz * t, kind: t < max ? kind : null, head, dead: (victim ?? beast)?.state === 'dead' };
   }
   chop(p, tree) {
-    tree.chops = (tree.chops ?? 0) + 1; if (tree.chops > 24) { this.say(p, 'З цього дерева досить'); return; }
+    tree.chops = (tree.chops ?? 0) + 1;
     if (tree.chops % 4 === 0) this.giveOrDrop(p, this.make('wood'));
+    if (tree.chops >= 24 && tree.brk !== undefined) smash(this, tree.brk, -Math.sin(p.yaw), -Math.cos(p.yaw), 3, p); // дерево падає від лісоруба
   }
 
   hurtZombie(z, dmg, p, dx, dz, melee) {
@@ -652,7 +668,9 @@ export class World {
     return l;
   }
 
-  spawnLootAt(i) { const s = this.map.lootSpots[i], l = rollLoot(s.table, this.rng); this.placeLoot(this.make(l.item, l.count, l), s.x, s.y, s.z, i); }
+  spawnLootAt(i) { const s = this.map.lootSpots[i], l = rollLoot(s.table, this.rng); this.placeLoot(this.make(l.item, l.count, l), s.x, this.holds(s) ? s.y : this.map.terrain.height(s.x, s.z) + 0.1, s.z, i); }
+  /** Чи ще ціле те, на чому лежав лут (полиця, стіл, ящик). */
+  holds(s) { return !this.broken.size || s.y - this.map.terrain.height(s.x, s.z) < 0.3 || this.map.col.near(s.x, s.z, 0.1).some((c) => !c.cyl && c.maxY < s.y + 0.02 && c.maxY > s.y - 0.25); }
 
   farFromPlayers(x, z, d) { for (const p of this.players.values()) if (Math.hypot(p.x - x, p.z - z) < d) return false; return true; }
 
@@ -697,11 +715,14 @@ export class World {
   // ---------- збереження ----------
   save() {
     const players = [...this.players.values()].map(({ input, action, vault, ...p }) => p);
-    return { v: 3, weather: this.weather, fires: this.fires, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()], vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 4, broken: [...this.broken], weather: this.weather, fires: this.fires, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()], vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   load(data) {
-    if (data?.v !== 3 || data.seed !== this.map.cfg.seed) return false;
+    if (data?.v === 3) data = { ...data, v: 4, broken: [] }; // збереження до фізики руйнувань
+    if (data?.v !== 4 || data.seed !== this.map.cfg.seed) return false;
+    for (const v of data.vehicles) v.wear ??= freshWear();
+    for (const id of data.broken) { const o = this.map.breakables[id]; if (!o) continue; this.broken.add(id); for (const c of o.cols) c.gone = true; }
     this.time = data.time; this.weather = data.weather; this.fires = data.fires;
     this.loot = new Map(data.loot.map((l) => [l.id, l]));
     this.nextId = Math.max(data.nextId, this.nextId);

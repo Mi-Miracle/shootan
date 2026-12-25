@@ -49,6 +49,7 @@ export class Sky {
   setShadowRange(r) { this.range = r; const c = this.sun.shadow.camera; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); c.updateProjectionMatrix(); }
 
   update(hour, focus, t, rain = 0) {
+    this.rain = rain;
     const a = (hour - 6) / 12 * Math.PI, el = Math.sin(a), dir = new THREE.Vector3(Math.cos(a) * 0.9, el, 0.42).normalize();
     let i = 0; while (i < KEYS.length - 2 && el > KEYS[i + 1][0]) i++;
     const A = KEYS[i], B = KEYS[i + 1], k = clamp((el - A[0]) / (B[0] - A[0]), 0, 1);

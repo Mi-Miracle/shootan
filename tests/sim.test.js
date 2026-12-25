@@ -6,7 +6,8 @@ import { allItems, countItem, containersOf, sizeOf, cargoSize } from '../src/sim
 import { ITEMS, LOOT_TABLES, weaponStats } from '../src/sim/items.js';
 import { hurtAnimal, makeAnimal } from '../src/sim/animals.js';
 import { makeZombie } from '../src/sim/zombies.js';
-import { carTrouble } from '../src/sim/vehicles.js';
+import { VEHICLES, carTrouble, toWorld } from '../src/sim/vehicles.js';
+import { breakForce, freshWear, mend, smash, wound } from '../src/sim/damage.js';
 
 const map = generateWorld();
 const fresh = () => { const w = new World({ map, seed: 5 }), p = w.addPlayer('p'); w.animals = []; bare(w, p); w.vehicles = w.vehicles.filter((v) => !v.starter && Math.hypot(v.x - map.places[0].x, v.z - map.places[0].z) > 90); return [w, p]; };
@@ -211,4 +212,43 @@ test('збереження і завантаження', () => {
 test('крок симуляції швидкий', () => {
   const [w, p] = fresh(); tele(w, p, village.x, village.z); w.noise(p.x, p.z, 200); const t = performance.now(); let n = 0;
   for (; n < 600; n++) { p.hp = 100; w.step(); } const ms = (performance.now() - t) / n; assert.ok(ms < 3, `${ms.toFixed(2)} мс`);
+});
+
+// ---------- руйнування ----------
+const crash = (mat, speed, gas = 1, box = {}) => { // авто їде носом у перешкоду з заданого матеріалу
+  const [w, p, v] = carTest(); v.hp = 100; v.wear = freshWear(); const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), x = v.x + fx * 6, z = v.z + fz * 6, y = map.terrain.height(x, z), c = { cyl: true, x, z, r: 0.5, minY: y - 1, maxY: y + 3, mat, ...box }; map.col.add(c);
+  w.enterCar(p, v); w.setInput('p', { mz: gas }); v.vx = fx * speed; v.vz = fz * speed; run(w, 1); c.gone = true; return [w, p, v];
+};
+const depth = (v) => Math.max(0, ...v.wear.dents.map((d) => d[5]));
+test('кузов мнеться залежно від матеріалу: бетон сильніше за дерево, сіно майже ні', () => {
+  const [, , a] = crash('concrete', 13), [, , b] = crash('wood', 13), [, , c] = crash('hay', 13);
+  assert.ok(depth(a) > depth(b) && depth(b) > depth(c) * 2, `${depth(a)} ${depth(b)} ${depth(c)}`); assert.ok(a.hp < b.hp && b.hp < c.hp, `${a.hp} ${b.hp} ${c.hp}`);
+  assert.equal(a.wear.off.bumperF, 2); assert.ok(a.wear.off.hood && a.wear.web.length); const [, , slow] = crash('concrete', 2.4, 0); assert.equal(slow.wear.dents.length, 0);
+});
+test('паркан ламається від авто й куль, секція зникає, решта стоїть', () => {
+  const w = new World({ map, seed: 5 }), p = w.addPlayer('p'); w.zombies = []; w.animals = []; const f = map.breakables.filter((o) => o.kind === 'fence'); assert.ok(f.length > 20); const n = map.col.near(f[0].x, f[0].z, 0.1).length, c0 = f[0].cols[0], c1 = f[1].cols[0];
+  smash(w, f[0].id, 1, 0); assert.ok(map.col.near(f[0].x, f[0].z, 0.1).length < n && !c1.gone); assert.ok(w.drainEvents().some((e) => e.type === 'break' && e.mat === 'wood'));
+  for (let i = 0; i < 5; i++) wound(w, f[1].id, 20, 1, 0, p); assert.ok(w.broken.has(f[1].id));
+  const q = new World({ map, seed: 5 }); assert.ok(!c0.gone, 'новий світ цілий'); assert.ok(q.load(JSON.parse(JSON.stringify(w.save())))); assert.ok(c0.gone && q.broken.has(f[1].id), 'зламане збереглося');
+});
+test('тонке дерево падає від швидкого авто, товсте зупиняє', () => {
+  for (const [s, down] of [[0.8, true], [1.35, false]]) {
+    const [w, p, v] = carTest(), t = map.breakables.find((o) => o.kind === 'tree'), was = { vol: t.vol, cols: t.cols }, fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), k = { cyl: true, x: v.x + fx * 5, z: v.z + fz * 5, r: 0.26 * s, minY: -9, maxY: 99, mat: 'wood', tree: true, brk: t.id };
+    t.vol = 0.75 * s ** 3; t.cols = [k]; map.col.add(k); w.enterCar(p, v); v.vx = fx * 14; v.vz = fz * 14; run(w, 0.6); assert.equal(w.broken.has(t.id), down, `s=${s}`); assert.ok(depth(v) > 0.03); k.gone = true; Object.assign(t, was);
+  }
+});
+test('кулі: шибка сиплеться, паркан пробивається, шина спускає, лобове тріскає', () => {
+  const [w, p, v] = carTest(); v.wear = freshWear(); const at = (lx, y, lz, dx, dz) => { const [x, z] = toWorld(v, lx, lz), [ax, az] = toWorld(v, lx + dx, lz + dz); return w.traceLine(p, x, v.y + y, z, ax - x, 0, az - z, weaponStats(w.make('ak')), 20, 0); }, d = VEHICLES[v.type];
+  assert.equal(at(-4, d.wheelR, -d.base / 2, 1, 0).kind, 'rubber'); assert.ok(v.att.wheel1.flat); assert.equal(at(-4, d.belt + 0.2, 0.2, 1, 0).kind, 'glass'); assert.equal(v.wear.glass.left, 1); at(0, d.belt + 0.2, -6, 0, 1); assert.equal(v.wear.web.length, 1); assert.equal(at(-4, 0.8, 0, 1, 0).kind, 'metal'); assert.equal(v.wear.holes.length, 1);
+  mend(v); assert.ok(!v.att.wheel1.flat && !v.wear.glass.left && !v.wear.holes.length);
+  const g = map.breakables.find((o) => o.kind === 'pane'), nx = Math.sin(g.rot), nz = Math.cos(g.rot); w.traceLine(p, g.x + nx, g.y, g.z + nz, -nx, 0, -nz, weaponStats(w.make('ak')), 3, 0); assert.ok(w.broken.has(g.id));
+  const f = map.breakables.find((o) => o.kind === 'fence'), c = f.cols[0], along = c.maxX - c.minX > c.maxZ - c.minZ, [ux, uz] = along ? [0, 1] : [1, 0]; w.vehicles = []; w.through = []; const z = makeZombie(w, f.x + ux, f.z + uz); w.zombies = [z]; const h = w.traceLine(p, f.x - ux, c.maxY - 0.3, f.z - uz, ux, 0, uz, weaponStats(w.make('ak')), 6, 0); assert.equal(h.kind, 'flesh'); assert.equal(w.through[0].kind, 'wood');
+});
+test('старе збереження v3 читається', () => { const [w] = fresh(), s = JSON.parse(JSON.stringify(w.save())); s.v = 3; delete s.broken; for (const v of s.vehicles) delete v.wear; const q = new World({ map }); assert.ok(q.load(s)); assert.ok(q.vehicles.every((v) => v.wear.dents)); });
+test("міцність = матеріал × об'єм: бетон не зламати кулаком, ножем чи з автомата, стілець легко", () => {
+  const w = new World({ map, seed: 5 }), p = w.addPlayer('p'), one = (k) => map.breakables.find((o) => o.kind === k).id, hits = (id, dmg, max = 400) => { for (let i = 1; i <= max; i++) { wound(w, id, dmg, 1, 0, p); if (w.broken.has(id)) return i; } return Infinity; };
+  for (const dmg of [18, 36, 44]) assert.equal(hits(one('wall'), dmg), Infinity, `бетон, ${dmg}`); assert.equal(hits(one('barrel'), 18), Infinity, 'метал кулаком');
+  assert.ok(hits(one('chair'), 18) < 4); const door = hits(one('door'), 18), ward = hits(one('wardrobe'), 18); assert.ok(door > 8 && ward > door, `${door} ${ward}`);
+  const F = (k) => breakForce(w, { brk: one(k) }); assert.ok(F('wall') > F('pole') && F('pole') > F('fence') && F('fence') > F('chair')); assert.equal(breakForce(w, map.buildings.find((b) => b.type === 'house').boxes[0]), Infinity, 'стіни будинків цілі');
+  for (const k of ['pole', 'rock', 'well', 'boat', 'tower', 'bush', 'pump', 'shelf', 'sandbags']) assert.ok(map.breakables.some((o) => o.kind === k && o.cols.length), k);
 });

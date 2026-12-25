@@ -1,7 +1,7 @@
-import { WORLD, LOOT } from './config.js';
+import { BREAK, WORLD, LOOT } from './config.js';
 import { Terrain } from './terrain.js';
 import { Colliders } from './physics.js';
-import { makeRng, fbm } from './rng.js';
+import { makeRng, fbm, hash2 } from './rng.js';
 
 const PLACES = [
   { name: 'Соснівка', kind: 'village', x: 30, z: -50, r: 72, axis: 'x', rows: 5 },
@@ -40,8 +40,8 @@ class Builder {
   // Видима модель; hit = [ширина, висота, глибина] невидимої перешкоди
   prop(type, x, z, q = 0, hit = null, y = 0.1) {
     const [wx, wz] = this.rotXZ(x, z);
-    this.b.props.push({ type, x: wx, y: this.b.y + y, z: wz, rot: (this.b.rot + q) % 4 * Math.PI / 2 });
-    if (hit) this.box(x, y, z, hit[q % 2 ? 2 : 0], hit[1], hit[q % 2 ? 0 : 2], 'hidden');
+    const o = { type, x: wx, y: this.b.y + y, z: wz, rot: (this.b.rot + q) % 4 * Math.PI / 2 }; this.b.props.push(o);
+    if (hit) { const c = this.box(x, y, z, hit[q % 2 ? 2 : 0], hit[1], hit[q % 2 ? 0 : 2], 'hidden'); c.prop = o; c.stuff = BREAK[type]?.mat ?? 'wood'; }
   }
   // Стіна вздовж осі x або z з отворами {at, w, y0, y1}
   wall(axis, fixed, from, to, h, holes, mat, t = 0.2) {
@@ -103,8 +103,10 @@ function table(b, x, z, t, chairs = true) {
 function shelf(b, x, z, along, t) {
   const w = along === 'x' ? 1.6 : 0.45, d = along === 'x' ? 0.45 : 1.6;
   b.prop('shelf', x, z, along === 'x' ? 0 : 1);
+  const from = b.b.boxes.length, p = b.b.props.at(-1);
   for (const y of [0.15, 0.75, 1.35, 1.95]) b.box(x, y, z, w, 0.05, d, 'hidden');
   for (const s of [-1, 1]) along === 'x' ? b.box(x + s * 0.8, 0.1, z, 0.05, 1.9, d, 'hidden') : b.box(x, 0.1, z + s * 0.8, w, 1.9, 0.05, 'hidden');
+  for (const c of b.b.boxes.slice(from)) Object.assign(c, { prop: p, stuff: 'wood' });
   const o = along === 'x' ? [0.4, 0] : [0, 0.4];
   b.loot(t, x + o[0], 0.8, z + o[1]); b.loot(t, x - o[0], 1.4, z - o[1]);
 }
@@ -192,10 +194,11 @@ const TEMPLATES = {
 };
 
 function wreck(b) {
-  b.prop('wreck', 0, 0, 0); b.box(0, 0.25, 0, 1.65, 0.65, 3.7, 'hidden'); b.box(0, 0.9, 0.2, 1.4, 0.65, 2.0, 'hidden');
+  b.prop('wreck', 0, 0, 0); for (const c of [b.box(0, 0.25, 0, 1.65, 0.65, 3.7, 'hidden'), b.box(0, 0.9, 0.2, 1.4, 0.65, 2.0, 'hidden')]) Object.assign(c, { prop: b.b.props[0], stuff: 'metal' });
   b.loot('garage', 1.6, 0.03, 0.4);
 }
 
+export const PICKET = 0.17, SECTION = 12, PANEL = 2.6; // крок штахетин і скільки їх у секції паркану
 const WALLS = ['plasterW', 'plasterY', 'plasterB', 'brick', 'wood'];
 const ROOFS = ['roofR', 'roofG', 'roofB'];
 
@@ -217,18 +220,24 @@ export function generateWorld(cfg = WORLD) {
   };
   const putFence = (x0, z0, x1, z1, h, mat) => {
     const b = new Builder('fence', (x0 + x1) / 2, terrain.height((x0 + x1) / 2, (z0 + z1) / 2), (z0 + z1) / 2, 0);
-    b.box(0, -0.6, 0, Math.max(0.15, Math.abs(x1 - x0)), h + 0.6, Math.max(0.15, Math.abs(z1 - z0)), mat === 'wood' ? 'hidden' : mat);
-    b.b.fence = { x0, z0, x1, z1, h, mat }; buildings.push(b.b);
+    const f = b.b.fence = { x0, z0, x1, z1, h, mat, parts: [] }, wood = mat === 'wood'; // секції ламаються окремо
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / (wood ? PICKET : PANEL)), step = wood ? SECTION : 1;
+    for (let i = 0; i < n; i += step) {
+      const t0 = i / n, t1 = Math.min(1, (i + step) / n), ax = x0 + (x1 - x0) * t0, bx = x0 + (x1 - x0) * t1, az = z0 + (z1 - z0) * t0, bz = z0 + (z1 - z0) * t1, y = terrain.height((ax + bx) / 2, (az + bz) / 2);
+      const o = { minX: Math.min(ax, bx) - 0.075, maxX: Math.max(ax, bx) + 0.075, minZ: Math.min(az, bz) - 0.075, maxZ: Math.max(az, bz) + 0.075, minY: y - 0.6, maxY: y + h, mat: 'hidden', stuff: mat, ghost: false }; b.b.boxes.push(o);
+      f.parts.push({ col: o, x: (ax + bx) / 2, y, z: (az + bz) / 2, len: L / n * step, rot: -Math.atan2(z1 - z0, x1 - x0), vol: wood ? undefined : L / n * h * 0.15 + 0.16 });
+    }
+    buildings.push(b.b);
   };
   const putWell = (x, z) => {
     const y = terrain.height(x, z);
-    wells.push({ x, y, z });
-    col.add({ cyl: true, x, z, r: 0.75, minY: y - 1, maxY: y + 0.9, mat: 'concrete' });
+    const w = { x, y, z }; wells.push(w);
+    col.add(w.col = { cyl: true, x, z, r: 0.75, minY: y - 1, maxY: y + 0.9, mat: 'concrete' });
   };
 
   const putProp = (type, x, z, rot = 0, r = 0, h = 1) => {
     const y = terrain.height(x, z), o = { type, x, y, z, rot }; props.push(o);
-    if (r) col.add({ cyl: true, x, z, r, minY: y - 1, maxY: y + h, mat: type === 'pole' ? 'wood' : 'metal' });
+    if (r) col.add(o.col = { cyl: true, x, z, r, minY: y - 1, maxY: y + h, mat: ['pole', 'woodpile'].includes(type) ? 'wood' : type === 'hayroll' ? 'hay' : 'metal', prop: o });
     return o;
   };
 
@@ -270,7 +279,7 @@ export function generateWorld(cfg = WORLD) {
       putFence(p.x - w, p.z + d, p.x - 6, p.z + d, 2.6, 'concrete'); putFence(p.x + 1, p.z + d, p.x + w, p.z + d, 2.6, 'concrete');
       putFence(p.x - w, p.z - d, p.x - w, p.z - 4, 2.6, 'concrete'); putFence(p.x - w, p.z + 3, p.x - w, p.z + d, 2.6, 'concrete');
       for (const [x, z, a] of [[-12, 28, 0], [6, 28, 0], [-34, -10, 1], [-34, 9, 1]]) { const m = new Builder('bags', p.x + x, terrain.height(p.x + x, p.z + z), p.z + z, a); m.prop('sandbags', 0, 0, 0, [2.6, 0.95, 0.6], 0); buildings.push(m.b); }
-      for (const [x, z] of [[34, -28], [-34, 28]]) { const m = new Builder('tower', p.x + x, terrain.height(p.x + x, p.z + z), p.z + z, 0); m.prop('tower', 0, 0, 0, null, 0); for (const i of [-1.1, 1.1]) for (const j of [-1.1, 1.1]) m.box(i, 0, j, 0.2, 4.2, 0.2, 'hidden'); buildings.push(m.b); }
+      for (const [x, z] of [[34, -28], [-34, 28]]) { const m = new Builder('tower', p.x + x, terrain.height(p.x + x, p.z + z), p.z + z, 0); m.prop('tower', 0, 0, 0, null, 0); for (const i of [-1.1, 1.1]) for (const j of [-1.1, 1.1]) Object.assign(m.box(i, 0, j, 0.2, 4.2, 0.2, 'hidden'), { prop: m.b.props[0], stuff: 'wood' }); buildings.push(m.b); }
       for (const [x, z] of [[-2, 6], [-1, 7.4], [12, -4]]) putProp('barrel', p.x + x, p.z + z, 0, 0.3, 0.9);
       putWell(p.x - 6, p.z); putWreck(p.x - 2, p.z + 14, 0); putWreck(p.x + 6, p.z - 6, 1);
     } else if (p.kind === 'farm') {
@@ -283,7 +292,7 @@ export function generateWorld(cfg = WORLD) {
       const c = new Builder('canopy', p.x + 2, terrain.height(p.x, p.z), p.z - 4, 0);
       c.box(0, 4.2, 0, 7, 0.45, 9, 'trim'); c.box(0, 4.14, 0, 6.6, 0.07, 8.6, 'metal'); c.box(0, -0.5, 0, 1.3, 0.66, 6.4, 'concrete');
       for (const z of [-2.6, 2.6]) c.box(0, 0, z, 0.24, 4.2, 0.24, 'trim');
-      for (const z of [-1.2, 1.2]) { c.prop('pump', 0, z, 0, [0.6, 1.5, 0.9], 0.16); const [x, zz] = c.rotXZ(0, z); pumps.push({ x, y: c.b.y, z: zz }); }
+      for (const z of [-1.2, 1.2]) { c.prop('pump', 0, z, 0, [0.6, 1.5, 0.9], 0.16); const [x, zz] = c.rotXZ(0, z); pumps.push({ x, y: c.b.y, z: zz, prop: c.b.props.at(-1) }); }
       buildings.push(c.b); putWreck(p.x + 12, p.z + 10, 1); putProp('bin', p.x - 5, p.z - 0.5, 0, 0.35, 0.9); putProp('junk', p.x + 9, p.z - 12, 1);
     } else put('shed', p.x, p.z, rng.int(0, 3), 'wood');
   }
@@ -321,7 +330,7 @@ export function generateWorld(cfg = WORLD) {
     const roll = rng.next(), type = fbm(x / 130, z / 130, cfg.seed + 77, 2) > 0.52 ? 'birch' : 'pine', s = rng.range(0.75, 1.35), rot = rng.range(0, 6.28);
     if (y < 2 || terrain.slope(x, z) > 0.9 || roll > (density - 0.36) * 4.5 || nearPlace(x, z) || nearRoad(x, z, 2)) continue;
     trees.push({ type: rng.chance(0.12) ? (type === 'pine' ? 'birch' : 'pine') : type, x, y, z, s, rot });
-    col.add({ cyl: true, x, z, r: 0.26 * s, minY: y - 1, maxY: y + 7 * s, mat: 'wood', tree: true });
+    col.add(trees.at(-1).col = { cyl: true, x, z, r: 0.26 * s, minY: y - 1, maxY: y + 7 * s, mat: 'wood', tree: true });
   }
   for (let i = 0; i < 3000 && bushes.length < 900; i++) {
     const x = rng.range(-470, 470), z = rng.range(-470, 470), y = terrain.height(x, z), s = rng.range(0.7, 1.4);
@@ -332,7 +341,7 @@ export function generateWorld(cfg = WORLD) {
     const x = rng.range(-480, 480), z = rng.range(-480, 480), y = terrain.height(x, z), s = rng.range(0.5, 2.1);
     if (y < -1.5 || nearPlace(x, z) || nearRoad(x, z, 3)) continue;
     rocks.push({ x, y, z, s, rot: rng.range(0, 6.28) });
-    if (s > 0.8) col.add({ cyl: true, x, z, r: s * 0.85, minY: y - 1, maxY: y + s * 0.75, mat: 'concrete' });
+    if (s > 0.8) col.add(rocks.at(-1).col = { cyl: true, x, z, r: s * 0.85, minY: y - 1, maxY: y + s * 0.75, mat: 'concrete' });
   }
 
   const lootSpots = [];
@@ -368,7 +377,27 @@ export function generateWorld(cfg = WORLD) {
     }
   }
   for (let i = 0; i < 9; i++) { const s = spawns[Math.floor(i / 9 * spawns.length)], l = Math.hypot(s.x, s.z), k = (l + 3) / l; props.push({ type: 'boat', x: s.x * k, y: terrain.height(s.x * k, s.z * k) - 0.05, z: s.z * k, rot: Math.atan2(s.x, s.z) + rng.range(-0.5, 0.5) }); }
-  return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, lootSpots, carSpots, spawns };
+  // Усе, що ламається. Номер сталий для того самого зерна, тож зламане можна зберігати списком номерів
+  const breakables = [], soft = new Colliders(terrain);
+  const breaks = (kind, at, cols = [], more = {}) => { // y: основа речі
+    const B = BREAK[kind], vol = more.vol ?? B.vol, o = { id: breakables.length, kind, mat: B.mat, x: at.x, y: at.y, z: at.z, rot: at.rot ?? 0, ...more, vol, cols: [...cols] }; at.brk = o.id;
+    if (!o.cols.length && B.soft) { const s = o.s ?? 1, c = { cyl: true, x: o.x, z: o.z, r: B.soft[0] * s, minY: o.y - 0.3, maxY: o.y + B.soft[1] * s, mat: B.mat, noRay: !!B.tender }; soft.add(c); o.cols.push(c); }
+    for (const c of o.cols) c.brk = o.id; breakables.push(o); return o;
+  };
+  const flat = (kind, p, w, h) => { const o = breaks(kind, p, [], { w, h, flat: true }); return o; };
+  for (const b of buildings) {
+    for (const s of b.fence?.parts ?? []) breaks(b.fence.mat === 'wood' ? 'fence' : 'wall', s, [s.col], { len: s.len, vol: s.vol });
+    for (const p of b.props) if (BREAK[p.type]) breaks(p.type, p, b.boxes.filter((o) => o.prop === p));
+    b.panes.forEach((p, i) => { p.whole = hash2(p.x, p.z, i) > 0.3; if (p.whole) flat('pane', p, p.w, p.h); });
+    for (const l of b.leaves) { // прочинені двері: площина від завіс; авто їх зносить
+      const o = flat('door', l, l.w, l.h), c = { cyl: true, x: l.x + Math.cos(l.rot) * l.w / 2, z: l.z - Math.sin(l.rot) * l.w / 2, r: l.w * 0.4, minY: l.y, maxY: l.y + l.h, mat: 'wood', noRay: true, brk: o.id }; o.x = c.x; o.z = c.z; o.y = l.y + l.h / 2; o.cols.push(c); soft.add(c);
+    }
+  }
+  for (const o of props) { if (BREAK[o.type]) breaks(o.type, o, o.col ? [o.col] : []); delete o.col; }
+  for (const w of wells) { breaks('well', w, [w.col]); delete w.col; }
+  for (const [kind, list] of [['tree', trees], ['rock', rocks], ['bush', bushes]]) for (const t of list) { breaks(kind, t, t.col ? [t.col] : [], { s: t.s, tree: t.type, vol: BREAK[kind].vol * (kind === 'bush' ? 1 : t.s ** 3) }); delete t.col; }
+  const panes = breakables.filter((o) => o.flat);
+  return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, breakables, panes, soft, lootSpots, carSpots, spawns };
 }
 
 export function segDist(x, z, a, b) {

@@ -72,6 +72,16 @@ export class Sound {
   }
   starter() { for (let i = 0; i < 4; i++) this.tone(0.13, 95, 70, 0.22, { type: 'sawtooth', delay: i * 0.14 }); }
   crash(pos, k) { const v = Math.min(0.9, 0.25 + k * 0.05); this.hiss(0.35, 2600, v, { end: 200, pos }); this.tone(0.25, 110, 45, v, { type: 'square', pos }); this.hiss(0.6, 5200, v * 0.35, { type: 'highpass', delay: 0.05, pos }); }
+  /** Звук руйнування за матеріалом. */
+  break(pos, mat, k = 1) {
+    const o = { pos, range: 90 };
+    if (mat === 'glass') { for (let i = 0; i < 9; i++) this.tone(0.12 + Math.random() * 0.15, 600 + Math.random() * 300, 500, 0.05 * k, { ...o, delay: i * 0.035 }); this.hiss(0.09, 6500, 0.5 * k, { type: 'highpass', ...o }); for (let i = 0; i < 6; i++) this.hiss(0.05, 4200 + Math.random() * 4000, 0.22 * k, { type: 'bandpass', q: 9, delay: 0.05 + Math.random() * 0.45, ...o }); }
+    else if (mat === 'wood') { this.hiss(0.07, 1700, 0.7 * k, { type: 'bandpass', q: 1.6, ...o }); this.tone(0.14, 210, 90, 0.4 * k, { type: 'square', ...o }); for (let i = 0; i < 4; i++) this.hiss(0.05, 900 + Math.random() * 1100, 0.35 * k, { type: 'bandpass', q: 4, delay: 0.05 + Math.random() * 0.35, ...o }); }
+    else if (mat === 'metal') { this.hiss(0.25, 3200, 0.5 * k, { type: 'bandpass', q: 5, end: 1400, ...o }); this.tone(0.5, 310, 250, 0.3 * k, { type: 'square', trem: 43, ...o }); for (let i = 1; i < 4; i++) this.tone(0.18, 420 - i * 50, 300, 0.2 * k / i, { type: 'square', delay: i * 0.19, ...o }); }
+    else { this.hiss(0.5, 1300, 0.6 * k, { end: 130, ...o }); this.tone(0.35, 85, 38, 0.5 * k, o); if (mat === 'concrete') for (let i = 0; i < 5; i++) this.hiss(0.08, 700 + Math.random() * 700, 0.3 * k, { type: 'bandpass', q: 2, delay: 0.1 + Math.random() * 0.6, ...o }); }
+  }
+  thud(pos) { this.tone(0.4, 75, 32, 0.8, { pos, range: 110 }); this.hiss(0.7, 900, 0.45, { end: 160, pos, range: 110 }); }
+  pop(pos) { this.hiss(0.05, 2400, 0.8, { end: 300, pos }); this.hiss(1.3, 5200, 0.14, { type: 'highpass', end: 2500, delay: 0.04, pos }); }
   horn(pos) { for (const f of [370, 466]) this.tone(0.65, f, f, 0.32, { type: 'square', pos, range: 120 }); }
   door(pos) { this.hiss(0.1, 700, 0.4, { end: 150, pos }); this.click(0.06, 0.2); }
   pickup() { this.hiss(0.1, 1100, 0.14, { type: 'bandpass', end: 600 }); }

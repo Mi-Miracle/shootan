@@ -6,7 +6,9 @@ import { generateWorld } from '../sim/worldgen.js';
 import { lerp } from '../sim/rng.js';
 import { Sound } from './audio.js';
 import { LocalConnection } from './connection.js';
+import { Debris } from './debris.js';
 import { Effects } from './effects.js';
+import { Post } from './post.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Icons, groundMesh, makeEnv } from './items3d.js';
@@ -34,7 +36,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, 1100); camera.rotation.order = 'YXZ'; scene.add(camera);
 const env = makeEnv(renderer); scene.environment = env;
-const sky = new Sky(scene), scenery = buildScenery(map, island, scene), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), animals = new AnimalView(scene), extra = new World3D(scene, map), vm = new ViewModel(env), sound = new Sound();
+const sky = new Sky(scene), scenery = buildScenery(map, island, scene), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), vm = new ViewModel(env), sound = new Sound();
 const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.position.set(0.15, -0.15, 0); torch.target.position.set(0, -0.05, -5); camera.add(torch, torch.target);
 
 const conn = new LocalConnection(map), layer = document.createElement('div'); ui.append(layer);
@@ -72,8 +74,8 @@ function drawMenu() {
     <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'перезарядка, заклин'], ['E', 'взяти, сісти в авто, розібрати здобич'], ['1–8', 'швидкі комірки'], ['X', 'прибрати зброю'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'мапа'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
   const $ = (s) => menu.querySelector(s); $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
   $('#q').onchange = (e) => { opts.quality = e.target.value; apply(); }; $('#se').oninput = (e) => { opts.sens = +e.target.value; apply(); }; $('#vo').oninput = (e) => { opts.volume = +e.target.value; apply(); };
-  if (can) $('#cont').onclick = () => { if (!started) conn.reset(true); begin(!started); };
-  let sure = !can; $('#new').onclick = (e) => { if (!sure) { sure = true; e.target.textContent = 'Стерти прогрес і почати'; return; } conn.reset(false); begin(true); };
+  if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true); debris.clear(); } begin(!started); };
+  let sure = !can; $('#new').onclick = (e) => { if (!sure) { sure = true; e.target.textContent = 'Стерти прогрес і почати'; return; } conn.reset(false); debris.clear(); begin(true); };
 }
 function begin(turn) { started = true; if (turn) { face(); hud.sig = {}; } sound.start(); setMode('play'); if (turn) { hud.hint(); carYaw = null; } conn.save(); }
 function setMode(m) {
@@ -82,7 +84,7 @@ function setMode(m) {
 function setOpen(o) { open = o; hud.open(o); input.setActive(!o && conn.me.alive); }
 function apply() {
   const q = { low: [0.75, 0, 0.35], mid: [1, 60, 0.75], high: [Math.min(2, devicePixelRatio), 90, 1] }[opts.quality] ?? [1, 60, 0.75];
-  renderer.setPixelRatio(q[0]); sky.sun.castShadow = q[1] > 0; if (q[1]) sky.setShadowRange(q[1]); scenery.grass.density = q[2]; scenery.grass.last = null; scenery.setReach({ low: 0.6, mid: 1, high: 1.5 }[opts.quality] ?? 1); zombies.range = { low: 110, mid: 150, high: 165 }[opts.quality] ?? 150; input.sens = opts.sens; sound.setVolume(opts.volume); resize();
+  renderer.setPixelRatio(q[0]); post.level = { low: 0, mid: 1, high: 2 }[opts.quality] ?? 1; sky.sun.castShadow = q[1] > 0; if (q[1]) sky.setShadowRange(q[1]); scenery.grass.density = q[2]; scenery.grass.last = null; scenery.setReach({ low: 0.6, mid: 1, high: 1.5 }[opts.quality] ?? 1); zombies.range = { low: 110, mid: 150, high: 165 }[opts.quality] ?? 150; input.sens = opts.sens; sound.setVolume(opts.volume); resize();
   try { localStorage.setItem('shutan-opts', JSON.stringify(opts)); } catch { /* сховище недоступне */ }
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -114,7 +116,11 @@ function handle(e) {
     case 'empty': case 'click': case 'equip': sound.click(); break;
     case 'pickup': sound.pickup(); break;
     case 'use': sound.use(e.kind); break;
-    case 'crash': sound.crash(e, e.hit); fx.burst({ ...e, kind: 'metal' }, 12); if (me.vehicle !== null) shake = Math.min(1, shake + e.hit / 14); break;
+    case 'break': debris.smash(scenery.look(e.id), e); sound.break(e, e.mat, e.kind === 'bush' ? 0.25 : Math.hypot(e.x - me.x, e.z - me.z) < 1.5 ? 0.7 : 1); break;
+    case 'glass': fx.matter(e, 'glass', e.big ? 80 : 18); sound.break(e, 'glass', e.big ? 1 : 0.5); break;
+    case 'part': sound.break(e, 'metal', 0.6); if (e.lost) debris.scrap(cars.scrap(e.uid, e.part), e); break;
+    case 'pop': sound.pop(e); fx.smoke(e.x, e.y, e.z, '#8f8a80', 0.3, 0.9, 0.4, 0.5); break;
+    case 'crash': sound.crash(e, e.hit); fx.matter(e, 'metal', Math.min(40, 6 + e.hit * 2)); if (e.mat && e.mat !== 'metal') fx.matter(e, e.mat, 12); if (me.vehicle !== null) shake = Math.min(1, shake + e.hit / 14); break;
     case 'thump': sound.hit(e); fx.burst({ ...e, kind: 'flesh' }, 8); break;
     case 'horn': sound.horn(e); break;
     case 'enter': sound.door(e); if (me.vehicle !== null) { const v = w0().carOf(me); if (v && !carTrouble(v)) sound.starter(); } break;
@@ -162,7 +168,7 @@ function frame(now) {
   }
   const w = conn.world, p = conn.position(), car = me.vehicle === null ? null : w.carOf(me); if (car) lastCar = car; else carYaw = null; if (lastCar && !w.vehicles.includes(lastCar)) lastCar = null;
   const st = w.weaponOf(me), zoom = me.held !== null && st.mag ? Math.max(1.32, st.zoom * (st.zoom > 1 ? 1.15 : 1.32)) : 1, scoped = vm.scope && vm.ads > 0.82 && me.held !== null;
-  cars.update(w, camera.position, dt, car ? p : null, car?.uid, !third);
+  scenery.sync(w); cars.update(w, camera.position, dt, car ? p : null, car?.uid, !third);
   if (mode === 'menu' && !started) {
     const v = map.places[0], a = t * 0.03 + 2.2, x = v.x + Math.cos(a) * 62, z = v.z + Math.sin(a) * 62;
     camera.position.set(x, map.terrain.height(x, z) + 15, z); camera.lookAt(v.x, v.y + 3, v.z); camera.fov = 60; sky.update(16.9, v, t);
@@ -190,10 +196,10 @@ function frame(now) {
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; const roof = map.buildings.some((b) => b.inside && p.x > b.inside.minX && p.x < b.inside.maxX && p.z > b.inside.minZ && p.z < b.inside.maxZ); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
   torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : 13) : 0; scenery.water.position.set(0, Math.sin(t * 0.5) * 0.04, 0);
-  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); fx.update(dt);
+  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); fx.update(dt); debris.update(mode === 'play' ? dt : 0, sound);
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 
-  renderer.info.reset(); renderer.clear(); renderer.render(scene, camera);
+  renderer.info.reset(); post.render(scene, camera, sky);
   if (started && me.alive && !car) {
     vm.set(me.action?.type === 'use' ? hasItem(me, me.action.uid) : w.heldItem(me), me.gear); vm.update(mode === 'play' ? dt : 0, me, { dx, dy, ads: input.ads && input.active }, sky, camera.aspect);
     renderer.clearDepth(); renderer.render(vm.scene, vm.cam);
@@ -205,4 +211,4 @@ function frame(now) {
   }
 }
 drawMenu(); hud.hud.hidden = true; apply(); renderer.compile(scene, camera); load.remove(); requestAnimationFrame(loop);
-if (import.meta.env.DEV) window.__game = { frame, conn, input, renderer, scene, camera, sky, map, vm, hud, cars, animals, extra, scenery, setMode, setOpen, begin, get fps() { return fps; } };
+if (import.meta.env.DEV) window.__game = { frame, handle, conn, input, renderer, scene, camera, sky, map, vm, hud, cars, debris, fx, post, animals, extra, scenery, setMode, setOpen, begin, get fps() { return fps; } };

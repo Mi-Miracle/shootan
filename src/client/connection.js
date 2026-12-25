@@ -1,7 +1,8 @@
 import { TICK } from '../sim/config.js';
 import { World } from '../sim/world.js';
 
-const KEY = 'shutan-save-3';
+const KEY = 'shutan-save-4', OLD = 'shutan-save-3'; // старе збереження світ уміє прочитати сам
+const saved = () => localStorage.getItem(KEY) ?? localStorage.getItem(OLD);
 
 /**
  * Однокористувацьке «з'єднання»: світ живе прямо тут.
@@ -10,12 +11,12 @@ const KEY = 'shutan-save-3';
  */
 export class LocalConnection {
   constructor(map) { this.map = map; this.id = 'me'; this.acc = 0; this.saveIn = 10; this.reset(false); }
-  static hasSave() { try { return !!localStorage.getItem(KEY); } catch { return false; } }
+  static hasSave() { try { return !!saved(); } catch { return false; } }
 
   reset(keep) {
     this.world = new World({ map: this.map });
     let ok = false;
-    if (keep) try { ok = this.world.load(JSON.parse(localStorage.getItem(KEY))); } catch { /* зіпсоване збереження: почнемо спочатку */ }
+    if (keep) try { ok = this.world.load(JSON.parse(saved())); } catch { /* зіпсоване збереження: почнемо спочатку */ }
     if (!ok || !this.world.players.has(this.id)) this.world.addPlayer(this.id);
     this.prev = { x: this.me.x, y: this.me.y, z: this.me.z };
   }

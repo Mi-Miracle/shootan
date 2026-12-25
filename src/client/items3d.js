@@ -4,6 +4,7 @@ import { carColor } from './carspecs.js';
 import { MATS, P, ball, box, cap, carPaint, cyl, lathe, mats, merge, profile, soften, torus } from './parts.js';
 import { ARMS, ARM_GUNS, mv } from './arms3d.js';
 import { ARSENAL, ARSENAL_GUNS } from './arsenal3d.js';
+import { BOX_MODELS } from './boxes3d.js';
 import { CAMP_MODELS } from './campitems.js';
 import { clothMat, foldedGeo, skinMat, wearBone, wearMesh } from './human.js';
 import { GEAR_MODELS, PACKS, coverGeo, padGeo, rainGeo } from './wardrobe.js';
@@ -66,7 +67,7 @@ const shellRound = (x, y, z, r = 0.0055, l = 0.03, rx = 0) => [P('metal', cyl(r,
 
 // Зброя дивиться в -z, нуль біля спускового гачка. Решта зброї в arms3d.js.
 const MODELS = {
-  ...ARMS, ...ARSENAL, ...CAMP_MODELS, ...GEAR_MODELS,
+  ...ARMS, ...ARSENAL, ...CAMP_MODELS, ...BOX_MODELS, ...GEAR_MODELS,
   ak: () => [
     pr('metal', [[-0.2, -0.004], [0.115, -0.004], [0.122, 0.01], [0.122, 0.046], [-0.2, 0.046]], 0.033, DARK), pr('metal', [[-0.135, 0.046], [0.112, 0.046], [0.114, 0.062], [0.102, 0.073], [-0.135, 0.073]], 0.031, DARK, 0, 0.007),
     ...ribs(6, (i) => [b('metal', 0.031, 0.0035, 0.007, DARK, [0, 0.0735, -0.11 + i * 0.035])]), b('metal', 0.004, 0.016, 0.075, '#8b8d8c', [0.0165, 0.052, -0.055]), ...mv('bolt', P('metal', cyl(0.0045, 0.0045, 0.03, 10), STEEL, [0.03, 0.052, -0.095], [0, 0, H])), b('metal', 0.003, 0.009, 0.12, STEEL, [0.0185, 0.03, -0.01], [0.06, 0, 0]),

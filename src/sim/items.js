@@ -1,4 +1,5 @@
 import { rollBlood } from './health.js';
+import { rackFits } from './racks.js';
 import { MODULES, WEARABLES, WEARCARE, dress } from './wear.js';
 // size: [ширина, висота] у клітинках. slots: куди можна вдягнути. cargo: власна сітка.
 export const GEAR = {
@@ -12,7 +13,7 @@ export const ATT = {
   plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр',
   lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол',
   fover: 'Над вогнем', fgrate: 'Решітка', fside1: 'Поруч', fside2: 'Поруч', froof: 'Навіс',
-  pot: 'Посуд', pot2: 'Плита', pot3: 'Плита', spit1: 'Рожен', spit2: 'Рожен', spit3: 'Рожен', grill1: 'Решітка', grill2: 'Решітка', dry1: 'Сушити', dry2: 'Сушити', dry3: 'Сушити', dry4: 'Сушити', dry5: 'Сушити', dry6: 'Сушити',
+  pot: 'Посуд', pot2: 'Плита', pot3: 'Плита', pot4: 'На жарі', spit1: 'Рожен', spit2: 'Рожен', spit3: 'Рожен', grill1: 'Решітка', grill2: 'Решітка', dry1: 'Сушити', dry2: 'Сушити', dry3: 'Сушити', dry4: 'Сушити', dry5: 'Сушити', dry6: 'Сушити',
   battery: 'Акумулятор', plug: 'Свічка', wheel1: 'Колесо ПЛ', wheel2: 'Колесо ПП', wheel3: 'Колесо ЗЛ', wheel4: 'Колесо ЗП',
 };
 const LONG = ['shoulder', 'shoulder2'];
@@ -107,7 +108,7 @@ export const ITEMS = {
   medpouch: { name: 'Медичний підсумок', kind: 'module', att: 'pouch', size: [2, 2], cargo: [3, 2], only: ['medical'] },
   utilpouch: { name: 'Універсальний підсумок', kind: 'module', att: 'pouch', size: [2, 2], cargo: [3, 2] },
   radio: { name: 'Рація', kind: 'module', att: 'clip', size: [1, 2] },
-  canteen: { name: 'Армійська фляга', kind: 'drink', att: 'flask', size: [1, 2], vol: 4, time: 1.5 },
+  canteen: { name: 'Армійська фляга', kind: 'drink', boils: true, att: 'flask', size: [1, 2], vol: 4, time: 1.5 },
   waterskin: { name: 'Бурдюк зі шкіри', kind: 'drink', att: 'flask', size: [2, 2], vol: 5, time: 1.5 },
 
   // ---------- мапа, світло, посуд ----------
@@ -157,7 +158,7 @@ export const ITEMS = {
   charcoal: { name: 'Активоване вугілля', kind: 'medical', stack: 6, size: [1, 1], med: { coal: 60 }, time: 1.3 },
   vitamins: { name: 'Вітаміни', kind: 'medical', stack: 6, size: [1, 1], med: { vitamins: 300 }, time: 1.3 },
   salts: { name: 'Регідрон', kind: 'medical', stack: 4, size: [1, 1], water: 40, med: { coal: 15 }, time: 2 },
-  chlorine: { name: 'Таблетки для води', kind: 'material', stack: 10, size: [1, 1] },
+  chlorine: { name: 'Таблетки для очищення води', kind: 'material', stack: 10, size: [1, 1] },
   morphine: { name: 'Морфін', kind: 'medical', stack: 2, size: [1, 1], heal: 10, med: { morphine: 240 }, time: 1.2 },
   adrenaline: { name: 'Адреналін', kind: 'medical', stack: 2, size: [1, 1], med: { rush: 60 }, time: 1.2 },
   ivset: { name: 'Набір для переливання крові', kind: 'material', stack: 3, size: [2, 1] },
@@ -226,6 +227,15 @@ export const ITEMS = {
   battery: { name: 'Акумулятор', kind: 'part', att: 'battery', size: [3, 2] },
   plug: { name: 'Свічка запалювання', kind: 'part', att: 'plug', size: [1, 1] },
   wheel: { name: 'Колесо', kind: 'part', att: 'wheel', size: [3, 3] },
+  // Скрині й ящики: носять у руках, ставлять на землю або на багажне місце авто. dim: габарити моделі [ширина, висота, довжина]
+  toolcase: { name: 'Кейс', kind: 'box', size: [4, 2], slots: ['carry'], cargo: [4, 3], dim: [0.5, 0.2, 0.36] },
+  cooler: { name: 'Термоящик', kind: 'box', size: [4, 3], slots: ['carry'], cargo: [4, 4], dim: [0.52, 0.38, 0.36] },
+  plasticbox: { name: 'Пластиковий контейнер', kind: 'box', size: [4, 3], slots: ['carry'], cargo: [6, 4], dim: [0.62, 0.36, 0.42] },
+  ammocrate: { name: 'Армійський ящик', kind: 'box', size: [5, 3], slots: ['carry'], cargo: [7, 4], dim: [0.8, 0.34, 0.4] },
+  woodchest: { name: 'Дерев\'яна скриня', kind: 'box', size: [5, 3], slots: ['carry'], cargo: [7, 5], dim: [0.8, 0.46, 0.42] },
+  metalchest: { name: 'Залізна скриня', kind: 'box', size: [5, 3], slots: ['carry'], cargo: [8, 5], dim: [0.8, 0.48, 0.42] },
+  drumbox: { name: 'Діжка з кришкою', kind: 'box', size: [4, 5], slots: ['carry'], cargo: [6, 6], dim: [0.56, 0.86, 0.56] },
+  roofbox: { name: 'Багажний бокс на дах', kind: 'box', size: [7, 3], slots: ['carry'], cargo: [10, 5], dim: [0.78, 0.36, 1.35] },
   jerrycan: { name: 'Каністра пального', kind: 'service', size: [3, 3], fuel: 20, time: 4 },
   toolbox: { name: 'Набір інструментів', kind: 'service', size: [3, 2], repair: 50, time: 5, uses: 3 },
   ...WEARABLES, ...MODULES, ...WEARCARE,
@@ -276,8 +286,9 @@ export const magFor = (item) => Object.keys(ITEMS).find((k) => ITEMS[k].kind ===
 export const partFor = (slot) => slot.replace(/[1-4LR]$/, '');
 export function fitsAtt(owner, slot, it) {
   const d = ITEMS[it.item], base = slot.replace(/\d$/, '');
-  if (owner.fire) { const meat = (!!d.cooked || !!d.burns) && !d.onStick; return d.kind === 'camp' ? d.att === base : base === 'pot' ? !!d.cook : base === 'grill' ? !!d.cook || meat : base === 'spit' ? meat : base === 'dry' && !!d.dried; }
+  if (owner.fire) { const meat = (!!d.cooked || !!d.burns) && !d.onStick; return d.kind === 'camp' ? d.att === base : base === 'pot' ? !!d.cook || !!d.boils : base === 'grill' ? !!d.cook || meat : base === 'spit' ? meat : base === 'dry' && !!d.dried; }
   if (!owner.type && !owner.item) return false; // тіло: на нього нічого не вдягнеш
+  if (owner.type && d.kind === 'box') return !!rackFits(owner.type, slot, d);
   if (owner.type) return d.kind === 'part' && slot in owner.att && ITEMS[partFor(slot)] === d; // автомобіль
   if (ITEMS[owner.item].kind === 'wear') return !!ITEMS[owner.item].att?.includes(slot) && (slot === 'sheath' ? d.grip === 'knife' : slot === 'side' ? d.slots?.[0] === 'holster' : d.att === base);
   return !!ITEMS[owner.item].att?.includes?.(slot) && ['att', 'mag'].includes(d.kind) && d.att === slot && d.fits.includes(owner.item);
@@ -337,6 +348,17 @@ for (const [t, shares] of Object.entries({
   home: { civ: 34, hunt: 3 }, shop: { civ: 16 }, medical: { med: 16 }, farm: { hunt: 17, work: 10 }, garage: { work: 26 }, military: { mil: 46, tac: 13 },
   pockets: { civ: 5 }, hunter: { hunt: 7 }, worker: { work: 6 }, soldier: { mil: 10, tac: 1.5 }, medic: { med: 6 }, lab: { med: 7 },
 })) dress(LOOT_TABLES[t], shares);
+
+// Уміст меблів і смітників: свої таблиці, щоб у холодильнику була їжа, а в шафі одяг
+Object.assign(LOOT_TABLES, {
+  fridge: [['water', 14, 1, 1], ['cola', 12, 1, 2], ['stew', 10, 1, 2], ['beans', 8, 1, 2], ['apple', 12, 1, 3], ['chocolate', 6, 1, 2], ['jerky', 3, 1, 2], ['bottle', 5, 1, 1], ['vitamins', 2, 1, 3], ['meat', 2, 1, 1], ['charred', 3, 1, 1]],
+  kitchen: [['beans', 10, 1, 2], ['stew', 9, 1, 2], ['matches', 10, 3, 12], ['tin', 7, 1, 3], ['pan', 6, 1, 1], ['pot', 5, 1, 1], ['knife', 6, 1, 1], ['cleaver', 4, 1, 1], ['bottle', 8, 1, 1], ['water', 7, 1, 1], ['chlorine', 6, 2, 8], ['lighter', 4, 1, 1], ['charcoal', 3, 1, 3], ['fat', 4, 1, 2], ['salts', 3, 1, 2]],
+  clothes: [['cloth', 9, 1, 4], ['matches', 2, 2, 6], ['tape', 2, 1, 1], ['rope', 2, 1, 1]],
+  desk: [['map', 7, 1, 1], ['compass', 4, 1, 1], ['tape', 7, 1, 2], ['lighter', 6, 1, 1], ['matches', 6, 2, 8], ['ammo9', 6, 4, 12], ['painkillers', 7, 1, 3], ['bandage', 6, 1, 2], ['alarm', 4, 1, 1], ['chocolate', 5, 1, 1], ['glue', 3, 1, 1], ['chlorine', 3, 1, 5], ['radio', 1.5, 1, 1], ['harmonica', 1.5, 1, 1], ['vitamins', 3, 1, 3], ['pistol', 1, 1, 1], ['magpm', 2, 1, 1], ['gunlight', 1, 1, 1], ['nails', 3, 3, 9]],
+  trash: [['tin', 14, 1, 4], ['bottle', 14, 1, 1], ['cloth', 10, 1, 4], ['scrap', 7, 1, 2], ['wire', 4, 1, 2], ['bone', 4, 1, 2], ['apple', 3, 1, 1], ['charred', 3, 1, 1], ['rope', 3, 1, 1], ['tape', 2, 1, 1], ['board', 4, 1, 2], ['cola', 2, 1, 1]],
+});
+dress(LOOT_TABLES.clothes, { civ: 60, hunt: 8, work: 10 });
+for (const [t, rows] of Object.entries({ home: [['plasticbox', 1.6, 1, 1], ['cooler', 1.4, 1, 1], ['toolcase', 1, 1, 1], ['chlorine', 3, 2, 8]], shop: [['plasticbox', 2, 1, 1], ['cooler', 2.4, 1, 1], ['roofbox', 0.8, 1, 1]], farm: [['woodchest', 5, 1, 1], ['drumbox', 4, 1, 1], ['plasticbox', 2, 1, 1]], garage: [['toolcase', 5, 1, 1], ['metalchest', 4, 1, 1], ['roofbox', 4, 1, 1], ['drumbox', 3, 1, 1]], military: [['ammocrate', 7, 1, 1], ['toolcase', 2, 1, 1]] })) LOOT_TABLES[t].push(...rows);
 
 const DONORS = ['zaz', 'zhiguli', 'volga', 'niva', 'lanos']; // з яких авто знято двері й капоти, що лежать на острові
 /** Перше вільне гніздо для речі. */

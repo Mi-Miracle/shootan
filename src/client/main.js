@@ -24,6 +24,7 @@ import { ViewModel } from './viewmodel.js';
 import { CarView } from './vehicles3d.js';
 import { AnimalView } from './animals3d.js';
 import { World3D } from './world3d.js';
+import { TAPS, boxTitle } from '../sim/boxes.js';
 import { SPECIES } from '../sim/animals.js';
 import { JOBS, KINDS } from '../sim/zombies.js';
 import { has } from '../sim/survival.js';
@@ -75,13 +76,15 @@ const input = new Input(canvas, {
 function openMap() { if (has(conn.me, 'map')) { setOpen('map'); sound.paper(); } else hud.say('Мапи немає. Шукай паперову в будинках, крамницях і на заправках'); }
 /** E: коротко кладе в інвентар (тіло: обшук, вогнище: підкинути чи смажити), довго бере в руки (тіло: розбирає ножем, вогнище: відкриває його вікно). true, якщо чекаємо на відпускання. */
 function useKey(down) {
-  if (down) { const me = conn.me, f = me.vehicle === null && !me.climb ? conn.world.findInteract(me) : null; grab = ['loot', 'body', 'fire'].includes(f?.kind) ? { ...f, t: 0 } : null; return !!grab; }
+  if (down) { const me = conn.me, f = me.vehicle === null && !me.climb ? conn.world.findInteract(me) : null; grab = ['loot', 'body', 'fire'].includes(f?.kind) || (f?.kind === 'box' && TAPS[f.ref.kind] && !f.ref.ruin) ? { ...f, t: 0 } : null; return !!grab; }
   const g = grab; grab = null; if (!g || mode !== 'play' || open) return;
-  if (g.kind === 'body') setOpen('inv'); else if (g.kind === 'fire') conn.act({ type: 'interact' }); else conn.act(conn.world.locate(conn.me, g.ref.it.uid) ? { type: 'take', uid: g.ref.it.uid } : { type: 'interact' });
+  if (g.kind === 'body') setOpen('inv'); else if (g.kind === 'fire' || g.kind === 'box') conn.act({ type: 'interact' }); else if (ITEMS[g.ref.it.item].kind === 'box') { sound.open(conn.me, g.ref.it.item === 'woodchest' || g.ref.it.item === 'ammocrate' ? 'wood' : 'metal'); peek(g.ref.it.uid); } else conn.act(conn.world.locate(conn.me, g.ref.it.uid) ? { type: 'take', uid: g.ref.it.uid } : { type: 'interact' });
 }
+/** Інвентар одразу на потрібному сховищі. */
+function peek(uid) { setOpen('inv'); hud.inv.tab = `b${uid}`; }
 function holdKey(dt) {
   if (!grab || open || !conn.me.alive) { grab = null; return 0; } if ((grab.t += dt) < HOLD) return grab.t / HOLD;
-  const g = grab; grab = null; if (g.kind === 'fire') setOpen('inv'); else if (g.kind === 'body') conn.act({ type: 'butcher', id: g.ref.id }); else conn.act({ type: 'put', uid: g.ref.it.uid, to: { kind: 'gear', slot: 'carry' } }); return 0;
+  const g = grab; grab = null; if (g.kind === 'fire') setOpen('inv'); else if (g.kind === 'box') conn.act({ type: 'tap', id: g.ref.id }); else if (g.kind === 'body') conn.act({ type: 'butcher', id: g.ref.id }); else conn.act({ type: 'put', uid: g.ref.it.uid, to: { kind: 'gear', slot: 'carry' } }); return 0;
 }
 // Q: додати річ, на яку дивишся, до тієї, що в руках. Кілька варіантів: вибір в інвентарі
 function join() {
@@ -99,7 +102,7 @@ function drawMenu() {
     <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}<button id="new" class="${can ? 'alt' : ''}">Нова гра</button></div>
     <div class="opts"><label for="mp">Мапа</label><select id="mp"><option value="zone">Чорнобильська зона</option><option value="island">Острів</option></select><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
     <label for="se">Чутливість миші</label><input id="se" type="range" min="0.2" max="3" step="0.05"><label for="vo">Гучність</label><input id="vo" type="range" min="0" max="1" step="0.05"></div>
-    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['B', 'глянути, скільки набоїв'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти в сумку, обшукати, сісти в авто, зламати палицю з куща'], ['E тримати', 'взяти в руки, розібрати тіло ножем, облаштувати вогнище'], ['1–8', 'швидкі комірки'], ['Q', 'поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар'], ['J', 'блокнот: рецепти й записи'], ['K', 'рація'], ['P, [ ]', 'рація: живлення, канал'], ['Z', 'режим вогню'], ['M', 'паперова мапа, якщо вона є'], ['F', 'ліхтарик, фари'], ['N', 'нічне бачення, якщо є на шоломі'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['F1', 'чит-меню для тестів'], ['F11', 'на весь екран'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
+    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['B', 'глянути, скільки набоїв'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти в сумку, обшукати, сісти в авто, зламати палицю з куща'], ['E тримати', 'взяти в руки, розібрати тіло ножем, облаштувати вогнище, відкрити кран'], ['1–8', 'швидкі комірки'], ['Q', 'поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар'], ['J', 'блокнот: рецепти й записи'], ['K', 'рація'], ['P, [ ]', 'рація: живлення, канал'], ['Z', 'режим вогню'], ['M', 'паперова мапа, якщо вона є'], ['F', 'ліхтарик, фари'], ['N', 'нічне бачення, якщо є на шоломі'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['F1', 'чит-меню для тестів'], ['F11', 'на весь екран'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
   const $ = (s) => menu.querySelector(s); $('#mp').value = ZONE ? 'zone' : 'island'; $('#mp').onchange = (e) => { opts.map = e.target.value; if (started) conn.save(); apply(); location.reload(); }; $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
   $('#q').onchange = (e) => { opts.quality = e.target.value; apply(); }; $('#se').oninput = (e) => { opts.sens = +e.target.value; apply(); }; $('#vo').oninput = (e) => { opts.volume = +e.target.value; apply(); };
   if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true); debris.clear(); } begin(!started); };
@@ -137,8 +140,8 @@ function handle(e) {
     case 'tune': sound.song(0.12, e.n, mine ? null : e); break;
     case 'scream': sound.scream(e, e.id); if (Math.hypot(e.x - me.x, e.z - me.z) < 12) shake = Math.min(1, shake + 0.4); break;
     case 'gut': sound.bite(e); fx.burst({ ...e, y: e.y + 0.2, kind: 'flesh' }, 16); break;
-    case 'call': sound.animal(e.kind, e, e.scared); break;
-    case 'bite': sound.bite(e); break;
+    case 'call': sound.animal(e.kind, e, e.scared, e.mood, e.id); break;
+    case 'bite': sound.bite(e); if (e.kind) sound.animal(e.kind, e, false, 'angry', e.id); break;
     case 'stone': sound.stone(e, e.k); fx.burst({ ...e, kind: 'ground' }, 3); break;
     case 'drop': sound.stone(e, 0.35); break;
     case 'throw': sound.swing(); vm.melee(); break;
@@ -168,7 +171,9 @@ function handle(e) {
     case 'mount': sound.break(e, 'metal', 0.35); break;
     case 'pop': sound.pop(e); fx.smoke(e.x, e.y, e.z, '#8f8a80', 0.3, 0.9, 0.4, 0.5); break;
     case 'crash': sound.crash(e, e.hit); fx.matter(e, 'metal', Math.min(40, 6 + e.hit * 2)); if (e.mat && e.mat !== 'metal') fx.matter(e, e.mat, 12); if (me.vehicle !== null) shake = Math.min(1, shake + e.hit / 14); break;
-    case 'thump': sound.hit(e); fx.burst({ ...e, kind: 'flesh' }, 8); break;
+    case 'thump': if (e.car) { sound.bang(e); fx.matter(e, 'metal', 6); if (me.vehicle !== null && Math.hypot(e.x - me.x, e.z - me.z) < 4) shake = Math.min(1, shake + 0.22); break; } sound.hit(e); fx.burst({ ...e, kind: 'flesh' }, 8); break;
+    case 'open': sound.open(e, e.mat, e.big); if (mine && !open) peek(e.uid); break;
+    case 'tap': sound.tap(e, e.kind); if (e.kind !== 'dry') fx.matter(e, 'water', 10, 1.2); break;
     case 'horn': sound.horn(e); break;
     case 'enter': sound.door(e); if (me.vehicle !== null) { const v = w0().carOf(me); if (v && !carTrouble(v)) sound.starter(); } break;
     case 'death': setOpen(null); input.setActive(false); conn.save(); break;
@@ -247,7 +252,7 @@ function frame(now) {
     if (me.alive && me.hp < 30 && mode === 'play' && (beat -= dt) < 0) { beat = 0.6 + me.hp / 45; sound.heart(); }
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
+  sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; sound.wall ??= (q) => { const e = sound.ear, m = conn.me; return !w0().map.col.clear(q.x, (q.y ?? m.y) + 1.4, q.z, e.x, m.y + 1.6, e.z); }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
   sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), nv = started && me.alive && me.nv && !!worn.nv; sound.keen = !!worn.hear;
   if (nv !== seeing) { seeing = nv; renderer.toneMappingExposure = nv ? 2.6 : 0.95; amp.intensity = nv ? 0.95 : 0; renderer.domElement.classList.toggle('nv', nv); document.body.classList.toggle('nvon', nv); }
   torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : worn.light ? 24 : 13) : 0; scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
@@ -262,7 +267,7 @@ function frame(now) {
   if (mode === 'play') {
     const f = me.alive && !open && !car && !me.climb ? w.findInteract(me) : null, name = (l) => `${ITEMS[l.it.item].name}${l.it.count > 1 ? ` (${l.it.count})` : ''}`;
     const mix = f?.kind === 'loot' ? combos(w, me, f.ref.it)[0] : null;
-    const prompt = !f ? '' : f.kind === 'car' && f.ref.att.seat === null ? `<kbd>Tab</kbd>Збирати: ${VEHICLES[f.ref.type].name}` : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'body' ? `Обшукати: ${KINDS[f.ref.kind].name}, ${JOBS[f.ref.job].name}</span><span class="sub">тримай <kbd>E</kbd>розібрати ножем` : f.kind === 'fire' ? `${f.ref.fuel > 0 ? w.rawFood(me) ? `Смажити: ${ITEMS[w.rawFood(me).item].name}` : 'Підкинути у вогонь' : 'Розпалити'}</span><span class="sub">тримай <kbd>E</kbd>посуд, модулі, каміння` : f.kind === 'bush' ? w.pickedOf(f.ref.id) >= FORAGE.bush.max ? 'Кущ обламано' : 'Зламати палицю' : f.kind === 'rock' ? w.pickedOf(f.ref.id) >= FORAGE.rock.max ? 'Дрібного каміння вже немає' : 'Набрати каміння' : f.kind === 'well' ? (w.canFill(me) ? 'Набрати води' : 'Пити з криниці') : f.kind === 'pond' ? (ZONE ? has(me, 'chlorine') ? 'Знезаразити воду й напитися' : 'Напитися: вода брудна' : 'Морська вода солона') : f.kind === 'ladder' ? 'Лізти драбиною</span><span class="sub"><kbd>W</kbd>вгору <kbd>S</kbd>вниз <kbd>Пробіл</kbd>відпустити' : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник, деталі й ремонт` : `${name(f.ref)}</span><span class="sub">тримай <kbd>E</kbd>в руки${mix ? ` <kbd>Q</kbd>${mix.ok ? mix.name : `${mix.name}. ${mix.why}`}` : ''}`}`; hud.$('prompt').style.setProperty('--hold', holdKey(dt));
+    const prompt = !f ? '' : f.kind === 'car' && f.ref.att.seat === null ? `<kbd>Tab</kbd>Збирати: ${VEHICLES[f.ref.type].name}` : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'body' ? `Обшукати: ${KINDS[f.ref.kind].name}, ${JOBS[f.ref.job].name}</span><span class="sub">тримай <kbd>E</kbd>розібрати ножем` : f.kind === 'fire' ? `${f.ref.fuel > 0 ? w.rawFood(me) ? `Смажити: ${ITEMS[w.rawFood(me).item].name}` : 'Підкинути у вогонь' : 'Розпалити'}</span><span class="sub">тримай <kbd>E</kbd>посуд, модулі, каміння` : f.kind === 'bush' ? w.pickedOf(f.ref.id) >= FORAGE.bush.max ? 'Кущ обламано' : 'Зламати палицю' : f.kind === 'rock' ? w.pickedOf(f.ref.id) >= FORAGE.rock.max ? 'Дрібного каміння вже немає' : 'Набрати каміння' : f.kind === 'well' ? (w.canFill(me) ? 'Набрати води' : 'Пити з криниці') : f.kind === 'pond' ? (ZONE ? has(me, 'chlorine') ? 'Знезаразити воду й напитися' : 'Напитися: вода брудна' : 'Морська вода солона') : f.kind === 'ladder' ? 'Лізти драбиною</span><span class="sub"><kbd>W</kbd>вгору <kbd>S</kbd>вниз <kbd>Пробіл</kbd>відпустити' : f.kind === 'box' ? `${w.boxes.has(f.ref.id) ? 'Відчинити' : 'Обшукати'}: ${boxTitle(f.ref)}${TAPS[f.ref.kind] && !f.ref.ruin ? '</span><span class="sub">тримай <kbd>E</kbd>відкрити кран' : ''}` : f.kind === 'tap' ? `${TAPS[f.ref.kind]}: ${w.canFill(me) ? 'набрати води' : 'напитися'}` : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник, деталі й ремонт` : `${ITEMS[f.ref.it.item].kind === 'box' ? 'Відкрити: ' : ''}${name(f.ref)}</span><span class="sub">тримай <kbd>E</kbd>в руки${mix ? ` <kbd>Q</kbd>${mix.ok ? mix.name : `${mix.name}. ${mix.why}`}` : ''}`}`; hud.$('prompt').style.setProperty('--hold', holdKey(dt));
     hud.update(w, me, dt, { ads: vm.ads > 0.5, prompt, scope: scoped, t, car, lastCar, spread: st.mag ? 5 + (st.spread ?? 1) * 3 + Math.min(me.pace, 6) * 1.5 + vm.kick * 12 : 4 });
   }
 }

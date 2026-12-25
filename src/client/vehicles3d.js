@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { ITEMS } from '../sim/items.js';
 import { VEHICLES } from '../sim/vehicles.js';
 import { MATS, detailed, P, ball, box, cap, carPaint, cyl, lathe, merge, profile, torus } from './parts.js';
 import { bead, clamp, grid, mix, oval, rect, round, shell, skin, sweep, trace, wall } from './carbody.js';
 import { SPEC, carColor } from './carspecs.js';
-import { itemGeo, wheelParts } from './items3d.js';
+import { itemGeo, itemKey, itemModel } from './items3d.js';
+import { RACKS, rackFits } from '../sim/racks.js';
+import { Driver } from './driver.js';
 import { letters } from './props3d.js';
 
 const H = Math.PI / 2, CH = '#b9bbb8', DK = '#1c1d1e', IN = '#3a332a';
@@ -76,16 +79,16 @@ function build(type) {
   });
   const seal = (map, poly, wd = 0.02) => bead(trace(map, poly, { closed: true, step: 0.06 }), wd, 0.006, S.chrome ? '#b9bbb8' : RUB, S.chrome ? 'metal' : 'matte', { closed: true }), reveal = (map, poly) => wall(trace(map, poly, { closed: true, step: 0.09 }), 0, -0.032, RUB);
   for (const s of SIDES) {
-    const M = U.side(s); add(skin(M, cabin, windows), skin(M, cabin, windows, { color: '#6d6552', m: 'matte', off: -0.032, flip: true, tol: 0.006 }));
+    const M = U.side(s); const tent = S.tent ? [{ color: S.tent, m: 'matte' }] : []; add(skin(M, cabin, windows, ...tent), skin(M, cabin, windows, { color: '#6d6552', m: 'matte', off: -0.032, flip: true, tol: 0.006 }));
     for (const q of windows) { glass.push(pane(skin(M, q, [], { color: '#c5d6d4', m: 'glass', off: -0.009, tol: 0.003 }), s < 0 ? 'left' : 'right')); add(seal(M, q), reveal(M, q)); }
   }
   const frame = (map, rows, yTop, side) => {
     const half = (y) => c.gw(y) - 0.2 * S.rg, line = face(half, yTop, y0, S.crownR, S.gw.at(-1)[1]), m = S.rg * 0.55 + 0.055, a = S.belt + 0.035, q = yTop - rows, win = round([[c.gw(a) - m, a], [c.gw((a + q) / 2) - m, (a + q) / 2, 0], [c.gw(q) - m, q], [m - c.gw(q), q], [m - c.gw((a + q) / 2), (a + q) / 2, 0], [m - c.gw(a), a]], 0.045);
-    add(skin(map, line, [win]), skin(map, line, [win], { color: '#6d6552', m: 'matte', off: -0.03, flip: true, tol: 0.006 }), seal(map, win, 0.026), reveal(map, win)); glass.push(pane(skin(map, win, [], { color: '#c5d6d4', m: 'glass', off: -0.008, tol: 0.003 }), side)); return win;
+    add(skin(map, line, [win], ...(S.tent && side === 'rear' ? [{ color: S.tent, m: 'matte' }] : [])), skin(map, line, [win], { color: '#6d6552', m: 'matte', off: -0.03, flip: true, tol: 0.006 }), seal(map, win, 0.026), reveal(map, win)); glass.push(pane(skin(map, win, [], { color: '#c5d6d4', m: 'glass', off: -0.008, tol: 0.003 }), side)); return win;
   };
   const wind = frame(U.front, S.rr * 0.35 + 0.02, yF, 'front'); frame(U.rear, S.rr * 0.35 + 0.03, yR, 'rear');
   const ra = c.front(yF - 0.4 * S.rr) + S.bowG * 0.4 + 0.005, rz = c.rear(yR - 0.4 * S.rr) - S.bowG * 0.25 - 0.005, wR = (z) => c.gw(yt(z)) - 0.12 * S.rr - corner(Math.min(z - ra, rz - z) + 0.012 + 0.2 * S.rg, S.rg), roofLine = cap2(ra, rz, wR, S.bowG, S.bowG * 0.6, hw);
-  add(skin(U.top, roofLine), skin(U.top, roofLine, [], { color: '#7a725e', m: 'matte', off: -0.032, flip: true, tol: 0.006 }));
+  add(skin(U.top, roofLine, [], ...(S.tent ? [{ color: S.tent, m: 'matte' }] : [])), skin(U.top, roofLine, [], { color: '#7a725e', m: 'matte', off: -0.032, flip: true, tol: 0.006 }));
 
   // ---------- шви, молдинги, накладки ----------
   const seam = (map, line, closed = false, wd = 0.0065) => { const t = trace(map, line, { closed, step: 0.06 }); if (t.length > 1) add(bead(t, wd, 0.0022, '#070707', 'matte', { closed, segs: 2 })); };
@@ -142,7 +145,15 @@ function build(type) {
   const cup = (map, poly, deep, scale, color, m, floor = color) => { const n = poly.length, cx = poly.reduce((s, q) => s + q[0], 0) / n, cy = poly.reduce((s, q) => s + q[1], 0) / n, a = trace(map, poly, { closed: true, step: 9 }), z = Math.max(...a.map((q) => q[2])) + deep, q = poly.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale, z, 0, 0, -1]), at = (p) => new THREE.Vector3(p[0], p[1], p[2]), pos = []; a.forEach((p, i) => { const j = (i + 1) % n; pos.push(at(p), at(a[j]), at(q[i]), at(a[j]), at(q[j]), at(q[i])); }); const G = new THREE.BufferGeometry().setFromPoints(pos), G2 = G.clone(); G.computeVertexNormals(); { const p = G2.attributes.position; for (let i = 0; i < p.count; i += 3) { const v = at([p.getX(i), p.getY(i), p.getZ(i)]); p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, v.x, v.y, v.z); } G2.computeVertexNormals(); } return [P(m, G, color), P(m, G2, color), skin((x, y) => [x, y, z, 0, 0, -1], q.map((p) => [p[0], p[1]]), [], { color: floor, m, edge: 0.4 })]; };
   add(...cup(L.front, gr, 0.05, 0.97, '#0b0c0c', 'matte')); const FR = GR.frame === 'body' ? '#fff' : GR.frame; add(bead(trace(L.front, gr, { closed: true }), 0.022, 0.012, FR, FR === DK || FR === '#1d1e1f' ? 'matte' : 'metal', { closed: true }));
   for (let i = 0; i < GR.bars; i++) { const t = (i + 0.5) / GR.bars - 0.5, line = GR.dir === 'v' ? [[t * GR.w * 0.98, GR.y - GR.h / 2 + 0.008], [t * GR.w * 0.98, GR.y + GR.h / 2 - 0.008]] : [[-GR.w / 2 + 0.012, GR.y + t * GR.h], [GR.w / 2 - 0.012, GR.y + t * GR.h]], body = GR.color === 'body'; add(bead(trace(L.front, line, { off: -0.018 }), GR.dir === 'v' ? 0.009 : GR.fat ? 0.034 : 0.014, GR.dir === 'v' ? 0.008 : 0.012, body ? '#fff' : GR.color, body ? 'paint' : GR.color === CH || GR.color === '#c3c5c2' ? 'metal' : 'matte', { segs: 3 })); }
-  if (type === 'niva' || S.bed || type === 'lanos' || type === 'zhiguli') { const q = L.front(0, GR.y); add(P('metal', ball(0.05, 3), type === 'zhiguli' ? '#1d1e1f' : CH, [0, GR.y, q[2] - 0.004], [0, 0, 0], [1.2, 0.72, 0.22])); }
+  if (type === 'niva' || S.bed || type === 'lanos' || type === 'zhiguli' || S.dot) if (!S.ford) { const q = L.front(0, GR.y); add(P('metal', ball(0.05, 3), type === 'zhiguli' ? '#1d1e1f' : CH, [0, GR.y, q[2] - 0.004], [0, 0, 0], [1.2, 0.72, 0.22])); }
+  if (S.ford) { // напис замість емблеми, три бурштинові вогники й лопатка на капоті
+    const q = L.front(0, GR.y), z = q[2] - 0.012, text = (t, size, c, p, ry) => letters(t, size, c, [0, 0, 0]).map((g) => { const m = g.userData.m; g.rotateY(ry).translate(...p); g.userData.m = m; return g; });
+    add(b('matte', 1.12, 0.15, 0.02, '#1d1f20', [0, GR.y, z + 0.008]), ...text('FORD', 0.17, '#c9cbc8', [0, GR.y - 0.085, z - 0.012], Math.PI), ...[-0.12, 0, 0.12].map((x) => b('matte', 0.055, 0.02, 0.012, '#e08a2a', [x, GR.y + 0.128, z - 0.004]))); add(...text('RAPTOR', 0.13, '#17181a', [0, 1.04, L.rear(0, 1.1)[2] + 0.004], 0));
+    for (const s of SIDES) { const M = L.side(s), p = M(1.0, 1.06); add(b('matte', 0.02, 0.11, 0.3, '#17181a', [M(-1.55, 1.12)[0] + s * 0.002, 1.12, -1.32], undefined, 0.008)); add(sweep(span(-ax + A + 0.14, ax - A - 0.14, 6).map((k) => [M(k, S.sill)[0] + s * 0.04, k, s, 0]), S.sill - 0.02, [[-0.07, -0.02], [0.05, -0.02], [0.07, 0], [0.05, 0.02], [-0.07, 0.02]], '#141516', 'matte')); // підніжка
+      for (const lane of [-ax, ax]) add(bead(trace(M, arch(lane, r, S.sill + 0.005, A + 0.035, 24)), 0.085, 0.026, '#191a1b', 'matte')); }
+    if (open) to(LID, bead(trace(L.top, [[-0.2, -2.1], [-0.2, -1.62]]), 0.12, 0.018, '#151617'), bead(trace(L.top, [[0.2, -2.1], [0.2, -1.62]]), 0.12, 0.018, '#151617'));
+    add(b('metal', 0.9, 0.05, 0.3, '#8f9392', [0, S.sill - 0.08, S.F + 0.2], [0.5, 0, 0])); // захист знизу
+  }
   const lampOf = (s) => { const q = lampPoly(s); return merge([...cup(L.front, q, 0.055, 0.55, '#e4e7e4', 'matte'), P('matte', ball(0.024), '#fff', [s * LP.x, LP.y, L.front(s * LP.x, LP.y)[2] + 0.035])]); };
   for (const s of SIDES) {
     const q = lampPoly(s); add(skin(L.front, q, [], { color: '#dfe6e6', m: 'glass', off: 0.002 }), bead(trace(L.front, q, { closed: true, step: 0.03 }), LP.ring || S.chrome ? 0.02 : 0.012, LP.ring ? 0.02 : 0.009, S.chrome || LP.ring || type === 'niva' ? CH : DK, S.chrome || LP.ring || type === 'niva' ? 'metal' : 'matte', { closed: true }));
@@ -172,24 +183,30 @@ function build(type) {
   if (S.bed) {
     const [a, q, fl] = S.bed, k = hw - 0.17, t = c.top(1.5), len = q - a, mz = (a + q) / 2, IN2 = '#2a2b2c';
     add(b('matte', 2 * k, 0.03, len, IN2, [0, fl, mz]), ...span(-k + 0.09, k - 0.09, 9).map((x) => b('matte', 0.05, 0.012, len - 0.02, '#363839', [x, fl + 0.02, mz])), ...SIDES.flatMap((s) => [b('paint', 0.02, t - fl, len, '#fff', [s * k, (t + fl) / 2, mz]), b('matte', 0.2, r + A - fl + 0.02, A * 1.9, '#232425', [s * (k - 0.1), (r + A + fl) / 2, ax], undefined, 0.05), bead(trace(L.top, [[s * (k + 0.045), a], [s * (k + 0.045), S.R - 0.06]]), 0.11, 0.012, '#1b1c1d')]), b('paint', 2 * k, t - fl, 0.02, '#fff', [0, (t + fl) / 2, a]), b('paint', 2 * k, t - fl, 0.02, '#fff', [0, (t + fl) / 2, q]));
-    for (const s of SIDES) seam(L.side(s), [[a - 0.05, S.sill + 0.05], [a - 0.05, c.top(a) - 0.02]], false, 0.02); seam(L.rear, [[-0.66, yT], [-0.66, 0.68], [0.66, 0.68], [0.66, yT]]); zone2.at = (x, y, z) => z > q - 0.03; zone2.cut = [(x, y) => y - 0.68, (x) => 0.66 - x, (x) => 0.66 + x]; add(b('matte', 0.2, 0.05, 0.02, '#141515', [0, 0.98, S.R - 0.0], undefined, 0.008));
-    const hz = a + 0.12; add(...SIDES.flatMap((s) => [P('metal', cap(0.032, 0.5), '#1c1d1e', [s * 0.62, t + 0.24, hz], [0, 0, s * 0.12]), P('metal', cap(0.026, 0.62), '#1c1d1e', [s * 0.65, t + 0.2, hz + 0.28], [-1.0, 0, 0])]), P('metal', cap(0.032, 1.14), '#1c1d1e', [0, t + 0.5, hz], [0, 0, H]), ...SIDES.map((s) => P('metal', cyl(0.07, 0.07, 0.05, 22), '#26282a', [s * 0.3, t + 0.58, hz - 0.02], [H, 0, 0])), ...SIDES.map((s) => P('matte', cyl(0.06, 0.06, 0.01, 22), '#d6dbd8', [s * 0.3, t + 0.58, hz - 0.05], [H, 0, 0])));
-    add(...wheelOf('steel', r * 0.97, 0.2).map((g) => { const m = g.userData.m; g.rotateZ(H).translate(-0.28, fl + 0.12, a + 0.52); g.userData.m = m; return g; }), b('metal', 0.36, 0.3, 0.62, '#4a5238', [0.34, fl + 0.17, a + 0.45], undefined, 0.02), b('metal', 0.37, 0.02, 0.63, '#3a412c', [0.34, fl + 0.25, a + 0.45]));
+    for (const s of SIDES) seam(L.side(s), [[a - 0.05, S.sill + 0.05], [a - 0.05, c.top(a) - 0.02]], false, 0.02); const gx = S.gate ?? 0.66, gy = fl - 0.04; seam(L.rear, [[-gx, yT], [-gx, gy], [gx, gy], [gx, yT]]); zone2.at = (x, y, z) => z > q - 0.03; zone2.cut = [(x, y) => y - gy, (x) => gx - x, (x) => gx + x]; add(b('matte', 0.2, 0.05, 0.02, '#141515', [0, t - (S.ford ? 0.06 : 0.14), S.R - 0.0], undefined, 0.008));
+    const hz = a + 0.12; if (S.hoop !== false) add(...SIDES.flatMap((s) => [P('metal', cap(0.032, 0.5), '#1c1d1e', [s * 0.62, t + 0.24, hz], [0, 0, s * 0.12]), P('metal', cap(0.026, 0.62), '#1c1d1e', [s * 0.65, t + 0.2, hz + 0.28], [-1.0, 0, 0])]), P('metal', cap(0.032, 1.14), '#1c1d1e', [0, t + 0.5, hz], [0, 0, H]), ...SIDES.map((s) => P('metal', cyl(0.07, 0.07, 0.05, 22), '#26282a', [s * 0.3, t + 0.58, hz - 0.02], [H, 0, 0])), ...SIDES.map((s) => P('matte', cyl(0.06, 0.06, 0.01, 22), '#d6dbd8', [s * 0.3, t + 0.58, hz - 0.05], [H, 0, 0])));
   }
 
   // ---------- низ: підлога, рама, підвіска, вихлоп ----------
-  zone = 'inner'; const fEnd = Math.min(S.R - 0.1, S.bed ? S.R - 0.1 : 9); add(b('matte', V.track - S.width - 0.14, 0.06, cabEdge - base - 0.1, '#25211c', [0, S.sill + 0.04, (cabEdge + base) / 2]), b('matte', w - 0.2, 0.06, 2 * (ax - A), '#25211c', [0, S.sill + 0.04, 0]));
+  zone = 'inner'; const [, , sz0] = V.seat, tr0 = V.track, fEnd = Math.min(S.R - 0.1, S.bed ? S.R - 0.1 : 9); add(b('matte', V.track - S.width - 0.14, 0.06, cabEdge - base - 0.1, '#25211c', [0, S.sill + 0.04, (cabEdge + base) / 2]), b('matte', w - 0.2, 0.06, 2 * (ax - A), '#25211c', [0, S.sill + 0.04, 0]));
+  if (sz0 - 0.95 < -ax + A) { // водій сидить над передніми колесами: підлога, щит і надколісники, щоб під ногами не світилася земля
+    const xi = tr0 / 2 - S.width / 2 - 0.05, f0 = Math.max(S.F + 0.14, sz0 - 1.02), h = r + A - S.sill + 0.02; add(b('matte', 2 * xi, 0.03, sz0 - f0 + 0.3, '#25211c', [0, S.sill + 0.055, (sz0 + 0.3 + f0) / 2]), b('matte', w - 0.24, V.seat[1] - 0.5 - S.sill, 0.03, '#26241f', [0, (V.seat[1] - 0.5 + S.sill) / 2, f0]));
+    if (!open) add(b('matte', w - 0.2, S.belt - S.sill, 0.03, '#26241f', [0, (S.belt + S.sill) / 2, S.F + 0.17]), ...SIDES.map((s) => b('matte', 0.03, S.belt - S.sill, base - S.F + 0.04, '#26241f', [s * (hw - 0.09), (S.belt + S.sill) / 2, (base + S.F) / 2 + 0.08])));
+    for (const s of SIDES) add(b('matte', 0.03, h, 2 * A + 0.04, '#2b2721', [s * xi, S.sill + h / 2, -ax]), b('matte', hw - xi - 0.05, 0.03, 2 * A + 0.04, '#2b2721', [s * (hw - 0.05 + xi) / 2, S.sill + h, -ax]), ...(f0 < -ax - A ? [b('matte', hw - xi - 0.06, 0.03, -ax - A - f0, '#25211c', [s * (hw - 0.06 + xi) / 2, S.sill + 0.055, (f0 - ax - A) / 2])] : []));
+  }
   if (S.bed) add(b('matte', 0.9, 0.05, fEnd - cabEdge, '#1d1c1a', [0, S.sill + 0.06, (fEnd + cabEdge) / 2]), b('matte', 2 * c.gw(S.belt) - 0.12, S.belt - S.sill - 0.05, 0.03, TRIM, [0, (S.belt + S.sill) / 2 - 0.02, rb - 0.06]));
   else { const zs = S.trunk ? rb - 0.1 : S.R - 0.14; (S.trunk ? add : (g) => to('trunk', g))(b('matte', w - 0.2 - (S.trunk ? 0 : S.rc * 1.5), S.belt - S.sill - 0.1, 0.03, TRIM, [0, (S.belt + S.sill) / 2, zs])); if (S.trunk) add(b('matte', w - 0.22, 0.02, zs - S.rows[0] - 0.3, '#3a342a', [0, S.belt - 0.05, (zs + S.rows[0] + 0.3) / 2]), b('matte', w - 0.3, 0.05, S.R - rb, '#1d1c1a', [0, S.sill + 0.04, (S.R + rb) / 2 - 0.05])); }
-  for (const s of SIDES) { const xi = V.track / 2 - S.width / 2 - 0.06, xo = hw - 0.06; add(b('matte', 0.03, r + A - S.sill, A * 2 + 0.05, IN, [s * xi, (r + A + S.sill) / 2, ax])); if (!S.bed) add(b('matte', xo - xi, 0.05, A * 2 + 0.05, IN, [s * (xi + xo) / 2, r + A + 0.03, ax], undefined, 0.02)); }
+  for (const s of SIDES) { const xi = V.track / 2 - S.width / 2 - 0.06, xo = hw - 0.06; add(b('matte', 0.03, r + A - S.sill, A * 2 + 0.05, S.bed ? '#1d1c1a' : IN, [s * xi, (r + A + S.sill) / 2, ax])); if (!S.bed) add(b('matte', xo - xi, 0.05, A * 2 + 0.05, IN, [s * (xi + xo) / 2, r + A + 0.03, ax], undefined, 0.02)); }
   const tr = V.track; add(P('metal', cyl(0.025, 0.025, 0.4, 12), RU, [hw - 0.4, S.sill - 0.03, S.R - 0.12], [H, 0, 0]), ...[-ax, ax].map((z) => P('metal', cyl(0.045, 0.045, tr, 10), DK, [0, r, z], [0, 0, H])), ...[-ax, ax].flatMap((z) => SIDES.map((s) => P('metal', cyl(0.12, 0.12, 0.06, 18), '#5d4a38', [s * (tr / 2 - 0.08), r, z], [0, 0, H]))));
-  for (const s of SIDES) for (const z of [-ax, ax]) add(b('matte', 0.17, 0.19, 0.012, '#141414', [s * tr / 2, r * 0.74, z + A + 0.02], [0.12, 0, 0]), b('metal', 0.05, 0.035, 0.9, '#33302b', [s * (tr / 2 - 0.22), r + 0.05, z]), P('metal', cyl(0.028, 0.028, 0.3, 10), '#54504a', [s * (tr / 2 - 0.27), r + 0.14, z + 0.06], [0.2, 0, s * 0.25]));
+  const flapB = r * 0.46, flapH = S.sill + 0.06 - flapB; // бризковик висить від днища (планка) майже до землі, хоч який високий поріг
+  for (const s of SIDES) for (const z of [-ax, ax]) add(b('matte', S.width + 0.03, flapH, 0.012, '#141414', [s * tr / 2, flapB + flapH / 2, z + A + 0.035 + flapH * 0.05], [-0.1, 0, 0]), b('metal', S.width + 0.05, 0.022, 0.03, '#2b2a28', [s * tr / 2, S.sill + 0.03, z + A + 0.03]), b('metal', 0.05, 0.035, 0.9, '#33302b', [s * (tr / 2 - 0.22), r + 0.05, z]), P('metal', cyl(0.028, 0.028, 0.3, 10), '#54504a', [s * (tr / 2 - 0.27), r + 0.14, z + 0.06], [0.2, 0, s * 0.25]));
   add(...SIDES.map((s) => b('metal', 0.07, 0.07, S.R - S.F - 0.5, '#2a2825', [s * 0.36, S.sill - 0.03, 0])), P('metal', cyl(0.05, 0.05, S.R - S.F - 1.4, 12), '#3a3632', [0.05, r, 0.1], [H, 0, 0]), ...[-ax, ax].map((z) => P('metal', ball(0.13), '#35312c', [0.05, r, z])), b('metal', 0.32, 0.24, 0.6, '#2d2b28', [0, S.sill, -ax + 0.75], undefined, 0.05), b('metal', 0.5, 0.16, 0.6, '#3b3731', [-0.3, S.sill - 0.02, ax - 0.85], undefined, 0.04), P('metal', cyl(0.03, 0.03, 2.2, 10), RU, [hw - 0.42, S.sill - 0.05, 0.1], [H, 0, 0]), P('metal', cyl(0.075, 0.075, 0.55, 14), RU, [hw - 0.42, S.sill - 0.05, 0.6], [H, 0, 0]));
   zone = 'body'; { const fy = S.bed ? 1.0 : c.top(ax) - 0.2, fz = Math.min(ax + A + 0.13, S.R - S.rc - 0.1), q = L.side(1)(fz, fy); add(bead(trace(L.side(1), oval(fz, fy, 0.13, 0.13, 20), { closed: true, step: 9 }), 0.005, 0.001, '#070707', 'matte', { closed: true, segs: 2 })); if (S.chrome || type === 'niva') add(P('metal', cyl(0.045, 0.045, 0.02, 20), CH, [q[0] + 0.004, fy, fz], [0, 0, H])); }
 
   // ---------- двірники, антена, речі на даху ----------
   { const [xa, ya] = [c.gw(S.belt) - 0.2, S.belt + 0.05]; for (const x of S.F + 0.3 > ws ? [-0.42, 0.2] : [-xa + 0.12, 0.02]) add(bead(trace(U.front, [[x, ya - 0.01], [x + 0.5, ya + 0.035]], { off: 0.012 }), 0.012, 0.01, '#101111'), bead(trace(U.front, [[x + 0.12, ya - 0.03], [x + 0.26, ya + 0.012]], { off: 0.02 }), 0.012, 0.008, '#1b1c1d')); const q = U.top(-0.4, wt + 0.18); add(P('metal', cyl(0.002, 0.004, 0.5, 6), DK, [-0.4, q[1] + 0.22, wt + 0.3], [0.5, 0, 0])); }
-  if (S.rack) add(...[0.1, 1.0].map((z) => b('metal', 1.2, 0.03, 0.03, DK, [0, roofY + 0.07, z])), ...[-0.55, 0, 0.55].map((x) => b('metal', 0.025, 0.025, 1.0, DK, [x, roofY + 0.08, 0.55])), ...[-0.55, 0.55].flatMap((x) => [0.1, 1.0].map((z) => b('metal', 0.025, 0.11, 0.025, DK, [x, roofY + 0.02, z]))), ...wheelParts(r * 0.95, 0.18).map((g) => { const m = g.userData.m; g.rotateZ(H).translate(-0.24, roofY + 0.19, 0.55); g.userData.m = m; return g; }), b('metal', 0.34, 0.17, 0.44, '#4a5238', [0.33, roofY + 0.18, 0.57], undefined, 0.03), b('matte', 0.03, 0.19, 0.46, '#2a261d', [0.33, roofY + 0.18, 0.57]));
+  if (S.rack) add(...[0.1, 1.0].map((z) => b('metal', 1.2, 0.03, 0.03, DK, [0, roofY + 0.07, z])), ...[-0.55, 0, 0.55].map((x) => b('metal', 0.025, 0.025, 1.0, DK, [x, roofY + 0.08, 0.55])), ...[-0.55, 0.55].flatMap((x) => [0.1, 1.0].map((z) => b('metal', 0.025, 0.11, 0.025, DK, [x, roofY + 0.02, z]))));
+  if (S.spare) { const z = S.R + 0.15; to('trunk', ...wheelOf('offroad', r * 0.96, 0.2).map((g) => { const m = g.userData.m; g.rotateY(H).translate(0.12, 1.14, z); g.userData.m = m; return g; }), b('metal', 0.3, 0.12, 0.09, DK, [0.12, 1.14, S.R + 0.02])); }
   if (S.ladder) add(b('metal', 0.7, 0.05, 0.7, '#9a9d98', [0, roofY + 0.0, -0.5], undefined, 0.02), b('metal', 0.5, 0.03, 0.5, DK, [0, roofY, 1.0], undefined, 0.01), ...[-0.62, -0.44].map((x) => P('metal', cap(0.012, 1.35), DK, [x, 1.35, S.R + 0.06])), ...[0, 1, 2, 3, 4].map((i) => P('metal', cap(0.009, 0.18), DK, [-0.53, 0.8 + i * 0.27, S.R + 0.06], [0, 0, H])));
   if (S.hatch || S.trunk) { const y = S.hatch ? S.belt - 0.14 : yT - 0.1, q = L.rear(0.1, y); add(b('metal', 0.14, 0.028, 0.03, S.chrome ? CH : DK, [0, y, q[2] + 0.008], undefined, 0.008)); }
 
@@ -220,7 +237,8 @@ function build(type) {
   for (const g of out) if (!g.boundingBox) g.computeBoundingBox();
   const names = [...new Set(out.map((g) => g.userData.part))], part = Object.fromEntries(names.map((n) => [n, merge(out.filter((g) => g.userData.part === n))])), panes = Object.fromEntries(['front', 'rear', 'left', 'right', 'leftD', 'rightD'].filter((n) => glass.some((g) => g.userData.part === n)).map((n) => [n, merge(glass.filter((g) => g.userData.part === n))]));
   const rim = merge([P('matte', torus(0.19, 0.0135, 30), '#17181a'), ...[0.5, 2.64, H * 3].map((a) => b('metal', 0.17, 0.02, 0.012, '#3b3d3e', [Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0], [0, 0, a])), P('matte', cyl(0.045, 0.05, 0.03, 18), '#17181a', [0, 0, 0], [H, 0, 0])]);
-  return (cache[type] = { whole: () => merge(out.filter((g) => ['body', 'inner', 'doorL', 'doorR', 'seat', BACK].includes(g.userData.part))), part, panes, lampL: lampOf(-1), lampR: lampOf(1), tailL: tailOf(-1), tailR: tailOf(1), lid: LID, lidded: open, hinge: [0, c.top(hr) + 0.01, hr], rim, rimAt: [sx, dy + 0.06, dz + 0.17], wheel: merge(wheelOf(S.wheel, r, S.width)), lampAt: [LP.x, LP.y, L.front(LP.x, LP.y)[2]] });
+  return (cache[type] = { whole: () => merge(out.filter((g) => ['body', 'inner', 'doorL', 'doorR', 'seat', BACK].includes(g.userData.part))), part, panes, lampL: lampOf(-1), lampR: lampOf(1), tailL: tailOf(-1), tailR: tailOf(1), lid: LID, lidded: open, hinge: [0, c.top(hr) + 0.01, hr], rim, rimAt: [sx, dy + 0.06, dz + 0.17], wheel: merge(wheelOf(S.wheel, r, S.width)), lampAt: [LP.x, LP.y, L.front(LP.x, LP.y)[2]],
+    bars: Object.fromEntries((RACKS[type] ?? []).filter(([, name]) => name.startsWith('Дах') && !S.rack).map(([slot, , , y, z]) => [slot, merge([-0.17, 0.17].flatMap((d) => { const k = c.gw(yRoof) - 0.06; return [b('metal', 2 * k + 0.06, 0.025, 0.04, DK, [0, y - 0.014, z + d]), ...SIDES.map((q) => b('metal', 0.05, y - roofY + 0.05, 0.05, DK, [q * k, (y + roofY) / 2 - 0.03, z + d]))]; }))])) });
 }
 const RU = '#5d3a26';
 const GL = { color: '#a9c0bd', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide };
@@ -318,7 +336,7 @@ export function carModel(v) {
   const rim = new THREE.Group(); rim.position.set(...G.rimAt); rim.rotation.x = -0.55; rim.add(new THREE.Mesh(G.rim, MATS)); body.add(rim);
   const holes = new THREE.InstancedMesh(holeGeo, MATS, 24); holes.count = 0; holes.frustumCulled = false; body.add(holes);
   const wheels = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => { const g = new THREE.Group(), q = new THREE.Mesh(G.wheel, MATS); q.castShadow = true; g.position.set(x * V.track / 2, V.wheelR, z * V.base / 2); g.add(q); root.add(g); return g; });
-  return { root, body, part, panes, web, lamps, tail, rim, wheels, holes, skin, paint, lampAt: G.lampAt, lid: G.lid, dyes: {}, gone: {}, marks: new Map(), sig: '', bumps: '[]' };
+  return { root, body, part, panes, web, lamps, tail, rim, wheels, holes, skin, paint, lampAt: G.lampAt, floor: SPEC[v.type].sill + 0.07, lid: G.lid, dyes: {}, gone: {}, marks: new Map(), sig: '', bumps: '[]' };
 }
 const ray = new THREE.Raycaster(), QT = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1);
 /** Приводить модель до стану v.wear. Важке робить лише тоді, коли з'явилися нові пошкодження. */
@@ -340,6 +358,13 @@ export function applyWear(m, v) {
   skins.forEach((q, i) => q.matrixWorld.copy(kept[i])); m.holes.count = k; m.holes.instanceMatrix.needsUpdate = true;
 }
 
+/** Скрині, ящики й діжки на багажних місцях. Модель міняється, лише коли міняється те, що стоїть. */
+export function stock(m, v) {
+  for (const [slot, , x, y, z] of RACKS[v.type] ?? []) {
+    const it = v.att[slot], key = it ? itemKey(it) : '', old = (m.racks ??= {})[slot]; if ((old?.key ?? '') === key) continue; if (old) m.body.remove(old.g); delete m.racks[slot]; if (!it) continue;
+    const g = new THREE.Group(), q = itemModel(it); q.position.set(x, y, z); q.rotation.y = rackFits(v.type, slot, ITEMS[it.item]) === 'along' ? (x < 0 ? -H : H) : 0; g.add(q); const bars = build(v.type).bars[slot]; if (bars) { const e = new THREE.Mesh(bars, MATS); e.castShadow = true; g.add(e); } m.body.add(g); m.racks[slot] = { key, g };
+  }
+}
 export class CarView {
   constructor(scene) { this.scene = scene; this.map = new Map(); this.light = new THREE.SpotLight('#fff0cc', 0, 90, 0.52, 0.6, 0.7); scene.add(this.light, this.light.target); for (const t of Object.keys(VEHICLES)) build(t); }
   update(world, cam, dt, pos = null, mineUid = null, inside = false) {
@@ -349,14 +374,14 @@ export class CarView {
       if (!m && Math.hypot(v.x - cam.x, v.z - cam.z) > 300) continue; // на великій мапі авто десятки: моделі лише для ближніх
       if (!m) { m = carModel(v); m.type = v.type; m.raw = !!v.raw; this.map.set(v.uid, m); this.scene.add(m.root); }
       const d = Math.hypot(v.x - cam.x, v.z - cam.z); m.root.visible = d < 260; if (!m.root.visible) continue;
-      const V = VEHICLES[v.type], mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; applyWear(m, v); m.part.inner.visible = d < 55; if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const bay = d < 40 && !(v.att.hood && !W.off.hood); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk) : bay); // здалеку салону не видно, а мотор лише без капота
+      const V = VEHICLES[v.type], mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const bay = d < 40 && !(v.att.hood && !W.off.hood); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk) : bay); // здалеку салону не видно, а мотор лише без капота
       m.root.position.set(P0.x, P0.y, P0.z); m.root.rotation.set(v.pitch, v.yaw, v.roll);
       m.body.position.y = v.driver !== null && v.fuel > 0 ? Math.sin(performance.now() * 0.09) * 0.0016 : 0; // дрижання двигуна
       for (const [n, q] of Object.entries(m.panes)) q.visible = !m.gone[n] && !v.raw && (!(mine && inside) || !!W.glass[n.replace('D', '')] || (n === 'front' && W.web.length > 0)); // з місця водія видно лише тріщини й уламки
       if (W.off[m.lid] === 1 && m.part[m.lid]) m.part[m.lid].rotation.x = 0.27 + Math.min(0.12, Math.abs(v.speed) * 0.008) + Math.sin(performance.now() * 0.02) * Math.min(0.03, Math.abs(v.speed) * 0.003);
       for (const [n, k] of [['bumperF', 1], ['bumperR', -1]]) if (W.off[n] === 1) m.part[n].rotation.z = 0.13 + Math.sin(performance.now() * 0.013 * k) * Math.min(0.04, Math.abs(v.speed) * 0.004);
       m.wheels.forEach((w, i) => { const t = v.att[`wheel${i + 1}`]; w.visible = !!t; w.position.y = V.wheelR + Math.max(-0.085, Math.min(0.13, v.susp?.[i] ?? 0)) - (t?.flat ? 0.065 : 0); w.rotation.set(i > 1 && v.locked ? 0 : -v.spin, 0, t?.flat ? 0.05 * (i % 2 ? 1 : -1) : 0); w.rotation.order = 'YZX'; if (i < 2) w.rotation.y = -v.steer; });
-      m.rim.rotation.z = -v.steer * 2.6; m.lamps.forEach((q, i) => { q.material = W.off[i ? 'lampR' : 'lampL'] ? lampDead : v.lights ? lampOn : lampOff; }); m.tail.forEach((q, i) => { q.material = W.off[i ? 'tailR' : 'tailL'] ? lampDead : v.lights || (mine && v.throttle < 0) ? tailOn : tailOff; });
+      m.rim.rotation.z = -v.steer * 2.6; const who = v.driver !== null && d < 90 ? world.players.get(v.driver) : null; if (who) { if (m.man?.key !== Driver.key(who)) { if (m.man) m.body.remove(m.man.root); m.man = new Driver(who); m.body.add(m.man.root); } m.root.updateMatrixWorld(true); m.man.update(v, m, mine && inside, dt); } else if (m.man) { m.body.remove(m.man.root); m.man = null; } m.lamps.forEach((q, i) => { q.material = W.off[i ? 'lampR' : 'lampL'] ? lampDead : v.lights ? lampOn : lampOff; }); m.tail.forEach((q, i) => { q.material = W.off[i ? 'tailR' : 'tailL'] ? lampDead : v.lights || (mine && v.throttle < 0) ? tailOn : tailOff; });
       m.beam = v.lights ? (W.off.lampL ? 0 : 1) + (W.off.lampR ? 0 : 1) : 0; m.beamX = m.beam === 1 ? (W.off.lampL ? 0.6 : -0.6) : 0;
       if (m.beam && d < best) { best = mine ? -1 : d; lit = m; }
     }

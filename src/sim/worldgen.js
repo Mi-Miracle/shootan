@@ -1,4 +1,5 @@
 import { BREAK, WORLD, LOOT } from './config.js';
+import { placeStores } from './boxes.js';
 import { Terrain } from './terrain.js';
 import { Colliders } from './physics.js';
 import { makeRng, fbm, hash2 } from './rng.js';
@@ -394,6 +395,7 @@ export function generateWorld(cfg = WORLD) {
   // «Запорожці» та голі каркаси для збірки: ще один генератор, щоб не зрушити попередні авто
   const rng3 = makeRng(cfg.seed + 7002), towns = places.filter((p) => p.kind === 'village'), one = (k) => places.find((p) => p.kind === k) ?? towns[0];
   for (const [p, type, frame] of [[towns[0], 'zaz', false], [towns[0], 'zaz', true], [towns[1], 'zaz', false], [towns[1], 'zhiguli', true], [towns[2], 'zaz', true], [one('farm'), 'niva', true], [one('station'), 'zaz', false]]) carAt(p, false, type, rng3, { late: 2, frame });
+  const rng4 = makeRng(cfg.seed + 7003); for (const [p, type] of [[one('military'), 'uaz'], [one('farm'), 'uaz'], [towns[0], 'golf'], [towns[2] ?? towns[0], 'golf'], [one('station'), 'raptor']]) carAt(p, false, type, rng4, { late: 3 });
 
   // Точки появи: берег, далеко від поселень
   const spawns = [];
@@ -408,7 +410,7 @@ export function generateWorld(cfg = WORLD) {
     }
   }
   for (let i = 0; i < 9; i++) { const s = spawns[Math.floor(i / 9 * spawns.length)], l = Math.hypot(s.x, s.z), k = (l + 3) / l; props.push({ type: 'boat', x: s.x * k, y: terrain.height(s.x * k, s.z * k) - 0.05, z: s.z * k, rot: Math.atan2(s.x, s.z) + rng.range(-0.5, 0.5) }); }
-  bushes.push(...extra); const soft = new Colliders(terrain), breakables = makeBreakables({ buildings, props, wells, trees, rocks, bushes }, (c) => soft.add(c));
+  bushes.push(...extra); placeStores({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c), { waterpump: 3, seabox: 2, ammobox: 4 }); const soft = new Colliders(terrain), breakables = makeBreakables({ buildings, props, wells, trees, rocks, bushes }, (c) => soft.add(c));
   const panes = breakables.filter((o) => o.flat);
   return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, breakables, panes, soft, lootSpots, carSpots, spawns, ladders: buildings.flatMap((b) => b.ladders) };
 }
@@ -420,7 +422,7 @@ export function segDist(x, z, a, b) {
 }
 
 /** Крихкі речі ділянки: будівлі, предмети, рослини. base: перший номер. addSoft отримує перешкоди, крізь які можна пройти. */
-export function makeBreakables({ buildings, props, wells, trees, rocks, bushes }, addSoft, base = 0) {
+export function makeBreakables({ buildings, props, wells, trees, rocks, bushes }, addSoft, base = 0) { // props із late дістають номери останніми
   // Усе, що ламається. Номер сталий для того самого зерна, тож зламане можна зберігати списком номерів
   const breakables = [];
   const breaks = (kind, at, cols = [], more = {}) => { // y: основа речі
@@ -432,14 +434,15 @@ export function makeBreakables({ buildings, props, wells, trees, rocks, bushes }
   for (const b of buildings) {
     for (const s of b.fence?.parts ?? []) breaks(b.fence.mat === 'wood' ? 'fence' : 'wall', s, [s.col], { len: s.len, vol: s.vol });
     const held = new Map(); for (const o of b.boxes) if (o.prop) { const l = held.get(o.prop); if (l) l.push(o); else held.set(o.prop, [o]); }
-    for (const p of b.props) { const k = kindOf(p.type); if (BREAK[k]) breaks(k, p, held.get(p) ?? []); }
+    for (const p of b.props) { const k = kindOf(p.type); if (BREAK[k]) breaks(k, p, held.get(p) ?? [], p.type.startsWith('ruin') ? { ruin: true } : {}); }
     b.panes.forEach((p, i) => { p.whole = hash2(p.x, p.z, i) > 0.3; if (p.whole) flat('pane', p, p.w, p.h); });
     for (const l of b.leaves) { // прочинені двері: площина від завіс; авто їх зносить
       const o = flat('door', l, l.w, l.h), c = { cyl: true, x: l.x + Math.cos(l.rot) * l.w / 2, z: l.z - Math.sin(l.rot) * l.w / 2, r: l.w * 0.4, minY: l.y, maxY: l.y + l.h, mat: 'wood', noRay: true, brk: o.id }; o.x = c.x; o.z = c.z; o.y = l.y + l.h / 2; o.cols.push(c); addSoft(c);
     }
   }
-  for (const o of props) { if (BREAK[o.type]) breaks(o.type, o, o.col ? [o.col] : []); delete o.col; }
+  for (const o of props) { if (o.late) continue; if (BREAK[o.type]) breaks(o.type, o, o.col ? [o.col] : []); delete o.col; }
   for (const w of wells) { breaks('well', w, [w.col]); delete w.col; }
   for (const [kind, list] of [['tree', trees], ['rock', rocks], ['bush', bushes]]) for (const t of list) { breaks(kind, t, t.col ? [t.col] : [], { s: t.s, tree: t.type, vol: BREAK[kind].vol * (kind === 'bush' ? 1 : t.s ** 3) }); delete t.col; }
+  for (const o of props) if (o.late) { breaks(o.type, o, [o.col]); delete o.col; }
   return breakables;
 }

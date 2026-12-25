@@ -1,5 +1,6 @@
 import { SPECIES, freeSpot, makeAnimal } from './animals.js';
 import { ANIMALS, LOOT, TIME, ZOMBIE, ZONE_LIFE } from './config.js';
+import { stuff } from './boxes.js';
 import { rollLoot } from './items.js';
 import { hash2, makeRng } from './rng.js';
 import { makeCar } from './vehicles.js';
@@ -45,7 +46,7 @@ export class ZoneLife {
     ch.lootSpots.forEach((s, i) => {
       const spot = ch.base + i, t = this.taken.get(spot), age = t === undefined ? 0 : Math.floor(t) + 1; if (t !== undefined && w.time - t < LOOT.zoneHours) return;
       const r = makeRng(Math.floor(hash2(spot, age, 41) * 2 ** 31)); if (!r.chance(s.chance)) return;
-      const l = rollLoot(s.table, r), it = w.make(l.item, l.count, l); w.placeLoot(it, s.x, w.holds(s) ? s.y : this.map.terrain.height(s.x, s.z) + 0.1, s.z, spot); put.push({ spot, id: it.uid, count: it.count, y: w.loot.get(it.uid).y });
+      const l = rollLoot(s.table, r), it = stuff(w, w.make(l.item, l.count, l), s.table); w.placeLoot(it, s.x, w.holds(s) ? s.y : this.map.terrain.height(s.x, s.z) + 0.1, s.z, spot); put.push({ spot, id: it.uid, count: it.count, y: w.loot.get(it.uid).y });
     });
     const lost = this.slain.filter(([c]) => c === ch.ci).length, horde = ch.danger >= 1 && hash2(ch.ci, 3, 77) < ZONE_LIFE.horde ? w.rng.int(...ZOMBIE.horde) : 0, n = Math.floor(ch.danger * w.rng.range(0.6, 1.3) + w.rng.next()) + horde - lost, far = w.time < 9.05 ? 60 : 35; let pack = null;
     for (let i = 0; i < Math.min(horde, n) && w.zombies.length < ZONE_LIFE.zombies; i++) { if (!this.zombie(ch, 70, pack)) break; const b = w.zombies.at(-1); b.pack = pack ??= makePack(w, b.x, b.z); }

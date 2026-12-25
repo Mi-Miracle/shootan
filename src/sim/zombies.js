@@ -4,7 +4,7 @@ import { findSpace, putInCargo } from './inventory.js';
 import { ITEMS, freeSlot, rollLoot, rollMods } from './items.js';
 import { closet, wornStats } from './wear.js';
 import { buildingAt, makeNoise, sees, wrap } from './senses.js';
-import { carDistance } from './vehicles.js';
+import { carDistance, toDriverDoor } from './vehicles.js';
 
 const TAU = Math.PI * 2;
 
@@ -79,7 +79,7 @@ export function stepZombie(world, z, dt) {
   if (!near || nd > ZOMBIE.activeRange) { z.pace = 0; return; }
 
   z.cool -= dt; z.stun -= dt; z.dodge -= dt; z.growl -= dt;
-  if (z.growl < 0) { z.growl = z.state === 'chase' ? rng.range(1.5, 4) : rng.range(6, 16); if (nd < 75) world.emit({ type: 'growl', id: z.id, kind: z.kind, x: z.x, y: z.y, z: z.z, angry: z.state === 'chase' }); }
+  if (z.growl < 0) { z.growl = z.state === 'chase' ? rng.range(1.5, 4) : rng.range(7, 24); if (nd < 60) world.emit({ type: 'growl', id: z.id, kind: z.kind, x: z.x, y: z.y, z: z.z, angry: z.state === 'chase' }); }
 
   // Зір наповнює настороженість поступово, а помічає лише коли вона повна. Слух керує станом search у senses.js
   z.sense -= dt;
@@ -104,6 +104,7 @@ export function stepZombie(world, z, dt) {
       if (z.lost > ZOMBIE.loseAfter) { z.state = 'search'; z.timer = 9; z.aware = 0.55; }
       gx = z.tx; gz = z.tz; speed = z.speed;
       const car = p.vehicle === null ? null : world.carOf(p), d = car ? carDistance(car, z.x, z.z) + 0.75 : Math.hypot(p.x - z.x, p.z - z.z), up = p.y - z.y, reach = up < (K.low ? 0.6 : ZOMBIE.reachUp) && up > -1.6;
+      const seek = car && d < 5 && z.id % 5 && Math.abs(car.speed) < 1.5 ? toDriverDoor(car, z.x, z.z) : null; if (seek) { gx = seek[0]; gz = seek[1]; } // більшість пробирається до дверей водія, решта б'є, куди дійшла
       if (K.scream && (z.screamIn -= dt) < 0 && z.lost < 1 && d < 45) { z.screamIn = 20; z.stun = 1.3; z.growl = 4; world.emit({ type: 'scream', id: z.id, x: z.x, y: z.y, z: z.z }); makeNoise(world, z.x, z.z, K.scream); } // кличе решту
       if (z.attack > 0) {
         z.attack -= dt; speed = 0.6;
@@ -116,7 +117,7 @@ export function stepZombie(world, z, dt) {
             if (K.foul && p.alive && p.vehicle === null) { soil(p, 25); if (!p.ills.poison && rng.chance(0.35 * (1 - wornStats(p).air))) fallIll(world, p, 'poison', 30); }
           }
         }
-      } else if (d < 1.5 && reach) {
+      } else if (d < 1.5 && reach && (!seek || seek[2])) {
         speed = 0;
         if (z.cool < 0) { z.attack = ZOMBIE.windup; world.emit({ type: 'swing', id: z.id, x: z.x, y: z.y, z: z.z }); }
       }

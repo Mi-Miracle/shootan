@@ -6,7 +6,10 @@ export class Sound {
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const c = (this.ctx = new AudioContext());
-    this.out = c.createGain(); this.out.gain.value = this.volume; const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
+    // Стискач лише ловить пострілові піки. Якщо він тисне все підряд, близьке й далеке звучать однаково гучно
+    this.out = c.createGain(); this.out.gain.value = this.volume; const comp = c.createDynamicsCompressor(), pre = c.createGain(); comp.threshold.value = -15; comp.ratio.value = 6; comp.knee.value = 10; pre.gain.value = 1.7; this.out.connect(pre).connect(comp).connect(c.destination);
+    const ir = c.createBuffer(2, c.sampleRate * 1.7, c.sampleRate); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); let y = 0; for (let i = 0; i < q.length; i++) { const t = i / c.sampleRate; y += (Math.random() * 2 - 1 - y) * (0.35 * Math.exp(-t * 2) + 0.04); q[i] = y * Math.exp(-t * 3.6) * Math.min(1, t * 40); } } // відлуння лісу й будинків
+    this.echo = c.createConvolver(); this.echo.buffer = ir; this.echo.connect(this.out);
     const len = c.sampleRate * 2; this.noise = c.createBuffer(1, len, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.gust = this.loop(380, 0.03); this.rain = this.loop(2600, 0); this.fire = this.loop(620, 0); this.skid = this.loop(1500, 0); this.skid.f.type = 'bandpass'; this.skid.f.Q.value = 5; this.crickets = c.createGain(); this.crickets.gain.value = 0;
     const o = c.createOscillator(), am = c.createOscillator(), ag = c.createGain(); o.frequency.value = 4300; am.type = 'square'; am.frequency.value = 17; ag.gain.value = 0; am.connect(ag.gain); o.connect(ag).connect(this.crickets).connect(this.out); o.start(); am.start();
@@ -20,10 +23,14 @@ export class Sound {
     if (!this.ctx) return; const n = this.ctx.currentTime, w = 0.5 + 0.3 * Math.sin(t * 0.21) + 0.2 * Math.sin(t * 0.47);
     this.gust.g.gain.setTargetAtTime(0.02 + w * 0.045, n, 0.5); this.gust.f.frequency.setTargetAtTime(260 + w * 320, n, 0.5); this.crickets.gain.setTargetAtTime(night * 0.004, n, 1);
   }
+  /** Скільки гучності лишається на відстані d: поруч повна, далі спадає як у житті, а біля межі чутності зникає зовсім. */
+  static fall(d, range) { return d >= range ? 0 : (1 - (d / range) ** 2) / (1 + Math.max(0, d - 1.5) / (range * 0.075)); }
+  /** Вихід для звуку в точці світу: гучність, бік, повітря глушить верхи, стіна глушить усе, далекий звук більше чути відлунням. */
   dest(pos, range = 60) {
     if (!pos) return this.out; if (this.keen) range *= 1.6; // активні навушники
-    const e = this.ear, dx = pos.x - e.x, dz = pos.z - e.z, d = Math.hypot(dx, dz), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
-    g.gain.value = Math.max(0, 1 - d / range) ** 1.6; p.pan.value = d < 0.5 ? 0 : 0.8 * (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / d; g.connect(p).connect(this.out); return g;
+    const c = this.ctx, e = this.ear, dx = pos.x - e.x, dz = pos.z - e.z, d = Math.hypot(dx, dz), wall = d > 2 && this.wall?.(pos) ? 1 : 0, g = c.createGain(), p = c.createStereoPanner(), air = c.createBiquadFilter(), far = c.createGain(), k = Math.min(1, d / range);
+    g.gain.value = Sound.fall(d, range) * (wall ? 0.5 : 1); air.type = 'lowpass'; air.Q.value = 0.3; air.frequency.value = Math.max(320, 15000 / (1 + d / 9)) * (wall ? 0.28 : 1); far.gain.value = 0.12 + k * 1.5 + wall * 0.3;
+    p.pan.value = d < 0.5 ? 0 : 0.85 * (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / d; g.connect(air); air.connect(p).connect(this.out); air.connect(far).connect(this.echo); return g;
   }
   hiss(dur, freq, vol, { type = 'lowpass', end = freq, q = 0.7, delay = 0, pos, range } = {}) {
     const c = this.ctx; if (!c) return; const t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
@@ -50,35 +57,30 @@ export class Sound {
   swing() { this.hiss(0.2, 500, 0.16, { type: 'bandpass', end: 1500, q: 1.4 }); }
   hit(pos) { this.hiss(0.12, 900, 0.4, { end: 180, pos }); this.tone(0.1, 130, 60, 0.35, { pos }); }
   step(surface, loud) { const [f, v] = { wood: [420, 0.2], water: [1200, 0.18], grass: [1500, 0.075], road: [800, 0.1] }[surface]; this.hiss(surface === 'water' ? 0.25 : 0.09, f * (0.85 + Math.random() * 0.3), v * loud, { type: surface === 'grass' ? 'bandpass' : 'lowpass', end: f * 0.5 }); if (surface === 'wood') this.tone(0.07, 110, 70, 0.14 * loud); }
-  /** Голос із voices.js: кілька варіантів на вид і настрій, рахуються раз. Далекий голос глухіший. */
-  speak(kind, mood, id = 0, vol = 0.5, { pos, range = 48, band = null, delay = 0 } = {}) {
-    const c = this.ctx; if (!c || (this.talking ?? 0) > 6) return; if (pos && Math.hypot(pos.x - this.ear.x, pos.z - this.ear.z) > range * 1.6) return;
-    const n = mood === 'idle' ? 5 : 4, v = Math.floor(Math.random() * n), key = `${kind}${mood}${v}`; let b = this.voices[key];
-    if (!b) { const d = voice(kind, mood, v + 1); b = this.voices[key] = c.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); }
-    const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), k = pos ? Math.min(1, Math.hypot(pos.x - this.ear.x, pos.z - this.ear.z) / range) : 0; s.buffer = b; s.playbackRate.value = 0.93 + ((id * 0.618) % 1) * 0.14; // у кожного свій голос
-    f.type = band ? 'bandpass' : 'lowpass'; f.frequency.value = band ?? 7000 - 5600 * k ** 0.6; f.Q.value = band ? 0.8 : 0.4; g.gain.value = vol; s.connect(f).connect(g).connect(this.dest(pos, range)); this.talking = (this.talking ?? 0) + 1; s.onended = () => this.talking--; s.start(c.currentTime + delay); return b.duration;
+  /** Голос із voices.js: варіанти рахуються раз. У кожного (id) свої улюблені звуки й свій тон, тож двоє поруч не зливаються. */
+  speak(kind, mood, id = 0, vol = 0.5, { pos, range = 48, band = null, delay = 0, free = false } = {}) {
+    const c = this.ctx; if (!c) return; const d = pos ? Math.hypot(pos.x - this.ear.x, pos.z - this.ear.z) : 0; if (d > range * (this.keen ? 1.6 : 1)) return;
+    if ((this.talking ?? 0) > (d < 8 ? 12 : 6)) return; // далекі мовчать, коли поруч уже галас
+    const n = mood === 'idle' ? 12 : mood === 'talk' ? 4 : 10, v = free || Math.random() < 0.25 ? Math.floor(Math.random() * n) : Math.floor((id * 7 + Math.floor(Math.random() * 3) * 5) % n), b = this.sample(kind, mood, v), s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = (band ? 0.93 + ((id * 0.618) % 1) * 0.14 : 0.84 + ((id * 0.618) % 1) * 0.32) * (0.96 + Math.random() * 0.08);
+    g.gain.value = vol; if (band) { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = band; f.Q.value = 0.8; s.connect(f).connect(g); } else s.connect(g); g.connect(this.dest(pos, range)); this.talking = (this.talking ?? 0) + 1; s.onended = () => this.talking--; s.start(c.currentTime + delay); return b.duration;
   }
-  growl(pos, angry, kind = 'walker', id = 0) { this.speak(kind, angry ? 'angry' : 'idle', id, angry ? 0.95 : 0.6, { pos, range: kind === 'brute' ? 62 : 48 }); }
-  dying(pos, kind = 'walker', id = 0) { this.speak(kind, 'death', id, 0.75, { pos, range: 40 }); }
+  sample(kind, mood, v) { const key = `${kind}${mood}${v}`; let b = this.voices[key]; if (!b) { const d = voice(kind, mood, v + 1); b = this.voices[key] = this.ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); } return b; }
+  /** Бурмотіння чути зблизька, лють далі, здоровань гуде найдалі. */
+  growl(pos, angry, kind = 'walker', id = 0) { const big = { brute: 1.35, crawler: 0.75, screamer: 1.1 }[kind] ?? 1; this.speak(kind, angry ? 'angry' : 'idle', id, (angry ? 1.6 : 1.1) * (0.8 + Math.random() * 0.4), { pos, range: (angry ? 44 : 24) * big }); }
+  dying(pos, kind = 'walker', id = 0) { this.speak(kind, 'death', id, 0.9, { pos, range: 34 }); }
   /** Крикун кличе решту. */
-  scream(pos, id = 0) { this.speak('screamer', 'scream', id, 1.5, { pos, range: 130 }); this.hiss(1.8, 2600, 0.09, { type: 'bandpass', q: 1.2, end: 1500, pos, range: 120 }); }
+  scream(pos, id = 0) { this.speak('screamer', 'scream', id, 2, { pos, range: 130 }); this.hiss(1.8, 2600, 0.09, { type: 'bandpass', q: 1.2, end: 1500, pos, range: 120 }); }
   /** Щабель драбини під ногою. */
   rung(loud = 1) { this.tone(0.16, 520 + Math.random() * 130, 430, 0.045 * loud, { type: 'triangle' }); this.hiss(0.05, 1900, 0.07 * loud, { type: 'bandpass', q: 2 }); this.tone(0.06, 120, 80, 0.09 * loud); }
-  /** Голоси тварин. */
-  animal(kind, pos, scared) {
-    const o = (r, x = {}) => ({ pos, range: r, ...x });
-    if (kind === 'wolf') { if (scared) { this.tone(0.3, 420, 260, 0.3, o(60, { type: 'triangle' })); return; } this.tone(2.4, 290, 430, 0.3, o(120, { type: 'triangle', trem: 5 })); this.tone(1.6, 430, 250, 0.22, o(120, { type: 'triangle', delay: 2.1 })); }
-    else if (kind === 'deer') { this.tone(scared ? 0.35 : 0.9, scared ? 380 : 210, scared ? 260 : 150, 0.32, o(80, { type: 'sawtooth', trem: 22 })); }
-    else if (kind === 'boar') for (let i = 0; i < (scared ? 2 : 3); i++) { this.tone(0.18, scared ? 330 : 105, scared ? 210 : 75, 0.36, o(50, { type: 'sawtooth', trem: 37, delay: i * 0.27 })); this.hiss(0.16, 500, 0.15, o(50, { type: 'bandpass', delay: i * 0.27 })); }
-    else if (kind === 'dog') for (let i = 0; i < (scared ? 2 : 3); i++) { this.tone(0.13, scared ? 760 : 430, scared ? 520 : 230, 0.4, o(75, { type: 'sawtooth', delay: i * 0.31 })); this.hiss(0.09, 1300, 0.25, o(75, { type: 'bandpass', delay: i * 0.31 })); }
-    else if (kind === 'bear') { this.tone(scared ? 0.7 : 1.7, scared ? 150 : 95, 58, 0.6, o(100, { type: 'sawtooth', trem: 27 })); this.hiss(1.3, 420, 0.3, o(100, { type: 'bandpass', end: 190 })); }
-    else if (kind === 'moose') this.tone(1.2, scared ? 230 : 160, scared ? 150 : 105, 0.42, o(95, { type: 'sawtooth', trem: 12 }));
-    else if (kind === 'horse') { this.tone(1.1, scared ? 1050 : 820, 330, 0.26, o(95, { type: 'sawtooth', trem: 15 })); this.hiss(0.4, 900, 0.18, o(60, { type: 'bandpass', delay: 1.1 })); }
-    else if (kind === 'fox') for (let i = 0; i < 2; i++) this.tone(0.22, 880, 620, 0.22, o(55, { type: 'sawtooth', trem: 33, delay: i * 0.4 }));
-    else if (kind === 'cow') this.tone(1.5, scared ? 190 : 135, scared ? 150 : 108, 0.42, o(90, { type: 'sawtooth', trem: 6 }));
-    else if (kind === 'chicken') for (let i = 0; i < (scared ? 6 : 3); i++) this.tone(0.09, scared ? 900 : 560, scared ? 620 : 700, 0.16, o(35, { type: 'square', delay: i * (scared ? 0.11 : 0.22) }));
-    else if (scared) this.tone(0.2, 1300, 900, 0.14, o(30));
+  /** Голоси тварин: на скільки метрів чути, гучність і скільки разів повторює короткий звук у спокої, від люті, з переляку. */
+  static BEASTS = { wolf: [150, 1, 1, 2, 2], dog: [80, 1.1, 4, 3, 2], fox: [60, 0.8, 2, 1, 2], bear: [90, 1.3, 1, 1, 3], boar: [45, 1, 5, 2, 1], deer: [80, 1.1, 1, 1, 3], moose: [90, 1.2, 1, 2, 1], horse: [95, 1.1, 1, 1, 1], cow: [90, 1.1, 1, 1, 1], chicken: [32, 0.6, 5, 1, 5], hare: [30, 0.7, 1, 1, 1] };
+  animal(kind, pos, scared, mood = scared ? 'scared' : 'idle', id = 0) {
+    const [range, vol, ...times] = Sound.BEASTS[kind] ?? Sound.BEASTS.dog, far = { idle: 1, angry: 0.6, scared: 0.75, death: 0.6 }[mood]; if (kind === 'hare' && mood === 'idle') return; if (!this.ctx) return;
+    let t = 0; const v = Math.floor(Math.random() * 6), d0 = this.sample(kind, mood, v).duration, n = d0 > 0.5 || mood === 'death' ? 1 : Math.max(1, Math.round(times[{ idle: 0, angry: 1, scared: 2 }[mood] ?? 0] * (0.6 + Math.random() * 0.8)));
+    for (let i = 0; i < n; i++) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.sample(kind, mood, i ? v + 2 * (Math.floor(Math.random() * 3)) : v); s.playbackRate.value = (0.9 + ((id * 0.618) % 1) * 0.2) * (0.96 + Math.random() * 0.08); g.gain.value = vol * (0.75 + Math.random() * 0.35); s.connect(g).connect(this.dest(pos, range * far)); s.start(this.ctx.currentTime + t); t += d0 + 0.06 + Math.random() * (mood === 'scared' ? 0.1 : 0.28); }
   }
+  /** Зомбі гатить по кузову. */
+  bang(pos, k = 1) { const o = { pos, range: 55 }, f = 70 + Math.random() * 40; this.tone(0.28, f * 1.6, f * 0.7, 0.75 * k, { type: 'triangle', ...o }); this.hiss(0.16, 520 + Math.random() * 300, 0.6 * k, { type: 'bandpass', q: 1.4, end: 180, ...o }); this.tone(0.5, 230 + Math.random() * 90, 205, 0.16 * k, { type: 'square', trem: 37, top: 1300, ...o }); this.hiss(0.09, 2600, 0.12 * k, { type: 'bandpass', q: 5, delay: 0.03, ...o }); }
   bite(pos) { this.tone(0.35, 180, 90, 0.5, { type: 'sawtooth', trem: 40, pos }); this.hiss(0.12, 1800, 0.35, { end: 300, pos }); }
   stone(pos, k) { this.hiss(0.05, 2300, 0.5 * k, { type: 'bandpass', q: 2, pos, range: 45 }); this.tone(0.05, 420, 200, 0.3 * k, { pos, range: 45 }); }
   cough() { for (const d of [0, 0.32]) { this.hiss(0.16, 900, 0.32, { type: 'bandpass', end: 380, delay: d }); this.tone(0.13, 190, 120, 0.2, { type: 'sawtooth', delay: d }); } }
@@ -89,7 +91,7 @@ export class Sound {
   engine(on, speed = 0, gas = 0, type = 'niva') {
     const c = this.ctx; if (!c) return;
     if (!this.eng) { const f = c.createBiquadFilter(), g = c.createGain(), a = c.createOscillator(), b = c.createOscillator(), n = c.createBufferSource(), ng = c.createGain(); a.type = 'sawtooth'; b.type = 'square'; f.type = 'lowpass'; g.gain.value = 0; n.buffer = this.noise; n.loop = true; ng.gain.value = 0.25; a.connect(f); b.connect(f); n.connect(ng).connect(f); f.connect(g).connect(this.out); a.start(); b.start(); n.start(); this.eng = { f, g, a, b }; }
-    const e = this.eng, t = c.currentTime, s = Math.abs(speed), gear = Math.min(3, Math.floor(s / 6.5)), rpm = on ? 0.28 + (s - gear * 6.5) / 6.5 * 0.55 + gear * 0.06 + Math.abs(gas) * 0.12 : 0.15, base = { niva: 62, volga: 54, bus: 48, zhiguli: 60, lanos: 72, pickup: 46, van: 50, zaz: 66 }[type] * (0.6 + rpm * 1.5);
+    const e = this.eng, t = c.currentTime, s = Math.abs(speed), gear = Math.min(3, Math.floor(s / 6.5)), rpm = on ? 0.28 + (s - gear * 6.5) / 6.5 * 0.55 + gear * 0.06 + Math.abs(gas) * 0.12 : 0.15, base = { niva: 62, volga: 54, bus: 48, zhiguli: 60, lanos: 72, pickup: 46, van: 50, zaz: 66, golf: 70, uaz: 49, raptor: 41 }[type] * (0.6 + rpm * 1.5);
     e.a.frequency.setTargetAtTime(base, t, 0.08); e.b.frequency.setTargetAtTime(base * 0.502, t, 0.08); e.f.frequency.setTargetAtTime(170 + rpm * 520 + Math.abs(gas) * 260, t, 0.08); e.g.gain.setTargetAtTime(on ? 0.075 + Math.abs(gas) * 0.055 : 0, t, on ? 0.12 : 0.25);
   }
   starter() { for (let i = 0; i < 4; i++) this.tone(0.13, 95, 70, 0.22, { type: 'sawtooth', delay: i * 0.14 }); }
@@ -105,6 +107,15 @@ export class Sound {
   thud(pos) { this.tone(0.4, 75, 32, 0.8, { pos, range: 110 }); this.hiss(0.7, 900, 0.45, { end: 160, pos, range: 110 }); }
   pop(pos) { this.hiss(0.05, 2400, 0.8, { end: 300, pos }); this.hiss(1.3, 5200, 0.14, { type: 'highpass', end: 2500, delay: 0.04, pos }); }
   horn(pos) { for (const f of [370, 466]) this.tone(0.65, f, f, 0.32, { type: 'square', pos, range: 120 }); }
+  /** Дверцята, шухляда або віко: дерево рипить, залізо брязкає. */
+  open(pos, mat = 'wood', big = false) {
+    if (mat === 'metal' || mat === 'steel') { this.hiss(0.035, 2600, 0.25, { type: 'bandpass', q: 3, pos, range: 30 }); this.tone(0.25, big ? 90 : 240, big ? 70 : 190, 0.12, { type: 'triangle', pos, range: 30 }); this.hiss(big ? 0.9 : 0.22, big ? 420 : 900, 0.16, { type: 'bandpass', q: 3, end: big ? 260 : 1300, pos, range: 30 }); } else { for (let i = 0; i < 5; i++) this.tone(0.07, 320 + i * 38 + Math.random() * 30, 300 + i * 45, 0.035, { type: 'sawtooth', delay: i * 0.055, pos, range: 25 }); this.hiss(0.12, 500, 0.16, { end: 200, delay: 0.3, pos, range: 25 }); }
+  }
+  /** Кран чи колонка: тече або лише гуде в сухих трубах. */
+  tap(pos, kind) {
+    if (kind === 'dry') { this.tone(0.7, 95, 60, 0.13, { type: 'sawtooth', pos, range: 25 }); this.hiss(0.6, 500, 0.1, { type: 'bandpass', q: 4, end: 180, pos, range: 25 }); return; }
+    this.hiss(1.7, 1700, 0.2, { type: 'bandpass', q: 0.8, end: 2300, delay: 0.1, pos, range: 25 }); for (let i = 0; i < 9; i++) this.tone(0.05, 500 + Math.random() * 700, 900 + Math.random() * 500, 0.03, { delay: 0.2 + i * 0.17, pos, range: 25 });
+  }
   door(pos) { this.hiss(0.1, 700, 0.4, { end: 150, pos }); this.click(0.06, 0.2); }
   paper() { for (let i = 0; i < 5; i++) this.hiss(0.09 + Math.random() * 0.08, 2600 + Math.random() * 2200, 0.13, { type: 'bandpass', q: 0.8, delay: i * 0.1 + Math.random() * 0.05 }); }
   /** Передача рації: клацання тангенти й голос крізь вузьку смугу. id: станція, k: чистота. */

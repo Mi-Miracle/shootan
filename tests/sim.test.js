@@ -11,6 +11,7 @@ import { SPECIES, hurtAnimal, makeAnimal } from '../src/sim/animals.js';
 import { JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombies.js';
 import { ANIMALS, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
 import { DRIVE, VEHICLES, carTrouble, makeCar, slotsOf, stepCar, toWorld } from '../src/sim/vehicles.js';
+import { racksOf } from '../src/sim/racks.js';
 import { fireSlots, makeFire, sip } from '../src/sim/camp.js';
 import { STATIONS, broadcast, freqOf, signal } from '../src/sim/radio.js';
 import { appable, exeOf } from '../tools/play.mjs';
@@ -302,7 +303,7 @@ test('сильний удар зриває капот справжньою рі�
 });
 test('старе збереження отримує запорожці, каркаси й деталі для старих авто', () => {
   const [w] = fresh(), data = JSON.parse(JSON.stringify(w.save())); data.fleet = 2; data.vehicles = data.vehicles.filter((v) => v.type !== 'zaz' && !v.raw); for (const v of data.vehicles) for (const s of ['engine', 'carb', 'gen', 'rad', 'hood', 'trunk', 'doorL', 'doorR', 'seat']) delete v.att[s]; const n = data.vehicles.length;
-  const q = new World({ map, seed: 5 }); assert.ok(q.load(data)); assert.ok(q.vehicles.length > n && q.vehicles.some((v) => v.type === 'zaz' && !v.raw) && q.vehicles.some((v) => v.raw)); for (const v of q.vehicles) assert.deepEqual(new Set(Object.keys(v.att)), new Set(slotsOf(v.type))); assert.ok(q.vehicles.filter((v) => v.type === 'niva' && !v.raw).every((v) => v.att.engine));
+  const q = new World({ map, seed: 5 }); assert.ok(q.load(data)); assert.ok(q.vehicles.length > n && q.vehicles.some((v) => v.type === 'zaz' && !v.raw) && q.vehicles.some((v) => v.raw)); for (const v of q.vehicles) assert.deepEqual(new Set(Object.keys(v.att)), new Set([...slotsOf(v.type), ...racksOf(v.type)])); assert.ok(q.vehicles.filter((v) => v.type === 'niva' && !v.raw).every((v) => v.att.engine));
   const ids = q.vehicles.flatMap((v) => [v.uid, ...Object.values(v.att).filter(Boolean).map((a) => a.uid)]); assert.equal(new Set(ids).size, ids.length);
 });
 

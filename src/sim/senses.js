@@ -4,7 +4,7 @@ import { clamp } from './rng.js';
 /* Помітність: що видно (exposure) і що чутно (noise). Однаково діє на зомбі й тварин. */
 const TAU = Math.PI * 2;
 export const wrap = (a) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-export const buildingAt = (world, x, z) => world.map.buildings.find((b) => b.inside && x > b.inside.minX && x < b.inside.maxX && z > b.inside.minZ && z < b.inside.maxZ);
+export const buildingAt = (world, x, z) => world.map.buildingAt ? world.map.buildingAt(x, z) : world.map.buildings.find((b) => b.inside && x > b.inside.minX && x < b.inside.maxX && z > b.inside.minZ && z < b.inside.maxZ);
 
 /** 0..1: наскільки гравець впадає в око. Поза, рух, світло, кущі, трава, дощ. */
 export function exposure(world, p) {

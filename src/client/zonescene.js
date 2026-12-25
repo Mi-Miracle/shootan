@@ -1,0 +1,145 @@
+import * as THREE from 'three';
+import { fbm, hash2, lerp, noise2, smoothstep } from '../sim/rng.js';
+import { redness, segDistance, woods } from '../sim/geography.js';
+import { ZONE_BLOCKS } from '../sim/blocks.js';
+import { Builder } from '../sim/worldgen.js';
+import { LANDMARK } from '../sim/zone.js';
+import { Grass, buildPatch, groundMaterial, lodStep, makeWater, plantGeo, propGeo } from './scenery.js';
+import { propMats } from './props3d.js';
+import { mergeGeometries } from './parts.js';
+import { shadeCanvas } from './textures.js';
+
+/*
+ * Велика мапа на екрані. Зблизька: ті самі ділянки, що й у симуляції (buildPatch), складаються потроху між кадрами.
+ * Удалині: груба земля на всю Зону, ліс із карток, силуети багатоповерхівок і орієнтири, які видно крізь серпанок.
+ */
+const SIZE = 256, SPAN = 1500, STEP = 26;
+
+/** Колір землі в точці (лінійний RGB). */
+const G1 = new THREE.Color();
+export function groundColor(x, z, h, sl, out, o) {
+  const n = fbm(x / 34, z / 34, 41, 2), big = noise2(x / 110, z / 110, 43); let r = lerp(92, 134, n * 0.6 + big * 0.4), g = lerp(94, 114, n), b = lerp(52, 66, n); // суха осіння трава
+  const f = woods(x, z) * 0.6, red = redness(x, z) * 0.7; r = lerp(r, 74, f); g = lerp(g, 74, f); b = lerp(b, 42, f); r = lerp(r, 118, red); g = lerp(g, 78, red); b = lerp(b, 48, red);
+  const sand = smoothstep(2.4, 1.1, h + (n - 0.5) * 1.2); r = lerp(r, 176, sand); g = lerp(g, 160, sand); b = lerp(b, 122, sand); const wet = smoothstep(0.35, -0.2, h); r = lerp(r, 104, wet); g = lerp(g, 98, wet); b = lerp(b, 78, wet);
+  const bare = smoothstep(0.5, 0.85, sl); r = lerp(r, 128, bare); g = lerp(g, 114, bare); b = lerp(b, 88, bare); G1.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace); out[o] = G1.r; out[o + 1] = G1.g; out[o + 2] = G1.b;
+}
+
+/** Прозорий для серпанку матеріал: k < 1 це річ, яку видно далі за інші. gate: ховає те, що вже складено зблизька. */
+function distant(m, k = 1, gate = null) {
+  const old = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? '';
+  m.onBeforeCompile = (s, r) => {
+    old?.call(m, s, r); if (k < 1) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1. - exp(-fogDensity * fogDensity * ${(k * k).toFixed(4)} * vFogDepth * vFogDepth));`);
+    if (gate) { s.uniforms.uDone = gate.map; const at = { vertex: 'vec2 gw = (modelMatrix * vec4(transformed, 1.)).xz;', instance: 'vec2 gw = instanceMatrix[3].xz;', attribute: 'vec2 gw = aAt;' }[gate.by]; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vG; ${gate.by === 'attribute' ? 'attribute vec2 aAt;' : ''}`).replace('#include <project_vertex>', `${at} vG = gw / ${gate.size.toFixed(1)} + .5;\n#include <project_vertex>`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D uDone;').replace('void main() {', 'void main() {\nif (texture2D(uDone, vG).r > .5) discard;'); }
+  };
+  m.customProgramCacheKey = () => `${key}|far${k}|${gate?.by}`; return m;
+}
+
+/** Знімає ближню модель дерева на картку: здалеку ліс виглядає так само, а коштує чотири трикутники. */
+function bakeCards(renderer) {
+  const out = {}, W = 256, Hh = 512; for (const kind of ['pine', 'birch', 'red']) {
+    const sc = new THREE.Scene(), w = 5.4, h = 9.4, cam = new THREE.OrthographicCamera(-w / 2, w / 2, h - 0.2, -0.2, 0.1, 40), g = plantGeo(kind).near, MA = matOf(kind); cam.position.set(0, 0, 20); sc.add(new THREE.HemisphereLight('#fff', '#8c8c80', 3.1), new THREE.Mesh(g[0], MA[0]), new THREE.Mesh(g[1], MA[1]));
+    const rt = new THREE.WebGLRenderTarget(W, Hh, { samples: 4, colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), tone = renderer.toneMapping, clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(); renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(kind === 'red' ? '#7a4a28' : kind === 'pine' ? '#3f5430' : '#75803c', 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.setRenderTarget(null); renderer.toneMapping = tone; renderer.setClearColor(clear, alpha);
+    const geo = mergeGeometries([0, 1].map((i) => { const p = new THREE.PlaneGeometry(w, h).translate(0, h / 2 - 0.2, 0).rotateY(i * Math.PI / 2), N = p.attributes.normal, P = p.attributes.position; for (let k = 0; k < N.count; k++) { const v = new THREE.Vector3(P.getX(k), 3 + P.getY(k) * 0.3, P.getZ(k)).normalize(); N.setXYZ(k, v.x, v.y, v.z); } return p; }));
+    rt.texture.anisotropy = 4; const mat = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.4, side: THREE.DoubleSide }); mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }; mat.customProgramCacheKey = () => 'card'; out[kind] = { geo, mat };
+  }
+  return out;
+}
+function matOf(kind) { const G = plantGeo.kit(); plantGeo(kind); return [G.bark, G.leaf[kind]]; }
+
+/** Вікна панельок для силуетів. */
+const facadeTexture = () => { const t = new THREE.CanvasTexture(shadeCanvas(128, (g, n) => { g.fillStyle = '#b3b1a6'; g.fillRect(0, 0, n, n); g.fillStyle = 'rgba(60,58,52,.5)'; g.fillRect(0, 0, n, 3); g.fillRect(0, 0, 3, n); g.fillStyle = '#2a3138'; g.fillRect(n * 0.26, n * 0.24, n * 0.48, n * 0.44); })); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+
+export function buildZone(map, scene, renderer, sky) {
+  const time = { value: 0 }, T = map.terrain, half = map.cfg.size / 2, N = map.n, patches = new Map(), cards = bakeCards(renderer); sky.haze = 0.0016;
+  const flag = new Uint8Array(N * N), done = new THREE.DataTexture(flag, N, N, THREE.RedFormat); done.needsUpdate = true; const gate = (by) => ({ by, map: { value: done }, size: map.cfg.size });
+
+  // ---------- далека земля: сітка 94 м на всю Зону ----------
+  const FN = 257, FS = map.cfg.size / (FN - 1), far = T.rough(FN); { // великі річки й озеро теж тут, дрібниці ні
+    const pos = new Float32Array(FN * FN * 3), col = new Float32Array(FN * FN * 3), idx = []; for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const k = j * FN + i, x = i * FS - half, z = j * FS - half, h = far[k]; pos.set([x, h - 0.7, z], k * 3); groundColor(x, z, h, 0, col, k * 3); const w = woods(x, z) * 0.35; for (let c = 0; c < 3; c++) col[k * 3 + c] *= 0.86 - w; if (i < FN - 1 && j < FN - 1) idx.push(k, k + FN, k + 1, k + 1, k + FN, k + FN + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, distant(new THREE.MeshLambertMaterial({ vertexColors: true }), 1, gate('vertex'))); m.frustumCulled = false; scene.add(m);
+  }
+  const farHeight = (x, z) => { const X = Math.min(FN - 1.001, Math.max(0, (x + half) / FS)), Z = Math.min(FN - 1.001, Math.max(0, (z + half) / FS)), i = X | 0, j = Z | 0, fx = X - i, fz = Z - j, k = j * FN + i; return lerp(lerp(far[k], far[k + 1], fx), lerp(far[k + FN], far[k + FN + 1], fx), fz); };
+
+  // ---------- далекий ліс ----------
+  const tufts = Object.fromEntries(Object.entries(cards).map(([kind, { geo, mat }]) => { const g = mergeGeometries([[0, 0, 1.15], [6.5, 3, 1], [-5, 5.5, 1.25], [1, -7, 1.05]].map(([x, z, s], i) => geo.clone().rotateY(i * 0.7).scale(s, s, s).translate(x, 0, z))), m = distant(mat.clone(), 1, gate('instance')); m.map = mat.map; const im = new THREE.InstancedMesh(g, m, 9000); im.count = 0; im.frustumCulled = false; scene.add(im); return [kind, im]; }));
+  const town = map.places.filter((p) => !['redforest', 'cabin'].includes(p.kind)); let forestAt = null;
+  const forest = (cx, cz) => { // ближні клітинки відкидає шейдер, коли ділянку вже складено
+    const key = `${Math.round(cx / 128)}|${Math.round(cz / 128)}`; if (key === forestAt) return; forestAt = key; const n = { pine: 0, birch: 0, red: 0 }, near = town.filter((p) => Math.hypot(p.x - cx, p.z - cz) < p.r + SPAN), i0 = Math.floor((cx - SPAN) / STEP), i1 = Math.ceil((cx + SPAN) / STEP), j0 = Math.floor((cz - SPAN) / STEP), j1 = Math.ceil((cz + SPAN) / STEP);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const h = hash2(i, j, 91), x = (i + h) * STEP, z = (j + hash2(i, j, 92)) * STEP, d = Math.hypot(x - cx, z - cz); if (d > SPAN || d < 300 || Math.abs(x) > half || Math.abs(z) > half) continue; const inside = near.some((p) => Math.hypot(p.x - x, p.z - z) < p.r); if (hash2(i, j, 93) > (inside ? 0.12 : woods(x, z) * 0.95)) continue;
+      const y = farHeight(x, z); if (y < 2) continue; const red = redness(x, z) > 0.5, kind = red ? 'red' : fbm(x / 260, z / 260, map.cfg.seed + 77, 2) > 0.56 ? 'birch' : 'pine', im = tufts[kind], a = h * 6.28, s = 1.05 + hash2(i, j, 94) * 0.45, c = Math.cos(a) * s, q = Math.sin(a) * s; if (n[kind] < 9000) im.instanceMatrix.array.set([c, 0, -q, 0, 0, s, 0, 0, q, 0, c, 0, x, y - 0.9, z, 1], n[kind]++ * 16);
+    }
+    for (const k of Object.keys(n)) { tufts[k].count = n[k]; tufts[k].instanceMatrix.needsUpdate = true; }
+  };
+
+  // ---------- силуети й орієнтири ----------
+  { const win = [], plain = [], cube = (x0, y0, z0, x1, y1, z1, tint, windows, at) => {
+      const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), n = g.attributes.position.count, u = g.attributes.uv, N2 = g.attributes.normal, c = new Float32Array(n * 3), a = new Float32Array(n * 2), w = [x1 - x0, y1 - y0, z1 - z0]; for (let i = 0; i < n; i++) { c.set(tint, i * 3); a.set(at, i * 2); const L = Math.abs(N2.getX(i)) > 0.5 ? w[2] : w[0]; if (Math.abs(N2.getY(i)) > 0.5) u.setXY(i, 0.1, 0.1); else u.setXY(i, u.getX(i) * Math.round(L / 3.6), u.getY(i) * Math.round(w[1] / 3)); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aAt', new THREE.BufferAttribute(a, 2)); (windows ? win : plain).push(g); };
+    const TINT = { rust: [0.34, 0.2, 0.13], metal: [0.36, 0.37, 0.37], brick: [0.36, 0.17, 0.12], plasterW: [0.55, 0.52, 0.44], plasterY: [0.5, 0.38, 0.17], tileW: [0.5, 0.52, 0.48], concrete: [0.36, 0.36, 0.34], trim: [0.68, 0.65, 0.57], panel: [0.44, 0.43, 0.38] };
+    for (const s of map.plan.structs) { const y = T.at(s.x, s.z, T.feats(s.x - 4, s.z - 4, s.x + 4, s.z + 4)), at = [s.x, s.z];
+      if (['reactor', 'sarcophagus', 'turbines'].includes(s.type)) { const b = new Builder(s.type, s.x, y, s.z, s.rot); ZONE_BLOCKS[s.type](b, { int: () => 1, range: () => 0, next: () => 0, chance: () => false, pick: (l) => l[0] }, s.opt); for (const o of b.b.boxes) if (!o.inner && o.maxY - o.minY > 2) cube(o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ, TINT[o.mat] ?? TINT.panel, false, at); }
+      else if (s.type === 'panel' || (s.type === 'hall' && s.h > 8)) cube(s.x - s.w / 2 + 0.6, y - 1, s.z - s.d / 2 + 1, s.x + s.w / 2 - 0.6, y + s.h, s.z + s.d / 2 - 1, s.type === 'panel' ? [1, 1, 1] : (TINT[s.opt.mat] ?? TINT.panel).map((v) => v * 1.7), true, at);
+      else if (['culture', 'store', 'pool', 'works', 'church', 'firehouse', 'stand', 'hangar'].includes(s.type)) cube(s.x - s.w / 2 + 1, y - 1, s.z - s.d / 2 + 1, s.x + s.w / 2 - 1, y + (s.type === 'church' ? 9 : s.type === 'firehouse' ? 6 : s.h || 6), s.z + s.d / 2 - 1, s.type === 'works' || s.type === 'firehouse' ? TINT.brick : TINT.plasterW, false, at);
+    }
+    for (const [list, tex] of [[win, facadeTexture()], [plain, null]]) if (list.length) { const m = new THREE.Mesh(mergeGeometries(list), distant(new THREE.MeshLambertMaterial({ vertexColors: true, map: tex }), 0.5, gate('attribute'))); m.frustumCulled = false; scene.add(m); }
+    // Орієнтири не міняються ні зблизька, ні здалеку
+    const farMats = propMats.map((m) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return distant(c, 0.42); }), sets = new Map();
+    for (const s of map.plan.structs) { const type = { stack: `stack:${s.opt.h}:${s.opt.r}`, cooling: s.opt.full ? 'cooling' : 'coolingcut', wheel: 'ferris', duga: `duga:${s.opt.n}:${s.opt.step}:${s.opt.h}`, pylon: 'pylon' }[s.type]; if (!type || !LANDMARK.test(type)) continue; if (!sets.has(type)) sets.set(type, []); sets.get(type).push(s); }
+    for (const [type, list] of sets) { const im = new THREE.InstancedMesh(propGeo(type), farMats, list.length); list.forEach((s, i) => im.setMatrixAt(i, new THREE.Matrix4().makeRotationY(s.rot * Math.PI / 2).setPosition(s.x, T.at(s.x, s.z, T.feats(s.x - 4, s.z - 4, s.x + 4, s.z + 4)), s.z))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
+    const pts = []; for (let i = 1; i < (sets.get('pylon') ?? []).length; i++) { const [a, b] = [sets.get('pylon')[i - 1], sets.get('pylon')[i]], l = Math.hypot(b.x - a.x, b.z - a.z); if (l > 380) continue; const Y = [a, b].map((s) => farHeight(s.x, s.z)); for (const [y, L] of [[20, 6.3], [25, 7.5], [30, 4.9]]) for (const s of [-1, 1]) { let last = null; for (let k = 0; k <= 12; k++) { const t = k / 12, p = [lerp(a.x, b.x, t) + s * L, lerp(Y[0], Y[1], t) + y - 1.8 - Math.sin(t * Math.PI) * 7, lerp(a.z, b.z, t)]; if (last) pts.push(...last, ...p); last = p; } } }
+    if (pts.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); const w = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#2a2c2d' })); w.frustumCulled = false; scene.add(w); }
+  }
+
+  // ---------- ближні ділянки ----------
+  /** Відстань до осі дороги в текселі 1 м: шейдер сам малює рівне узбіччя. R: дорога, G: асфальт чи ґрунт, B: колія. */
+  const roadMap = (ch) => {
+    const n = 257, d = new Uint8Array(n * n * 4); for (const { a, b, w, kind } of ch.roads) { const k = kind === 'rail' ? 2 : 0, m = w + 2.5, minX = Math.max(0, Math.floor(Math.min(a[0], b[0]) - m - ch.x0)), maxX = Math.min(256, Math.ceil(Math.max(a[0], b[0]) + m - ch.x0)), minZ = Math.max(0, Math.floor(Math.min(a[1], b[1]) - m - ch.z0)), maxZ = Math.min(256, Math.ceil(Math.max(a[1], b[1]) + m - ch.z0));
+      for (let j = minZ; j <= maxZ; j++) for (let i = minX; i <= maxX; i++) { const v = 128 + (w - segDistance(ch.x0 + i, ch.z0 + j, a, b)) * 50, o = (j * n + i) * 4; if (v > d[o + k]) { d[o + k] = Math.min(255, v); if (!k) d[o + 1] = kind === 'dirt' ? 0 : 255; } } }
+    for (const p of ch.pads) for (let j = Math.max(0, Math.floor(p.z - p.d - 2 - ch.z0)); j <= Math.min(256, p.z + p.d + 2 - ch.z0); j++) for (let i = Math.max(0, Math.floor(p.x - p.w - 2 - ch.x0)); i <= Math.min(256, p.x + p.w + 2 - ch.x0); i++) { const v = 128 + Math.min(p.w - Math.abs(ch.x0 + i - p.x), p.d - Math.abs(ch.z0 + j - p.z)) * 50, o = (j * n + i) * 4; if (v > d[o]) { d[o] = Math.min(255, v); d[o + 1] = d[o + 3] = 255; } }
+    const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  };
+  const PAINT = `vec2 rU = (vW.xz + 128.5) / 257.; vec4 rd = texture2D(uRoad, rU); float edge = (texture2D(detail, vW.xz * .125).r - .5) * .16, onR = smoothstep(.47, .55, rd.r + edge), rim = smoothstep(.36, .5, rd.r + edge);
+    float ck = texture2D(detail, vW.xz * .0625).r, c2 = texture2D(detail, vW.zx * .25).r; vec3 asph = vec3(.088, .086, .08) * (.86 + .28 * c2), dirt = vec3(.2, .145, .085) * (.8 + .4 * ck);
+    asph = mix(asph, vec3(.02), smoothstep(.016, .0, abs(ck - .5)) * .6); vec2 sl = abs(fract(vW.xz * .5) - .5); vec3 slab = vec3(.2, .195, .18) * (.72 + .34 * c2 + .3 * (fract(sin(dot(floor(vW.xz * .5), vec2(12.9, 78.2))) * 43758.5) - .5)); slab = mix(slab, vec3(.07, .085, .035), smoothstep(.45, .485, max(sl.x, sl.y)) * smoothstep(120., 30., length(vViewPosition))); asph = mix(asph, slab, step(.5, rd.a)); asph = mix(asph, vec3(.09, .12, .045), smoothstep(.66, .84, ck * .7 + c2 * .3) * .5); float hard = step(.5, rd.g);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .14, .09), rim * .6); diffuseColor.rgb = mix(diffuseColor.rgb, mix(dirt, asph, hard), onR); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .15, .14) * (.6 + .8 * c2), smoothstep(.42, .56, rd.b));`;
+  const ground = (ch) => {
+    const n = 65, E = n + 2, pos = new Float32Array(E * E * 3), nor = new Float32Array(E * E * 3), col = new Float32Array(E * E * 3), idx = []; // крайній ряд опущено, щоб між ділянками не світилися щілини
+    for (let j = 0; j < E; j++) for (let i = 0; i < E; i++) {
+      const I = Math.min(n - 1, Math.max(0, i - 1)), J = Math.min(n - 1, Math.max(0, j - 1)), x = ch.x0 + I * 4, z = ch.z0 + J * 4, h = T.height(x, z, true), a = (T.height(x + 4, z, true) - T.height(x - 4, z, true)) / 8, b = (T.height(x, z + 4, true) - T.height(x, z - 4, true)) / 8, l = Math.hypot(a, 1, b), k = (j * E + i) * 3, skirt = i !== I + 1 || j !== J + 1;
+      pos.set([I * 4 - 128, h - (skirt ? 7 : 0), J * 4 - 128], k); nor.set([-a / l, 1 / l, -b / l], k); groundColor(x, z, h, Math.hypot(a, b), col, k); if (i < E - 1 && j < E - 1) { const q = j * E + i; idx.push(q, q + E, q + 1, q + 1, q + E, q + E + 1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+    const road = roadMap(ch), m = groundMaterial(null, { uniforms: { uRoad: { value: road } }, head: ' uniform sampler2D uRoad;', paint: PAINT }); m.customProgramCacheKey = () => 'zoneground'; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.road = road; return mesh;
+  };
+  // Рейки зі шпалами: єдине, що зверху на землі
+  const RAIL = {}; const rails = (ch, group) => {
+    const list = ch.roads.filter((r) => r.kind === 'rail' && map.index((r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2) === ch.ci); if (!list.length) return; RAIL.bar ??= new THREE.MeshLambertMaterial({ color: '#4f3d31' }); RAIL.tie ??= new THREE.MeshLambertMaterial({ color: '#5a4a3a' }); RAIL.box ??= new THREE.BoxGeometry(1, 1, 1);
+    const bars = [], ties = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'); for (const { a, b } of list) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 4)), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]), P = (t) => { const x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); return [x - ch.x, T.height(x, z), z - ch.z]; }; for (let i = 0; i < n; i++) { const A = P(i / n), B = P((i + 1) / n), l = L / n; q.setFromEuler(e.set(-Math.atan2(B[1] - A[1], l), yaw, 0)); for (const s of [-0.76, 0.76]) bars.push(m.compose(new THREE.Vector3((A[0] + B[0]) / 2 + Math.cos(yaw) * s, (A[1] + B[1]) / 2 + 0.2, (A[2] + B[2]) / 2 - Math.sin(yaw) * s), q, new THREE.Vector3(0.08, 0.16, l + 0.02)).clone()); } for (let k = 0; k < L / 0.75; k++) { const p = P(k * 0.75 / L); q.setFromEuler(e.set(0, yaw, 0)); ties.push(m.compose(new THREE.Vector3(p[0], p[1] + 0.05, p[2]), q, new THREE.Vector3(2.5, 0.15, 0.24)).clone()); } }
+    const near = [[bars, RAIL.bar], [ties, RAIL.tie]].map(([l, mat]) => { const im = new THREE.InstancedMesh(RAIL.box, mat, l.length); l.forEach((x, i) => im.setMatrixAt(i, x)); im.computeBoundingSphere(); im.receiveShadow = true; group.add(im); return im; }); return near;
+  };
+
+  let world = null, seenBroken = 0, work = null, reach = 1; const water = makeWater(scene, time, 16000), grass = new Grass(map, scene, time);
+  const drop = (ci) => { const p = patches.get(ci); patches.delete(ci); flag[ci] = 0; done.needsUpdate = true; if (!p.group) return; scene.remove(p.group); p.group.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); if (o.geometry.userData.own) o.geometry.dispose(); } else if (o.isMesh || o.isLineSegments) { if (o.geometry !== propGeo('stump')) o.geometry.dispose(); if (o.road) { o.road.dispose(); o.material.dispose(); } } }); };
+  function* assemble(ch) {
+    const g = ground(ch); yield; const p = yield* buildPatch(ch, g, map.breakables, cards); rails(ch, p.group); for (const o of ch.breakables) if (world?.broken.has(o.id)) p.flip(o.id, true, world.broken); lodStep(p.lods, eye, reach); p.group.updateMatrixWorld(true); p.group.updateMatrixWorld = () => {}; return p; // нерухоме: матриць більше не чіпаємо
+  }
+  const eye = new THREE.Vector3(), put = (ci, ch, p) => { patches.set(ci, { ...p, ch }); scene.add(p.group); flag[ci] = 255; done.needsUpdate = true; };
+  /** Складає ділянки, яких бракує: найближчу першою, не довше за ms мілісекунд. */
+  const build = (ms) => {
+    for (const [ci, p] of patches) if (map.chunks.get(ci) !== p.ch) drop(ci); if (work && map.chunks.get(work.ch.ci) !== work.ch) work = null;
+    const until = performance.now() + ms; while (performance.now() < until) {
+      if (!work) { let best = null, bd = 1e9; for (const ch of map.chunks.values()) if (!patches.has(ch.ci)) { const d = Math.hypot(ch.x - eye.x, ch.z - eye.z); if (d < bd) { bd = d; best = ch; } } if (!best) return true; work = { ch: best, it: assemble(best) }; }
+      const r = work.it.next(); if (r.done) { put(work.ch.ci, work.ch, r.value); work = null; }
+    }
+    return false;
+  };
+  const sync = (w) => {
+    if (w !== world) { world = w; for (const ci of [...patches.keys()]) drop(ci); work = null; seenBroken = 0; }
+    if (seenBroken !== w.broken.size) { let i = 0; for (const id of w.broken) if (i++ >= seenBroken) patches.get(Math.floor(id / 16384))?.flip(id, true, w.broken); seenBroken = w.broken.size; }
+  };
+  const look = (id) => patches.get(Math.floor(id / 16384))?.look(id) ?? [];
+  const update = (cam) => {
+    eye.copy(cam); const own = map.chunkAt(cam.x, cam.z); build(own && !patches.has(own.ci) ? 400 : 5); forest(cam.x, cam.z); grass.update(cam.x, cam.z); for (const p of patches.values()) lodStep(p.lods, cam, reach); water.position.x = water.at.x = cam.x; water.position.z = water.at.y = cam.z;
+  };
+  return { grass, water, time, update, sync, look, build, patches, setReach: (v) => { reach = v; for (const p of patches.values()) for (const l of p.lods) l.on = -1; } };
+}

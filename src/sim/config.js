@@ -52,4 +52,6 @@ export const BREAK = {
 export const CRASH = { from: 2.5, depth: 0.026, maxDepth: 0.5, dents: 16, holes: 24, lamp: 4, mirror: 3, window: 5.5, bumperLoose: 5, bumperOff: 9, hoodUp: 7, hoodOff: 14, windshield: 6, tyre: 9, bend: 8, doorOff: 11, flatDrop: 0.075 };
 
 export const TIME = { startHour: 9, secondsPerHour: 60 };
-export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70 };
+export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70, zoneChance: 0.3, zoneHours: 48 }; // zone…: велика мапа, де лут повертається через стільки ігрових годин
+// Велика мапа: ближні ділянки (у клітинках від гравця), скільки зомбі тримати водночас, через скільки годин вертаються вбиті, стада довкола
+export const ZONE_LIFE = { active: 1, zombies: 80, zombieHours: 20, herds: 5, herdNear: 120, herdFar: 280, herdLost: 460 };

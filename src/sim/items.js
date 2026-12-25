@@ -129,6 +129,9 @@ export const LOOT_TABLES = {
   shop: [
     ['apple', 9, 1, 3], ['stew', 12, 1, 2], ['beans', 12, 1, 2], ['chocolate', 13, 1, 3], ['water', 18, 1, 1], ['cola', 15, 1, 2], ['bandage', 8, 1, 2], ['medkit', 3, 1, 1], ['schoolbag', 3, 1, 1], ['pills', 5, 1, 3], ['matches', 6, 4, 12],
   ],
+  medical: [
+    ['bandage', 20, 1, 4], ['medkit', 9, 1, 1], ['pills', 16, 1, 3], ['water', 5, 1, 1], ['gloves', 5, 1, 1], ['mask', 6, 1, 1], ['matches', 2, 2, 6], ['wood', 3, 1, 2],
+  ],
   farm: [
     ['axe', 9, 1, 1], ['wood', 9, 1, 3], ['cleankit', 2, 1, 1], ['knife', 5, 1, 1], ['apple', 7, 1, 3], ['shotgun', 6, 1, 1], ['ammo12', 11, 3, 8], ['rifle', 3, 1, 1], ['ammo762', 6, 4, 8], ['scope', 1, 1, 1],
     ['jacket', 5, 1, 1], ['gloves', 5, 1, 1], ['backpack', 3, 1, 1], ['jerrycan', 6, 1, 1], ['toolbox', 5, 1, 1], ['plug', 5, 1, 1], ['wheel', 4, 1, 1], ['battery', 3, 1, 1], ['scrap', 6, 1, 3], ['carb', 2, 1, 1], ['gen', 2, 1, 1], ['rad', 1.5, 1, 1], ['seat', 1.5, 1, 1],

@@ -12,7 +12,7 @@ export const SPECIES = {
   chicken: { name: 'Курка', hp: 6, r: 0.15, h: 0.4, walk: 0.5, run: 3.4, see: 4.5, meat: 1, hide: 0, home: true, parts: [[0, 0.2, 0.14], [0.1, 0.36, 0.06, 1]] },
 };
 
-function free(world, x, z, far) {
+export function freeSpot(world, x, z, far) {
   const T = world.map.terrain;
   return T.height(x, z) > 1.6 && T.slope(x, z) < 0.45 && world.farFromPlayers(x, z, far) && !world.map.col.near(x, z, 1).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 0.6 : x > c.minX - 0.8 && x < c.maxX + 0.8 && z > c.minZ - 0.8 && z < c.maxZ + 0.8));
 }
@@ -22,8 +22,8 @@ export function spawnAnimals(world, type, n, far = 70) {
   for (let i = 0; i < 60; i++) {
     let x, z;
     if (S.home && homes.length) { const h = r.pick(homes), a = r.range(0, TAU), d = r.range(h.r * 0.5, h.r + 12); x = h.x + Math.cos(a) * d; z = h.z + Math.sin(a) * d; } else { x = r.range(-370, 370); z = r.range(-370, 370); if (world.map.places.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 40)) continue; }
-    if (!free(world, x, z, far) || (S.hunter && (far = Math.max(far, 110), !world.farFromPlayers(x, z, far)))) continue;
-    for (let k = 0, t = 0; k < n && t < 30; t++) { const ax = x + r.range(-5, 5) * (k ? 1 : 0), az = z + r.range(-5, 5) * (k ? 1 : 0); if (!free(world, ax, az, far * 0.8)) continue; k++; world.animals.push(makeAnimal(world, type, ax, az)); }
+    if (!freeSpot(world, x, z, far) || (S.hunter && (far = Math.max(far, 110), !world.farFromPlayers(x, z, far)))) continue;
+    for (let k = 0, t = 0; k < n && t < 30; t++) { const ax = x + r.range(-5, 5) * (k ? 1 : 0), az = z + r.range(-5, 5) * (k ? 1 : 0); if (!freeSpot(world, ax, az, far * 0.8)) continue; k++; world.animals.push(makeAnimal(world, type, ax, az)); }
     return true;
   }
   return false;

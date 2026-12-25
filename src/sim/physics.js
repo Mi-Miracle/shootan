@@ -1,20 +1,24 @@
 // Статичні перешкоди: box {minX,minY,minZ,maxX,maxY,maxZ} або cyl {cyl:true,x,z,r,minY,maxY}.
 const CELL = 8;
-const key = (cx, cz) => (cx + 512) * 1024 + (cz + 512);
+const key = (cx, cz) => (cx + 4096) * 8192 + (cz + 4096);
 
 export class Colliders {
   constructor(terrain) { this.terrain = terrain; this.grid = new Map(); this.stamp = 0; }
 
   add(c) {
+    c.stamp = 0;
+    for (const k of this.cells(c)) { const l = this.grid.get(k); if (l) l.push(c); else this.grid.set(k, [c]); }
+  }
+  remove(c) {
+    for (const k of this.cells(c)) { const l = this.grid.get(k), i = l ? l.indexOf(c) : -1; if (i < 0) continue; if (l.length === 1) this.grid.delete(k); else { l[i] = l.at(-1); l.pop(); } }
+  }
+  cells(c) {
+    const out = [];
     const x0 = c.cyl ? c.x - c.r : c.minX, x1 = c.cyl ? c.x + c.r : c.maxX;
     const z0 = c.cyl ? c.z - c.r : c.minZ, z1 = c.cyl ? c.z + c.r : c.maxZ;
-    c.stamp = 0;
     for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++)
-      for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) {
-        const k = key(cx, cz);
-        if (!this.grid.has(k)) this.grid.set(k, []);
-        this.grid.get(k).push(c);
-      }
+      for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) out.push(key(cx, cz));
+    return out;
   }
 
   near(x, z, r, out = []) {

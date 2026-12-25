@@ -346,6 +346,7 @@ export class CarView {
     let lit = null, best = 80;
     for (const v of world.vehicles) {
       let m = this.map.get(v.uid); if (m && (m.type !== v.type || m.raw !== !!v.raw)) { this.drop(m); m = null; }
+      if (!m && Math.hypot(v.x - cam.x, v.z - cam.z) > 300) continue; // на великій мапі авто десятки: моделі лише для ближніх
       if (!m) { m = carModel(v); m.type = v.type; m.raw = !!v.raw; this.map.set(v.uid, m); this.scene.add(m.root); }
       const d = Math.hypot(v.x - cam.x, v.z - cam.z); m.root.visible = d < 260; if (!m.root.visible) continue;
       const V = VEHICLES[v.type], mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; applyWear(m, v); m.part.inner.visible = d < 55; if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const bay = d < 40 && !(v.att.hood && !W.off.hood); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk) : bay); // здалеку салону не видно, а мотор лише без капота

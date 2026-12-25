@@ -10,6 +10,7 @@ import { buildingAt, exposure, footNoise, makeNoise } from './senses.js';
 import { RECIPES, canCraft, clothOf, has, makeWeather, stepSurvival, stepWeather } from './survival.js';
 import { VEHICLES, carDistance, carTrouble, makeCar, mountTrouble, pushFromCar, rayCar, slotsOf, stepCar, toWorld } from './vehicles.js';
 import { generateWorld } from './worldgen.js';
+import { ZoneLife } from './zonelife.js';
 import { makeZombie, separateZombies, stepZombie } from './zombies.js';
 
 const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, ads: false };
@@ -32,9 +33,10 @@ export class World {
     this.animals = []; this.animalRespawns = []; this.fires = []; this.stones = [];
     this.weather = makeWeather(this.rng);
     this.broken = new Set(); this.brokenHp = new Map(); this.through = []; // номери зламаних речей з map.breakables, недобиті, пробите кулею
-    for (const o of map.breakables) for (const c of o.cols) { c.gone = false; c.chops = 0; }
+    for (const o of Object.values(map.breakables)) for (const c of o.cols) { c.gone = false; c.chops = 0; }
     this.lootTimer = LOOT.respawnEvery;
     this.vehicles = map.carSpots.map((s) => makeCar(this, s, s.ready));
+    this.life = map.zone ? new ZoneLife(this) : null; if (this.life) return; // велика мапа оживає навколо гравців
     map.lootSpots.forEach((s, i) => { if (this.rng.chance(s.chance)) this.spawnLootAt(i); });
     while (this.zombies.length < ZOMBIE.count) this.spawnZombie();
     for (const [type, [groups, n]] of Object.entries(ANIMALS.herd)) for (let i = 0; i < groups; i++) spawnAnimals(this, type, n);
@@ -59,19 +61,26 @@ export class World {
   addPlayer(id, saved) {
     const p = { id, input: { ...NO_INPUT } };
     this.players.set(id, p);
-    this.respawn(p);
+    this.respawn(p, saved);
     if (saved) Object.assign(p, saved, { input: { ...NO_INPUT }, action: null, vehicle: null });
     return p;
   }
 
-  respawn(p) {
+  /** Місце появи на великій мапі: околиця випадкового села, де є куди поставити авто. */
+  zoneSpawn(at) {
+    if (at) { this.life.visit(at.x, at.z); return at; }
+    for (let i = 0; ; i++) { const s = this.rng.pick(this.map.spawns), v = this.map.places.reduce((b, q) => (Math.hypot(q.x - s.x, q.z - s.z) < Math.hypot(b.x - s.x, b.z - s.z) ? q : b)); this.life.visit(s.x, s.z); this.life.fresh = true; const q = { ...s, yaw: Math.atan2(s.x - v.x, s.z - v.z) }; if (i > 5 || (this.farFromZombies(q, 55) && this.carPlace(q, 13))) return q; }
+  }
+  farFromZombies(q, d) { return !this.zombies.some((b) => b.state !== 'dead' && Math.hypot(b.x - q.x, b.z - q.z) < d); }
+
+  respawn(p, at = null) {
     // Подалі від зомбі, щоб перші секунди були спокійні
-    const quiet = this.map.spawns.filter((q) => !this.zombies.some((b) => b.state !== 'dead' && Math.hypot(b.x - q.x, b.z - q.z) < 55));
-    const near = quiet.filter((q) => this.carPlace(q, 13)); // щоб машину було видно одразу
+    const quiet = this.life ? [this.zoneSpawn(at)] : this.map.spawns.filter((q) => this.farFromZombies(q, 55));
+    const near = this.life ? quiet : quiet.filter((q) => this.carPlace(q, 13)); // щоб машину було видно одразу
     const s = this.rng.pick(near.length ? near : quiet.length ? quiet : this.map.spawns);
     Object.assign(p, {
       x: s.x, z: s.z, y: this.map.terrain.height(s.x, s.z), vx: 0, vy: 0, vz: 0, grounded: true, landing: 0,
-      yaw: Math.atan2(s.x, s.z), pitch: 0, crouched: false, pace: 0, alive: true, vehicle: null,
+      yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, pace: 0, alive: true, vehicle: null,
       hp: 100, food: 75, water: 70, stamina: 100, winded: false, bleeding: 0, flashlight: false,
       gear: Object.fromEntries(Object.keys(GEAR).map((k) => [k, null])), hotbar: new Array(PLAYER.hotbar).fill(null), held: null,
       cool: 0, trigger: false, action: null, kills: 0,
@@ -95,7 +104,7 @@ export class World {
   /** Рівне вільне місце для авто біля точки. */
   carPlace(p, far) {
     const T = this.map.terrain, ok = (x, z) => T.height(x, z) > 1.3 && T.slope(x, z) < 0.3 && !this.map.col.near(x, z, 3).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 2.6 : x > c.minX - 2.6 && x < c.maxX + 2.6 && z > c.minZ - 2.6 && z < c.maxZ + 2.6)) && !this.vehicles.some((v) => !v.starter && Math.hypot(v.x - x, v.z - z) < 6);
-    for (let r = 5; r < far; r += 3) for (let i = 0; i < 14; i++) { const a = Math.atan2(p.x, p.z) + (i % 2 ? 1 : -1) * i * 0.24, x = p.x - Math.sin(a) * r, z = p.z - Math.cos(a) * r; if (ok(x, z)) return { x, z }; }
+    for (let r = 5; r < far; r += 3) for (let i = 0; i < 14; i++) { const a = (this.life ? p.yaw : Math.atan2(p.x, p.z)) + (i % 2 ? 1 : -1) * i * 0.24, x = p.x - Math.sin(a) * r, z = p.z - Math.cos(a) * r; if (ok(x, z)) return { x, z }; }
     return null;
   }
 
@@ -105,7 +114,7 @@ export class World {
     if (!at) return;
     const old = this.vehicles.find((v) => v.starter); if (old && old.driver !== null) return;
     this.vehicles = this.vehicles.filter((v) => v !== old);
-    const v = makeCar(this, { type: 'niva', x: at.x, z: at.z, yaw: Math.atan2(at.x, at.z) }, true); v.starter = true; v.hp = 100; v.fuel = 35;
+    const v = makeCar(this, { type: 'niva', x: at.x, z: at.z, yaw: this.life ? p.yaw : Math.atan2(at.x, at.z) }, true); v.starter = true; v.hp = 100; v.fuel = 35;
     v.cargo = old?.cargo ?? []; if (!old) for (const i of PLAYER.trunk) { const it = this.make(i), f = findSpace(v, it); if (f) putInCargo(v, it, f.x, f.y, f.r); }
     this.vehicles.push(v);
   }
@@ -752,7 +761,7 @@ export class World {
     if (melee) z.attack = 0;
     if (z.hp > 0) { if (p.id !== null) { z.state = 'chase'; z.target = p.id; z.lost = 0; z.tx = p.x; z.tz = p.z; } return; }
     z.state = 'dead'; z.deadFor = 0; p.kills++;
-    this.respawns.push(ZOMBIE.respawnTime);
+    this.respawns.push(ZOMBIE.respawnTime); if (z.chunk !== undefined) this.life.slain.push([z.chunk, this.time]);
     this.emit({ type: 'zdeath', id: z.id, x: z.x, y: z.y, z: z.z });
     if (this.rng.chance(0.28)) { const l = rollLoot('home', this.rng); this.placeLoot(this.make(l.item, l.count, l), z.x + 0.5, z.y + 0.6, z.z); }
   }
@@ -778,6 +787,7 @@ export class World {
   farFromPlayers(x, z, d) { for (const p of this.players.values()) if (Math.hypot(p.x - x, p.z - z) < d) return false; return true; }
 
   spawnZombie() {
+    if (this.life) return this.life.spawn();
     for (let i = 0; i < 40; i++) {
       const inTown = this.rng.chance(0.75);
       const p = this.rng.pick(this.map.places.filter((q) => q.kind !== 'cabin'));
@@ -794,7 +804,8 @@ export class World {
 
   step(dt = TICK) {
     this.time += dt / TIME.secondsPerHour;
-    for (const v of this.vehicles) stepCar(this, v, dt);
+    this.life?.step(dt);
+    for (const v of this.vehicles) if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) stepCar(this, v, dt);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
     stepWeather(this, dt); this.stepThings(dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
@@ -808,7 +819,7 @@ export class World {
     }
     this.zombies = this.zombies.filter((z) => z.state !== 'dead' || z.deadFor < ZOMBIE.corpseTime);
     for (let i = this.respawns.length - 1; i >= 0; i--) if ((this.respawns[i] -= dt) < 0 && this.spawnZombie()) this.respawns.splice(i, 1);
-    if ((this.lootTimer -= dt) < 0) {
+    if (!this.life && (this.lootTimer -= dt) < 0) {
       this.lootTimer = LOOT.respawnEvery;
       const taken = new Set([...this.loot.values()].map((l) => l.spot)), i = this.rng.int(0, this.map.lootSpots.length - 1), s = this.map.lootSpots[i];
       if (!taken.has(i) && taken.size < this.map.lootSpots.length * 0.65 && this.farFromPlayers(s.x, s.z, LOOT.safeDistance)) this.spawnLootAt(i);
@@ -818,14 +829,16 @@ export class World {
   // ---------- збереження ----------
   save() {
     const players = [...this.players.values()].map(({ input, action, vault, ...p }) => p);
-    return { v: 4, fleet: 3, broken: [...this.broken], weather: this.weather, fires: this.fires, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()], vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    const zone = this.life?.save();
+    return { v: 4, fleet: 3, zone, broken: [...this.broken], weather: this.weather, fires: this.fires, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   load(data) {
     if (data?.v === 3) data = { ...data, v: 4, broken: [] }; // збереження до фізики руйнувань
     if (data?.v !== 4 || data.seed !== this.map.cfg.seed) return false;
     for (const v of data.vehicles) v.wear ??= freshWear();
-    for (const id of data.broken) { const o = this.map.breakables[id]; if (!o) continue; this.broken.add(id); for (const c of o.cols) c.gone = true; }
+    if (this.life) this.life.load(data.zone);
+    for (const id of data.broken) { const o = this.map.breakables[id]; if (!o) { if (this.life) this.broken.add(id); continue; } this.broken.add(id); for (const c of o.cols) c.gone = true; }
     this.time = data.time; this.weather = data.weather; this.fires = data.fires;
     this.loot = new Map(data.loot.map((l) => [l.id, l]));
     this.nextId = Math.max(data.nextId, this.nextId);
@@ -834,7 +847,7 @@ export class World {
       if (car) { q.vehicle = car.uid; this.leaveCar(q); }
     }
     for (const v of this.vehicles) for (const s of slotsOf(v.type)) if (v.att[s] === undefined) v.att[s] = this.make(partFor(s)); // раніше двері, капот і двигун не були окремими речами
-    if ((data.fleet ?? 0) < 3) for (const s of this.map.carSpots) if (s.late && (!data.fleet || s.late === 2) && !this.vehicles.some((v) => Math.hypot(v.x - s.x, v.z - s.z) < 7) && this.farFromPlayers(s.x, s.z, 7)) this.vehicles.push(makeCar(this, s, s.ready)); // збереження до появи нових авто
+    if (!this.life && (data.fleet ?? 0) < 3) for (const s of this.map.carSpots) if (s.late && (!data.fleet || s.late === 2) && !this.vehicles.some((v) => Math.hypot(v.x - s.x, v.z - s.z) < 7) && this.farFromPlayers(s.x, s.z, 7)) this.vehicles.push(makeCar(this, s, s.ready)); // збереження до появи нових авто
     this.loot = new Map(data.loot.map((l) => [l.id, l]));
     this.zombies = this.zombies.filter((z) => this.farFromPlayers(z.x, z.z, 30)); this.animals = this.animals.filter((z) => this.farFromPlayers(z.x, z.z, 30));
     return true;

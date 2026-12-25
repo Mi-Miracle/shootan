@@ -5,6 +5,7 @@ function canvas(size, paint) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   paint(c.getContext('2d'), size); return c;
 }
+export const shadeCanvas = canvas;
 function tex(c, srgb = true) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
@@ -85,8 +86,17 @@ const DEFS = {
   carR: [painters.flat('#8b3b2c', 26), 1.5], carB: [painters.flat('#456272', 26), 1.5], carW: [painters.flat('#b9b6a8', 26), 1.5],
 };
 
+// Зона: панельні блоки, фарба в під'їздах, кахель, іржа, асфальт
+Object.assign(painters, {
+  panel: (g, n) => { painters.plaster('#b3b1a6')(g, n); g.fillStyle = 'rgba(60,58,52,.55)'; g.fillRect(0, 0, n, 4); g.fillRect(0, 0, 4, n); g.fillStyle = 'rgba(255,255,250,.12)'; g.fillRect(0, 4, n, 3); for (let i = 0; i < 18; i++) { const x = rnd(i, 61) * n, h = 40 + rnd(i, 62) * n * 0.6, q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, `rgba(58,54,46,${0.1 + rnd(i, 63) * 0.16})`); q.addColorStop(1, 'rgba(58,54,46,0)'); g.fillStyle = q; g.fillRect(x, 4, 4 + rnd(i, 64) * 26, h); } },
+  painted: (g, n) => { painters.plaster('#c9c5b4')(g, n); g.fillStyle = '#5f8272'; g.fillRect(0, n / 2, n, n / 2); g.fillStyle = '#3f5b4f'; g.fillRect(0, n / 2 - 4, n, 5); for (let i = 0; i < 34; i++) { g.fillStyle = i % 3 ? 'rgba(196,190,172,.75)' : 'rgba(112,96,74,.6)'; g.beginPath(); g.ellipse(rnd(i, 71) * n, rnd(i, 72) * n, 3 + rnd(i, 73) * 20, 3 + rnd(i, 74) * 14, rnd(i, 75) * 3, 0, 7); g.fill(); } grain(g, n, 16, 31); },
+  mosaic: (base, line) => (g, n) => { g.fillStyle = line; g.fillRect(0, 0, n, n); const k = 16, w = n / k; for (let i = 0; i < k * k; i++) { if (rnd(i, 81) > 0.975) continue; const v = 0.86 + rnd(i, 82) * 0.22; g.fillStyle = `rgb(${base.map((c) => c * v | 0).join()})`; g.fillRect((i % k) * w + 1.5, (i / k | 0) * w + 1.5, w - 3, w - 3); } grain(g, n, 14, 33); },
+  rust: (g, n) => { painters.metal(g, n); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${96 + rnd(i, 91) * 50 | 0},${48 + rnd(i, 92) * 22 | 0},26,${0.12 + rnd(i, 93) * 0.3})`; g.beginPath(); g.ellipse(rnd(i, 94) * n, rnd(i, 95) * n, 8 + rnd(i, 96) * 60, 12 + rnd(i, 97) * 90, 0, 0, 7); g.fill(); } grain(g, n, 26, 35); },
+  asphalt: (g, n) => { painters.flat('#55544f', 34)(g, n); g.strokeStyle = 'rgba(24,23,20,.6)'; for (let i = 0; i < 9; i++) { g.lineWidth = 1 + rnd(i, 51) * 2; let x = rnd(i, 52) * n, y = rnd(i, 53) * n, a = rnd(i, 54) * 6; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { a += rnd(i * 9 + k, 55) - 0.5; x += Math.cos(a) * 28; y += Math.sin(a) * 28; g.lineTo(x, y); } g.stroke(); } },
+});
+Object.assign(DEFS, { panel: [painters.panel, 3], paintG: [painters.painted, 3], tileW: [painters.mosaic([198, 200, 192], '#8c8c82'), 2], tileB: [painters.mosaic([92, 128, 146], '#6f7a7c'), 1.6], balcony: [painters.planks('#8a9a8c', 'rgba(40,44,38,.6)'), 1.6], rust: [painters.rust, 4], asphalt: [painters.asphalt, 5] });
 Object.assign(DEFS, { paperA: [painters.wallpaper('#a99f7c', '#6f6a45', 'flower'), 1.6], paperB: [painters.wallpaper('#8d9a8c', '#5a6b60', 'stripe'), 1.6], paperC: [painters.wallpaper('#b08f72', '#7c4a38', 'flower'), 1.6], paperD: [painters.wallpaper('#9c9688', '#6e6a60', 'stripe'), 1.6] });
-const BUMP = { brick: 3, roofR: 4, roofG: 4, roofB: 4, wood: 2.5, floor: 1.5, metal: 2, concrete: 1, furn: 1.5, crate: 2 };
+const BUMP = { panel: 1, rust: 2, balcony: 2, asphalt: 1, brick: 3, roofR: 4, roofG: 4, roofB: 4, wood: 2.5, floor: 1.5, metal: 2, concrete: 1, furn: 1.5, crate: 2 };
 
 export function makeMaterials() {
   const out = {};
@@ -152,10 +162,12 @@ export const FOLIAGE = {
     };
     twig(4, n / 2, 0, n * 0.93, 7, 1); bleed(g, n, [58, 84, 44]);
   })),
+  // Рудий ліс: та сама гілка, але мертва
+  red: () => { const t = FOLIAGE.pine(), g = t.image.getContext('2d'), n = t.image.width, d = g.getImageData(0, 0, n, n); for (let i = 0; i < d.data.length; i += 4) { const l = d.data[i + 1]; d.data[i] = Math.min(255, l * 1.12); d.data[i + 1] = l * 0.68; d.data[i + 2] = l * 0.4; } g.putImageData(d, 0, 0); return t; },
   birch: () => leafTex(canvas(512, (g, n) => leaves(g, n, 330, 15, [[118, 134, 58], [134, 146, 62], [96, 118, 52], [158, 152, 62]], [112, 126, 56]))),
   bush: () => leafTex(canvas(512, (g, n) => leaves(g, n, 420, 13, [[78, 100, 48], [94, 112, 54], [64, 86, 42], [112, 116, 60]], [78, 98, 46]))),
   grass: () => leafTex(canvas(256, (g, n) => {
-    for (let i = 0; i < 48; i++) { const x = (0.08 + rnd(i, 31) * 0.84) * n, h = (0.35 + rnd(i, 32) * 0.6) * n, lean = (rnd(i, 33) - 0.5) * n * 0.36, w = 2.2 + rnd(i, 34) * 2.6, v = rnd(i, 35), q = g.createLinearGradient(0, n, 0, n - h); q.addColorStop(0, `rgb(${58 + v * 20 | 0},${68 + v * 18 | 0},34)`); q.addColorStop(1, v > 0.72 ? 'rgb(178,164,104)' : `rgb(${118 + v * 44 | 0},${130 + v * 26 | 0},${62 + v * 20 | 0})`); g.fillStyle = q; g.beginPath(); g.moveTo(x - w, n); g.quadraticCurveTo(x - w * 0.4, n - h * 0.55, x + lean, n - h); g.quadraticCurveTo(x + w * 0.7, n - h * 0.5, x + w, n); g.fill(); }
+    for (let i = 0; i < 34; i++) { const x = (0.1 + (i + rnd(i, 31)) / 35 * 0.8) * n, y = n - rnd(i, 36) * n * 0.2, h = (0.35 + rnd(i, 32) * 0.6) * n, lean = (rnd(i, 33) - 0.5) * n * 0.36, w = 1.5 + rnd(i, 34) * 1.7, v = rnd(i, 35), q = g.createLinearGradient(0, n, 0, n - h); q.addColorStop(0, `rgb(${92 + v * 22 | 0},${98 + v * 20 | 0},50)`); q.addColorStop(1, v > 0.72 ? 'rgb(178,164,104)' : `rgb(${118 + v * 44 | 0},${130 + v * 26 | 0},${62 + v * 20 | 0})`); g.fillStyle = q; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - w * 1.6, n - h * 0.55, x + lean, n - h); g.quadraticCurveTo(x + w * 1.6, n - h * 0.5, x, y); g.fill(); }
     bleed(g, n, [104, 112, 56]);
   })),
 };

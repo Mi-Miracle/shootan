@@ -3,6 +3,8 @@ import { ITEMS } from '../sim/items.js';
 import { hasItem } from '../sim/inventory.js';
 import { PLAYER } from '../sim/config.js';
 import { generateWorld } from '../sim/worldgen.js';
+import { generateZone } from '../sim/zone.js';
+import { buildingAt } from '../sim/senses.js';
 import { lerp } from '../sim/rng.js';
 import { Sound } from './audio.js';
 import { LocalConnection } from './connection.js';
@@ -14,6 +16,7 @@ import { Input } from './input.js';
 import { Icons, groundMesh, makeEnv } from './items3d.js';
 import { VEHICLES, carTrouble } from '../sim/vehicles.js';
 import { buildScenery } from './scenery.js';
+import { buildZone } from './zonescene.js';
 import { Sky } from './sky.js';
 import { paintIsland } from './textures.js';
 import { ViewModel } from './viewmodel.js';
@@ -26,18 +29,18 @@ import { combos } from '../sim/combine.js';
 import { ZombieView } from './zombies3d.js';
 
 const canvas = document.querySelector('#view'), ui = document.querySelector('#ui');
-const load = document.createElement('div'); load.className = 'load'; load.textContent = 'Створюю острів…'; ui.append(load);
-await new Promise((r) => setTimeout(r, 40));
+const load = document.createElement('div'); load.className = 'load'; ui.append(load);
 
-const opts = { quality: 'mid', sens: 1, volume: 0.7 };
+const opts = { quality: 'mid', sens: 1, volume: 0.7, map: 'zone' }; // map: zone | island
 try { Object.assign(opts, JSON.parse(localStorage.getItem('shutan-opts'))); } catch { /* типові */ }
 
-const map = generateWorld(), island = paintIsland(map);
+load.textContent = opts.map === 'island' ? 'Створюю острів…' : 'Створюю Зону…'; await new Promise((r) => setTimeout(r, 40));
+const ZONE = opts.map !== 'island', map = ZONE ? generateZone() : generateWorld(), island = ZONE ? null : paintIsland(map);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, 1100); camera.rotation.order = 'YXZ'; scene.add(camera);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, ZONE ? 7000 : 1100); camera.rotation.order = 'YXZ'; scene.add(camera);
 const env = makeEnv(renderer); scene.environment = env;
-const sky = new Sky(scene), scenery = buildScenery(map, island, scene), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), vm = new ViewModel(env), sound = new Sound();
+const sky = new Sky(scene), scenery = ZONE ? buildZone(map, scene, renderer, sky) : buildScenery(map, island, scene), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), vm = new ViewModel(env), sound = new Sound();
 const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.position.set(0.15, -0.15, 0); torch.target.position.set(0, -0.05, -5); camera.add(torch, torch.target);
 
 const conn = new LocalConnection(map), layer = document.createElement('div'); ui.append(layer);
@@ -72,13 +75,13 @@ const face = () => { input.yaw = conn.me.yaw; input.pitch = 0; input.crouch = fa
 const menu = document.createElement('div'); menu.className = 'menu'; ui.append(menu);
 let started = false;
 function drawMenu() {
-  const can = started || LocalConnection.hasSave(), key = (k, t) => `<span><kbd>${k}</kbd>${t}</span>`;
-  menu.innerHTML = `<h1>Шутан</h1><p>Острів після зараження. Шукай їжу, воду та зброю, тримайся тихо і доживи до ранку.</p>
+  const can = started || LocalConnection.hasSave(conn.kind), key = (k, t) => `<span><kbd>${k}</kbd>${t}</span>`;
+  menu.innerHTML = `<h1>Шутан</h1><p>${ZONE ? 'Чорнобильська зона після зараження, 24 км від краю до краю.' : 'Острів після зараження.'} Шукай їжу, воду та зброю, тримайся тихо і доживи до ранку.</p>
     <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}<button id="new" class="${can ? 'alt' : ''}">Нова гра</button></div>
-    <div class="opts"><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
+    <div class="opts"><label for="mp">Мапа</label><select id="mp"><option value="zone">Чорнобильська зона</option><option value="island">Острів</option></select><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
     <label for="se">Чутливість миші</label><input id="se" type="range" min="0.2" max="3" step="0.05"><label for="vo">Гучність</label><input id="vo" type="range" min="0" max="1" step="0.05"></div>
     <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'перезарядка, заклин'], ['E', 'взяти, сісти в авто, розібрати здобич'], ['1–8', 'швидкі комірки'], ['Q', 'взяти в руки, поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'мапа'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
-  const $ = (s) => menu.querySelector(s); $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
+  const $ = (s) => menu.querySelector(s); $('#mp').value = ZONE ? 'zone' : 'island'; $('#mp').onchange = (e) => { opts.map = e.target.value; if (started) conn.save(); apply(); location.reload(); }; $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
   $('#q').onchange = (e) => { opts.quality = e.target.value; apply(); }; $('#se').oninput = (e) => { opts.sens = +e.target.value; apply(); }; $('#vo').oninput = (e) => { opts.volume = +e.target.value; apply(); };
   if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true); debris.clear(); } begin(!started); };
   let sure = !can; $('#new').onclick = (e) => { if (!sure) { sure = true; e.target.textContent = 'Стерти прогрес і почати'; return; } conn.reset(false); debris.clear(); begin(true); };
@@ -151,10 +154,11 @@ function syncLoot(world, x, z) {
 }
 
 // ---------- кадр ----------
+const VIEW = ZONE && (({ x, z }) => ({ x, z, y: map.terrain.height(x, z) }))(map.plan.structs.find((s) => s.type === 'wheel'));
 let last = performance.now(), t = 0, eye = PLAYER.eye, eyeY = null, walked = 0, beat = 0, fps = 60;
 function surface(me) {
   if (me.y < 0.1) return 'water'; if (me.vehicle !== null) return 'road';
-  if (map.buildings.some((b) => b.inside && me.x > b.inside.minX && me.x < b.inside.maxX && me.z > b.inside.minZ && me.z < b.inside.maxZ)) return 'wood';
+  if (buildingAt(conn.world, me.x, me.z)) return ZONE ? 'road' : 'wood';
   return map.isRoad(me.x, me.z) ? 'road' : 'grass';
 }
 function loop(now) {
@@ -177,8 +181,9 @@ function frame(now) {
   const st = w.weaponOf(me), zoom = me.held !== null && st.mag ? Math.max(1.32, st.zoom * (st.zoom > 1 ? 1.15 : 1.32)) : 1, scoped = vm.scope && vm.ads > 0.82 && me.held !== null;
   scenery.sync(w); cars.update(w, camera.position, dt, car ? p : null, car?.uid, !third);
   if (mode === 'menu' && !started) {
-    const v = map.places[0], a = t * 0.03 + 2.2, x = v.x + Math.cos(a) * 62, z = v.z + Math.sin(a) * 62;
-    camera.position.set(x, map.terrain.height(x, z) + 15, z); camera.lookAt(v.x, v.y + 3, v.z); camera.fov = 60; sky.update(16.9, v, t);
+    // Титульний краєвид: село на острові або парк із колесом у Прип'яті
+    const v = ZONE ? VIEW : map.places[0], a = t * 0.03 + 2.2, R = ZONE ? 75 : 62, x = v.x + Math.cos(a) * R, z = v.z + Math.sin(a) * R; if (ZONE) map.focus([v], 2);
+    camera.position.set(x, map.terrain.height(x, z) + (ZONE ? 24 : 15), z); camera.lookAt(v.x, v.y + (ZONE ? 11 : 3), v.z); camera.fov = 60; sky.update(16.9, v, t);
   } else {
     const dead = !me.alive; eye = lerp(eye, dead ? 0.25 : me.crouched ? PLAYER.crouchEye : PLAYER.eye, Math.min(1, dt * (dead ? 5 : 11)));
     if (eyeY === null || Math.abs(p.y - eyeY) > 1.2 || !me.grounded) eyeY = p.y; else eyeY = lerp(eyeY, p.y, Math.min(1, dt * 16));
@@ -201,8 +206,8 @@ function frame(now) {
     if (me.alive && me.hp < 30 && mode === 'play' && (beat -= dt) < 0) { beat = 0.6 + me.hp / 45; sound.heart(); }
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; const roof = map.buildings.some((b) => b.inside && p.x > b.inside.minX && p.x < b.inside.maxX && p.z > b.inside.minZ && p.z < b.inside.maxZ); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
-  torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : 13) : 0; scenery.water.position.set(0, Math.sin(t * 0.5) * 0.04, 0);
+  sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
+  torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : 13) : 0; scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
   scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); fx.update(dt); debris.update(mode === 'play' ? dt : 0, sound);
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 
@@ -218,5 +223,6 @@ function frame(now) {
     hud.update(w, me, dt, { ads: vm.ads > 0.5, prompt, scope: scoped, t, car, lastCar, spread: st.mag ? 5 + (st.spread ?? 1) * 3 + Math.min(me.pace, 6) * 1.5 + vm.kick * 12 : 4 });
   }
 }
+if (ZONE) { map.focus([VIEW], 99); scenery.build(9e9); } // перший краєвид складаємо, поки видно напис
 drawMenu(); hud.hud.hidden = true; apply(); renderer.compile(scene, camera); load.remove(); requestAnimationFrame(loop);
 if (import.meta.env.DEV) window.__game = { frame, handle, conn, input, renderer, scene, camera, sky, map, vm, hud, cars, debris, fx, post, animals, extra, scenery, setMode, setOpen, begin, get fps() { return fps; } };

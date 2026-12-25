@@ -19,7 +19,9 @@ export const FLAGS = {
 export const KITS = {
   combat: { name: 'Штурмовик', wear: ['opscore', 'warmask', 'ubacs', 'tacgloves', 'combatpants', 'assaultboots', 'carrier', 'raidpack'], mods: ['nvg', 'headset', 'ceramic', 'ceramic', 'magpouch', 'magpouch', 'magpouch', 'medpouch', 'kneepads', 'elbowpads', 'radio'], items: [['ak'], ['reddot'], ['silencer'], ['magak'], ['magak'], ['magak'], ['ammo545', 60], ['bandage', 4], ['medkit']] },
   medic: { name: 'Медик', items: [['medkit'], ['bandage', 5], ['tourniquet'], ['suture'], ['pills', 4], ['painkillers', 4], ['charcoal', 3], ['bloodbag'], ['ivset'], ['bloodtest']] },
-  camp: { name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 6], ['stick', 4], ['rope', 2], ['rawmeat', 3]] },
+  camp: { name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 18], ['tripod'], ['spit'], ['grill'], ['rack'], ['logseat'], ['canopy'], ['hide', 2], ['rope', 2], ['rawmeat', 3]] },
+  craft: { name: 'Майстер', items: [['toolbox'], ['hammer'], ['sewkit'], ['knife'], ['axe'], ['scrap', 8], ['wire', 6], ['nails', 40], ['cloth', 20], ['tanned', 8], ['rope', 4], ['board', 4], ['powder', 8], ['glue', 3], ['tin', 4], ['fat', 4], ['stick', 5]] },
+  toys: { name: 'Дрібниці', items: [['radio'], ['alarm'], ['harmonica'], ['lamp'], ['lighter'], ['flare', 1], ['flare', 1], ['torch']] },
   tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
 };
 
@@ -73,7 +75,7 @@ export function cheat(w, p, a) {
     case 'car': if (VEHICLES[a.kind] && p.vehicle === null) { const s = spot(w, p, 7, 2.6); if (!s) { w.say(p, 'Тут немає рівного місця для авто'); break; } const v = makeCar(w, { type: a.kind, x: s[0], z: s[1], yaw: p.yaw + Math.PI / 2 }, true); v.hp = 100; v.fuel = VEHICLES[a.kind].tank; w.vehicles.push(v); } break;
     case 'clear': { const far = (b) => Math.hypot(b.x - p.x, b.z - p.z) > 200; w.zombies = w.zombies.filter(far); w.animals = w.animals.filter((b) => far(b) || !SPECIES[b.type].hunter); w.say(p, 'Зомбі та хижаків поруч прибрано'); break; }
     case 'time': if (Number.isFinite(a.h)) { const t = Math.floor(w.time / 24) * 24 + clamp(a.h, 0, 23.99); w.time = t > w.time ? t : t + 24; } break; // час іде лише вперед
-    case 'rain': { const r = clamp(+a.v || 0, 0, 1); Object.assign(w.weather, { rain: r, to: r, next: 400 }); break; }
+    case 'rain': { const r = clamp(+a.v || 0, 0, 1); Object.assign(w.weather, { rain: r, to: r, next: 400, film: r, mud: r }); break; }
     case 'go': go(w, p, +a.x, +a.z); break;
   }
 }

@@ -13,10 +13,10 @@ export function mv(name, ...list) { return list.flat(9).map((g) => { g.userData.
 export function rod(m, a, c, r, color, r1 = r, n = 10) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...c), d = B.clone().sub(A), g = cyl(r1, r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return P(m, g, color, A.add(B).multiplyScalar(0.5).toArray());
 }
-const wrapped = (y0, y1, r, c = RAG, n = 6) => Array.from({ length: n }, (_, i) => P('matte', torus(r, 0.0042, 16), c, [0, y0 + (y1 - y0) * (i + 0.5) / n, 0], [H + 0.16 * (i % 2 ? 1 : -1), 0, 0], [1, 1, Math.max(1, (y1 - y0) / n / 0.0075)])); // обмотка держака
+export const wrapped = (y0, y1, r, c = RAG, n = 6) => Array.from({ length: n }, (_, i) => P('matte', torus(r, 0.0042, 16), c, [0, y0 + (y1 - y0) * (i + 0.5) / n, 0], [H + 0.16 * (i % 2 ? 1 : -1), 0, 0], [1, 1, Math.max(1, (y1 - y0) / n / 0.0075)])); // обмотка держака
 const taped = (z0, z1, y, w, h, c = TAPE, n = 5) => Array.from({ length: n }, (_, i) => b('matte', w, h, Math.abs(z1 - z0) / n * 0.94, c, [0, y, z0 + (z1 - z0) * (i + 0.5) / n], [0, 0, (i % 2 ? 1 : -1) * 0.012], undefined, 0.004));
-const handle = (y0, y1, r, c = WOOD, k = 1.2) => P('wood', lathe([[0, y0], [r * 1.12, y0 + 0.002], [r * 1.18, y0 + 0.02], [r, y0 + 0.07], [r * 0.96, (y0 + y1) / 2], [r, y1 - 0.02], [r * 0.95, y1], [0, y1]], 16), c, [0, 0, 0], [0, 0, 0], [0.86, 1, k]);
-const blade = (pts, w, c, bev = 0.0012) => pr('metal', pts, w, c, 0, bev);
+export const handle = (y0, y1, r, c = WOOD, k = 1.2) => P('wood', lathe([[0, y0], [r * 1.12, y0 + 0.002], [r * 1.18, y0 + 0.02], [r, y0 + 0.07], [r * 0.96, (y0 + y1) / 2], [r, y1 - 0.02], [r * 0.95, y1], [0, y1]], 16), c, [0, 0, 0], [0, 0, 0], [0.86, 1, k]);
+export const blade = (pts, w, c, bev = 0.0012) => pr('metal', pts, w, c, 0, bev);
 const flat = (pts, w, c, p = [0, 0, 0]) => P('metal', profile(soften(pts, 0.012), w, 0.0009), c, p, [0, H, 0]); // пластина, повернута лицем уперед
 
 /** Двостволка: end: де кінчаються стволи, sawn: обріз без приклада. */

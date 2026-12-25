@@ -1,17 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GRIPS, LOADS, MELEE } from '../src/client/motions.js';
-import { RECIPES } from '../src/sim/survival.js';
+import { CATS, RECIPES } from '../src/sim/survival.js';
 import { World } from '../src/sim/world.js';
 import { generateWorld } from '../src/sim/worldgen.js';
-import { allItems, countItem, containersOf, sizeOf, cargoSize } from '../src/sim/inventory.js';
+import { allItems, countItem, containersOf, sizeOf, cargoSize, takeItem } from '../src/sim/inventory.js';
 import { ITEMS, LOOT_TABLES, fitsAtt, magFor, partFor, weaponStats } from '../src/sim/items.js';
 import { ILLS, suits } from '../src/sim/health.js';
 import { SPECIES, hurtAnimal, makeAnimal } from '../src/sim/animals.js';
 import { JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombies.js';
-import { ANIMALS, ZOMBIE } from '../src/sim/config.js';
+import { ANIMALS, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
 import { VEHICLES, carTrouble, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
-import { FIRE_MODS, broadcast, fireSlots, makeFire, sip } from '../src/sim/camp.js';
+import { fireSlots, makeFire, sip } from '../src/sim/camp.js';
+import { STATIONS, broadcast, freqOf, signal } from '../src/sim/radio.js';
 import { appable, exeOf } from '../tools/play.mjs';
 import { KITS } from '../src/sim/cheats.js';
 import { MODULES, WEARABLES, batter, wornStats } from '../src/sim/wear.js';
@@ -482,7 +483,7 @@ test('убиті звірі й зомбі вертаються через пів
 });
 
 // ---------- спорядження, табір, догляд за зброєю ----------
-const camp = (up = {}) => { const [w, p] = fresh(); w.zombies = []; w.loot.clear(); tele(w, p, ...field); w.weather = { rain: 0, to: 0, next: 1e9 }; const f = makeFire(w, p.x + 1.4, p.y, p.z, 500); f.up = up; w.fires = [f]; p.gear.back = w.make('milpack'); return [w, p, f]; };
+const camp = () => { const [w, p] = fresh(); w.zombies = []; w.loot.clear(); tele(w, p, ...field); w.weather = { rain: 0, to: 0, next: 1e9 }; const f = makeFire(w, p.x + 1.4, p.y, p.z, 500); w.fires = [f]; p.gear.back = w.make('milpack'); return [w, p, f]; };
 test('підсумки на розгрузці тримають лише своє, рація говорить, коли її носять', () => {
   const [w, p] = camp(); const v = (p.gear.vest = w.make('chestrig')), put = (it, slot) => { p.gear.carry = it; w.action('p', { type: 'put', uid: it.uid, to: { kind: 'att', owner: v.uid, slot } }); };
   const a = w.make('magpouch'), r = w.make('radio'); put(a, 'pouch1'); assert.equal(v.att.pouch1, a); put(r, 'clip'); assert.equal(v.att.clip, r); assert.ok(containersOf(p).includes(a));
@@ -504,12 +505,39 @@ test('кущ дає палиці, доки не обламаний; палиця
   for (let i = 0; i < 5; i++) { w.finishForage(p, o.id ?? Object.keys(map.breakables).find((k) => map.breakables[k] === o)); } assert.equal(has(p, 'stick') + [...w.loot.values()].filter((l) => l.it.item === 'stick').reduce((a, l) => a + l.it.count, 0), 3);
   const id = Object.keys(RECIPES).find((k) => RECIPES[k].need.stick && RECIPES[k].out?.[0] === 'wood'); assert.ok(id); w.action('p', { type: 'craft', id }); run(w, 4); assert.ok(has(p, 'wood') >= 1);
 });
-test('вогнище з модами: коло, піч, рожен; казан кип\'ятить воду й варить юшку', () => {
-  const [w, p, f] = camp(); for (const [i, n] of [['stone', 10], ['stone', 10], ['stick', 5], ['stick', 5]]) w.stow(p, w.make(i, n)); w.action('p', { type: 'fire', uid: f.uid, do: 'up', mod: 'stove' }); assert.equal(p.action, null, 'спершу коло');
-  for (const m of ['ring', 'spit', 'stove']) { w.action('p', { type: 'fire', uid: f.uid, do: 'up', mod: m }); run(w, FIRE_MODS[m].time + 0.3); assert.ok(f.up[m], m); } assert.equal(has(p, 'stone'), 2); assert.deepEqual(fireSlots(f), ['spit1', 'spit2', 'spit3', 'pot', 'pot2']);
-  const c = w.make('pot', 1, { water: 3, dirty: true }); p.gear.carry = c; w.action('p', { type: 'put', uid: c.uid, to: { kind: 'att', owner: f.uid, slot: 'pot' } }); assert.equal(f.att.pot, c); const m = w.make('rawmeat', 1); f.att.spit1 = m; c.cargo.push(Object.assign(w.make('rawmeat'), { cx: 0, cy: 0, cr: 0 }));
-  run(w, 17); assert.equal(m.item, 'meat'); assert.equal(c.dirty, false); run(w, 10); assert.ok(c.soup, 'юшка'); p.food = 10; const left = c.soup.left; sip(w, p, c); assert.ok(p.food > 30 && (c.soup?.left ?? 0) === left - 1);
-  w.action('p', { type: 'fire', uid: f.uid, do: 'out' }); assert.ok(f.fuel <= 0);
+test('вогнище: рівні з каміння, решта модулями; казан кип\'ятить воду й варить юшку', () => {
+  const [w, p, f] = camp(); w.stow(p, w.make('stone', 6)); w.stow(p, w.make('stone', 6)); w.stow(p, w.make('stone', 6)); const up = () => { w.action('p', { type: 'fire', uid: f.uid, do: 'up' }); run(w, 10); };
+  up(); assert.equal(f.level, 2); up(); assert.equal(f.level, 3); assert.equal(has(p, 'stone'), 0); up(); assert.equal(f.level, 3, 'вище нема куди'); assert.ok(fireSlots(f).includes('pot2') && !fireSlots(f).includes('fgrate'));
+  const hang = (it, slot) => { p.gear.carry = it; w.action('p', { type: 'put', uid: it.uid, to: { kind: 'att', owner: f.uid, slot } }); return f.att[slot] === it; };
+  assert.ok(!hang(w.make('rawmeat'), 'spit1'), 'без рожна нема на що'); assert.ok(hang(w.make('spit'), 'fover')); assert.ok(!hang(w.make('grill'), 'fover'), 'решітка стоїть в іншому місці'); assert.ok(hang(w.make('rack'), 'fside1'));
+  const c = w.make('pot', 1, { water: 3, dirty: true }), m = w.make('rawmeat'), d = w.make('hide'); assert.ok(hang(c, 'pot2')); assert.ok(hang(m, 'spit1')); assert.ok(hang(d, 'dry1')); c.cargo.push(Object.assign(w.make('rawmeat'), { cx: 0, cy: 0, cr: 0 })); f.fuel = 900;
+  run(w, 17); assert.equal(m.item, 'meat'); assert.equal(c.dirty, false); run(w, 10); assert.ok(c.soup, 'юшка'); p.food = 10; const left = c.soup.left; sip(w, p, c); assert.ok(p.food > 30 && (c.soup?.left ?? 0) === left - 1); run(w, 25); assert.equal(d.item, 'tanned');
+  p.gear.carry = null; w.action('p', { type: 'take', uid: f.att.fover.uid }); run(w, 0.1); assert.equal(f.att.spit1, null); assert.ok([...w.loot.values()].some((l) => l.it === m), 'м\'ясо зі знятого рожна лягає поруч'); w.action('p', { type: 'fire', uid: f.uid, do: 'out' }); assert.ok(f.fuel <= 0);
+});
+test('вогнище зі старого збереження: моди стають рівнем і модулями', () => {
+  const [w, p, f] = camp(); delete f.level; f.up = { ring: true, stove: true, spit: true, roof: true, log: true }; f.att = { pot: w.make('pot'), pot2: w.make('tinpot'), spit1: w.make('meat') }; const d = JSON.parse(JSON.stringify(w.save())); d.v = 6;
+  const w2 = new World({ map, seed: 9 }); assert.ok(w2.load(d)); const q = w2.fires[0]; assert.equal(q.level, 3); assert.deepEqual([q.att.fover.item, q.att.froof.item, q.att.fside1.item, q.att.pot2.item, q.att.pot3.item, q.att.spit1.item], ['spit', 'canopy', 'logseat', 'pot', 'tinpot', 'meat']); run(w2, 1);
+});
+test('рація: вмикач, канали, частоти, пошук, станції', () => {
+  const [w, p] = camp(), r = w.make('radio'); p.gear.carry = r; const heard = [], emit = w.emit; w.emit = (e) => { if (e.type === 'radio') heard.push(e); emit.call(w, e); }; const turn = (what, n) => w.action('p', { type: 'gadget', uid: r.uid, do: what, n });
+  turn('power'); assert.ok(r.on); assert.equal(freqOf(r), STATIONS.weather.f); run(w, 4); assert.equal(heard[0].id, 'weather'); turn('ch', 1); assert.equal(r.ch, 1); run(w, 4); assert.equal(heard[1].id, 'army');
+  turn('freq', 4); assert.equal(freqOf(r), STATIONS.army.f + 4); heard.length = 0; run(w, 8); assert.equal(heard.length, 0, 'між станціями лише шум'); turn('scan', 1); assert.equal(freqOf(r), STATIONS.stalkers.f); turn('ch', -1); assert.equal(freqOf(r), STATIONS.weather.f, 'канал пам\'ятає свою частоту'); turn('ch', -1); assert.equal(r.ch, 7);
+  turn('freq', -9999); assert.ok(freqOf(r) >= RADIO.min); turn('freq', NaN); turn('нічого'); assert.ok(p.log.length >= 2); turn('power'); run(w, 0.2); assert.equal(p.air, null); assert.ok(signal(w, p, STATIONS.army.f + 1).k < signal(w, p, STATIONS.army.f).k); for (const id of Object.keys(STATIONS)) assert.ok(broadcast(w, p, id).length > 3, id);
+});
+test('дрібні речі: будильник дзвонить, фальшфеєр горить на землі, запальничка замість сірників, лампу доливають', () => {
+  const [w, p] = camp(); w.fires = []; const a = w.make('alarm'), rings = [], emit = w.emit; w.emit = (e) => { if (e.type === 'ring') rings.push(e); emit.call(w, e); }; p.gear.carry = a; w.action('p', { type: 'gadget', uid: a.uid, do: 'set', n: 15 }); run(w, 14); assert.equal(rings.length, 0); w.action('p', { type: 'throw' }); assert.equal(p.gear.carry, null); run(w, 3); assert.ok(rings.length >= 1); assert.ok(Math.hypot(rings[0].x - p.x, rings[0].z - p.z) > 4, 'дзвонить там, куди кинули');
+  const f = w.make('flare'); w.stow(p, f); w.action('p', { type: 'use', uid: f.uid }); assert.ok(f.lit); w.action('p', { type: 'throw' }); run(w, 5); assert.ok(w.glow.some((l) => l.it === f)); run(w, GADGET.flare); assert.ok(!w.loot.has(f.uid), 'догорів');
+  takeItem(p, 'matches', 99); const z = w.make('lighter'), t = w.make('torch'); w.stow(p, z); w.stow(p, t); w.action('p', { type: 'use', uid: t.uid }); assert.ok(t.lit); assert.equal(z.left, ITEMS.lighter.sparks - 1); w.action('p', { type: 'use', uid: t.uid }); assert.ok(!t.lit);
+  const L = w.make('lamp'); L.left = 0; p.gear.carry = L; w.stow(p, w.make('fat', 2)); w.action('p', { type: 'use', uid: L.uid }); assert.ok(!L.lit); w.action('p', { type: 'gadget', uid: L.uid, do: 'refuel' }); w.action('p', { type: 'use', uid: L.uid }); assert.ok(L.lit);
+});
+test('режими вогню: черга, одиночні, по три', () => {
+  const [w, p] = camp(); const g = arm(w, p, 'ak', 30), hold = (t) => { const n = g.ammo; w.setInput('p', { fire: true }); run(w, t); w.setInput('p', {}); run(w, 0.4); return n - g.ammo; }; g.cond = 100; assert.ok(hold(0.6) > 3); w.action('p', { type: 'mode' }); assert.equal(hold(0.6), 1);
+  const m = arm(w, p, 'mp5', 30); run(w, 0.5); w.action('p', { type: 'gadget', uid: m.uid, do: 'mode', n: ITEMS.mp5.modes.indexOf('burst') }); const n = m.ammo; w.setInput('p', { fire: true }); w.step(); w.setInput('p', {}); run(w, 0.6); assert.equal(n - m.ammo, 3);
+});
+test('рецепти: усе існує, має розділ, і кожен матеріал десь береться', () => {
+  const found = new Set([...Object.values(LOOT_TABLES).flat().map((r) => r[0]), ...Object.values(SPECIES).flatMap((s) => Object.keys(s.give)), 'bone', 'fat', 'stick', 'stone', 'wood', 'tin', 'bottle', 'feather', 'antler', 'guts', 'hide', 'haunch', 'jerky']), made = new Set(Object.values(RECIPES).map((R) => R.out?.[0]));
+  for (const [id, R] of Object.entries(RECIPES)) { assert.ok(CATS[R.cat], `${id}: розділ`); assert.ok(R.time > 0 && R.about && R.name, id); if (R.out) assert.ok(ITEMS[R.out[0]] && R.out[1] <= (ITEMS[R.out[0]].stack ?? 1), `${id}: ${R.out}`); for (const t of [R.tool, R.with]) if (t) assert.ok(t === 'axe' || ITEMS[t], `${id}: ${t}`); for (const i of Object.keys(R.need)) assert.ok(ITEMS[i] && (found.has(i) || made.has(i)), `${id}: ${i} ніде взяти`); }
+  assert.ok(Object.keys(RECIPES).length > 120); for (const c of Object.keys(CATS)) assert.ok(Object.values(RECIPES).some((R) => R.cat === c), c);
 });
 test('мапа й компас: старе збереження отримує обидва, новий гравець шукає або має свої', () => {
   const [w, p] = fresh(); w.fires = []; const data = JSON.parse(JSON.stringify(w.save())); data.v = 5; delete data.picked; const w2 = new World({ map, seed: 9 }); assert.ok(w2.load(data)); const q = w2.players.get('p'); const all = (i) => has(q, i) + [...w2.loot.values()].filter((l) => l.it.item === i).length; assert.ok(all('map') >= 1 && all('compass') >= 1);

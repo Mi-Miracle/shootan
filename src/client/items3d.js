@@ -3,6 +3,7 @@ import { ITEMS } from '../sim/items.js';
 import { carColor } from './carspecs.js';
 import { MATS, P, ball, box, cap, carPaint, cyl, lathe, mats, merge, profile, soften, torus } from './parts.js';
 import { ARMS, ARM_GUNS, mv } from './arms3d.js';
+import { ARSENAL, ARSENAL_GUNS } from './arsenal3d.js';
 import { CAMP_MODELS } from './campitems.js';
 import { clothMat, foldedGeo, skinMat, wearBone, wearMesh } from './human.js';
 import { GEAR_MODELS, PACKS, coverGeo, padGeo, rainGeo } from './wardrobe.js';
@@ -15,7 +16,7 @@ const ribs = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / (n - 1))).fl
 const guard = (z, y, w = 0.055, c = DARK) => [b('metal', 0.009, 0.0025, w, c, [0, y - 0.03, z]), b('metal', 0.009, 0.03, 0.0025, c, [0, y - 0.015, z - w / 2]), hook(z + 0.003, y)];
 
 // ---------- етикетки: один атлас 6×6 ----------
-const CELL = { stew: 0, beans: 1, chocolate: 2, water: 3, cola: 4, ammo9: 5, ammo12: 6, ammo762: 7, ammo545: 8, cross: 9, bandage: 10, oil: 11, battery: 12, tool: 13, ammo25: 14, pain: 15, coal: 16, vita: 17, salts: 18, chlor: 19, iodine: 20, saline: 21, blood: 22, test: 23, kit: 24, map: 25, lube: 26, gunkit: 27 }, CELLS = 6;
+const CELL = { stew: 0, beans: 1, chocolate: 2, water: 3, cola: 4, ammo9: 5, ammo12: 6, ammo762: 7, ammo545: 8, cross: 9, bandage: 10, oil: 11, battery: 12, tool: 13, ammo25: 14, pain: 15, coal: 16, vita: 17, salts: 18, chlor: 19, iodine: 20, saline: 21, blood: 22, test: 23, kit: 24, map: 25, lube: 26, gunkit: 27, ammo39: 28, ammo939: 29 }, CELLS = 6;
 function atlas() {
   const k = 256, n = k * CELLS, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
   const cell = (id, bg, f) => { const i = CELL[id]; g.save(); g.translate((i % CELLS) * k, Math.floor(i / CELLS) * k); g.beginPath(); g.rect(0, 0, k, k); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, k, k); f(); for (let q = 0; q < 260; q++) { g.fillStyle = `rgba(${q % 2 ? '0,0,0' : '255,240,210'},${Math.random() * 0.09})`; g.fillRect(Math.random() * k, Math.random() * k, 1 + Math.random() * 14, 1 + Math.random() * 2); } g.restore(); };
@@ -26,7 +27,7 @@ function atlas() {
   cell('chocolate', '#5b2030', () => { g.fillStyle = '#d2b15a'; g.fillRect(0, 60, k, 6); g.fillRect(0, 190, k, 6); t('МОЛОЧНИЙ', 128, 112, 34, '#ecd9a0', 400); t('ШОКОЛАД', 128, 158, 46, '#ecd9a0'); });
   cell('water', '#dfe9ec', () => { g.fillStyle = '#2f78a8'; g.fillRect(0, 150, k, 106); twice((x) => { t('ДЖЕРЕЛО', x, 100, 28, '#1f5c86'); t('0,5 л', x, 210, 26, '#fff', 400); }); });
   cell('cola', '#a82a22', () => { twice((x) => { t('КОЛА', x, 145, 50, '#f4ead8'); }); g.fillStyle = '#f4ead8'; g.fillRect(0, 170, k, 7); });
-  for (const [id, bg, cal] of [['ammo9', '#9a8a5c', '9×18'], ['ammo12', '#8f3c28', '12/70'], ['ammo762', '#6f6a45', '7,62×54'], ['ammo545', '#5a6249', '5,45×39'], ['ammo25', '#7d5a3c', '7,62×25']]) cell(id, bg, () => { g.fillStyle = 'rgba(20,16,8,.75)'; g.fillRect(0, 0, k, 16); t(cal, 128, 128, 58, '#1c170d'); t('ПАТРОНИ', 128, 178, 34, '#1c170d', 400); });
+  for (const [id, bg, cal] of [['ammo9', '#9a8a5c', '9×18'], ['ammo12', '#8f3c28', '12/70'], ['ammo762', '#6f6a45', '7,62×54'], ['ammo545', '#5a6249', '5,45×39'], ['ammo25', '#7d5a3c', '7,62×25'], ['ammo39', '#7a6a3a', '7,62×39'], ['ammo939', '#4c545c', '9×39']]) cell(id, bg, () => { g.fillStyle = 'rgba(20,16,8,.75)'; g.fillRect(0, 0, k, 16); t(cal, 128, 128, 58, '#1c170d'); t('ПАТРОНИ', 128, 178, 34, '#1c170d', 400); });
   cell('cross', '#8c2a22', () => { g.fillStyle = '#efe8d8'; g.beginPath(); g.arc(128, 128, 84, 0, 7); g.fill(); g.fillStyle = '#a82a22'; g.fillRect(106, 68, 44, 120); g.fillRect(68, 106, 120, 44); });
   cell('bandage', '#cfc5a6', () => { g.fillStyle = '#a3342a'; g.fillRect(112, 26, 32, 92); g.fillRect(82, 56, 92, 32); t('БИНТ', 128, 172, 50, '#4a3f28'); t('стерильний', 128, 210, 28, '#4a3f28', 400); });
   cell('oil', '#6b2620', () => { t('БЕНЗИН', 128, 120, 52, '#e4cf9c'); t('20 л', 128, 176, 44, '#e4cf9c', 400); });
@@ -65,7 +66,7 @@ const shellRound = (x, y, z, r = 0.0055, l = 0.03, rx = 0) => [P('metal', cyl(r,
 
 // Зброя дивиться в -z, нуль біля спускового гачка. Решта зброї в arms3d.js.
 const MODELS = {
-  ...ARMS, ...CAMP_MODELS, ...GEAR_MODELS,
+  ...ARMS, ...ARSENAL, ...CAMP_MODELS, ...GEAR_MODELS,
   ak: () => [
     pr('metal', [[-0.2, -0.004], [0.115, -0.004], [0.122, 0.01], [0.122, 0.046], [-0.2, 0.046]], 0.033, DARK), pr('metal', [[-0.135, 0.046], [0.112, 0.046], [0.114, 0.062], [0.102, 0.073], [-0.135, 0.073]], 0.031, DARK, 0, 0.007),
     ...ribs(6, (i) => [b('metal', 0.031, 0.0035, 0.007, DARK, [0, 0.0735, -0.11 + i * 0.035])]), b('metal', 0.004, 0.016, 0.075, '#8b8d8c', [0.0165, 0.052, -0.055]), ...mv('bolt', P('metal', cyl(0.0045, 0.0045, 0.03, 10), STEEL, [0.03, 0.052, -0.095], [0, 0, H])), b('metal', 0.003, 0.009, 0.12, STEEL, [0.0185, 0.03, -0.01], [0.06, 0, 0]),
@@ -202,13 +203,13 @@ export function wheelParts(r, w) { // вісь обертання вздовж x
     ...Array.from({ length: 5 }, (_, i) => { const a = i / 5 * Math.PI * 2; return [-1, 1].map((s) => P('metal', cyl(0.011 * k, 0.011 * k, 0.02, 6), '#77766e', [s * t * 0.62, Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34], [0, 0, H])); }).flat(),
     ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return P('matte', cyl(r * 0.055, r * 0.055, w * 0.35, 12), '#0d0d0d', [0, Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5], [0, 0, H]); })];
 }
-for (const [id, n, loose] of [['ammo9', 6, [0.0055, 0.024]], ['ammo12', 3, [0.0095, 0.05]], ['ammo762', 4, [0.0062, 0.05]], ['ammo545', 5, [0.0052, 0.042]], ['ammo25', 6, [0.0052, 0.03]]])
-  MODELS[id] = () => [b('matte', 0.115, 0.05, 0.075, { ammo9: '#9a8a5c', ammo12: '#8f3c28', ammo762: '#6f6a45', ammo545: '#5a6249', ammo25: '#7d5a3c' }[id], [0, 0.026, 0], undefined, undefined, 0.002), L(id, new THREE.PlaneGeometry(0.11, 0.07), [0, 0.0516, 0], [-H, 0, 0]), L(id, new THREE.PlaneGeometry(0.11, 0.045), [0, 0.026, 0.038]),
+for (const [id, n, loose] of [['ammo9', 6, [0.0055, 0.024]], ['ammo12', 3, [0.0095, 0.05]], ['ammo762', 4, [0.0062, 0.05]], ['ammo545', 5, [0.0052, 0.042]], ['ammo25', 6, [0.0052, 0.03]], ['ammo39', 5, [0.0058, 0.043]], ['ammo939', 5, [0.006, 0.044]]])
+  MODELS[id] = () => [b('matte', 0.115, 0.05, 0.075, { ammo9: '#9a8a5c', ammo12: '#8f3c28', ammo762: '#6f6a45', ammo545: '#5a6249', ammo25: '#7d5a3c', ammo39: '#7a6a3a', ammo939: '#4c545c' }[id], [0, 0.026, 0], undefined, undefined, 0.002), L(id, new THREE.PlaneGeometry(0.11, 0.07), [0, 0.0516, 0], [-H, 0, 0]), L(id, new THREE.PlaneGeometry(0.11, 0.045), [0, 0.026, 0.038]),
     ...Array.from({ length: n }, (_, i) => id === 'ammo12' ? [P('matte', cyl(0.0095, 0.0095, 0.045, 14), '#a0281e', [0.075 + (i % 2) * 0.012, 0.0095, -0.03 + i * 0.022], [0, 0, H]), P('metal', cyl(0.01, 0.01, 0.014, 14), BRASS, [0.075 + (i % 2) * 0.012 - 0.024, 0.01, -0.03 + i * 0.022], [0, 0, H])] : shellRound(0.072 + (i % 3) * 0.007, loose[0], -0.03 + i * 0.013, loose[0], loose[1], H)).flat()];
 
 /* sight: лінія прицілювання; muzzle: [y, z]; кріплення модифікацій; руки: права R і ліва L */
 export const GUN = {
-  ...ARM_GUNS,
+  ...ARM_GUNS, ...ARSENAL_GUNS,
   pistol: { sight: 0.0405, muzzle: [0.02, -0.124], under: [-0.003, -0.07], R: [0.002, -0.04, 0.05], L: [-0.012, -0.055, 0.045], hip: [0.15, -0.145, -0.42], ads: -0.4 },
   mp5: { sight: 0.0915, muzzle: [0.034, -0.46], under: [0.002, -0.33], optic: [0.066, -0.03], stock: [0.03, 0.125], mag: true, R: [0.002, -0.045, 0.055], L: [-0.002, 0.0, -0.3], hip: [0.17, -0.19, -0.44], ads: -0.27 },
   shotgun: { sight: 0.0585, muzzle: [0.042, -0.785], under: [0.0, -0.34], R: [0.002, -0.025, 0.075], L: [-0.002, -0.006, -0.22], hip: [0.17, -0.18, -0.42], ads: -0.23 },
@@ -222,7 +223,7 @@ export const OPTIC_LINE = { reddot: 0.034, scope: 0.038 };
 export const upright = (id) => !!ITEMS[id].grip && ITEMS[id].grip !== 'knife';
 const geos = {}, geoOf = (k, f) => (geos[k] ??= merge(f()));
 // Окремий магазин: та сама частина, що й у зброї, з центром у нулі
-const magOf = { magpm: 'pistol', magtt: 'tt', magmp5: 'mp5', magak: 'ak', magsvd: 'svd', drumppsh: 'ppsh', magborz: 'borz' }, BIG = () => akMag(0.27, '#2b2d2a');
+const magOf = { magpm: 'pistol', magtt: 'tt', magmp5: 'mp5', magak: 'ak', magsvd: 'svd', drumppsh: 'ppsh', magborz: 'borz', magakm: 'akm', magsaiga: 'saiga', maguzi: 'uzi', magglock: 'glock', magvss: 'vss' }, BIG = () => akMag(0.27, '#2b2d2a');
 const middle = (l) => { const bb = new THREE.Box3(); for (const g of l) { g.computeBoundingBox(); bb.union(g.boundingBox); } return bb; };
 for (const [id, parts] of [...Object.entries(magOf).map(([m, gun]) => [m, () => MODELS[gun]().filter((g) => g.userData.part === 'mag')]), ['bigmag', BIG]]) MODELS[id] = () => { const l = parts(), c = middle(l).getCenter(new THREE.Vector3()); return l.map((g) => { g.userData = {}; return g.translate(-c.x, -c.y, -c.z); }); };
 /** Верхній набій, який видно в магазині; порожній його не має. */
@@ -233,14 +234,14 @@ export const itemGeo = (id) => geoOf(id, MODELS[id]);
 const moving = {}, partsOf = (id) => (moving[id] ??= (() => { const by = {}; for (const g of itemParts(id)) (by[g.userData.part ?? 'body'] ??= []).push(g); return Object.fromEntries(Object.entries(by).map(([k, l]) => [k, merge(l)])); })());
 // Частини, які можна замінити: приклад і магазин
 function split(id) {
-  if (id !== 'ak' && id !== 'mp5') return null;
-  return { stock: geoOf(`${id}-stock`, id === 'ak' ? () => [pr('wood', [[0.12, 0.044], [0.12, 0.002], [0.2, -0.018], [0.33, -0.068], [0.345, -0.062], [0.345, 0.034], [0.33, 0.04], [0.2, 0.046]], 0.036, WOOD, 0, 0.01), b('metal', 0.037, 0.1, 0.006, STEEL, [0, -0.013, 0.346], undefined, undefined, 0.002), P('metal', torus(0.009, 0.002, 14), STEEL, [0, -0.052, 0.25])] : () => [pr('matte', [[0.13, 0.05], [0.13, 0.008], [0.2, -0.006], [0.34, -0.055], [0.352, -0.05], [0.352, 0.044], [0.2, 0.055]], 0.034, BLACK, 0, 0.009), b('matte', 0.036, 0.105, 0.01, '#0d0d0d', [0, -0.004, 0.355], undefined, undefined, 0.003)]),
-    muzzle: geoOf(`${id}-muzzle`, id === 'ak' ? () => [tube(0.0125, -0.6, -0.672, 0.026, DARK), ...ribs(2, (i) => [b('metal', 0.0265, 0.011, 0.014, BLACK, [0, 0.026, -0.63 - i * 0.022])])] : () => [tube(0.0105, -0.46, -0.482, 0.034, DARK), ...ribs(3, (i) => [b('metal', 0.022, 0.003, 0.006, BLACK, [0, 0.034 + (i - 1) * 0.006, -0.472])])]) };
+  if (!['ak', 'akm', 'mp5'].includes(id)) return null; const ak = id !== 'mp5';
+  return { stock: geoOf(`${ak ? 'ak' : id}-stock`, ak ? () => [pr('wood', [[0.12, 0.044], [0.12, 0.002], [0.2, -0.018], [0.33, -0.068], [0.345, -0.062], [0.345, 0.034], [0.33, 0.04], [0.2, 0.046]], 0.036, WOOD, 0, 0.01), b('metal', 0.037, 0.1, 0.006, STEEL, [0, -0.013, 0.346], undefined, undefined, 0.002), P('metal', torus(0.009, 0.002, 14), STEEL, [0, -0.052, 0.25])] : () => [pr('matte', [[0.13, 0.05], [0.13, 0.008], [0.2, -0.006], [0.34, -0.055], [0.352, -0.05], [0.352, 0.044], [0.2, 0.055]], 0.034, BLACK, 0, 0.009), b('matte', 0.036, 0.105, 0.01, '#0d0d0d', [0, -0.004, 0.355], undefined, undefined, 0.003)]),
+    muzzle: geoOf(`${id}-muzzle`, id === 'akm' ? () => [tube(0.0115, -0.598, -0.64, 0.026, DARK), pr('metal', [[-0.638, 0.0375], [-0.638, 0.0145], [-0.668, 0.0145]], 0.021, DARK, 0, 0.002), tube(0.0055, -0.6395, -0.641, 0.026, '#060606', 'matte')] : id === 'ak' ? () => [tube(0.0125, -0.6, -0.672, 0.026, DARK), ...ribs(2, (i) => [b('metal', 0.0265, 0.011, 0.014, BLACK, [0, 0.026, -0.63 - i * 0.022])])] : () => [tube(0.0105, -0.46, -0.482, 0.034, DARK), ...ribs(3, (i) => [b('metal', 0.022, 0.003, 0.006, BLACK, [0, 0.034 + (i - 1) * 0.006, -0.472])])]) };
 }
 
 /** Кілька набоїв лежать розсипом, стільки, скільки їх є; від шести це вже коробка. */
 export const looseCount = (it) => (ITEMS[it.item].kind === 'ammo' && it.item !== 'bolt' && it.count < 6 ? it.count : 0);
-const LOOSE = { ammo9: [0.0055, 0.024], ammo762: [0.0062, 0.05], ammo545: [0.0052, 0.042], ammo25: [0.0052, 0.03] }, SPOT = [[0, 0, 0.1], [0.02, 0.008, -0.25], [-0.021, 0.004, 0.35], [0.041, -0.006, 0.15], [-0.042, -0.005, -0.3]];
+const LOOSE = { ammo9: [0.0055, 0.024], ammo762: [0.0062, 0.05], ammo545: [0.0052, 0.042], ammo25: [0.0052, 0.03], ammo39: [0.0058, 0.036], ammo939: [0.006, 0.038] }, SPOT = [[0, 0, 0.1], [0.02, 0.008, -0.25], [-0.021, 0.004, 0.35], [0.041, -0.006, 0.15], [-0.042, -0.005, -0.3]];
 const looseGeo = (id, n) => geoOf(`${id}-${n}`, () => SPOT.slice(0, n).flatMap(([x, z, a]) => (id === 'ammo12' ? [P('matte', cyl(0.0095, 0.0095, 0.045, 14), '#a0281e', [0, 0.0095, -0.006], [H, 0, 0]), P('metal', cyl(0.01, 0.01, 0.014, 14), BRASS, [0, 0.01, 0.021], [H, 0, 0])] : shellRound(0, LOOSE[id][0], 0, ...LOOSE[id], H)).map((g) => g.rotateY(a).translate(x * (id === 'ammo12' ? 1.15 : 0.8), 0, z))));
 
 /* Де на одязі висять модулі: [кістка, x, y, z, поворот навколо y, розмір] у координатах кістки (груди й голова: див. wardrobe.js), перед це -z. */
@@ -283,22 +284,39 @@ export function putOn(h, it) {
   else for (const q of wornMods(it)) { h.attach(q.obj, q.bone); out.push(q.obj); } return out;
 }
 
-/** Прозоре вікно магазина: видно, доки доходять набої. Повертає group.fill(частка). */
-const WINDOWS = {};
-export function magWindow(id, geo, drum = false) {
-  if (WINDOWS[id]) return WINDOWS[id];
-  const G = (WINDOWS[id] = new THREE.Group()), bb = geo.boundingBox ?? (geo.computeBoundingBox(), geo.boundingBox), c = bb.getCenter(new THREE.Vector3()), list = [], add = (g, m, p, r = [0, 0, 0]) => { const q = new THREE.Mesh(g, m); q.position.set(...p); q.rotation.set(...r); G.add(q); return q; };
-  const brass = (WINDOWS.brass ??= new THREE.MeshStandardMaterial({ color: '#d9a94e', metalness: 0.75, roughness: 0.32 })), dark = (WINDOWS.dark ??= new THREE.MeshStandardMaterial({ color: '#0b0b0a', roughness: 0.9 }));
-  if (drum) { const n = 24, R = 0.052, z = bb.max.z + 0.001; add(new THREE.RingGeometry(R - 0.01, R + 0.01, 48), dark, [c.x, bb.min.y + 0.071, z]); for (let i = 0; i < n; i++) { const a = Math.PI / 2 - (i + 0.5) / n * Math.PI * 2; list.push(add(new THREE.SphereGeometry(0.0052, 10, 6), brass, [c.x + Math.cos(a) * R, bb.min.y + 0.071 + Math.sin(a) * R, z])); } }
-  else {
-    const probe = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(), hit = (o, d) => { ray.set(new THREE.Vector3(...o), new THREE.Vector3(...d)); return ray.intersectObject(probe)[0]?.point; }, n = 10, y0 = bb.max.y - 0.018, y1 = bb.min.y + 0.02, st = (y0 - y1) / n;
-    for (let i = 0; i < n; i++) {
-      const y = y0 - (i + 0.5) * st, f = hit([c.x, y, 1], [0, 0, -1]), k = hit([c.x, y, -1], [0, 0, 1]); if (!f || !k) continue; const z = (f.z + k.z) / 2, w = (f.z - k.z) * 0.62, up = hit([c.x, y + st * 0.5, 1], [0, 0, -1]), lean = up ? Math.atan2(up.z - f.z, st * 0.5) : 0, pair = [];
-      for (const q of [-1, 1]) { const s = hit([q, y, z], [-q, 0, 0]); if (!s) continue; add(new THREE.BoxGeometry(0.0016, st * 1.04, w * 1.12), dark, [s.x, y, z], [lean, 0, 0]); pair.push(add(new THREE.CapsuleGeometry(Math.min(st * 0.4, 0.0062), w * 0.72, 4, 8), brass, [s.x, y, z], [H + lean * 0.5, 0, 0])); }
-      list.push(pair);
+/**
+ * Горловина магазина: дивимося на нього з торця, туди, звідки подаються набої. Кришку вирізано, всередині шахта.
+ * Набої лежать двома рядами: повний магазин підпирає їх до губок, а що менше лишилося, то глибше вони в темряві.
+ * Повертає { geo: магазин без кришки, root, fill(частка) } у координатах самого магазина.
+ */
+const MOUTHS = {}, DEEP = 0.05;
+export function magMouth(key, geo, ammo) {
+  if (MOUTHS[key]) return MOUTHS[key];
+  const src = geo.index ? geo.toNonIndexed() : geo, P0 = src.attributes.position, bb = new THREE.Box3().setFromBufferAttribute(P0), lid = new THREE.Box3(), keep = [], groups = [], v = [0, 1, 2].map(() => new THREE.Vector3()), n = new THREE.Vector3(), e = new THREE.Vector3();
+  for (const g of src.groups.length ? src.groups : [{ start: 0, count: P0.count, materialIndex: 0 }]) {
+    const from = keep.length;
+    for (let i = g.start; i < g.start + g.count; i += 3) {
+      v.forEach((q, k) => q.fromBufferAttribute(P0, i + k)); n.subVectors(v[1], v[0]).cross(e.subVectors(v[2], v[0])).normalize();
+      if (n.y > 0.75 && Math.min(v[0].y, v[1].y, v[2].y) > bb.max.y - 0.007) v.forEach((q) => lid.expandByPoint(q)); else keep.push(i);
     }
+    if (keep.length > from) groups.push([from, keep.length, g.materialIndex]);
   }
-  G.fill = (k) => list.forEach((l, i) => { for (const q of [l].flat()) q.visible = i < Math.ceil(k * list.length - 0.001); }); return G;
+  // Ребра жорсткості проходять наскрізь: те, що стирчить у шахту, прибираємо
+  const inside = (i) => { v.forEach((q, k) => q.fromBufferAttribute(P0, i + k)); n.subVectors(v[1], v[0]).cross(e.subVectors(v[2], v[0])).normalize(); const z = v.map((q) => q.z); return Math.abs(n.x) < 0.5 && Math.max(...v.map((q) => q.y)) > bb.max.y - DEEP * 1.1 && Math.min(...z) > lid.min.z + 0.004 && Math.max(...z) < lid.max.z - 0.004; };
+  const all = [], parts = []; for (const [a, b, m] of groups) { const from = all.length; for (const i of keep.slice(a, b)) if (lid.isEmpty() || !inside(i)) all.push(i, i + 1, i + 2); parts.push([from, all.length - from, m]); }
+  const open = new THREE.BufferGeometry(); for (const [name, a] of Object.entries(src.attributes)) { const k = a.itemSize, out = new a.array.constructor(all.length * k); all.forEach((q, i) => { for (let c = 0; c < k; c++) out[i * k + c] = a.array[q * k + c]; }); open.setAttribute(name, new THREE.BufferAttribute(out, k, a.normalized)); }
+  for (const g of parts) open.addGroup(...g); if (lid.isEmpty()) lid.copy(bb);
+  const root = new THREE.Group(), [r0, l0] = LOOSE[ammo] ?? [0.0095, 0.058], top = bb.max.y, w = Math.min(lid.max.x - lid.min.x, 0.032) - 0.003, l = Math.min(lid.max.z - lid.min.z, 0.075) - 0.004, cx = (lid.min.x + lid.max.x) / 2, cz = (lid.min.z + lid.max.z) / 2, add = (g, m, p) => { const q = new THREE.Mesh(g, m); q.position.set(...p); root.add(q); return q; };
+  const pit = (MOUTHS.pit ??= new THREE.MeshLambertMaterial({ color: '#1b1b19', side: THREE.BackSide })), steel = (MOUTHS.steel ??= new THREE.MeshStandardMaterial({ color: '#5a5e60', metalness: 0.7, roughness: 0.42 })), plate = (MOUTHS.plate ??= new THREE.MeshLambertMaterial({ color: '#8d4a2c' }));
+  add(new THREE.BoxGeometry(w, DEEP, l), pit, [cx, top - DEEP / 2 - 0.0005, cz]);
+  for (const q of [-1, 1]) { add(new THREE.BoxGeometry(0.0032, 0.006, l + 0.004), steel, [cx + q * (w / 2 + 0.0004), top - 0.002, cz]); add(new THREE.BoxGeometry(w * 0.17, 0.0014, l * 0.5), steel, [cx + q * w * 0.4, top + 0.0004, cz + l * 0.2]); add(new THREE.BoxGeometry(w + 0.003, 0.006, 0.0028), steel, [cx, top - 0.002, cz + q * (l / 2 + 0.0004)]); }
+  // Два ряди, якщо магазин досить широкий; набій не довший за шахту
+  const len = Math.min(l * 0.96, l0 * 1.35), r = Math.min(r0, w / 2), two = w > r * 2.7, dx = two ? w / 2 - r : 0, dy = two ? Math.sqrt(Math.max(r * r * 0.7, 4 * r * r - 4 * dx * dx)) : r * 2, round = merge(ammo === 'ammo12' ? [P('matte', cyl(r, r, len * 0.8, 16), '#a0281e', [0, 0, -len * 0.1], [H, 0, 0]), P('metal', cyl(r * 1.05, r * 1.05, len * 0.2, 16), BRASS, [0, 0, len * 0.4], [H, 0, 0])] : shellRound(0, 0, len * 0.17, r, len * 0.98, H)), stack = [];
+  for (let i = 0; i * dy < DEEP + dy; i++) stack.push(add(round, MATS, [cx + (i % 2 ? -dx : dx), 0, cz])); const feed = add(new THREE.BoxGeometry(w * 0.86, 0.003, l * 0.9), plate, [cx, 0, cz]);
+  // Темрява шахти: що глибше, то густіша
+  const fog = (MOUTHS.fog ??= new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.12, depthWrite: false })); for (let i = 1; i < 6; i++) { const q = add(new THREE.PlaneGeometry(w, l), fog, [cx, top - i * DEEP / 6, cz]); q.rotation.x = -H; q.renderOrder = i; }
+  const fill = (k) => { const d = k <= 0 ? DEEP * 0.9 : (1 - Math.min(1, k)) * DEEP * 0.62; stack.forEach((q, i) => { q.position.y = top - r * 0.55 - d - i * dy; q.visible = k > 0 && q.position.y > top - DEEP + r * 0.4; }); feed.position.y = top - d; feed.visible = k <= 0; };
+  return (MOUTHS[key] = { geo: open, root, fill, at: [cx, top, cz] });
 }
 
 /** Модель предмета з усіма модифікаціями. */
@@ -311,6 +329,7 @@ if (wearBone(id)) { const w = wearMesh(id); for (const q of wornMods(it)) w.add(
   if (d.kind === 'weapon') for (const [k, geo] of Object.entries(partsOf(id))) { const q = add(geo); q.name = k; if (k === 'slack' || (k === 'arrow' && it.ammo === 0)) q.visible = false; if (it.ammo === 0 && k === 'taut') q.visible = false; if (it.ammo === 0 && k === 'slack') q.visible = true; }
   else if (looseCount(it)) add(looseGeo(id, it.count));
   else { add(itemGeo(id), d.panel ? paintOf(it) : MATS); if (d.cap && it.ammo > 0) add(topRound(id)); }
+  if (id === 'radio' && it.on) add(geoOf('radio-on', () => [b('matte', 0.0342, 0.0202, 0.0032, '#cfe58d', [0, 0.084, -0.0169]), ...ribs(3, (i) => [b('matte', 0.006, 0.009, 0.0036, '#26300f', [0.009 - i * 0.009, 0.084, -0.017])]), P('matte', ball(0.0035, 1), '#5fff6a', [0.018, 0.1155, -0.0165])]));
   if (d.load === 'mag' && !it.att?.mag) { const q = g.getObjectByName('mag'); if (q) q.visible = false; }
   const G = GUN[id], s = split(id), A = it.att ?? {};
   if (s) { if (!A.stock) add(s.stock); if (!A.muzzle) add(s.muzzle); }
@@ -322,7 +341,7 @@ if (wearBone(id)) { const w = wearMesh(id); for (const q of wornMods(it)) w.add(
   return g;
 }
 const PAINTS = {}, colorOf = (it) => (it.dye ? carColor(it.dye) : '#8d9492'), paintOf = (it) => (PAINTS[colorOf(it)] ??= MATS.with(5, carPaint(colorOf(it), 0.24))); // двері й капот зберігають колір авто, з якого їх знято
-export const itemKey = (it) => `${it.item}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}${looseCount(it) || ''}|${Object.entries(it.att ?? {}).filter(([, a]) => a).map(([s, a]) => (ITEMS[it.item].kind === 'wear' ? s : '') + a.item)}`;
+export const itemKey = (it) => `${it.item}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}${it.on || it.lit ? '*' : ''}${looseCount(it) || ''}|${Object.entries(it.att ?? {}).filter(([, a]) => a).map(([s, a]) => (ITEMS[it.item].kind === 'wear' ? s : '') + a.item)}`;
 
 export function groundMesh(it) {
   const id = it.item, d = ITEMS[id], m = itemModel(it), g = new THREE.Group(); g.add(m);

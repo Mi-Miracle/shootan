@@ -417,3 +417,19 @@ test('кожна медична річ на щось впливає і трап�
   for (const [id, d] of Object.entries(ITEMS)) if (['medical', 'mag'].includes(d.kind)) assert.ok(found.has(id) || made.has(id), `${id} ніде взяти`);
   for (const I of Object.values(ILLS)) if (I.cure) assert.ok(Object.values(ITEMS).some((d) => d.med?.[I.cure]), I.name);
 });
+
+test('U розряджає будь-яку зброю по одному набою, нічого не губиться', () => {
+  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon' && !d.melee) {
+    const [w, p] = roomy(), n = Math.min(d.mag, 5), g = arm(w, p, id, n), total = () => g.ammo + (d.load === 'mag' ? [...allItems(p)].filter((i) => ITEMS[i.item].cap).reduce((s, i) => s + i.ammo, 0) : 0) + has(p, d.ammo);
+    w.action('p', { type: 'unload' }); assert.equal(p.action?.type, 'rounds', id); for (let i = 0; i < 9 * 60; i++) { w.step(); assert.equal(total(), n, id); } assert.equal(g.ammo, 0, id); assert.equal(has(p, d.ammo), n, id); assert.equal(p.held, g.uid, `${id}: зброя знову в руках`); if (d.load === 'mag') assert.ok(g.att.mag, id);
+  }
+});
+test('рушниця, гвинтівка й револьвер заряджаються по одному, пострілом можна перервати', () => {
+  for (const id of ['shotgun', 'pump', 'rifle', 'cobalt', 'sawnoff', 'pipegun']) { const [w, p] = roomy(), d = ITEMS[id], g = arm(w, p, id, 0); w.stow(p, w.make(d.ammo, 20)); w.action('p', { type: 'reload' }); let last = 0; for (let i = 0; i < 300; i++) { w.step(); assert.ok(g.ammo - last < 2, id); last = g.ammo; } assert.equal(g.ammo, d.mag, id); assert.equal(has(p, d.ammo), 20 - d.mag, id); assert.equal(p.action, null); }
+  const [w, p] = roomy(), g = arm(w, p, 'pump', 0); w.stow(p, w.make('ammo12', 6)); w.action('p', { type: 'reload' }); run(w, 1.6); const n = g.ammo; assert.ok(n > 0 && n < 6); w.setInput('p', { fire: true }); w.step(); assert.equal(p.action, null); w.setInput('p', {}); run(w, 0.5); w.setInput('p', { fire: true }); w.step(); assert.equal(g.ammo, n - 1);
+});
+test('один набій: додати, вийняти, відділити', () => {
+  const [w, p] = roomy(), m = w.make('magak', 1, { ammo: 4 }), a = w.make('ammo545', 10); w.stow(p, m); w.stow(p, a);
+  w.action('p', { type: 'fill', uid: m.uid, n: 1 }); run(w, 3); assert.equal(m.ammo, 5); w.action('p', { type: 'unload', uid: m.uid, n: 1 }); run(w, 3); assert.equal(m.ammo, 4); assert.equal(has(p, 'ammo545'), 10);
+  w.action('p', { type: 'split', uid: a.uid, n: 1 }); assert.deepEqual([...allItems(p)].filter((i) => i.item === 'ammo545').map((i) => i.count).sort((x, y) => x - y), [1, 9]);
+});

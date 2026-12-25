@@ -217,6 +217,11 @@ function split(id) {
     muzzle: geoOf(`${id}-muzzle`, id === 'ak' ? () => [tube(0.0125, -0.6, -0.672, 0.026, DARK), ...ribs(2, (i) => [b('metal', 0.0265, 0.011, 0.014, BLACK, [0, 0.026, -0.63 - i * 0.022])])] : () => [tube(0.0105, -0.46, -0.482, 0.034, DARK), ...ribs(3, (i) => [b('metal', 0.022, 0.003, 0.006, BLACK, [0, 0.034 + (i - 1) * 0.006, -0.472])])]) };
 }
 
+/** Кілька набоїв лежать розсипом, стільки, скільки їх є; від шести це вже коробка. */
+export const looseCount = (it) => (ITEMS[it.item].kind === 'ammo' && it.item !== 'bolt' && it.count < 6 ? it.count : 0);
+const LOOSE = { ammo9: [0.0055, 0.024], ammo762: [0.0062, 0.05], ammo545: [0.0052, 0.042], ammo25: [0.0052, 0.03] }, SPOT = [[0, 0, 0.1], [0.02, 0.008, -0.25], [-0.021, 0.004, 0.35], [0.041, -0.006, 0.15], [-0.042, -0.005, -0.3]];
+const looseGeo = (id, n) => geoOf(`${id}-${n}`, () => SPOT.slice(0, n).flatMap(([x, z, a]) => (id === 'ammo12' ? [P('matte', cyl(0.0095, 0.0095, 0.045, 14), '#a0281e', [0, 0.0095, -0.006], [H, 0, 0]), P('metal', cyl(0.01, 0.01, 0.014, 14), BRASS, [0, 0.01, 0.021], [H, 0, 0])] : shellRound(0, LOOSE[id][0], 0, ...LOOSE[id], H)).map((g) => g.rotateY(a).translate(x * (id === 'ammo12' ? 1.15 : 0.8), 0, z))));
+
 /** Модель предмета з усіма модифікаціями. */
 export function itemModel(it) {
   const id = it.item, d = ITEMS[id], g = new THREE.Group(), add = (geo, mat = MATS) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; g.add(q); return q; };
@@ -225,6 +230,7 @@ export function itemModel(it) {
     return g;
   }
   if (d.kind === 'weapon') for (const [k, geo] of Object.entries(partsOf(id))) { const q = add(geo); q.name = k; if (k === 'slack' || (k === 'arrow' && it.ammo === 0)) q.visible = false; if (it.ammo === 0 && k === 'taut') q.visible = false; if (it.ammo === 0 && k === 'slack') q.visible = true; }
+  else if (looseCount(it)) add(looseGeo(id, it.count));
   else { add(itemGeo(id), d.panel ? paintOf(it) : MATS); if (d.cap && it.ammo > 0) add(topRound(id)); }
   if (d.load === 'mag' && !it.att?.mag) { const q = g.getObjectByName('mag'); if (q) q.visible = false; }
   const G = GUN[id], s = split(id), A = it.att ?? {};
@@ -237,7 +243,7 @@ export function itemModel(it) {
   return g;
 }
 const PAINTS = {}, colorOf = (it) => (it.dye ? carColor(it.dye) : '#8d9492'), paintOf = (it) => (PAINTS[colorOf(it)] ??= MATS.with(5, carPaint(colorOf(it), 0.24))); // двері й капот зберігають колір авто, з якого їх знято
-export const itemKey = (it) => `${it.item}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}|${Object.values(it.att ?? {}).filter(Boolean).map((a) => a.item)}`;
+export const itemKey = (it) => `${it.item}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}${looseCount(it) || ''}|${Object.values(it.att ?? {}).filter(Boolean).map((a) => a.item)}`;
 
 export function groundMesh(it) {
   const id = it.item, d = ITEMS[id], m = itemModel(it), g = new THREE.Group(); g.add(m);
@@ -273,9 +279,10 @@ export class Icons {
     else if (['platevest', 'chestrig'].includes(id)) p.rotation.set(0.08, Math.PI - 0.35, 0);
     else if (d.kind === 'wear') p.rotation.set(1.05, Math.PI, 0, 'XYZ');
     else if (['bloodbag', 'bloodkit', 'saline'].includes(id)) p.rotation.set(0, -0.25, 0); else if (['ivset', 'suture', 'morphine', 'adrenaline', 'tourniquet'].includes(id)) p.rotation.set(1.0, id === 'morphine' || id === 'adrenaline' ? H * 0.6 : 0, 0, 'XYZ');
+    else if (looseCount(it)) p.rotation.set(0.95, -0.9, 0, 'XYZ');
     else if (id === 'chocolate') p.rotation.set(1.2, H, 0.0, 'XYZ'); else if (id === 'wheel') p.rotation.set(1.1, 0.2, 0); else if (id === 'door') p.rotation.set(1.25, H, 0, 'XYZ'); else if (id === 'hood' || id === 'trunk') p.rotation.set(0.95, -0.35, 0); else if (id === 'rad') p.rotation.set(0.25, -0.35, 0); else if (id === 'seat') p.rotation.set(0.2, Math.PI - 0.6, 0); else if (id === 'jerrycan') p.rotation.set(0.15, H * 0.75, 0); else p.rotation.set(0.42, -0.5, 0);
     p.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(p, true), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), k = Math.max(s.x / w, s.y / h) * 0.56;
+    const bb = new THREE.Box3().setFromObject(p, true), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), k = Math.max(s.x / w, s.y / h, looseCount(it) ? 0.062 : 0) * 0.56;
     this.r.setSize(w * 72, h * 72, false); Object.assign(this.cam, { left: -k * w, right: k * w, top: k * h, bottom: -k * h }); this.cam.position.set(c.x, c.y, c.z + 10); this.cam.updateProjectionMatrix();
     this.r.render(this.scene, this.cam); this.scene.remove(p);
     return (this.cache[key] = this.r.domElement.toDataURL());

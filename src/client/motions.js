@@ -67,4 +67,18 @@ export const STAGE = {
   break: { in: 0.1, out: 0.9, open: [[0.06, 0], [0.18, 1], [0.76, 1], [0.86, 0]], seat: 0.86, away: [0.2, 0.33], back: [0.4, 0.54], push: 0.62, leave: [0.64, 0.75] },
   drum: { in: 0.1, out: 0.9, open: [[0.07, 0], [0.17, 1], [0.78, 1], [0.86, 0]], seat: 0.86, away: [0.18, 0.3], back: [0.4, 0.54], push: 0.66, leave: [0.7, 0.8] },
 };
+/* Набої по одному: частка перезарядки, на якій рука бере набій, доносить його, і з якої зброя закривається. */
+const FEED = { break: [0.36, 0.62, 0.62], drum: [0.36, 0.66, 0.66], shells: [0.1, 0.255, 0.72], bolt: [0.26, 0.355, 0.64] };
+/** Дія rounds → { on: мить перезарядки 0..1, full: чи є набій у пальцях }. */
+export function roundStage(how, a) {
+  if (how === 'string') return { on: 1 - clamp01(a.t / a.dur), full: true };
+  const [from, to, end] = FEED[how], loop = how === 'break' || how === 'drum';
+  if (a.t < a.lead) return { on: from * (a.t / a.lead), full: false };
+  if (a.left > 0) {
+    const t = clamp01(1 - (a.at - a.t) / a.each), p = a.out ? 1 - t : t; if (!loop) return { on: from + (to - from) * p, full: true };
+    if (!a.out && a.left === 1) return { on: from + (to - from) * p, full: true };
+    return p < 0.72 ? { on: from + (to - from) * p / 0.72, full: true } : { on: to - (to - from) * (p - 0.72) / 0.28, full: false };
+  }
+  const s = loop && a.out ? from : end; return { on: s + (1 - s) * clamp01((a.t - a.dur + a.tail) / a.tail), full: false };
+}
 export { V, face };

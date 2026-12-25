@@ -32,8 +32,8 @@ export const HANDS = { heavy: 12, slow: 0.75 };
 // Рани, хвороби, переливання. germs: бруд у рані (росте, поки вона відкрита; з germsFrom може загноїтись), infect і chill: шанс за секунду,
 // draw…: здавання крові, bagHours: скільки ігрових годин кров придатна, dirtyWater: шанс холери від води з річки
 export const HEALTH = { germsOpen: 0.12, germsClean: 0.03, germsFrom: 20, infect: 0.0001, chill: 0.004, dirtyWater: 0.35, drawFrom: 60, drawn: 35, bag: 45, bagHours: 72 };
-// Набивання магазинів: секунд на набій, скільки йде, щоб вийняти й вернути магазин
-export const LOADING = { each: 0.32, lead: 1 };
+// Набої по одному, секунд: [підготувати, на кожен набій, закрити]. mag: магазин у руках, решта за видом зброї (load)
+export const LOADING = { mag: [0.35, 0.32, 0], break: [0.7, 0.6, 0.5], drum: [0.6, 0.36, 0.45], shells: [0.4, 0.5, 0.5], bolt: [0.75, 0.42, 0.6], string: [0.3, 1, 0.3] };
 export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3, fireTime: 240, woodTime: 90 };
 
 /*

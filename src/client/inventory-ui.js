@@ -103,11 +103,11 @@ export class InventoryUI {
     if (d.kind === 'wear' && (!worn || inHand)) a.push(['Вдягнути', () => this.act({ type: 'use', uid: it.uid })]);
     if (d.kind === 'food') a.push(['З\'їсти', () => this.act({ type: 'use', uid: it.uid })]); if (d.kind === 'drink') a.push(['Випити', () => this.act({ type: 'use', uid: it.uid })]);
     if (['medical', 'service', 'care'].includes(d.kind)) a.push(['Використати', () => this.act({ type: 'use', uid: it.uid })]);
-    const gun = this.gunOf(it); if (mine && d.cap) { if ((gun ?? it).ammo < d.cap) a.push([inHand ? 'Набити набоями' : 'Взяти в руки й набити', () => this.act({ type: 'fill', uid: it.uid })]); if ((gun ?? it).ammo) a.push(['Розрядити', () => this.act({ type: 'unload', uid: it.uid })]); if (!gun) a.push(['Вставити у зброю', () => this.act({ type: 'seat', uid: it.uid })]); }
-    if (mine && d.mag) { if (it.att?.mag) a.push(['Вийняти магазин', () => this.act({ type: 'take', uid: it.att.mag.uid })]); if (it.ammo) a.push(['Розрядити', () => this.act({ type: 'unload', uid: it.uid })]); }
+    const gun = this.gunOf(it); if (mine && d.cap) { if ((gun ?? it).ammo < d.cap) a.push([inHand ? 'Набити набоями' : 'Взяти в руки й набити', () => this.act({ type: 'fill', uid: it.uid })], ['Додати один набій', () => this.act({ type: 'fill', uid: it.uid, n: 1 })]); if ((gun ?? it).ammo) a.push(['Розрядити', () => this.act({ type: 'unload', uid: it.uid })], ['Вийняти один набій', () => this.act({ type: 'unload', uid: it.uid, n: 1 })]); if (!gun) a.push(['Вставити у зброю', () => this.act({ type: 'seat', uid: it.uid })]); }
+    if (mine && d.mag) { if (it.att?.mag) a.push(['Вийняти магазин', () => this.act({ type: 'take', uid: it.att.mag.uid })]); if (d.load !== 'mag' && it.ammo < weaponStats(it).mag) a.push(['Додати один набій', () => this.act({ type: 'fill', uid: it.uid, n: 1 })]); if (it.ammo) a.push(['Розрядити', () => this.act({ type: 'unload', uid: it.uid })], ['Вийняти один набій', () => this.act({ type: 'unload', uid: it.uid, n: 1 })]); }
     if (d.kind === 'att' || d.kind === 'part') a.push(['Встановити', () => this.act({ type: 'use', uid: it.uid })]);
     if (this.world.locate(this.me, it.uid)?.where.kind === 'att') a.push(['Зняти', () => this.act({ type: 'take', uid: it.uid })]);
-    if (it.count > 1) a.push(['Розділити', () => this.act({ type: 'split', uid: it.uid })]);
+    if (it.count > 1) a.push(['Розділити навпіл', () => this.act({ type: 'split', uid: it.uid })], ['Відділити одну штуку', () => this.act({ type: 'split', uid: it.uid, n: 1 })]);
     if (mine) a.push(['Викинути', () => this.act({ type: 'drop', uid: it.uid })]);
     this.popup(a, x, y);
   }

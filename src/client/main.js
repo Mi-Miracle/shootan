@@ -13,7 +13,7 @@ import { Effects } from './effects.js';
 import { Post } from './post.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
-import { Icons, groundMesh, makeEnv } from './items3d.js';
+import { Icons, groundMesh, itemKey, makeEnv } from './items3d.js';
 import { VEHICLES, carTrouble } from '../sim/vehicles.js';
 import { buildScenery } from './scenery.js';
 import { buildZone } from './zonescene.js';
@@ -61,7 +61,7 @@ const input = new Input(canvas, {
     if (c === 'Tab' || c === 'KeyI') setOpen(open === 'inv' ? null : 'inv'); else if (c === 'KeyM') setOpen(open === 'map' ? null : 'map');
     if (open) { if (open === 'inv') hud.inv.key(c); return; }
     if (/^Digit[1-8]$/.test(c)) conn.act({ type: 'hot', i: +c[5] - 1 }); else if (c === 'KeyV' && conn.me.vehicle !== null) third = !third;
-    else { const a = { KeyE: 'interact', KeyR: 'reload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
+    else { const a = { KeyE: 'interact', KeyR: 'reload', KeyU: 'unload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
   },
 });
 // Q: додати річ, на яку дивишся, до тієї, що в руках. Кілька варіантів: вибір в інвентарі
@@ -80,7 +80,7 @@ function drawMenu() {
     <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}<button id="new" class="${can ? 'alt' : ''}">Нова гра</button></div>
     <div class="opts"><label for="mp">Мапа</label><select id="mp"><option value="zone">Чорнобильська зона</option><option value="island">Острів</option></select><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
     <label for="se">Чутливість миші</label><input id="se" type="range" min="0.2" max="3" step="0.05"><label for="vo">Гучність</label><input id="vo" type="range" min="0" max="1" step="0.05"></div>
-    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['E', 'взяти, сісти в авто, розібрати здобич'], ['1–8', 'швидкі комірки'], ['Q', 'взяти в руки, поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'мапа'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
+    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти, сісти в авто, розібрати здобич'], ['1–8', 'швидкі комірки'], ['Q', 'взяти в руки, поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'мапа'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
   const $ = (s) => menu.querySelector(s); $('#mp').value = ZONE ? 'zone' : 'island'; $('#mp').onchange = (e) => { opts.map = e.target.value; if (started) conn.save(); apply(); location.reload(); }; $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
   $('#q').onchange = (e) => { opts.quality = e.target.value; apply(); }; $('#se').oninput = (e) => { opts.sens = +e.target.value; apply(); }; $('#vo').oninput = (e) => { opts.volume = +e.target.value; apply(); };
   if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true); debris.clear(); } begin(!started); };
@@ -151,8 +151,8 @@ function mark(hits) {
 const lootMeshes = new Map(); let lootIn = 0;
 function syncLoot(world, x, z) {
   for (const l of world.loot.values()) {
-    const near = Math.abs(l.x - x) < 42 && Math.abs(l.z - z) < 42, m = lootMeshes.get(l.id);
-    if (near && !m) { const g = groundMesh(l.it); g.position.set(l.x, l.y, l.z); g.rotation.y = l.rot; scene.add(g); lootMeshes.set(l.id, g); } else if (!near && m) { scene.remove(m); lootMeshes.delete(l.id); }
+    const near = Math.abs(l.x - x) < 42 && Math.abs(l.z - z) < 42, key = near && itemKey(l.it); let m = lootMeshes.get(l.id); if (near && m && m.userData.key !== key) { scene.remove(m); m = null; } // набоїв поменшало чи побільшало
+    if (near && !m) { const g = groundMesh(l.it); g.userData.key = key; g.position.set(l.x, l.y, l.z); g.rotation.y = l.rot; scene.add(g); lootMeshes.set(l.id, g); } else if (!near && m) { scene.remove(m); lootMeshes.delete(l.id); }
   }
   for (const [id, g] of lootMeshes) if (!world.loot.has(id)) { scene.remove(g); lootMeshes.delete(id); }
 }

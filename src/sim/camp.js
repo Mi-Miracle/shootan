@@ -61,7 +61,7 @@ export function stepFires(world, dt) {
 /** М'ясо на палиці смажиться, поки його тримають над вогнем; смолоскип догорає. */
 export function stepHands(world, p, dt) {
   const it = p.gear.carry, rest = p.vehicle === null && p.pace < 0.3 && p.food > 25 && p.water > 25 && world.fires.some((q) => q.fuel > 0 && q.up.log && Math.hypot(q.x - p.x, q.z - p.z) < 3);
-  if (rest) { p.hp = Math.min(100, p.hp + CAMP.rest * dt); p.stamina = Math.min(100, p.stamina + 6 * dt); }
+  if (rest) { p.hp = Math.min(100, p.hp + CAMP.rest * (p.gear.back?.att?.strap ? 2 : 1) * dt); p.stamina = Math.min(100, p.stamina + 6 * dt); }
   p.roasting = false;
   for (const g of Object.values(p.gear)) for (const c of [g, ...(g?.cargo ?? [])]) if (c?.lit && c !== it) c.lit = false; // сховав: погас
   if (!it) return;

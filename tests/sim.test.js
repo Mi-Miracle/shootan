@@ -5,13 +5,15 @@ import { RECIPES } from '../src/sim/survival.js';
 import { World } from '../src/sim/world.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { allItems, countItem, containersOf, sizeOf, cargoSize } from '../src/sim/inventory.js';
-import { ITEMS, LOOT_TABLES, magFor, partFor, weaponStats } from '../src/sim/items.js';
+import { ITEMS, LOOT_TABLES, fitsAtt, magFor, partFor, weaponStats } from '../src/sim/items.js';
 import { ILLS, suits } from '../src/sim/health.js';
 import { SPECIES, hurtAnimal, makeAnimal } from '../src/sim/animals.js';
-import { FITS, JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombies.js';
+import { JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombies.js';
 import { ANIMALS, ZOMBIE } from '../src/sim/config.js';
 import { VEHICLES, carTrouble, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
 import { FIRE_MODS, broadcast, fireSlots, makeFire, sip } from '../src/sim/camp.js';
+import { MODULES, WEARABLES, batter, wornStats } from '../src/sim/wear.js';
+import { GEAR_MODELS, GLOVES, PACKS, RIGID, WEAR } from '../src/client/wardrobe.js';
 import { breakForce, freshWear, mend, smash, wound } from '../src/sim/damage.js';
 
 const map = generateWorld();
@@ -449,7 +451,7 @@ test('тіло зомбі: обшук, рюкзак зі вмістом, заб�
   const v = JSON.parse(JSON.stringify(w.save())); assert.ok(new World({ map, seed: 5 }).load(v));
 });
 test('кишені заповнені речами, що влізли', () => {
-  const [w, p] = roomy(); let n = 0; for (let i = 0; i < 300; i++) { const z = rollZombie(w, p.x, p.z, ['military', 'city', 'lab', 'farm', null][i % 5]); fillBody(w, z); n += z.cargo.length; assert.ok(KINDS[z.kind] && JOBS[z.job]); for (const o of [z, ...Object.values(z.att).filter((a) => a?.cargo)]) { const [W, H] = cargoSize(o); for (const c of o.cargo) { const [a, b] = sizeOf(c); assert.ok(c.cx + a <= W && c.cy + b <= H); } } if (z.clothed) assert.equal(z.att.body.item, FITS[z.look].body); }
+  const [w, p] = roomy(); let n = 0; for (let i = 0; i < 300; i++) { const z = rollZombie(w, p.x, p.z, ['military', 'city', 'lab', 'farm', null][i % 5]); fillBody(w, z); n += z.cargo.length; assert.ok(KINDS[z.kind] && JOBS[z.job]); for (const o of [z, ...Object.values(z.att).filter((a) => a?.cargo)]) { const [W, H] = cargoSize(o); for (const c of o.cargo) { const [a, b] = sizeOf(c); assert.ok(c.cx + a <= W && c.cy + b <= H); } } if (z.clothed) assert.ok(ITEMS[z.att.body.item].hp && z.att.legs); }
   assert.ok(n > 200 && n < 700, `${n}`);
 });
 test('звіра ріжуть на частини, органи й кістки', () => {
@@ -510,4 +512,44 @@ test('вогнище з модами: коло, піч, рожен; казан �
 test('мапа й компас: старе збереження отримує обидва, новий гравець шукає або має свої', () => {
   const [w, p] = fresh(); w.fires = []; const data = JSON.parse(JSON.stringify(w.save())); data.v = 5; delete data.picked; const w2 = new World({ map, seed: 9 }); assert.ok(w2.load(data)); const q = w2.players.get('p'); const all = (i) => has(q, i) + [...w2.loot.values()].filter((l) => l.it.item === i).length; assert.ok(all('map') >= 1 && all('compass') >= 1);
   for (const i of ['map', 'compass', 'radio', 'magpouch', 'gunoil', 'pot', 'canteen']) assert.ok(Object.values(LOOT_TABLES).flat().some((r) => r[0] === i), `${i} ніде знайти`);
+});
+
+// ---------- одяг, спорядження, модулі ----------
+const put = (w, p, id, cond = 100) => { const it = w.make(id, 1, { cond }); p.gear[ITEMS[id].slots[0]] = it; return it; };
+const strip = (p) => { for (const s of ['head', 'face', 'body', 'vest', 'hands', 'legs', 'feet', 'back']) p.gear[s] = null; };
+const plug = (w, o, slot, id, cond = 100) => (o.att[slot] = w.make(id, 1, { cond }));
+
+test('одяг: усе має вигляд, міцність, місце й десь трапляється', () => {
+  const found = new Set(Object.values(LOOT_TABLES).flat().map((r) => r[0])), made = new Set(Object.values(RECIPES).flatMap((R) => Object.keys(R.give ?? {}).concat(R.item ?? [], R.out ?? [])));
+  for (const [id, d] of Object.entries(WEARABLES)) {
+    assert.ok(WEAR[id] || RIGID[id] || GLOVES[id] || PACKS[id], `нема вигляду: ${id}`); assert.ok(d.hp > 0 && d.tier >= 1 && d.tier <= 4 && d.size, id); assert.ok(found.has(id) || made.has(id) || JSON.stringify(RECIPES).includes(`"${id}"`), `ніде не взяти: ${id}`);
+  }
+  for (const id of [...Object.keys(MODULES), 'sewkit', 'armorkit']) { assert.ok(GEAR_MODELS[id], `нема моделі: ${id}`); assert.ok(found.has(id), `ніде не взяти: ${id}`); }
+  for (const s of ['head', 'face', 'body', 'vest', 'hands', 'legs', 'feet', 'back']) assert.ok(Object.values(WEARABLES).filter((d) => d.slots[0] === s).length >= 6, `мало вибору: ${s}`);
+});
+test('модулі: кращий рівень має більше гнізд, і до кожного гнізда щось підходить', () => {
+  for (const s of ['head', 'body', 'vest', 'legs', 'back']) { const n = [1, 2, 3, 4].map((t) => { const l = Object.values(WEARABLES).filter((d) => d.slots[0] === s && d.tier === t); return l.length ? l.reduce((q, d) => q + (d.att?.length ?? 0), 0) / l.length : null; }).filter((v) => v !== null); for (let i = 1; i < n.length; i++) assert.ok(n[i] > n[i - 1], `${s}: ${n}`); }
+  const ids = Object.keys(ITEMS); for (const [id, d] of Object.entries(WEARABLES)) for (const s of d.att ?? []) assert.ok(ids.some((i) => fitsAtt({ item: id }, s, { item: i })), `${id}: ${s}`);
+});
+test('модулі на одязі: перетягнути в гніздо, причепити з меню, чуже місце не бере', () => {
+  const [w, p] = fresh(); strip(p); const h = put(w, p, 'opscore'); put(w, p, 'jacket'); put(w, p, 'milpack'); const lamp = w.make('headlamp'), soles = w.make('insoles'); w.stow(p, lamp); w.stow(p, soles);
+  w.action('p', { type: 'put', uid: soles.uid, to: { kind: 'att', owner: h.uid, slot: 'lamp' } }); assert.ok(!h.att.lamp); w.action('p', { type: 'put', uid: lamp.uid, to: { kind: 'att', owner: h.uid, slot: 'lamp' } }); assert.equal(h.att.lamp, lamp); assert.ok(wornStats(p).light);
+  const b = put(w, p, 'boots'); w.action('p', { type: 'use', uid: soles.uid }); assert.ok(Object.values(b.att).includes(soles)); assert.ok(wornStats(p).quiet < 1);
+});
+test('захист: удар псує річ, плита бере більшу частину, розбите не захищає', () => {
+  const [w, p] = fresh(); strip(p); const v = put(w, p, 'platevest'), bare1 = w.armorOf(p), plate = plug(w, v, 'plate1', 'ceramic'); assert.ok(w.armorOf(p) > bare1 + 0.05);
+  batter(v, 40); assert.ok(plate.cond < 100 && v.cond < 100 && 100 - plate.cond > 100 - v.cond); const names = batter(v, 5000); assert.ok(names.length >= 1); assert.equal(plate.cond, 0); batter(v, 5000); batter(v, 5000); assert.equal(v.cond, 0); assert.equal(w.armorOf(p), 0);
+  const armor = (id) => ITEMS[id].armor ?? 0; assert.ok(armor('altyn') > armor('helmet') && armor('helmet') > armor('cap') && armor('assaultvest') > armor('platevest'));
+});
+test('ремонт: голка для тканини, ремкомплект для броні, без вибору лагодить найгірше', () => {
+  const [w, p] = fresh(); strip(p); const j = put(w, p, 'jacket', 20), v = put(w, p, 'platevest', 30); put(w, p, 'milpack'); put(w, p, 'jeans', 70); const sew = w.make('sewkit'), kit = w.make('armorkit'); w.stow(p, sew); w.stow(p, kit);
+  run(w, 0.6); w.action('p', { type: 'use', uid: sew.uid, target: v.uid }); run(w, 5); assert.ok(v.cond <= 30); w.action('p', { type: 'use', uid: sew.uid }); run(w, 5); assert.ok(j.cond > 50, `${j.cond}`); w.action('p', { type: 'use', uid: kit.uid, target: v.uid }); run(w, 8); assert.ok(v.cond > 70, `${v.cond}`);
+});
+test('одяг: дощ, маскування, протигаз, нічне бачення', () => {
+  const [w, p] = fresh(); strip(p); const s0 = wornStats(p); put(w, p, 'raincoat'); assert.ok(wornStats(p).dry > s0.dry + 0.2); put(w, p, 'ghillie'); assert.ok(wornStats(p).hide < 0.9); const g = put(w, p, 'gasmask'), a0 = wornStats(p).air; plug(w, g, 'filter', 'filter'); assert.ok(wornStats(p).air > a0);
+  w.action('p', { type: 'nv' }); assert.ok(!p.nv); const h = put(w, p, 'opscore'); plug(w, h, 'lamp', 'nvg'); w.action('p', { type: 'nv' }); assert.ok(p.nv); h.att.lamp = null; run(w, 0.3); assert.ok(!p.nv);
+});
+test('одяг зі старого збереження отримує стан і гнізда', () => {
+  const [w, p] = fresh(); put(w, p, 'helmet'); const old = JSON.stringify(w.save(), function (k, v) { if (v?.item === 'helmet') { const { cond, att, ...rest } = v; return rest; } return v; }), w2 = new World({ map, seed: 9 }); assert.ok(!old.includes('"helmet","cond'));
+  assert.ok(w2.load(JSON.parse(old))); const o = w2.players.get('p').gear.head; assert.equal(o.item, 'helmet'); assert.ok(o.cond > 0 && o.cond <= 100); assert.ok(o.att && 'cover' in ITEMS.helmet.att.reduce((q, s) => ({ ...q, [s]: 1 }), {}));
 });

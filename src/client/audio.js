@@ -19,7 +19,7 @@ export class Sound {
     this.wind.g.gain.setTargetAtTime(0.02 + w * 0.045, n, 0.5); this.wind.f.frequency.setTargetAtTime(260 + w * 320, n, 0.5); this.crickets.gain.setTargetAtTime(night * 0.004, n, 1);
   }
   dest(pos, range = 60) {
-    if (!pos) return this.out;
+    if (!pos) return this.out; if (this.keen) range *= 1.6; // активні навушники
     const e = this.ear, dx = pos.x - e.x, dz = pos.z - e.z, d = Math.hypot(dx, dz), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
     g.gain.value = Math.max(0, 1 - d / range) ** 1.6; p.pan.value = d < 0.5 ? 0 : 0.8 * (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / d; g.connect(p).connect(this.out); return g;
   }

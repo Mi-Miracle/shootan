@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { Human, WEAR, clothMat, isShell, wearBone, wearGeo } from './human.js';
+import { Human, dressed, gloveOf } from './human.js';
+import { PACKS } from './wardrobe.js';
 import { ITEMS } from '../sim/items.js';
 import { bulky, burden } from '../sim/inventory.js';
-import { MATS } from './parts.js';
-import { itemKey, itemModel, upright, wornMods } from './items3d.js';
+import { itemKey, itemModel, putOn, upright } from './items3d.js';
 
 const BASE = { top: '#8f8d80', cut: 'tee', pants: '#4b4a46', hair: '#3a2a1e', skin: '#c08a6a', seed: 1, shoes: '#b98566' };
 /** Фігура гравця для екрана інвентарю: одягнена в те, що справді вдягнено. */
@@ -12,11 +12,9 @@ export class Doll {
   set(p) {
     const g = p.gear, key = ['body', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join(), full = key + Object.entries(g).map(([s, i]) => (i ? s + itemKey(i) : '')).join() + p.held; if (full === this.full) return; this.full = full;
     if (this.h) this.scene.remove(this.h.root);
-    const look = { ...BASE }; for (const s of ['body', 'legs', 'feet']) Object.assign(look, WEAR[g[s]?.item]); const h = (this.h = new Human(look, `p${key}`)); this.scene.add(h.root);
-    for (const s of ['head', 'face', 'vest', 'back']) { const id = g[s]?.item; if (id && wearBone(id)) h.attach(new THREE.Mesh(wearGeo(id), isShell(id) ? clothMat : MATS), wearBone(id)); }
-    for (const s of ['body', 'vest', 'back']) if (g[s]) for (const q of wornMods(g[s])) h.attach(q, 'chest');
-    if (g.hands) for (const q of h.hands) q.material = clothMat.clone();
-    const put = (it, bone, abs, rot) => { const m = itemModel(it); m.rotation.set(...rot); h.attach(m, bone, abs); return m; }, back = g.back ? { schoolbag: 0.32, backpack: 0.4, milpack: 0.44 }[g.back.item] : 0.17;
+    const h = (this.h = new Human({ ...dressed(BASE, g), head: 'doll' }, `p${key}`)); this.scene.add(h.root);
+    for (const s of ['head', 'face', 'body', 'vest', 'legs', 'feet', 'back']) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands));
+    const put = (it, bone, abs, rot) => { const m = itemModel(it); m.rotation.set(...rot); h.attach(m, bone, abs); return m; }, back = g.back ? 0.19 + (PACKS[g.back.item]?.[2] ?? 0.13) : 0.17;
     for (const [s, x, t] of [['shoulder', 0.1, 0.16], ['shoulder2', -0.1, -0.16]]) if (g[s] && g[s].uid !== p.held) { const m = upright(g[s].item); put(g[s], 'chest', [x, 1.22, back + (x > 0 ? 0 : 0.03)], m ? [0, Math.PI / 2, t] : [Math.PI / 2, t, 0]); }
     if (g.holster && g.holster.uid !== p.held) put(g.holster, 'hips', [0.2, 0.93, 0.0], [-1.45, 0, 0]);
     if (g.melee && g.melee.uid !== p.held) put(g.melee, 'hips', [-0.2, 0.9, 0.02], upright(g.melee.item) ? [0.15, Math.PI / 2, 0] : [-1.5, 0, 0]);

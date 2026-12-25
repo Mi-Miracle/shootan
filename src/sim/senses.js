@@ -1,5 +1,6 @@
 import { SENSES } from './config.js';
 import { clamp } from './rng.js';
+import { wornStats } from './wear.js';
 
 /* Помітність: що видно (exposure) і що чутно (noise). Однаково діє на зомбі й тварин. */
 const TAU = Math.PI * 2;
@@ -16,7 +17,8 @@ export function exposure(world, p) {
     if (world.map.bushes.some((b) => Math.abs(b.x - p.x) < 1.4 && Math.abs(b.z - p.z) < 1.4)) e *= p.crouched ? 0.35 : 0.65;
     else if (p.crouched && !world.map.isRoad(p.x, p.z) && !buildingAt(world, p.x, p.z)) e *= 0.75;
   }
-  return clamp(e * (1 - world.weather.rain * 0.25), 0, 1.1);
+  if (!car && p.gear) e *= wornStats(p).hide;
+  return clamp(e * (1 - world.weather.rain * 0.25), 0, 1.2);
 }
 
 /** Сила, з якою істота бачить гравця: 0 це не бачить, далі що ближче, то більше. */

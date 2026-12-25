@@ -30,7 +30,7 @@ export function combos(world, p, b) {
     if (['att', 'mag'].includes(d.kind) && fitsAtt(gun, d.att, add)) out.push({ kind: 'att', id: 'att', name: `${d.cap ? 'Вставити' : 'Встановити'}: ${d.name}`, ok: true });
   }
   const tool = [a, b].find((i) => ITEMS[i.item].care), arm = tool && (tool === a ? b : a);
-  if (tool && ITEMS[arm.item].kind === 'weapon' && hasItem(p, tool.uid) && hasItem(p, arm.uid)) { const bad = careTrouble(tool, arm); out.push({ kind: 'clean', id: 'clean', name: `${{ whetstone: 'Нагострити', tape: 'Підмотати стрічкою', gunkit: 'Відремонтувати' }[tool.item] ?? 'Почистити'}: ${ITEMS[arm.item].name}`, ok: !bad, why: bad }); }
+  if (tool && (ITEMS[arm.item].kind === 'weapon' || ITEMS[arm.item].hp) && hasItem(p, tool.uid) && hasItem(p, arm.uid)) { const bad = careTrouble(tool, arm); out.push({ kind: 'clean', id: 'clean', name: `${{ whetstone: 'Нагострити', tape: 'Підмотати стрічкою', gunkit: 'Відремонтувати', sewkit: 'Зашити', armorkit: 'Відремонтувати' }[tool.item] ?? 'Почистити'}: ${ITEMS[arm.item].name}`, ok: !bad, why: bad }); }
   // Модулі на одяг: підсумок, рація, фляга; ніж і пістолет у свої місця
   const wear = [a, b].find((i) => ITEMS[i.item].kind === 'wear' && ITEMS[i.item].att), bit = wear && (wear === a ? b : a);
   if (wear && ITEMS[bit.item].kind !== 'wear') { const s = freeSlot(wear, bit); if (s) out.push({ kind: 'clip', id: 'clip', name: `Причепити: ${ITEMS[bit.item].name}`, slot: s, ok: true }); }
@@ -45,7 +45,7 @@ export function combos(world, p, b) {
   for (const [id, R] of Object.entries(RECIPES)) {
     if (!takesPart(R, a) || !takesPart(R, b)) continue;
     const cloth = R.cloth ? [a, b].find(isCloth) : null; if (R.cloth && (!cloth || worn(p, cloth))) continue;
-    out.push({ kind: 'craft', id, name: R.name, cloth: cloth?.uid, ok: !!cloth || canCraft(p, id, near), why: lacking(p, id, near) ?? 'Чогось бракує' });
+    out.push({ kind: 'craft', id, name: R.name, cloth: cloth?.uid, ok: canCraft(p, id, near, cloth), why: lacking(p, id, near) ?? (R.tool ? `Потрібно: ${ITEMS[R.tool].name}` : 'Чогось бракує') });
   }
   return out.sort((x, y) => y.ok - x.ok);
 }

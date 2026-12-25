@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { Human, LOOK_COUNT, clothMat, isShell, skinMat, wearBone, wearGeo, zombieLook } from './human.js';
-import { itemKey, wornMods } from './items3d.js';
-import { MATS } from './parts.js';
-import { JOBS, KINDS } from '../sim/zombies.js';
+import { Human, LOOK_COUNT, WEAR, clothMat, dressed, gloveOf, handGeo, skinMat, warmCuts, wearBone, wearMesh, zombieLook } from './human.js';
+import { GLOVES, RIGID } from './wardrobe.js';
+import { itemKey, putOn } from './items3d.js';
+
+import { KINDS } from '../sim/zombies.js';
 import { ZOMBIE } from '../sim/config.js';
 import { clamp, lerp } from '../sim/rng.js';
 
@@ -12,10 +13,11 @@ const SIZE = { brute: [1.14, 1.12, 1.14], runner: [0.9, 1.01, 0.9], screamer: [0
 const wearKey = (z) => Object.values(z.att).map((a) => (a ? itemKey(a) : '')).join();
 export class Body {
   constructor(z) {
-    this.wear = wearKey(z); const i = z.clothed && !z.att.body ? 1 : z.look % LOOK_COUNT; this.fat = z.kind === 'brute' ? 1 : 0; this.h = new Human(zombieLook(i, !!this.fat), `z${i}`); this.root = this.h.root; if (this.fat) for (const q of this.h.hands) q.scale.set(1.3, 1.08, 1.25); if (this.fat) this.h.b.head.scale.setScalar(1.1);
+    this.wear = wearKey(z); const i = z.look % LOOK_COUNT, base = zombieLook(i, (this.fat = z.kind === 'brute' ? 1 : 0) === 1), A = z.att, under = z.clothed ? { ...base, ...(A.body ? {} : { top: '#8a867a', cut: 'tee' }), ...(A.legs ? {} : { pants: '#4b4d50', leg: 'shorts' }) } : base;
+    const own = ['body', 'legs', 'feet'].map((s) => A[s]?.item ?? (z.clothed ? '-' : '')).join(); this.h = new Human({ ...dressed(under, A), head: `z${i}` }, `z${i}${own}`); this.h.glove(gloveOf(A.hands)); this.root = this.h.root; if (this.fat) for (const q of this.h.hands) q.scale.set(1.3, 1.08, 1.25); if (this.fat) this.h.b.head.scale.setScalar(1.1);
     this.phase = z.id * 1.7; this.chase = 0; this.yaw = z.yaw; this.root.position.set(z.x, z.y, z.z); this.root.scale.set(...(SIZE[z.kind] ?? [1, 1, 1])).multiplyScalar(0.96 + (z.id % 7) * 0.013);
     if (z.kind === 'toxic') { this.h.headMesh.material = SICK[0]; this.h.body.material = SICK[1]; for (const q of this.h.hands) q.material = SICK[0]; } else if (z.kind === 'screamer') this.h.headMesh.material = PALE;
-    this.gear = []; for (const s of ['head', 'face', 'vest', 'back']) { const id = z.att[s]?.item; if (id && wearBone(id)) { const q = new THREE.Mesh(wearGeo(id), isShell(id) ? clothMat : MATS); this.h.attach(q, wearBone(id)); if (this.fat && s === 'vest') { q.scale.set(1.45, 1.05, 1.72); q.position.y += 0.05; q.rotation.x = -0.12; } else if (this.fat && s === 'back') q.position.z += 0.07; for (const m of wornMods(z.att[s])) q.add(m); this.gear.push(q); } } this.limp = (z.id % 3) * 0.13; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.near = null;
+    this.gear = []; for (const s of ['head', 'face', 'body', 'vest', 'legs', 'feet', 'back']) { const it = A[s]; if (!it) continue; const l = putOn(this.h, it); if (this.fat && wearBone(it.item)) { const q = l[0]; if (s === 'vest') { q.scale.set(1.45, 1.05, 1.72); q.position.y += 0.05; q.rotation.x = -0.12; } else if (s === 'back') q.position.z += 0.07; } this.gear.push(...l); } this.limp = (z.id % 3) * 0.13; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.near = null;
   }
   detail(d) { // дрібниці видно лише зблизька
     const near = d < 28, shadow = d < 60; for (const q of this.gear) q.visible = d < 90; if (near === this.near && shadow === this.sh) return; this.near = near; this.sh = shadow;
@@ -59,8 +61,9 @@ export class Body {
 }
 
 export class ZombieView {
-  constructor(scene) { this.scene = scene; this.map = new Map(); this.range = 150; for (let i = 0; i < LOOK_COUNT; i++) new Human(zombieLook(i), `z${i}`); for (const J of Object.values(JOBS)) for (const l of Object.values(J.wear)) for (const [id] of l) if (wearBone(id)) wearGeo(id); }
+  constructor(scene) { this.scene = scene; this.map = new Map(); this.range = 150; for (let i = 0; i < LOOK_COUNT; i++) new Human(zombieLook(i), `z${i}`); warmCuts(Object.values(WEAR).map((w) => ({ cut: 'tee', leg: 'pants', ...w, gore: true }))); this.wait = [...Object.keys(RIGID).map((id) => () => wearMesh(id)), ...new Set(Object.values(GLOVES))].map((f) => (typeof f === 'string' ? () => { handGeo(0.3, -1, f, 0.0066); handGeo(0.3, 1, f, 0.0066); } : f)); }
   update(world, cam, dt, t) {
+    if (dt === 0) this.wait.pop()?.(); // у меню потроху готуємо шоломи й рюкзаки, щоб не затинатися в грі
     const seen = new Set();
     for (const z of world.zombies) {
       const d = Math.hypot(z.x - cam.x, z.z - cam.z); if (d > this.range) continue;

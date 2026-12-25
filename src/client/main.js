@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ITEMS } from '../sim/items.js';
+import { wornStats } from '../sim/wear.js';
 import { hasItem } from '../sim/inventory.js';
 import { FORAGE, PLAYER } from '../sim/config.js';
 import { generateWorld } from '../sim/worldgen.js';
@@ -42,6 +43,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, ZONE ? 7000 : 1100); camera.rotation.order = 'YXZ'; scene.add(camera);
 const env = makeEnv(renderer); scene.environment = env;
 const sky = new Sky(scene), scenery = ZONE ? buildZone(map, scene, renderer, sky) : buildScenery(map, island, scene), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), vm = new ViewModel(env), sound = new Sound();
+const amp = new THREE.AmbientLight('#dfe8d8', 0); scene.add(amp); let seeing = false; // підсилювач світла приладу нічного бачення
 const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.position.set(0.15, -0.15, 0); torch.target.position.set(0, -0.05, -5); camera.add(torch, torch.target);
 
 const conn = new LocalConnection(map), layer = document.createElement('div'); ui.append(layer);
@@ -63,7 +65,7 @@ const input = new Input(canvas, {
     if (c === 'Tab' || c === 'KeyI') setOpen(open === 'inv' ? null : 'inv'); else if (c === 'KeyM') { if (open === 'map') setOpen(null); else openMap(); }
     if (open) { if (open === 'inv') hud.inv.key(c); return; }
     if (/^Digit[1-8]$/.test(c)) conn.act({ type: 'hot', i: +c[5] - 1 }); else if (c === 'KeyV' && conn.me.vehicle !== null) third = !third;
-    else { if (c === 'KeyE' && useKey(true)) return; const a = { KeyE: 'interact', KeyR: 'reload', KeyU: 'unload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster', KeyB: 'check' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
+    else { if (c === 'KeyE' && useKey(true)) return; const a = { KeyE: 'interact', KeyR: 'reload', KeyU: 'unload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster', KeyB: 'check', KeyN: 'nv' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
   },
 });
 /** Мапа паперова: розгортається, лише коли вона є з собою. */
@@ -94,7 +96,7 @@ function drawMenu() {
     <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}<button id="new" class="${can ? 'alt' : ''}">Нова гра</button></div>
     <div class="opts"><label for="mp">Мапа</label><select id="mp"><option value="zone">Чорнобильська зона</option><option value="island">Острів</option></select><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
     <label for="se">Чутливість миші</label><input id="se" type="range" min="0.2" max="3" step="0.05"><label for="vo">Гучність</label><input id="vo" type="range" min="0" max="1" step="0.05"></div>
-    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['B', 'глянути, скільки набоїв'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти в сумку, обшукати, сісти в авто, зламати палицю з куща'], ['E тримати', 'взяти в руки, розібрати тіло ножем, облаштувати вогнище'], ['1–8', 'швидкі комірки'], ['Q', 'поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'паперова мапа, якщо вона є'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
+    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['B', 'глянути, скільки набоїв'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти в сумку, обшукати, сісти в авто, зламати палицю з куща'], ['E тримати', 'взяти в руки, розібрати тіло ножем, облаштувати вогнище'], ['1–8', 'швидкі комірки'], ['Q', 'поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'паперова мапа, якщо вона є'], ['F', 'ліхтарик, фари'], ['N', 'нічне бачення, якщо є на шоломі'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
   const $ = (s) => menu.querySelector(s); $('#mp').value = ZONE ? 'zone' : 'island'; $('#mp').onchange = (e) => { opts.map = e.target.value; if (started) conn.save(); apply(); location.reload(); }; $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
   $('#q').onchange = (e) => { opts.quality = e.target.value; apply(); }; $('#se').oninput = (e) => { opts.sens = +e.target.value; apply(); }; $('#vo').oninput = (e) => { opts.volume = +e.target.value; apply(); };
   if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true); debris.clear(); } begin(!started); };
@@ -237,7 +239,9 @@ function frame(now) {
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
-  torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : 13) : 0; scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
+  const worn = wornStats(me), nv = started && me.alive && me.nv && !!worn.nv; sound.keen = !!worn.hear;
+  if (nv !== seeing) { seeing = nv; renderer.toneMappingExposure = nv ? 2.6 : 0.95; amp.intensity = nv ? 0.95 : 0; renderer.domElement.classList.toggle('nv', nv); document.body.classList.toggle('nvon', nv); }
+  torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : worn.light ? 24 : 13) : 0; scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
   scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); fx.update(dt); debris.update(mode === 'play' ? dt : 0, sound);
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 

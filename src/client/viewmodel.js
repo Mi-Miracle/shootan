@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { MATS, P, lathe, merge } from './parts.js';
 import { GUN, OPTIC_LINE, itemKey, itemModel, magWindow } from './items3d.js';
-import { WEAR, clothMat, handGeo, skinMat } from './human.js';
+import { WEAR, clothMat, gloveOf, handGeo, skinMat } from './human.js';
+import { pattern } from './wardrobe.js';
 import { ITEMS, weaponStats } from '../sim/items.js';
 import { Flame } from './flame.js';
 import { bulky } from '../sim/inventory.js';
@@ -9,6 +10,13 @@ import { clamp, lerp } from '../sim/rng.js';
 import { GRIPS, LOADS, STAGE, STANCE, meleePose, punch, roundStage, smooth, track } from './motions.js';
 
 const H = Math.PI / 2, sleeves = {}, sleeve = (c) => (sleeves[c] ??= merge([P('matte', lathe([[0.036, -0.005], [0.041, 0.0], [0.043, 0.02], [0.04, 0.035], [0.046, 0.07], [0.047, 0.1], [0.05, 0.13], [0.049, 0.17], [0.056, 0.22], [0.056, 0.28], [0.062, 0.36], [0.066, 0.5]], 24), c)]));
+/** Рукав від одягу: колір, візерунок тканини, гола рука у футболці. */
+const cuff = (id) => {
+  const w = WEAR[id]; if (!w?.top || w.cut === 'tee') return sleeve('#c08a6a'); if (!w.tp) return sleeve(w.top); return (sleeves[id] ??= (() => {
+    const g = merge([P('matte', lathe(Array.from({ length: 56 }, (_, i) => { const y = i / 55 * 0.5; return [0.04 + y * 0.052 + Math.sin(y * 60) * 0.0022 + (y < 0.03 ? 0.003 : 0), y]; }), 40), w.top)]), p = g.attributes.position, a = g.attributes.color, c = new THREE.Color(), base = new THREE.Color(w.top);
+    for (let i = 0; i < p.count; i++) { c.copy(base); pattern(w.tp, 0.2 + p.getX(i), 1.35 - p.getY(i), p.getZ(i), c); const k = a.itemSize; a.array.set([c.r, c.g, c.b].map((v) => (a.normalized ? v * 255 : v)), i * k); } return g;
+  })());
+};
 /** Ставить кисть: arm це напрямок передпліччя від зап'ястка, palm куди дивиться долоня. */
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
 function orient(o, side, arm, palm) { Y.set(...arm).normalize(); X.set(...palm).multiplyScalar(-side); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); o.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); }
@@ -58,7 +66,7 @@ export class ViewModel {
   }
   set(it, gear) {
     const g = `${gear.body?.item}|${gear.hands?.item}`;
-    if (g !== this.gear) { this.gear = g; for (const h of [this.L, this.R]) { h.userData.c.geometry = sleeve(WEAR[gear.body?.item]?.top ?? '#c08a6a'); h.userData.tint = gear.hands ? '#94713f' : null; h.userData.curl = null; } }
+    if (g !== this.gear) { this.gear = g; for (const h of [this.L, this.R]) { h.userData.c.geometry = cuff(gear.body?.item); h.userData.tint = gloveOf(gear.hands); h.userData.curl = null; } }
     const key = it ? itemKey(it) : null; if (key === this.key) { this.it = it; return; }
     this.key = key; if (!it || this.it?.uid !== it.uid) this.draw = 0; this.swing = 1; this.gun.clear(); this.kind = it ? (ITEMS[it.item].kind === 'weapon' ? it.item : it === gear.carry && bulky(it) ? 'carry' : 'item') : 'fists'; this.def = it ? ITEMS[it.item] : null; this.loot = !!it && it === gear.carry; this.att = it?.att ?? {};
     this.short = !!this.def && this.def.slots?.[0] === 'holster' && this.kind !== 'sawnoff'; this.hold = null; this.part = {}; this.cyc = 9; this.it = it; this.round.visible = false; for (const h of [this.L, this.R]) h.userData.c.quaternion.identity(); if (it) { const m = (this.models[key] ??= itemModel(it)); m.removeFromParent(); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1); this.gun.add(m); if (this.def.grip === 'knife') m.rotation.x = H; this.m = m; this.part = Object.fromEntries(['mag', 'bolt', 'barrel', 'arrow', 'taut', 'slack'].map((n) => [n, m.getObjectByName(n)]).filter(([, q]) => q)); for (const q of Object.values(this.part)) { q.position.set(0, 0, 0); q.rotation.set(0, 0, 0); q.visible = true; } if (this.part.mag && this.def.load === 'mag') this.part.mag.visible = !!it.att?.mag; if (this.kind === 'item' || this.kind === 'carry') this.grab(it, m); }

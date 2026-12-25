@@ -1,4 +1,5 @@
 import { ITEMS } from './items.js';
+import { HANDS } from './config.js';
 import { VEHICLES } from './vehicles.js';
 
 /*
@@ -35,6 +36,11 @@ export function putInCargo(owner, it, x, y, r) { it.cx = x; it.cy = y; it.cr = r
 
 export const containersOf = (p) => ['body', 'legs', 'vest', 'back'].map((s) => p.gear[s]).filter((g) => g?.cargo);
 
+/** Велика річ займає обидві руки й заважає бігти. */
+export const bulky = (it) => { const d = ITEMS[it.item]; return d.kind !== 'weapon' && (!!d.slots?.includes('carry') || d.size[0] * d.size[1] >= HANDS.heavy || !!it.cargo?.length); };
+/** Річ, що просто лежить у руках (зброя, взята до бою, не рахується). */
+export const burden = (p) => (p.gear.carry && p.gear.carry.uid !== p.held ? p.gear.carry : null);
+
 export function* inside(it) {
   yield it;
   for (const a of Object.values(it.att ?? {})) if (a) yield* inside(a);
@@ -45,9 +51,10 @@ export function* allItems(p) { for (const g of Object.values(p.gear)) if (g) yie
 export const countItem = (p, item) => { let n = 0; for (const it of allItems(p)) if (it.item === item) n += it.count; return n; };
 export const hasItem = (p, uid) => { for (const it of allItems(p)) if (it.uid === uid) return it; return null; };
 
-/** Забирає до n штук. Повертає, скільки забрали. */
+/** Забирає до n штук: спершу з рук, потім із сумок. Повертає, скільки забрали. */
 export function takeItem(p, item, n) {
-  let got = 0;
+  let got = 0; const c = p.gear.carry;
+  if (c?.item === item) { got = Math.min(n, c.count); c.count -= got; if (!c.count) p.gear.carry = null; }
   for (const c of containersOf(p)) for (const it of [...c.cargo].reverse()) {
     if (it.item !== item || got >= n) continue;
     const k = Math.min(n - got, it.count); it.count -= k; got += k;
@@ -59,7 +66,7 @@ export function takeItem(p, item, n) {
 /** Доливає стак у такі самі стаки. Змінює it.count. */
 export function mergeInto(p, it) {
   const max = maxStack(it); if (max < 2) return;
-  for (const c of containersOf(p)) for (const o of c.cargo) if (o !== it && o.item === it.item && o.count < max && it.count > 0) { const k = Math.min(it.count, max - o.count); o.count += k; it.count -= k; }
+  for (const o of [...containersOf(p).flatMap((c) => c.cargo), ...(p.gear.carry ? [p.gear.carry] : [])]) if (o !== it && o.item === it.item && o.count < max && it.count > 0) { const k = Math.min(it.count, max - o.count); o.count += k; it.count -= k; }
 }
 
 /** Шукає предмет у дереві: { it, where }. */

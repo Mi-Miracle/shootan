@@ -1,0 +1,39 @@
+import { ITEMS, fitsAtt, weaponStats } from './items.js';
+import { hasItem, maxStack } from './inventory.js';
+import { RECIPES, canCraft, cargoCount } from './survival.js';
+
+/*
+ * Поєднання: одна річ у руках, до неї додають іншу. Ремесло береться з RECIPES,
+ * зброю можна зарядити, почистити або доповнити модулем, однакові речі складаються в стос.
+ */
+export const inHands = (world, p) => p.gear.carry ?? world.heldItem(p);
+export const nearItems = (world, p) => world.nearbyLoot(p).map((l) => l.it);
+export const isCloth = (it) => !!ITEMS[it.item].cloth && !it.cargo?.length;
+const worn = (p, it) => Object.entries(p.gear).some(([s, g]) => s !== 'carry' && g === it);
+
+/** Чи бере річ участь у рецепті. */
+export const takesPart = (R, it) => it.item in R.need || R.tool === it.item || R.with === it.item || (!!R.cloth && isCloth(it));
+export const lacking = (p, id, near) => {
+  const R = RECIPES[id], out = Object.entries(R.need).filter(([i, n]) => cargoCount(p, i, near) < n).map(([i, n]) => `${ITEMS[i].name} ${cargoCount(p, i, near)}/${n}`);
+  return out.length ? `Бракує: ${out.join(', ')}` : null;
+};
+
+/** Що вийде, якщо до речі в руках додати b: [{ kind, id, name, ok, why }], спершу те, що вже можна. */
+export function combos(world, p, b) {
+  const a = inHands(world, p), out = []; if (!a || !b || a === b) return out;
+  const gun = [a, b].find((i) => ITEMS[i.item].mag && hasItem(p, i.uid)), add = gun === a ? b : a, d = ITEMS[add.item];
+  if (gun) {
+    const s = weaponStats(gun);
+    if (d.kind === 'ammo' && s.ammo === add.item) out.push({ kind: 'reload', id: 'reload', name: `Зарядити: ${ITEMS[gun.item].name}`, ok: gun.ammo < s.mag && !gun.jam, why: gun.jam ? 'Зброю заклинило' : 'Магазин повний' });
+    if (d.kind === 'att' && fitsAtt(gun, d.att, add)) out.push({ kind: 'att', id: 'att', name: `Встановити: ${d.name}`, ok: true });
+    if (d.kind === 'care' && gun.cond !== undefined && hasItem(p, add.uid)) out.push({ kind: 'clean', id: 'clean', name: `Почистити: ${ITEMS[gun.item].name}`, ok: gun.cond < 100, why: 'Зброя чиста' });
+  }
+  if (a.item === b.item) { if (maxStack(a) > 1 && a.count < maxStack(a)) out.push({ kind: 'stack', id: 'stack', name: 'Скласти разом', ok: true }); return out; }
+  const near = nearItems(world, p);
+  for (const [id, R] of Object.entries(RECIPES)) {
+    if (!takesPart(R, a) || !takesPart(R, b)) continue;
+    const cloth = R.cloth ? [a, b].find(isCloth) : null; if (R.cloth && (!cloth || worn(p, cloth))) continue;
+    out.push({ kind: 'craft', id, name: R.name, cloth: cloth?.uid, ok: !!cloth || canCraft(p, id, near), why: lacking(p, id, near) ?? 'Чогось бракує' });
+  }
+  return out.sort((x, y) => y.ok - x.ok);
+}

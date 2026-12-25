@@ -23,6 +23,8 @@ export const ZOMBIE = {
 // Помітність. run/walk/sneak: на скільки метрів чутно кроки; focus/side: косинуси половини кута зору
 export const SENSES = { run: 11, walk: 4.5, sneak: 1.2, land: 7, focus: 0.8, side: 0.2, stone: 15 };
 export const ANIMALS = { active: 170, respawn: 300, herd: { deer: [3, 3], boar: [3, 2], wolf: [2, 3], hare: [7, 1], cow: [2, 2], chicken: [3, 3] } }; // [груп, у групі]
+// Речі в руках: від скількох клітинок річ важка (не бігаєш) і як вона сповільнює
+export const HANDS = { heavy: 12, slow: 0.75 };
 export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3, heal: 0.35, fireTime: 240, woodTime: 90 };
 
 /*

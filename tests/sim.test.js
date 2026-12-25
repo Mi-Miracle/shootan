@@ -294,3 +294,38 @@ test('старе збереження отримує запорожці, кар�
   const q = new World({ map, seed: 5 }); assert.ok(q.load(data)); assert.ok(q.vehicles.length > n && q.vehicles.some((v) => v.type === 'zaz' && !v.raw) && q.vehicles.some((v) => v.raw)); for (const v of q.vehicles) assert.deepEqual(new Set(Object.keys(v.att)), new Set(slotsOf(v.type))); assert.ok(q.vehicles.filter((v) => v.type === 'niva' && !v.raw).every((v) => v.att.engine));
   const ids = q.vehicles.flatMap((v) => [v.uid, ...Object.values(v.att).filter(Boolean).map((a) => a.uid)]); assert.equal(new Set(ids).size, ids.length);
 });
+
+// ---------- речі в руках і поєднання ----------
+const stuffed = () => { const [w, p] = fresh(); w.zombies = []; w.loot.clear(); tele(w, p, village.x, village.z); p.hotbar.fill(null); for (const c of containersOf(p)) c.cargo = []; for (const c of containersOf(p)) for (const n of Array(cargoSize(c)[0] * cargoSize(c)[1]).keys()) { const it = w.make('plug'); Object.assign(it, { cx: n % cargoSize(c)[0], cy: Math.floor(n / cargoSize(c)[0]), cr: 0 }); c.cargo.push(it); } return [w, p]; };
+const lay = (w, p, item, n = 1) => { const it = w.make(item, n); w.placeLoot(it, p.x, p.y, p.z); return it; };
+const free = (p) => { for (const c of containersOf(p)) c.cargo = []; };
+test('повні кишені: будь-яка річ іде в руки, друга лишається на землі', () => {
+  const [w, p] = stuffed(), a = lay(w, p, 'stew'), b = lay(w, p, 'cola'); w.action('p', { type: 'take', uid: a.uid }); assert.equal(p.gear.carry, a); assert.equal(p.held, null);
+  w.action('p', { type: 'take', uid: b.uid }); assert.equal(p.gear.carry, a); assert.ok([...w.loot.values()].some((l) => l.it === b));
+  w.setInput('p', { fire: true }); run(w, 0.1); w.setInput('p', {}); assert.equal(p.action?.uid, a.uid); run(w, 3); assert.equal(p.gear.carry, null);
+  w.action('p', { type: 'take', uid: b.uid }); free(p); w.action('p', { type: 'holster' }); assert.equal(p.gear.carry, null); assert.ok(containersOf(p).some((c) => c.cargo.includes(b)));
+});
+test('мала річ не заважає бігти, велика заважає; у руках не гріє і не захищає', () => {
+  const [w, p] = stuffed(), pace = (item) => { p.gear.carry = item && w.make(item); p.stamina = 100; const x = p.x, z = p.z; w.setInput('p', { mz: 1, sprint: true }); run(w, 1); const d = Math.hypot(p.x - x, p.z - z); tele(w, p, x, z); return d; };
+  const none = pace(null), small = pace('wood'), big = pace('engine'); assert.ok(Math.abs(none - small) < 0.3, `${none} ${small}`); assert.ok(big < none * 0.7); p.gear.carry = null; const a = w.armorOf(p); p.gear.carry = w.make('platevest'); assert.equal(w.armorOf(p), a);
+});
+test('ніж дістається: ноша йде в сумку або падає; зброя без місця теж у руках і стріляє', () => {
+  const [w, p] = stuffed(), a = lay(w, p, 'wood'), k = (p.gear.melee = w.make('knife')); w.action('p', { type: 'take', uid: a.uid }); assert.equal(p.gear.carry, a); w.action('p', { type: 'use', uid: k.uid }); assert.equal(p.held, k.uid); assert.equal(p.gear.carry, null); assert.ok([...w.loot.values()].some((l) => l.it === a));
+  p.gear.shoulder = w.make('ak'); p.gear.shoulder2 = w.make('ak'); const m = lay(w, p, 'mp5'); m.ammo = 9; w.action('p', { type: 'take', uid: m.uid }); assert.equal(p.gear.carry, m); assert.equal(p.held, m.uid); run(w, 0.6); w.setInput('p', { fire: true }); run(w, 0.3); assert.ok(m.ammo < 9);
+});
+test('поєднання: дрова в руках і сірники дають вогнище, ніж і тканина бинти', () => {
+  const [w, p] = stuffed(), a = lay(w, p, 'wood', 2), m = lay(w, p, 'matches', 5); w.action('p', { type: 'take', uid: a.uid }); w.action('p', { type: 'combine', uid: m.uid }); assert.equal(p.action, null, 'бракує дров');
+  const more = lay(w, p, 'wood', 2); w.action('p', { type: 'combine', uid: more.uid }); assert.equal(a.count, 4); assert.ok(![...w.loot.values()].some((l) => l.it === more));
+  w.action('p', { type: 'combine', uid: m.uid }); assert.equal(p.action?.id, 'fire'); run(w, 3.5); assert.equal(w.fires.length, 1); assert.equal(a.count, 1); assert.equal(m.count, 4);
+  p.gear.carry = null; free(p); const k = (p.gear.melee = w.make('knife')), c = lay(w, p, 'jeans'); w.action('p', { type: 'use', uid: k.uid }); w.action('p', { type: 'combine', uid: c.uid }); assert.equal(p.held, k.uid); run(w, 3); assert.equal(has(p, 'bandage'), 2); assert.ok(![...w.loot.values()].some((l) => l.it === c));
+  w.action('p', { type: 'combine', uid: p.gear.body.uid }); assert.equal(p.action, null, 'вдягнене не рветься');
+});
+test('поєднання зі зброєю: набої з рук, модуль, чищення; вибір серед кількох рецептів', () => {
+  const [w, p] = stuffed(), g = (p.gear.shoulder = w.make('ak', 1, { ammo: 3, cond: 40 })), a = lay(w, p, 'ammo545', 10), r = lay(w, p, 'reddot'); w.action('p', { type: 'take', uid: a.uid }); w.action('p', { type: 'combine', uid: g.uid }); run(w, 3); assert.equal(g.ammo, 13); assert.equal(p.gear.carry, null);
+  w.action('p', { type: 'use', uid: g.uid }); w.action('p', { type: 'combine', uid: r.uid }); assert.equal(g.att.optic, r); const k = lay(w, p, 'cleankit'); w.action('p', { type: 'put', uid: k.uid, to: { kind: 'gear', slot: 'carry' } }); assert.equal(p.gear.carry, k); w.action('p', { type: 'combine', uid: g.uid }); run(w, 5); assert.equal(g.cond, 100);
+  const s = lay(w, p, 'scrap', 3), t = lay(w, p, 'toolbox'); w.action('p', { type: 'put', uid: s.uid, to: { kind: 'gear', slot: 'carry' } }); w.action('p', { type: 'combine', uid: t.uid, id: 'carhood' }); run(w, 6); assert.equal(p.gear.carry?.item, 'hood');
+});
+test('обмін у руках і Q на землі нічого не гублять', () => {
+  const [w, p] = stuffed(), a = lay(w, p, 'wood'), b = lay(w, p, 'hide'), to = { kind: 'gear', slot: 'carry' }; w.action('p', { type: 'put', uid: a.uid, to }); w.action('p', { type: 'put', uid: b.uid, to }); assert.equal(p.gear.carry, b); assert.ok([...w.loot.values()].some((l) => l.it === a));
+  const pack = w.make('schoolbag'); pack.cargo.push(Object.assign(w.make('stew'), { cx: 0, cy: 0, cr: 0 })); w.placeLoot(pack, p.x, p.y, p.z); p.gear.back = w.make('milpack'); w.action('p', { type: 'put', uid: pack.uid, to }); assert.equal(p.gear.carry, pack); w.action('p', { type: 'use', uid: pack.uid }); assert.equal(p.gear.back, pack); assert.equal(p.gear.carry.item, 'milpack');
+});

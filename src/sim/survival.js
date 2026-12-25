@@ -15,7 +15,7 @@ export function stepWeather(world, dt) {
 /** Повітря, вітер, одяг, вогонь: скільки градусів відчуває гравець. */
 export function feltTemp(world, p) {
   const roof = !!buildingAt(world, p.x, p.z), car = p.vehicle !== null, V = car && world.carOf(p), shut = car && V.att.doorL !== null && V.att.doorR !== null; let warm = 0;
-  for (const g of Object.values(p.gear)) if (g) warm += ITEMS[g.item].warm ?? 0;
+  for (const [s, g] of Object.entries(p.gear)) if (g && s !== 'carry') warm += ITEMS[g.item].warm ?? 0;
   let t = 17 - world.nightness() * 11 - (roof || car ? 0 : world.weather.rain * 4) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 : 0) + (car ? (shut ? 10 : 2) : 0) + (p.pace > 5 ? 4 : 0);
   for (const f of world.fires) if (f.fuel > 0) { const d = Math.hypot(f.x - p.x, f.z - p.z); if (d < 5) t += 26 * (1 - d / 5) + 4; }
   return t;
@@ -27,11 +27,11 @@ export function stepSurvival(world, p, dt) {
   if (p.sick > 0) { p.sick = Math.max(0, p.sick - dt * C.heal); p.cough = (p.cough ?? 6) - dt; if (p.cough < 0) { p.cough = world.rng.range(9, 20); world.noise(p.x, p.z, 9, p); world.emit({ type: 'cough', player: p.id }); } }
 }
 
-// need: що витрачається; tool: потрібне, але лишається
+// need: що витрачається; tool: потрібне, але лишається; with: чим можна зробити, додаючи до речі в руках
 export const RECIPES = {
   fire: { name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, смажить м\'ясо й відлякує вовків' },
   splint: { name: 'Шина', need: { wood: 1, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
-  rags: { name: 'Бинти з одягу', cloth: true, need: {}, out: ['bandage', 2], time: 2.5, about: 'Рве зайву річ із тканини' },
+  rags: { name: 'Бинти з одягу', cloth: true, need: {}, with: 'knife', out: ['bandage', 2], time: 2.5, about: 'Рве зайву річ із тканини' },
   furgloves: { name: 'Рукавиці зі шкіри', need: { hide: 1 }, tool: 'knife', out: ['gloves', 1], time: 3, about: 'Тепло для рук' },
   carframe: { name: 'Каркас «Запорожця»', need: { scrap: 8 }, tool: 'toolbox', frame: 'zaz', time: 9, about: 'Голий кузов на рівному місці перед тобою. Далі постав на нього двигун, двері, колеса та інше' },
   cardoor: { name: 'Двері авто', need: { scrap: 3 }, tool: 'toolbox', out: ['door', 1], time: 5, about: 'Підходять з будь-якого боку' },
@@ -39,7 +39,9 @@ export const RECIPES = {
   cartrunk: { name: 'Кришка багажника', need: { scrap: 3 }, tool: 'toolbox', out: ['trunk', 1], time: 5, about: 'Для будь-якого авто' },
   furpack: { name: 'Рюкзак зі шкіри', need: { hide: 4 }, tool: 'knife', out: ['backpack', 1], time: 5, about: 'Місце 7×6' },
 };
-export const cargoCount = (p, item) => containersOf(p).reduce((s, c) => s + c.cargo.reduce((n, i) => n + (i.item === item ? i.count : 0), 0), 0);
-export const clothOf = (p) => containersOf(p).flatMap((c) => c.cargo).find((i) => ITEMS[i.item].cloth && !i.cargo?.length);
-export const has = (p, item) => Object.values(p.gear).some((g) => g?.item === item) || cargoCount(p, item) > 0;
-export const canCraft = (p, id) => { const R = RECIPES[id]; return !!R && Object.entries(R.need).every(([i, n]) => cargoCount(p, i) >= n) && (!R.tool || has(p, R.tool)) && (!R.cloth || !!clothOf(p)); };
+/** Що можна пустити в діло: у руках, у сумках і (near) на землі поруч. */
+const stock = (p, near = []) => [...(p.gear.carry ? [p.gear.carry] : []), ...containersOf(p).flatMap((c) => c.cargo), ...near];
+export const cargoCount = (p, item, near) => stock(p, near).reduce((n, i) => n + (i.item === item ? i.count : 0), 0);
+export const clothOf = (p) => stock(p).find((i) => ITEMS[i.item].cloth && !i.cargo?.length);
+export const has = (p, item, near) => Object.values(p.gear).some((g) => g?.item === item) || cargoCount(p, item, near) > 0;
+export const canCraft = (p, id, near) => { const R = RECIPES[id]; return !!R && Object.entries(R.need).every(([i, n]) => cargoCount(p, i, near) >= n) && (!R.tool || has(p, R.tool, near)) && (!R.cloth || !!clothOf(p)); };

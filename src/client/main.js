@@ -22,6 +22,7 @@ import { AnimalView } from './animals3d.js';
 import { World3D } from './world3d.js';
 import { SPECIES } from '../sim/animals.js';
 import { has } from '../sim/survival.js';
+import { combos } from '../sim/combine.js';
 import { ZombieView } from './zombies3d.js';
 
 const canvas = document.querySelector('#view'), ui = document.querySelector('#ui');
@@ -57,9 +58,14 @@ const input = new Input(canvas, {
     if (c === 'Tab' || c === 'KeyI') setOpen(open === 'inv' ? null : 'inv'); else if (c === 'KeyM') setOpen(open === 'map' ? null : 'map');
     if (open) { if (open === 'inv') hud.inv.key(c); return; }
     if (/^Digit[1-8]$/.test(c)) conn.act({ type: 'hot', i: +c[5] - 1 }); else if (c === 'KeyV' && conn.me.vehicle !== null) third = !third;
-    else { const a = { KeyE: 'interact', KeyR: 'reload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster' }[c]; if (a) conn.act({ type: a }); }
+    else { const a = { KeyE: 'interact', KeyR: 'reload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
   },
 });
+// Q: додати річ, на яку дивишся, до тієї, що в руках. Кілька варіантів: вибір в інвентарі
+function join() {
+  const me = conn.me, f = me.vehicle === null ? conn.world.findInteract(me) : null, l = f?.kind === 'loot' ? combos(conn.world, me, f.ref.it).filter((c) => c.ok) : [];
+  if (l.length > 1) { setOpen('inv'); hud.inv.choose(f.ref.it, innerWidth / 2 - 90, innerHeight / 2 - 60); } else conn.act({ type: 'join' });
+}
 const face = () => { input.yaw = conn.me.yaw; input.pitch = 0; input.crouch = false; };
 
 // ---------- меню ----------
@@ -71,7 +77,7 @@ function drawMenu() {
     <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}<button id="new" class="${can ? 'alt' : ''}">Нова гра</button></div>
     <div class="opts"><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
     <label for="se">Чутливість миші</label><input id="se" type="range" min="0.2" max="3" step="0.05"><label for="vo">Гучність</label><input id="vo" type="range" min="0" max="1" step="0.05"></div>
-    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'перезарядка, заклин'], ['E', 'взяти, сісти в авто, розібрати здобич'], ['1–8', 'швидкі комірки'], ['X', 'прибрати зброю'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'мапа'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
+    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'перезарядка, заклин'], ['E', 'взяти, сісти в авто, розібрати здобич'], ['1–8', 'швидкі комірки'], ['Q', 'взяти в руки, поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'мапа'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
   const $ = (s) => menu.querySelector(s); $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
   $('#q').onchange = (e) => { opts.quality = e.target.value; apply(); }; $('#se').oninput = (e) => { opts.sens = +e.target.value; apply(); }; $('#vo').oninput = (e) => { opts.volume = +e.target.value; apply(); };
   if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true); debris.clear(); } begin(!started); };
@@ -207,7 +213,8 @@ function frame(now) {
   }
   if (mode === 'play') {
     const f = me.alive && !open && !car ? w.findInteract(me) : null, name = (l) => `${ITEMS[l.it.item].name}${l.it.count > 1 ? ` (${l.it.count})` : ''}`;
-    const prompt = !f ? '' : f.kind === 'car' && f.ref.att.seat === null ? `<kbd>Tab</kbd>Збирати: ${VEHICLES[f.ref.type].name}` : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'fire' ? (f.ref.fuel > 0 ? has(me, 'rawmeat') ? 'Посмажити м\'ясо' : has(me, 'wood') ? 'Підкинути дрова' : 'Вогнище гріє' : 'Розпалити знову') : f.kind === 'well' ? 'Пити з криниці' : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник, деталі й ремонт` : name(f.ref)}`;
+    const mix = f?.kind === 'loot' ? combos(w, me, f.ref.it)[0] : null;
+    const prompt = !f ? '' : f.kind === 'car' && f.ref.att.seat === null ? `<kbd>Tab</kbd>Збирати: ${VEHICLES[f.ref.type].name}` : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'fire' ? (f.ref.fuel > 0 ? has(me, 'rawmeat') ? 'Посмажити м\'ясо' : has(me, 'wood') ? 'Підкинути дрова' : 'Вогнище гріє' : 'Розпалити знову') : f.kind === 'well' ? 'Пити з криниці' : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник, деталі й ремонт` : `${name(f.ref)}</span><span class="sub"><kbd>Q</kbd>${mix ? mix.ok ? mix.name : `${mix.name}. ${mix.why}` : 'В руки'}`}`;
     hud.update(w, me, dt, { ads: vm.ads > 0.5, prompt, scope: scoped, t, car, lastCar, spread: st.mag ? 5 + (st.spread ?? 1) * 3 + Math.min(me.pace, 6) * 1.5 + vm.kick * 12 : 4 });
   }
 }

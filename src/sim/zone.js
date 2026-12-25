@@ -1,3 +1,4 @@
+import { adopt, placeOrchard, sowWild } from './wild.js';
 import './landmarks.js';
 import { placeStores } from './boxes.js';
 import { LOOT } from './config.js';
@@ -94,7 +95,8 @@ export class ZoneMap {
     // Ще кущі, всюди: у полях, на узліссях і вздовж доріг. Окремий випадок і кінець списку, щоб номери решти речей лишилися ті самі
     const rb = makeRng(Math.floor(hash2(ci, 19, this.cfg.seed) * 2 ** 31)); for (let i = 0; i < 110; i++) { const x = x0 + rb.range(0, 256), z = z0 + rb.range(0, 256), s = rb.range(0.7, 1.4), rot = rb.range(0, 6.28), keep = rb.next(), y = T.height(x, z); if (y < 1.9 || keep > (inTown(x, z) ? 0.3 : 0.85) || built(x, z, 1.4) || roadNear(x, z, 0.7) || ch.trees.some((t) => Math.abs(t.x - x) < 0.8 && Math.abs(t.z - z) < 0.8)) continue; ch.bushes.push({ x, y, z, s, rot }); }
     placeStores(ch, (x, z, r) => ch.cols.filter((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : c.minX < x + r && c.maxX > x - r && c.minZ < z + r && c.maxZ > z - r)), (c) => ch.cols.push(c));
-    ch.breakables = makeBreakables(ch, (c) => ch.softs.push(c), ch.base); ch.panes = ch.breakables.filter((o) => o.flat); ch.rooms = ch.buildings.filter((b) => b.inside); ch.ladders = ch.buildings.flatMap((b) => b.ladders);
+    placeOrchard(ch, (x, z, r) => ch.cols.filter((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : c.minX < x + r && c.maxX > x - r && c.minZ < z + r && c.maxZ > z - r)), (c) => ch.cols.push(c));
+    ch.breakables = makeBreakables(ch, (c) => ch.softs.push(c), ch.base); sowWild(ch); adopt(ch.breakables, ch.trees, ch.bushes, ch.base); ch.panes = ch.breakables.filter((o) => o.flat); ch.rooms = ch.buildings.filter((b) => b.inside); ch.ladders = ch.buildings.flatMap((b) => b.ladders);
     ch.lootSpots = []; for (const b of ch.buildings) for (const l of b.loot) ch.lootSpots.push({ ...l, chance: LOOT.zoneChance }); ch.spots = ch.rooms.flatMap((b) => b.spots ?? []);
     const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1, camp: 2, factory: 6, lab: 7, army: 8 }[P.kind] ?? 1 : bin.roads.length ? 1.2 : 0.4; ch.place = P?.kind ?? null;
     return ch;

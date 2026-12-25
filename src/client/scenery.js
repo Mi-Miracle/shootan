@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2, noise2 } from '../sim/rng.js';
 import { PANEL, PICKET, SECTION } from '../sim/worldgen.js';
 import { P, ball, box, cyl, merge, mergeVertices, part, vertexMat } from './parts.js';
+import { CROWN, WILD_PROPS } from './foods3d.js';
+import { isFruit } from '../sim/wild.js';
 import { PROPS, propMats } from './props3d.js';
 import { FOLIAGE, detailTexture, islandTexture, leafMaterial, makeMaterials } from './textures.js';
 import { ZONE_PROPS } from './zoneprops.js';
@@ -138,18 +140,19 @@ const barkMat = () => { const m = vertexMat(); m.onBeforeCompile = (s) => { s.ve
 const PLANTS = {
   pine: { near: () => [merge([part(cyl(0.05, 0.25, 8.4, 9), '#6a4a34', 0, 4.0, 0), ...[0, 1, 2, 3].map((i) => limb([0, 0.25, 0], [Math.cos(i * 1.7) * 0.42, -0.12, Math.sin(i * 1.7) * 0.42], 0.09, 0.04, '#5c402d'))]), pineCrown(13, 6, 1)], far: () => [part(cyl(0.05, 0.25, 8.4, 5), '#6a4a34', 0, 4.0, 0), pineCrown(7, 4, 1.5)] },
   birch: { near: () => [merge([part(cyl(0.05, 0.17, 6.6, 9), '#d8d4c8', 0, 3.2, 0), ...BIRCH.slice(1, 4).map(([x, y, z]) => limb([0, y - 1.7, 0], [x * 0.9, y, z * 0.9], 0.06, 0.02, '#cfcabd')), ...[0, 1, 2].map((i) => limb([0, 0.2, 0], [Math.cos(i * 2.1) * 0.32, -0.12, Math.sin(i * 2.1) * 0.32], 0.08, 0.04, '#8b877c'))]), blob(66, 1.25, BIRCH, V(0, 5, 0), 3)], far: () => [part(cyl(0.05, 0.17, 6.6, 5), '#d8d4c8', 0, 3.2, 0), blob(20, 2.2, BIRCH, V(0, 5, 0), 3)] },
+  orchard: { near: () => [merge([limb([0, -0.2, 0], [0.05, 1.5, 0], 0.17, 0.11, '#6b5a48', 9), ...CROWN.map(([x, y, z]) => limb([0.04, 1.35, 0], [x * 0.85, y, z * 0.85], 0.08, 0.025, '#6b5a48')), ...[0, 1, 2].map((i) => limb([0, 0.15, 0], [Math.cos(i * 2.1) * 0.3, -0.12, Math.sin(i * 2.1) * 0.3], 0.08, 0.04, '#5a4a3a'))]), blob(90, 0.92, CROWN, V(0, 2.3, 0), 21)], far: () => [part(cyl(0.09, 0.16, 1.9, 5), '#6b5a48', 0, 0.8, 0), blob(16, 1.7, CROWN, V(0, 2.3, 0), 21)] },
   bush: { near: () => [null, blob(17, 0.95, BUSH, V(0, 0.2, 0), 9)], far: () => [null, blob(6, 1.4, BUSH, V(0, 0.2, 0), 9)] },
   rock: { near: () => [shade(jitter(mergeVertices(part(ball(1, 3), '#8a877f', 0, 0.1, 0, 0, 0, 0, 1, 0.72, 0.9)), 0.16, 60), -0.6, 0.6, 0.55), null] },
 };
 
 let GREEN = null; // матеріали й моделі рослин спільні для всіх ділянок
-const greenery = () => GREEN ??= { leaf: Object.fromEntries(['pine', 'birch', 'bush', 'red'].map((k) => [k, k === 'red' ? null : leafMaterial(FOLIAGE[k]())])), bark: barkMat(), stone: vertexMat({ flatShading: true }), geo: {} };
+const greenery = () => GREEN ??= { leaf: Object.fromEntries(['pine', 'birch', 'bush', 'red', 'orchard'].map((k) => [k, k === 'red' ? null : leafMaterial(FOLIAGE[k === 'orchard' ? 'bush' : k]())])), bark: barkMat(), stone: vertexMat({ flatShading: true }), geo: {} };
 export const plantGeo = (kind) => { const G = greenery(), k = kind === 'red' ? 'pine' : kind; if (kind === 'red') G.leaf.red ??= leafMaterial(FOLIAGE.red()); return G.geo[k] ??= { near: PLANTS[k].near(), far: PLANTS[k].far?.() }; };
 plantGeo.kit = greenery;
 /** far: картки дерев для великої мапи (kind → { geo, mat }). */
 function* plants(map, group, lods, note, cardsOf = null) {
   const G = greenery(), { bark, stone, leaf } = G, CH = map.zone ? 64 : 80, ox = map.ox ?? 0, oz = map.oz ?? 0;
-  const sets = { pine: [], birch: [], red: [], bush: map.bushes, rock: map.rocks };
+  const sets = { pine: [], birch: [], red: [], bush: map.bushes, rock: map.rocks, orchard: map.props.filter((p) => isFruit(p.type)) };
   for (const t of map.trees) sets[t.type].push(t);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), col = new THREE.Color(), at = V(0, 0, 0), sc = V(1, 1, 1);
   for (const [kind, list] of Object.entries(sets)) {
@@ -187,13 +190,13 @@ const EXTRA = {
     wreck: wreckGeo, cpanel: () => merge([P('matte', box(1, 1.24, 0.13), '#8f8e86', [0, 0.38, 0]), P('matte', box(1, 0.05, 0.17), '#7d7c75', [0, 0.98, 0]), ...[-1, 1].flatMap((s) => [0, 1, 2, 3].flatMap((i) => [0, 1, 2].map((j) => P('matte', new THREE.ConeGeometry(0.155, 0.05, 4).rotateX(H4 * 2 * s), i + j & 1 ? '#96958d' : '#8a8981', [-0.375 + i * 0.25, 0.18 + j * 0.3, s * 0.085], [0, 0, 0], [0.8, 0.95, 1]))))]),
   };
 /** Модель за назвою. Назва з двокрапкою має параметри: sign:ЯНІВ, stack:130:5. */
-export const propGeo = (type) => { if (GEOS[type]) return GEOS[type]; const [name, ...a] = type.split(':'); return (GEOS[type] = (PROPS[name] ?? ZONE_PROPS[name] ?? EXTRA[name])(...a)); };
+export const propGeo = (type) => { if (GEOS[type]) return GEOS[type]; const [name, ...a] = type.split(':'); return (GEOS[type] = (PROPS[name] ?? WILD_PROPS[name] ?? ZONE_PROPS[name] ?? EXTRA[name])(...a)); };
 /** Меблі, стовпи, човни, двері, шибки, паркани: інстанси за ділянками, далекі не малюємо. */
 function* details(map, group, lods, note) {
   const CH = map.zone ? 64 : 90, ROOM = 32, ox = map.ox ?? 0, oz = map.oz ?? 0, sets = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1);
   // room: річ у кімнаті, її видно лише зблизька й на сусідніх поверхах
   const put = (type, x, y, z, rot, scale = one, brk, after = false, room = false) => { const c = room ? ROOM : CH, k = `${Math.floor(x / c)}|${Math.floor(z / c)}|${type}|${room ? Math.floor(y / 6) : ''}`; if (!sets.has(k)) sets.set(k, []); const m = m4.compose(V(x - ox, y, z - oz), q.setFromAxisAngle(up, rot), scale).clone(); m.brk = brk; m.after = after; sets.get(k).push(m); };
-  for (const p of map.props) put(p.type, p.x, p.y, p.z, p.rot, one, p.brk);
+  for (const p of map.props) if (isFruit(p.type)) put(`fruits:${p.type}`, p.x, p.y, p.z, p.rot, V(p.s, p.s, p.s), `f${p.brk}`); else put(p.type, p.x, p.y, p.z, p.rot, one, p.brk);
   for (const w of map.wells) put('well', w.x, w.y, w.z, hash2(w.x, w.z, 1) * 6, one, w.brk);
   for (const b of map.buildings) {
     const I = b.slim && b.inside, room = (x, z) => !!I && x > I.minX && x < I.maxX && z > I.minZ && z < I.maxZ;
@@ -249,7 +252,8 @@ function decor(map, put) {
     }
   }
   // Ліс: пеньки, колоди, гриби, каміння
-  map.trees.forEach((t, i) => { const h = hash2(t.x, t.z, 11), a = h * 40, x = t.x + Math.cos(a) * 1.7, z = t.z + Math.sin(a) * 1.7, type = h < 0.035 ? 'stump' : h < 0.06 ? 'log' : h < 0.17 ? 'mushrooms' : h < 0.24 ? 'pebbles' : null; if (!type || T.slope(x, z) > 0.35 || T.height(x, z) < 2 || map.isRoad(x, z) || map.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 11)) return; put(type, x, T.height(x, z), z, i); });
+  map.trees.forEach((t, i) => { const h = hash2(t.x, t.z, 11), a = h * 40, x = t.x + Math.cos(a) * 1.7, z = t.z + Math.sin(a) * 1.7, type = h < 0.035 ? 'stump' : h < 0.06 ? 'log' : h < 0.17 ? null : h < 0.24 ? 'pebbles' : null; if (!type || T.slope(x, z) > 0.35 || T.height(x, z) < 2 || map.isRoad(x, z) || map.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 11)) return; put(type, x, T.height(x, z), z, i); });
+  for (const t of map.trees) if (t.wild) { const w = t.wild; put(`wild:${w.item}`, w.x, w.y, w.z, t.x * 9, undefined, w.key); } for (const b of map.bushes) if (b.berry) put(`berry:${b.berry.item}`, b.x, b.y - 0.12 * 0, b.z, b.rot, V(b.s, b.s, b.s), b.berry.key); // дари лісу: зникають, коли їх забрано
   for (const r of map.rocks) if (hash2(r.x, r.z, 3) > 0.5) { const x = r.x + r.s + 0.4, z = r.z; put('pebbles', x, T.height(x, z), z, r.rot); }
 }
 
@@ -275,6 +279,7 @@ export class Grass {
       if (d > R || h > (1 - d / R * 0.75) * this.density * 1.15) continue;
       const wx = (gx + hash2(gx, gz, 2) - 0.5) * st, wz = (gz + hash2(gx, gz, 3) - 0.5) * st;
       if (Math.abs(wx) > this.edge || Math.abs(wz) > this.edge || M.isRoad(wx, wz) || noise2(wx / 7, wz / 7, 4) < 0.24) continue;
+      if (this.beds?.some((b) => { const dx = wx - b.x, dz = wz - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw); return Math.abs(dx * c - dz * s) < 1.42 && Math.abs(dx * s + dz * c) < 0.62; })) continue; // на грядці трава не росте
       const y = terrain.height(wx, wz);
       if (y < 2.3 || houses.some((b) => wx > b.minX - 0.3 && wx < b.maxX + 0.3 && wz > b.minZ - 0.3 && wz < b.maxZ + 0.3)) continue;
       const sc = 0.7 + hash2(gx, gz, 5) * 0.9;
@@ -285,6 +290,15 @@ export class Grass {
 }
 
 /** Усе нерухоме на ділянці (або на цілому острові). Генератор: велика мапа складає ділянки потроху між кадрами. */
+/** Ховає зібране (гриби, ягоди, плоди) і показує те, що відросло. find(key) повертає flip тієї ділянки, де це стоїть. */
+export class PickSync {
+  constructor(find) { this.find = find; this.gone = new Set(); this.next = 0; }
+  reset() { this.gone.clear(); this.next = 0; }
+  update(w) {
+    const now = performance.now(); if (now < this.next && w.picked.size === this.size) return; this.next = now + 500; this.size = w.picked.size; const bare = new Set(); for (const k of w.picked.keys()) if ((typeof k === 'string' || isFruit(w.map.breakables[k]?.kind)) && w.bare(k)) bare.add(typeof k === 'string' ? k : `f${k}`);
+    for (const k of this.gone) if (!bare.has(k)) { this.find(k)?.(k, false); this.gone.delete(k); } for (const k of bare) if (!this.gone.has(k)) { const f = this.find(k); if (f) { f(k, true); this.gone.add(k); } }
+  }
+}
 export function* buildPatch(map, ground, breakables, cardsOf) {
   const group = new THREE.Group(), lods = [], ox = map.ox ?? 0, oz = map.oz ?? 0, move = new THREE.Matrix4().makeTranslation(ox, 0, oz); group.position.set(ox, 0, oz); group.add(ground); yield; yield* buildingMeshes(map, group, lods); yield;
   // Де намальовано кожну крихку річ: номер з map.breakables дає список інстансів
@@ -292,7 +306,7 @@ export function* buildPatch(map, ground, breakables, cardsOf) {
   const note = (id, im, i, m, near, after = false) => { if (id === undefined) return; if (!seen.has(id)) seen.set(id, []); const r = { im, i, m: m.clone(), near, after }; seen.get(id).push(r); if (after) show(r, false); };
   yield* plants(map, group, lods, note, cardsOf); const cutWires = yield* details(map, group, lods, note), stumps = new Map();
   const flip = (id, gone, broken) => {
-    for (const r of seen.get(id) ?? []) show(r, r.after ? gone : !gone); const o = breakables[id];
+    for (const r of seen.get(id) ?? []) show(r, r.after ? gone : !gone); const o = typeof id === 'string' ? null : breakables[id]; if (isFruit(o?.kind)) flip(`f${id}`, gone);
     if (o?.kind === 'tree') { if (gone) { const m = new THREE.Mesh(propGeo('stump'), propMats); m.position.set(o.x - ox, o.y - 0.02, o.z - oz); m.rotation.y = o.rot; m.scale.setScalar(o.s * 0.85); m.castShadow = m.receiveShadow = true; group.add(m); m.updateMatrixWorld(true); stumps.set(id, m); } else { group.remove(stumps.get(id)); stumps.delete(id); } }
     if (o?.kind === 'pole') cutWires(broken);
   };
@@ -321,9 +335,9 @@ export const finish = (it) => { for (let r = it.next(); ; r = it.next()) if (r.d
 
 export function buildScenery(map, island, scene) {
   const time = { value: 0 }, patch = finish(buildPatch(map, terrainMesh(map, island), map.breakables)); scene.add(patch.group);
-  let world = null, done = new Set(), reach = 1; const { flip, look, lods } = patch;
+  let world = null, done = new Set(), reach = 1; const { flip, look, lods } = patch, picks = new PickSync(() => flip);
   /** Ховає зламане у цьому світі й повертає ціле, якщо світ новий. */
-  const sync = (w) => { if (w !== world) { world = w; for (const id of done) if (!w.broken.has(id)) flip(id, false, w.broken); done = new Set([...done].filter((id) => w.broken.has(id))); } if (done.size !== w.broken.size) for (const id of w.broken) if (!done.has(id)) { done.add(id); flip(id, true, w.broken); } };
+  const sync = (w) => { if (w !== world) { world = w; for (const id of done) if (!w.broken.has(id)) flip(id, false, w.broken); done = new Set([...done].filter((id) => w.broken.has(id))); } if (done.size !== w.broken.size) for (const id of w.broken) if (!done.has(id)) { done.add(id); flip(id, true, w.broken);} picks.update(w); };
   const water = makeWater(scene, time), grass = new Grass(map, scene, time);
   return { grass, water, time, group: patch.group, update: (cam) => { grass.update(cam.x, cam.z); lodStep(lods, cam, reach); }, sync, look, setReach: (v) => { reach = v; for (const l of lods) l.on = -1; } };
 }

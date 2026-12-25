@@ -58,7 +58,9 @@ export const FISHING = { bite: [9, 26], bait: 0.45, float: 1.6, window: 1.3, lur
 // Сон: годин щонайбільше вдень, коли вставати, за годину: голод, спрага, здоров'я, кров; quiet: зомбі ближче не дадуть заснути
 export const SLEEP = { nap: 3, wake: 6.5, food: 2.4, water: 3.1, hp: 7, blood: 4, quiet: 35, fall: 4.5, beds: ['bed', 'cot', 'medbed', 'sofa', 'mattress', 'gurney'] };
 // Куди сягає рука по гілки й каміння: скільки дає один кущ чи камінь, за скільки секунд відростає (знаходиться) знову
-export const FORAGE = { bush: { item: 'stick', n: 1, max: 3, time: 1.7 }, rock: { item: 'stone', n: 2, max: 10, time: 1.5 }, regrow: 1800 };
+export const FORAGE = { bush: { item: 'stick', n: 1, max: 3, time: 1.7 }, rock: { item: 'stone', n: 2, max: 10, time: 1.5 }, appletree: { item: 'apple', n: 2, max: 8, time: 1.4 }, peartree: { item: 'pear', n: 2, max: 8, time: 1.4 }, cherrytree: { item: 'cherry', n: 5, max: 20, time: 1.6 }, plumtree: { item: 'plum', n: 4, max: 16, time: 1.5 }, wild: 1.3, regrow: 1800 };
+// Город: gap: метрів між рослинами; dry: за скільки ігрових годин висихає полита грядка; thirsty: як росте на сухому; fed: множник від добрива; jug: скільки вологи дає порція води
+export const GARDEN = { gap: 0.62, dry: 9, thirsty: 0.22, fed: 1.4, jug: 0.5 };
 
 /*
  * Матеріали. hard: наскільки мнуть кузов; bounce: відскок; pierce: яка частка сили кулі лишається після пробиття (0: не пробити).

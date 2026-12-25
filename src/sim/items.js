@@ -1,3 +1,4 @@
+import { FOODS, FOOD_LOOT } from './foods.js';
 import { rollBlood } from './health.js';
 import { rackFits } from './racks.js';
 import { RELICS } from './relics.js';
@@ -171,7 +172,7 @@ export const ITEMS = {
   bolt: { name: 'Арбалетні стріли', kind: 'ammo', stack: 10, size: [1, 2] },
 
   // ---------- їжа й медицина ----------
-  apple: { name: 'Яблуко', kind: 'food', stack: 5, size: [1, 1], food: 14, water: 5, time: 1.3 },
+  apple: { name: 'Яблуко', kind: 'food', stack: 5, size: [1, 1], food: 14, water: 5, time: 1.3, dried: 'driedfruit' },
   stew: { name: 'Тушонка', kind: 'food', stack: 2, size: [1, 1], food: 45, water: 3, time: 2.4, leaves: 'tin' },
   beans: { name: 'Квасоля', kind: 'food', stack: 2, size: [1, 1], food: 36, water: 8, time: 2.2, leaves: 'tin' },
   chocolate: { name: 'Шоколад', kind: 'food', stack: 4, size: [1, 1], food: 24, time: 1.3 },
@@ -199,6 +200,7 @@ export const ITEMS = {
   bloodtest: { name: 'Тест на групу крові', kind: 'medical', stack: 3, size: [1, 1], test: true, time: 3 },
   splint: { name: 'Шина', kind: 'medical', stack: 1, size: [1, 3], splint: true, time: 3.5 },
   rawmeat: { name: 'Сире м\'ясо', kind: 'food', stack: 4, size: [1, 1], food: 18, raw: true, cooked: 'meat', dried: 'jerky', time: 2 },
+  ...FOODS,
   jerky: { name: 'В\'ялене м\'ясо', kind: 'food', stack: 8, size: [1, 1], food: 36, time: 1.6 },
   pemmican: { name: 'Пемікан', kind: 'food', stack: 6, size: [1, 1], food: 62, water: 2, time: 2 },
   haunch: { name: 'Окіст', kind: 'material', stack: 1, size: [3, 2] },
@@ -272,6 +274,9 @@ export const ITEMS = {
   wheel: { name: 'Колесо', kind: 'part', att: 'wheel', size: [3, 3] },
   // Скрині й ящики: носять у руках, ставлять на землю або на багажне місце авто. dim: габарити моделі [ширина, висота, довжина]
   keepnet: { name: 'Садок', kind: 'box', size: [2, 3], slots: ['carry'], cargo: [6, 5], only: ['fish'], dim: [0.42, 0.62, 0.42] },
+  // столи: bench каже, що біля нього можна робити (benches.js)
+  worktable: { name: 'Верстак', kind: 'box', bench: 'work', size: [6, 3], slots: ['carry'], cargo: [6, 3], dim: [1.3, 0.92, 0.62] }, cooktable: { name: 'Кухонний стіл', kind: 'box', bench: 'cook', size: [6, 3], slots: ['carry'], cargo: [6, 3], dim: [1.2, 0.92, 0.6] }, medtable: { name: 'Аптекарський стіл', kind: 'box', bench: 'med', size: [6, 3], slots: ['carry'], cargo: [6, 3], dim: [1.1, 0.92, 0.58] },
+  gunbench: { name: 'Стіл зброяра', kind: 'box', bench: 'gun', size: [6, 3], slots: ['carry'], cargo: [6, 3], dim: [1.3, 0.92, 0.62] }, sewtable: { name: 'Швацький стіл', kind: 'box', bench: 'sew', size: [6, 3], slots: ['carry'], cargo: [6, 3], dim: [1.1, 0.92, 0.58] },
   toolcase: { name: 'Кейс', kind: 'box', size: [4, 2], slots: ['carry'], cargo: [4, 3], dim: [0.5, 0.2, 0.36] },
   cooler: { name: 'Термоящик', kind: 'box', size: [4, 3], slots: ['carry'], cargo: [4, 4], dim: [0.52, 0.38, 0.36] },
   plasticbox: { name: 'Пластиковий контейнер', kind: 'box', size: [4, 3], slots: ['carry'], cargo: [6, 4], dim: [0.62, 0.36, 0.42] },
@@ -410,6 +415,8 @@ Object.assign(LOOT_TABLES, {
 });
 dress(LOOT_TABLES.clothes, { civ: 60, hunt: 8, work: 10 });
 for (const [t, rows] of Object.entries({ home: [['plasticbox', 1.6, 1, 1], ['cooler', 1.4, 1, 1], ['toolcase', 1, 1, 1], ['chlorine', 3, 2, 8]], shop: [['plasticbox', 2, 1, 1], ['cooler', 2.4, 1, 1], ['roofbox', 0.8, 1, 1]], farm: [['woodchest', 5, 1, 1], ['drumbox', 4, 1, 1], ['plasticbox', 2, 1, 1]], garage: [['toolcase', 5, 1, 1], ['metalchest', 4, 1, 1], ['roofbox', 4, 1, 1], ['drumbox', 3, 1, 1]], military: [['ammocrate', 7, 1, 1], ['toolcase', 2, 1, 1]] })) LOOT_TABLES[t].push(...rows);
+
+for (const [t, rows] of Object.entries(FOOD_LOOT)) LOOT_TABLES[t].push(...rows);
 
 const DONORS = ['zaz', 'zhiguli', 'volga', 'niva', 'lanos']; // з яких авто знято двері й капоти, що лежать на острові
 /** Перше вільне гніздо для речі. */

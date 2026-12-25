@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GRIPS, LOADS, MELEE } from '../src/client/motions.js';
 import { CATS, RECIPES } from '../src/sim/survival.js';
+import { CROPS } from '../src/sim/garden.js';
+import { HARVEST, ORCHARD } from '../src/sim/wild.js';
 import { World } from '../src/sim/world.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { allItems, countItem, containersOf, sizeOf, cargoSize, takeItem } from '../src/sim/inventory.js';
@@ -11,7 +13,7 @@ import { SPECIES, hurtAnimal, makeAnimal } from '../src/sim/animals.js';
 import { TROPHY } from '../src/sim/mutants.js';
 import { FISH } from '../src/sim/fishing.js';
 import { JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombies.js';
-import { ANIMALS, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
+import { ANIMALS, FORAGE, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
 import { DRIVE, VEHICLES, carTrouble, makeCar, slotsOf, stepCar, toWorld } from '../src/sim/vehicles.js';
 import { racksOf } from '../src/sim/racks.js';
 import { fireSlots, makeFire, sip } from '../src/sim/camp.js';
@@ -539,8 +541,8 @@ test('режими вогню: черга, одиночні, по три', () =>
   const m = arm(w, p, 'mp5', 30); run(w, 0.5); w.action('p', { type: 'gadget', uid: m.uid, do: 'mode', n: ITEMS.mp5.modes.indexOf('burst') }); const n = m.ammo; w.setInput('p', { fire: true }); w.step(); w.setInput('p', {}); run(w, 0.6); assert.equal(n - m.ammo, 3);
 });
 test('рецепти: усе існує, має розділ, і кожен матеріал десь береться', () => {
-  const found = new Set([...Object.values(LOOT_TABLES).flat().map((r) => r[0]), ...Object.values(SPECIES).flatMap((s) => Object.keys(s.give)), 'bone', 'fat', 'stick', 'stone', 'wood', 'tin', 'bottle', 'feather', 'antler', 'guts', 'hide', 'haunch', 'jerky', 'rotmeat', ...Object.values(TROPHY), ...Object.keys(FISH)]), made = new Set(Object.values(RECIPES).map((R) => R.out?.[0]));
-  for (const [id, R] of Object.entries(RECIPES)) { assert.ok(CATS[R.cat], `${id}: розділ`); assert.ok(R.time > 0 && R.about && R.name, id); if (R.out) assert.ok(ITEMS[R.out[0]] && R.out[1] <= (ITEMS[R.out[0]].stack ?? 1), `${id}: ${R.out}`); for (const t of [R.tool, R.with]) if (t) assert.ok(t === 'axe' || ITEMS[t], `${id}: ${t}`); for (const i of Object.keys(R.need)) assert.ok(ITEMS[i] && (found.has(i) || made.has(i)), `${id}: ${i} ніде взяти`); }
+  const found = new Set([...Object.values(LOOT_TABLES).flat().map((r) => r[0]), ...Object.values(SPECIES).flatMap((s) => Object.keys(s.give)), 'bone', 'fat', 'stick', 'stone', 'wood', 'tin', 'bottle', 'feather', 'antler', 'guts', 'hide', 'haunch', 'jerky', 'rotmeat', ...Object.values(TROPHY), ...Object.keys(FISH), ...Object.keys(CROPS), ...Object.keys(HARVEST), ...ORCHARD.map((k) => FORAGE[k].item)]), made = new Set(Object.values(RECIPES).map((R) => R.out?.[0])); for (const l of [found, made]) for (const i of [...l]) if (i) for (const k of ['cooked', 'dried']) if (ITEMS[i][k]) l.add(ITEMS[i][k]);
+  for (const [id, R] of Object.entries(RECIPES)) { assert.ok(CATS[R.cat], `${id}: розділ`); assert.ok(R.time > 0 && R.about && R.name, id); if (R.out) assert.ok(ITEMS[R.out[0]] && R.out[1] <= (ITEMS[R.out[0]].stack ?? 1), `${id}: ${R.out}`); for (const t of [R.tool, R.with]) if (t) assert.ok(t === 'axe' || t === 'dig' || ITEMS[t], `${id}: ${t}`); for (const i of Object.keys(R.need)) assert.ok(ITEMS[i] && (found.has(i) || made.has(i)), `${id}: ${i} ніде взяти`); }
   assert.ok(Object.keys(RECIPES).length > 120); for (const c of Object.keys(CATS)) assert.ok(Object.values(RECIPES).some((R) => R.cat === c), c);
 });
 test('мапа й компас: старе збереження отримує обидва, новий гравець шукає або має свої', () => {

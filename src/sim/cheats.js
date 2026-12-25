@@ -26,6 +26,9 @@ export const KITS = {
   light: { name: 'Світло й ніч', wear: ['opscore'], mods: ['nvg3'], items: [['penlight'], ['torchlight'], ['searchlight'], ['cells', 8], ['headlamp'], ['helmlamp'], ['helmlamp2'], ['nvg1'], ['nvg'], ['gunlight2'], ['bandlamp']] },
   wild: { name: 'Сильця, сон, ночівля', items: [['snare', 3], ['bedroll'], ['matches', 5], ['wood', 6], ['spit'], ['fish', 2]] },
   fishing: { name: 'Рибалка', items: [['spinrod'], ['rod'], ['keepnet'], ['tacklebox'], ['fishtrap'], ['fishline'], ['braidline'], ['fishhook', 6], ['spoonlure', 3], ['bobber', 2], ['worm', 20], ['maggot', 10], ['knife']] },
+  garden: { name: 'Город', items: [['shovel'], ['potato', 8], ['onion', 6], ['corn', 6], ['wheat', 12], ['seedcarrot', 6], ['seedcabbage', 6], ['seedtomato', 6], ['seedcucumber', 6], ['seedpumpkin', 6], ['compost', 4], ['canteen'], ['water']] },
+  kitchen: { name: 'Кухня', items: [['cooktable'], ['pot'], ['pan'], ['matches', 10], ['wood', 8], ['jar', 4], ['salt', 5], ['sugar', 8], ['flour', 6], ['potato', 8], ['beet', 3], ['cabbage'], ['coffee', 3], ['mint', 5], ['raspberry', 16], ['water'], ['mre'], ['energy', 2]] },
+  benches: { name: 'Столи', items: [['worktable'], ['medtable'], ['gunbench'], ['sewtable'], ['cooktable'], ['hammer'], ['board', 4], ['nails', 40]] },
   toys: { name: 'Дрібниці', items: [['radio'], ['alarm'], ['harmonica'], ['lamp'], ['lighter'], ['flare', 1], ['flare', 1], ['torch']] },
   haul: { name: 'Вантаж і вода', items: [['woodchest'], ['metalchest'], ['drumbox'], ['ammocrate'], ['roofbox'], ['cooler'], ['toolcase'], ['canteen'], ['pot'], ['chlorine', 4], ['matches', 5], ['wood', 4], ['crowbar']] },
   tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
@@ -78,6 +81,7 @@ export function cheat(w, p, a) {
     case 'give': give(w, p, a.item, a.n); break;
     case 'kit': kit(w, p, a.id); break;
     case 'fix': repair(w, p); break;
+    case 'grow': for (const b of w.beds) { b.wet = 1; for (const q of b.plots) if (q) q.k = Math.min(1, q.k + 0.5); } w.picked.clear(); w.say(p, 'Грядки підросли, кущі й дерева знову повні'); break;
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
     case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;

@@ -1,8 +1,9 @@
 /*
  * Рецепти. cat: розділ блокнота; need: що витрачається; tool: потрібне, але лишається (knife: будь-яке лезо, hammer: молоток чи кувалда, axe: будь-яка сокира);
+ * dig: лопата чи копачка;
  * with: чим можна зробити, додаючи до речі в руках; cloth: іде зайва річ із тканини; fire: потрібен вогонь поруч; place: лягає на землю, frame: каркас авто.
  */
-export const CATS = { fire: 'Вогонь і табір', food: 'Їжа', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто' };
+export const CATS = { fire: 'Вогонь, табір, столи', food: 'Їжа', garden: 'Город', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто' };
 export const RECIPES = {
   // Вогонь і табір
   fire: { cat: 'fire', name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, відлякує звірів. Далі його можна обкласти камінням, поставити рожен або скласти піч' },
@@ -27,6 +28,55 @@ export const RECIPES = {
   cutpike: { cat: 'food', name: 'Розібрати щуку', need: { pike: 1 }, tool: 'knife', out: ['fillet', 3], time: 3, about: 'Три шматки філе' },
   cutbass: { cat: 'food', name: 'Розібрати лаврака', need: { seabass: 1 }, tool: 'knife', out: ['fillet', 3], time: 3, about: 'Три шматки філе' },
   cutcat: { cat: 'food', name: 'Розібрати сома', need: { catfish: 1 }, tool: 'knife', out: ['fillet', 5], time: 5, about: 'П\'ять шматків філе' },
+
+  // Город, кухня, столи. bench: робиться лише біля такого стола (benches.js); back: що лишається; plot: копає грядку
+  bed: { cat: 'garden', name: 'Грядка', need: {  }, tool: 'dig', plot: true, time: 8, about: 'Скопати землю перед собою: чотири місця під рослини. Під дерном трапляються черв\'яки' },
+  digworms: { cat: 'garden', name: 'Накопати черв\'яків', need: {  }, tool: 'dig', out: ['worm', 4], time: 4, about: 'Наживка для риби' },
+  digstick: { cat: 'garden', name: 'Копачка', need: { stick: 1 }, tool: 'knife', out: ['digstick', 1], time: 3, about: 'Загострена палиця: копає грядку, коли нема лопати' },
+  compost: { cat: 'garden', name: 'Добриво', need: { rotmeat: 1, bone: 1 }, out: ['compost', 2], time: 4, about: 'Візьми в руки й натисни E біля рослин: ростуть у півтора раза швидше' },
+  fishcompost: { cat: 'garden', name: 'Добриво з кишок', need: { guts: 2 }, out: ['compost', 1], time: 3, about: 'Рибні чи звірячі, землі однаково' },
+  threshing: { cat: 'garden', name: 'Змолоти борошно', need: { wheat: 4, stone: 1 }, out: ['flour', 2], time: 5, about: 'Колоски між двома каменями' },
+  bread: { cat: 'food', name: 'Замісити тісто', need: { flour: 2, water: 1 }, back: 'bottle', out: ['dough', 2], time: 4, about: 'Спечи над вогнем: вийде хліб. Пляшка лишиться' },
+  hardtack: { cat: 'food', name: 'Насушити сухарів', need: { bread: 1, salt: 1 }, fire: true, out: ['hardtack', 3], time: 5, about: 'Не псуються, та від них хочеться пити' },
+  pancakes: { cat: 'food', name: 'Деруни', need: { potato: 3, onion: 1, fat: 1 }, fire: true, with: 'pan', out: ['pancakes', 2], time: 6, about: 'Картопля, цибуля й гарячий жир' },
+  dumplings: { cat: 'food', name: 'Вареники з картоплею', need: { dough: 1, potato: 2, salt: 1 }, fire: true, bench: 'cook', out: ['dumplings', 3], time: 9, about: 'Ситні й домашні' },
+  pie: { cat: 'food', name: 'Пиріг з ягодами', need: { dough: 2, raspberry: 6, sugar: 2 }, fire: true, bench: 'cook', out: ['pie', 1], time: 10, about: 'Мало що так піднімає дух' },
+  pieblack: { cat: 'food', name: 'Пиріг з ожиною', need: { dough: 2, blackberry: 6, sugar: 2 }, fire: true, bench: 'cook', out: ['pie', 1], time: 10, about: 'Те саме, та з ожиною' },
+  pickles: { cat: 'food', name: 'Солоні огірки', need: { jar: 1, cucumber: 4, salt: 1 }, out: ['pickles', 1], time: 5, about: 'Стоять роками. Банка лишиться' },
+  saltedtomato: { cat: 'food', name: 'Помідори в банці', need: { jar: 1, tomato: 4, salt: 1 }, fire: true, out: ['saltedtomato', 1], time: 6, about: 'Закатай біля вогню' },
+  kraut: { cat: 'food', name: 'Квашена капуста', need: { jar: 1, cabbage: 1, salt: 1 }, tool: 'knife', out: ['kraut', 1], time: 6, about: 'Вітаміни на всю зиму' },
+  jamrasp: { cat: 'food', name: 'Малинове варення', need: { jar: 1, raspberry: 8, sugar: 2 }, fire: true, out: ['jam', 1], time: 7, about: 'Солодке й ситне, не псується' },
+  jamblack: { cat: 'food', name: 'Варення з ожини', need: { jar: 1, blackberry: 8, sugar: 2 }, fire: true, out: ['jam', 1], time: 7, about: 'Солодке й ситне, не псується' },
+  jamplum: { cat: 'food', name: 'Сливове варення', need: { jar: 1, plum: 5, sugar: 2 }, fire: true, out: ['jam', 1], time: 7, about: 'Солодке й ситне, не псується' },
+  compoteapple: { cat: 'food', name: 'Компот з яблук', need: { jar: 1, apple: 2, sugar: 1, water: 1 }, fire: true, back: 'bottle', out: ['compote', 1], time: 6, about: 'Закатана банка: вода, що не зіпсується' },
+  compotecherry: { cat: 'food', name: 'Вишневий компот', need: { jar: 1, cherry: 6, sugar: 1, water: 1 }, fire: true, back: 'bottle', out: ['compote', 1], time: 6, about: 'Закатана банка: вода, що не зіпсується' },
+  compotepear: { cat: 'food', name: 'Грушевий компот', need: { jar: 1, pear: 2, sugar: 1, water: 1 }, fire: true, back: 'bottle', out: ['compote', 1], time: 6, about: 'Закатана банка: вода, що не зіпсується' },
+  pickledmush: { cat: 'food', name: 'Мариновані гриби', need: { jar: 1, porcini: 3, salt: 1 }, fire: true, out: ['pickledmush', 1], time: 6, about: 'Лише білі: поганку не маринують' },
+  pickledfox: { cat: 'food', name: 'Мариновані лисички', need: { jar: 1, chanterelle: 5, salt: 1 }, fire: true, out: ['pickledmush', 1], time: 6, about: 'Дрібні, хрусткі' },
+  jarmeat: { cat: 'food', name: 'Домашня тушонка', need: { jar: 1, rawmeat: 2, fat: 1, salt: 1 }, fire: true, out: ['jarmeat', 1], time: 8, about: 'М\'ясо в жиру, закатане в банку' },
+  jarfish: { cat: 'food', name: 'Рибна консерва', need: { jar: 1, fillet: 2, salt: 1 }, fire: true, out: ['jarfish', 1], time: 7, about: 'Філе у власному соку' },
+  ration: { cat: 'food', name: 'Сухпайок', need: { hardtack: 2, jerky: 2, driedfruit: 2, cloth: 1 }, bench: 'cook', out: ['ration', 1], time: 6, about: 'Усе на день в одному згортку. Додає бадьорості' },
+  fishration: { cat: 'food', name: 'Рибальський сухпайок', need: { hardtack: 2, dryfish: 2, driedfruit: 2, cloth: 1 }, bench: 'cook', out: ['ration', 1], time: 6, about: 'Те саме з в\'яленою рибою' },
+  tonic: { cat: 'food', name: 'Саморобний тонік', need: { coffee: 1, sugar: 2, rosehip: 3, water: 1 }, fire: true, out: ['tonic', 1], time: 6, about: 'Чотири хвилини сили відновлюються майже вдвічі швидше' },
+  minttonic: { cat: 'food', name: 'М\'ятний тонік', need: { energy: 1, mint: 2, water: 1 }, out: ['tonic', 1], time: 4, about: 'Розбавлений енергетик: діє довше й не так сушить' },
+  worktable: { cat: 'fire', name: 'Верстак', need: { board: 6, nails: 12, scrap: 1 }, tool: 'hammer', out: ['worktable', 1], time: 12, about: 'Знаряддя, матеріали, холодна зброя й деталі авто робляться біля нього вдвічі швидше' },
+  cooktable: { cat: 'fire', name: 'Кухонний стіл', need: { board: 5, nails: 8, tin: 2 }, tool: 'hammer', out: ['cooktable', 1], time: 10, about: 'Їжа готується вдвічі швидше, а пироги, вареники й сухпайки можна зробити лише тут' },
+  medtable: { cat: 'fire', name: 'Аптекарський стіл', need: { board: 5, nails: 8, bottle: 2 }, tool: 'hammer', out: ['medtable', 1], time: 10, about: 'Ліки з трав і грибів' },
+  gunbench: { cat: 'fire', name: 'Стіл зброяра', need: { board: 6, nails: 12, scrap: 3 }, tool: 'hammer', out: ['gunbench', 1], time: 14, about: 'Набої великими партіями, ремонт і зброя вдвічі швидше' },
+  sewtable: { cat: 'fire', name: 'Швацький стіл', need: { board: 5, nails: 8, cloth: 4 }, tool: 'hammer', out: ['sewtable', 1], time: 10, about: 'Одяг і спорядження' },
+  spinrod: { cat: 'tool', name: 'Спінінг', need: { stick: 1, scrap: 1, wire: 2, tape: 1 }, tool: 'knife', bench: 'work', out: ['spinrod', 1], time: 12, about: 'Кидає вдвічі далі й тримає рибу до п\'ятнадцяти кілограмів' },
+  spark2: { cat: 'gear', name: 'Активатор на дві знахідки', need: { spark1: 2, wire: 2, scrap: 1 }, bench: 'work', out: ['spark2', 1], time: 12, about: 'Два малі активатори в одному корпусі' },
+  seeker: { cat: 'gear', name: 'Детектор «Шукач»', need: { beeper: 1, radio: 1, cells: 2, wire: 3 }, tool: 'knife', bench: 'work', out: ['seeker', 1], time: 14, about: 'Рація стає екраном: показує, де знахідка' },
+  helmlamp2: { cat: 'gear', name: 'Подвійний нашоломний ліхтар', need: { helmlamp: 2, wire: 1 }, bench: 'work', out: ['helmlamp2', 1], time: 8, about: 'Світить далі й ширше' },
+  penicillin: { cat: 'med', name: 'Пеніцилін із цвілі', need: { bread: 2, bottle: 1, chlorine: 1 }, bench: 'med', out: ['pills', 2], time: 14, about: 'Хлібна цвіль і терпіння: справжні антибіотики' },
+  herbpain: { cat: 'med', name: 'Знеболювальний відвар', need: { chamomile: 3, flyagaric: 1 }, bench: 'med', out: ['painkillers', 2], time: 8, about: 'Мухомор у малій дозі знімає біль' },
+  rosevit: { cat: 'med', name: 'Вітаміни з шипшини', need: { rosehip: 6, sugar: 1 }, bench: 'med', out: ['vitamins', 3], time: 7, about: 'Сушена шипшина з цукром' },
+  mintsept: { cat: 'med', name: 'Антисептик на травах', need: { mint: 4, chamomile: 3, bottle: 1 }, bench: 'med', out: ['iodine', 1], time: 8, about: 'Знезаражує рани' },
+  batch545: { cat: 'ammo', name: 'Партія набоїв 5,45', need: { powder: 4, scrap: 1, nails: 6 }, bench: 'gun', out: ['ammo545', 30], time: 12, about: 'Пресом виходить більше й рівніше' },
+  batch39: { cat: 'ammo', name: 'Партія набоїв 7,62×39', need: { powder: 4, scrap: 1, nails: 6 }, bench: 'gun', out: ['ammo39', 26], time: 12, about: 'Пресом виходить більше й рівніше' },
+  batch12: { cat: 'ammo', name: 'Партія набоїв 12 калібру', need: { powder: 4, cloth: 1, nails: 14 }, bench: 'gun', out: ['ammo12', 14], time: 11, about: 'Картеч із цвяхів' },
+  furjacket: { cat: 'wear', name: 'Наплічник мисливця', need: { tanned: 4, cloth: 4, rope: 2 }, tool: 'sewkit', bench: 'sew', out: ['huntpack', 1], time: 16, about: 'Місткий шкіряний наплічник' },
+  sewghillie: { cat: 'wear', name: 'Маскувальний костюм', need: { cloth: 10, rope: 3, stick: 2 }, tool: 'sewkit', bench: 'sew', out: ['ghillie', 1], time: 16, about: 'Шитий, а не зв\'язаний: сітка з клаптів' },
 
   // Матеріали
   snap: { cat: 'mat', name: 'Зламати палицю на дрова', need: { stick: 1 }, out: ['wood', 1], time: 1.4, about: 'Голими руками' },

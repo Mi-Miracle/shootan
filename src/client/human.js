@@ -151,6 +151,35 @@ function skinned(o) {
   return g;
 }
 
+/* Огрядне тіло: ті самі вершини, розсунуті від хребта й кісток. Так руки не зростаються з животом, а сітка рахується раз. */
+const bump = (v, c, w) => Math.exp(-(((v - c) / w) ** 2)), AXES = { arm: [SH, EL], fore: [EL, WR], leg: [[0.09, 0.9, 0], KN], shin: [KN, AN] }, FLESH = { arm: 0.05, fore: 0.032, leg: 0.062, shin: 0.032 };
+function fatten(src, skin) {
+  const g = src.clone(), p = g.attributes.position, col = g.attributes.color, C0 = C(skin), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = x < 0 ? -1 : 1, ax = Math.abs(x); let dx = 0, dy = 0, dz = 0;
+    for (const [b, w] of weights(x, y)) {
+      const n = b.replace(/[LR]$/, ''), A = AXES[n];
+      if (A) { // кінцівка товщає довкола своєї осі, до зап'ястка й кісточки тонша
+        const [a, e] = A, t = clamp(((ax - a[0]) * (e[0] - a[0]) + (y - a[1]) * (e[1] - a[1]) + (z - a[2]) * (e[2] - a[2])) / ((e[0] - a[0]) ** 2 + (e[1] - a[1]) ** 2 + (e[2] - a[2]) ** 2), 0, 1), rx = ax - lerp(a[0], e[0], t), rz = z - lerp(a[2], e[2], t), l = Math.hypot(rx, rz) || 1, k = FLESH[n] * (n === 'fore' || n === 'shin' ? 1 - t * 0.65 : 1) * w;
+        dx += s * (rx / l) * k; dz += (rz / l) * k;
+      } else if (b === 'neck') { const l = Math.hypot(x, z) || 1; dx += (x / l) * 0.026 * w; dz += (z / l) * 0.026 * w; }
+      else if (n === 'hips' || n === 'spine' || n === 'chest') {
+        const belly = bump(y, 1.07, 0.17), l = Math.hypot(x, z * 1.4) || 1, front = clamp(-z / l, 0, 1), up = 1 - clamp((y - 1.36) / 0.1, 0, 1);
+        dx += (x / l) * (0.05 + belly * 0.12) * up * w; dz += (z / l) * (0.045 + belly * 0.1) * up * w - front * (belly * 0.17 + bump(y, 1.32, 0.07) * bump(ax, 0.085, 0.06) * 0.035) * w; dy -= front * belly * 0.055 * w;
+      }
+    }
+    if (skin && z < 0 && y > 0.945 && y < 1.0 + 0.02 * Math.cos(x * 14) && ax < 0.2 && ax < 0.13 + -z) { c.copy(C0).multiplyScalar(0.8 + noise2(x * 30, y * 30, 6) * 0.25); col.setXYZ(i, c.r, c.g, c.b); } // сорочка не сходиться на пузі
+    p.setXYZ(i, x + dx, y + dy, z + dz);
+  }
+  g.computeVertexNormals(); return g;
+}
+/** Щоки, друге підборіддя й товста потилиця. */
+function fattenHead(src) {
+  const g = src.clone(), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), low = 1 - clamp((y - 0.03) / 0.09, 0, 1), k = low * low * (3 - 2 * low), nose = clamp((-z - 0.075) / 0.02, 0, 1), chin = bump(y, -0.012, 0.03) * clamp(-z / 0.05, 0, 1); p.setXYZ(i, x * (1 + 0.42 * k * (1 - nose * 0.6)), y - chin * 0.012, z * (1 + 0.12 * k * (1 - nose)) - chin * 0.012); }
+  g.computeVertexNormals(); return g;
+}
+
 const eyeball = (color, iris) => [-1, 1].flatMap((s) => { const [x, y, z] = [s * EYE[0], EYE[1], EYE[2]]; return [P('glass', ball(ER * 1.012, 3), '#ffffff', [x, y, z]), P('matte', ball(ER, 3), color, [x, y, z]), P('matte', ball(0.0062, 3), '#1a1614', [x, y, z - 0.00655]), P('matte', ball(0.0057, 3), iris, [x, y, z - 0.00712]), P('matte', ball(0.0027, 2), '#060505', [x, y, z - 0.0104])]; });
 // Лінія волосся: чоло, скроні, бакенбарди, потилиця
 const hairline = (x, y, z) => { const ax = Math.abs(x), t = clamp((z + 0.045) / 0.11, 0, 1); return y - lerp(0.172 - Math.max(0, 0.03 - Math.abs(ax - 0.05)) * -0.22, 0.05, t ** 0.8) - (Math.hypot(ax - 0.08, y - 0.088, z - 0.012) < 0.036 ? 0.05 : 0); };
@@ -179,16 +208,16 @@ const boot = (color, sole) => memo(`b${color}`, () => { const a = C(color), b = 
 export const clothMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), 'diffuseColor.rgb *= .86 + .28 * pN(vObj * vec3(420., 420., 420.));', '.0016 * pN(vObj * 70.) + .0006 * pN(vObj * 330.)');
 export const skinMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), 'diffuseColor.rgb *= .9 + .2 * pN(vObj * 300.);', '.00022 * pN(vObj * 420.) + .0002 * pN(vObj * 120.)');
 
-/** Скелет із сіткою. look: { top, cut, pants, hair, skin, gore, seed, shoes } */
+/** Скелет із сіткою. look: { top, cut, pants, hair, skin, gore, seed, shoes, fat } */
 export class Human {
   constructor(look, key) {
     const L = look; this.root = new THREE.Group(); this.b = {};
     for (const [n, [parent, p]] of Object.entries(B)) { const q = new THREE.Bone(), o = parent ? B[parent][1] : [0, 0, 0]; q.position.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); q.name = n; this.b[n] = q; if (parent) this.b[parent].add(q); }
     this.root.add(this.b.hips); this.hipY = HIP;
-    this.body = new THREE.SkinnedMesh(memo(`body${key}`, () => skinned(L)), clothMat); this.root.add(this.body); this.root.updateMatrixWorld(true);
+    const thin = memo(`body${key}`, () => skinned(L)); this.body = new THREE.SkinnedMesh(L.fat ? memo(`fat${key}`, () => fatten(thin, L.cut === 'heavy' ? null : L.skin)) : thin, clothMat); this.root.add(this.body); this.root.updateMatrixWorld(true);
     this.body.bind(new THREE.Skeleton(BONES.map((n) => this.b[n]))); this.body.frustumCulled = false; this.body.castShadow = this.body.receiveShadow = true;
     const add = (geo, mat, bone) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; this.b[bone].add(q); return q; };
-    this.headMesh = add(memo(`head${key}`, () => headGeo(L)), skinMat, 'head'); this.eyes = add(memo(`eye${L.gore}`, () => merge(eyeball(L.gore ? '#c9bd8c' : '#c4beb5', L.gore ? '#8a8a70' : '#4d5b45'))), MATS, 'head');
+    const face = memo(`head${key}`, () => headGeo(L)); this.headMesh = add(L.fat ? memo(`jowl${key}`, () => fattenHead(face)) : face, skinMat, 'head'); this.eyes = add(memo(`eye${L.gore}`, () => merge(eyeball(L.gore ? '#c9bd8c' : '#c4beb5', L.gore ? '#8a8a70' : '#4d5b45'))), MATS, 'head');
     if (L.gore) add(memo('teeth', () => merge([-2, -1, 0, 1, 2].flatMap((i) => [P('matte', box(0.0052, 0.007, 0.004), '#b3a67c', [i * 0.0062, 0.0345, -0.0785 + Math.abs(i) * 0.0022]), P('matte', box(0.005, 0.006, 0.004), '#a4966c', [i * 0.006, 0.0205, -0.076 + Math.abs(i) * 0.0022])]))), MATS, 'head');
     this.hands = ['L', 'R'].map((s) => { const q = add(L.gore ? handGeo(0.45, s === 'L' ? -1 : 1, '#5b4a3a', 0.0066) : handGeo(0.3, s === 'L' ? -1 : 1, null, 0.0066), skinMat, `hand${s}`); q.rotation.z = s === 'L' ? -0.28 : 0.28; return q; });
     this.shoes = ['L', 'R'].map((s) => add(boot(L.shoes ?? '#2b2622', '#15130f'), clothMat, `foot${s}`));
@@ -196,7 +225,7 @@ export class Human {
   attach(obj, bone, abs = null) { if (abs) { const o = B[bone][1]; obj.position.set(abs[0] - o[0], abs[1] - o[1], abs[2] - o[2]); } this.b[bone].add(obj); return obj; }
 }
 
-export const zombieLook = (i) => { const l = LOOKS[i % LOOKS.length]; return { top: l[0], cut: l[1], pants: l[2], hair: l[3], skin: l[4], gore: true, seed: i + 3 }; };
+export const zombieLook = (i, fat = false) => { const l = LOOKS[i % LOOKS.length]; return { top: l[0], cut: l[1], pants: l[2], hair: l[3], skin: l[4], gore: true, seed: i + 3, fat }; };
 
 /* Одяг і спорядження, що сидить на кістках персонажа */
 export const WEAR = {

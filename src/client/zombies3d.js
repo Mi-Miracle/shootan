@@ -6,15 +6,15 @@ import { ZOMBIE } from '../sim/config.js';
 import { clamp, lerp } from '../sim/rng.js';
 
 const tint = (m, c) => { const q = m.clone(); q.color.set(c); return q; }, SICK = [tint(skinMat, '#b7cc8c'), tint(clothMat, '#c3cfa0')], PALE = tint(skinMat, '#f1e6f2');
-const SIZE = { brute: [1.25, 1.13, 1.25], runner: [0.9, 1.01, 0.9], screamer: [0.92, 1.03, 0.92] };
+const SIZE = { brute: [1.14, 1.12, 1.14], runner: [0.9, 1.01, 0.9], screamer: [0.92, 1.03, 0.92] };
 /** Що видно на зомбі: змінилося, коли з тіла щось зняли. */
 const wearKey = (z) => Object.values(z.att).map((a) => a?.item ?? '').join();
 export class Body {
   constructor(z) {
-    this.wear = wearKey(z); const i = z.clothed && !z.att.body ? 1 : z.look % LOOK_COUNT; this.h = new Human(zombieLook(i), `z${i}`); this.root = this.h.root;
+    this.wear = wearKey(z); const i = z.clothed && !z.att.body ? 1 : z.look % LOOK_COUNT; this.fat = z.kind === 'brute' ? 1 : 0; this.h = new Human(zombieLook(i, !!this.fat), `z${i}`); this.root = this.h.root; if (this.fat) for (const q of this.h.hands) q.scale.set(1.3, 1.08, 1.25); if (this.fat) this.h.b.head.scale.setScalar(1.1);
     this.phase = z.id * 1.7; this.chase = 0; this.yaw = z.yaw; this.root.position.set(z.x, z.y, z.z); this.root.scale.set(...(SIZE[z.kind] ?? [1, 1, 1])).multiplyScalar(0.96 + (z.id % 7) * 0.013);
     if (z.kind === 'toxic') { this.h.headMesh.material = SICK[0]; this.h.body.material = SICK[1]; for (const q of this.h.hands) q.material = SICK[0]; } else if (z.kind === 'screamer') this.h.headMesh.material = PALE;
-    this.gear = []; for (const s of ['head', 'face', 'vest', 'back']) { const id = z.att[s]?.item; if (id && wearBone(id)) { const q = new THREE.Mesh(wearGeo(id), isShell(id) ? clothMat : MATS); this.h.attach(q, wearBone(id)); this.gear.push(q); } } this.limp = (z.id % 3) * 0.13; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.near = null;
+    this.gear = []; for (const s of ['head', 'face', 'vest', 'back']) { const id = z.att[s]?.item; if (id && wearBone(id)) { const q = new THREE.Mesh(wearGeo(id), isShell(id) ? clothMat : MATS); this.h.attach(q, wearBone(id)); if (this.fat && s === 'vest') { q.scale.set(1.45, 1.05, 1.72); q.position.y += 0.05; q.rotation.x = -0.12; } else if (this.fat && s === 'back') q.position.z += 0.07; this.gear.push(q); } } this.limp = (z.id % 3) * 0.13; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.near = null;
   }
   detail(d) { // дрібниці видно лише зблизька
     const near = d < 28, shadow = d < 60; for (const q of this.gear) q.visible = d < 90; if (near === this.near && shadow === this.sh) return; this.near = near; this.sh = shadow;
@@ -27,7 +27,7 @@ export class Body {
     if (KINDS[z.kind].low) return this.crawl(z, dt, t);
     if (z.state === 'dead') {
       const f = clamp(z.deadFor / 0.75, 0, 1), e = f * f, back = z.id % 2 ? 1 : -1, r = Math.min(1, dt * 7), s = this.tilt;
-      b.hips.rotation.set(back * e * 1.52, 0, s * 0.3 * e); b.hips.position.y = lerp(HY, 0.14, e);
+      b.hips.rotation.set(back * e * 1.52, 0, s * 0.3 * e); b.hips.position.y = lerp(HY, 0.14 + this.fat * (back > 0 ? 0.05 : 0.14), e);
       const to = (q, x, y, zz) => { q.rotation.x = lerp(q.rotation.x, x, r); q.rotation.y = lerp(q.rotation.y, y, r); q.rotation.z = lerp(q.rotation.z, zz, r); };
       to(b.spine, 0, s * 0.3, 0); to(b.chest, 0, s * 0.4, 0); to(b.neck, 0, s, 0); to(b.head, back * -0.15, s * 0.8, 0.1); to(b.armL, back * -0.1, 0, -0.75 - s); to(b.armR, back * -0.15, 0, 0.5 - s); to(b.foreL, 0.5, 0, 0); to(b.foreR, 0.9, 0, 0);
       to(b.legL, back * -0.08, 0, -0.18); to(b.legR, back * -0.05 + 0.35, 0, 0.25); to(b.shinL, -0.1, 0, 0); to(b.shinR, -0.75, 0, 0);
@@ -38,13 +38,13 @@ export class Body {
     this.phase += dt * lerp(4.0, 10.5, run) * (z.pace > 0.15 ? 1 : 0); this.chase += ((z.state === 'chase' ? 1 : 0) - this.chase) * Math.min(1, dt * 5);
     const s = Math.sin(this.phase), c = Math.cos(this.phase), w = Math.sin(t * 1.3 + z.id), w2 = Math.sin(t * 0.7 + z.id * 2), C = this.chase, stun = z.stun > 0 ? 1 : 0;
     const legF = (v) => v * amp * (v > 0 ? 1.0 : 0.75), knee = (v) => -Math.max(0, v) * amp * 1.45 - 0.1 - run * 0.15;
-    b.hips.position.y = HY - 0.02 - Math.abs(s) * amp * 0.07 - limp * Math.max(0, s) * 0.12; b.hips.rotation.set(-0.04 - run * 0.08, s * amp * 0.14, c * amp * 0.05 + limp * s * 0.25);
-    b.legL.rotation.set(legF(s) + 0.06, 0, 0); b.legR.rotation.set(legF(-s) * (1 - limp) + 0.06, 0, 0); b.shinL.rotation.x = knee(c); b.shinR.rotation.x = knee(-c) * (1 - limp * 1.6); b.footL.rotation.x = -b.legL.rotation.x * 0.4 - b.shinL.rotation.x * 0.45; b.footR.rotation.x = -b.legR.rotation.x * 0.4 - b.shinR.rotation.x * 0.45;
+    b.hips.position.y = HY - 0.02 - Math.abs(s) * amp * 0.07 - limp * Math.max(0, s) * 0.12; b.hips.rotation.set(-0.04 - run * 0.08, s * amp * 0.14, c * amp * (0.05 + this.fat * 0.1) + limp * s * 0.25);
+    b.legL.rotation.set(legF(s) + 0.06, 0, -0.1 * this.fat); b.legR.rotation.set(legF(-s) * (1 - limp) + 0.06, 0, 0.1 * this.fat); b.shinL.rotation.x = knee(c); b.shinR.rotation.x = knee(-c) * (1 - limp * 1.6); b.footL.rotation.x = -b.legL.rotation.x * 0.4 - b.shinL.rotation.x * 0.45; b.footR.rotation.x = -b.legR.rotation.x * 0.4 - b.shinR.rotation.x * 0.45;
     b.spine.rotation.set(-0.12 - run * 0.14 - C * 0.05 + stun * 0.35, -s * amp * 0.13, w * 0.04 + this.tilt * 0.12); b.chest.rotation.set(-0.12 - run * 0.08, -s * amp * 0.16 + w2 * 0.05, this.tilt * 0.12);
     const A = (this.alert = lerp(this.alert ?? 0, z.state === 'alert' ? 1 : 0, Math.min(1, dt * 6))); b.neck.rotation.set(0.08 - 0.1 * C + A * 0.16, Math.sin(t * 1.9 + z.id) * 0.35 * A, 0); b.head.rotation.set(0.12 + run * 0.12 + C * 0.1, w2 * 0.25 * (1 - C), this.tilt * 0.5 + w * 0.1 + (C ? Math.sin(t * 9 + z.id) * 0.04 : 0));
     if (z.screamIn > 18.7) { b.head.rotation.x = 0.75; b.chest.rotation.x = 0.22; b.armL.rotation.set(-0.35, 0, -0.75); b.armR.rotation.set(-0.35, 0, 0.75); b.foreL.rotation.set(0.5, 0, 0); b.foreR.rotation.set(0.5, 0, 0); return; } // закинув голову й кричить
     const hit = z.attack > 0 ? Math.sin((1 - z.attack / 0.42) * Math.PI) : 0;
-    b.armL.rotation.set(0.12 + C * 1.15 - s * amp * 0.45 + hit * 0.55, 0, 0.1 - C * 0.12); b.armR.rotation.set(0.12 + C * 0.9 + s * amp * 0.45 + hit * 0.95, 0, -0.1 + C * 0.12);
+    b.armL.rotation.set(0.12 + C * 1.15 - s * amp * 0.45 + hit * 0.55, 0, 0.1 - C * 0.12 - this.fat * 0.36); b.armR.rotation.set(0.12 + C * 0.9 + s * amp * 0.45 + hit * 0.95, 0, -0.1 + C * 0.12 + this.fat * 0.36);
     b.foreL.rotation.set(0.35 + C * (0.2 + w * 0.12) - hit * 0.3, 0, 0); b.foreR.rotation.set(0.3 + C * (0.45 - w * 0.15) - hit * 0.5, 0, 0); b.handL.rotation.set(-0.25 * C + 0.2, 0, 0); b.handR.rotation.set(-0.3 * C + 0.25, 0, 0);
   }
   /** Повзун лежить на животі й підтягується руками, ноги волочаться. */

@@ -12,6 +12,8 @@ import { JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombie
 import { ANIMALS, ZOMBIE } from '../src/sim/config.js';
 import { VEHICLES, carTrouble, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
 import { FIRE_MODS, broadcast, fireSlots, makeFire, sip } from '../src/sim/camp.js';
+import { appable, exeOf } from '../tools/play.mjs';
+import { KITS } from '../src/sim/cheats.js';
 import { MODULES, WEARABLES, batter, wornStats } from '../src/sim/wear.js';
 import { GEAR_MODELS, GLOVES, PACKS, RIGID, WEAR } from '../src/client/wardrobe.js';
 import { breakForce, freshWear, mend, smash, wound } from '../src/sim/damage.js';
@@ -552,4 +554,27 @@ test('одяг: дощ, маскування, протигаз, нічне ба�
 test('одяг зі старого збереження отримує стан і гнізда', () => {
   const [w, p] = fresh(); put(w, p, 'helmet'); const old = JSON.stringify(w.save(), function (k, v) { if (v?.item === 'helmet') { const { cond, att, ...rest } = v; return rest; } return v; }), w2 = new World({ map, seed: 9 }); assert.ok(!old.includes('"helmet","cond'));
   assert.ok(w2.load(JSON.parse(old))); const o = w2.players.get('p').gear.head; assert.equal(o.item, 'helmet'); assert.ok(o.cond > 0 && o.cond <= 100); assert.ok(o.att && 'cover' in ITEMS.helmet.att.reduce((q, s) => ({ ...q, [s]: 1 }), {}));
+});
+
+// ---------- старт і чит-меню ----------
+test('на старті мапа й компас лежать у кишенях', () => { const w = new World({ map, seed: 11 }), p = w.addPlayer('p'); assert.equal(has(p, 'map'), 1); assert.equal(has(p, 'compass'), 1); assert.equal(p.gear.carry, null); });
+test('чит-меню: без дозволу нічого не робить', () => { const [w, p] = fresh(); w.action('p', { type: 'cheat', do: 'set', key: 'god', on: true }); w.action('p', { type: 'cheat', do: 'give', item: 'svd' }); assert.ok(!p.cheat && !has(p, 'svd')); });
+test('чит-меню: безсмертя, набої, невидимість, запаси', () => {
+  const [w, p] = fresh(); w.cheats = true; const on = (key, v = true) => w.action('p', { type: 'cheat', do: 'set', key, on: v });
+  on('god'); w.hurt(p, 500, 'fall'); assert.ok(p.alive && p.hp === 100); on('calm'); p.food = 0; run(w, 0.2); assert.ok(p.food > 95);
+  const g = arm(w, p, 'pistol', 3); on('ammo'); p.input.fire = true; run(w, 0.05); assert.equal(g.ammo, 3); p.input.fire = false;
+  w.zombies = [makeZombie(w, p.x + 4, p.z)]; on('ghost'); run(w, 6); assert.notEqual(w.zombies[0].state, 'chase'); on('god', false); w.hurt(p, 30, 'fall'); assert.ok(p.hp < 80);
+});
+test('чит-меню: видати, набори, створити, час, погода, перенести, політ', () => {
+  const [w, p] = fresh(); w.cheats = true; w.zombies = []; const c = (a) => w.action('p', { type: 'cheat', ...a });
+  c({ do: 'give', item: 'svd' }); assert.ok([...allItems(p)].some((i) => i.item === 'svd') || [...w.loot.values()].some((l) => l.it.item === 'svd'));
+  for (const [id, K] of Object.entries(KITS)) { for (const [i] of K.items) assert.ok(ITEMS[i], `${id}: ${i}`); for (const i of [...K.wear ?? [], ...K.mods ?? []]) assert.ok(ITEMS[i], `${id}: ${i}`); c({ do: 'kit', id }); } assert.equal(p.gear.head.item, 'opscore'); assert.equal(p.gear.head.att.lamp.item, 'nvg');
+  c({ do: 'zombie', kind: 'brute', n: 3 }); assert.equal(w.zombies.filter((z) => z.kind === 'brute').length, 3); c({ do: 'clear' }); assert.equal(w.zombies.length, 0); c({ do: 'animal', kind: 'bear' }); assert.ok(w.animals.some((a) => a.type === 'bear'));
+  const n = w.vehicles.length; c({ do: 'car', kind: 'lanos' }); assert.equal(w.vehicles.length, n + 1); const t = w.time; c({ do: 'time', h: 2 }); assert.ok(w.time > t && Math.abs(w.hour - 2) < 0.01); c({ do: 'rain', v: 1 }); assert.equal(w.weather.rain, 1);
+  c({ do: 'go', x: village.x, z: village.z }); assert.ok(Math.hypot(p.x - village.x, p.z - village.z) < 60); c({ do: 'set', key: 'fly', on: true }); p.input.jump = true; run(w, 1); p.input.jump = false; assert.ok(p.y > map.terrain.height(p.x, p.z) + 8); c({ do: 'set', key: 'fly', on: false }); run(w, 4); assert.ok(p.alive && p.hp > 99);
+  p.hp = 20; p.bleeding = 2; c({ do: 'heal' }); assert.ok(p.hp === 100 && !p.bleeding); for (const id in ITEMS) c({ do: 'give', item: id, n: 2 }); run(w, 0.5); assert.ok(p.alive);
+});
+test('окреме вікно: читає шлях браузера з реєстру', () => {
+  assert.equal(exeOf('    (Default)    REG_SZ    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --single-argument %1'), 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
+  assert.ok(appable('C:\\X\\msedge.exe') && !appable('C:\\X\\firefox.exe') && !appable(null)); assert.equal(exeOf(''), null);
 });

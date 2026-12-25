@@ -5,6 +5,7 @@ import { has } from '../sim/survival.js';
 import { ILLS, illName, stage } from '../sim/health.js';
 import { CAMP } from '../sim/config.js';
 import { InventoryUI } from './inventory-ui.js';
+import { CheatMenu } from './cheatmenu.js';
 import { MapView } from './mapview.js';
 
 const SHAPES = {
@@ -36,15 +37,15 @@ export class Hud {
       </div>
       <nav class="tabs" id="tabs" hidden><button data-t="inv">Інвентар</button><button data-t="map">Мапа</button><button data-t="">Закрити</button></nav>
       <div class="dead" id="dead" hidden><h1>Ти загинув</h1><p id="cause"></p><button id="again">Почати знову</button></div>`;
-    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.mapv = new MapView(root, map, island); root.append(this.$('tabs'), this.$('dead'));
+    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.mapv = new MapView(root, map, island); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
     const names = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
     this.$('tape').innerHTML = [...Array(17)].map((_, i) => `<span class="${i % 2 ? 'm' : ''}">${names[i % 8]}</span>`).join('');
     this.$('again').onclick = () => act.respawn(); this.$('tabs').onclick = (e) => { const t = e.target.dataset.t; if (t !== undefined) act.open(t || null); };
     this.trend = { t: 0 };
   }
-  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.$('tabs').hidden = !o; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); }
+  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.cheats.show(o === 'cheat', this.me); this.$('tabs').hidden = !o || o === 'cheat'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); }
   set(key, val, fn) { if (this.sig[key] !== val) { this.sig[key] = val; fn(val); } }
-  say(t) { const e = this.$('say'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  say(t) { this.cheats.say(t); const e = this.$('say'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   /** Голос із рації: рядок угорі, що тримається довше за звичайні підказки. */
   radio(t) { const e = this.$('radio'); e.lastChild.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   hint() { const e = this.$('hint'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
@@ -69,7 +70,7 @@ export class Hud {
     this.set('bar', bar, (v) => { this.$('bar').innerHTML = v; });
     this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; });
     if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.set('ds', Math.round(Math.abs(car.speed) * 3.6 * 1.4), (v) => { this.$('d-s').textContent = v; }); this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad ?? `${D.name}: пальне ${Math.round(car.fuel)} л, стан ${Math.round(car.hp)}%`, (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
-    this.inv.update(world, me, t); if (!this.mapv.el.hidden) this.mapv.draw(me, lastCar, gps);
+    this.me = me; this.cheats.step(); this.inv.update(world, me, t); if (!this.mapv.el.hidden) this.mapv.draw(me, lastCar, gps);
     this.set('pr', prompt, (v) => { this.$('prompt').innerHTML = v; }); this.set('sc', scope, (v) => { this.$('lens').hidden = !v; });
     const c = this.$('cross'); c.style.opacity = ads || !me.alive || car ? 0 : 0.8; c.style.setProperty('--s', `${spread}px`);
     const a = me.action, A = this.$('act'), meat = !a && me.roasting && me.gear.carry; this.set('ac', !!a || !!meat, (v) => A.classList.toggle('on', v)); if (a) { A.firstChild.textContent = a.label ?? (a.type === 'reload' ? 'Перезарядка' : a.type === 'unjam' ? 'Усуваю заклин' : a.type === 'check' ? 'Дивлюся, скільки набоїв' : ITEMS[a.item]?.name ?? ''); A.querySelector('i').style.width = `${a.t / a.dur * 100}%`; } else if (meat) { const raw = meat.item === 'skewraw'; A.firstChild.textContent = raw ? 'Смажиться' : 'Готово. Забирай, бо згорить'; A.querySelector('i').style.width = `${Math.min(1, (meat.heat ?? 0) / (raw ? CAMP.stick : CAMP.stickBurn)) * 100}%`; }

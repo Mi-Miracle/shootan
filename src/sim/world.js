@@ -12,6 +12,7 @@ import { makeRng, clamp, smoothstep } from './rng.js';
 import { buildingAt, exposure, footNoise, makeNoise } from './senses.js';
 import { RECIPES, canCraft, clothOf, has, makeWeather, stepSurvival, stepWeather } from './survival.js';
 import { VEHICLES, carDistance, carTrouble, makeCar, mountTrouble, pushFromCar, rayCar, slotsOf, stepCar, toWorld } from './vehicles.js';
+import { cheat, stepFly, topUp } from './cheats.js';
 import { generateWorld } from './worldgen.js';
 import { ZoneLife } from './zonelife.js';
 import { KINDS, fillBody, makePack, rollZombie, separateZombies, stepZombie } from './zombies.js';
@@ -26,7 +27,7 @@ export class World {
   constructor({ map = generateWorld(), seed = Math.floor(Math.random() * 1e9) } = {}) {
     this.map = map;
     this.rng = makeRng(seed);
-    this.nextId = 1;
+    this.nextId = 1; this.cheats = false; // чит-меню: вмикає лише гра наодинці
     this.time = TIME.startHour; // години від початку гри; день = time / 24
     this.players = new Map();
     this.zombies = [];
@@ -170,6 +171,7 @@ export class World {
       case 'combine': this.combine(p, a.uid, a.id); break;
       case 'join': this.join(p); break;
       case 'throw': this.throwStone(p); break;
+      case 'cheat': cheat(this, p, a); break;
     }
   }
 
@@ -807,7 +809,7 @@ export class World {
 
   // ---------- шкода ----------
   hurt(p, dmg, cause, bleed = false, from = null) {
-    if (!p.alive) return;
+    if (!p.alive || p.cheat?.god) return;
     if (cause === 'zombie' || SPECIES[cause]) {
       const a = this.armorOf(p), v = this.carOf(p);
       if (!v) for (const g of struck(p, this.rng.next(), SPECIES[cause] && cause !== 'bear' && cause !== 'moose')) { for (const n of batter(g, dmg * 0.8)) this.say(p, `${n}: подерто вщент`); if (guardOf(g) > 0.12) break; } // броня не пускає удар далі
@@ -833,12 +835,13 @@ export class World {
   stepPlayer(p, dt) {
     const I = p.input, c = PLAYER;
     if (!p.alive) { p.pace = 0; return; }
-    p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54);
+    p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54); topUp(p);
     let sprint = false;
     const v = p.vehicle === null ? null : this.carOf(p);
     if (v) {
       p.x = v.x; p.y = v.y; p.z = v.z; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; p.stamina = Math.min(100, p.stamina + c.staminaRegen * dt);
-    } else if (p.climb) { p.vehicle = null; this.stepClimb(p, I, dt); }
+    } else if (p.cheat?.fly) { p.vehicle = null; stepFly(this, p, dt); }
+    else if (p.climb) { p.vehicle = null; this.stepClimb(p, I, dt); }
     else {
       p.vehicle = null;
       const wading = p.y < -0.9;
@@ -854,7 +857,7 @@ export class World {
       sprint = I.sprint && moving && mz > 0.3 && !p.crouched && !p.winded && !I.ads && !wading && p.action?.type !== 'use' && !load;
       let speed = wading ? c.swim : p.crouched ? c.crouch : sprint ? c.sprint : c.walk;
       if (I.ads || p.action) speed *= 0.62; else if (load) speed *= HANDS.slow;
-      speed *= 1 - wornStats(p).slow; if (p.hp < 25 && !numb(p)) speed *= 0.85;
+      if (p.cheat?.fast) speed *= 3; speed *= 1 - wornStats(p).slow; if (p.hp < 25 && !numb(p)) speed *= 0.85;
       if (p.broken) { speed *= limp(p); if (!p.meds.morphine) sprint = false; }
       if (sprint && p.action?.type === 'rounds') p.action = null; // побіг: набивати ніколи
       const steep = p.grounded ? this.map.terrain.height(p.x, p.z) >= p.y - 0.05 ? this.map.terrain.slope(p.x, p.z) : 0 : 0; if (steep > 0.5) speed *= Math.max(0.35, 1.5 - steep); // круті схили сповільнюють
@@ -876,7 +879,7 @@ export class World {
       this.map.col.move(p, c.radius, p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
       for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 4 && Math.abs(q.z - p.z) < 4) pushFromCar(q, p, c.radius);
       if (p.y < -1.3) { p.y = -1.3; p.vy = 0; p.grounded = true; }
-      p.pace = Math.hypot(p.x - ox, p.z - oz) / dt;
+      p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
       if (p.landing > 4) this.noise(p.x, p.z, SENSES.land * this.quietness(p), p);
       if (p.landing > 9.5) { this.hurt(p, (p.landing - 9.5) * 11, 'fall'); if (p.alive && this.rng.chance((p.landing - 9) * 0.3)) { p.broken = true; this.say(p, 'Зламано ногу, потрібна шина'); } }
       if (!p.alive) return;
@@ -897,7 +900,7 @@ export class World {
     p.blood = clamp(p.blood + (flow ? -c.bloodPerSec * flow : p.food > 30 && p.water > 30 ? c.bloodRegen : 0) * dt, 0, 100);
     if (p.blood < c.bloodLow) { dh -= c.bloodFaint * (1 - p.blood / c.bloodLow); cause = 'bleed'; }
     if (!dh && p.food > 45 && p.water > 45 && !Object.keys(p.ills).length && p.warmth > 35) dh = c.regenPerSec;
-    p.hp = Math.min(100, p.hp + dh * dt);
+    p.hp = p.cheat?.god ? 100 : Math.min(100, p.hp + dh * dt);
     if (p.hp <= 0) { this.kill(p, cause); return; }
 
     if (p.action?.type === 'rounds') this.stepRounds(p, dt); else if (p.action && (p.action.t += dt) >= p.action.dur) this.finishAction(p);
@@ -918,9 +921,9 @@ export class World {
     if (def.mag) {
       if (s.jam) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.say(p, 'Заклинило: натисни R'); } return; }
       if (s.ammo <= 0) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.startReload(p, true); } return; }
-      s.ammo--; s.cond = Math.max(0, (s.cond ?? 100) - (def.auto ? 0.09 : 0.25) * (def.wear ?? 1));
-      const mz = s.att?.muzzle, life = mz && ITEMS[mz.item].life; if (life && (mz.left = (mz.left ?? life) - 1) <= 0) { s.att.muzzle = null; this.say(p, `${ITEMS[mz.item].name}: розвалився`); this.emit({ type: 'click', player: p.id }); }
-      if (s.cond < 75 && this.rng.chance(((75 - s.cond) / 75) ** 2 * 0.07 * (def.tough ?? 1))) s.jam = true;
+      const free = p.cheat?.ammo; if (!free) { s.ammo--; s.cond = Math.max(0, (s.cond ?? 100) - (def.auto ? 0.09 : 0.25) * (def.wear ?? 1)); }
+      const mz = s.att?.muzzle, life = mz && ITEMS[mz.item].life; if (life && !free && (mz.left = (mz.left ?? life) - 1) <= 0) { s.att.muzzle = null; this.say(p, `${ITEMS[mz.item].name}: розвалився`); this.emit({ type: 'click', player: p.id }); }
+      if (!free && s.cond < 75 && this.rng.chance(((75 - s.cond) / 75) ** 2 * 0.07 * (def.tough ?? 1))) s.jam = true;
     } else if (p.stamina < 6) return; else p.stamina -= def.tire;
     p.cool = def.rate;
     if (def.melee) { p.strike = { t: def.rate * (def.wind ?? 0.28), def, item: s && def !== FISTS ? s.item : 'fists', uid: s?.uid }; this.emit({ type: 'windup', player: p.id, item: p.strike.item }); return; } // удар влучає після замаху

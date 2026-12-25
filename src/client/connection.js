@@ -14,7 +14,7 @@ export class LocalConnection {
   static hasSave(map) { try { return !!saved(map); } catch { return false; } }
 
   reset(keep) {
-    this.world = new World({ map: this.map });
+    this.world = new World({ map: this.map }); this.world.cheats = true;
     let ok = false;
     if (keep) try { ok = this.world.load(JSON.parse(saved(this.kind))); } catch { /* зіпсоване збереження: почнемо спочатку */ }
     if (!ok || !this.world.players.has(this.id)) this.world.addPlayer(this.id);

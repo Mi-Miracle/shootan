@@ -3,7 +3,7 @@ export class Input {
   constructor(el, on) {
     this.el = el; this.on = on; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.dx = 0; this.dy = 0; this.fire = false; this.ads = false; this.crouch = false; this.sens = 1; this.active = false; this.locked = false; this.dragLook = false; this.zoom = 1;
     addEventListener('keydown', (e) => {
-      if (['Tab', 'Space', 'F1', 'AltLeft'].includes(e.code) && on.playing()) e.preventDefault();
+      if ((['Tab', 'F1', 'AltLeft'].includes(e.code) || (e.code === 'Space' && !e.target.matches?.('input, select, button'))) && on.playing()) e.preventDefault();
       if (e.repeat) return; this.keys.add(e.code); on.key(e.code);
       if (e.code === 'KeyC' && this.active) this.crouch = !this.crouch;
     });

@@ -1,0 +1,88 @@
+import { SPECIES, makeAnimal } from './animals.js';
+import { clamp } from './rng.js';
+import { allItems } from './inventory.js';
+import { ITEMS, fitsAtt, partFor } from './items.js';
+import { freshHealth } from './health.js';
+import { freshWear } from './damage.js';
+import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
+import { KINDS, rollZombie } from './zombies.js';
+
+/*
+ * Чит-меню для тестів. Працює, лише коли world.cheats === true: це вмикає LocalConnection.
+ * На онлайн-сервері прапорець лишається вимкненим, і дія cheat нічого не робить.
+ */
+export const FLAGS = {
+  god: ['Безсмертя', 'Нічого не забирає здоров\'я'], calm: ['Без голоду, втоми й холоду', 'Кров, вода, їжа й сили завжди повні'], ghost: ['Невидимість', 'Зомбі й звірі тебе не помічають'],
+  ammo: ['Нескінченні набої', 'Зброя не порожніє, не клинить і не зношується'], fast: ['Швидкий біг', 'Утричі швидше'], fly: ['Політ крізь стіни', 'Пробіл вгору, C вниз, Shift швидше'],
+};
+/** Готові набори: що вдягнути й що покласти. */
+export const KITS = {
+  combat: { name: 'Штурмовик', wear: ['opscore', 'warmask', 'ubacs', 'tacgloves', 'combatpants', 'assaultboots', 'carrier', 'raidpack'], mods: ['nvg', 'headset', 'ceramic', 'ceramic', 'magpouch', 'magpouch', 'magpouch', 'medpouch', 'kneepads', 'elbowpads', 'radio'], items: [['ak'], ['reddot'], ['silencer'], ['magak'], ['magak'], ['magak'], ['ammo545', 60], ['bandage', 4], ['medkit']] },
+  medic: { name: 'Медик', items: [['medkit'], ['bandage', 5], ['tourniquet'], ['suture'], ['pills', 4], ['painkillers', 4], ['charcoal', 3], ['bloodbag'], ['ivset'], ['bloodtest']] },
+  camp: { name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 6], ['stick', 4], ['rope', 2], ['rawmeat', 3]] },
+  tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
+};
+
+const near = (p, r, i = 0) => { const a = p.yaw + i; return [p.x - Math.sin(a) * r, p.z - Math.cos(a) * r]; };
+const blocked = (w, x, z, r) => w.map.col.near(x, z, r + 0.5).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r));
+/** Вільне місце попереду гравця, а як нема, то хоч десь поруч. */
+function spot(w, p, r, gap) { for (let k = 0; k < 4; k++) for (let i = 0; i < 12; i++) { const [x, z] = near(p, r + k * 2.5, (i % 2 ? 1 : -1) * i * 0.26); if (w.map.terrain.height(x, z) > 0.4 && !blocked(w, x, z, gap) && w.vehicles.every((v) => carDistance(v, x, z) > gap + 0.5)) return [x, z]; } return null; }
+
+const full = (w, id, n) => { const d = ITEMS[id]; return w.make(id, clamp(Math.round(n) || 1, 1, 99), d.cap || d.mag ? { ammo: d.cap ?? d.mag } : {}); };
+const pack = (w, p, it) => { if (!w.stow(p, it, true, false)) w.dropNear(p, it); };
+
+function give(w, p, id, n = 1) {
+  const d = ITEMS[id]; if (!d) return; const many = d.stack > 1 ? 1 : clamp(Math.round(n), 1, 10);
+  for (let i = 0; i < many; i++) pack(w, p, full(w, id, d.stack > 1 ? n : 1)); w.say(p, `Отримано: ${d.name}`);
+}
+function kit(w, p, id) {
+  const K = KITS[id]; if (!K) return; const old = [];
+  for (const i of K.wear ?? []) { const s = ITEMS[i].slots[0]; if (p.gear[s]) old.push(p.gear[s]); p.gear[s] = w.make(i); }
+  for (const m of K.mods ?? []) for (const g of Object.values(p.gear)) if (g && ITEMS[g.item].kind === 'wear') { const it = w.make(m), s = ITEMS[g.item].att?.find((k) => !g.att[k] && fitsAtt(g, k, it)); if (s) { g.att[s] = it; break; } }
+  for (const o of old) w.dropNear(p, o); // старий одяг із речами лишається поруч
+  for (const [i, n] of K.items) pack(w, p, full(w, i, n ?? 1)); w.tidy(p); w.say(p, `Набір «${K.name}» видано`);
+}
+function heal(w, p) {
+  const { bloodType, bloodKnown } = p; Object.assign(p, freshHealth(w.rng), { bloodType, bloodKnown, hp: 100, blood: 100, food: 100, water: 100, stamina: 100, winded: false, warmth: 90, wet: 0, broken: false, badWater: 0 });
+}
+function repair(w, p) {
+  const fix = (it) => { if (!it) return; if (it.cond !== undefined) { it.cond = 100; it.jam = false; } for (const a of Object.values(it.att ?? {})) fix(a); };
+  for (const it of allItems(p)) fix(it); for (const g of Object.values(p.gear)) fix(g);
+  const v = w.carOf(p) ?? w.nearbyCars(p)[0]; if (v) { for (const s of slotsOf(v.type)) v.att[s] ??= w.make(partFor(s)); Object.assign(v, { hp: 100, fuel: VEHICLES[v.type].tank, raw: false, wear: freshWear() }); }
+  w.say(p, v ? 'Речі й авто полагоджено' : 'Речі полагоджено');
+}
+function go(w, p, x, z) {
+  const H = w.map.cfg.size / 2 - 30; if (!Number.isFinite(x) || !Number.isFinite(z)) return; x = clamp(x, -H, H); z = clamp(z, -H, H);
+  if (p.vehicle !== null) w.leaveCar(p); if (w.life) { w.life.visit(x, z); w.life.fresh = true; }
+  let at = [x, z]; for (let r = 0; r < 60; r += 2) { const l = [...Array(r ? 12 : 1)].map((_, i) => [x + Math.cos(i * 0.52) * r, z + Math.sin(i * 0.52) * r]).find(([a, b]) => w.map.terrain.height(a, b) > 0.3 && !blocked(w, a, b, 0.6)); if (l) { at = l; break; } }
+  Object.assign(p, { x: at[0], z: at[1], y: w.map.terrain.height(...at), vx: 0, vy: 0, vz: 0, climb: null, action: null, landing: 0, grounded: true });
+}
+
+/** Дія cheat. Невідоме просто пропускаємо. */
+export function cheat(w, p, a) {
+  if (!w.cheats) return; const f = (p.cheat ??= {});
+  switch (a.do) {
+    case 'set': if (FLAGS[a.key]) { f[a.key] = !!a.on; if (a.key === 'fly' && !a.on) f.soft = true; if (a.key === 'fly' && a.on) p.climb = null; if (a.key === 'ghost' && a.on) for (const b of [...w.zombies, ...w.animals]) if (b.target === p.id && b.state !== 'dead') { b.state = SPECIES[b.type] ? 'graze' : 'idle'; b.target = null; b.timer = 3; b.aware = 0; } } break;
+    case 'heal': heal(w, p); w.say(p, 'Здоров\'я відновлено'); break;
+    case 'hurt': { const god = f.god; f.god = false; w.hurt(p, 25, 'bleed', true); f.god = god; break; }
+    case 'give': give(w, p, a.item, a.n); break;
+    case 'kit': kit(w, p, a.id); break;
+    case 'fix': repair(w, p); break;
+    case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;
+    case 'animal': if (SPECIES[a.kind]) { const s = spot(w, p, 14, 0.8); if (s) w.animals.push(Object.assign(makeAnimal(w, a.kind, ...s), { herd: w.newId() })); } break;
+    case 'car': if (VEHICLES[a.kind] && p.vehicle === null) { const s = spot(w, p, 7, 2.6); if (!s) { w.say(p, 'Тут немає рівного місця для авто'); break; } const v = makeCar(w, { type: a.kind, x: s[0], z: s[1], yaw: p.yaw + Math.PI / 2 }, true); v.hp = 100; v.fuel = VEHICLES[a.kind].tank; w.vehicles.push(v); } break;
+    case 'clear': { const far = (b) => Math.hypot(b.x - p.x, b.z - p.z) > 200; w.zombies = w.zombies.filter(far); w.animals = w.animals.filter((b) => far(b) || !SPECIES[b.type].hunter); w.say(p, 'Зомбі та хижаків поруч прибрано'); break; }
+    case 'time': if (Number.isFinite(a.h)) { const t = Math.floor(w.time / 24) * 24 + clamp(a.h, 0, 23.99); w.time = t > w.time ? t : t + 24; } break; // час іде лише вперед
+    case 'rain': { const r = clamp(+a.v || 0, 0, 1); Object.assign(w.weather, { rain: r, to: r, next: 400 }); break; }
+    case 'go': go(w, p, +a.x, +a.z); break;
+  }
+}
+/** Повні запаси, поки ввімкнено. */
+export const topUp = (p) => { if (p.cheat?.calm) Object.assign(p, { food: 100, water: 100, stamina: 100, warmth: 90, wet: 0, winded: false }); };
+/** Політ: рух за поглядом, стіни не заважають. */
+export function stepFly(w, p, dt) {
+  const I = p.input, v = I.sprint ? 60 : 14, cp = Math.cos(p.pitch), s = Math.sin(p.yaw), c = Math.cos(p.yaw), oldX = p.x, oldZ = p.z, H = w.map.cfg.size / 2 - 5;
+  p.x = clamp(p.x + (I.mx * c - I.mz * s * cp) * v * dt, -H, H); p.z = clamp(p.z + (-I.mx * s - I.mz * c * cp) * v * dt, -H, H);
+  p.y = clamp(p.y + (I.mz * Math.sin(p.pitch) + (I.jump ? 1 : 0) - (I.crouch ? 1 : 0)) * v * dt, Math.max(-0.5, w.map.terrain.height(p.x, p.z)), 400);
+  p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = false; p.vault = 0; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);
+}

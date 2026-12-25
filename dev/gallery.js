@@ -26,4 +26,11 @@ if (v === 'cars') { // &one=niva&a=0.7: одна модель під кутом;
   if (one) { const d = +(q.get('d') ?? 5.4), tx = +(q.get('tx') ?? 0), ty = +(q.get('ty') ?? 0.75); cam.position.set(tx, +(q.get('y') ?? 1.9), -d); cam.lookAt(tx, ty, 0); } else { cam.position.set(0, 4.6, -13); cam.lookAt(0, 0.6, 1.6); }
 }
 if (v === 'props') { const { PROPS, propMats } = await lazy['../src/client/props3d.js'](); Object.keys(PROPS).forEach((k, i) => { const m = new THREE.Mesh(PROPS[k](), propMats); m.castShadow = true; m.position.set((i % 9 - 4) * 2.7, 0, Math.floor(i / 9) * 4); m.rotation.y = Math.PI + 0.4; s.add(m); }); cam.position.set(0, 9, -17); cam.lookAt(0, 0.5, 3); cam.fov = 45; }
+if (v === 'hands') { // усе, що можна тримати, від першої особи; &p=0..: сторінка; &one=wood,knife
+  const { ViewModel } = await import('../src/client/viewmodel.js'), q = new URLSearchParams(location.search), one = q.get('one'), all = Object.keys(ITEMS), n = one ? 1 : 24, ids = one ? one.split(',') : all.slice(+(q.get('p') ?? 0) * n, (+(q.get('p') ?? 0) + 1) * n), cols = one ? Math.min(3, ids.length) : 6, rows = Math.ceil(ids.length / cols), W = Math.floor(1440 / cols), H = Math.round(W * 0.66);
+  r.setSize(1440, rows * H); r.setScissorTest(true); r.setClearColor('#7f8b86'); const light = { env: 0.6, hemi: new THREE.HemisphereLight('#cfe0ea', '#6b6a55', 1.2), sun: new THREE.DirectionalLight('#fff0d8', 2.4) }, out = [];
+  ids.forEach((id, i) => { const vm = new ViewModel(s.environment), it = { item: id, uid: 1, att: {}, count: 1, cargo: [] }, me = { gear: { body: { item: 'hoodie' }, carry: it }, grounded: true, pace: 0, y: 0, action: null }; for (const [t, n] of [[null, 9], [it, 60]]) { vm.set(t, me.gear); for (let k = 0; k < n; k++) vm.update(0.05, me, { dx: 0, dy: 0, ads: false }, light, W / H); } // спершу порожні руки, як у грі
+    const x = (i % cols) * W, y = (rows - 1 - Math.floor(i / cols)) * H; r.setViewport(x, y, W, H); r.setScissor(x, y, W, H); r.clear(); r.render(vm.scene, vm.cam); out.push(id); });
+  console.log('LOG', out.join(' ')); window.done = true; throw new Error('hands: готово'); // спільний кадр не потрібен
+}
 cam.updateProjectionMatrix(); r.render(s, cam); window.info = { ms: Math.round(performance.now() - t0), tris: r.info.render.triangles }; window.done = true;

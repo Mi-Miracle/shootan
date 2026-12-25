@@ -23,7 +23,7 @@ const atFoot = (w, p, l) => tele(w, p, l.x + l.nx * 0.5, l.z + l.nz * 0.5, Math.
 test('Драбини: кожен вид споруди з драбинами веде нагору, з верху не скидає', () => {
   const [w, p] = fresh(), seen = new Set(); for (const s of S) {
     const k = `${s.type}|${s.opt.use ?? ''}${s.opt.floors ?? ''}${s.opt.n ?? ''}`; if (s.type === 'duga' || seen.has(k)) continue; seen.add(k); const b = built(s); if (!b?.ladders.length) continue;
-    for (const l of b.ladders) { atFoot(w, p, l); const d = climb(w, p, l); assert.ok(d < 0.35 && d > -0.95, `${k}: на верху драбини y відрізняється на ${d.toFixed(2)}`); assert.ok(p.hp > 99, `${k}: впав`); }
+    for (const l of b.ladders) { assert.ok(l.rungs > 2 && l.r0 >= l.y0 - 0.4 && l.r0 < l.y0 + 0.6 && l.r0 + l.step * l.rungs > l.y1 - 0.2, `${k}: щаблі не вздовж драбини`); atFoot(w, p, l); const d = climb(w, p, l); assert.ok(d < 0.35 && d > -0.95, `${k}: на верху драбини y відрізняється на ${d.toFixed(2)}`); assert.ok(p.hp > 99, `${k}: впав`); }
   } assert.ok(seen.size > 30);
 });
 test('Драбини: на острівну вежу теж можна злізти й спуститися', () => {

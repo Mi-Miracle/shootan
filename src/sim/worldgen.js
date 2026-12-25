@@ -48,7 +48,7 @@ export class Builder {
   /** Драбина, лицем (звідки лізуть) у бік q: 0 це +z, 1 +x, 2 -z, 3 -x. Угорі гравець ступає на over метрів за драбину. */
   ladder(x, z, q, y0, y1, over = 0.6) {
     const [wx, wz] = this.rotXZ(x, z), rot = (this.b.rot + q) % 4, h = Math.round((y1 - y0 + 0.9) * 2) / 2; this.b.props.push({ type: `ladder:${h}`, x: wx, y: this.b.y + y1 + 0.9 - h, z: wz, rot: rot * Math.PI / 2 });
-    return this.climb(x, z, q, y0, y1, over);
+    return Object.assign(this.climb(x, z, q, y0, y1, over), { r0: this.b.y + y1 + 0.9 - h + 0.28, step: 0.31, rungs: Math.floor((h - 0.7) / 0.31) }); // щаблі моделі ladder: за них тримаються руки
   }
   /** Те саме без моделі: коли щаблі вже є в самій споруді. */
   climb(x, z, q, y0, y1, over = 0.6, prop = null) {
@@ -209,7 +209,7 @@ export function watchtower(b) {
   b.prop('tower', 0, 0, 0, null, 0); const p = b.b.props[0], add = (...a) => Object.assign(b.box(...a, 'hidden'), { prop: p, stuff: 'wood' });
   for (const i of [-1.1, 1.1]) for (const j of [-1.1, 1.1]) add(i, 0, j, 0.2, 4.2, 0.2);
   add(0, 4.14, 0, 2.7, 0.12, 2.7); add(0, 4.26, -1.28, 2.6, 0.9, 0.08); for (const s of [-1, 1]) { add(s * 1.28, 4.26, 0, 0.08, 0.9, 2.6); add(s * 0.85, 4.26, 1.28, 0.9, 0.9, 0.08); }
-  b.climb(0, 1.4, 0, 0, 4.26, 0.75, p); b.b.w = b.b.d = 3;
+  Object.assign(b.climb(0, 1.4, 0, 0, 4.26, 0.75, p), { r0: b.b.y + 0.35, step: 0.36, rungs: 11 }); b.b.w = b.b.d = 3;
 }
 export function wreck(b) {
   b.prop('wreck', 0, 0, 0); for (const c of [b.box(0, 0.25, 0, 1.65, 0.65, 3.7, 'hidden'), b.box(0, 0.9, 0.2, 1.4, 0.65, 2.0, 'hidden')]) Object.assign(c, { prop: b.b.props[0], stuff: 'metal' });

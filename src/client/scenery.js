@@ -128,7 +128,7 @@ function cards(list, center, [r0, g0, b0] = [1, 1, 1]) {
 }
 const V = (x, y, z) => new THREE.Vector3(x, y, z), R = (i, s) => hash2(i, s, 71);
 const pineCrown = (tiers, per, wide) => cards(Array.from({ length: tiers }, (_, t) => Array.from({ length: per }, (_, i) => {
-  const f = t / (tiers - 1), y = 1.7 + f * 6.1, L = (1 - f) ** 0.8 * 2.35 + 0.5, a = i / per * Math.PI * 2 + t * 2.4 + R(t * 9 + i, 1) * 0.5;
+  const f = t / (tiers - 1), y = 2.5 + f * 5.3, L = (1 - f) ** 0.8 * 2.35 + 0.5, a = i / per * Math.PI * 2 + t * 2.4 + R(t * 9 + i, 1) * 0.5;
   return { p: V(0, y + (R(t * 9 + i, 2) - 0.5) * 0.4, 0), root: true, w: L * (0.85 + R(i, t) * 0.3), h: L * 0.85 * wide, ry: a, rz: 0.12 + f * 0.55 - R(i, t + 3) * 0.2, rx: (R(i, t + 5) - 0.5) * 0.9, bend: 0.26 * (1 - f), k: 0.62 + f * 0.38 + (R(i, t + 8) - 0.5) * 0.15 };
 })).flat(), V(0, 4, 0));
 const blob = (n, size, blobs, center, s) => cards(Array.from({ length: n }, (_, i) => { const [x, y, z, r] = blobs[i % blobs.length], a = R(i, s) * 6.283, u = R(i, s + 1) * 2 - 1, q = Math.sqrt(1 - u * u), d = r * (0.45 + R(i, s + 2) * 0.5); return { p: V(x + Math.cos(a) * q * d, y + u * d * 0.85, z + Math.sin(a) * q * d), w: size * (0.8 + R(i, s + 3) * 0.5), h: size * (0.8 + R(i, s + 4) * 0.5), ry: R(i, s + 5) * 6.28, rx: (R(i, s + 6) - 0.5) * 2.6, rz: (R(i, s + 7) - 0.5) * 1.6, k: 0.66 + 0.4 * (u * 0.5 + 0.5) }; }), center);
@@ -166,7 +166,7 @@ function* plants(map, group, lods, note, cardsOf = null) {
       };
       const [kx, kz] = key.split('|').map(Number), N = [make(near[0], kind === 'rock' ? stone : bark, false, true), make(near[1], leaf[kind], true, true)].filter(Boolean), F = far ? [make(far[0], bark), make(far[1], leaf[kind], true)].filter(Boolean) : null, C = card ? [make(card.geo, card.mat, true)] : null;
       for (const f of [...F ?? [], ...C ?? []]) f.castShadow = false;
-      if (F) lods.push({ x: (kx + 0.5) * CH, z: (kz + 0.5) * CH, near: N, far: F, cut: map.zone ? 60 : 95, max: kind === 'bush' ? (map.zone ? 170 : 230) : C ? 150 : 9e9, card: C });
+      if (F) lods.push({ x: (kx + 0.5) * CH, z: (kz + 0.5) * CH, near: N, far: F, cut: map.zone ? 48 : 95, max: kind === 'bush' ? (map.zone ? 170 : 230) : C ? 150 : 9e9, card: C });
       else if (map.zone) lods.push({ x: (kx + 0.5) * CH, z: (kz + 0.5) * CH, near: N, far: [], cut: 330, max: 9e9 });
     }
     yield;

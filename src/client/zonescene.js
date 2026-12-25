@@ -13,7 +13,7 @@ import { shadeCanvas } from './textures.js';
  * Велика мапа на екрані. Зблизька: ті самі ділянки, що й у симуляції (buildPatch), складаються потроху між кадрами.
  * Удалині: груба земля на всю Зону, ліс із карток, силуети багатоповерхівок і орієнтири, які видно крізь серпанок.
  */
-const SIZE = 256, SPAN = 1500, STEP = 26;
+const SIZE = 256, SPAN = 1500, STEP = 18, TUFTS = 16000;
 
 /** Колір землі в точці (лінійний RGB). */
 const G1 = new THREE.Color();
@@ -61,13 +61,13 @@ export function buildZone(map, scene, renderer, sky) {
   const farHeight = (x, z) => { const X = Math.min(FN - 1.001, Math.max(0, (x + half) / FS)), Z = Math.min(FN - 1.001, Math.max(0, (z + half) / FS)), i = X | 0, j = Z | 0, fx = X - i, fz = Z - j, k = j * FN + i; return lerp(lerp(far[k], far[k + 1], fx), lerp(far[k + FN], far[k + FN + 1], fx), fz); };
 
   // ---------- далекий ліс ----------
-  const tufts = Object.fromEntries(Object.entries(cards).map(([kind, { geo, mat }]) => { const g = mergeGeometries([[0, 0, 1.15], [6.5, 3, 1], [-5, 5.5, 1.25], [1, -7, 1.05]].map(([x, z, s], i) => geo.clone().rotateY(i * 0.7).scale(s, s, s).translate(x, 0, z))), m = distant(mat.clone(), 1, gate('instance')); m.map = mat.map; const im = new THREE.InstancedMesh(g, m, 9000); im.count = 0; im.frustumCulled = false; scene.add(im); return [kind, im]; }));
+  const tufts = Object.fromEntries(Object.entries(cards).map(([kind, { geo, mat }]) => { const g = mergeGeometries([[0, 0, 1.15], [6.5, 3, 1], [-5, 5.5, 1.25], [1, -7, 1.05]].map(([x, z, s], i) => geo.clone().rotateY(i * 0.7).scale(s, s, s).translate(x, 0, z))), m = distant(mat.clone(), 1, gate('instance')); m.map = mat.map; const im = new THREE.InstancedMesh(g, m, TUFTS); im.count = 0; im.frustumCulled = false; scene.add(im); return [kind, im]; }));
   const town = map.places.filter((p) => !['redforest', 'cabin'].includes(p.kind)); let forestAt = null;
   const forest = (cx, cz) => { // ближні клітинки відкидає шейдер, коли ділянку вже складено
     const key = `${Math.round(cx / 128)}|${Math.round(cz / 128)}`; if (key === forestAt) return; forestAt = key; const n = { pine: 0, birch: 0, red: 0 }, near = town.filter((p) => Math.hypot(p.x - cx, p.z - cz) < p.r + SPAN), i0 = Math.floor((cx - SPAN) / STEP), i1 = Math.ceil((cx + SPAN) / STEP), j0 = Math.floor((cz - SPAN) / STEP), j1 = Math.ceil((cz + SPAN) / STEP);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const h = hash2(i, j, 91), x = (i + h) * STEP, z = (j + hash2(i, j, 92)) * STEP, d = Math.hypot(x - cx, z - cz); if (d > SPAN || d < 300 || Math.abs(x) > half || Math.abs(z) > half) continue; const inside = near.some((p) => Math.hypot(p.x - x, p.z - z) < p.r); if (hash2(i, j, 93) > (inside ? 0.12 : woods(x, z) * 0.95)) continue;
-      const y = farHeight(x, z); if (y < 2) continue; const red = redness(x, z) > 0.5, kind = red ? 'red' : fbm(x / 260, z / 260, map.cfg.seed + 77, 2) > 0.56 ? 'birch' : 'pine', im = tufts[kind], a = h * 6.28, s = 1.05 + hash2(i, j, 94) * 0.45, c = Math.cos(a) * s, q = Math.sin(a) * s; if (n[kind] < 9000) im.instanceMatrix.array.set([c, 0, -q, 0, 0, s, 0, 0, q, 0, c, 0, x, y - 0.9, z, 1], n[kind]++ * 16);
+      const h = hash2(i, j, 91), x = (i + h) * STEP, z = (j + hash2(i, j, 92)) * STEP, d = Math.hypot(x - cx, z - cz); if (d > SPAN || d < 300 || Math.abs(x) > half || Math.abs(z) > half) continue; const inside = near.some((p) => Math.hypot(p.x - x, p.z - z) < p.r); if (hash2(i, j, 93) > (inside ? 0.06 : woods(x, z) * 0.95)) continue;
+      const y = farHeight(x, z); if (y < 2) continue; const red = redness(x, z) > 0.5, kind = red ? 'red' : fbm(x / 260, z / 260, map.cfg.seed + 77, 2) > 0.56 ? 'birch' : 'pine', im = tufts[kind], a = h * 6.28, s = 1.05 + hash2(i, j, 94) * 0.45, c = Math.cos(a) * s, q = Math.sin(a) * s; if (n[kind] < TUFTS) im.instanceMatrix.array.set([c, 0, -q, 0, 0, s, 0, 0, q, 0, c, 0, x, y - 0.9, z, 1], n[kind]++ * 16);
     }
     for (const k of Object.keys(n)) { tufts[k].count = n[k]; tufts[k].instanceMatrix.needsUpdate = true; }
   };

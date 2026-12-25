@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MATS, merge } from './parts.js';
+import { MATS, P, merge } from './parts.js';
 import { CROP_MODELS, WILD_PROPS, sprout } from './foods3d.js';
 import { plotAt } from '../sim/garden.js';
 
@@ -17,5 +17,18 @@ export class BedView {
         if (o.mesh) { o.mesh.scale.setScalar(q.k < 0.12 ? 0.6 + q.k * 4 : 0.3 + Math.min(1, q.k) * 0.7); o.mesh.rotation.x = Math.sin(t * 1.3 + i) * 0.015; o.mesh.rotation.z = Math.sin(t * 1.7 + i * 2) * 0.02; }
       });
     }
+  }
+}
+
+/** Схованка із записки: свіжий горбик, камінець і перехрещені палиці. Видно зблизька, лише поки не викопано. */
+export class StashView {
+  constructor(scene) { this.scene = scene; this.marks = new Map(); }
+  update(world) {
+    const live = new Set(); for (const p of world.players.values()) for (const s of p.stashes ?? []) {
+      if (Math.hypot(s.x - p.x, s.z - p.z) > 45) continue; live.add(s.id); if (this.marks.has(s.id)) continue;
+      const m = new THREE.Mesh(geo('stash', () => merge([P('matte', new THREE.SphereGeometry(0.55, 18, 8, 0, 6.2832, 0, 1.2), '#5a4330', [0, -0.12, 0], [0, 0, 0], [1, 0.42, 0.8]), ...[-1, 1].map((q) => P('wood', new THREE.CylinderGeometry(0.018, 0.024, 0.62, 7), '#8a6a45', [q * 0.05, 0.3, 0], [0.12, 0, q * 0.62])), P('matte', new THREE.TorusGeometry(0.035, 0.012, 6, 12), '#b8a888', [0, 0.36, 0.03]), P('matte', new THREE.DodecahedronGeometry(0.11, 0), '#77756c', [0.36, 0.05, 0.22], [0.4, 0.8, 0], [1.2, 0.7, 1])])), MATS);
+      m.position.set(s.x, world.map.terrain.height(s.x, s.z), s.z); m.rotation.y = s.id * 1.7; m.castShadow = m.receiveShadow = true; this.scene.add(m); this.marks.set(s.id, m);
+    }
+    for (const [id, m] of this.marks) if (!live.has(id)) { this.scene.remove(m); this.marks.delete(id); }
   }
 }

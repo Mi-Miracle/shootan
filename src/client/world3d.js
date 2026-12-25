@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { P, ball, cyl, merge, MATS } from './parts.js';
-import { BedView } from './garden3d.js';
+import { BedView, StashView } from './garden3d.js';
 import { CampView } from './campfire3d.js';
 import { Flame, flameMat } from './flame.js';
 import { itemModel } from './items3d.js';
@@ -11,7 +11,7 @@ const DROPS = 2600, BOX = 26;
 
 export class World3D {
   constructor(scene, map) {
-    this.scene = scene; this.map = map; this.beds = new BedView(scene); this.fires = new Map(); this.stones = new Map(); this.glow = new Map(); this.stoneGeo = merge([P('matte', ball(0.045, 1), '#8a877f', [0, 0, 0], [0, 0, 0], [1.2, 0.8, 1])]);
+    this.scene = scene; this.map = map; this.beds = new BedView(scene); this.stashes = new StashView(scene); this.fires = new Map(); this.stones = new Map(); this.glow = new Map(); this.stoneGeo = merge([P('matte', ball(0.045, 1), '#8a877f', [0, 0, 0], [0, 0, 0], [1.2, 0.8, 1])]);
     const n = DROPS, pos = new Float32Array(n * 6), g = new THREE.BufferGeometry(); this.seed = Array.from({ length: n }, () => [Math.random() * BOX, Math.random() * 14, Math.random() * BOX, 0.8 + Math.random() * 0.4]);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#b9c7d0', transparent: true, opacity: 0.32, depthWrite: false })); this.rain.frustumCulled = false; this.rain.visible = false; scene.add(this.rain);
     this.light = new THREE.PointLight('#ff9340', 0, 17, 1.3); scene.add(this.light); // одне світло на найближче вогнище, щоб не перезбирати матеріали
@@ -28,7 +28,7 @@ export class World3D {
     if (this.prey) { const up = a.hard ? Math.max(0, Math.sin(t * 6)) ** 3 : 0; this.prey.position.set(f.x, -0.11 + up * 0.16, f.z); this.prey.rotation.set(0, Math.atan2(-a.dir[0], -a.dir[1]) + (a.hard ? Math.PI : 0) + Math.sin(t * (a.hard ? 17 : 7)) * 0.35, Math.PI / 2 - 0.2 + Math.sin(t * 8) * 0.25 * (a.hard ? 1 : 0.3), 'YXZ'); }
   }
   update(world, cam, dt, t, fx) {
-    this.angle(world, t); this.beds.update(world, t);
+    this.angle(world, t); this.beds.update(world, t); this.stashes.update(world);
     flameMat.uniforms.t.value = t;
     // Дощ навколо камери; під дахом краплі не падають
     const k = world.weather.rain; this.rain.visible = k > 0.03;

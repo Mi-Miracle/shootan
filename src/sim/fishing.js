@@ -1,3 +1,4 @@
+import { deed } from './journal.js';
 import { FISHING } from './config.js';
 import { ITEMS } from './items.js';
 import { allItems, findSpace, putInCargo, takeItem } from './inventory.js';
@@ -91,7 +92,7 @@ function land(world, p, rod, f) {
   const F = FISHING, l = rod.att.line, H = ITEMS[rod.att.hook.item], at = p.action.at, name = ITEMS[f.id].name; end(world, p); l.cond = Math.max(0, (l.cond ?? 100) - F.wear - f.kg * F.wearKg / ITEMS[l.item].hold); rod.cond = Math.max(1, (rod.cond ?? 100) - F.rodCatch);
   const it = world.make(f.id); if (ITEMS[f.id].stack === 1) it.kg = f.kg; const net = [...world.loot.values()].map((q) => q.it.item === 'keepnet' && Math.hypot(q.x - p.x, q.z - p.z) < F.net && q.it).find((n) => n && findSpace(n, it));
   if (net) { const s = findSpace(net, it); putInCargo(net, it, s.x, s.y, s.r); } else world.giveOrDrop(p, it);
-  const best = (p.catches ??= {})[f.id], rec = !best || f.kg > best.kg; p.catches[f.id] = { n: (best?.n ?? 0) + 1, kg: Math.max(best?.kg ?? 0, f.kg) };
+  const best = (p.catches ??= {})[f.id], rec = !best || f.kg > best.kg; p.catches[f.id] = { n: (best?.n ?? 0) + 1, kg: Math.max(best?.kg ?? 0, f.kg) }; deed(world, p, 'fish');
   world.say(p, `${name}, ${kgText(f.kg)}${best && rec ? ': твій рекорд!' : net ? ': у садку' : ''}`); if (l.cond <= 0) lose(world, p, rod, 'line', 'Волосінь зовсім перетерлася'); if (world.rng.chance(H.frail * (0.5 + f.kg / 4))) lose(world, p, rod, 'hook', `${H.name}: зламано`);
   world.tidy(p); world.emit({ type: 'landed', player: p.id, x: at.x, y: 0, z: at.z, kg: f.kg }); world.emit({ type: 'pickup', player: p.id });
 }

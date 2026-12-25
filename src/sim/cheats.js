@@ -28,6 +28,7 @@ export const KITS = {
   fishing: { name: 'Рибалка', items: [['spinrod'], ['rod'], ['keepnet'], ['tacklebox'], ['fishtrap'], ['fishline'], ['braidline'], ['fishhook', 6], ['spoonlure', 3], ['bobber', 2], ['worm', 20], ['maggot', 10], ['knife']] },
   garden: { name: 'Город', items: [['shovel'], ['potato', 8], ['onion', 6], ['corn', 6], ['wheat', 12], ['seedcarrot', 6], ['seedcabbage', 6], ['seedtomato', 6], ['seedcucumber', 6], ['seedpumpkin', 6], ['compost', 4], ['canteen'], ['water']] },
   kitchen: { name: 'Кухня', items: [['cooktable'], ['pot'], ['pan'], ['matches', 10], ['wood', 8], ['jar', 4], ['salt', 5], ['sugar', 8], ['flour', 6], ['potato', 8], ['beet', 3], ['cabbage'], ['coffee', 3], ['mint', 5], ['raspberry', 16], ['water'], ['mre'], ['energy', 2]] },
+  stash: { name: 'Схованки', items: [['stashnote'], ['stashnote'], ['stashnote'], ['shovel']] },
   benches: { name: 'Столи', items: [['worktable'], ['medtable'], ['gunbench'], ['sewtable'], ['cooktable'], ['hammer'], ['board', 4], ['nails', 40]] },
   toys: { name: 'Дрібниці', items: [['radio'], ['alarm'], ['harmonica'], ['lamp'], ['lighter'], ['flare', 1], ['flare', 1], ['torch']] },
   haul: { name: 'Вантаж і вода', items: [['woodchest'], ['metalchest'], ['drumbox'], ['ammocrate'], ['roofbox'], ['cooler'], ['toolcase'], ['canteen'], ['pot'], ['chlorine', 4], ['matches', 5], ['wood', 4], ['crowbar']] },

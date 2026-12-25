@@ -1,3 +1,4 @@
+import { deed } from './journal.js';
 import { flames } from './camp.js';
 import { ANIMALS, PLAYER } from './config.js';
 import { sees, wrap } from './senses.js';
@@ -97,6 +98,6 @@ export function stepAnimal(world, a, dt) {
 export function hurtAnimal(world, a, dmg, p, dx, dz) {
   if (a.state === 'dead') return;
   const S = SPECIES[a.type]; a.hp -= dmg; a.vx += dx * 2; a.vz += dz * 2;
-  if (a.hp <= 0) { a.state = 'dead'; a.dead = 0; a.vy = Math.min(4, Math.hypot(a.vx, a.vz) * 0.3); if (world.life) world.life.cull(a); else world.animalRespawns.push({ type: a.type, t: ANIMALS.respawn }); world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, mood: 'death' }); return; }
+  if (a.hp <= 0) { a.state = 'dead'; a.dead = 0; if (p.gear) deed(world, p, 'hunt'); a.vy = Math.min(4, Math.hypot(a.vx, a.vz) * 0.3); if (world.life) world.life.cull(a); else world.animalRespawns.push({ type: a.type, t: ANIMALS.respawn }); world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, mood: 'death' }); return; }
   if (S.bite && p.id !== null) for (const b of world.animals) { if (b.type === a.type && b.state !== 'dead' && (b === a || (S.hunter && Math.hypot(b.x - a.x, b.z - a.z) < 30))) { b.state = 'attack'; b.target = p.id; b.timer = 10; } } else a.scare = { x: p.x, z: p.z, k: 1 };
 }

@@ -1,3 +1,4 @@
+import { deed } from './journal.js';
 import { RIFT } from './config.js';
 import { ITEMS } from './items.js';
 import { containersOf } from './inventory.js';
@@ -105,7 +106,7 @@ function listen(world, p) {
     if (D.rifts) p.scan.list.push({ x: a.x, z: a.z, r: a.r, kind: a.kind, still: charged(world, a) });
     if (!a.find || world.riftTaken.has(a.id)) continue; const d = Math.hypot(a.find.x - p.x, a.find.z - p.z); if (d > D.hear) continue; const deep = !!ITEMS[a.find.item].rare; if (deep && !D.rare) { if (d < D.reveal && world.time - (p.deepAt ?? -9) > 0.3) { p.deepAt = world.time; world.say(p, 'Тут є щось глибше. Потрібен кращий детектор'); } continue; } p.scan?.list.push({ x: a.find.x, z: a.find.z, find: true, rare: deep });
     const face = -(Math.sin(p.yaw) * (a.find.x - p.x) + Math.cos(p.yaw) * (a.find.z - p.z)) / (d || 1); p.hum = Math.max(p.hum, (1 - d / D.hear) * (0.55 + 0.45 * clamp(face, 0, 1)));
-    if (d < D.reveal) { world.riftTaken.add(a.id); const l = world.placeLoot(world.make(a.find.item), a.find.x, a.y + 3, a.find.z); world.emit({ type: 'reveal', x: l.x, y: l.y + 0.2, z: l.z }); world.say(p, `Знайдено: ${ITEMS[l.it.item].name}`); }
+    if (d < D.reveal) { world.riftTaken.add(a.id); deed(world, p, 'find'); const l = world.placeLoot(world.make(a.find.item), a.find.x, a.y + 3, a.find.z); world.emit({ type: 'reveal', x: l.x, y: l.y + 0.2, z: l.z }); world.say(p, `Знайдено: ${ITEMS[l.it.item].name}`); }
   }
 }
 
@@ -114,7 +115,7 @@ export function stepStorm(world, dt) {
   const S = world.storm; world.ticks = (world.ticks ?? 0) + dt; S.t -= dt;
   if (S.phase === 'calm' && S.t <= 0) startStorm(world);
   else if (S.phase === 'warn' && S.t <= 0) { S.phase = 'peak'; S.t = RIFT.peak; world.emit({ type: 'storm', phase: 'peak' }); for (const p of world.players.values()) if (p.alive && p.open) world.say(p, 'Заграва палить шкіру. Під дах, негайно!'); }
-  else if (S.phase === 'peak' && S.t <= 0) { S.phase = 'calm'; S.t = world.rng.range(...RIFT.calm); S.n++; world.riftTaken.clear(); world.spent?.clear(); world.emit({ type: 'storm', phase: 'calm' }); for (const p of world.players.values()) world.say(p, 'Заграва згасла. Зсуви вже на нових місцях'); }
+  else if (S.phase === 'peak' && S.t <= 0) { S.phase = 'calm'; S.t = world.rng.range(...RIFT.calm); S.n++; world.riftTaken.clear(); world.spent?.clear(); world.emit({ type: 'storm', phase: 'calm' }); for (const p of world.players.values()) if (p.alive) deed(world, p, 'storm'); for (const p of world.players.values()) world.say(p, 'Заграва згасла. Зсуви вже на нових місцях'); }
   const to = S.phase === 'peak' ? 1 : S.phase === 'warn' ? 0.35 * (1 - S.t / RIFT.warn) : 0; S.k += clamp(to - S.k, -dt * 0.12, dt * 0.2);
   if ((world.riftIn = (world.riftIn ?? 0) - dt) > 0) return; world.riftIn = 0.2; world.spent ??= new Map();
   for (const p of world.players.values()) for (const a of riftsNear(world, p.x, p.z, 90)) if (!charged(world, a)) {

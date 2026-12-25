@@ -12,6 +12,8 @@ import { BENCHES, craftTime } from '../src/sim/benches.js';
 import { FOODS } from '../src/sim/foods.js';
 import { RECIPES } from '../src/sim/recipes.js';
 import { sip } from '../src/sim/camp.js';
+import { STASHES } from '../src/sim/stash.js';
+import { DEEDS, GOALS, deed } from '../src/sim/journal.js';
 import { allItems } from '../src/sim/inventory.js';
 
 const map = generateWorld(), T = map.terrain;
@@ -52,6 +54,7 @@ test('ліс: гриби, ягоди й плоди збираються і зг�
 });
 test('ліс: у Зоні все на тих самих місцях для того самого зерна', () => {
   const a = generateZone(), b = generateZone(), v = a.places.find((q) => q.kind === 'village'), ci = a.index(v.x, v.z), brief = (c) => JSON.stringify([c.trees.map((t) => t.wild ?? 0), c.bushes.map((t) => t.berry ?? 0), c.props.filter((q) => isFruit(q.type)).map((q) => [q.type, q.x, q.z])]); assert.equal(brief(a.build(ci)), brief(b.build(ci)));
+  let n = 0; for (const q of a.places.filter((o) => o.kind === 'village').slice(0, 5)) { const c = a.build(a.index(q.x, q.z)); for (const o of c.props) if (isFruit(o.type)) { n++; assert.ok(!c.mask[Math.floor(o.z - c.z0) * 256 + Math.floor(o.x - c.x0)], 'дерево на дорозі'); } } assert.ok(n > 15, `садових дерев ${n}`);
 });
 test('казан: з різного виходить різне', () => {
   const l = (...i) => i.map((item) => ({ item, count: 2 })), name = (...i) => dishOf(l(...i)).name;
@@ -71,4 +74,13 @@ test('консервація: банка й вода йдуть у діло, п�
 test('їжа: кожна має назву, вагу й щось дає або на щось іде', () => {
   const used = new Set(Object.values(RECIPES).flatMap((R) => [...Object.keys(R.need), R.tool, R.with])); used.add('compost').add('digstick'); for (const [id, F] of Object.entries(FOODS)) { assert.ok(F.name && F.size, id); assert.ok(F.food || F.water || F.seed || F.brew || F.cooked || F.dried || F.med || F.toxic || used.has(id), `${id}: ні до чого`); }
   const [w, p] = field(); p.gear.carry = w.make('deathcap'); w.action('p', { type: 'use', uid: p.gear.carry.uid }); run(w, 4); assert.ok(p.ills && JSON.stringify(p.ills) !== '{}' || p.hp < 100, 'поганка шкодить'); assert.ok(GARDEN.gap > 0);
+});
+test('схованки: записка показує місце, лопата дістає, журнал пам\'ятає', () => {
+  const [w, p] = field(); w.stow(p, w.make('stashnote')); const note = [...allItems(p)].find((i) => i.item === 'stashnote'); w.action('p', { type: 'use', uid: note.uid }); assert.equal(p.stashes.length, 1); assert.equal(has(w, p, 'stashnote'), 0);
+  const s = p.stashes[0]; assert.ok(T.height(s.x, s.z) > 2); Object.assign(p, { x: s.x + 1.2, z: s.z, y: T.height(s.x + 1.2, s.z), vx: 0, vz: 0 }); use(w, p, s.x, T.height(s.x, s.z) + 0.1, s.z, 1); assert.equal(p.action, null, 'без лопати ні'); w.stow(p, w.make('digstick')); use(w, p, s.x, T.height(s.x, s.z) + 0.1, s.z, 7);
+  assert.equal(p.stashes.length, 0); for (const [i, n] of STASHES[s.kind].give) assert.ok(has(w, p, i) >= n, i); assert.equal(p.deeds.stash, 1); assert.ok(p.goals.some((g) => g.name === 'Чужа таємниця'));
+  const w2 = new World({ map, seed: 9 }); assert.ok(w2.load(JSON.parse(JSON.stringify(w.save())))); assert.equal(w2.players.get('p').deeds.stash, 1); for (const S of Object.values(STASHES)) for (const [i] of S.give) assert.ok(ITEMS[i], i);
+});
+test('журнал: віха дається один раз, відстань рахується', () => {
+  const [w, p] = field(); deed(w, p, 'fish'); deed(w, p, 'fish'); assert.equal(p.goals.length, 1); w.setInput('p', { mz: 1, yaw: 0 }); run(w, 2); assert.ok(p.deeds.walk > 1); for (const [k] of GOALS) assert.ok(DEEDS[k], k);
 });

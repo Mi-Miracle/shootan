@@ -33,6 +33,7 @@ export const FOODS = {
   condensed: { name: 'Згущене молоко', kind: 'food', stack: 2, size: [1, 1], food: 40, water: 4, pep: 25, time: 2.2, leaves: 'tin' },
 };
 export const FOOD_LOOT = {
+  pockets: [['stashnote', 2.2, 1, 1]], hunter: [['stashnote', 3, 1, 1]], soldier: [['stashnote', 2.2, 1, 1]],
   home: [['jar', 3, 1, 2], ['salt', 2, 1, 3], ['sugar', 2, 1, 3], ['coffee', 1.6, 1, 2], ['potato', 2.5, 1, 4], ['onion', 2, 1, 3], ['pickles', 1.6, 1, 1], ['jam', 1.4, 1, 1], ['seedcarrot', 1.2, 2, 5], ['seedtomato', 1, 2, 5]],
   shop: [['energy', 5, 1, 2], ['coffee', 3, 1, 3], ['sugar', 3, 1, 4], ['salt', 3, 1, 4], ['flour', 4, 1, 3], ['buckwheat', 4, 1, 3], ['condensed', 3, 1, 1], ['tealeaf', 3, 2, 6], ['bread', 2, 1, 1], ['seedcucumber', 2, 2, 6], ['seedcabbage', 2, 2, 6], ['seedbeet', 2, 2, 6], ['seedpumpkin', 1.4, 1, 3]],
   farm: [['potato', 7, 2, 5], ['onion', 5, 1, 4], ['carrot', 4, 1, 4], ['beet', 3, 1, 3], ['corn', 4, 1, 3], ['wheat', 5, 2, 6], ['seedcarrot', 4, 2, 6], ['seedbeet', 3, 2, 6], ['seedcabbage', 3, 2, 6], ['seedtomato', 3, 2, 6], ['seedcucumber', 3, 2, 6], ['seedpumpkin', 2, 1, 4], ['jar', 4, 1, 3], ['compost', 4, 1, 3], ['pumpkin', 1.5, 1, 1]],

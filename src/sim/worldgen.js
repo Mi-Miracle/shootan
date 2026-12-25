@@ -20,9 +20,11 @@ const PLACES = [
 const ROADS = [[0, 1], [0, 3], [0, 4], [1, 5], [2, 7], [4, 8], [0, 11], [11, 2]];
 
 // ---------- будівлі ----------
+/** Побита (ruin:bed) чи перекинута (fallen:chair) річ ламається так само, як ціла. */
+export const kindOf = (type) => (/^(ruin|fallen):/.test(type) ? type.split(':')[1] : type);
 export class Builder {
   constructor(type, x, y, z, rot) {
-    this.b = { type, x, y, z, rot, boxes: [], roofs: [], doors: [], loot: [], props: [], leaves: [], panes: [] };
+    this.b = { type, x, y, z, rot, boxes: [], roofs: [], doors: [], loot: [], props: [], leaves: [], panes: [], ladders: [] };
   }
   rotXZ(x, z) {
     const [rx, rz] = [[x, z], [z, -x], [-x, -z], [-z, x]][this.b.rot];
@@ -41,7 +43,16 @@ export class Builder {
   prop(type, x, z, q = 0, hit = null, y = 0.1) {
     const [wx, wz] = this.rotXZ(x, z);
     const o = { type, x: wx, y: this.b.y + y, z: wz, rot: (this.b.rot + q) % 4 * Math.PI / 2 }; this.b.props.push(o);
-    if (hit) { const c = this.box(x, y, z, hit[q % 2 ? 2 : 0], hit[1], hit[q % 2 ? 0 : 2], 'hidden'); c.prop = o; c.stuff = BREAK[type]?.mat ?? 'wood'; }
+    if (hit) { const c = this.box(x, y, z, hit[q % 2 ? 2 : 0], hit[1], hit[q % 2 ? 0 : 2], 'hidden'); c.prop = o; c.stuff = BREAK[kindOf(type)]?.mat ?? 'wood'; }
+  }
+  /** Драбина, лицем (звідки лізуть) у бік q: 0 це +z, 1 +x, 2 -z, 3 -x. Угорі гравець ступає на over метрів за драбину. */
+  ladder(x, z, q, y0, y1, over = 0.6) {
+    const [wx, wz] = this.rotXZ(x, z), rot = (this.b.rot + q) % 4, h = Math.round((y1 - y0 + 0.9) * 2) / 2; this.b.props.push({ type: `ladder:${h}`, x: wx, y: this.b.y + y1 + 0.9 - h, z: wz, rot: rot * Math.PI / 2 });
+    return this.climb(x, z, q, y0, y1, over);
+  }
+  /** Те саме без моделі: коли щаблі вже є в самій споруді. */
+  climb(x, z, q, y0, y1, over = 0.6, prop = null) {
+    const [wx, wz] = this.rotXZ(x, z), rot = (this.b.rot + q) % 4, l = { x: wx, z: wz, nx: [0, 1, 0, -1][rot], nz: [1, 0, -1, 0][rot], y0: this.b.y + y0, y1: this.b.y + y1, over, prop }; this.b.ladders.push(l); return l;
   }
   // Стіна вздовж осі x або z з отворами {at, w, y0, y1}
   wall(axis, fixed, from, to, h, holes, mat, t = 0.2) {
@@ -193,6 +204,13 @@ export const TEMPLATES = {
   },
 };
 
+/** Дерев'яна вишка: щаблі спереду, нагорі поміст із бортиками. */
+export function watchtower(b) {
+  b.prop('tower', 0, 0, 0, null, 0); const p = b.b.props[0], add = (...a) => Object.assign(b.box(...a, 'hidden'), { prop: p, stuff: 'wood' });
+  for (const i of [-1.1, 1.1]) for (const j of [-1.1, 1.1]) add(i, 0, j, 0.2, 4.2, 0.2);
+  add(0, 4.14, 0, 2.7, 0.12, 2.7); add(0, 4.26, -1.28, 2.6, 0.9, 0.08); for (const s of [-1, 1]) { add(s * 1.28, 4.26, 0, 0.08, 0.9, 2.6); add(s * 0.85, 4.26, 1.28, 0.9, 0.9, 0.08); }
+  b.climb(0, 1.4, 0, 0, 4.26, 0.75, p); b.b.w = b.b.d = 3;
+}
 export function wreck(b) {
   b.prop('wreck', 0, 0, 0); for (const c of [b.box(0, 0.25, 0, 1.65, 0.65, 3.7, 'hidden'), b.box(0, 0.9, 0.2, 1.4, 0.65, 2.0, 'hidden')]) Object.assign(c, { prop: b.b.props[0], stuff: 'metal' });
   b.loot('garage', 1.6, 0.03, 0.4);
@@ -282,7 +300,7 @@ export function generateWorld(cfg = WORLD) {
       putFence(p.x - w, p.z + d, p.x - 6, p.z + d, 2.6, 'concrete'); putFence(p.x + 1, p.z + d, p.x + w, p.z + d, 2.6, 'concrete');
       putFence(p.x - w, p.z - d, p.x - w, p.z - 4, 2.6, 'concrete'); putFence(p.x - w, p.z + 3, p.x - w, p.z + d, 2.6, 'concrete');
       for (const [x, z, a] of [[-12, 28, 0], [6, 28, 0], [-34, -10, 1], [-34, 9, 1]]) { const m = new Builder('bags', p.x + x, terrain.height(p.x + x, p.z + z), p.z + z, a); m.prop('sandbags', 0, 0, 0, [2.6, 0.95, 0.6], 0); buildings.push(m.b); }
-      for (const [x, z] of [[34, -28], [-34, 28]]) { const m = new Builder('tower', p.x + x, terrain.height(p.x + x, p.z + z), p.z + z, 0); m.prop('tower', 0, 0, 0, null, 0); for (const i of [-1.1, 1.1]) for (const j of [-1.1, 1.1]) Object.assign(m.box(i, 0, j, 0.2, 4.2, 0.2, 'hidden'), { prop: m.b.props[0], stuff: 'wood' }); buildings.push(m.b); }
+      for (const [x, z] of [[34, -28], [-34, 28]]) { const m = new Builder('tower', p.x + x, terrain.height(p.x + x, p.z + z), p.z + z, 0); watchtower(m); buildings.push(m.b); }
       for (const [x, z] of [[-2, 6], [-1, 7.4], [12, -4]]) putProp('barrel', p.x + x, p.z + z, 0, 0.3, 0.9);
       putWell(p.x - 6, p.z); putWreck(p.x - 2, p.z + 14, 0); putWreck(p.x + 6, p.z - 6, 1);
     } else if (p.kind === 'farm') {
@@ -389,7 +407,7 @@ export function generateWorld(cfg = WORLD) {
   for (let i = 0; i < 9; i++) { const s = spawns[Math.floor(i / 9 * spawns.length)], l = Math.hypot(s.x, s.z), k = (l + 3) / l; props.push({ type: 'boat', x: s.x * k, y: terrain.height(s.x * k, s.z * k) - 0.05, z: s.z * k, rot: Math.atan2(s.x, s.z) + rng.range(-0.5, 0.5) }); }
   const soft = new Colliders(terrain), breakables = makeBreakables({ buildings, props, wells, trees, rocks, bushes }, (c) => soft.add(c));
   const panes = breakables.filter((o) => o.flat);
-  return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, breakables, panes, soft, lootSpots, carSpots, spawns };
+  return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, breakables, panes, soft, lootSpots, carSpots, spawns, ladders: buildings.flatMap((b) => b.ladders) };
 }
 
 export function segDist(x, z, a, b) {
@@ -410,7 +428,8 @@ export function makeBreakables({ buildings, props, wells, trees, rocks, bushes }
   const flat = (kind, p, w, h) => { const o = breaks(kind, p, [], { w, h, flat: true }); return o; };
   for (const b of buildings) {
     for (const s of b.fence?.parts ?? []) breaks(b.fence.mat === 'wood' ? 'fence' : 'wall', s, [s.col], { len: s.len, vol: s.vol });
-    for (const p of b.props) if (BREAK[p.type]) breaks(p.type, p, b.boxes.filter((o) => o.prop === p));
+    const held = new Map(); for (const o of b.boxes) if (o.prop) { const l = held.get(o.prop); if (l) l.push(o); else held.set(o.prop, [o]); }
+    for (const p of b.props) { const k = kindOf(p.type); if (BREAK[k]) breaks(k, p, held.get(p) ?? []); }
     b.panes.forEach((p, i) => { p.whole = hash2(p.x, p.z, i) > 0.3; if (p.whole) flat('pane', p, p.w, p.h); });
     for (const l of b.leaves) { // прочинені двері: площина від завіс; авто їх зносить
       const o = flat('door', l, l.w, l.h), c = { cyl: true, x: l.x + Math.cos(l.rot) * l.w / 2, z: l.z - Math.sin(l.rot) * l.w / 2, r: l.w * 0.4, minY: l.y, maxY: l.y + l.h, mat: 'wood', noRay: true, brk: o.id }; o.x = c.x; o.z = c.z; o.y = l.y + l.h / 2; o.cols.push(c); addSoft(c);

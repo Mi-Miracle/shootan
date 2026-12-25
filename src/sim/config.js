@@ -5,6 +5,7 @@ export const WORLD = { seed: 2026, size: 1000, cells: 250 };
 export const PLAYER = {
   radius: 0.35, height: 1.8, crouchHeight: 1.15, eye: 1.65, crouchEye: 1.0,
   walk: 3.9, sprint: 6.8, crouch: 1.8, swim: 1.9, jump: 5.2, gravity: 15, step: 0.45,
+  climb: 1.7, climbFast: 2.6, climbTire: 7, // драбина: м/с, швидко (Shift) і скільки витривалості на це йде
   hotbar: 8, start: { body: 'hoodie', legs: 'jeans', feet: 'sneakers', shoulder: 'ak', melee: 'knife' },
   pockets: [['ammo545', 60], ['bandage', 2], ['matches', 8], ['apple', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
   foodPerSec: 100 / (30 * 60), waterPerSec: 100 / (22 * 60),
@@ -17,7 +18,8 @@ export const ZOMBIE = {
   walk: 0.8, runMin: 4.3, runMax: 5.7,
   sight: 28, chaseSight: 1.55, loseAfter: 5,
   damage: [6, 12], bleedChance: 0.28, windup: 0.42, cooldown: 1.15,
-  activeRange: 170, corpseTime: 60, respawnTime: 240,
+  activeRange: 170, reachUp: 1.3, // вище від себе не дістає: з даху авто чи плит гравця не вдарить
+  corpseTime: 60, respawnTime: 240,
 };
 
 // Помітність. run/walk/sneak: на скільки метрів чутно кроки; focus/side: косинуси половини кута зору
@@ -45,6 +47,9 @@ export const BREAK = {
   pane: { mat: 'glass', vol: 0.01, noise: 24 }, door: { mat: 'wood', vol: 0.11, noise: 26 },
   fence: { mat: 'wood', vol: 0.03, noise: 22 }, wall: { mat: 'concrete', vol: 1, noise: 60 }, pole: { mat: 'wood', vol: 0.6, noise: 45 }, tree: { mat: 'wood', vol: 0.75, noise: 45 }, bush: { mat: 'wood', vol: 0.012, noise: 8, tender: true, soft: [0.5, 0.8] }, rock: { mat: 'concrete', vol: 2.7, noise: 50, soft: [0.8, 0.7] }, well: { mat: 'concrete', vol: 0.6, noise: 50 },
   crate: { mat: 'wood', vol: 0.05, noise: 22 }, table: { mat: 'wood', vol: 0.05, noise: 18 }, chair: { mat: 'wood', vol: 0.012, noise: 14, soft: [0.24, 0.9] }, shelf: { mat: 'wood', vol: 0.07, noise: 20 }, bed: { mat: 'wood', vol: 0.1, noise: 18 }, wardrobe: { mat: 'wood', vol: 0.14, noise: 24 }, sofa: { mat: 'wood', vol: 0.12, noise: 16 }, workbench: { mat: 'wood', vol: 0.12, noise: 20 }, counter: { mat: 'wood', vol: 0.2, noise: 22 }, bench: { mat: 'wood', vol: 0.04, noise: 18, soft: [0.5, 0.75] }, woodpile: { mat: 'wood', vol: 0.8, noise: 24 }, junk: { mat: 'wood', vol: 0.015, noise: 12, soft: [0.5, 0.25] }, boat: { mat: 'wood', vol: 0.3, noise: 24, soft: [0.8, 0.6] }, tower: { mat: 'wood', vol: 1.3, noise: 60 },
+  // Побут і установи
+  cot: { mat: 'metal', vol: 0.02, noise: 20 }, medbed: { mat: 'metal', vol: 0.02, noise: 20 }, crib: { mat: 'metal', vol: 0.006, noise: 16 }, gurney: { mat: 'metal', vol: 0.012, noise: 20 }, surgery: { mat: 'metal', vol: 0.05, noise: 26 }, sideboard: { mat: 'wood', vol: 0.2, noise: 26 }, armchair: { mat: 'wood', vol: 0.07, noise: 14 }, desk: { mat: 'wood', vol: 0.05, noise: 18 }, cabinet: { mat: 'wood', vol: 0.09, noise: 22 }, kitchen: { mat: 'wood', vol: 0.1, noise: 22 }, piano: { mat: 'wood', vol: 0.4, noise: 40 },
+  sink: { mat: 'concrete', vol: 0.012, noise: 22 }, toilet: { mat: 'concrete', vol: 0.012, noise: 22 }, bath: { mat: 'metal', vol: 0.05, noise: 30 }, washer: { mat: 'metal', vol: 0.02, noise: 24 }, safe: { mat: 'metal', vol: 0.3, noise: 40 }, console: { mat: 'metal', vol: 0.05, noise: 28 }, barstand: { mat: 'wood', vol: 0.4, noise: 24 },
   barrel: { mat: 'metal', vol: 0.004, noise: 34 }, bin: { mat: 'metal', vol: 0.002, noise: 26 }, stove: { mat: 'metal', vol: 0.03, noise: 26 }, fridge: { mat: 'metal', vol: 0.03, noise: 26 }, tv: { mat: 'metal', vol: 0.006, noise: 22 }, locker: { mat: 'metal', vol: 0.02, noise: 28 }, lamp: { mat: 'metal', vol: 0.001, noise: 14, soft: [0.16, 1.6] }, pump: { mat: 'metal', vol: 0.06, noise: 40 }, wreck: { mat: 'metal', vol: 1, noise: 60 },
   hay: { mat: 'hay', vol: 1.4, noise: 8 }, hayroll: { mat: 'hay', vol: 2.8, noise: 10 }, tyres: { mat: 'rubber', vol: 0.12, noise: 12 }, sandbags: { mat: 'sand', vol: 1.5, noise: 14 },
 };

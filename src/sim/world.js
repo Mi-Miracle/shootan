@@ -80,7 +80,7 @@ export class World {
     const s = this.rng.pick(near.length ? near : quiet.length ? quiet : this.map.spawns);
     Object.assign(p, {
       x: s.x, z: s.z, y: this.map.terrain.height(s.x, s.z), vx: 0, vy: 0, vz: 0, grounded: true, landing: 0,
-      yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, pace: 0, alive: true, vehicle: null,
+      yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, pace: 0, alive: true, vehicle: null, climb: null,
       hp: 100, food: 75, water: 70, stamina: 100, winded: false, bleeding: 0, flashlight: false,
       gear: Object.fromEntries(Object.keys(GEAR).map((k) => [k, null])), hotbar: new Array(PLAYER.hotbar).fill(null), held: null,
       cool: 0, trigger: false, action: null, kills: 0,
@@ -420,6 +420,8 @@ export class World {
     for (const w of this.map.wells) test('well', w, w.x, w.y + 0.8, w.z, 3);
     for (const w of this.map.pumps) if (!this.broken.has(w.prop.brk)) test('pump', w, w.x, w.y + 1.1, w.z, 2.6);
     if (best) return best;
+    if (!p.climb) for (const l of this.map.ladders) if (Math.abs(l.x - p.x) < 2.5 && Math.abs(l.z - p.z) < 2.5 && this.onLadder(p, l, 1.7)) test('ladder', l, l.x, clamp(eye, l.y0 + 0.4, l.y1), l.z, 2.8);
+    if (best) return best;
     for (const v of this.vehicles) { const t = rayCar(v, p.x, eye, p.z, dx, dy, dz); if (t !== null && t < 2.6) return { kind: 'car', ref: v }; }
     return null;
   }
@@ -429,6 +431,7 @@ export class World {
     if (!f || p.action) return;
     if (f.kind === 'exit') return this.leaveCar(p);
     if (f.kind === 'car') return this.enterCar(p, f.ref);
+    if (f.kind === 'ladder') return this.grabLadder(p, f.ref);
     if (f.kind === 'well') {
       if (p.water > 99) return;
       p.water = Math.min(100, p.water + 20); this.emit({ type: 'use', player: p.id, kind: 'drink' }); p.cool = 0.5;
@@ -566,6 +569,30 @@ export class World {
     return out;
   }
 
+  // ---------- драбини ----------
+  /** Чи може гравець звідси взятися за драбину: знизу або збоку з лиця, зверху з-за краю. */
+  onLadder(p, l, reach) {
+    if (l.prop && this.broken.has(l.prop.brk)) return false;
+    const dx = p.x - l.x, dz = p.z - l.z, out = dx * l.nx + dz * l.nz, side = Math.abs(dx * l.nz - dz * l.nx); if (side > 0.7) return false;
+    return p.y > l.y1 - 1.1 ? p.y < l.y1 + 0.5 && out > -l.over - reach && out < 0.7 : p.y > l.y0 - 0.7 && out > -0.1 && out < reach;
+  }
+  grabLadder(p, l) {
+    if (p.action) return; if (burden(p) && bulky(p.gear.carry)) { this.say(p, 'З великою річчю в руках не полізеш'); return; }
+    p.climb = l; p.crouched = false; p.vx = p.vy = p.vz = 0; p.vault = 0; p.y = clamp(p.y, l.y0, l.y1 - 0.25); this.emit({ type: 'rung', player: p.id, x: l.x, y: p.y, z: l.z });
+  }
+  /** Рух по драбині: вперед угору, назад униз, стрибок відпускає руки. */
+  stepClimb(p, I, dt) {
+    const l = p.climb, c = PLAYER, off = (vx, vz, vy) => { p.climb = null; p.climbWait = 0.5; p.grounded = false; p.landing = 0; p.vx = vx; p.vz = vz; p.vy = vy; };
+    if (l.prop && this.broken.has(l.prop.brk)) return off(0, 0, 0);
+    if (I.jump && !p.jumped) { p.jumped = true; return off(l.nx * 2.6, l.nz * 2.6, 1.5); }
+    p.jumped = I.jump; if (p.stamina <= 0) p.winded = true; else if (p.stamina > 25) p.winded = false;
+    const fast = I.sprint && I.mz && !p.winded, v = I.mz * (fast ? c.climbFast : c.climb) * (p.broken ? 0.5 : 1), k = Math.min(1, dt * 12), x = l.x + l.nx * 0.4, z = l.z + l.nz * 0.4;
+    p.stamina = clamp(p.stamina + (fast ? -c.climbTire : c.staminaRegen * 0.5) * dt, 0, 100); p.x += (x - p.x) * k; p.z += (z - p.z) * k; p.vx = p.vy = p.vz = 0; p.y += v * dt; p.pace = Math.abs(v); p.grounded = true; p.landing = 0;
+    const was = p.rung ?? 0; p.rung = Math.floor(p.y / 0.62); if (p.rung !== was) this.emit({ type: 'rung', player: p.id, x, y: p.y, z });
+    if (v > 0 && p.y >= l.y1) { p.climb = null; p.climbWait = 0.5; p.x = l.x - l.nx * l.over; p.z = l.z - l.nz * l.over; p.y = l.y1 + 0.02; }
+    else if (v < 0 && p.y <= Math.max(l.y0, this.map.terrain.height(p.x, p.z))) { p.y = Math.max(l.y0, this.map.terrain.height(p.x, p.z)); p.climb = null; p.climbWait = 0.5; }
+  }
+
   /** Верх невисокої перешкоди попереду, на яку можна залізти, або 0. */
   ledge(p) {
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), x = p.x + fx * 0.65, z = p.z + fz * 0.65; let top = 0;
@@ -589,7 +616,7 @@ export class World {
 
   kill(p, cause) {
     if (p.vehicle !== null) this.leaveCar(p);
-    p.hp = 0; p.alive = false; p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
+    p.hp = 0; p.alive = false; p.climb = null; p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
     for (const [slot, g] of Object.entries(p.gear)) {
       p.gear[slot] = null;
       if (g) this.placeLoot(g, p.x + this.rng.range(-0.9, 0.9), p.y + 0.6, p.z + this.rng.range(-0.9, 0.9));
@@ -605,7 +632,8 @@ export class World {
     const v = p.vehicle === null ? null : this.carOf(p);
     if (v) {
       p.x = v.x; p.y = v.y; p.z = v.z; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; p.stamina = Math.min(100, p.stamina + c.staminaRegen * dt);
-    } else {
+    } else if (p.climb) { p.vehicle = null; this.stepClimb(p, I, dt); }
+    else {
       p.vehicle = null;
       const wading = p.y < -0.9;
       if (I.crouch && !p.crouched) p.crouched = true;
@@ -635,6 +663,8 @@ export class World {
       p.jumped = I.jump;
       if (p.vault > 0) { p.vault -= dt; p.vx = -Math.sin(p.yaw) * 3.4; p.vz = -Math.cos(p.yaw) * 3.4; for (const q of panesOnRay(this, p.x, p.y + 0.9, p.z, -Math.sin(p.yaw), 0, -Math.cos(p.yaw), 0.6)) if (q.mat === 'glass') smash(this, q.id, -Math.sin(p.yaw), -Math.cos(p.yaw), 3, p); }
 
+      // Упираєшся в драбину чи падаєш повз неї: руки хапаються самі
+      if ((p.climbWait = Math.max(0, (p.climbWait ?? 0) - dt)) === 0 && !p.action && !p.broken && mz > 0.3) for (const L of this.map.ladders) if (Math.abs(L.x - p.x) < 1 && Math.abs(L.z - p.z) < 1 && p.y < L.y1 - 1.1 && sin * L.nx + cos * L.nz > 0.7 && Math.abs((p.x - L.x) * L.nz - (p.z - L.z) * L.nx) < 0.4 && this.onLadder(p, L, 0.62) && !(burden(p) && bulky(p.gear.carry))) { this.grabLadder(p, L); break; }
       const ox = p.x, oz = p.z;
       this.map.col.move(p, c.radius, p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
       for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 4 && Math.abs(q.z - p.z) < 4) pushFromCar(q, p, c.radius);
@@ -663,7 +693,7 @@ export class World {
 
     if (p.action && (p.action.t += dt) >= p.action.dur) this.finishAction(p);
     p.cool -= dt;
-    if (p.vehicle === null) this.stepWeapon(p, sprint);
+    if (p.vehicle === null && !p.climb) this.stepWeapon(p, sprint);
   }
 
   stepWeapon(p, sprint) {

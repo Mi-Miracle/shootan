@@ -1,5 +1,5 @@
-import { BREAK } from './config.js';
-import { Builder, DOOR, WIN, barrel, bed, crate, fridge, shelf, stove, table, wardrobe, workbench } from './worldgen.js';
+import { DOOR, WIN, barrel, bed, crate, fridge, shelf, stove, table, wardrobe, watchtower, workbench } from './worldgen.js';
+import { FURNISH, Room } from './rooms.js';
 
 /*
  * Багатоповерхівки й особливі будівлі Зони. Двері дивляться на локальний +z. Усе, до чого можна зайти, складено зі справжніх стін.
@@ -18,6 +18,7 @@ export function facade(b, axis, fixed, from, to, y, h, holes, mat, t = 0.25) {
   for (const o of list) {
     const a = o.at - o.w / 2, c = o.at + o.w / 2; if (one) seg(cur, a, o.y0, o.y1); else { seg(cur, a, 0, h); seg(a, c, 0, o.y0); seg(a, c, o.y1, h); }
     if (!o.bare && o.y0 > 0) { const [x, z] = axis === 'x' ? b.rotXZ(o.at, fixed) : b.rotXZ(fixed, o.at); b.b.panes.push({ x, y: b.b.y + y + (o.y0 + o.y1) / 2, z, w: o.w, h: o.y1 - o.y0, rot: b.b.rot * Math.PI / 2 + (axis === 'x' ? 0 : Math.PI / 2) }); }
+    if (o.leaf) { const [x, z] = axis === 'x' ? b.rotXZ(a + 0.03, fixed) : b.rotXZ(fixed, a + 0.03); b.b.leaves.push({ x, y: b.b.y + y, z, rot: b.b.rot * Math.PI / 2 + (axis === 'x' ? 0 : -Math.PI / 2) - 1.75, w: o.w - 0.06, h: 2.06, inner: true }); }
     cur = c;
   }
   if (one) seg(cur, to, list[0].y0, list[0].y1); else seg(cur, to, 0, h);
@@ -26,7 +27,7 @@ const W = (at, w = 1.5, y0 = 0.9, y1 = 2.3) => ({ at, w, y0, y1 }), D = (at, w =
 
 /** Сходи на поверх: майданчик біля фасаду (z = zf), два марші вглиб. Глибина 4.18. */
 export const STAIR = { half: 1.35, land: 1.6, deep: 4.18 };
-function flight(b, sx, zf, y) {
+export function flight(b, sx, zf, y) {
   const S = STAIR; for (let i = 1; i <= 4; i++) { b.box(sx - 0.69, y + 0.3 * (i - 1), zf - S.land - 0.32 * (i - 0.5), 1.3, 0.3, 0.32, 'concrete'); b.box(sx + 0.69, y + 1.5 + 0.3 * (i - 1), zf - 2.88 + 0.32 * (i - 0.5), 1.3, 0.3, 0.32, 'concrete'); }
   b.box(sx, y + 1.3, zf - 3.53, S.half * 2, 0.2, 1.3, 'concrete'); b.box(sx, y, zf - 2.24, 0.07, 2.6, 1.28, 'paintG');
 }
@@ -35,7 +36,7 @@ function hut(b, sx, zf, y, mat) {
   const S = STAIR, z = zf - S.deep / 2, w = S.half * 2 + 0.3; b.box(sx, y, zf - 0.02, w, 2.4, 0.2, mat); b.box(sx, y, zf - S.deep, w, 2.4, 0.2, mat); b.box(sx - S.half - 0.05, y, z, 0.2, 2.4, S.deep, mat); b.box(sx + S.half + 0.05, y, zf - 2.9, 0.2, 2.4, S.deep - 2.6 + 0.9, mat); b.box(sx, y + 2.4, z, w + 0.3, 0.15, S.deep + 0.4, 'concrete');
 }
 /** Перекриття з отворами під сходи. stairs: x середини кожного маршу. */
-function slab(b, w, d, y, stairs, th = 0.2, mat = 'concrete') {
+export function slab(b, w, d, y, stairs, th = 0.2, mat = 'concrete') {
   const S = STAIR, back = d / 2 - S.deep; b.box(0, y - th, (back - d / 2) / 2, w, th, back + d / 2, mat); let cur = -w / 2;
   for (const sx of stairs) { const a = sx - S.half; b.box((cur + a) / 2, y - th, (back + d / 2) / 2, a - cur, th, S.deep, mat); b.box(sx, y - th, d / 2 - S.land / 2, S.half * 2, th, S.land, mat); cur = sx + S.half; }
   b.box((cur + w / 2) / 2, y - th, (back + d / 2) / 2, w / 2 - cur, th, S.deep, mat);
@@ -47,40 +48,66 @@ function base(b, w, d, floor = 'concrete') {
 const spot = (b, x, y, z) => { const [wx, wz] = b.rotXZ(x, z); b.b.spots.push([wx, b.b.y + y, wz]); };
 const parapet = (b, w, d, y, mat, h = 0.7) => { for (const s of [-1, 1]) { b.box(0, y, s * (d / 2), w + 0.3, h, 0.25, mat); b.box(s * (w / 2), y, 0, 0.25, h, d - 0.25, mat); } };
 
-/** Житлова панелька: під'їзди по 15 м, по дві квартири на поверсі. */
-export function panel(b, rng, { floors = 5, sections = 3, mat = 'panel' }) {
-  const w = sections * 15, d = 12, H = FLOOR, S = STAIR, zf = d / 2, back = zf - S.deep, mid = Array.from({ length: sections }, (_, i) => (i + 0.5) * 15 - w / 2); base(b, w, d); b.b.paper = 'plasterB'; b.b.h = floors * H + 0.8;
+/** Квартира: передпокій, вітальня з балконом, коридор, ванна, кухня, прохідна кімната й спальня. u: відстань від осі під'їзду в бік k. */
+function flat(b, rng, s, k, y, paper) {
+  const zf = 6, back = zf - STAIR.deep, X = (u) => s + k * u, H = FLOOR - 0.2, wear = rng.pick([0.2, 0.4, 0.55, 0.8]), far = k > 0 ? 'e' : 'w', near = k > 0 ? 'w' : 'e', leaf = (at, w = 0.85) => ({ ...D(at, w), leaf: rng.chance(0.5) });
+  const alongX = (z, a, c, holes, mat = paper) => facade(b, 'x', z, Math.min(X(a), X(c)), Math.max(X(a), X(c)), y, H, holes.map((o) => ({ ...o, at: X(o.at) })), mat, 0.12), alongZ = (u, a, c, holes, mat = paper) => facade(b, 'z', X(u), a, c, y, H, holes, mat, 0.12);
+  inner(b, () => {
+    alongZ(2.85, back, zf - 0.12, [leaf(3.2)]); alongX(back, 1.35, 7.41, [D(2.3, 0.9)]); alongZ(1.95, -1.05, back, [leaf(0.3, 0.75)], 'tileW'); alongX(-1.05, 0.08, 3.35, [leaf(2.62)]); alongZ(3.35, -zf + 0.12, back, [leaf(0.5)]); alongX(-1.7, 3.35, 7.41, [leaf(4.35)]);
+  });
+  lift(b, y - 0.1, () => {
+    const room = (u0, z0, u1, z1, doors) => new Room(b, rng, X(u0), z0, X(u1), z1, { wear, doors: doors.map(([u, z, r]) => [X(u), z, r]) });
+    FURNISH.living(room(2.92, back + 0.07, 7.4, 5.86, [[2.85, 3.2], [3.75, 5.9]]), [far, 'n']); FURNISH.bedroom(room(3.42, -5.86, 7.4, -1.77, [[4.35, -1.7]]), [far, near]); FURNISH.nursery(room(3.42, -1.63, 7.4, back - 0.07, [[3.35, 0.5], [4.35, -1.7]]), [far, 's']);
+    FURNISH.kitchen(room(0.16, -5.86, 3.28, -1.12, [[2.62, -1.05]]), [near, far]); FURNISH.bathroom(room(0.16, -0.98, 1.88, back - 0.07, [[1.95, 0.3, 0.6]]), ['n', near]); FURNISH.hallway(room(1.43, back + 0.07, 2.78, 5.86, [[1.35, 5.15], [2.85, 3.2], [2.3, 1.82, 0.5]]), [near]);
+    if (rng.chance(0.14)) spot(b, X(5.2), 0.1, -0.2); if (rng.chance(0.06)) spot(b, X(5), 0.1, 4);
+  });
+}
+const FRONTS = ['balcony', 'balcony', 'tileB', 'panel', 'wood', 'metal'];
+/** Балкон: огорожа, часом засклений або з білизною. */
+function balcony(b, rng, x, zf, y, glazed) {
+  const m = rng.pick(FRONTS); b.box(x, y - 0.15, zf + 0.62, 2.9, 0.15, 1.15, 'concrete'); b.box(x, y, zf + 1.15, 2.9, 0.98, 0.07, m); for (const s of [-1, 1]) b.box(x + s * 1.42, y, zf + 0.64, 0.06, 0.98, 1, m); b.box(x, y + 0.98, zf + 1.15, 2.96, 0.05, 0.12, 'trim', true);
+  if (glazed) { b.box(x, y + 2.35, zf + 0.62, 2.96, 0.08, 1.2, 'metal'); for (const s of [-0.72, 0.72]) { const [wx, wz] = b.rotXZ(x + s, zf + 1.15); b.b.panes.push({ x: wx, y: b.b.y + y + 1.69, z: wz, w: 1.42, h: 1.3, rot: b.b.rot * Math.PI / 2 }); } }
+  else if (rng.chance(0.25)) b.prop('laundry', x, zf + 0.75, 0, null, y); else if (rng.chance(0.3)) b.prop('ivy', x, zf + 1.2, 0, null, y + 0.95);
+  if (rng.chance(0.3)) b.prop(rng.pick(['debris', 'boards', 'fallen:chair:1']), x - 0.5, zf + 0.6, 0, null, y);
+}
+/** Дах: труби, антени, сміття; часом чиясь стоянка. */
+function roofTop(b, rng, w, d, y, keep) {
+  const clear = (x, z) => !keep.some(([a, c, r]) => Math.abs(a - x) < r && Math.abs(c - z) < r); for (let i = 0; i < w / 7; i++) { const x = rng.range(-w / 2 + 1.5, w / 2 - 1.5), z = rng.range(-d / 2 + 1.5, 0); if (!clear(x, z)) continue; const q = rng.next(); if (q < 0.4) b.prop('vent', x, z, rng.int(0, 1), [0.9, 1.1, 0.7], y); else if (q < 0.7) b.prop('antenna', x, z, rng.int(0, 3), null, y); else b.prop(rng.pick(['debris', 'boards', 'rubble']), x, z, rng.int(0, 3), null, y); }
+  if (rng.chance(0.3)) { const x = rng.range(-w / 4, w / 4), z = -d / 2 + 1.2; b.prop('sandbags', x, z, 0, [2.6, 0.95, 0.6], y); b.prop('mattress', x, z + 1.6, 1, null, y); b.loot('military', x + 0.8, y + 0.05, z + 1); b.loot('home', x - 0.9, y + 0.05, z + 1.3); }
+}
+/** Житлова панелька: під'їзди по 15 м, по дві квартири на поверсі. slogan: напис на даху. */
+export function panel(b, rng, { floors = 5, sections = 3, mat = 'panel', slogan = null }) {
+  const w = sections * 15, d = 12, H = FLOOR, S = STAIR, zf = d / 2, back = zf - S.deep, mid = Array.from({ length: sections }, (_, i) => (i + 0.5) * 15 - w / 2), paper = () => rng.pick(['paperA', 'paperB', 'paperC', 'paperD', 'plasterW']); base(b, w, d); b.b.paper = paper(); b.b.h = floors * H + 0.8;
   for (let f = 0; f < floors; f++) {
     const y = f * H + 0.1;
-    facade(b, 'x', zf, -w / 2, w / 2, y, H, mid.flatMap((s) => [W(s - 4.4), f ? W(s, 1.2) : { at: s, w: 1.25, y0: 0, y1: 2.2, door: true }, W(s + 4.4)]), mat);
+    facade(b, 'x', zf, -w / 2, w / 2, y, H, mid.flatMap((s) => [...(f ? [-1, 1].flatMap((k) => [{ at: s + k * 3.75, w: 0.8, y0: 0, y1: 2.2 }, W(s + k * 4.95, 1.3)]) : [W(s - 4.4), W(s + 4.4)]), f ? W(s, 1.2) : { at: s, w: 1.25, y0: 0, y1: 2.2, door: true }]), mat);
     facade(b, 'x', -zf, -w / 2, w / 2, y, H, mid.flatMap((s) => [W(s - 5.6), W(s - 2.1), W(s + 2.1), W(s + 5.6)]), mat);
     for (const s of [-1, 1]) b.box(s * w / 2, y, 0, 0.25, H, d, mat);
-    if (f) { slab(b, w, d, y, mid); for (const s of mid) for (const k of [-4.4, 4.4]) { b.box(s + k, y - 0.15, zf + 0.6, 2.8, 0.15, 1.1, 'concrete'); b.box(s + k, y, zf + 1.12, 2.8, 0.95, 0.08, 'balcony'); } }
-    inner(b, () => {
-      mid.forEach((s, si) => {
-        flight(b, s, zf, y);
-        for (const k of [-1, 1]) {
-          const x = s + k * S.half; facade(b, 'z', x, back, zf, y, H - 0.2, [D(zf - 0.85)], 'paintG', 0.14);
-          facade(b, 'x', back, Math.min(x, s + k * 7.4), Math.max(x, s + k * 7.4), y, H - 0.2, [D(s + k * 2.6)], 'plasterW', 0.12); facade(b, 'z', s + k * 4.2, -zf, back, y, H - 0.2, [D(-0.4)], 'plasterW', 0.12);
-        }
-        b.box(s, y, back, S.half * 2, H - 0.2, 0.14, 'paintG'); b.box(s, y, (back - zf) / 2, 0.16, H - 0.2, back + zf, 'plasterW'); if (si) b.box(s - 7.5, y, 0, 0.18, H - 0.2, d - 0.3, 'plasterW');
-      });
-    });
-    // Квартири: у частині лишилися меблі
-    lift(b, f * H, () => mid.forEach((s) => { for (const k of [-1, 1]) {
-      if (rng.chance(0.4)) { bed(b, s + k * 6.6, -4.7); wardrobe(b, s + k * 3.9 - k * 0.4, -5.5, 0); if (rng.chance(0.5)) shelf(b, s + k * 7.05, -0.6, 'z', 'home'); b.loot('home', s + k * 6.5, 0.12, -2.6); }
-      if (rng.chance(0.4)) { stove(b, s + k * 6.9, 5.4); if (rng.chance(0.5)) fridge(b, s + k * 6.9, 2.4); table(b, s + k * 4.2, 3.3, 'home', rng.chance(0.6)); } else b.loot('home', s + k * 5, 0.12, 3.6);
-      if (rng.chance(0.3)) { b.prop('rug', s + k * 2.4, -2.6, 0); b.prop('sofa', s + k * 0.75, -2.6, k > 0 ? 1 : 3, [1.9, 0.75, 0.85]); }
-      if (rng.chance(0.12)) spot(b, s + k * 3, 0.1, -2);
-    } }));
+    if (f) { slab(b, w, d, y, mid); for (const s of mid) for (const k of [-4.4, 4.4]) balcony(b, rng, s + k, zf, y, rng.chance(0.3)); }
+    inner(b, () => mid.forEach((s, si) => {
+      flight(b, s, zf, y); for (const k of [-1, 1]) facade(b, 'z', s + k * S.half, back, zf, y, H - 0.2, [{ ...D(zf - 0.85), leaf: rng.chance(0.6) }], 'paintG', 0.14);
+      b.box(s, y, back, S.half * 2, H - 0.2, 0.14, 'paintG'); b.box(s, y, (back - zf) / 2, 0.16, H - 0.2, back + zf, 'plasterW'); if (si) b.box(s - 7.5, y, 0, 0.18, H - 0.2, d - 0.3, 'plasterW');
+    }));
+    for (const s of mid) for (const k of [-1, 1]) flat(b, rng, s, k, y, paper());
+    lift(b, f * H, () => { for (const s of mid) if (rng.chance(0.5)) b.prop(rng.pick(['rubble', 'papers', 'bottles']), s + rng.range(-0.7, 0.7), zf - 0.6, 0); });
   }
-  const top = floors * H + 0.1; slab(b, w, d, top + 0.1, mid.slice(0, 1).length ? [mid[0]] : [], 0.3); parapet(b, w, d, top + 0.1, mat); hut(b, mid[0], zf, top + 0.1, mat); if (floors > 8) b.box(mid.at(-1), top + 0.1, 0, 5, 2.6, 4, mat);
-  for (const s of mid) { b.door(s, zf, 0, 1); b.box(s, 2.75, zf + 0.85, 2.6, 0.15, 1.7, 'concrete'); }
+  const top = floors * H + 0.1, R = top + 0.1; slab(b, w, d, R, [mid[0]], 0.3, 'tar'); parapet(b, w, d, R, mat); b.box(0, R + 0.7, zf, w + 0.4, 0.06, 0.36, 'metal', true); b.box(0, R + 0.7, -zf, w + 0.4, 0.06, 0.36, 'metal', true); hut(b, mid[0], zf, R, mat); if (floors > 8) { b.box(mid.at(-1), R, 0, 5, 2.6, 4, mat); b.box(mid.at(-1), R + 2.6, 0, 5.3, 0.14, 4.3, 'tar'); }
+  roofTop(b, rng, w, d, R, [[mid[0], zf - 2, 4], [mid.at(-1), 0, floors > 8 ? 3.6 : 0]]); b.ladder(w / 2 + 0.26, 1.5, 1, 0, R + 0.72, 0.95); if (floors > 5 && rng.chance(0.4)) b.prop(`mural:${rng.int(0, 2)}`, -w / 2 - 0.14, 0, 3, null, floors * H * 0.55);
+  if (slogan) b.prop(`roofsign:${slogan}`, 0, zf - 0.4, 0, null, R + 0.7);
+  for (const s of mid) {
+    b.door(s, zf, 0, 1); b.box(s, 2.75, zf + 0.85, 2.9, 0.15, 1.7, 'concrete'); for (const k of [-1, 1]) { b.box(s + k * 1.35, 0, zf + 0.85, 0.14, 2.75, 1.4, k * (s + 1) > 0 ? 'tileB' : 'paintG'); if (rng.chance(0.6)) b.prop('bench', s + k * 2.4, zf + 1.2, 0, [1.5, 0.45, 0.5], 0); }
+    if (rng.chance(0.4)) b.prop('ivy', s + rng.pick([-7.3, 7.3]), zf + 0.16, 0, null, 2.4); if (rng.chance(0.5)) b.prop(`downpipe:${floors * H + 0.6}`, s - 7.3, zf + 0.2, 0, null, 0);
+  }
+  for (let i = 0; i < sections * 2; i++) b.prop(rng.pick(['rubble', 'boards', 'debris', 'rubble']), rng.range(-w / 2, w / 2), rng.pick([zf + 1.4, -zf - 0.9]), rng.int(0, 3), null, 0);
 }
-/** Громадська будівля: коридор посередині, кімнати обабіч. use: school, hospital, hotel, office, barracks. */
+const USE = {
+  school: ['home', ['classroom', 'classroom', 'classroom', 'classroom', 'library', 'office', 'gym']], kinder: ['home', ['cotroom', 'cotroom', 'playroom', 'playroom', 'canteen']], hospital: ['medical', ['ward', 'ward', 'ward', 'surgery', 'office', 'lab']],
+  hotel: ['home', ['hotel', 'hotel', 'hotel', 'hotel', 'office']], office: ['home', ['office', 'office', 'office', 'office', 'control', 'canteen']], barracks: ['military', ['dorm', 'dorm', 'dorm', 'armory', 'canteen', 'office']], lab: ['military', ['lab', 'lab', 'control', 'office', 'surgery', 'armory']],
+};
+/** Громадська будівля: коридор посередині, кімнати обабіч. use: ключ з USE. */
 export function hall(b, rng, { floors = 3, bays = 7, mat = 'plasterY', use = 'office' }) {
   const w = bays * 6, d = 14.4, H = 3.3 - 0.3, S = STAIR, zf = d / 2, C = 1.2, back = zf - S.deep, X = (i) => (i + 0.5) * 6 - w / 2, st = bays > 5 ? [1, bays - 2] : [Math.floor(bays / 2)], sx = st.map((i) => X(i) - 1.4); base(b, w, d); b.b.paper = 'plasterW'; b.b.h = floors * H + 0.8;
-  const T = { school: 'home', hospital: 'medical', hotel: 'home', office: 'home', barracks: 'military' }[use];
+  const [T, kinds] = USE[use], leaf = (at) => ({ ...D(at), leaf: rng.chance(0.55) });
   for (let f = 0; f < floors; f++) {
     const y = f * H + 0.1, all = Array.from({ length: bays }, (_, i) => i);
     facade(b, 'x', zf, -w / 2, w / 2, y, H, all.map((i) => (st.includes(i) ? (f ? W(X(i) - 1.4, 1.4) : { at: X(i) - 1.4, w: 1.5, y0: 0, y1: 2.2, door: true }) : W(X(i), 3))), mat); facade(b, 'x', -zf, -w / 2, w / 2, y, H, all.map((i) => W(X(i), 3)), mat);
@@ -88,23 +115,25 @@ export function hall(b, rng, { floors = 3, bays = 7, mat = 'plasterY', use = 'of
     if (f) slab(b, w, d, y, sx);
     inner(b, () => {
       for (const i of all) {
-        if (st.includes(i)) { const s = X(i) - 1.4; flight(b, s, zf, y); b.box(s, y, back, S.half * 2, H - 0.2, 0.14, 'paintG'); b.box(s - 0.55, y, C, 3.7, H - 0.2, 0.14, 'paintG'); b.box(X(i) - 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'paintG'); b.box(X(i) + 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'paintG'); }
-        else facade(b, 'x', C, X(i) - 3, X(i) + 3, y, H - 0.2, [D(X(i) + 1.9)], 'paintG', 0.14);
-        facade(b, 'x', -C, X(i) - 3, X(i) + 3, y, H - 0.2, [D(X(i) - 1.9)], 'paintG', 0.14); if (i) { b.box(X(i) - 3, y, -(zf + C) / 2, 0.14, H - 0.2, zf - C, 'plasterW'); if (!st.includes(i) && !st.includes(i - 1)) b.box(X(i) - 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'plasterW'); }
+        if (st.includes(i)) { const s = X(i) - 1.4; flight(b, s, zf, y); b.box(s, y, back, S.half * 2, H - 0.2, 0.14, 'paintG'); b.box(s - 0.15, y, C, 2.9, H - 0.2, 0.14, 'paintG'); b.box(X(i) - 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'paintG'); b.box(X(i) + 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'paintG'); }
+        else facade(b, 'x', C, X(i) - 3, X(i) + 3, y, H - 0.2, [leaf(X(i) + 1.9)], 'paintG', 0.14);
+        facade(b, 'x', -C, X(i) - 3, X(i) + 3, y, H - 0.2, [leaf(X(i) - 1.9)], 'paintG', 0.14); if (i) { b.box(X(i) - 3, y, -(zf + C) / 2, 0.14, H - 0.2, zf - C, 'plasterW'); if (!st.includes(i) && !st.includes(i - 1)) b.box(X(i) - 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'plasterW'); }
       }
     });
-    lift(b, f * H, () => { for (const i of all) for (const k of [-1, 1]) {
-      if (k > 0 && st.includes(i)) continue; const x = X(i), z = k * 4.4;
-      if (rng.chance(0.55)) {
-        if (use === 'school') { for (const q of [-1.6, 0.2]) { table(b, x + q, z - 0.3, T, false); b.prop('chair', x + q, z + 0.55, 2); } if (rng.chance(0.5)) shelf(b, x + 2.6, z, 'z', T); }
-        else if (use === 'office') { table(b, x - 0.6, z + 0.5, T); if (rng.chance(0.6)) shelf(b, x - 2.6, z, 'z', T); if (rng.chance(0.4)) b.prop('locker', x + 2.55, z - 0.4 * k, 1, [1.2, 1.9, 0.5]); }
-        else { bed(b, x - 2.3, k * 5.9); if (rng.chance(0.7)) bed(b, x + 0.2, k * 5.9); b.loot(T, x - 2.3, 0.62, k * 5.7); if (rng.chance(0.4)) (use === 'hotel' ? wardrobe(b, x + 2.3, k * 6.7, k > 0 ? 2 : 0) : b.prop('locker', x + 2.2, k * 6.75, k > 0 ? 2 : 0, [1.2, 1.9, 0.5])); if (use === 'hospital' && rng.chance(0.4)) table(b, x + 1, k * 3, T, false); }
-      } else if (rng.chance(0.6)) b.loot(T, x + 0.4, 0.12, z);
-      if (rng.chance(0.1)) spot(b, x, 0.1, z - k * 1.2);
-    } });
+    lift(b, f * H, () => {
+      for (const i of all) for (const k of [-1, 1]) {
+        if (k > 0 && st.includes(i)) { new Room(b, rng, X(i) + 0.2, C + 0.2, X(i) + 2.8, zf - 0.4).mess(1); continue; }
+        const z0 = k > 0 ? C + 0.08 : -zf + 0.14, z1 = k > 0 ? zf - 0.14 : -C - 0.08, room = new Room(b, rng, X(i) - 2.92, z0, X(i) + 2.92, z1, { table: T, wear: rng.pick([0.25, 0.45, 0.7]), doors: [[X(i) + k * 1.9, k * C, 0.95]] }); FURNISH[rng.pick(kinds)](room);
+        if (rng.chance(0.12)) spot(b, X(i) + k * 1.9, 0.1, k * (C + 0.9));
+      }
+      new Room(b, rng, -w / 2 + 0.5, -C + 0.2, w / 2 - 0.5, C - 0.2).mess(Math.ceil(bays * 0.8), ['papers', 'rubble', 'debris', 'boards', 'papers', use === 'school' || use === 'kinder' ? 'books' : 'bottles', 'fallen:chair:0']);
+    });
   }
-  const top = floors * H + 0.2; slab(b, w, d, top, [sx[0]], 0.3); parapet(b, w, d, top, mat); hut(b, sx[0], zf, top, mat);
-  for (const s of sx) { b.door(s, zf, 0, 1); b.box(s, 2.8, zf + 1.1, 3, 0.16, 2.2, 'concrete'); }
+  const top = floors * H + 0.2; slab(b, w, d, top, [sx[0]], 0.3, 'tar'); parapet(b, w, d, top, mat); hut(b, sx[0], zf, top, mat); roofTop(b, rng, w, d, top, [[sx[0], zf - 2, 4]]); b.ladder(w / 2 + 0.26, 4.6, 1, 0, top + 0.72, 0.95);
+  // Пілястри, карниз, цоколь
+  for (let i = 0; i <= bays; i++) for (const s of [-1, 1]) b.box(i * 6 - w / 2, 0, s * (zf + 0.16), 0.5, floors * H + 0.2, 0.12, 'trim', true); for (const s of [-1, 1]) { b.box(0, top + 0.55, s * (zf + 0.12), w + 0.6, 0.2, 0.4, 'trim', true); b.box(0, top - 0.25, s * (zf + 0.15), w + 0.4, 0.14, 0.14, 'trim', true); b.box(s * (w / 2 + 0.12), top + 0.55, 0, 0.4, 0.2, d, 'trim', true); }
+  for (const s of sx) { b.door(s, zf, 0, 1); b.box(s, 2.8, zf + 1.1, 3, 0.16, 2.2, 'concrete'); for (const k of [-1, 1]) b.box(s + k * 1.3, 0, zf + 2, 0.22, 2.8, 0.22, 'trim'); if (use !== 'hotel') b.prop('noticeboard', s + 2.3, zf + 0.24, 0, null, 1); }
+  for (const x of [-w / 2 + 0.5, w / 2 - 0.5]) b.prop(`downpipe:${floors * H}`, x, zf + 0.3, 0, null, 0); for (let i = 0; i < bays / 2; i++) b.prop(rng.pick(['rubble', 'boards', 'ivy']), rng.range(-w / 2, w / 2), rng.pick([-1, 1]) * (zf + 0.9), 0, null, 0);
 }
 
 /** Одноповерхова зала: магазини, цехи, басейн. holes: ворота. */
@@ -126,11 +155,11 @@ export const ZONE_BLOCKS = {
     for (let i = 0; i < 8; i++) b.box(-18.2 + i * 5.2, 0, 17.6, 0.6, 11.2, 0.6, 'trim'); b.box(0, 11.2, 17.2, 44, 0.8, 3.4, 'trim'); b.box(0, 0, 17.6, 46, 0.35, 4, 'concrete');
     inner(b, () => { b.box(0, 0.1, -8, 26, 1.1, 10, 'floor'); b.box(-13, 0.1, -8, 0.3, 9, 14, 'plasterY'); b.box(13, 0.1, -8, 0.3, 9, 14, 'plasterY'); b.box(-11.8, 0.1, -2.5, 1.4, 0.4, 1, 'concrete'); b.box(-11.8, 0.1, -2.9, 1.4, 0.8, 0.4, 'concrete'); });
     for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) if (rng.chance(0.55)) b.prop('chair', -9 + i * 2.2, 0.5 + r * 1.7, 2);
-    crate(b, 9, -9, 1.2); crate(b, 10.2, -9.5, 1.2); b.loot('home', 8, 1.25, -7); b.loot('home', -17, 0.12, 10); b.loot('home', 17, 0.12, -10); table(b, -17, 2, 'home'); spot(b, 0, 0.1, 8); spot(b, 16, 0.1, 4); spot(b, -16, 0.1, -6); sign(b, 'ЕНЕРГЕТИК', 0, 11.9, 18.95);
+    crate(b, 9, -9, 1.2); crate(b, 10.2, -9.5, 1.2); b.loot('home', 8, 1.25, -7); b.loot('home', -17, 0.12, 10); b.loot('home', 17, 0.12, -10); table(b, -17, 2, 'home'); spot(b, 0, 0.1, 8); spot(b, 16, 0.1, 4); spot(b, -16, 0.1, -6); sign(b, 'ЕНЕРГЕТИК', 0, 11.9, 18.95); b.ladder(-22.4, -6, 3, 0, 11.4, 0.9);
   },
   store(b, rng, { text = 'УНІВЕРМАГ', w = 34, d = 20 }) {
     room(b, w, d, 5.2, 'plasterB', { gates: [{ side: 'front', at: 0, w: 3 }, { side: 'back', at: w / 2 - 4, w: 1.6 }], win: 4, y0: 0.5, y1: 3.6, step: 5 });
-    for (let i = 0; i < Math.floor(w / 6); i++) for (const z of [-d / 4, d / 8]) if (rng.chance(0.8)) shelf(b, -w / 2 + 3 + i * 6, z, 'z', 'shop'); for (const s of [-1, 1]) b.prop('counter', s * 6, d / 2 - 3, 0, [0.7, 0.95, 2.4]); b.loot('shop', 6, 1.05, d / 2 - 3); fridge(b, -w / 2 + 1, -d / 2 + 0.8); fridge(b, -w / 2 + 1.8, -d / 2 + 0.8); crate(b, w / 2 - 1.5, -2); spot(b, 3, 0.1, 0); spot(b, -8, 0.1, 2); sign(b, text, 0, 4.2, d / 2 + 0.22);
+    for (let i = 0; i < Math.floor(w / 6); i++) for (const z of [-d / 4, d / 8]) if (rng.chance(0.8)) shelf(b, -w / 2 + 3 + i * 6, z, 'z', 'shop'); for (const s of [-1, 1]) b.prop('counter', s * 6, d / 2 - 3, 0, [0.7, 0.95, 2.4]); b.loot('shop', 6, 1.05, d / 2 - 3); fridge(b, -w / 2 + 1, -d / 2 + 0.8); fridge(b, -w / 2 + 1.8, -d / 2 + 0.8); crate(b, w / 2 - 1.5, -2); spot(b, 3, 0.1, 0); spot(b, -8, 0.1, 2); sign(b, text, 0, 4.2, d / 2 + 0.22); b.ladder(-w / 2 - 0.4, -d / 4, 3, 0, 5.6, 0.9);
   },
   pool(b) { // басейн «Лазурний»
     room(b, 36, 22, 8.5, 'tileW', { gates: [{ side: 'front', at: -14, w: 1.8 }, { side: 'left', at: 4, w: 1.6 }], win: 4.4, y0: 1.2, y1: 7.4, step: 5, floor: 'tileW' });
@@ -142,11 +171,11 @@ export const ZONE_BLOCKS = {
     room(b, w, d, h, mat, { gates: [{ side: 'front', at: -w / 4, w: 4.6, h: 4.4 }, { side: 'front', at: w / 4, w: 4.6, h: 4.4 }, { side: 'back', at: 0, w: 1.6 }], win: 4, y0: h * 0.45, y1: h * 0.85, step: 6 });
     for (let i = 1; i < w / 10; i++) for (const z of [-d / 6, d / 6]) b.box(-w / 2 + i * 10, 0.1, z, 0.5, h, 0.5, 'concrete');
     for (let i = 0; i < w / 7; i++) { const x = -w / 2 + 4 + i * 7, q = rng.int(0, 4); if (q === 0) workbench(b, x, -d / 2 + 0.8, 0, loot); else if (q === 1) { crate(b, x, -d / 2 + 1.2); crate(b, x + 1.2, -d / 2 + 1.1); b.loot(loot, x, 1.12, -d / 2 + 1.2); } else if (q === 2) { shelf(b, x, -d / 2 + 0.6, 'x', loot); } else { barrel(b, x, -d / 2 + 0.8); b.loot(loot, x + 1, 0.12, -d / 2 + 1.4); } }
-    b.prop('tyres', -w / 2 + 1, 4, 0, [0.7, 0.9, 0.7]); spot(b, 0, 0.1, 0); spot(b, w / 3, 0.1, 3); spot(b, -w / 3, 0.1, -3);
+    b.prop('tyres', -w / 2 + 1, 4, 0, [0.7, 0.9, 0.7]); b.ladder(w / 2 + 0.4, d / 2 - 2, 1, 0, h + 0.4, 0.9); if (rng.chance(0.5)) b.loot(loot, w / 2 - 6, h + 0.42, 2); spot(b, 0, 0.1, 0); spot(b, w / 3, 0.1, 3); spot(b, -w / 3, 0.1, -3);
   },
   firehouse(b, rng) {
     room(b, 30, 14, 6, 'brick', { gates: [-10, -3.5, 3].map((at) => ({ side: 'front', at, w: 4, h: 4.2 })).concat([{ side: 'front', at: 11, w: 1.4 }]), win: 1.8, y0: 1.2, y1: 2.8 }); inner(b, () => b.box(7, 0.1, 0, 0.2, 5.9, 13.6, 'plasterW'));
-    b.box(17.4, 0, -3, 4.2, 16, 4.2, 'brick'); b.box(17.4, 16, -3, 4.8, 0.4, 4.8, 'concrete'); workbench(b, -6, -6.2, 0, 'garage'); shelf(b, 0, -6.6, 'x', 'garage'); b.prop('locker', 6.6, -2, 3, [1.2, 1.9, 0.5]); bed(b, 9, -5); bed(b, 12, -5); b.loot('medical', 11, 0.12, 0); b.loot('garage', -12, 0.12, 0); spot(b, 0, 0.1, 0);
+    b.box(17.4, 0, -3, 4.2, 16, 4.2, 'brick'); b.box(17.4, 16, -3, 4.8, 0.4, 4.8, 'concrete'); b.ladder(20, -3, 1, 0, 16.4, 0.9); b.loot('military', 17, 16.42, -3.6); workbench(b, -6, -6.2, 0, 'garage'); shelf(b, 0, -6.6, 'x', 'garage'); b.prop('locker', 6.6, -2, 3, [1.2, 1.9, 0.5]); bed(b, 9, -5); bed(b, 12, -5); b.loot('medical', 11, 0.12, 0); b.loot('garage', -12, 0.12, 0); spot(b, 0, 0.1, 0);
   },
   station(b, rng) { // вокзал
     room(b, 26, 10, 5, 'plasterY', { gates: [{ side: 'front', at: 0, w: 2 }, { side: 'back', at: 0, w: 2 }], win: 1.8, y0: 1, y1: 3.4, step: 4 }); b.roof(26, 10, 5.4, 2.4, 'roofG', 0.5);
@@ -182,9 +211,6 @@ export const ZONE_BLOCKS = {
   swings(b) { b.prop('swings', 0, 0, 0, null, 0); b.b.posts = [[-3, 0, 0.12, 3], [3, 0, 0.12, 3]]; b.b.w = 7; b.b.d = 3; },
   stand(b, rng, { w = 70 }) { for (let i = 0; i < 7; i++) b.box(0, -0.4, -i * 0.9, w, 0.8 + i * 0.42, 0.9, i % 2 ? 'concrete' : 'trim'); b.box(0, -0.4, -7, w, 7, 0.4, 'concrete'); b.b.h = 7; b.b.w = w; b.b.d = 8; b.loot('home', 5, 2, -2.7); },
   goal(b) { b.prop('goal', 0, 0, 0, null, 0); b.b.posts = [[-3.7, 0, 0.08, 2.4], [3.7, 0, 0.08, 2.4]]; b.b.w = 8; b.b.d = 2; },
-  duga(b, rng, { n = 11, step = 45, h = 146 }) { // щогли з вібраторами
-    const w = (n - 1) * step; b.b.w = w; b.b.d = 40; b.b.h = h; b.b.far = true; b.prop(`duga:${n}:${step}:${h}`, 0, 0, 0, null, 0); b.b.posts = []; for (let i = 0; i < n; i++) for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6], [0, -20]]) b.b.posts.push([-w / 2 + i * step + x, z, 0.42, h]); for (let i = 0; i < n; i++) { b.box(-w / 2 + i * step, -1, 0, 6, 1.5, 6, 'concrete'); if (i % 3 === 1) b.loot('military', -w / 2 + i * step + 4, 0.1, 5); }
-  },
   bridge(b, rng, { deck }) { // настил рівно під ногами, поручні, опори; боки глухі, щоб не виринути крізь настил
     const L = deck.axis === 'x', w = deck.x1 - deck.x0, d = deck.z1 - deck.z0, y = deck.y - b.b.y; b.b.w = w; b.b.d = d; b.box(0, y - 0.9, 0, w, 0.9, d, 'asphalt');
     for (const s of [-1, 1]) { const X = L ? 0 : s * (w / 2 - 0.2), Z = L ? s * (d / 2 - 0.2) : 0; b.box(X, y, Z, L ? w : 0.3, 0.25, L ? 0.3 : d, 'concrete'); b.box(X, y + 0.95, Z, L ? w : 0.1, 0.1, L ? 0.1 : d, 'rust'); for (let t = 0; t <= (L ? w : d); t += 4) b.box(L ? t - w / 2 : X, y, L ? Z : t - d / 2, 0.1, 1, 0.1, 'rust'); const g = b.box(X, y - 14, Z, L ? w : 0.4, 13.2, L ? 0.4 : d, 'hidden'); g.stuff = 'concrete'; }
@@ -199,7 +225,7 @@ export const ZONE_BLOCKS = {
   },
   busstop(b) { b.box(0, -0.4, 0, 5, 0.5, 2.4, 'concrete'); b.box(0, 0, -1.1, 5, 2.4, 0.2, 'tileB'); b.box(-2.4, 0, 0, 0.2, 2.4, 2.4, 'tileB'); b.box(2.4, 0, 0, 0.2, 2.4, 2.4, 'tileB'); b.box(0, 2.4, 0.2, 5.6, 0.18, 3, 'concrete'); solid(b, 'bench', 0, -0.6, 0, [1.5, 0.45, 0.5]); b.loot('home', 1.6, 0.12, 0.2); b.b.w = 5.6; b.b.d = 3; b.b.h = 2.6; },
   monument(b, rng, { kind = 'star' }) { b.box(0, -0.5, 0, 6, 1.1, 6, 'concrete'); b.box(0, 0.6, 0, 2.4, 1.2, 2.4, 'concrete'); b.prop(kind === 'angel' ? 'angel' : 'obelisk', 0, 0, 0, null, 1.8); b.b.posts = [[0, 0, 0.7, 7]]; b.b.w = b.b.d = 6; b.b.h = 8; },
-  watchtower(b) { b.prop('tower', 0, 0, 0, null, 0); for (const i of [-1.1, 1.1]) for (const j of [-1.1, 1.1]) Object.assign(b.box(i, 0, j, 0.2, 4.2, 0.2, 'hidden'), { prop: b.b.props[0], stuff: 'wood' }); b.b.w = b.b.d = 3; },
+  watchtower,
   bags(b) { solid(b, 'sandbags', 0, 0, 0, [2.6, 0.95, 0.6], 0); b.b.w = 3; b.b.d = 1; },
   welcome(b, rng, { text, year }) { b.box(0, -0.4, 0, 8, 1.2, 1.4, 'concrete'); b.box(-2.6, 0.8, 0, 0.5, 4, 0.5, 'trim'); b.box(0.4, 0.8, 0, 6.2, 2, 0.35, 'plasterW'); sign(b, text, 0.4, 1.5, 0.2); sign(b, year, 0.4, 0.95, 0.2); b.b.w = 8; b.b.d = 2; b.b.h = 5; },
   townsign(b, rng, { text }) { b.prop('signposts', 0, 0, 0, null, 0); sign(b, text, 0, 1.75, 0.08); b.b.posts = [[-1.5, 0, 0.08, 2.4], [1.5, 0, 0.08, 2.4]]; b.b.w = 4; b.b.d = 0.5; },
@@ -209,4 +235,3 @@ export const ZONE_BLOCKS = {
   },
   mound(b) { b.prop('mound', 0, 0, 0, null, 0); b.prop('radsign', 0, 3.2, 0, null, 0); b.b.w = 9; b.b.d = 7; },
 };
-export const breaksHere = (type) => !!BREAK[type];

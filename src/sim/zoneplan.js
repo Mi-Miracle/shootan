@@ -1,5 +1,6 @@
 import { CHB2, DUGA, NPP, PRIPYAT, TOWERS, TOWN, YANIV, BRIDGES, ZONE_PLACES } from './geography.js';
 import { hash2, makeRng } from './rng.js';
+import { placeRefuges, placeStalker } from './stalker.js';
 
 /*
  * План усіх поселень Зони: де стоїть кожна будівля, паркан, стовп і машина. Самі стіни складаються пізніше,
@@ -43,13 +44,13 @@ export function makePlan(cfg, roads) {
     const at = (i, j, dx, dz) => [X + i * 300 + dx, Z + j * 300 + dz], quarter = (i, j, floors, mid) => {
       for (const s of [-1, 1]) { flats(...at(i, j, s * 38, -112), 0, floors[0]); flats(...at(i, j, s * 38, 112), 2, floors[1]); }
       flats(...at(i, j, -122, 0), 1, floors[2], 2); flats(...at(i, j, 122, 0), 3, floors[3], 2);
-      if (mid === 'kinder') hall(...at(i, j, 0, 0), 0, 'school', 2, 6, 'plasterY'); else if (mid === 'store') block('store', ...at(i, j, 0, 0), 0, [35, 21], { text: rng.pick(['ПРОДУКТИ', 'ГАСТРОНОМ', 'МЕБЛІ']) }, 6); else if (mid === 'garages') { garages(X + i * 300 - 30, Z + j * 300 - 12, 8, 0); garages(X + i * 300 - 30, Z + j * 300 + 14, 8, 2); } else if (mid === 'tower') flats(...at(i, j, 0, 0), 0, 16, 2);
+      if (mid === 'kinder') hall(...at(i, j, 0, 0), 0, 'kinder', 2, 6, 'plasterY'); else if (mid === 'store') block('store', ...at(i, j, 0, 0), 0, [35, 21], { text: rng.pick(['ПРОДУКТИ', 'ГАСТРОНОМ', 'МЕБЛІ']) }, 6); else if (mid === 'garages') { garages(X + i * 300 - 30, Z + j * 300 - 12, 8, 0); garages(X + i * 300 - 30, Z + j * 300 + 14, 8, 2); } else if (mid === 'tower') flats(...at(i, j, 0, 0), 0, 16, 2);
       for (const s of [-1, 1]) flats(...at(i, j, s * 62, 0), s < 0 ? 1 : 3, floors[s < 0 ? 1 : 0]); for (const s of [-1, 1]) { path(at(i, j, -95, s * 97), at(i, j, 95, s * 97)); path(at(i, j, s * 48, -97), at(i, j, s * 48, 97)); path(at(i, j, s * 95, -143), at(i, j, s * 95, 143)); } pad(...at(i, j, 0, 84), 34, 16);
       add('swings', ...at(i, j, -30, 60), 0, [8, 4]); litter(...at(i, j, 0, 0), 110, 110, 9, ['bench', 'bench', 'bin', 'junk', 'junk', 'bin']); for (const [dx, dz] of [[-60, 90], [30, 88], [92, -30]]) if (rng.chance(0.6)) wreck(...at(i, j, dx, dz), rng.int(0, 3));
       const [cx, cz] = at(i, j, rng.pick([-75, 75]), 84); if (rng.chance(0.55)) car(rng.pick(['zhiguli', 'volga', 'zaz', 'niva', 'bus', 'zhiguli', 'zaz']), cx, cz, 1.57 + rng.range(-0.2, 0.2), { frame: rng.chance(0.2) });
     };
     // Центр: площа, ДК, готель, виконком, за палацом парк з колесом
-    block('culture', ...at(0, 0, -30, -70), 0, [48, 40], {}, 13); hall(...at(1, 0, -95, -40), 3, 'hotel', 8, 7, 'plasterW'); hall(...at(1, 0, 40, -112), 0, 'office', 5, 9, 'panel'); flats(...at(1, 0, 118, 30), 3, 9, 2); flats(...at(1, 0, 10, 112), 2, 16, 2); flats(...at(0, 0, 118, 60), 3, 16, 2); flats(...at(0, 0, -118, 60), 1, 16, 2);
+    block('culture', ...at(0, 0, -30, -70), 0, [48, 40], {}, 13); hall(...at(1, 0, -95, -40), 3, 'hotel', 8, 7, 'plasterW'); hall(...at(1, 0, 40, -112), 0, 'office', 5, 9, 'panel'); flats(...at(1, 0, 118, 30), 3, 9, 2); flats(...at(1, 0, 10, 112), 2, 16, 2); block('panel', ...at(0, 0, 118, 60), 3, [31, 14.5], { floors: 16, sections: 2, slogan: 'ХАЙ БУДЕ АТОМ РОБІТНИКОМ' }, 49); flats(...at(0, 0, -118, 60), 1, 16, 2);
     pad(X - 20, Z + 30, 150, 150); pad(X + 200, Z - 30, 60, 120); path(at(0, 0, -30, -100), at(0, -1, -30, 60), at(0, -1, 0, 0)); pad(...at(0, -1, 0, 12), 110, 80); pad(...at(0, 1, 0, -100), 130, 34); pad(...at(-1, 1, -50, -38), 70, 16); pad(...at(1, -1, -10, 30), 90, 36); pad(...at(2, 1, 5, 20), 90, 50); pad(...at(2, 2, -50, -45), 60, 26); pad(...at(-2, 2, -10, -10), 160, 34); pad(...at(-1, 1, 40, 60), 80, 36); pad(...at(2, 0, 50, 60), 40, 40);
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) prop('bench', X + s * 24 - 30, Z + i * 11, Math.PI / 2 * s); prop('phonebox', X + 70, Z + 122, 0, 0.5, 2.2); prop('phonebox', X + 72, Z + 122, 0, 0.5, 2.2);
     block('wheel', ...at(0, -1, 20, 10), 0, [27, 8], {}, 27); block('dodgems', ...at(0, -1, -30, 30), 0, [21, 14], {}, 5); add('swings', ...at(0, -1, -10, -30), 0, [8, 4]); add('swings', ...at(0, -1, 55, -30), 1, [8, 4]); add('shop', ...at(0, -1, -70, 80), 0, SIZE.shop, { mat: 'tileB' }); litter(...at(0, -1, 0, 0), 90, 90, 14, ['bench', 'bench', 'bin', 'junk']); flats(...at(0, -1, -38, -112), 0, 9); flats(...at(0, -1, 60, -112), 0, 9); wreck(...at(0, -1, 60, 60), 1);
@@ -104,6 +105,7 @@ export function makePlan(cfg, roads) {
   }
 
   // ---------- села, ферми, пости ----------
+  const kit = { rng, add, street, pad, prop, car, wreck, ring, poles, hall, garages, litter, wells }; placeStalker(kit, ZONE_PLACES);
   let vi = 0;
   for (const p of ZONE_PLACES) {
     const { x: X, z: Z } = p;
@@ -119,16 +121,17 @@ export function makePlan(cfg, roads) {
           if (rng.chance(0.16)) { const [wx, wz] = at(u + 9, v + s * 9); wells.push({ x: wx, z: wz }); } if (rng.chance(0.3)) { const [q, w] = at(u + rng.range(-8, 8), v + s * 24); prop(rng.pick(['woodpile', 'junk', 'hayroll', 'barrel']), q, w, rng.range(0, 3), 0.5, 0.9); }
         }
       }
-      if (school) hall(...at(0, 0), along ? 0 : 1, 'school', 2, 7, 'plasterY'); if (p.name === 'Копачі') { hall(X + 60, Z + 30, 3, 'school', 2, 6, 'plasterY'); for (let i = 0; i < 9; i++) add('mound', X - 70 + (i % 3) * 22, Z - 60 + Math.floor(i / 3) * 26, 0, [9, 7]); }
+      if (school) hall(...at(0, 0), along ? 0 : 1, 'school', 2, 7, 'plasterY'); if (p.name === 'Копачі') { hall(X + 60, Z + 30, 3, 'kinder', 2, 6, 'plasterY'); for (let i = 0; i < 9; i++) add('mound', X - 70 + (i % 3) * 22, Z - 60 + Math.floor(i / 3) * 26, 0, [9, 7]); }
       const [sx, sz] = at(-len / 2 - 24, 8); add('townsign', sx, sz, along ? 1 : 0, [4, 1], { text: p.name.toUpperCase() }); add('busstop', ...at(6, lanes[0] + 8), along ? 2 : 3, [5.6, 3]); const [mx, mz] = at(-16, lanes[0] + 20); add('monument', mx, mz, 0, [6, 6], { kind: 'star' });
       for (let i = 0; i < 4; i++) { const [cx, cz] = at(rng.range(-len / 2, len / 2), lanes.at(-1) + rng.pick([-4.6, 4.6])); if (i > 1) wreck(cx, cz, along ? 1 : 0); else car(rng.pick(['zhiguli', 'zaz', 'niva', 'volga', 'pickup', 'lanos', 'van', 'bus']), cx, cz, along ? 1.57 : 0, { ready: i === 0 && vi++ % 2 === 0, frame: i === 1 && rng.chance(0.4) }); }
     } else if (p.kind === 'farm') {
       add('barn', X - 16, Z - 8, 0, SIZE.barn, { mat: 'wood' }); add('barn', X + 16, Z - 8, 0, SIZE.barn, { mat: 'wood' }); add('bighouse', X, Z + 22, 2); add('garage', X + 24, Z + 20, 3); add('shed', X - 24, Z + 18, 1, SIZE.shed, { mat: 'wood' }); wells.push({ x: X + 6, z: Z + 8 }); litter(X, Z, 32, 28, 9, ['hayroll', 'woodpile', 'barrel', 'junk']); car(rng.pick(['pickup', 'niva']), X + 4, Z - 20, 1.5); wreck(X - 4, Z + 36, 1);
     } else if (p.kind === 'checkpoint') { pad(X, Z + 4, 44, 36); add('checkpoint', X, Z, 0, [27, 12], {}, { force: true }); add('barracks', X + 28, Z + 20, 3); add('watchtower', X - 18, Z - 14, 0, [3, 3]); add('hangar', X - 34, Z + 20, 1); car('pickup', X + 14, Z + 24, 0.3); prop('barrel', X + 16, Z + 6, 0, 0.3, 0.9); }
-    else if (p.kind === 'dump') { for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) { const x = X - 96 + i * 24 + rng.range(-1, 1), z = Z - 78 + j * 26 + rng.range(-1, 1), q = rng.next(); if (q < 0.42) wreck(x, z, 0); else if (q < 0.62) add('wagon', x, z, 1, [14, 3.2], { open: true }); else if (q < 0.7) car(rng.pick(['bus', 'van', 'pickup', 'zaz']), x, z, rng.range(-0.2, 0.2), { frame: rng.chance(0.5) }); } ring(X, Z, 125, 104, [['e', 0, 14]]); add('barracks', X + 100, Z - 80, 3); add('watchtower', X + 112, Z + 90, 0, [3, 3]); }
+    else if (p.kind === 'dump' && !p.plan) { for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) { const x = X - 96 + i * 24 + rng.range(-1, 1), z = Z - 78 + j * 26 + rng.range(-1, 1), q = rng.next(); if (q < 0.42) wreck(x, z, 0); else if (q < 0.62) add('wagon', x, z, 1, [14, 3.2], { open: true }); else if (q < 0.7) car(rng.pick(['bus', 'van', 'pickup', 'zaz']), x, z, rng.range(-0.2, 0.2), { frame: rng.chance(0.5) }); } ring(X, Z, 125, 104, [['e', 0, 14]]); add('barracks', X + 100, Z - 80, 3); add('watchtower', X + 112, Z + 90, 0, [3, 3]); }
     else if (p.kind === 'cabin') { add(rng.pick(['shed', 'house', 'ruin']), X, Z, rng.int(0, 3), undefined, { mat: 'wood' }); prop('woodpile', X + 7, Z + 3, 0.4, 0.6, 0.9); if (hash2(X, Z, 1) > 0.5) wells.push({ x: X - 7, z: Z + 5 }); }
   }
   for (const b of BRIDGES) add('bridge', (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 0, [b.x1 - b.x0, b.z1 - b.z0], { deck: b }, { force: true, h: 2 });
+  placeRefuges(kit, roads, (x, z) => Math.max(Math.abs(x), Math.abs(z)) > cfg.size / 2 - 60 || BRIDGES.some((q) => Math.abs(q.x0 - x) < 420 && Math.abs(q.z0 - z) < 420));
   // Уздовж доріг: кинуті машини, зупинки, знаки радіації, стовпи
   for (const r of roads) if (!r.street && r.kind !== 'rail') for (let i = 12; i < r.pts.length - 12; i++) {
     const [a, b] = [r.pts[i], r.pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, h = hash2(a[0], a[1], 77), side = h * 97 % 1 > 0.5 ? 1 : -1, x = a[0] + nx * side * (r.w + 1.6), z = a[1] + nz * side * (r.w + 1.6); if (BRIDGES.some((q) => Math.abs(q.x0 - x) < 420 && Math.abs(q.z0 - z) < 420)) continue;

@@ -58,6 +58,8 @@ export class ViewModel {
         P0.rotation.x += up * 0.22; P0.rotation.z += up * 0.42; P0.position.y -= up * 0.03; P0.position.x -= up * 0.04; l = l.map((v, i) => lerp(v, m[i], up)); l[1] -= d * 0.24; l[2] += d * 0.12; arm = [-0.5, -0.75, 0.45]; if (f > 0.84) R.position.x += Math.sin((f - 0.84) / 0.16 * Math.PI) * 0.01;
       }
       L.position.set(...l); orient(L, -1, arm, palm);
+    } else if (this.kind === 'fists' && me.climb) { // руки по черзі перехоплюють щаблі: рука стоїть на місці, поки тіло йде вгору
+      this.curl(R, 0.9); this.curl(L, 0.9); L.visible = R.visible = true; for (const [h, s] of [[L, -1], [R, 1]]) { const c = me.y / 0.62 + (s > 0 ? 0.5 : 0), f = c - Math.floor(c), k = f < 0.72 ? 1 - f / 0.72 : (f - 0.72) / 0.28; h.position.set(s * 0.15, -0.08 + k * 0.3, f < 0.72 ? -0.1 : -0.1 + Math.sin((f - 0.72) / 0.28 * Math.PI) * 0.06); orient(h, s, [s * 0.18, -0.85, 0.45], [0, -0.15, -1]); }
     } else if (this.kind === 'fists') {
       this.curl(R, 1); this.curl(L, 1); L.visible = R.visible = true; const f = this.swing < 1 ? Math.sin(Math.min(1, this.swing * 1.7) * Math.PI) : 0, r = this.side > 0 ? f : 0, l = this.side > 0 ? 0 : f;
       R.position.set(0.2 - r * 0.16, -0.01 + r * 0.1, -r * 0.3 + 0.06); L.position.set(-0.2 + l * 0.16, -0.01 + l * 0.1, -l * 0.3 + 0.06); orient(R, 1, [0.35, -0.55, 0.75], [-0.8, 0.0, 0.3]); orient(L, -1, [-0.35, -0.55, 0.75], [0.8, 0.0, 0.3]);

@@ -1,3 +1,4 @@
+import './landmarks.js';
 import { LOOT } from './config.js';
 import { ZONE, ZONE_PLACES, ZoneTerrain, redness, segDistance, woods, zoneRoads } from './geography.js';
 import { ZONE_BLOCKS } from './blocks.js';
@@ -12,8 +13,8 @@ import { makePlan } from './zoneplan.js';
  * Номери крихких речей і місць для луту: номер ділянки × STEP + порядковий.
  */
 export const STEP = 16384;
-const LISTS = ['buildings', 'trees', 'bushes', 'rocks', 'props', 'wells', 'pumps', 'wires', 'panes'];
-export const LANDMARK = /^(stack|duga|cooling|ferris|pylon)/; // видно здалеку, малюються окремо від ділянок
+const LISTS = ['buildings', 'trees', 'bushes', 'rocks', 'props', 'wells', 'pumps', 'wires', 'panes', 'ladders'];
+export const LANDMARK = /^(stack|duga:|cooling|ferris|pylon)/; // видно здалеку, малюються окремо від ділянок
 
 export class ZoneMap {
   constructor(cfg = ZONE) {
@@ -67,7 +68,7 @@ export class ZoneMap {
       const r = makeRng(Math.floor(hash2(s.x * 3, s.z * 3, 11) * 2 ** 31)), b = new Builder(s.type, s.x, T.height(s.x, s.z, true), s.z, s.rot);
       if (s.type === 'canopy') { gasStation(b, ch); } else if (ZONE_BLOCKS[s.type]) ZONE_BLOCKS[s.type](b, r, s.opt); else TEMPLATES[s.type](b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS));
       for (const p of b.b.props) if (LANDMARK.test(p.type)) p.far = true;
-      for (const [px, pz, pr, ph] of b.b.posts ?? []) { const [wx, wz] = b.rotXZ(px, pz); ch.cols.push({ cyl: true, x: wx, z: wz, r: pr, minY: b.b.y - 1, maxY: b.b.y + ph, mat: 'metal' }); }
+      for (const [px, pz, pr, ph, from = -1] of b.b.posts ?? []) { const [wx, wz] = b.rotXZ(px, pz); ch.cols.push({ cyl: true, x: wx, z: wz, r: pr, minY: b.b.y + from, maxY: b.b.y + ph, mat: 'metal' }); }
       ch.buildings.push(b.b);
     }
     for (const w of bin.wrecks) { const b = new Builder('wreck', w.x, T.height(w.x, w.z), w.z, w.rot); wreck(b); ch.buildings.push(b.b); }
@@ -87,9 +88,9 @@ export class ZoneMap {
       const red = redness(x, z), type = red > 0.5 ? (kind < 0.85 ? 'red' : 'pine') : t ? (kind < 0.75 ? 'birch' : 'pine') : fbm(x / 260, z / 260, this.cfg.seed + 77, 2) > 0.56 ? (kind < 0.85 ? 'birch' : 'pine') : kind < 0.9 ? 'pine' : 'birch', o = plant(ch.trees, { type, x, y, z, s, rot });
       ch.cols.push(o.col = { cyl: true, x, z, r: 0.26 * s, minY: y - 1, maxY: y + 7 * s, mat: 'wood', tree: true });
     }
-    ch.breakables = makeBreakables(ch, (c) => ch.softs.push(c), ch.base); ch.panes = ch.breakables.filter((o) => o.flat); ch.rooms = ch.buildings.filter((b) => b.inside);
+    ch.breakables = makeBreakables(ch, (c) => ch.softs.push(c), ch.base); ch.panes = ch.breakables.filter((o) => o.flat); ch.rooms = ch.buildings.filter((b) => b.inside); ch.ladders = ch.buildings.flatMap((b) => b.ladders);
     ch.lootSpots = []; for (const b of ch.buildings) for (const l of b.loot) ch.lootSpots.push({ ...l, chance: LOOT.zoneChance }); ch.spots = ch.rooms.flatMap((b) => b.spots ?? []);
-    const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1 }[P.kind] ?? 1 : bin.roads.length ? 0.7 : 0.25;
+    const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1, camp: 2, factory: 6, lab: 7, army: 8 }[P.kind] ?? 1 : bin.roads.length ? 0.7 : 0.25;
     return ch;
   }
 }

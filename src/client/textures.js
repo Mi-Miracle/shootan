@@ -91,19 +91,41 @@ Object.assign(painters, {
   panel: (g, n) => { painters.plaster('#b3b1a6')(g, n); g.fillStyle = 'rgba(60,58,52,.55)'; g.fillRect(0, 0, n, 4); g.fillRect(0, 0, 4, n); g.fillStyle = 'rgba(255,255,250,.12)'; g.fillRect(0, 4, n, 3); for (let i = 0; i < 18; i++) { const x = rnd(i, 61) * n, h = 40 + rnd(i, 62) * n * 0.6, q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, `rgba(58,54,46,${0.1 + rnd(i, 63) * 0.16})`); q.addColorStop(1, 'rgba(58,54,46,0)'); g.fillStyle = q; g.fillRect(x, 4, 4 + rnd(i, 64) * 26, h); } },
   painted: (g, n) => { painters.plaster('#c9c5b4')(g, n); g.fillStyle = '#5f8272'; g.fillRect(0, n / 2, n, n / 2); g.fillStyle = '#3f5b4f'; g.fillRect(0, n / 2 - 4, n, 5); for (let i = 0; i < 34; i++) { g.fillStyle = i % 3 ? 'rgba(196,190,172,.75)' : 'rgba(112,96,74,.6)'; g.beginPath(); g.ellipse(rnd(i, 71) * n, rnd(i, 72) * n, 3 + rnd(i, 73) * 20, 3 + rnd(i, 74) * 14, rnd(i, 75) * 3, 0, 7); g.fill(); } grain(g, n, 16, 31); },
   mosaic: (base, line) => (g, n) => { g.fillStyle = line; g.fillRect(0, 0, n, n); const k = 16, w = n / k; for (let i = 0; i < k * k; i++) { if (rnd(i, 81) > 0.975) continue; const v = 0.86 + rnd(i, 82) * 0.22; g.fillStyle = `rgb(${base.map((c) => c * v | 0).join()})`; g.fillRect((i % k) * w + 1.5, (i / k | 0) * w + 1.5, w - 3, w - 3); } grain(g, n, 14, 33); },
-  rust: (g, n) => { painters.metal(g, n); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${96 + rnd(i, 91) * 50 | 0},${48 + rnd(i, 92) * 22 | 0},26,${0.12 + rnd(i, 93) * 0.3})`; g.beginPath(); g.ellipse(rnd(i, 94) * n, rnd(i, 95) * n, 8 + rnd(i, 96) * 60, 12 + rnd(i, 97) * 90, 0, 0, 7); g.fill(); } grain(g, n, 26, 35); },
+  rust: (g, n) => { painters.metal(g, n); g.fillStyle = 'rgba(104,70,50,.68)'; g.fillRect(0, 0, n, n); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${96 + rnd(i, 91) * 50 | 0},${48 + rnd(i, 92) * 22 | 0},26,${0.12 + rnd(i, 93) * 0.3})`; g.beginPath(); g.ellipse(rnd(i, 94) * n, rnd(i, 95) * n, 8 + rnd(i, 96) * 60, 12 + rnd(i, 97) * 90, 0, 0, 7); g.fill(); } grain(g, n, 26, 35); },
   asphalt: (g, n) => { painters.flat('#55544f', 34)(g, n); g.strokeStyle = 'rgba(24,23,20,.6)'; for (let i = 0; i < 9; i++) { g.lineWidth = 1 + rnd(i, 51) * 2; let x = rnd(i, 52) * n, y = rnd(i, 53) * n, a = rnd(i, 54) * 6; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { a += rnd(i * 9 + k, 55) - 0.5; x += Math.cos(a) * 28; y += Math.sin(a) * 28; g.lineTo(x, y); } g.stroke(); } },
 });
-Object.assign(DEFS, { panel: [painters.panel, 3], paintG: [painters.painted, 3], tileW: [painters.mosaic([198, 200, 192], '#8c8c82'), 2], tileB: [painters.mosaic([92, 128, 146], '#6f7a7c'), 1.6], balcony: [painters.planks('#8a9a8c', 'rgba(40,44,38,.6)'), 1.6], rust: [painters.rust, 4], asphalt: [painters.asphalt, 5] });
-Object.assign(DEFS, { paperA: [painters.wallpaper('#a99f7c', '#6f6a45', 'flower'), 1.6], paperB: [painters.wallpaper('#8d9a8c', '#5a6b60', 'stripe'), 1.6], paperC: [painters.wallpaper('#b08f72', '#7c4a38', 'flower'), 1.6], paperD: [painters.wallpaper('#9c9688', '#6e6a60', 'stripe'), 1.6] });
-const BUMP = { panel: 1, rust: 2, balcony: 2, asphalt: 1, brick: 3, roofR: 4, roofG: 4, roofB: 4, wood: 2.5, floor: 1.5, metal: 2, concrete: 1, furn: 1.5, crate: 2 };
+Object.assign(painters, {
+  tar: (g, n) => { painters.flat('#4a4946', 30)(g, n); for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(18,18,17,.7)'; g.fillRect(0, i * n / 4, n, 4); g.fillStyle = 'rgba(120,118,108,.16)'; g.fillRect(0, i * n / 4 + 4, n, 7); } for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? 'rgba(92,98,58,.3)' : 'rgba(22,22,20,.3)'; g.beginPath(); g.ellipse(rnd(i, 41) * n, rnd(i, 42) * n, 8 + rnd(i, 43) * 46, 5 + rnd(i, 44) * 24, rnd(i, 45) * 3, 0, 7); g.fill(); } },
+  // Панель: дрібний щебінь у бетоні, тріщини, шов по краю
+  panel2: (g, n) => { painters.panel(g, n); for (let i = 0; i < 2600; i++) { const v = 90 + rnd(i, 141) * 120 | 0; g.fillStyle = `rgba(${v},${v - 4},${v - 14},.34)`; const r = 1 + rnd(i, 144) * 2.6; g.fillRect(rnd(i, 142) * n, 6 + rnd(i, 143) * (n - 6), r, r); } g.strokeStyle = 'rgba(40,38,34,.55)'; for (let i = 0; i < 5; i++) { g.lineWidth = 0.8 + rnd(i, 151); let x = rnd(i, 152) * n, y = rnd(i, 153) * n; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += (rnd(i * 9 + k, 155) - 0.5) * 34; y += rnd(i * 9 + k, 156) * 26; g.lineTo(x, y); } g.stroke(); } },
+});
+Object.assign(DEFS, { lino: [painters.mosaic([132, 112, 80], '#6a5a42'), 2.4], tar: [painters.tar, 4], panel: [painters.panel2, 3], paintG: [painters.painted, 3], tileW: [painters.mosaic([198, 200, 192], '#8c8c82'), 2], tileB: [painters.mosaic([92, 128, 146], '#6f7a7c'), 1.6], balcony: [painters.planks('#8a9a8c', 'rgba(40,44,38,.6)'), 1.6], rust: [painters.rust, 4], asphalt: [painters.asphalt, 5] });
+Object.assign(DEFS, { paperA: [painters.wallpaper('#a99f7c', '#6f6a45', 'flower'), 1.2], paperB: [painters.wallpaper('#8d9a8c', '#5a6b60', 'stripe'), 1.2], paperC: [painters.wallpaper('#b08f72', '#7c4a38', 'flower'), 1.2], paperD: [painters.wallpaper('#9c9688', '#6e6a60', 'stripe'), 1.2] });
+const BUMP = { tar: 2, panel: 1.6, rust: 2, balcony: 2, asphalt: 1, brick: 3, roofR: 4, roofG: 4, roofB: 4, wood: 2.5, floor: 1.5, metal: 2, concrete: 1, furn: 1.5, crate: 2 };
 
+/** Час на стінах: великі плями, патьоки від дощу, сирість знизу. Ламає повтор текстури, бо рахується в координатах світу. */
+const AGED = new Set(['plasterW', 'plasterY', 'plasterB', 'brick', 'panel', 'concrete', 'tileW', 'tileB', 'paintG', 'wood', 'rust', 'metal', 'tar', 'trim', 'paperA', 'paperB', 'paperC', 'paperD', 'floor', 'lino', 'balcony']), PEEL = { plasterW: '.52,.5,.46', plasterY: '.5,.47,.41', plasterB: '.47,.46,.43', paperA: '.42,.4,.35', paperB: '.42,.4,.35', paperC: '.42,.4,.35', paperD: '.42,.4,.35', paintG: '.47,.45,.4', tileW: '.3,.29,.27', tileB: '.3,.29,.27' };
+function aged(m, name) {
+  const peel = PEEL[name];
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAge; varying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAge = (modelMatrix * vec4(position, 1.)).xyz; vUp = abs(normal.y);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vAge; varying float vUp;
+float aH(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float aN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(aH(i), aH(i+vec2(1,0)), f.x), mix(aH(i+vec2(0,1)), aH(i+1.), f.x), f.y); }`).replace('#include <map_fragment>', `#include <map_fragment>
+{ vec2 q = vUp > .5 ? vAge.xz : vec2(vAge.x + vAge.z, vAge.y); float big = aN(q * .37 + 7.), mid = aN(q * 1.6 + 31.), fine = aN(q * 7.), runs = vUp > .5 ? .5 : aN(vec2(q.x * 3.1, q.y * .16)) * aN(vec2(q.x * 11., q.y * .5));
+  diffuseColor.rgb *= .8 + .34 * big; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.52, .48, .4), smoothstep(.36, .76, runs) * .6);
+  ${peel ? `float pv = big * .4 + mid * .3 + aN(q * 4.3) * .17 + fine * .08 + aN(q * 19.) * .07, pe = smoothstep(.655, .672, pv), rimP = smoothstep(.635, .66, pv) - pe; diffuseColor.rgb = mix(diffuseColor.rgb * (1. - rimP * .35), pow(vec3(${peel}), vec3(2.2)) * (.7 + .5 * fine) * (.8 + .4 * mid), pe);` : ''}
+  if (vUp > .5) diffuseColor.rgb *= .78 + .36 * mid; }`);
+  };
+  m.customProgramCacheKey = () => `aged${peel ?? ''}`; return m;
+}
 export function makeMaterials() {
   const out = {};
   for (const [k, [paint, tile]] of Object.entries(DEFS)) {
     const m = new THREE.MeshLambertMaterial({ map: tex(canvas(512, paint)) });
     if (BUMP[k]) { m.bumpMap = m.map; m.bumpScale = BUMP[k]; }
-    m.userData.tile = tile; out[k] = m;
+    m.userData.tile = tile; out[k] = AGED.has(k) ? aged(m, k) : m;
   }
   return out;
 }

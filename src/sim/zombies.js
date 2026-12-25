@@ -53,15 +53,15 @@ export function stepZombie(world, z, dt) {
       if (z.lost < 1.2) { z.tx = p.x; z.tz = p.z; } // ще секунду «відчуває», куди побіг гравець
       if (z.lost > ZOMBIE.loseAfter) { z.state = 'search'; z.timer = 9; z.aware = 0.55; }
       gx = z.tx; gz = z.tz; speed = z.speed;
-      const car = p.vehicle === null ? null : world.carOf(p), d = car ? carDistance(car, z.x, z.z) + 0.75 : Math.hypot(p.x - z.x, p.z - z.z), dy = Math.abs(p.y - z.y);
+      const car = p.vehicle === null ? null : world.carOf(p), d = car ? carDistance(car, z.x, z.z) + 0.75 : Math.hypot(p.x - z.x, p.z - z.z), up = p.y - z.y, reach = up < ZOMBIE.reachUp && up > -1.6;
       if (z.attack > 0) {
         z.attack -= dt; speed = 0.6;
         if (z.attack <= 0) {
           z.cool = ZOMBIE.cooldown;
-          if (d < 1.95 && dy < 1.6 && col.clear(z.x, z.y + 1.2, z.z, p.x, p.y + 0.9, p.z))
+          if (d < 1.95 && reach && col.clear(z.x, z.y + 1.2, z.z, p.x, p.y + 0.9, p.z))
             world.hurt(p, rng.range(...ZOMBIE.damage), 'zombie', rng.chance(ZOMBIE.bleedChance), z);
         }
-      } else if (d < 1.5 && dy < 1.6) {
+      } else if (d < 1.5 && reach) {
         speed = 0;
         if (z.cool < 0) { z.attack = ZOMBIE.windup; world.emit({ type: 'swing', id: z.id, x: z.x, y: z.y, z: z.z }); }
       }

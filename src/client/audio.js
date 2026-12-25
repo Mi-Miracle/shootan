@@ -47,6 +47,8 @@ export class Sound {
   hit(pos) { this.hiss(0.12, 900, 0.4, { end: 180, pos }); this.tone(0.1, 130, 60, 0.35, { pos }); }
   step(surface, loud) { const [f, v] = { wood: [420, 0.2], water: [1200, 0.18], grass: [1500, 0.075], road: [800, 0.1] }[surface]; this.hiss(surface === 'water' ? 0.25 : 0.09, f * (0.85 + Math.random() * 0.3), v * loud, { type: surface === 'grass' ? 'bandpass' : 'lowpass', end: f * 0.5 }); if (surface === 'wood') this.tone(0.07, 110, 70, 0.14 * loud); }
   growl(pos, angry) { const f = 75 + Math.random() * 45; this.tone(angry ? 0.75 : 1.2, f * (angry ? 1.6 : 1), f * 0.75, angry ? 0.42 : 0.24, { type: 'sawtooth', trem: angry ? 31 : 19, pos, range: 48 }); this.hiss(angry ? 0.6 : 0.9, 600, angry ? 0.12 : 0.06, { type: 'bandpass', q: 2, end: 350, pos, range: 48 }); }
+  /** Щабель драбини під ногою. */
+  rung(loud = 1) { this.tone(0.16, 520 + Math.random() * 130, 430, 0.045 * loud, { type: 'triangle' }); this.hiss(0.05, 1900, 0.07 * loud, { type: 'bandpass', q: 2 }); this.tone(0.06, 120, 80, 0.09 * loud); }
   /** Голоси тварин. */
   animal(kind, pos, scared) {
     const o = (r, x = {}) => ({ pos, range: r, ...x });

@@ -45,6 +45,7 @@ export const P = (m, geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) =>
 
 const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint'];
 export function merge(parts) {
+  if (merge.wreck) parts = merge.wreck(parts); // побита річ: див. ruined() у homeprops.js
   const by = KINDS.map((k) => parts.filter((g) => (g.userData.m ?? 'matte') === k)), used = by.map((l, i) => [l, i]).filter(([l]) => l.length);
   const g = mergeGeometries(used.map(([l]) => mergeGeometries(l)), true);
   g.groups.forEach((q, i) => { q.materialIndex = used[i][1]; }); g.computeBoundingSphere(); g.computeBoundingBox();

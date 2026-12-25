@@ -19,7 +19,7 @@ export function makeItem(uid, item, count = 1, extra = {}) {
 }
 
 /** Чи бере це сховище такі речі: у підсумок для магазинів яблуко не покладеш. */
-export const accepts = (owner, it) => { const o = owner.item && ITEMS[owner.item].only; return !o || o.includes(ITEMS[it.item].kind); };
+export const accepts = (owner, it) => { const o = owner.item && ITEMS[owner.item].only; return !o || o.includes(ITEMS[it.item].kind) || (!!ITEMS[it.item].fish && o.includes('fish')); };
 /** Річ із чимось усередині: у сумку її вже не покладеш. */
 export const loaded = (it) => !!it.cargo?.length || !!it.soup || (ITEMS[it.item].kind === 'cookware' && it.water > 0) || (ITEMS[it.item].kind === 'wear' && Object.values(it.att ?? {}).some(Boolean));
 

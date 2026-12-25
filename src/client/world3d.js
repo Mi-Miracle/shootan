@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { P, ball, cyl, merge, MATS } from './parts.js';
 import { CampView } from './campfire3d.js';
 import { Flame, flameMat } from './flame.js';
+import { itemModel } from './items3d.js';
+import { FISH } from '../sim/fishing.js';
 
 /* Дощ, вогнища й кинуте каміння. */
 const DROPS = 2600, BOX = 26;
@@ -15,11 +17,14 @@ export class World3D {
   }
   /** Поплавець і волосінь того, хто рибалить. */
   angle(world, t) {
-    const p = [...world.players.values()].find((q) => q.alive && q.action?.type === 'fish'), a = p?.action; if (!a) { if (this.float) this.float.visible = this.line.visible = false; return; }
+    const p = [...world.players.values()].find((q) => q.alive && q.action?.type === 'fish'), a = p?.action; if (!a) { if (this.float) this.float.visible = this.line.visible = false; if (this.prey) { this.scene.remove(this.prey); this.prey = null; } return; }
     if (!this.float) { this.float = new THREE.Mesh(merge([P('matte', ball(0.032, 2), '#c4412c', [0, 0.012, 0]), P('matte', ball(0.031, 2), '#eee7d2', [0, -0.006, 0]), P('matte', cyl(0.004, 0.004, 0.1, 8), '#c4412c', [0, 0.06, 0])]), MATS); this.line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(39), 3)), new THREE.LineBasicMaterial({ color: '#dfe6e4', transparent: true, opacity: 0.55 })); this.line.frustumCulled = false; this.scene.add(this.float, this.line); }
-    const y = Math.sin(t * 1.9) * 0.012 + (a.on ? -0.05 - Math.abs(Math.sin(t * 13)) * 0.07 : Math.min(0, Math.sin(t * 0.7) * 0.01)), f = this.float.position.set(a.at.x + (a.on ? Math.sin(t * 9) * 0.05 : 0), y, a.at.z); this.float.rotation.set(Math.sin(t * 1.3) * 0.12 + (a.on ? 0.5 : 0), 0, 0.1);
-    const U = p.pitch, F = 1.4 * (Math.cos(U) - 0.31 * Math.sin(U)), s = [p.x - Math.sin(p.yaw) * F + Math.cos(p.yaw) * 0.17, p.y + (p.crouched ? 1 : 1.65) + 1.4 * (Math.sin(U) + 0.31 * Math.cos(U)), p.z - Math.cos(p.yaw) * F - Math.sin(p.yaw) * 0.17], // кінчик вудки на екрані
-      P3 = this.line.geometry.attributes.position; for (let i = 0; i < 13; i++) { const k = i / 12; P3.setXYZ(i, s[0] + (f.x - s[0]) * k, s[1] + (f.y + 0.1 - s[1]) * k - Math.sin(k * 3.14) * (a.on ? 0.04 : 0.28), s[2] + (f.z - s[2]) * k); } P3.needsUpdate = true; this.float.visible = this.line.visible = true;
+    const fight = a.fight, fly = Math.min(1, a.t / 0.55), F = 1.4 * (Math.cos(p.pitch) - 0.31 * Math.sin(p.pitch)), s = this.tip ? [this.tip.x, this.tip.y, this.tip.z] : [p.x - Math.sin(p.yaw) * F, p.y + 1.65 + 1.4 * Math.sin(p.pitch), p.z - Math.cos(p.yaw) * F]; // кінчик вудки на екрані
+    const sunk = fight ? -0.1 : a.on ? -0.05 - Math.abs(Math.sin(t * 13)) * 0.07 : Math.sin(t * 1.9) * 0.012, wob = fight ? (a.hard ? 0.35 : 0.12) : a.on ? 0.05 : 0, side = Math.sin(t * (a.hard ? 5 : 1.7)) * wob, end = [a.at.x - a.dir[1] * side, sunk, a.at.z + a.dir[0] * side], f = this.float.position.set(...end.map((v, i) => s[i] + (v - s[i]) * fly)); f.y += Math.sin(fly * 3.14) * 1.1;
+    this.float.rotation.set(Math.sin(t * 1.3) * 0.12 + (a.on || fight ? 0.5 : 0), 0, 0.1); this.float.visible = a.float; const sag = fight ? 0.1 * (1 - Math.min(1, fight.pull * 1.6)) : a.on ? 0.04 : 0.28;
+    const P3 = this.line.geometry.attributes.position; for (let i = 0; i < 13; i++) { const k = i / 12; P3.setXYZ(i, s[0] + (f.x - s[0]) * k, s[1] + (f.y + (a.float ? 0.08 : 0) - s[1]) * k - Math.sin(k * 3.14) * sag, s[2] + (f.z - s[2]) * k); } P3.needsUpdate = true; this.line.visible = true;
+    if (this.prey?.userData.id !== fight?.id) { if (this.prey) this.scene.remove(this.prey); this.prey = null; if (fight) { this.prey = itemModel({ item: fight.id, count: 1 }); this.prey.userData.id = fight.id; const [lo, hi] = FISH[fight.id].kg; this.prey.scale.setScalar(0.85 + 0.6 * Math.min(1, (fight.kg - lo) / (hi - lo))); this.scene.add(this.prey); } }
+    if (this.prey) { const up = a.hard ? Math.max(0, Math.sin(t * 6)) ** 3 : 0; this.prey.position.set(f.x, -0.11 + up * 0.16, f.z); this.prey.rotation.set(0, Math.atan2(-a.dir[0], -a.dir[1]) + (a.hard ? Math.PI : 0) + Math.sin(t * (a.hard ? 17 : 7)) * 0.35, Math.PI / 2 - 0.2 + Math.sin(t * 8) * 0.25 * (a.hard ? 1 : 0.3), 'YXZ'); }
   }
   update(world, cam, dt, t, fx) {
     this.angle(world, t);

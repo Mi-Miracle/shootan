@@ -67,11 +67,6 @@ test('Заграва: попередження, шкода просто неба
   const b = w.map.buildings.find((q) => q.inside), i = b.inside; stand(p, (i.minX + i.maxX) / 2, w.map.terrain.height((i.minX + i.maxX) / 2, (i.minZ + i.maxZ) / 2) + 0.3, (i.minZ + i.maxZ) / 2); run(w, 0.5); p.hp = 80; p.rad = 0; run(w, 3); assert.ok(p.hp >= 79.9, `під дахом ${p.hp}`);
   const n = w.storm.n; run(w, RIFT.peak); assert.equal(w.storm.phase, 'calm'); assert.equal(w.storm.n, n + 1); const s = w.save(), [u] = fresh(); assert.ok(u.load(JSON.parse(JSON.stringify(s)))); assert.equal(u.storm.n, n + 1);
 });
-test('Риболовля: клює, підсічка вчасно дає рибу, рано ні', () => {
-  const [w, p] = fresh(); p.gear.carry = w.make('rod'); p.held = null; const T = w.map.terrain; let at; for (let x = 0; x < 600 && !at; x += 0.5) if (T.height(x, 0) < 0.15) at = x - 1; stand(p, at, T.height(at, 0), 0); w.setInput(1, { yaw: -Math.PI / 2, pitch: -0.7 }); run(w, 0.4);
-  assert.equal(w.findInteract(p)?.kind, 'pond'); w.action(1, { type: 'interact' }); assert.equal(p.action?.type, 'fish'); w.action(1, { type: 'interact' }); assert.equal(p.action, null); run(w, 1);
-  w.action(1, { type: 'interact' }); assert.equal(p.action?.type, 'fish'); for (let i = 0; i < HUNT.bite[1] / TICK + 9 && !p.action.on; i++) { p.warmth = 90; w.step(TICK); } assert.ok(p.action.on); w.action(1, { type: 'interact' }); assert.ok(takeItem(p, 'fish', 1) || [...w.loot.values()].some((l) => l.it.item === 'fish')); assert.equal(ITEMS[ITEMS.fish.cooked].kind, 'food');
-});
 test('Сильце: ловить зайця, лише коли гравець далеко', () => {
   const [w, p] = fresh(); let got = 0; for (let n = 0; n < 8; n++) { const it = w.make('snare'); w.stow(p, it); const f = w.locate(p, it.uid); w.useItem(p, f.it.uid); }
   const set = [...w.loot.values()].filter((l) => l.it.set > 0); assert.ok(set.length >= 1, 'поставлено'); const [x, z] = [p.x, p.z]; for (const l of set) l.it.set = 2; run(w, 4); assert.ok(set.every((l) => l.it.set > 0), 'поруч не ловить');

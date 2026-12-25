@@ -12,7 +12,7 @@ export const ATT = {
   engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Сидіння',
   pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
   plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр',
-  lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
+  lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', line: 'Волосінь', hook: 'Гачок, блешня', float: 'Поплавець', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
   fover: 'Над вогнем', fgrate: 'Решітка', fside1: 'Поруч', fside2: 'Поруч', froof: 'Навіс',
   pot: 'Посуд', pot2: 'Плита', pot3: 'Плита', pot4: 'На жарі', spit1: 'Рожен', spit2: 'Рожен', spit3: 'Рожен', grill1: 'Решітка', grill2: 'Решітка', dry1: 'Сушити', dry2: 'Сушити', dry3: 'Сушити', dry4: 'Сушити', dry5: 'Сушити', dry6: 'Сушити',
   battery: 'Акумулятор', plug: 'Свічка', wheel1: 'Колесо ПЛ', wheel2: 'Колесо ПП', wheel3: 'Колесо ЗЛ', wheel4: 'Колесо ЗП',
@@ -131,7 +131,20 @@ export const ITEMS = {
   seeker: { name: 'Детектор «Шукач»', kind: 'gadget', size: [2, 2] },
   oracle: { name: 'Детектор «Око»', kind: 'gadget', size: [2, 2] },
   tossbolt: { name: 'Болти зі стрічкою', kind: 'material', stack: 20, size: [1, 1] },
-  rod: { name: 'Вудка', kind: 'gadget', size: [5, 1] },
+  // Вудки: test: скільки кілограмів тримає, throw: як далеко кидає, reel: швидкість підмотування, rig: з чим її знаходять. Снасті tackle: hold кг, frail: шанс зламатися на рибі, rank: що чіпляти першим
+  rod: { name: 'Вудка', kind: 'gadget', size: [5, 1], att: ['line', 'hook', 'float'], hp: 60, test: 6, throw: 7, reel: 1, rig: ['gutline', 'bonehook'] },
+  spinrod: { name: 'Спінінг', kind: 'gadget', size: [5, 1], att: ['line', 'hook', 'float'], hp: 110, test: 15, throw: 15, reel: 1.5, rig: ['fishline', 'spoonlure'] },
+  gutline: { name: 'Волосінь із кишок', kind: 'tackle', att: 'line', size: [1, 1], hp: 20, hold: 1.8, rank: 1 },
+  fishline: { name: 'Волосінь', kind: 'tackle', att: 'line', size: [1, 1], hp: 40, hold: 4.5, rank: 2 },
+  braidline: { name: 'Плетений шнур', kind: 'tackle', att: 'line', size: [1, 1], hp: 70, hold: 12, rank: 3 },
+  bonehook: { name: 'Кістяний гачок', kind: 'tackle', att: 'hook', stack: 6, size: [1, 1], frail: 0.2, rank: 1 },
+  fishhook: { name: 'Гачок', kind: 'tackle', att: 'hook', stack: 10, size: [1, 1], frail: 0.06, rank: 2 },
+  spoonlure: { name: 'Блешня', kind: 'tackle', att: 'hook', stack: 4, size: [1, 1], frail: 0.04, lure: true },
+  bobber: { name: 'Поплавець', kind: 'tackle', att: 'float', stack: 4, size: [1, 1], rank: 1 },
+  worm: { name: 'Черв\'яки', kind: 'tackle', stack: 20, size: [1, 1] },
+  maggot: { name: 'Опариш', kind: 'tackle', stack: 20, size: [1, 1] },
+  tacklebox: { name: 'Скринька для снастей', kind: 'module', att: 'pouch', size: [2, 2], cargo: [4, 3], only: ['tackle'] },
+  fishtrap: { name: 'Верша', kind: 'gadget', size: [4, 2], hp: 40 },
   snare: { name: 'Сильце', kind: 'gadget', stack: 3, size: [1, 1] },
   leadcase: { name: 'Свинцевий футляр', kind: 'module', att: 'pouch', size: [2, 2], cargo: [2, 2], only: ['find'], shield: true },
   ...RELICS,
@@ -189,7 +202,14 @@ export const ITEMS = {
   jerky: { name: 'В\'ялене м\'ясо', kind: 'food', stack: 8, size: [1, 1], food: 36, time: 1.6 },
   pemmican: { name: 'Пемікан', kind: 'food', stack: 6, size: [1, 1], food: 62, water: 2, time: 2 },
   haunch: { name: 'Окіст', kind: 'material', stack: 1, size: [3, 2] },
-  fish: { name: 'Сира риба', kind: 'food', stack: 4, size: [2, 1], food: 14, raw: true, cooked: 'friedfish', time: 2 },
+  // Риба: дрібну смажать цілою, велику (cut у fishing.js) спершу ріжуть на філе
+  ...Object.fromEntries(Object.entries({ fish: 'Карась', roach: 'Плітка', perch: 'Окунь', goby: 'Бичок', bream: 'Лящ', mullet: 'Кефаль', flounder: 'Камбала' }).map(([k, name]) => [k, { name, kind: 'food', fish: true, stack: 4, size: [2, 1], food: 14, raw: true, cooked: 'friedfish', dried: 'dryfish', time: 2 }])),
+  ...Object.fromEntries(Object.entries({ carp: ['Короп', [3, 2]], pike: ['Щука', [4, 1]], catfish: ['Сом', [5, 2]], seabass: ['Лаврак', [3, 2]] }).map(([k, [name, size]]) => [k, { name, kind: 'food', fish: true, stack: 1, size, food: 20, raw: true, time: 4 }])),
+  glowfin: { name: 'Світлоперка', kind: 'food', fish: true, stack: 1, size: [2, 1], food: 12, raw: true, cooked: 'glowfillet', time: 2 },
+  glowfillet: { name: 'Смажена світлоперка', kind: 'food', stack: 2, size: [2, 1], food: 34, water: 4, time: 2.4, burns: 'charred', med: { spring: 60 }, dose: 3 },
+  fillet: { name: 'Філе риби', kind: 'food', stack: 6, size: [1, 1], food: 16, raw: true, cooked: 'friedfillet', dried: 'dryfish', time: 2 },
+  friedfillet: { name: 'Смажене філе', kind: 'food', stack: 6, size: [1, 1], food: 44, water: 5, time: 2.2, burns: 'charred' },
+  dryfish: { name: 'В\'ялена риба', kind: 'food', stack: 6, size: [1, 1], food: 32, water: -4, time: 2 },
   friedfish: { name: 'Смажена риба', kind: 'food', stack: 4, size: [2, 1], food: 38, water: 4, time: 2, burns: 'charred' },
   liver: { name: 'Печінка', kind: 'food', stack: 4, size: [1, 1], food: 16, water: 4, raw: true, cooked: 'offal', time: 2 },
   heart: { name: 'Серце', kind: 'food', stack: 4, size: [1, 1], food: 14, raw: true, cooked: 'offal', time: 2 },
@@ -251,6 +271,7 @@ export const ITEMS = {
   plug: { name: 'Свічка запалювання', kind: 'part', att: 'plug', size: [1, 1] },
   wheel: { name: 'Колесо', kind: 'part', att: 'wheel', size: [3, 3] },
   // Скрині й ящики: носять у руках, ставлять на землю або на багажне місце авто. dim: габарити моделі [ширина, висота, довжина]
+  keepnet: { name: 'Садок', kind: 'box', size: [2, 3], slots: ['carry'], cargo: [6, 5], only: ['fish'], dim: [0.42, 0.62, 0.42] },
   toolcase: { name: 'Кейс', kind: 'box', size: [4, 2], slots: ['carry'], cargo: [4, 3], dim: [0.5, 0.2, 0.36] },
   cooler: { name: 'Термоящик', kind: 'box', size: [4, 3], slots: ['carry'], cargo: [4, 4], dim: [0.52, 0.38, 0.36] },
   plasticbox: { name: 'Пластиковий контейнер', kind: 'box', size: [4, 3], slots: ['carry'], cargo: [6, 4], dim: [0.62, 0.36, 0.42] },
@@ -371,6 +392,8 @@ for (const [t, rows] of Object.entries({
   home: [['cells', 6, 1, 4], ['penlight', 4, 1, 1], ['torchlight', 1.2, 1, 1], ['dosimeter', 1.2, 1, 1], ['rod', 1.5, 1, 1]], shop: [['cells', 9, 2, 6], ['penlight', 4, 1, 1], ['torchlight', 2, 1, 1], ['rod', 2, 1, 1]], medical: [['iodar', 7, 1, 3], ['dosimeter', 2, 1, 1]], farm: [['snare', 4, 1, 2], ['rod', 3, 1, 1]], garage: [['cells', 5, 1, 4], ['torchlight', 4, 1, 1], ['searchlight', 1.6, 1, 1], ['tossbolt', 9, 4, 12], ['beeper', 1, 1, 1], ['tuner', 1.4, 1, 1], ['dosimeter', 1.5, 1, 1], ['rod', 1.5, 1, 1]],
   military: [['cells', 6, 2, 6], ['searchlight', 1.6, 1, 1], ['gunlight2', 1.6, 1, 1], ['beeper', 3, 1, 1], ['seeker', 1.4, 1, 1], ['oracle', 0.4, 1, 1], ['dosimeter', 5, 1, 1], ['iodar', 5, 1, 3], ['leadcase', 2.5, 1, 1], ['tuner', 1.6, 1, 1]], hunter: [['snare', 6, 1, 2]], worker: [['tossbolt', 6, 3, 8]], soldier: [['beeper', 0.8, 1, 1], ['iodar', 3, 1, 2], ['dosimeter', 2, 1, 1]], medic: [['iodar', 5, 1, 3]], lab: [['iodar', 8, 1, 4], ['dosimeter', 8, 1, 1], ['tuner', 5, 1, 1], ['leadcase', 5, 1, 1], ['beeper', 5, 1, 1], ['seeker', 4, 1, 1], ['oracle', 1.5, 1, 1], ['tossbolt', 4, 5, 12]],
 })) LOOT_TABLES[t].push(...rows);
+// Рибальські снасті
+for (const [t, rows] of Object.entries({ home: [['fishline', 1.5, 1, 1], ['fishhook', 1.8, 1, 4], ['bobber', 1.2, 1, 2]], shop: [['fishline', 3, 1, 2], ['fishhook', 3, 2, 6], ['bobber', 2, 1, 2], ['spoonlure', 1.6, 1, 2], ['spinrod', 0.9, 1, 1], ['tacklebox', 1, 1, 1]], farm: [['fishline', 3, 1, 1], ['fishhook', 4, 1, 5], ['worm', 4, 4, 10], ['keepnet', 2, 1, 1], ['fishtrap', 2, 1, 1]], garage: [['spinrod', 1.2, 1, 1], ['braidline', 1.2, 1, 1], ['spoonlure', 2, 1, 2], ['tacklebox', 1.6, 1, 1], ['keepnet', 1.2, 1, 1]], hunter: [['fishline', 3, 1, 1], ['fishhook', 4, 1, 4], ['braidline', 1.5, 1, 1], ['worm', 3, 3, 8]] })) LOOT_TABLES[t].push(...rows);
 // Одяг, спорядження й моди: скільки ваги таблиці віддано кожній групі з wear.js
 for (const [t, shares] of Object.entries({
   home: { civ: 34, hunt: 3 }, shop: { civ: 16 }, medical: { med: 16 }, farm: { hunt: 17, work: 10 }, garage: { work: 26 }, military: { mil: 46, tac: 13 },

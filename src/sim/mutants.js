@@ -11,7 +11,7 @@ export const ABODE = { redforest: 0.2, lab: 0.16, npp: 0.12, duga: 0.1, dump: 0.
 export const mutantOdds = (place) => (place ? ABODE[place] ?? 0.02 : 0.05);
 const HOME = { shade: [null, 'redforest', 'lab'], whisper: ['lab', 'npp', 'duga', 'city'], bloat: ['dump', 'factory', 'npp', 'redforest'], hurler: ['duga', 'army', 'factory', 'lab'], leaper: [null, 'village', 'town', 'city', 'redforest'] };
 export function pickMutant(r, place) { const l = Object.entries(HOME).map(([k, p]) => [k, p.includes(place) ? 4 : 1]); let k = r.next() * l.reduce((s, q) => s + q[1], 0); for (const [n, w] of l) if ((k -= w) < 0) return n; return 'leaper'; }
-const TROPHY = { shade: 'veilgland', leaper: 'springtendon', whisper: 'thirdeye', bloat: 'bilesac', hurler: 'floatbone' };
+export const TROPHY = { shade: 'veilgland', leaper: 'springtendon', whisper: 'thirdeye', bloat: 'bilesac', hurler: 'floatbone' };
 export const trophy = (world, z) => { const t = TROPHY[z.kind]; if (t) { const it = world.make(t); putInCargo(z, it, 5, 0, 0); } };
 
 /** Хмара, що їсть очі й легені: { x, y, z, r, t }. */

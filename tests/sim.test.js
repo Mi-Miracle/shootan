@@ -8,6 +8,8 @@ import { allItems, countItem, containersOf, sizeOf, cargoSize, takeItem } from '
 import { ITEMS, LOOT_TABLES, fitsAtt, magFor, partFor, weaponStats } from '../src/sim/items.js';
 import { ILLS, suits } from '../src/sim/health.js';
 import { SPECIES, hurtAnimal, makeAnimal } from '../src/sim/animals.js';
+import { TROPHY } from '../src/sim/mutants.js';
+import { FISH } from '../src/sim/fishing.js';
 import { JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombies.js';
 import { ANIMALS, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
 import { DRIVE, VEHICLES, carTrouble, makeCar, slotsOf, stepCar, toWorld } from '../src/sim/vehicles.js';
@@ -537,7 +539,7 @@ test('режими вогню: черга, одиночні, по три', () =>
   const m = arm(w, p, 'mp5', 30); run(w, 0.5); w.action('p', { type: 'gadget', uid: m.uid, do: 'mode', n: ITEMS.mp5.modes.indexOf('burst') }); const n = m.ammo; w.setInput('p', { fire: true }); w.step(); w.setInput('p', {}); run(w, 0.6); assert.equal(n - m.ammo, 3);
 });
 test('рецепти: усе існує, має розділ, і кожен матеріал десь береться', () => {
-  const found = new Set([...Object.values(LOOT_TABLES).flat().map((r) => r[0]), ...Object.values(SPECIES).flatMap((s) => Object.keys(s.give)), 'bone', 'fat', 'stick', 'stone', 'wood', 'tin', 'bottle', 'feather', 'antler', 'guts', 'hide', 'haunch', 'jerky']), made = new Set(Object.values(RECIPES).map((R) => R.out?.[0]));
+  const found = new Set([...Object.values(LOOT_TABLES).flat().map((r) => r[0]), ...Object.values(SPECIES).flatMap((s) => Object.keys(s.give)), 'bone', 'fat', 'stick', 'stone', 'wood', 'tin', 'bottle', 'feather', 'antler', 'guts', 'hide', 'haunch', 'jerky', 'rotmeat', ...Object.values(TROPHY), ...Object.keys(FISH)]), made = new Set(Object.values(RECIPES).map((R) => R.out?.[0]));
   for (const [id, R] of Object.entries(RECIPES)) { assert.ok(CATS[R.cat], `${id}: розділ`); assert.ok(R.time > 0 && R.about && R.name, id); if (R.out) assert.ok(ITEMS[R.out[0]] && R.out[1] <= (ITEMS[R.out[0]].stack ?? 1), `${id}: ${R.out}`); for (const t of [R.tool, R.with]) if (t) assert.ok(t === 'axe' || ITEMS[t], `${id}: ${t}`); for (const i of Object.keys(R.need)) assert.ok(ITEMS[i] && (found.has(i) || made.has(i)), `${id}: ${i} ніде взяти`); }
   assert.ok(Object.keys(RECIPES).length > 120); for (const c of Object.keys(CATS)) assert.ok(Object.values(RECIPES).some((R) => R.cat === c), c);
 });

@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import { P, ball, box, cyl, lathe, torus } from './parts.js';
 import { L, akMag, b, bore, guard, hook, itemParts, loop, pin, pr, ribs, screw, tube, wrap } from './items3d.js';
 import { blade, handle, mv, rod, wrapped } from './arms3d.js';
-import { pebble } from './campitems.js';
 
 /* Друга хвиля речей: зброя, інструменти-зброя, матеріали, дрібні пристрої, модулі вогнища в складеному вигляді. Осі ті самі, що в arms3d.js. */
-const H = Math.PI / 2, STEEL = '#4a4d50', DARK = '#26282a', BLACK = '#17181a', BRASS = '#b98d44', WOOD = '#94562c', WOOD2 = '#6b3d1f', LIGHT = '#8f9294', PINE = '#b08a58', BARK = '#6b5138', BARK2 = '#54402c', CORD = '#a08a5c', TIN = '#a9aca8', OLIVE = '#4f5638';
+const H = Math.PI / 2, STEEL = '#4a4d50', DARK = '#26282a', BLACK = '#17181a', BRASS = '#b98d44', WOOD = '#94562c', WOOD2 = '#6b3d1f', LIGHT = '#8f9294', PINE = '#b08a58', BARK = '#6b5138', BARK2 = '#54402c', CORD = '#a08a5c', TIN = '#a9aca8';
 const zOf = (g) => { g.computeBoundingBox(); return g.boundingBox; }, cutAt = (z) => (g) => { const q = zOf(g); return q.min.z > z; };
 const irons = (z, y) => [b('metal', 0.0042, 0.01, 0.006, BLACK, [-0.0062, y, z]), b('metal', 0.0042, 0.01, 0.006, BLACK, [0.0062, y, z])];
 const post = (z, y, base) => [b('metal', 0.012, y - base, 0.016, DARK, [0, (y + base) / 2 - 0.006, z]), P('metal', torus(0.0115, 0.002, 18), DARK, [0, y, z]), b('metal', 0.0024, 0.018, 0.0024, BLACK, [0, y - 0.0025, z])];

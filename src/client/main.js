@@ -15,7 +15,7 @@ import { Post } from './post.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Icons, groundMesh, itemKey, makeEnv } from './items3d.js';
-import { VEHICLES, carTrouble } from '../sim/vehicles.js';
+import { VEHICLES, carTrouble, surface as grip } from '../sim/vehicles.js';
 import { buildScenery } from './scenery.js';
 import { buildZone } from './zonescene.js';
 import { Sky } from './sky.js';
@@ -233,8 +233,11 @@ function frame(now) {
       if (!third) { camera.position.copy(m.body.localToWorld(new THREE.Vector3(...D.seat))); const o = input.yaw - car.yaw; camera.rotation.set(input.pitch + car.pitch * Math.cos(o) + (Math.random() - 0.5) * s, input.yaw, car.roll * Math.cos(o)); }
       else { const cp = Math.cos(input.pitch - 0.12), dir = new THREE.Vector3(Math.sin(input.yaw) * cp, -Math.sin(input.pitch - 0.12), Math.cos(input.yaw) * cp), y = p.y + D.h * 0.95, hit = map.col.raycast(p.x, y, p.z, dir.x, dir.y, dir.z, D.len * 1.55), l = Math.max(1.5, (hit ? hit.t - 0.3 : D.len * 1.55)); camera.position.set(p.x + dir.x * l, y + dir.y * l, p.z + dir.z * l); camera.position.y = Math.max(camera.position.y, map.terrain.height(camera.position.x, camera.position.z) + 0.4); camera.rotation.set(input.pitch - 0.12, input.yaw, 0); }
       if (car.hp < 30 && car.driver !== null && Math.random() < dt * 9) { const q = m.body.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.95, m.lampAt[2] + 0.5)); fx.smoke(q.x, q.y, q.z, car.hp < 12 ? '#1c1b1a' : '#8f8c86', 0.35, 1.6, 1.3, 0.45); }
-      if (car.slip > 3.5 && map.isRoad(car.x, car.z) && Math.random() < dt * 22) { const q = m.root.localToWorld(new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * D.track / 2, 0.12, D.base / 2)); fx.smoke(q.x, q.y, q.z, '#c9c7c1', 0.35, 1.1, 0.5, 0.35); }
-      if (Math.abs(car.speed) > 5 && !map.isRoad(car.x, car.z) && Math.random() < dt * 14) { const q = m.root.localToWorld(new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * D.track / 2, 0.15, D.base / 2 + 0.3)); fx.smoke(q.x, q.y, q.z, '#8f7d5e', 0.4, 1.2, 0.4, 0.3); }
+      const S = grip(w, car), wheel = (back = 0) => m.root.localToWorld(new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * D.track / 2, 0.12, D.base / 2 + back)), run = Math.abs(car.speed), grind = car.spinout > 0.25;
+      if (S.road && S.film > 0.25 && run > 5 && Math.random() < dt * (10 + run) * S.film) { const q = wheel(0.35); fx.smoke(q.x, q.y, q.z, '#c3ccd1', 0.3 + run * 0.02, 0.7, 0.9 + run * 0.05, 0.22 + car.float * 0.2); } // водяний пил
+      if (!S.road && (S.soft > 0.35 || grind) && (run > 3 || grind) && Math.random() < dt * 18) { const q = wheel(0.25); fx.matter({ x: q.x, y: q.y, z: q.z, dx: Math.sin(car.yaw), dz: Math.cos(car.yaw), vx: car.vx, vz: car.vz }, 'mud', 3, 3.5); } // грудки з-під коліс
+      if (S.road && S.film < 0.3 && car.slip > 3.5 && Math.random() < dt * 22) { const q = m.root.localToWorld(new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * D.track / 2, 0.12, D.base / 2)); fx.smoke(q.x, q.y, q.z, '#c9c7c1', 0.35, 1.1, 0.5, 0.35); }
+      if (run > 5 && !S.road && S.film < 0.3 && Math.random() < dt * 14) { const q = m.root.localToWorld(new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * D.track / 2, 0.15, D.base / 2 + 0.3)); fx.smoke(q.x, q.y, q.z, '#8f7d5e', 0.4, 1.2, 0.4, 0.3); }
     }
     sound.engine(!!car && !carTrouble(car) && mode === 'play' && me.alive, car?.speed, car?.throttle, car?.type);
     const base = 72 * Math.PI / 360, fov = lerp(72, Math.atan(Math.tan(base) / zoom) * 360 / Math.PI, vm.ads) + (car ? Math.min(8, Math.abs(car.speed) * 0.3) : me.pace > 5 ? 4 : 0); camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 12)); input.zoom = lerp(1, 1 / zoom, vm.ads);

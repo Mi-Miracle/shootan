@@ -10,13 +10,14 @@ import { ILLS, suits } from '../src/sim/health.js';
 import { SPECIES, hurtAnimal, makeAnimal } from '../src/sim/animals.js';
 import { JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombies.js';
 import { ANIMALS, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
-import { VEHICLES, carTrouble, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
+import { DRIVE, VEHICLES, carTrouble, makeCar, slotsOf, stepCar, toWorld } from '../src/sim/vehicles.js';
 import { fireSlots, makeFire, sip } from '../src/sim/camp.js';
 import { STATIONS, broadcast, freqOf, signal } from '../src/sim/radio.js';
 import { appable, exeOf } from '../tools/play.mjs';
 import { KITS } from '../src/sim/cheats.js';
 import { MODULES, WEARABLES, batter, wornStats } from '../src/sim/wear.js';
 import { GEAR_MODELS, GLOVES, PACKS, RIGID, WEAR } from '../src/client/wardrobe.js';
+import { VOICES, voice } from '../src/client/voices.js';
 import { breakForce, freshWear, mend, smash, wound } from '../src/sim/damage.js';
 
 const map = generateWorld();
@@ -169,7 +170,7 @@ test('машина стоїть рівно, стрибає з пагорба і 
 });
 test('машина штовхає машину', () => {
   const [w, p, v] = carTest(), f = [-Math.sin(v.yaw), -Math.cos(v.yaw)], o = w.vehicles[1]; Object.assign(o, { x: v.x + f[0] * 9, z: v.z + f[1] * 9, yaw: v.yaw, settled: false }); o.y = map.terrain.height(o.x, o.z); w.vehicles = [v, o]; const x = o.x, z = o.z;
-  w.enterCar(p, v); w.setInput('p', { mz: 1 }); run(w, 3); assert.ok(Math.hypot(o.x - x, o.z - z) > 0.5); assert.ok(Math.hypot(o.x - v.x, o.z - v.z) > 2.5);
+  w.enterCar(p, v); w.setInput('p', { mz: 1 }); run(w, 3); assert.ok(Math.hypot(o.x - x, o.z - z) > 0.5); assert.ok(Math.hypot(o.x - v.x, o.z - v.z) > 1.7);
 });
 test('на старті є зброя з набоями і справна машина поруч', () => {
   const w = new World({ map, seed: 11 }); for (let i = 0; i < 8; i++) { const p = i ? (w.respawn(w.players.get('p')), w.players.get('p')) : w.addPlayer('p'), v = w.vehicles.filter((q) => q.starter); assert.equal(v.length, 1); assert.equal(carTrouble(v[0]), null); assert.ok(Math.hypot(v[0].x - p.x, v[0].z - p.z) < 45); assert.equal(p.gear.shoulder.ammo, 30); assert.equal(has(p, 'ammo545'), 30); assert.ok(v[0].cargo.length >= 4); }
@@ -614,4 +615,45 @@ test('верстак стоїть щитом до стіни й не затул�
     const a = p.rot, bx = -Math.sin(a), bz = -Math.cos(a), y = p.y + 1.4, back = map.col.raycast(p.x, y, p.z, bx, 0, bz, 0.9), front = map.col.raycast(p.x, y, p.z, -bx, 0, -bz, 0.9);
     assert.ok(back && back.kind !== 'ground', `позаду верстака нема стіни: ${p.x}, ${p.z}`); assert.ok(!front, `перед верстаком стіна: ${p.x}, ${p.z}`);
   }
+});
+
+// ---------- зручності інвентарю ----------
+test('скласти сумку, перекласти одним рухом, забрати все поруч', () => {
+  const [w, p] = fresh(); bare(w, p); w.loot.clear(); p.gear.back = w.make('backpack'); p.gear.body = w.make('jacket'); const bag = p.gear.back;
+  const put = (id, cx, cy) => { const it = Object.assign(w.make(id), { cx, cy }); bag.cargo.push(it); return it; }; const a = put('bandage', 0, 5), b = put('axe', 1, 2), n = bag.cargo.length;
+  w.action('p', { type: 'sort', uid: bag.uid }); assert.equal(bag.cargo.length, n); const cells = new Set(); for (const it of bag.cargo) { const [sw, sh] = it.cr ? [...ITEMS[it.item].size].reverse() : ITEMS[it.item].size; for (let x = 0; x < sw; x++) for (let y = 0; y < sh; y++) { const k = `${it.cx + x}:${it.cy + y}`; assert.ok(!cells.has(k), 'речі не накладаються'); cells.add(k); assert.ok(it.cx + x < 7 && it.cy + y < 6); } } assert.ok(b.cy === 0, 'велике нагорі');
+  w.action('p', { type: 'stow', uid: a.uid, to: p.gear.body.uid }); assert.ok(p.gear.body.cargo.includes(a) && !bag.cargo.includes(a));
+  for (const id of ['tin', 'stone', 'knife']) w.dropNear(p, w.make(id)); w.action('p', { type: 'gather' }); assert.ok(has(p, 'tin') && has(p, 'stone') && has(p, 'knife')); assert.equal([...w.loot.values()].filter((l) => Math.hypot(l.x - p.x, l.z - p.z) < 2).length, 0);
+});
+
+// ---------- їзда ----------
+const drive = (type, weather, road) => {
+  const p = { id: 1, input: { mx: 0, mz: 0 }, hp: 100 }, W = { players: new Map([[1, p]]), vehicles: [], zombies: [], animals: [], weather: { rain: 0, film: 0, mud: 0, ...weather }, emit() {}, noise() {}, hurt() {}, newId: () => 1, rng: { int: () => 50, range: () => 0.3, chance: () => false }, make: (item) => ({ item, uid: 1, count: 1, att: {} }), map: { terrain: { height: () => 1, half: 1e6 }, isRoad: () => road, col: { near: () => [] }, soft: { near: () => [] } } };
+  const v = makeCar(W, { type, x: 0, z: 0, yaw: 0 }, true); v.driver = 1; W.vehicles.push(v); return { v, go: (s, mz = 0, mx = 0) => { Object.assign(p.input, { mz, mx }); for (let i = 0; i < s * 60; i++) { v.fuel = 30; stepCar(W, v, 1 / 60); } return v; }, until: (sp) => { Object.assign(p.input, { mz: 1, mx: 0 }); let i = 0; while (v.speed < sp && i++ < 1500) stepCar(W, v, 1 / 60); return i / 60; } };
+};
+const WET = { rain: 1, film: 1, mud: 1 };
+const stopFrom = (type, w, road, sp) => { const c = drive(type, w, road); c.until(sp); const z = c.v.z; for (let i = 0; i < 600 && c.v.speed > 0.6; i++) c.go(1 / 60, -1); return Math.abs(c.v.z - z); };
+test('кожне авто має свою вдачу, їде рівно й не перекидається', () => {
+  assert.deepEqual(Object.keys(DRIVE).sort(), Object.keys(VEHICLES).sort()); const spurt = new Set();
+  for (const t in VEHICLES) { const c = drive(t, {}, true); spurt.add(c.until(9).toFixed(2)); c.go(6, 1); assert.ok(Math.abs(c.v.x) < 0.5, `${t} веде вбік`); c.go(3, 1, 1); c.go(1, 0, -1); assert.ok(Math.abs(c.v.roll) < 0.25 && Number.isFinite(c.v.x), `${t} крен ${c.v.roll}`); }
+  assert.ok(spurt.size >= 6, 'розгін різний');
+});
+test('дощ: довше гальмування, повільніший поворот, на швидкості авто спливає', () => {
+  for (const t in VEHICLES) assert.ok(stopFrom(t, WET, true, 11) > stopFrom(t, {}, true, 11) * 1.03, t);
+  const turn = (w) => { const c = drive('lanos', w, true); c.until(11); const y = c.v.yaw; c.go(1.5, 1, 1); return Math.abs(c.v.yaw - y); }; assert.ok(turn(WET) < turn({}) * 0.8);
+  const c = drive('lanos', WET, true); c.until(21); assert.ok(c.v.float > 0.3); const d = drive('lanos', {}, true); d.until(21); assert.equal(d.v.float, 0);
+});
+test('багно: повний привід їде, решта ледве повзе; загрузле авто розгойдують', () => {
+  const far = (t) => { const c = drive(t, WET, false); c.go(8, 1); return Math.abs(c.v.z); }; for (const t of ['niva', 'pickup']) for (const o of ['lanos', 'volga', 'zhiguli', 'van']) assert.ok(far(t) > far(o) * 1.4, `${t} проти ${o}`);
+  for (const t in VEHICLES) assert.ok(far(t) > 6, `${t} не рушає`); const c = drive('volga', WET, false); c.v.bog = 0.6; c.go(0.5, 1); const b = c.v.bog; c.go(0.3, -1); c.go(0.3, 1); assert.ok(c.v.bog < b - 0.3);
+});
+test('задній привід на мокрому зносить корму, і без керма авто вирівнюється', () => {
+  const slide = (t) => { const c = drive(t, WET, true); c.until(9); let m = 0; for (let i = 0; i < 20; i++) { c.go(0.1, 1, 1); m = Math.max(m, c.v.slip); } return [m, c]; }; const [a, c] = slide('zhiguli'), [b] = slide('niva'); assert.ok(a > b * 1.5, `${a} ${b}`); c.go(4, 0, 0); assert.ok(Math.abs(c.v.w) < 0.3 && c.v.slip < 2);
+});
+
+// ---------- голоси ----------
+test('голоси зомбі: чистий звук без тріску, кожен вид і кожен зомбі свій', () => {
+  const rms = (s) => Math.sqrt(s.reduce((q, v) => q + v * v, 0) / s.length);
+  for (const k of Object.keys(VOICES)) for (const m of ['idle', 'angry', 'death']) { const s = voice(k, m, 3); assert.ok(s.length > 4000 && s.every(Number.isFinite), `${k} ${m}`); let top = 0; for (const v of s) top = Math.max(top, Math.abs(v)); assert.ok(top <= 1.001 && rms(s) > 0.02, `${k} ${m} ${top}`); assert.ok(Math.abs(s[0]) < 0.05 && Math.abs(s[s.length - 1]) < 0.05, 'без клацання на краях'); }
+  const a = voice('walker', 'idle', 1), b = voice('walker', 'idle', 2); assert.ok(a.length !== b.length || a.some((v, i) => Math.abs(v - b[i]) > 0.01));
 });

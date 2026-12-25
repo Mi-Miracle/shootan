@@ -1,6 +1,6 @@
 import { ITEMS } from '../sim/items.js';
 import { countItem, hasItem } from '../sim/inventory.js';
-import { VEHICLES, carTrouble } from '../sim/vehicles.js';
+import { footing, VEHICLES, carTrouble } from '../sim/vehicles.js';
 import { has } from '../sim/survival.js';
 import { ILLS, illName, stage } from '../sim/health.js';
 import { CAMP } from '../sim/config.js';
@@ -71,7 +71,7 @@ export class Hud {
     const gps = has(me, 'compass'), chart = has(me, 'map'), rig = !!myRadio(me); this.set('rg', rig, (v) => { this.$('tabs').querySelector('[data-t="radio"]').disabled = !v; }); this.set('gp', gps, (v) => { this.$('compass').hidden = !v; }); this.set('mp', chart, (v) => { this.$('tabs').querySelector('[data-t="map"]').disabled = !v; });
     this.set('bar', bar, (v) => { this.$('bar').innerHTML = v; });
     this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; });
-    if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.set('ds', Math.round(Math.abs(car.speed) * 3.6 * 1.4), (v) => { this.$('d-s').textContent = v; }); this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad ?? `${D.name}: пальне ${Math.round(car.fuel)} л, стан ${Math.round(car.hp)}%`, (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
+    if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.set('ds', Math.round(Math.abs(car.speed) * 3.6 * 1.4), (v) => { this.$('d-s').textContent = v; }); this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad || (car.driver !== null && footing(world, car)) || `${D.name}: пальне ${Math.round(car.fuel)} л, стан ${Math.round(car.hp)}%`, (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
     this.me = me; this.cheats.step(); this.inv.update(world, me, t); this.notes.update(world, me); this.rig.update(world, me); if (!this.mapv.el.hidden) this.mapv.draw(me, lastCar, gps);
     this.set('pr', prompt, (v) => { this.$('prompt').innerHTML = v; }); this.set('sc', scope, (v) => { this.$('lens').hidden = !v; });
     const c = this.$('cross'); c.style.opacity = ads || !me.alive || car ? 0 : 0.8; c.style.setProperty('--s', `${spread}px`);

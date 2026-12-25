@@ -272,7 +272,7 @@ export const zombieLook = (i, fat = false) => { const l = LOOKS[i % LOOKS.length
 
 /** На якій кістці сидить тверда річ; undefined: це тканина, вона фарбує саме тіло. */
 export const wearBone = (id) => RIGID[id]?.[0];
-const SNUG = new Set(['beanie', 'cap', 'bandana', 'panama', 'beret', 'tankhelmet', 'mask']); // сидять поверх волосся
+const SNUG = new Set(['beanie', 'cap', 'bandana', 'panama', 'beret', 'tankhelmet', 'mask', 'strawhat', 'hunthat', 'taccap']); // сидять поверх волосся
 /** Річ на кістці: група сіток. */
 export function wearMesh(id) {
   const g = new THREE.Group(); for (const [geo, mat] of memo(`w${id}`, () => RIGID[id][1]())) { const q = new THREE.Mesh(geo, mat === 'cloth' ? clothMat : MATS); q.castShadow = true; g.add(q); } if (SNUG.has(id)) { g.scale.set(1.085, 1.15, 1.085); g.position.y = -0.0135; } return g;

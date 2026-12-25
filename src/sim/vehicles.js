@@ -15,6 +15,32 @@ export const VEHICLES = {
   van: { mass: 1750, name: 'Бусик', len: 4.75, wid: 1.86, h: 1.95, base: 2.92, track: 1.58, wheelR: 0.33, max: 26, accel: 5.6, off: 0.55, belt: 1.16, cabin: [-1.6, 2.24], hood: true, cargo: [10, 9], tank: 80, seat: [-0.45, 1.42, -0.5], lamp: [0.63, 0.72] },
   zaz: { mass: 840, name: 'Запорожець', len: 3.77, wid: 1.57, h: 1.4, base: 2.16, track: 1.26, wheelR: 0.3, max: 23, accel: 5.4, off: 0.72, belt: 0.88, cabin: [-0.8, 1.1], hood: true, rear: true, cargo: [6, 4], tank: 40, seat: [-0.33, 1.04, 0.1], lamp: [0.57, 0.63] },
 };
+/**
+ * Вдача кожного авто. drive: ведучі колеса; front: частка ваги спереду; brake: гальма, м/с²; tread: протектор (земля, багно);
+ * turn: як круто бере кермо; quick: як швидко слухається; sway: хитання кузова (висота центру ваги й м'якість пружин); damp: амортизатори;
+ * rev: форма тяги (менше 1: сильний знизу й швидко видихається, більше: тягне до самих обертів); note: опис для чит-меню та блокнота.
+ */
+export const DRIVE = {
+  niva: { drive: 'awd', front: 0.56, brake: 8.8, tread: 0.9, turn: 1, quick: 5, sway: 1.15, damp: 1.05, rev: 0.9, note: 'Повний привід, коротка база: майже не грузне, на швидкості вертлява' },
+  volga: { drive: 'rwd', front: 0.54, brake: 8, tread: 0.52, turn: 0.86, quick: 4, sway: 1.35, damp: 0.72, rev: 1.05, note: 'Задній привід, важка й м\'яка: пливе в поворотах, на мокрому зносить корму' },
+  bus: { drive: 'awd', front: 0.52, brake: 7.7, tread: 0.86, turn: 0.95, quick: 3.4, sway: 1.32, damp: 0.85, rev: 0.7, note: 'Повний привід, висока й валка: пролізе всюди, але повільно гальмує' },
+  zhiguli: { drive: 'rwd', front: 0.53, brake: 8.8, tread: 0.42, turn: 1.04, quick: 5.8, sway: 1, damp: 0.95, rev: 1, note: 'Задній привід, легка: на газу охоче йде боком' },
+  lanos: { drive: 'fwd', front: 0.62, brake: 10.2, tread: 0.34, turn: 0.96, quick: 6.4, sway: 0.85, damp: 1.1, rev: 1.3, note: 'Передній привід: чіпка на мокрому асфальті, у багні безпорадна' },
+  pickup: { drive: 'awd', front: 0.58, brake: 8.6, tread: 0.95, turn: 0.84, quick: 4.2, sway: 1.3, damp: 1, rev: 0.8, note: 'Повний привід і важка рама: найкраща в багні, порожня корма легка' },
+  van: { drive: 'fwd', front: 0.6, brake: 8.2, tread: 0.4, turn: 0.86, quick: 4, sway: 1.5, damp: 0.9, rev: 0.85, note: 'Передній привід, високий: у швидких поворотах тягне назовні' },
+  zaz: { drive: 'rwd', front: 0.4, brake: 7.4, tread: 0.62, turn: 1.12, quick: 6.6, sway: 0.95, damp: 0.8, rev: 0.8, note: 'Двигун ззаду над ведучими колесами: у багні тягне, на слизькому крутить дзиґою' },
+};
+export const DRIVES = { awd: 'повний', rwd: 'задній', fwd: 'передній' };
+/** Що під колесами. mu: зчеплення, soft: наскільки розкисло. Мокрий асфальт слизький, земля після довгого дощу стає багном. */
+export function surface(world, v) {
+  const w = world.weather, D = DRIVE[v.type], road = world.map.isRoad(v.x, v.z), film = Math.max(w.film ?? 0, (w.rain ?? 0) * 0.6), mud = w.mud ?? 0;
+  return road ? { road, film, soft: 0, mu: 0.95 * (1 - film * 0.27) } : { road, film, soft: mud, mu: (0.5 + D.tread * 0.2) * (1 - film * 0.1) * (1 - mud * (0.52 - D.tread * 0.34)) };
+}
+/** Коротка підказка водієві, або порожньо. */
+export function footing(world, v) {
+  const s = surface(world, v), sp = Math.abs(v.speed); if (v.bog > 0.35) return 'Загрузли: розгойдуйте вперед і назад'; if (v.float > 0.25) return 'Машина пливе по воді, скиньте газ';
+  if (s.road) return s.film > 0.3 ? 'Мокра дорога' : ''; if (s.soft > 0.35) return 'Багно'; return v.spinout > 0.4 && sp < 6 ? 'Колеса буксують' : '';
+}
 export const CAR_SLOTS = ['engine', 'carb', 'gen', 'rad', 'battery', 'plug', 'hood', 'trunk', 'doorL', 'doorR', 'seat', 'wheel1', 'wheel2', 'wheel3', 'wheel4'];
 /** Гнізда цієї моделі: у «Запорожця» немає радіатора, у «Буханки» капота. */
 export const slotsOf = (type) => CAR_SLOTS.filter((s) => !(s === 'rad' && VEHICLES[type].rear) && !(s === 'hood' && !VEHICLES[type].hood));
@@ -102,7 +128,7 @@ export function makeCar(world, spot, ready) {
  */
 const G = 9.8, SAG = 0.085, STIFF = G / (4 * SAG), DAMP = 2.0;
 const WHEELS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
-const lim = (v, m) => Math.max(-m, Math.min(m, v));
+const lerp = (a, b, k) => a + (b - a) * k, lim = (v, m) => Math.max(-m, Math.min(m, v));
 
 /** Імпульс у точці (rx, rz) відносно центру вздовж нормалі. Повертає силу удару. */
 function strike(v, rx, rz, nx, nz, bounce, other = null, ox = 0, oz = 0) {
@@ -118,7 +144,7 @@ function strike(v, rx, rz, nx, nz, bounce, other = null, ox = 0, oz = 0) {
 const circles = (v) => { const d = VEHICLES[v.type], r = d.wid / 2 * 0.96, off = d.len / 2 - r; return [r, [-off, 0, off].map((k) => toWorld(v, 0, k))]; };
 
 export function stepCar(world, v, dt) {
-  const d = VEHICLES[v.type], p = v.driver === null ? null : world.players.get(v.driver), I = p?.input, T = world.map.terrain;
+  const d = VEHICLES[v.type], D = DRIVE[v.type], p = v.driver === null ? null : world.players.get(v.driver), I = p?.input, T = world.map.terrain;
   if (!p && v.settled) return;
   const ok = p && !carTrouble(v), gas = ok ? I.mz : 0, hand = !!I?.jump || !p, h = d.h * 0.36;
   v.throttle = gas; v.locked = hand && !!p;
@@ -129,37 +155,46 @@ export function stepCar(world, v, dt) {
     const low = v.att[`wheel${i + 1}`]?.flat ? CRASH.flatDrop : 0; // спущене колесо просідає
     const lx = sx * t, lz = sz * b, [wx, wz] = toWorld(v, lx, lz), c = T.height(wx, wz) - low - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
     v.susp[i] = Math.max(-SAG, c);
-    const load = c < -SAG ? 0 : Math.max(0, STIFF * (c + SAG) + DAMP * lim((v.susp[i] - was) / dt, 4) + (c > 0.13 ? STIFF * 5 * (c - 0.13) : 0));
+    const load = c < -SAG ? 0 : Math.max(0, STIFF * (c + SAG) + DAMP * D.damp * lim((v.susp[i] - was) / dt, 4) + (c > 0.13 ? STIFF * 5 * (c - 0.13) : 0));
     up += load; tp += -lz * load; tr += lx * load; if (sz < 0) front += load; else rear += load;
   });
-  const flats = flatTyres(v), blown = flats.filter(Boolean).length, total = Math.min(1.8, up / G), fL = Math.min(1.6, front / (G / 2)), rL = Math.min(1.6, rear / (G / 2));
+  const flats = flatTyres(v), blown = flats.filter(Boolean).length, total = Math.min(1.8, up / G), fL = Math.min(1.6, front / (G / 2)) * D.front * 2, rL = Math.min(1.6, rear / (G / 2)) * (1 - D.front) * 2;
 
   // Шини
   let fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); const rx = -fz, rz = fx;
   let vf = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz;
-  const road = world.map.isRoad(v.x, v.z), wet = 1 - world.weather.rain * 0.24, mu = (road ? 0.95 : 0.52 + d.off * 0.2) * wet * (1 - blown * 0.09), max = d.max * (road ? 1 : d.off) * (v.hp < 25 ? 0.6 : 1) * (1 - blown * 0.13);
+  const { road, film, soft, mu: mu0 } = surface(world, v), pace = Math.abs(vf), mu = mu0 * (1 - blown * 0.09), max = d.max * (road ? 1 : d.off * (1 - soft * (0.5 - D.tread * 0.32))) * (v.hp < 25 ? 0.6 : 1) * (1 - blown * 0.13);
+  // На глибокій воді передні колеса спливають: важчі авто тримаються довше
+  v.float = road && film > 0.35 ? lim(Math.max(0, pace - 13 - d.mass / 500) / 8, 1) * film : 0;
   const pull = p && Math.abs(vf) > 1 ? v.wear.bent + ((flats[1] ? 1 : 0) - (flats[0] ? 1 : 0)) * 0.035 : 0; // погнута підвіска або спущене переднє колесо
-  v.steer += ((I?.mx ?? 0) * (0.6 / (1 + Math.abs(vf) * 0.075)) + pull - v.steer) * Math.min(1, dt * 5.5);
+  const caster = p && vf > 3 ? lim(Math.atan2(vs, vf) * 0.75, 0.45) : 0; // колеса самі довертають у бік зносу, як руки водія
+  v.steer += ((I?.mx ?? 0) * (0.6 * D.turn / (1 + Math.abs(vf) * 0.075)) + pull + caster - v.steer) * Math.min(1, dt * D.quick);
   let a = 0;
-  if (gas > 0) a = vf < -0.5 ? 11 : d.accel * Math.max(0, 1 - vf / max) * 1.3; else if (gas < 0) a = vf > 0.5 ? -11 : -d.accel * 0.75 * Math.max(0, 1 + vf / 6);
-  a = lim(a, mu * G * total);
+  const braking = gas > 0 ? vf < -0.5 : gas < 0 && vf > 0.5, want = braking ? D.brake * Math.sign(gas) : gas > 0 ? d.accel * Math.max(0, 1 - Math.max(0, vf / max) ** D.rev) * 1.3 : gas < 0 ? -d.accel * 0.75 * Math.max(0, 1 + vf / 6) : 0;
+  // Тягу тримають лише навантажені ведучі колеса; якщо газу забагато, вони зриваються й перестають тримати й убік
+  const driven = braking ? (fL + rL) / 2 : D.drive === 'awd' ? (fL + rL) / 2 : (D.drive === 'fwd' ? fL : rL) / 2, hold = mu * G * driven * (braking ? 1 : D.drive === 'awd' ? 1.15 : D.drive === 'rwd' ? 1.55 : 1.7), over = hold > 0.01 ? Math.abs(want) / hold : 0, spun = !braking && over > 1 ? Math.min(1, (over - 1) * 1.6) : 0;
+  a = lim(want, hold * (1 - spun * 0.18)); v.spinout = lerp(v.spinout ?? 0, spun, Math.min(1, dt * 8));
+  const busy = Math.min(1, over) ** 2, sideF = Math.sqrt(1 - busy * (braking ? 0.45 : D.drive === 'fwd' ? 0.72 : D.drive === 'awd' ? 0.3 : 0)) * (1 - v.float * 0.75), sideR = Math.sqrt(1 - busy * (braking ? 0.35 : D.drive === 'rwd' ? 0.9 : D.drive === 'awd' ? 0.36 : 0)) * (1 - v.float * 0.3);
+  // Багно: буксуючи на місці, авто закопується; хід і зміна напрямку його витягують
+  const sink = soft > 0.3 ? soft * (1.12 - D.tread) * (d.mass / 1300) * (D.drive === 'awd' ? 0.55 : 1) : 0, rock = gas && v.lastGas && Math.sign(gas) !== v.lastGas; if (gas) v.lastGas = Math.sign(gas);
+  v.bog = lim(Math.max(0, (v.bog ?? 0) + (sink > 0.12 && gas && pace < 2.5 && v.spinout > 0.05 ? sink * 0.09 : -(pace > 2.5 ? 0.9 : 0.04)) * dt - (rock ? 0.3 : 0)), Math.min(0.6, sink * 1.1));
   const slope = (T.height(v.x + fx * 1.5, v.z + fz * 1.5) - T.height(v.x - fx * 1.5, v.z - fz * 1.5)) / 3, side = (T.height(v.x + rx, v.z + rz) - T.height(v.x - rx, v.z - rz)) / 2;
   a -= G * 0.75 * lim(slope, 0.8) * total;
-  const cs = Math.cos(v.steer), sn = Math.sin(v.steer), grip = 13, slipF = (vs - v.w * b) * cs - vf * sn, slipR = vs + v.w * b;
-  const F = lim(-slipF * grip, mu * G * fL), R = lim(-slipR * grip * (hand && p ? 0.4 : 1), mu * G * rL * (hand && p ? 0.38 : 1));
+  const cs = Math.cos(v.steer), sn = Math.sin(v.steer), grip = 13, bF = b * 2 * (1 - D.front), bR = b * 2 * D.front, slipF = (vs - v.w * bF) * cs - vf * sn, slipR = vs + v.w * bR;
+  const F = lim(-slipF * grip * D.front * 2, mu * G * fL * sideF), R = lim(-slipR * grip * (1 - D.front) * 2 * (hand && p ? 0.4 : 1), mu * G * rL * sideR * (hand && p ? 0.38 : 1));
   const as = (F * cs + R) / 2 - G * 0.75 * lim(side, 0.8) * total * (Math.abs(vf) + Math.abs(vs) > 0.6 ? 1 : 0), af = a - F * sn / 2;
   vf += af * dt; vs += as * dt;
-  const drag = ((hand ? (p ? 5.5 : 9) * mu : 0.35) + Math.abs(vf) * (road ? 0.022 : 0.07) + vf * vf * 0.0008) * total + (v.y < -0.25 ? 12 : 0);
+  const drag = ((hand ? (p ? 5.5 : 9) * mu : 0.35) + Math.abs(vf) * (road ? 0.022 : 0.07) + vf * vf * 0.0008 + (road ? film * 0.25 : soft * (1.15 - D.tread) * 0.8) + (v.bog ?? 0) * 3) * total + (v.y < -0.25 ? 12 : 0);
   vf = Math.sign(vf) * Math.max(0, Math.abs(vf) - drag * dt);
-  v.w += (-F * cs * b + R * b) / 2 / ((d.len ** 2 + d.wid ** 2) / 12) * dt; v.w *= 1 - 0.35 * dt;
+  v.w += (-F * cs * bF + R * bR) / 2 / ((d.len ** 2 + d.wid ** 2) / 12) * dt; v.w *= 1 - 0.35 * dt;
   if (Math.abs(vf) + Math.abs(vs) < 0.25 && !gas) { v.w *= 1 - Math.min(1, dt * 10); vs *= 1 - Math.min(1, dt * 10); }
-  v.slip = total > 0.2 ? Math.abs(slipR) + (hand && p ? Math.abs(vf) * 0.3 : 0) : 0;
+  v.slip = total > 0.2 ? Math.abs(slipR) + (hand && p ? Math.abs(vf) * 0.3 : 0) + v.spinout * 4 : 0;
   v.vx = fx * vf + rx * vs; v.vz = fz * vf + rz * vs;
   v.yaw += v.w * dt; v.x += v.vx * dt; v.z += v.vz * dt;
 
   // Кузов: гальмування клює носом, поворот кренить назовні
   const fall = v.vy; v.vy = (v.vy ?? 0) + (up - G) * dt; v.y += v.vy * dt;
-  v.pv += (tp + lim(af, 12) * h * 0.8) / (d.len ** 2 / 10) * dt; v.rv += (tr + lim(as, 12) * h * 0.75) / (d.wid ** 2 / 4.2) * dt;
+  v.pv += (tp + lim(af, 12) * h * 0.8 * D.sway) / (d.len ** 2 / 10) * dt; v.rv += (tr + lim(as, 12) * h * 0.75 * D.sway) / (d.wid ** 2 / 4.2) * dt;
   v.pv *= 1 - Math.min(1, 1.2 * dt); v.rv *= 1 - Math.min(1, 1.6 * dt);
   v.pitch = lim(v.pitch + v.pv * dt, 0.85); v.roll = lim(v.roll + v.rv * dt, 0.75);
   const g0 = T.height(v.x, v.z); if (v.y < g0 - 0.3) { v.y = g0 - 0.3; v.vy = Math.max(0, v.vy); }
@@ -202,7 +237,7 @@ export function stepCar(world, v, dt) {
   }
   const edge = T.half - 14; v.x = lim(v.x, edge); v.z = lim(v.z, edge);
 
-  fx = -Math.sin(v.yaw); fz = -Math.cos(v.yaw); v.speed = v.vx * fx + v.vz * fz; v.spin += v.speed / d.wheelR * dt;
+  fx = -Math.sin(v.yaw); fz = -Math.cos(v.yaw); v.speed = v.vx * fx + v.vz * fz; v.spin += (v.speed + (v.spinout ?? 0) * gas * 9) / d.wheelR * dt;
   v.rest = !p && Math.hypot(v.vx, v.vz) < 0.06 && Math.abs(v.vy) + Math.abs(v.pv) + Math.abs(v.rv) + Math.abs(v.w) < 0.05 ? (v.rest ?? 0) + dt : 0; v.settled = v.rest > 0.5;
   if (v.settled) v.vx = v.vz = v.speed = 0;
 

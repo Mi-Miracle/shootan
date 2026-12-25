@@ -1,5 +1,5 @@
 import { ITEMS } from '../sim/items.js';
-import { allItems, countItem, hasItem } from '../sim/inventory.js';
+import { allItems, burden, countItem, hasItem } from '../sim/inventory.js';
 import { VEHICLES, carTrouble } from '../sim/vehicles.js';
 import { ILLS, illName, stage } from '../sim/health.js';
 import { InventoryUI } from './inventory-ui.js';
@@ -63,7 +63,8 @@ export class Hud {
     const bar = me.hotbar.map((u, i) => { const it = u && hasItem(me, u); if (!it) return `<div class="slot"><em>${i + 1}</em></div>`; const d = ITEMS[it.item], n = d.mag ? it.ammo : countItem(me, it.item) > 1 ? countItem(me, it.item) : ''; return `<div class="slot ${me.held === u ? 'on' : ''}"><em>${i + 1}</em><img src="${this.icons.get(it)}" alt="${d.name}"><small>${n}</small></div>`; }).join('');
     this.set('bar', bar, (v) => { this.$('bar').innerHTML = v; });
     const w = world.heldItem(me), d = w && ITEMS[w.item], spare = d?.load === 'mag' ? [...allItems(me)].filter((i) => ITEMS[i.item].cap && i.ammo > 0 && ITEMS[i.item].fits.includes(w.item)).length : 0;
-    this.set('am', car ? '' : d?.mag ? `<b>${d.load === 'mag' && !w.att.mag ? '–' : w.ammo}</b> ${d.load === 'mag' ? `${spare} маг. ${countItem(me, d.ammo)}` : countItem(me, d.ammo)}<span class="${w.jam ? 'jam' : ''}">${w.jam ? 'Заклинило, R' : d.name}</span>` : `<span>${d ? d.name : ''}</span>`, (v) => { this.$('ammo').innerHTML = v; });
+    const load = burden(me), M = load && ITEMS[load.item].cap ? ITEMS[load.item] : null;
+    this.set('am', car ? '' : M ? `<b>${load.ammo}</b> з ${M.cap}, набоїв ${countItem(me, M.ammo)}<span>${M.name}</span><span><kbd>R</kbd>${me.action?.type === 'rounds' ? 'досить' : load.ammo < M.cap && countItem(me, M.ammo) ? 'набити' : 'вставити у зброю'} <kbd>X</kbd>прибрати</span>` : d?.mag ? `<b>${d.load === 'mag' && !w.att.mag ? '–' : w.ammo}</b> ${d.load === 'mag' ? `${spare} маг. ${countItem(me, d.ammo)}` : countItem(me, d.ammo)}<span class="${w.jam ? 'jam' : ''}">${w.jam ? 'Заклинило, R' : d.name}</span>` : `<span>${d ? d.name : ''}</span>`, (v) => { this.$('ammo').innerHTML = v; });
     this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; });
     if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.set('ds', Math.round(Math.abs(car.speed) * 3.6 * 1.4), (v) => { this.$('d-s').textContent = v; }); this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad ?? `${D.name}: пальне ${Math.round(car.fuel)} л, стан ${Math.round(car.hp)}%`, (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
     this.inv.update(world, me, t); if (!this.mapv.el.hidden) this.mapv.draw(me, lastCar);

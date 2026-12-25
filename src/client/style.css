@@ -61,3 +61,4 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 #s-blood .fg { fill: #d8503c; }
 #s-blood.run { color: #ff8f7d; animation: ooze .9s ease-in-out infinite alternate; } @keyframes ooze { to { scale: 1.22; } }
 .health ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 336px; } .health li { border-left: 3px solid var(--amber); padding-left: 9px; font-size: 13px; } .health li b { display: block; font-weight: 600; } .health li span { color: var(--dim); } .health li.bad { border-color: #ec7463; } .health li.ok { border-color: #8fae5c; }
+.act > span { display: block; position: relative; left: 50%; translate: -50%; width: max-content; }

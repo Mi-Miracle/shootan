@@ -98,7 +98,7 @@ test('бинт зупиняє кровотечу', () => {
 });
 test('перезарядка бере набої з кишень', () => {
   const [w, p] = fresh(); w.zombies = []; const g = arm(w, p, 'pistol', 2); w.stow(p, w.make('ammo9', 4));
-  w.action('p', { type: 'reload' }); run(w, 2.5); assert.equal(g.ammo, 6); assert.equal(has(p, 'ammo9'), 0);
+  w.action('p', { type: 'reload' }); run(w, 5); assert.equal(g.ammo, 6); assert.equal(has(p, 'ammo9'), 0);
 });
 
 const noOverlap = (o) => { const [W, H] = cargoSize(o), g = {}; for (const it of o.cargo) { const [a, b] = sizeOf(it); for (let x = it.cx; x < it.cx + a; x++) for (let y = it.cy; y < it.cy + b; y++) { assert.ok(x < W && y < H, 'за межами'); assert.ok(!g[`${x},${y}`], 'накладання'); g[`${x},${y}`] = 1; } } };
@@ -324,8 +324,8 @@ test('поєднання: дрова в руках і сірники дають 
   w.action('p', { type: 'combine', uid: p.gear.body.uid }); assert.equal(p.action, null, 'вдягнене не рветься');
 });
 test('поєднання зі зброєю: набої з рук, модуль, чищення; вибір серед кількох рецептів', () => {
-  const [w, p] = stuffed(), g = (p.gear.shoulder = w.make('ak', 1, { ammo: 3, cond: 40 })), a = lay(w, p, 'ammo545', 10), r = lay(w, p, 'reddot'); w.action('p', { type: 'take', uid: a.uid }); w.action('p', { type: 'combine', uid: g.uid }); run(w, 5); assert.equal(g.ammo, 13); assert.equal(p.gear.carry, null);
-  w.action('p', { type: 'use', uid: g.uid }); w.action('p', { type: 'combine', uid: r.uid }); assert.equal(g.att.optic, r); const k = lay(w, p, 'cleankit'); w.action('p', { type: 'put', uid: k.uid, to: { kind: 'gear', slot: 'carry' } }); assert.equal(p.gear.carry, k); w.action('p', { type: 'combine', uid: g.uid }); run(w, 5); assert.equal(g.cond, 100);
+  const [w, p] = stuffed(), g = (p.gear.shoulder = w.make('ak', 1, { ammo: 3, cond: 40 })), a = lay(w, p, 'ammo545', 10), r = lay(w, p, 'reddot'); w.action('p', { type: 'take', uid: a.uid }); w.action('p', { type: 'combine', uid: g.uid }); run(w, 9); assert.equal(g.ammo, 13); assert.equal(p.gear.carry, null);
+  assert.equal(p.held, g.uid); w.action('p', { type: 'combine', uid: r.uid }); assert.equal(g.att.optic, r); const k = lay(w, p, 'cleankit'); w.action('p', { type: 'put', uid: k.uid, to: { kind: 'gear', slot: 'carry' } }); assert.equal(p.gear.carry, k); w.action('p', { type: 'combine', uid: g.uid }); run(w, 5); assert.equal(g.cond, 100);
   const s = lay(w, p, 'scrap', 3), t = lay(w, p, 'toolbox'); w.action('p', { type: 'put', uid: s.uid, to: { kind: 'gear', slot: 'carry' } }); w.action('p', { type: 'combine', uid: t.uid, id: 'carhood' }); run(w, 6); assert.equal(p.gear.carry?.item, 'hood');
 });
 test('обмін у руках і Q на землі нічого не гублять', () => {
@@ -378,6 +378,13 @@ test('магазин набивають і розряджають по набо�
 test('без магазина не зарядити; R набиває порожній і вставляє його', () => {
   const [w, p] = roomy(), g = arm(w, p, 'ak'); assert.ok(!g.att.mag); w.stow(p, w.make('ammo545', 5)); w.action('p', { type: 'reload' }); assert.equal(p.action, null);
   const m = w.make('magak'); w.stow(p, m); w.action('p', { type: 'reload' }); run(w, 6); assert.equal(g.att.mag, m); assert.equal(g.ammo, 5);
+});
+test('магазин набивають у руках: зброя ховається, решту робить R', () => {
+  const [w, p] = roomy(), g = arm(w, p, 'ak', 3), a = g.att.mag, m = w.make('magak', 1, { ammo: 0 }); w.stow(p, m); w.stow(p, w.make('ammo545', 40));
+  w.action('p', { type: 'fill', uid: m.uid }); assert.equal(p.gear.carry, m); assert.equal(p.held, null); run(w, 2); w.setInput('p', { fire: true }); w.step(); w.setInput('p', {}); assert.equal(p.action, null); assert.equal(p.gear.carry, m); const n = m.ammo; assert.ok(n > 2);
+  run(w, 0.5); w.setInput('p', { fire: true }); w.step(); w.setInput('p', {}); assert.equal(p.action?.type, 'rounds', 'ЛКМ набиває далі'); run(w, 12); assert.equal(m.ammo, 30); assert.equal(p.gear.carry, m, 'лишається в руках');
+  w.action('p', { type: 'reload' }); run(w, 2.6); assert.equal(g.att.mag, m); assert.equal(g.ammo, 30); assert.equal(p.held, g.uid); assert.equal(a.ammo, 3); assert.equal(p.gear.carry, null);
+  g.ammo = 0; a.ammo = 0; w.setInput('p', { fire: true }); w.step(); w.step(); assert.equal(p.held, g.uid, 'клацання порожньою не ховає зброю'); w.setInput('p', {}); w.action('p', { type: 'reload' }); assert.equal(p.gear.carry, m); run(w, 8); assert.equal(g.att.mag, m); assert.equal(g.ammo, 10); assert.equal(p.held, g.uid);
 });
 test('старе збереження v4 дістає магазини й хвороби', () => {
   const [w, p] = fresh(); const g = arm(w, p, 'ak', 12), t = arm(w, p, 'tt', 4), s = JSON.parse(JSON.stringify(w.save())); s.v = 4; const q = s.players[0]; q.sick = 80; for (const k of ['ills', 'meds', 'germs', 'bloodType', 'blood']) delete q[k]; for (const x of Object.values(q.gear)) if (x?.uid === g.uid) x.att = {}; else if (x?.uid === t.uid) delete x.att;

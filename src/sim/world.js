@@ -1,16 +1,18 @@
 import { hurtAnimal, SPECIES, spawnAnimals, stepAnimal } from './animals.js';
 import { combos, inHands, isCloth, nearItems } from './combine.js';
 import { batter, firmness, guardOf, struck, wornList, wornStats } from './wear.js';
-import { FIRE_MODS, FUEL, fireSlots, holdsWater, makeFire, maxFuel, pour, sideOf, sip, stepFires, stepHands, stepRadio } from './camp.js';
-import { ANIMALS, CAMP, FORAGE, HANDS, LOADING, MATTER, SENSES, TICK, PLAYER, SURVIVAL, ZOMBIE, TIME, LOOT } from './config.js';
+import { FIRE_LEVELS, FUEL, fireSlots, holdsWater, makeFire, maxFuel, modSlots, pour, sip, stepFires, stepHands } from './camp.js';
+import { burnOf, modeOf, stepGadgets, tweak } from './gadgets.js';
+import { sideOf, stepRadio, tune } from './radio.js';
+import { ANIMALS, CAMP, FORAGE, GADGET, HANDS, LOADING, MATTER, SENSES, TICK, PLAYER, SURVIVAL, ZOMBIE, TIME, LOOT } from './config.js';
 import { drinkRaw, flowing, freshHealth, limp, medTrouble, numb, rollBlood, soil, stepDirty, stepHealth, treat } from './health.js';
 import { ATT, GEAR, ITEMS, FISTS, careTrouble, condWord, fed, fitsAtt, freeSlot, magFor, partFor, rollLoot, roughly, weaponStats } from './items.js';
-import { allItems, bulky, burden, canPlace, cargoSize, containersOf, countItem, findSpace, hasItem, inside, loaded, makeItem, maxStack, mergeInto, putInCargo, search, takeItem } from './inventory.js';
+import { allItems, bulky, burden, canPlace, cargoSize, containersOf, countItem, findSpace, hasItem, inside, loaded, makeItem, maxStack, mergeInto, putInCargo, search, takeItem, worth } from './inventory.js';
 import { hitCar, freshWear, matterOf, mend, paintOf, panesOnRay, smash, wound } from './damage.js';
 import { rayCylinder, raySphere } from './physics.js';
 import { makeRng, clamp, smoothstep } from './rng.js';
 import { buildingAt, exposure, footNoise, makeNoise } from './senses.js';
-import { RECIPES, canCraft, clothOf, has, makeWeather, stepSurvival, stepWeather } from './survival.js';
+import { RECIPES, canCraft, clothOf, has, isTool, makeWeather, stepSurvival, stepWeather } from './survival.js';
 import { VEHICLES, carDistance, carTrouble, makeCar, mountTrouble, pushFromCar, rayCar, slotsOf, stepCar, toWorld } from './vehicles.js';
 import { cheat, stepFly, topUp } from './cheats.js';
 import { generateWorld } from './worldgen.js';
@@ -152,11 +154,16 @@ export class World {
       case 'unload': if (p.action?.type === 'rounds') p.action = null; else this.startRounds(p, a.uid ?? burden(p)?.uid ?? p.held, true, null, a.n); break;
       case 'check': this.startCheck(p); break;
       case 'fire': this.tendFire(p, a); break;
+      case 'gadget': { const it = this.locate(p, a.uid)?.it; if (it) tweak(this, p, it, a.do, a.n); break; }
+      case 'mode': { const it = this.heldItem(p); if (it) tweak(this, p, it, 'mode'); break; }
       case 'holster': this.putAway(p); break;
       case 'drop': this.put(p, a.uid ?? p.held ?? p.gear.carry?.uid, { kind: 'ground' }); break;
       case 'put': this.put(p, a.uid, a.to); break;
       case 'take': { const f = this.locate(p, a.uid); if (f && f.where.kind !== 'gear') this.takeItem(p, f); break; }
       case 'mount': this.mount(p, a.owner, a.slot); break;
+      case 'sort': this.sortCargo(p, a.uid); break;
+      case 'stow': { const f = this.locate(p, a.uid), o = this.locate(p, a.to)?.it ?? [...this.nearbyCars(p), ...this.nearbyBodies(p), ...this.nearbyFires(p)].find((q) => q.uid === a.to), s = f && o?.cargo && findSpace(o, f.it); if (s) this.put(p, a.uid, { kind: 'cargo', owner: o.uid, ...s }); else if (f) this.say(p, 'Немає місця'); break; }
+      case 'gather': this.gather(p); break;
       case 'split': this.split(p, a.uid, a.n); break;
       case 'light': {
         const v = this.carOf(p);
@@ -190,6 +197,24 @@ export class World {
     else if (where.kind === 'ground') this.loot.delete(where.loot.id);
     else if (where.kind === 'att') { where.owner.att[where.slot] = null; if (where.slot === 'mag') { it.ammo = where.owner.ammo; where.owner.ammo = 0; } }
     else where.owner.cargo.splice(where.owner.cargo.indexOf(it), 1);
+  }
+
+  /** Забирає з землі все, що влазить у сумки. Рук не займає. */
+  gather(p) {
+    let full = false, got = 0; for (const { it, id } of this.nearbyLoot(p)) {
+      const n = it.count; mergeInto(p, it); if (it.count === 0) { this.loot.delete(id); got++; continue; } if (it.count < n) got++;
+      const c = !bulky(it) && !it.lit && containersOf(p).map((o) => [o, findSpace(o, it)]).find(([, s]) => s); if (!c) { full = true; continue; } this.loot.delete(id); putInCargo(c[0], it, c[1].x, c[1].y, c[1].r); got++;
+    }
+    if (got) this.emit({ type: 'pickup', player: p.id }); if (full) this.say(p, 'Усе не вміщається');
+  }
+
+  /** Складає сумку або багажник: однакове докупи, велике вперед. Якщо не вміщається, лишає як було. */
+  sortCargo(p, uid) {
+    const o = this.locate(p, uid)?.it ?? [...this.nearbyCars(p), ...this.nearbyBodies(p)].find((q) => q.uid === uid); if (!o?.cargo?.length) return;
+    const was = o.cargo.map((it) => [it, it.cx, it.cy, it.cr, it.count]), l = [...o.cargo].sort((a, b) => { const A = ITEMS[a.item], B = ITEMS[b.item]; return B.size[0] * B.size[1] - A.size[0] * A.size[1] || A.kind.localeCompare(B.kind) || a.item.localeCompare(b.item) || b.count - a.count; });
+    for (const [i, a] of l.entries()) for (const b of l.slice(i + 1)) if (a.item === b.item && maxStack(a) > 1 && a.dirty === b.dirty) { const k = Math.min(b.count, maxStack(a) - a.count); if (k > 0) { a.count += k; b.count -= k; } }
+    o.cargo = []; for (const it of l) if (it.count > 0) { const s = findSpace(o, it); if (!s) { o.cargo = was.map(([q, x, y, r, n]) => Object.assign(q, { cx: x, cy: y, cr: r, count: n })); return; } putInCargo(o, it, s.x, s.y, s.r); }
+    this.tidy(p); this.emit({ type: 'pickup', player: p.id });
   }
 
   /** Магазин стає у зброю й віддає їй свої набої. */
@@ -279,10 +304,10 @@ export class World {
       if (to.slot === 'mag') return this.startSwap(p, own, it);
       if (own.fire && !fireSlots(own).includes(to.slot)) return;
       const old = own.att[to.slot];
-      if (own.fire && to.slot.startsWith('spit') && it.count > 1) { if (old) return; it.count--; own.att[to.slot] = this.make(it.item); this.emit({ type: 'sizzle', x: own.x, y: own.y, z: own.z }); return done(); } // на рожен по шматку
+      if (own.fire && !ITEMS[it.item].cook && it.count > 1) { if (old) return; it.count--; own.att[to.slot] = this.make(it.item); this.emit({ type: 'sizzle', x: own.x, y: own.y, z: own.z }); return done(); } // на рожен по шматку
       this.detach(p, src); own.att[to.slot] = it;
       if (old) this.giveOrDrop(p, old);
-      this.emit({ type: 'click', player: p.id });
+      if (d.kind === 'camp') this.emit({ type: 'build', x: own.x, y: own.y, z: own.z }); else this.emit({ type: 'click', player: p.id });
       return done();
     }
     if (to.kind !== 'cargo' || own.fire || !cargoSize(own)) return;
@@ -350,7 +375,7 @@ export class World {
   hold(p, uid) {
     if (p.held === uid) return;
     const c = p.gear.carry; if (uid !== null && c && c.uid !== uid) { p.gear.carry = null; if (!this.stow(p, c, false)) this.dropNear(p, c); } // руки одні: ношу в сумку або на землю
-    p.held = uid; p.action = null; p.cool = Math.max(p.cool, 0.35); this.emit({ type: 'equip', player: p.id });
+    p.held = uid; p.action = null; p.burst = 0; p.cool = Math.max(p.cool, 0.35); this.emit({ type: 'equip', player: p.id });
   }
 
   /** Прибрати з рук: зброю на місце, річ у сумку. */
@@ -387,11 +412,15 @@ export class World {
       const worn = f.where.kind === 'att' ? null : Object.entries(p.gear).filter(([s, g]) => g && s !== 'carry').map(([, g]) => g).find((g) => freeSlot(g, it));
       if (worn) return this.put(p, uid, { kind: 'att', owner: worn.uid, slot: freeSlot(worn, it) });
       if (it.item !== 'radio') { this.say(p, f.where.kind === 'att' ? 'Уже причеплено' : `Немає куди причепити: на вдягненому немає вільного місця «${ATT[d.att] ?? ATT[`${d.att}1`]}»`); return; }
-      it.on = !it.on; p.radioIn = 2; this.emit({ type: 'click', player: p.id }); this.say(p, it.on ? 'Рацію ввімкнено' : 'Рацію вимкнено'); return;
+      tweak(this, p, it, 'power'); return;
     }
     if (it.item === 'map') { this.emit({ type: 'map', player: p.id }); return; }
     if (it.item === 'compass') { this.say(p, `Дивишся ${sideOf(-Math.sin(p.yaw), -Math.cos(p.yaw))}`); return; }
     if (d.kind === 'light') return this.lightTorch(p, it);
+    if (it.item === 'alarm') return tweak(this, p, it, it.wait > 0 || it.ring > 0 ? 'off' : 'set', it.set ?? GADGET.alarm[1]);
+    if (it.item === 'harmonica') return tweak(this, p, it, 'play');
+    if (it.item === 'lighter') return tweak(this, p, it, 'flick');
+    if (d.kind === 'camp') { const F = this.nearbyFires(p)[0], s = F && modSlots(F).find((k) => !F.att[k] && fitsAtt(F, k, it)); if (s) this.put(p, uid, { kind: 'att', owner: F.uid, slot: s }); else this.say(p, F ? 'Біля цього вогнища місце зайняте' : 'Це модуль: постав біля вогнища'); return; }
     if (it.item === 'stick' && p.gear.carry === it) return this.craft(p, 'snap');
     if (d.kind === 'material') { this.say(p, p.gear.carry === it ? 'Наведись на іншу річ і натисни Q, щоб поєднати' : 'Візьми в руки й додай іншу річ'); return; }
     if (!d.time || p.action) return; const fix = d.kind === 'care' ? (target ? hasItem(p, target) : ['cloth', 'armor'].includes(d.care.on) ? this.shabby(p, it) : this.heldItem(p)) : null, gun = fix?.uid ?? p.held;
@@ -414,7 +443,7 @@ export class World {
     const held = this.heldItem(p); if (held && fitsAtt(held, 'mag', mag)) return held;
     return [...Object.values(p.gear), p.gear.vest?.att?.side].filter((g) => g && ITEMS[g.item].mag && fitsAtt(g, 'mag', mag)).sort((a, b) => !!a.att.mag - !!b.att.mag)[0] ?? null;
   }
-  roundsFor(p, item) { return countItem(p, item) + nearItems(this, p).reduce((s, i) => s + (i.item === item ? i.count : 0), 0); }
+  roundsFor(p, item) { return countItem(p, item) + nearItems(this, p).reduce((s, i) => s + worth(i, item), 0); }
   /** Магазин у руках: набиває його, а коли більше нічого додати, вставляє у зброю. */
   handleMag(p, mag) {
     const d = ITEMS[mag.item], gun = this.gunFor(p, mag); if (p.action) return;
@@ -502,6 +531,7 @@ export class World {
     if (a.type === 'build') return this.finishBuild(p, a);
     const it = hasItem(p, a.uid) ?? (ITEMS[a.item]?.vol ? this.locate(p, a.uid)?.it : null); // з казана їдять просто над вогнем
     if (!it) return;
+    if (a.type === 'play') { p.stamina = 100; if (p.byFire) { p.hp = Math.min(100, p.hp + GADGET.cheer); this.say(p, 'На душі стало тепліше'); } return; }
     if (a.type === 'unjam') { it.jam = false; return; }
     if (a.type === 'check') { const d = ITEMS[it.item], w = roughly(it.ammo, d.cap ?? weaponStats(it).mag); this.say(p, d.cap || fed(it.item) ? `У магазині: ${w}` : `Заряджено: ${w}`); return; }
     if (a.type === 'reload' && a.mag) return this.finishSwap(p, it, a.mag);
@@ -611,9 +641,10 @@ export class World {
   }
   lightTorch(p, it) {
     if (p.vehicle !== null || p.action) return; if (p.gear.carry !== it) { this.put(p, it.uid, { kind: 'gear', slot: 'carry' }); if (p.gear.carry !== it) return; }
-    if (it.lit) { it.lit = false; return; }
-    if (!this.nearbyFires(p).some((f) => f.fuel > 0) && !this.spend(p, 'matches', 1)) { this.say(p, 'Потрібні сірники або вогонь поруч'); return; }
-    it.left ??= CAMP.torch; it.lit = true; this.emit({ type: 'ignite', x: p.x, y: p.y + 1, z: p.z }); this.tidy(p);
+    if (it.lit) { if (it.item === 'flare') this.say(p, 'Фальшфеєр не гасне: кинь його'); else it.lit = false; return; }
+    if (it.item === 'lamp' && it.left <= 0) { this.say(p, 'У лампі немає жиру'); return; }
+    if (it.item !== 'flare' && !this.nearbyFires(p).some((f) => f.fuel > 0) && !this.spend(p, 'matches', 1)) { this.say(p, 'Потрібні сірники або вогонь поруч'); return; }
+    it.left ??= burnOf(it); it.lit = true; this.emit({ type: 'ignite', x: p.x, y: p.y + 1, z: p.z }); this.tidy(p);
   }
   /** Гілка, поліно чи жир у вогонь; згасле треба ще й підпалити. */
   feed(p, F) {
@@ -624,28 +655,30 @@ export class World {
     F.fuel = Math.min(maxFuel(F), Math.max(0, F.fuel) + FUEL[i]); this.emit({ type: 'use', player: p.id, kind: 'service' }); this.tidy(p);
   }
   useFire(p, F) {
-    const c = burden(p), free = (it) => fireSlots(F).find((s) => !F.att[s] && fitsAtt(F, s, it)), hang = (it) => this.put(p, it.uid, { kind: 'att', owner: F.uid, slot: free(it) });
-    if (c && ITEMS[c.item].cook) { if (free(c)) hang(c); else this.say(p, fireSlots(F).some((s) => s.startsWith('pot')) ? 'Місце для посуду зайняте' : 'Щоб поставити посуд, потрібен рожен або піч'); return; }
+    const c = burden(p), free = (it) => fireSlots(F).find((s) => !s.startsWith('dry') && !F.att[s] && fitsAtt(F, s, it)) ?? fireSlots(F).find((s) => !F.att[s] && fitsAtt(F, s, it)), hang = (it) => this.put(p, it.uid, { kind: 'att', owner: F.uid, slot: free(it) });
+    if (c && ITEMS[c.item].kind === 'camp') return free(c) ? hang(c) : this.say(p, 'Місце для цього модуля зайняте');
+    if (c && ITEMS[c.item].dried && !ITEMS[c.item].cooked && free(c)) return hang(c);
+    if (c && ITEMS[c.item].cook) { if (free(c)) hang(c); else this.say(p, fireSlots(F).some((s) => /^(pot|grill)/.test(s)) ? 'Місце для посуду зайняте' : 'Щоб поставити посуд, потрібна тринога, решітка або піч'); return; }
     if (F.fuel > 0 && c && ITEMS[c.item].onStick) { this.say(p, 'Тримай палицю над вогнем, м\'ясо смажиться саме'); return; }
     const raw = F.fuel > 0 && this.rawFood(p); if (!raw) return this.feed(p, F);
     if (free(raw)) return hang(raw); if (raw.item === 'rawmeat' && this.roundsFor(p, 'stick')) return this.craft(p, 'skewer');
-    this.say(p, F.up.spit ? 'Рожен зайнятий' : 'М\'ясу потрібна палиця, рожен або посуд');
+    this.say(p, 'М\'ясу потрібна палиця, вільний рожен, решітка або посуд');
   }
-  /** Кнопки вікна вогнища: do: feed підкинути, out загасити, up збудувати мод. */
-  tendFire(p, { uid, do: what, mod }) {
+  /** Кнопки вікна вогнища: do: feed підкинути, out загасити, up скласти наступний рівень. */
+  tendFire(p, { uid, do: what }) {
     const F = this.nearbyFires(p).find((f) => f.uid === uid); if (!F || p.action) return;
     if (what === 'feed') return this.feed(p, F);
     if (what === 'out') { if (F.fuel > 0) { F.fuel = 0; this.emit({ type: 'fireout', x: F.x, y: F.y, z: F.z }); } return; }
-    const bad = this.buildTrouble(p, F, mod); if (what !== 'up' || bad) { if (bad) this.say(p, bad); return; }
-    this.hold(p, null); p.action = { type: 'build', fire: uid, mod, t: 0, dur: FIRE_MODS[mod].time, label: FIRE_MODS[mod].name }; this.emit({ type: 'use', player: p.id, kind: 'service' });
+    const bad = this.buildTrouble(p, F), next = FIRE_LEVELS[F.level + 1]; if (what !== 'up' || bad) { if (bad) this.say(p, bad); return; }
+    this.hold(p, null); p.action = { type: 'build', fire: uid, level: F.level + 1, t: 0, dur: next.time, label: next.build }; this.emit({ type: 'use', player: p.id, kind: 'service' });
   }
-  buildTrouble(p, F, mod) {
-    const M = FIRE_MODS[mod]; if (!M || F.up[mod]) return 'Уже збудовано'; if (M.after && !F.up[M.after]) return `Спершу: ${FIRE_MODS[M.after].name.toLowerCase()}`;
+  buildTrouble(p, F) {
+    const M = FIRE_LEVELS[F.level + 1]; if (!M) return 'Краще вже не складеш';
     for (const [i, n] of Object.entries(M.need)) if (this.roundsFor(p, i) < n) return `Потрібно: ${ITEMS[i].name} ×${n}`; return null;
   }
   finishBuild(p, a) {
-    const F = this.nearbyFires(p).find((f) => f.uid === a.fire); if (!F || this.buildTrouble(p, F, a.mod)) return;
-    for (const [i, n] of Object.entries(FIRE_MODS[a.mod].need)) this.spend(p, i, n); F.up[a.mod] = true; this.tidy(p); this.emit({ type: 'build', x: F.x, y: F.y, z: F.z });
+    const F = this.nearbyFires(p).find((f) => f.uid === a.fire); if (!F || F.level + 1 !== a.level || this.buildTrouble(p, F)) return;
+    for (const [i, n] of Object.entries(FIRE_LEVELS[a.level].need)) this.spend(p, i, n); F.level = a.level; this.tidy(p); this.emit({ type: 'build', x: F.x, y: F.y, z: F.z });
   }
 
   // ---------- ремесло, полювання, каміння ----------
@@ -687,7 +720,7 @@ export class World {
     if (p.action || p.vehicle !== null || !RECIPES[id] || !canCraft(p, id, nearItems(this, p), cloth)) return;
     if (RECIPES[id].place && this.map.terrain.height(p.x, p.z) < 0.3) { this.say(p, 'Тут мокро'); return; }
     if (RECIPES[id].frame && !this.frameSpot(p)) { this.say(p, 'Стань перед рівним вільним місцем'); return; }
-    const h = this.heldItem(p)?.item, R = RECIPES[id]; if (h !== (R.tool ?? R.with)) this.hold(p, null); // інструмент лишається в руці
+    const h = this.heldItem(p)?.item, R = RECIPES[id]; if (!h || !(R.tool ?? R.with) || !isTool(R.tool ?? R.with, { item: h })) this.hold(p, null); // інструмент лишається в руці
     p.action = { type: 'craft', id, cloth, t: 0, dur: RECIPES[id].time, label: RECIPES[id].name }; this.emit({ type: 'use', player: p.id, kind: 'service' });
   }
   finishCraft(p, id, uid) {
@@ -717,9 +750,14 @@ export class World {
     if (!S) { for (const it of [...Object.values(a.att), ...a.cargo]) if (it) lay(it); if (!p.gear.hands) { soil(p, 30); this.say(p, 'Без рукавиць: гниль потрапила в подряпини, потрібен антисептик'); } }
     if (left) this.say(p, 'Не все влізло: решта лежить поруч'); this.tidy(p); this.emit({ type: 'gut', x: a.x, y: a.y, z: a.z }); this.emit({ type: 'pickup', player: p.id });
   }
-  /** Камінець відвертає увагу: шум там, де він упав. */
+  /** Кидок відвертає увагу: шум там, де річ упала. Летить дрібна річ із рук, а коли руки порожні або зі зброєю, то камінець. */
   throwStone(p) {
     if (p.vehicle !== null || p.action || p.cool > 0) return;
+    const c0 = burden(p); if (c0) {
+      if (bulky(c0)) { this.say(p, 'Завелике, щоб кинути'); return; } const one = c0.count > 1 ? this.make(c0.item) : c0; if (one === c0) p.gear.carry = null; else c0.count--;
+      const k = Math.cos(p.pitch + 0.2), v = GADGET.throwUp, l = this.placeLoot(one, p.x, p.y + 1, p.z); p.cool = 0.9; if (one.lit) one.left ??= burnOf(one);
+      Object.assign(l, { y: p.y + (p.crouched ? PLAYER.crouchEye : PLAYER.eye) - 0.1, vx: -Math.sin(p.yaw) * k * v + p.vx, vy: Math.sin(p.pitch + 0.2) * v, vz: -Math.cos(p.yaw) * k * v + p.vz, grounded: false, fly: true, thrown: true }); this.tidy(p); this.emit({ type: 'throw', player: p.id }); return;
+    }
     p.cool = 0.9; const c = Math.cos(p.pitch + 0.12), eye = p.y + (p.crouched ? PLAYER.crouchEye : PLAYER.eye);
     this.stones.push({ id: this.newId(), x: p.x, y: eye - 0.1, z: p.z, vx: -Math.sin(p.yaw) * c * 17 + p.vx, vy: Math.sin(p.pitch + 0.12) * 17, vz: -Math.cos(p.yaw) * c * 17 + p.vz, grounded: false, t: 0, hits: 0 });
     this.emit({ type: 'throw', player: p.id });
@@ -735,6 +773,7 @@ export class World {
     this.stones = this.stones.filter((s) => s.t < 8);
     for (const l of this.loot.values()) if (l.fly) {
       col.move(l, 0.1, 0.12, 0.03, 12, dt); l.rot += Math.hypot(l.vx, l.vz) * dt * 1.6;
+      if (l.grounded && l.thrown) { delete l.thrown; const glass = l.it.item === 'bottle' || l.it.item === 'water'; this.noise(l.x, l.z, glass ? GADGET.shatter : SENSES.stone); if (glass) { this.loot.delete(l.id); this.emit({ type: 'glass', x: l.x, y: l.y + 0.05, z: l.z }); continue; } }
       if (l.grounded) { if (l.landing > 1.4) { l.vy = l.landing * 0.32; l.grounded = false; this.emit({ type: 'drop', x: l.x, y: l.y, z: l.z }); } const k = Math.exp(-dt * 9); l.vx *= k; l.vz *= k; if (Math.hypot(l.vx, l.vz) < 0.05 && l.grounded) { for (const q of ['vx', 'vy', 'vz', 'fly', 'grounded', 'landing']) delete l[q]; } }
     }
     stepFires(this, dt);
@@ -913,10 +952,11 @@ export class World {
     const I = p.input, fresh = I.fire && !p.trigger;
     p.trigger = I.fire;
     if (fresh && p.action?.type === 'rounds') { p.action = null; p.cool = Math.max(p.cool, 0.3); return; } // досить набивати, магазин лишається в руках
-    if (!I.fire || p.cool > 0 || p.action) return;
+    if ((!I.fire && !(p.burst > 0)) || p.cool > 0 || p.action) return;
     const load = burden(p); if (load) { if (fresh) { p.cool = 0.4; this.useItem(p, load.uid); } return; } // вжити те, що в руках
     const def = this.weaponOf(p);
-    if (!def.auto && !def.melee && !fresh) return;
+    const mode = def.auto ? modeOf(this.heldItem(p)) : null; if (fresh) p.burst = mode === 'burst' ? 3 : 0;
+    if (!def.melee && !fresh && mode !== 'auto' && !(mode === 'burst' && p.burst > 0)) return; if (p.burst) p.burst--;
     const s = this.heldItem(p);
     if (def.mag) {
       if (s.jam) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.say(p, 'Заклинило: натисни R'); } return; }
@@ -940,7 +980,7 @@ export class World {
       hits.push(this.trace(p, p.x, eye, p.z, -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp, def));
     }
     if (def.silent && hits[0].kind && hits[0].kind !== 'glass' && this.rng.chance(0.7)) this.placeLoot(this.make(def.ammo), hits[0].x, hits[0].y, hits[0].z); // стрілу можна підібрати
-    this.emit({ type: 'shot', player: p.id, item: s.item, quiet: def.silent || !!ITEMS[s.att?.muzzle?.item]?.hush, kick: def.kick, x: p.x, y: eye, z: p.z, hits: [...hits, ...this.through] });
+    this.emit({ type: 'shot', player: p.id, item: s.item, quiet: def.silent || !!def.hush || !!ITEMS[s.att?.muzzle?.item]?.hush, kick: def.kick, x: p.x, y: eye, z: p.z, hits: [...hits, ...this.through] });
     this.noise(p.x, p.z, def.noise, p);
   }
 
@@ -1020,7 +1060,7 @@ export class World {
     if (z.hp > 0) { if (p.id !== null) { z.state = 'chase'; z.target = p.id; z.lost = 0; z.tx = p.x; z.tz = p.z; } return; }
     z.state = 'dead'; z.deadFor = 0; p.kills++; fillBody(this, z);
     if (!this.life) this.respawns.push(ZOMBIE.respawnTime); else if (z.chunk !== undefined) this.life.slain.push([z.chunk, this.time]); // на великій мапі вертаються на свою ділянку
-    this.emit({ type: 'zdeath', id: z.id, x: z.x, y: z.y, z: z.z });
+    this.emit({ type: 'zdeath', id: z.id, kind: z.kind, head, x: z.x, y: z.y, z: z.z });
   }
 
   noise(x, z, r, who = null) { makeNoise(this, x, z, r, who); }
@@ -1063,7 +1103,7 @@ export class World {
     this.life?.step(dt);
     for (const v of this.vehicles) if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) stepCar(this, v, dt);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
-    stepWeather(this, dt); this.stepThings(dt);
+    stepWeather(this, dt); this.stepThings(dt); stepGadgets(this, dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
     const live = this.zombies.filter((z) => z.state !== 'dead');
     separateZombies(live);
@@ -1086,20 +1126,26 @@ export class World {
   save() {
     const players = [...this.players.values()].map(({ input, action, vault, ...p }) => p);
     const zone = this.life?.save();
-    return { v: 6, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 3, zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 7, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 3, zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   /** Збереження до магазинів і хвороб: кожна зброя дістає свій магазин, стара «хвороба» стає отруєнням. */
   upgrade(data) {
     this.nextId = Math.max(data.nextId, this.nextId);
-    const old = data.v < 6, fix = (it) => { if (!it) return; if (ITEMS[it.item].cap) it.ammo ??= 0; if (old && fed(it.item)) { it.att ??= {}; const m = it.att.mag; if (!m || !fitsAtt(it, 'mag', m)) it.att.mag = this.make(magFor(it.item)); it.att.mag.ammo ??= 0; it.ammo = Math.min(it.ammo ?? 0, weaponStats(it).mag); } const d = ITEMS[it.item]; if (d.kind === 'weapon' || d.hp) it.cond ??= 100; if (Array.isArray(d.att)) it.att ??= {}; if (d.cargo) it.cargo ??= []; for (const c of [...it.cargo ?? [], ...Object.values(it.att ?? {})]) fix(c); };
+    const old = data.v < 6, fix = (it) => { if (!it) return; if (ITEMS[it.item].cap) it.ammo ??= 0; if (old && fed(it.item)) { it.att ??= {}; const m = it.att.mag; if (!m || !fitsAtt(it, 'mag', m)) it.att.mag = this.make(magFor(it.item)); it.att.mag.ammo ??= 0; it.ammo = Math.min(it.ammo ?? 0, weaponStats(it).mag); } const d = ITEMS[it.item]; if (d.kind === 'weapon' || d.hp) it.cond ??= 100; if (Array.isArray(d.att)) it.att ??= {}; if (d.cargo) it.cargo ??= []; if (it.item === 'radio') tune(it); for (const c of [...it.cargo ?? [], ...Object.values(it.att ?? {})]) fix(c); };
     for (const p of data.players) { for (const g of Object.values(p.gear)) fix(g); if (p.sick > 0) p.ills = { poison: p.sick * 0.6 }; delete p.sick; }
-    for (const f of data.fires) { f.uid ??= f.id; f.fire = true; f.up ??= {}; f.att ??= {}; }
+    for (const f of data.fires) { f.uid ??= f.id; f.fire = true; f.att ??= {}; this.modernFire(f); }
     for (const l of data.loot) fix(l.it); for (const v of data.vehicles) for (const c of v.cargo ?? []) fix(c); data.nextId = this.nextId;
+  }
+  /** Вогнище до появи рівнів: добудоване стає рівнем або модулем, посуд переїжджає на свої нові місця. */
+  modernFire(f) {
+    if (f.level) return; const up = f.up ?? {}, A = f.att, { pot, pot2 } = A; f.level = up.stove ? 3 : up.ring ? 2 : 1; delete f.up;
+    if (up.spit) A.fover = this.make(pot && !up.stove && !['spit1', 'spit2', 'spit3'].some((s) => A[s]) ? 'tripod' : 'spit'); if (up.roof) A.froof = this.make('canopy'); if (up.log) A.fside1 = this.make('logseat');
+    if (up.stove) { delete A.pot; A.pot2 = pot ?? null; A.pot3 = pot2 ?? null; }
   }
   load(data) {
     if (data?.v === 3) data = { ...data, v: 4, broken: [] }; // збереження до фізики руйнувань
-    if (![4, 5, 6].includes(data?.v) || data.seed !== this.map.cfg.seed) return false;
+    if (![4, 5, 6, 7].includes(data?.v) || data.seed !== this.map.cfg.seed) return false;
     this.upgrade(data); this.picked = new Map(data.picked ?? []);
     for (const v of data.vehicles) v.wear ??= freshWear();
     if (this.life) this.life.load(data.zone);

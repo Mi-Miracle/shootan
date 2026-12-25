@@ -1,0 +1,157 @@
+/*
+ * Рецепти. cat: розділ блокнота; need: що витрачається; tool: потрібне, але лишається (knife: будь-яке лезо, hammer: молоток чи кувалда, axe: будь-яка сокира);
+ * with: чим можна зробити, додаючи до речі в руках; cloth: іде зайва річ із тканини; fire: потрібен вогонь поруч; place: лягає на землю, frame: каркас авто.
+ */
+export const CATS = { fire: 'Вогонь і табір', food: 'Їжа', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто' };
+export const RECIPES = {
+  // Вогонь і табір
+  fire: { cat: 'fire', name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, відлякує звірів. Далі його можна обкласти камінням, поставити рожен або скласти піч' },
+  brushfire: { cat: 'fire', name: 'Багаття з палиць', need: { stick: 4, matches: 1 }, place: true, time: 3, about: 'Те саме вогнище, коли дров немає' },
+  torch: { cat: 'fire', name: 'Смолоскип', need: { stick: 1, bandage: 1, fat: 1 }, out: ['torch', 1], time: 2.5, about: 'Світить три хвилини й відлякує звірів' },
+  ragtorch: { cat: 'fire', name: 'Смолоскип із ганчір\'я', need: { stick: 1, bandage: 2 }, out: ['torch', 1], time: 2.5, about: 'Світить три хвилини й відлякує звірів' },
+  tripod: { cat: 'fire', name: 'Тринога', need: { stick: 3, rope: 1 }, out: ['tripod', 1], time: 5, about: 'Модуль вогнища: гак над полум\'ям для казана чи сковорідки' },
+  spit: { cat: 'fire', name: 'Рожен', need: { stick: 3 }, out: ['spit', 1], time: 4, about: 'Модуль вогнища: три шматки м\'яса водночас' },
+  grill: { cat: 'fire', name: 'Решітка для вогню', need: { wire: 4 }, out: ['grill', 1], time: 6, about: 'Модуль вогнища: два місця для м\'яса або посуду' },
+  rack: { cat: 'fire', name: 'Сушарка', need: { stick: 4, rope: 1 }, out: ['rack', 1], time: 6, about: 'Модуль вогнища: в\'ялить м\'ясо й вичиняє шкуру, поки горить вогонь' },
+  logseat: { cat: 'fire', name: 'Колода для сидіння', need: { wood: 3 }, out: ['logseat', 1], time: 3, about: 'Модуль вогнища: біля неї швидше відновлюються здоров\'я й сили' },
+  canopy: { cat: 'fire', name: 'Навіс', need: { stick: 5, rope: 1 }, out: ['canopy', 1], time: 7, about: 'Модуль вогнища: дощ не гасить вогонь' },
+  clothtorch: { cat: 'fire', name: 'Смолоскип із клаптів', need: { stick: 1, cloth: 2, fat: 1 }, out: ['torch', 1], time: 2.5, about: 'Світить три хвилини, кинутий на землю горить далі' },
+  lamp: { cat: 'fire', name: 'Лампа з бляшанки', need: { tin: 1, cloth: 1, fat: 2 }, tool: 'knife', out: ['lamp', 1], time: 4, about: 'Світить чверть години, жир доливають' },
+
+  // Їжа
+  skewer: { cat: 'food', name: 'М\'ясо на палиці', need: { stick: 1, rawmeat: 1 }, out: ['skewraw', 1], time: 1.8, about: 'Візьми в руки й стань біля вогню: засмажиться саме. Не проґав, бо згорить' },
+  cutham: { cat: 'food', name: 'Нарізати окіст', need: { haunch: 1 }, tool: 'knife', out: ['rawmeat', 3], time: 3, about: 'Три шматки м\'яса' },
+  pemmican: { cat: 'food', name: 'Пемікан', need: { jerky: 2, fat: 1 }, out: ['pemmican', 2], time: 3, about: 'М\'ясо з жиром: найситніша їжа в дорогу, не псується' },
+
+  // Матеріали
+  snap: { cat: 'mat', name: 'Зламати палицю на дрова', need: { stick: 1 }, out: ['wood', 1], time: 1.4, about: 'Голими руками' },
+  hiderope: { cat: 'mat', name: 'Мотузка зі шкіри', need: { hide: 1 }, tool: 'knife', out: ['rope', 2], time: 3, about: 'Дві мотузки' },
+  gutrope: { cat: 'mat', name: 'Мотузка з кишок', need: { guts: 2 }, out: ['rope', 1], time: 3, about: 'Міцна, хоч і пахне' },
+  clothrope: { cat: 'mat', name: 'Мотузка з клаптів', need: { cloth: 3 }, out: ['rope', 1], time: 3, about: 'Скрутити й зав\'язати' },
+  board: { cat: 'mat', name: 'Дошки', need: { wood: 2 }, tool: 'axe', out: ['board', 2], time: 4, about: 'Розколоти поліно вздовж' },
+  nails: { cat: 'mat', name: 'Цвяхи', need: { scrap: 1 }, tool: 'hammer', out: ['nails', 12], time: 4, about: 'Нарубати й нагострити' },
+  tinscrap: { cat: 'mat', name: 'Брухт із бляшанок', need: { tin: 4 }, out: ['scrap', 1], time: 3, about: 'Сплющити й скласти' },
+  wire: { cat: 'mat', name: 'Дріт', need: { scrap: 1 }, tool: 'toolbox', out: ['wire', 3], time: 4, about: 'Витягнути з брухту' },
+  glue: { cat: 'mat', name: 'Кістковий клей', need: { bone: 3 }, fire: true, out: ['glue', 1], time: 6, about: 'Виварити кістки над вогнем' },
+  leather: { cat: 'mat', name: 'Вичинена шкіра', need: { hide: 1, fat: 1 }, tool: 'knife', fire: true, out: ['tanned', 1], time: 8, about: 'Натерти жиром і просушити над вогнем. На сушарці виходить без жиру' },
+  powder12: { cat: 'mat', name: 'Порох із набоїв 12 калібру', need: { ammo12: 2 }, out: ['powder', 2], time: 3, about: 'Розібрати два набої' },
+  powder9: { cat: 'mat', name: 'Порох із набоїв 9×18', need: { ammo9: 5 }, out: ['powder', 1], time: 4, about: 'Розібрати п\'ять набоїв' },
+  powder545: { cat: 'mat', name: 'Порох із набоїв 5,45', need: { ammo545: 4 }, out: ['powder', 1], time: 4, about: 'Розібрати чотири набої' },
+
+  // Знаряддя
+  flint: { cat: 'tool', name: 'Кам\'яний ніж', need: { stone: 2 }, out: ['flint', 1], time: 3, about: 'Каменем об камінь. Ріже туші, швидко тупиться' },
+  stoneaxe: { cat: 'tool', name: 'Кам\'яна сокира', need: { stick: 1, stone: 2, rope: 1 }, out: ['stoneaxe', 1], time: 5, about: 'Рубає дерева на дрова' },
+  tinpot: { cat: 'tool', name: 'Казанок із бляшанок', need: { tin: 2 }, tool: 'knife', out: ['tinpot', 1], time: 4, about: 'Варить юшку на двох і кип\'ятить воду' },
+  boneknife: { cat: 'tool', name: 'Кістяний ніж', need: { bone: 1, stone: 1 }, out: ['boneknife', 1], time: 3.5, about: 'Гострить кістку камінь. Легкий, ріже туші' },
+  sawhammer: { cat: 'tool', name: 'Молоток', need: { stick: 1, scrap: 1 }, out: ['hammer', 1], time: 4, about: 'Забивати цвяхи й відбиватися' },
+  crowbar: { cat: 'tool', name: 'Монтировка', need: { scrap: 3 }, tool: 'hammer', fire: true, out: ['crowbar', 1], time: 7, about: 'Викувати над вогнем' },
+  waterskin: { cat: 'tool', name: 'Бурдюк зі шкіри', need: { tanned: 1, guts: 1, rope: 1 }, tool: 'knife', out: ['waterskin', 1], time: 6, about: 'П\'ять ковтків води, чіпляється замість фляги' },
+  panmake: { cat: 'tool', name: 'Сковорідка', need: { scrap: 2 }, tool: 'hammer', fire: true, out: ['pan', 1], time: 6, about: 'Викувати над вогнем' },
+  compass: { cat: 'tool', name: 'Саморобний компас', need: { wire: 1, tin: 1 }, tool: 'knife', out: ['compass', 1], time: 4, about: 'Намагнічена голка в бляшанці' },
+
+  // Медицина
+  rags: { cat: 'med', name: 'Бинти з одягу', cloth: true, need: {}, with: 'knife', out: ['bandage', 2], time: 2.5, about: 'Рве зайву річ із тканини' },
+  strips: { cat: 'mat', name: 'Клапті з одягу', cloth: true, need: {}, with: 'knife', out: ['cloth', 4], time: 2.5, about: 'Зайва річ із тканини стає клаптями' },
+  tourniquet: { cat: 'med', name: 'Джгут', need: { hide: 1 }, tool: 'knife', out: ['tourniquet', 1], time: 2.5, about: 'Миттю спиняє кров на дві з половиною хвилини' },
+  splint: { cat: 'med', name: 'Шина', need: { wood: 1, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
+  bonesplint: { cat: 'med', name: 'Шина з кісток', need: { bone: 2, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
+  catgut: { cat: 'med', name: 'Хірургічна нитка', need: { guts: 1, iodine: 1 }, tool: 'knife', out: ['suture', 1], time: 5, about: 'З вичищених кишок. Зашиває рани' },
+  clothband: { cat: 'med', name: 'Бинт із клаптів', need: { cloth: 2 }, out: ['bandage', 1], time: 2, about: 'Скрутити чисті клапті' },
+  coal: { cat: 'med', name: 'Активоване вугілля', need: { wood: 1 }, fire: true, out: ['charcoal', 3], time: 5, about: 'Перепалити поліно. Допомагає від отруєння' },
+  boardsplint: { cat: 'med', name: 'Шина з дошки', need: { board: 1, cloth: 2 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
+  clothtie: { cat: 'med', name: 'Джгут із клаптів', need: { cloth: 2, stick: 1 }, out: ['tourniquet', 1], time: 2.5, about: 'Миттю спиняє кров на дві з половиною хвилини' },
+  medkit: { cat: 'med', name: 'Польова аптечка', need: { bandage: 3, iodine: 1, painkillers: 1, cloth: 2 }, out: ['medkit', 1], time: 5, about: 'Усе потрібне в одній сумці' },
+
+  // Холодна зброя
+  shiv: { cat: 'melee', name: 'Заточка', need: { scrap: 1, bandage: 1 }, out: ['shiv', 1], time: 3, about: 'Уламок металу, обмотаний ганчіркою' },
+  nailbat: { cat: 'melee', name: 'Дрюк із цвяхами', need: { wood: 2, scrap: 1 }, out: ['nailbat', 1], time: 4, about: 'Б\'є сильніше за биту' },
+  spear: { cat: 'melee', name: 'Спис', need: { wood: 2, scrap: 1, bandage: 1 }, out: ['spear', 1], time: 4.5, about: 'Найдовший: б\'є майже за три метри' },
+  hornspear: { cat: 'melee', name: 'Спис із рогом', need: { wood: 2, antler: 1 }, tool: 'knife', out: ['spear', 1], time: 4.5, about: 'Довгий: б\'є майже за три метри' },
+  sawclub: { cat: 'melee', name: 'Сокира з пилки', need: { wood: 1, scrap: 2 }, tool: 'toolbox', out: ['sawclub', 1], time: 5, about: 'Рубає і зомбі, і дерева' },
+  club: { cat: 'melee', name: 'Дубина', need: { wood: 2 }, tool: 'knife', out: ['club', 1], time: 3.5, about: 'Обтесане поліно, важке й дешеве' },
+  nailclub: { cat: 'melee', name: 'Дрюк із цвяхами з бити', need: { bat: 1, nails: 10 }, tool: 'hammer', out: ['nailbat', 1], time: 4, about: 'Бита стає вдвічі страшнішою' },
+  pipe: { cat: 'melee', name: 'Обрізок труби', need: { scrap: 2 }, tool: 'toolbox', out: ['pipe', 1], time: 4, about: 'Довгий, не ламається' },
+  machete: { cat: 'melee', name: 'Мачете з брухту', need: { scrap: 2, board: 1, wire: 1 }, tool: 'hammer', fire: true, out: ['machete', 1], time: 9, about: 'Викувати над вогнем і насадити на держак' },
+  cleaver: { cat: 'melee', name: 'Сікач', need: { scrap: 2, board: 1 }, tool: 'hammer', fire: true, out: ['cleaver', 1], time: 7, about: 'Важке коротке лезо' },
+
+  // Вогнепальна зброя
+  sawnoff: { cat: 'gun', name: 'Обріз', need: { shotgun: 1 }, tool: 'toolbox', out: ['sawnoff', 1], time: 5, about: 'Зі своєї двостволки: влазить у кобуру, зблизька страшний' },
+  pipegun: { cat: 'gun', name: 'Самопал', need: { wood: 1, scrap: 2 }, tool: 'toolbox', out: ['pipegun', 1], time: 6, about: 'Один постріл 12 калібру зблизька. Клинить' },
+  pipeshot: { cat: 'gun', name: 'Саморобна рушниця', need: { wood: 2, scrap: 3 }, tool: 'toolbox', out: ['pipeshot', 1], time: 7, about: 'Труба на дошці, 12 калібр. Клинить' },
+  borz: { cat: 'gun', name: 'Саморобний ПП', need: { wood: 1, scrap: 5 }, tool: 'toolbox', out: ['borz', 1], time: 9, about: 'Стріляє чергами набоями 9×18. Клинить часто' },
+  crossbow: { cat: 'gun', name: 'Арбалет', need: { wood: 3, scrap: 2, bandage: 1 }, tool: 'toolbox', out: ['crossbow', 1], time: 8, about: 'Майже безшумний, стріли можна підібрати' },
+  mosincut: { cat: 'gun', name: 'Обріз Мосіна', need: { rifle: 1 }, tool: 'toolbox', out: ['mosincut', 1], time: 6, about: 'Зі своєї гвинтівки: влазить у кобуру, гримить і хвицає' },
+
+  // Набої
+  magborz: { cat: 'ammo', name: 'Саморобний магазин', need: { scrap: 1 }, tool: 'toolbox', out: ['magborz', 1], time: 4, about: 'До саморобного ПП, 24 набої' },
+  bolts: { cat: 'ammo', name: 'Арбалетні стріли', need: { wood: 1, scrap: 1 }, tool: 'knife', out: ['bolt', 5], time: 3, about: 'П\'ять стріл' },
+  bonebolts: { cat: 'ammo', name: 'Стріли з кістки', need: { wood: 1, bone: 1, feather: 1 }, tool: 'knife', out: ['bolt', 6], time: 4, about: 'Шість арбалетних стріл' },
+  ammo12: { cat: 'ammo', name: 'Набої 12 калібру', need: { powder: 2, nails: 6, cloth: 1 }, out: ['ammo12', 3], time: 6, about: 'Січка з цвяхів замість дробу' },
+  ammo9: { cat: 'ammo', name: 'Набої 9×18', need: { powder: 1, wire: 1, scrap: 1 }, tool: 'toolbox', out: ['ammo9', 8], time: 8, about: 'Перезарядити гільзи' },
+  ammo25: { cat: 'ammo', name: 'Набої 7,62×25', need: { powder: 1, wire: 1, scrap: 1 }, tool: 'toolbox', out: ['ammo25', 8], time: 8, about: 'Перезарядити гільзи' },
+  ammo39: { cat: 'ammo', name: 'Набої 7,62×39', need: { powder: 2, wire: 1, scrap: 1 }, tool: 'toolbox', out: ['ammo39', 8], time: 9, about: 'Перезарядити гільзи' },
+  ammo545: { cat: 'ammo', name: 'Набої 5,45×39', need: { powder: 2, wire: 1, scrap: 1 }, tool: 'toolbox', out: ['ammo545', 8], time: 9, about: 'Перезарядити гільзи' },
+  ammo762: { cat: 'ammo', name: 'Набої 7,62×54', need: { powder: 3, wire: 1, scrap: 1 }, tool: 'toolbox', out: ['ammo762', 5], time: 9, about: 'Перезарядити гільзи' },
+  nailbolts: { cat: 'ammo', name: 'Стріли з цвяхами', need: { stick: 1, nails: 4, tape: 1 }, tool: 'knife', out: ['bolt', 4], time: 4, about: 'Чотири арбалетні стріли' },
+  flare: { cat: 'ammo', name: 'Фальшфеєр', need: { powder: 2, tin: 1, cloth: 1, fat: 1 }, out: ['flare', 1], time: 5, about: 'Горить хвилину яскравим червоним. Кинь: зомбі підуть на нього' },
+
+  // Одяг і взуття
+  furhat: { cat: 'wear', name: 'Вушанка зі шкури', need: { hide: 1, rope: 1 }, tool: 'knife', out: ['ushanka', 1], time: 5, about: 'Тепла' },
+  furmitts: { cat: 'wear', name: 'Хутряні рукавиці', need: { hide: 1 }, tool: 'knife', out: ['mittens', 1], time: 4, about: 'Гріють руки' },
+  furgloves: { cat: 'wear', name: 'Рукавиці зі шкіри', need: { hide: 1 }, tool: 'knife', out: ['gloves', 1], time: 3, about: 'Тепло для рук' },
+  hidesack: { cat: 'wear', name: 'Мішок зі шкур', need: { hide: 2, rope: 2 }, tool: 'knife', out: ['sack', 1], time: 7, about: 'Рюкзак на перший час' },
+  furpack: { cat: 'wear', name: 'Рюкзак зі шкіри', need: { hide: 4 }, tool: 'knife', out: ['backpack', 1], time: 5, about: 'Місце 7×6' },
+  bushsuit: { cat: 'wear', name: 'Костюм «кікімора»', need: { rope: 4, stick: 3 }, cloth: true, tool: 'knife', out: ['ghillie', 1], time: 12, about: 'Старий одяг, гілки й мотузки. Дуже ховає в лісі' },
+  clothmask: { cat: 'wear', name: 'Балаклава з клаптів', need: { cloth: 3 }, tool: 'sewkit', out: ['mask', 1], time: 4, about: 'Гріє й ховає обличчя' },
+  scarf: { cat: 'wear', name: 'Шарф', need: { cloth: 4 }, out: ['scarf', 1], time: 4, about: 'Тепло для шиї' },
+  bandana: { cat: 'wear', name: 'Бандана', need: { cloth: 1 }, out: ['bandana', 1], time: 1.5, about: 'Клапоть на голову' },
+  handwraps: { cat: 'wear', name: 'Рукавички з клаптів', need: { cloth: 3 }, tool: 'sewkit', out: ['woolgloves', 1], time: 4, about: 'Гріють руки' },
+  feltboots: { cat: 'wear', name: 'Валянки', need: { hide: 3, cloth: 2 }, tool: 'sewkit', out: ['valenky', 1], time: 9, about: 'Найтепліше взуття, ще й тихе' },
+  leathercoat: { cat: 'wear', name: 'Шкіряна куртка', need: { tanned: 4, rope: 1 }, tool: 'sewkit', out: ['leather', 1], time: 12, about: 'Тримає удари й дощ' },
+  leatherpants: { cat: 'wear', name: 'Шкіряні штани', need: { tanned: 3, rope: 1 }, tool: 'sewkit', out: ['leatherpants', 1], time: 10, about: 'Міцні, з гніздом під наколінники' },
+  leathergloves: { cat: 'wear', name: 'Шкіряні рукавички', need: { tanned: 1 }, tool: 'sewkit', out: ['leathergloves', 1], time: 4, about: 'Теплі й міцні' },
+  leatherboots: { cat: 'wear', name: 'Чоботи', need: { tanned: 3, nails: 6 }, tool: 'hammer', out: ['kirza', 1], time: 11, about: 'Не промокають, є піхви для ножа' },
+  vatnyk: { cat: 'wear', name: 'Ватник', need: { cloth: 8, rope: 1 }, tool: 'sewkit', out: ['vatnyk', 1], time: 12, about: 'Дуже теплий' },
+  respirator: { cat: 'wear', name: 'Респіратор', need: { bottle: 1, charcoal: 2, cloth: 2 }, tool: 'knife', out: ['respirator', 1], time: 5, about: 'Пляшка з вугіллям замість фільтра' },
+  belt: { cat: 'wear', name: 'Ремінно-плечова система', need: { tanned: 2, wire: 1 }, tool: 'sewkit', out: ['belt', 1], time: 8, about: 'Три підсумки, кобура, піхви й фляга' },
+  rig: { cat: 'wear', name: 'Розвантаження', need: { cloth: 6, tanned: 1, rope: 2 }, tool: 'sewkit', out: ['chestrig', 1], time: 10, about: 'Чотири підсумки на груди' },
+  sling: { cat: 'wear', name: 'Сумка через плече', need: { cloth: 4, rope: 1 }, tool: 'sewkit', out: ['sling', 1], time: 6, about: 'П\'ятнадцять клітинок' },
+
+  // Модулі й сумки
+  magpouch: { cat: 'gear', name: 'Підсумок для магазинів', need: { hide: 1, rope: 1 }, tool: 'knife', out: ['magpouch', 1], time: 5, about: 'Чіпляється на розвантаження, бронежилет або рюкзак' },
+  utilpouch: { cat: 'gear', name: 'Універсальний підсумок', need: { hide: 2, rope: 1 }, tool: 'knife', out: ['utilpouch', 1], time: 5, about: 'Шість клітинок під будь-що' },
+  furroll: { cat: 'gear', name: 'Каремат зі шкури', need: { hide: 2, rope: 1 }, tool: 'knife', out: ['bedroll', 1], time: 5, about: 'Чіпляється до рюкзака, на ньому швидше відпочиваєш біля вогню' },
+  homeplate: { cat: 'gear', name: 'Сталева плита', need: { scrap: 3 }, tool: 'toolbox', out: ['steelplate', 1], time: 8, about: 'Важка саморобка для бронежилета чи плитоноски' },
+  clothpouch: { cat: 'gear', name: 'Універсальний підсумок із тканини', need: { cloth: 4, rope: 1 }, tool: 'sewkit', out: ['utilpouch', 1], time: 5, about: 'Шість клітинок під будь-що' },
+  medpouch: { cat: 'gear', name: 'Медичний підсумок', need: { cloth: 4, rope: 1 }, tool: 'sewkit', out: ['medpouch', 1], time: 5, about: 'Шість клітинок під ліки' },
+  filter: { cat: 'gear', name: 'Фільтр до протигаза', need: { tin: 1, charcoal: 3, cloth: 1 }, tool: 'knife', out: ['filter', 1], time: 5, about: 'Вугілля між двома клаптями' },
+  kneepads: { cat: 'gear', name: 'Наколінники', need: { tanned: 1, scrap: 1, rope: 1 }, tool: 'knife', out: ['kneepads', 1], time: 6, about: 'Захист для колін' },
+  elbowpads: { cat: 'gear', name: 'Налокітники', need: { tanned: 1, scrap: 1, rope: 1 }, tool: 'knife', out: ['elbowpads', 1], time: 6, about: 'Захист для ліктів' },
+  shinguards: { cat: 'gear', name: 'Щитки на гомілки', need: { scrap: 2, tanned: 1 }, tool: 'hammer', out: ['shinguards', 1], time: 7, about: 'Під штурмові берці' },
+  lining: { cat: 'gear', name: 'Тепла підкладка', need: { hide: 1, cloth: 3 }, tool: 'sewkit', out: ['fleece', 1], time: 6, about: 'Пришити всередину куртки' },
+  soles: { cat: 'gear', name: 'Вовняні устілки', need: { hide: 1 }, tool: 'knife', out: ['woolsoles', 1], time: 3, about: 'Тепліше й тихіше' },
+  liners: { cat: 'gear', name: 'Теплі вкладиші', need: { cloth: 2 }, tool: 'sewkit', out: ['liners', 1], time: 3, about: 'У рукавиці' },
+  raincover: { cat: 'gear', name: 'Чохол на рюкзак', need: { cloth: 4, fat: 1 }, tool: 'sewkit', out: ['raincover', 1], time: 5, about: 'Просочений жиром, не пускає дощ' },
+  helmetcover: { cat: 'gear', name: 'Чохол на шолом', need: { cloth: 2, rope: 1 }, out: ['helmetcover', 1], time: 3, about: 'Клапті й гілки: шолом не блищить' },
+
+  // Догляд за речами
+  whetstone: { cat: 'care', name: 'Точильний камінь', need: { stone: 3 }, out: ['whetstone', 1], time: 4, about: 'Гострить ножі й сокири' },
+  gunoil: { cat: 'care', name: 'Мастило з жиру', need: { fat: 2, bottle: 1 }, out: ['gunoil', 1], time: 4, about: 'Для догляду за вогнепальною зброєю' },
+  sewkit: { cat: 'care', name: 'Швацький набір', need: { rope: 1, scrap: 1 }, out: ['sewkit', 1], time: 4, about: 'Голка з дроту й нитки з мотузки: зашивати одяг, взуття й рюкзаки' },
+  bottlesil: { cat: 'care', name: 'Глушник із пляшки', need: { bottle: 1, tape: 1 }, out: ['bottlesil', 1], time: 3, about: 'Для ПМ, MP5 та АК. Витримає 25 пострілів' },
+  pipesil: { cat: 'care', name: 'Глушник із труби', need: { scrap: 2, tape: 1 }, tool: 'toolbox', out: ['pipesil', 1], time: 6, about: 'На 140 пострілів, підходить і до гвинтівок' },
+  armorkit: { cat: 'care', name: 'Ремкомплект броні', need: { scrap: 2, glue: 1, wire: 1 }, tool: 'toolbox', out: ['armorkit', 1], time: 7, about: 'Лагодить шоломи, плити й бронежилети' },
+  cleankit: { cat: 'care', name: 'Набір для чищення', need: { wire: 2, cloth: 3, gunoil: 1 }, out: ['cleankit', 1], time: 4, about: 'Йоржик на дроті й ганчір\'я' },
+  gunkit: { cat: 'care', name: 'Ремкомплект зброяра', need: { scrap: 2, wire: 2, gunoil: 1, tape: 1 }, tool: 'toolbox', out: ['gunkit', 1], time: 9, about: 'Повертає зброї найкращий стан' },
+  bonetape: { cat: 'care', name: 'Клейка стрічка', need: { cloth: 2, glue: 1 }, out: ['tape', 3], time: 4, about: 'Клапті, просочені кістковим клеєм' },
+
+  // Авто
+  carframe: { cat: 'car', name: 'Каркас «Запорожця»', need: { scrap: 8 }, tool: 'toolbox', frame: 'zaz', time: 9, about: 'Голий кузов на рівному місці перед тобою. Далі постав на нього двигун, двері, колеса та інше' },
+  cardoor: { cat: 'car', name: 'Двері авто', need: { scrap: 3 }, tool: 'toolbox', out: ['door', 1], time: 5, about: 'Підходять з будь-якого боку' },
+  carhood: { cat: 'car', name: 'Капот', need: { scrap: 3 }, tool: 'toolbox', out: ['hood', 1], time: 5, about: 'Закриває двигун' },
+  cartrunk: { cat: 'car', name: 'Кришка багажника', need: { scrap: 3 }, tool: 'toolbox', out: ['trunk', 1], time: 5, about: 'Для будь-якого авто' },
+  carseat: { cat: 'car', name: 'Сидіння авто', need: { board: 2, cloth: 4, nails: 6 }, tool: 'hammer', out: ['seat', 1], time: 8, about: 'Дошки, цвяхи й м\'яке сидіння' },
+  radiator: { cat: 'car', name: 'Радіатор', need: { scrap: 3, wire: 2 }, tool: 'toolbox', fire: true, out: ['rad', 1], time: 8, about: 'Запаяти над вогнем' },
+  plug: { cat: 'car', name: 'Свічка запалювання', need: { wire: 1, scrap: 1, glue: 1 }, tool: 'toolbox', out: ['plug', 1], time: 6, about: 'Іскра є, хоч і не заводська' },
+  carburettor: { cat: 'car', name: 'Карбюратор', need: { scrap: 2, wire: 1 }, tool: 'toolbox', out: ['carb', 1], time: 8, about: 'Зібрати з бляхи й дроту' },
+};

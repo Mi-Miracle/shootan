@@ -127,6 +127,7 @@ export const stove = (b, x, z, r = 0) => b.prop('stove', x, z, r, [0.6, 0.86, 0.
 export const fridge = (b, x, z, r = 0) => b.prop('fridge', x, z, r, [0.62, 1.6, 0.62]);
 export const crate = (b, x, z, y = 0.1) => b.prop('crate', x, z, 0, [1.1, 1.0, 1.1], y);
 export const barrel = (b, x, z) => b.prop('barrel', x, z, 0, [0.56, 0.88, 0.56]);
+/** Верстак: щит з інструментом у локальному -z, тому біля правої стіни (+x) потрібен r = 3, біля лівої 1. */
 export const workbench = (b, x, z, r, t) => { b.prop('workbench', x, z, r, [1.9, 0.82, 0.7]); b.loot(t, x + (r % 2 ? 0 : 0.5), 0.94, z + (r % 2 ? 0.5 : 0)); b.loot(t, x - (r % 2 ? 0 : 0.4), 0.94, z - (r % 2 ? 0.4 : 0)); };
 
 export const TEMPLATES = {
@@ -165,7 +166,7 @@ export const TEMPLATES = {
     b.wall('z', -4.5, -7, 7, 4.4, [WIN(-3), WIN(3)], mat); b.wall('z', 4.5, -7, 7, 4.4, [WIN(-3), WIN(3)], mat);
     b.door(0, 7, 0, 1); b.door(0, -7, 0, -1); b.roof(9, 14, 4.55, 2.8, roof);
     for (const [x, z, y] of [[-3.5, -4.8, 0.1], [-3.5, -3.3, 0.1], [-3.5, -4.05, 0.95], [-3.4, 0.6, 0.1]]) b.prop('hay', x, z, 0, [1.4, 0.85, 1.2], y);
-    b.loot('farm', -3.5, 0.95, -3.0); workbench(b, 3.85, -3.4, 1, 'farm'); shelf(b, 4.1, 3.6, 'z', 'farm'); b.loot('garage', -3.2, 0.1, 4.4); barrel(b, 3.9, 5.9); barrel(b, 3.2, 6.1); b.prop('tyres', -3.7, 5.8, 0, [0.7, 0.9, 0.7]);
+    b.loot('farm', -3.5, 0.95, -3.0); workbench(b, 4.03, -1.1, 3, 'farm'); shelf(b, 4.1, 3.6, 'z', 'farm'); b.loot('garage', -3.2, 0.1, 4.4); barrel(b, 3.9, 5.9); barrel(b, 3.2, 6.1); b.prop('tyres', -3.7, 5.8, 0, [0.7, 0.9, 0.7]);
   },
   shed(b, mat, roof) {
     b.shell(3.6, 3.6, 2.4, mat);
@@ -200,7 +201,7 @@ export const TEMPLATES = {
     b.door(0, 9, 0, 1); b.door(4, -9, 0, -1); b.roof(12, 18, 5.15, 2, 'metal', 0.2);
     for (const [x, z] of [[-4.8, -7], [-3.5, -7], [-4.8, -5.7], [4.8, 2], [4.8, 3.4]]) crate(b, x, z);
     b.loot('military', -4.8, 1.12, -5.7); b.loot('military', -3.5, 1.12, -7); b.loot('military', 4.8, 1.12, 3.4);
-    workbench(b, 5.4, -4, 1, 'military'); shelf(b, -5.6, 3, 'z', 'military'); shelf(b, -5.6, 6, 'z', 'garage'); barrel(b, 5.4, 7.8); barrel(b, 4.7, 8.1); b.prop('tyres', -5.3, 0.4, 0, [0.7, 0.9, 0.7]);
+    workbench(b, 5.53, -4, 3, 'military'); shelf(b, -5.6, 3, 'z', 'military'); shelf(b, -5.6, 6, 'z', 'garage'); barrel(b, 5.4, 7.8); barrel(b, 4.7, 8.1); b.prop('tyres', -5.3, 0.4, 0, [0.7, 0.9, 0.7]);
   },
 };
 

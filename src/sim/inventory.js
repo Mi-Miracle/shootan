@@ -54,7 +54,11 @@ export function* inside(it) {
 }
 export function* allItems(p) { for (const g of Object.values(p.gear)) if (g) yield* inside(g); }
 
-export const countItem = (p, item) => { let n = 0; for (const it of allItems(p)) if (it.item === item) n += it.count; return n; };
+/** Запальничка йде замість сірників: скільки разів ще підпалить. */
+export const sparks = (it) => (it.item === 'lighter' ? it.left ?? ITEMS.lighter.sparks : 0);
+/** Скільки штук item дає ця річ. */
+export const worth = (it, item) => (it.item === item ? it.count : item === 'matches' ? sparks(it) : 0);
+export const countItem = (p, item) => { let n = 0; for (const it of allItems(p)) n += worth(it, item); return n; };
 export const hasItem = (p, uid) => { for (const it of allItems(p)) if (it.uid === uid) return it; return null; };
 
 /** Забирає до n штук: спершу з рук, потім із сумок. Повертає, скільки забрали. */
@@ -67,6 +71,7 @@ export function takeItem(p, item, n) {
     if (!it.count) c.cargo.splice(c.cargo.indexOf(it), 1);
   }
   for (const s of ['shoulder', 'shoulder2', 'holster', 'melee']) if (got < n && p.gear[s]?.item === item) { got++; p.gear[s] = null; } // зброя, що йде на переробку
+  if (item === 'matches') for (const it of allItems(p)) if (got < n && sparks(it)) { const k = Math.min(n - got, sparks(it)); it.left = sparks(it) - k; got += k; }
   return got;
 }
 

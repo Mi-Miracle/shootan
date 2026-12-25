@@ -1,7 +1,7 @@
 import { holdsWater } from './camp.js';
 import { ITEMS, careTrouble, fed, fitsAtt, freeSlot, weaponStats } from './items.js';
 import { hasItem, loaded, maxStack } from './inventory.js';
-import { RECIPES, canCraft, cargoCount } from './survival.js';
+import { RECIPES, canCraft, cargoCount, hasTool, isTool } from './survival.js';
 
 /*
  * Поєднання: одна річ у руках, до неї додають іншу. Ремесло береться з RECIPES,
@@ -13,10 +13,11 @@ export const isCloth = (it) => !!ITEMS[it.item].cloth && !loaded(it);
 const worn = (p, it) => Object.entries(p.gear).some(([s, g]) => s !== 'carry' && g === it);
 
 /** Чи бере річ участь у рецепті. */
-export const takesPart = (R, it) => it.item in R.need || R.tool === it.item || R.with === it.item || (!!R.cloth && isCloth(it));
+export const takesPart = (R, it) => it.item in R.need || (!!R.tool && isTool(R.tool, it)) || (!!R.with && isTool(R.with, it)) || (!!R.cloth && isCloth(it));
+export const toolName = (t) => (t === 'knife' ? 'ніж або інше лезо' : t === 'hammer' ? 'молоток або кувалда' : t === 'axe' ? 'сокира' : ITEMS[t].name);
 export const lacking = (p, id, near) => {
   const R = RECIPES[id], out = Object.entries(R.need).filter(([i, n]) => cargoCount(p, i, near) < n).map(([i, n]) => `${ITEMS[i].name} ${cargoCount(p, i, near)}/${n}`);
-  return out.length ? `Бракує: ${out.join(', ')}` : null;
+  return out.length ? `Бракує: ${out.join(', ')}` : R.tool && !hasTool(p, R.tool, near) ? `Потрібно: ${toolName(R.tool)}` : R.fire && !p.byFire ? 'Потрібен вогонь поруч' : null;
 };
 
 /** Що вийде, якщо до речі в руках додати b: [{ kind, id, name, ok, why }], спершу те, що вже можна. */
@@ -45,7 +46,7 @@ export function combos(world, p, b) {
   for (const [id, R] of Object.entries(RECIPES)) {
     if (!takesPart(R, a) || !takesPart(R, b)) continue;
     const cloth = R.cloth ? [a, b].find(isCloth) : null; if (R.cloth && (!cloth || worn(p, cloth))) continue;
-    out.push({ kind: 'craft', id, name: R.name, cloth: cloth?.uid, ok: canCraft(p, id, near, cloth), why: lacking(p, id, near) ?? (R.tool ? `Потрібно: ${ITEMS[R.tool].name}` : 'Чогось бракує') });
+    out.push({ kind: 'craft', id, name: R.name, cloth: cloth?.uid, ok: canCraft(p, id, near, cloth), why: lacking(p, id, near) ?? 'Чогось бракує' });
   }
   return out.sort((x, y) => y.ok - x.ok);
 }

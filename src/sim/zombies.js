@@ -79,7 +79,7 @@ export function stepZombie(world, z, dt) {
   if (!near || nd > ZOMBIE.activeRange) { z.pace = 0; return; }
 
   z.cool -= dt; z.stun -= dt; z.dodge -= dt; z.growl -= dt;
-  if (z.growl < 0) { z.growl = z.state === 'chase' ? rng.range(1.5, 4) : rng.range(6, 16); if (nd < 75) world.emit({ type: 'growl', x: z.x, y: z.y, z: z.z, angry: z.state === 'chase' }); }
+  if (z.growl < 0) { z.growl = z.state === 'chase' ? rng.range(1.5, 4) : rng.range(6, 16); if (nd < 75) world.emit({ type: 'growl', id: z.id, kind: z.kind, x: z.x, y: z.y, z: z.z, angry: z.state === 'chase' }); }
 
   // Зір наповнює настороженість поступово, а помічає лише коли вона повна. Слух керує станом search у senses.js
   z.sense -= dt;
@@ -88,7 +88,7 @@ export function stepZombie(world, z, dt) {
     if (chase) { if (k > 0) { z.target = near.id; z.lost = 0; z.tx = near.x; z.tz = near.z; } }
     else if (k > 0) {
       z.aware += (0.3 + k * 3.2) * tick;
-      if (z.aware >= 1) { z.state = 'chase'; z.target = near.id; z.lost = 0; z.tx = near.x; z.tz = near.z; world.emit({ type: 'growl', x: z.x, y: z.y, z: z.z, angry: true, spot: true }); z.growl = 3; }
+      if (z.aware >= 1) { z.state = 'chase'; z.target = near.id; z.lost = 0; z.tx = near.x; z.tz = near.z; world.emit({ type: 'growl', id: z.id, kind: z.kind, x: z.x, y: z.y, z: z.z, angry: true, spot: true }); z.growl = 3; }
       else if (z.aware > 0.3 && z.state !== 'alert') { z.state = 'alert'; z.timer = 3; }
       if (z.state === 'alert') { z.tx = near.x; z.tz = near.z; z.timer = 3; }
     } else z.aware = Math.max(0, z.aware - 0.16 * tick);
@@ -104,7 +104,7 @@ export function stepZombie(world, z, dt) {
       if (z.lost > ZOMBIE.loseAfter) { z.state = 'search'; z.timer = 9; z.aware = 0.55; }
       gx = z.tx; gz = z.tz; speed = z.speed;
       const car = p.vehicle === null ? null : world.carOf(p), d = car ? carDistance(car, z.x, z.z) + 0.75 : Math.hypot(p.x - z.x, p.z - z.z), up = p.y - z.y, reach = up < (K.low ? 0.6 : ZOMBIE.reachUp) && up > -1.6;
-      if (K.scream && (z.screamIn -= dt) < 0 && z.lost < 1 && d < 45) { z.screamIn = 20; z.stun = 1.3; z.growl = 4; world.emit({ type: 'scream', x: z.x, y: z.y, z: z.z }); makeNoise(world, z.x, z.z, K.scream); } // кличе решту
+      if (K.scream && (z.screamIn -= dt) < 0 && z.lost < 1 && d < 45) { z.screamIn = 20; z.stun = 1.3; z.growl = 4; world.emit({ type: 'scream', id: z.id, x: z.x, y: z.y, z: z.z }); makeNoise(world, z.x, z.z, K.scream); } // кличе решту
       if (z.attack > 0) {
         z.attack -= dt; speed = 0.6;
         if (z.attack <= 0) {

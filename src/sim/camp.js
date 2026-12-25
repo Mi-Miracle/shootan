@@ -3,31 +3,37 @@ import { ITEMS } from './items.js';
 import { buildingAt } from './senses.js';
 
 /*
- * Вогнище: { id, uid, fire: true, x, y, z, fuel, up: { ring, spit, stove, roof, log }, att: { pot, pot2, spit1… } }.
- * Моди дають гнізда: на рожен чіпляють м'ясо, на піч і рогатини ставлять посуд.
+ * Вогнище: { id, uid, fire: true, x, y, z, fuel, level: 1..3, att }.
+ * Рівень складають із каміння: 1 просте вогнище, 2 обкладене камінням, 3 мала піч. Решта: модулі, речі kind 'camp', які стають у гнізда att:
+ * fover над вогнем, fgrate решітка, fside1 і fside2 поруч, froof навіс. Модуль сам дає гнізда: тринога для посуду, рожен і решітка для м'яса, сушарка.
  * Посуд: { water: скільки порцій, dirty, boil: секунд кипить, soup: { left, food }, cargo: їжа }.
  */
-export const FIRE_MODS = {
-  ring: { name: 'Обкласти камінням', done: 'Кам\'яне коло', need: { stone: 6 }, time: 5, about: 'Горить довше, менше боїться дощу' },
-  spit: { name: 'Поставити рожен', done: 'Рогатини з рожном', need: { stick: 3 }, time: 4, about: 'Три шматки м\'яса водночас і гак для казана' },
-  stove: { name: 'Скласти піч', done: 'Кам\'яна піч', need: { stone: 12 }, after: 'ring', time: 9, about: 'Вдвічі ощадливіша, гріє сильніше, готує швидше, дві конфорки' },
-  roof: { name: 'Зробити навіс', done: 'Навіс', need: { stick: 5 }, time: 6, about: 'Дощ не гасить вогонь' },
-  log: { name: 'Прикотити колоду', done: 'Колода', need: { wood: 2 }, time: 3, about: 'Відпочинок біля вогню швидше відновлює здоров\'я' },
-};
+export const FIRE_LEVELS = [null,
+  { name: 'Вогнище' },
+  { name: 'Вогнище в камінні', build: 'Обкласти камінням', need: { stone: 6 }, time: 5, about: 'Горить довше, менше боїться дощу, готує трохи швидше' },
+  { name: 'Кам\'яна піч', build: 'Скласти малу піч', need: { stone: 12 }, time: 9, about: 'Удвічі ощадливіша, гріє сильніше, готує швидше, на плиті два місця для посуду' },
+];
+/** Які гнізда дає модуль. n: номер бічного місця. */
+const GIVES = { tripod: () => ['pot'], spit: () => ['spit1', 'spit2', 'spit3'], grill: () => ['grill1', 'grill2'], rack: (n) => [1, 2, 3].map((i) => `dry${i + (n - 1) * 3}`) };
 export const FUEL = { wood: 90, stick: 60, fat: 45 };
-export const makeFire = (world, x, y, z, fuel = CAMP.start) => { const id = world.newId(); return { id, uid: id, fire: true, x, y, z, fuel, up: {}, att: {} }; };
-export const fireSlots = (f) => [...(f.up.spit ? ['spit1', 'spit2', 'spit3'] : []), ...(f.up.spit || f.up.stove ? ['pot'] : []), ...(f.up.stove ? ['pot2'] : [])];
-export const maxFuel = (f) => CAMP.max * (f.up.stove ? 2 : 1);
-export const cookRate = (f) => (f.up.stove ? 1.6 : f.up.ring ? 1.15 : 1);
+export const makeFire = (world, x, y, z, fuel = CAMP.start) => { const id = world.newId(); return { id, uid: id, fire: true, x, y, z, fuel, level: 1, att: {} }; };
+/** Гнізда під модулі: на печі решітка не потрібна, там плита. */
+export const modSlots = (f) => ['fover', ...(f.level < 3 ? ['fgrate'] : []), 'fside1', 'fside2', 'froof'];
+export const foodSlots = (f) => [...(f.level > 2 ? ['pot2', 'pot3'] : []), ...modSlots(f).flatMap((s) => (f.att[s] ? GIVES[f.att[s].item]?.(+s.at(-1) || 1) ?? [] : []))];
+export const fireSlots = (f) => [...modSlots(f), ...foodSlots(f)];
+export const seats = (f) => ['fside1', 'fside2'].some((s) => f.att[s]?.item === 'logseat');
+export const maxFuel = (f) => CAMP.max * (f.level > 2 ? 2 : 1);
+export const cookRate = (f) => [1, 1, 1.15, 1.6][f.level];
 /** Скільки секунд пального йде за секунду. */
 export function burnRate(world, f) {
-  const rain = f.up.roof || buildingAt(world, f.x, f.z) ? 0 : world.weather.rain * 2 * (f.up.stove ? 0.3 : f.up.ring ? 0.5 : 1);
-  return (f.up.stove ? 0.5 : f.up.ring ? 0.75 : 1) * (1 + rain);
+  const rain = f.att.froof || buildingAt(world, f.x, f.z) ? 0 : world.weather.rain * [2, 2, 1, 0.6][f.level];
+  return [1, 1, 0.75, 0.5][f.level] * (1 + rain);
 }
-/** Усе, що горить і відлякує звірів: вогнища й смолоскипи в руках. */
+/** Усе, що горить і відлякує звірів: вогнища, вогонь у руках і на землі. */
 export function flames(world) {
   const out = world.fires.filter((f) => f.fuel > 0);
   for (const p of world.players.values()) if (p.alive && p.gear.carry?.lit) out.push(p);
+  for (const l of world.glow ?? []) out.push(l); // кинутий смолоскип, фальшфеєр або лампа
   return out;
 }
 
@@ -49,23 +55,26 @@ function stepPot(world, f, c, dt) {
   }
   for (const i of c.cargo) if (roast(i, dt, CAMP.fry, CAMP.burn)) say();
 }
+/** Сушарка: над вогнем швидко, без вогню нічого не відбувається. */
+function dryOut(it, dt) { it.heat = (it.heat ?? 0) + dt; const d = ITEMS[it.item]; if (!d.dried || it.heat < CAMP.dry) return false; it.item = d.dried; it.heat = 0; return true; }
 export function stepFires(world, dt) {
   for (const f of world.fires) {
+    const have = fireSlots(f); for (const [s, it] of Object.entries(f.att)) if (it && !have.includes(s)) { f.att[s] = null; world.placeLoot(it, f.x + world.rng.range(-0.8, 0.8), f.y + 0.5, f.z + world.rng.range(-0.8, 0.8)); } // модуль зняли: що на ньому було, лягає поруч
     const was = f.fuel; f.fuel -= dt * burnRate(world, f); if (was > 0 && f.fuel <= 0) world.emit({ type: 'fireout', x: f.x, y: f.y, z: f.z });
     if (f.fuel <= 0) { f.fuel = Math.max(f.fuel, -999); continue; }
-    const k = dt * cookRate(f);
-    for (const [s, it] of Object.entries(f.att)) if (it) { if (s.startsWith('pot')) stepPot(world, f, it, k); else if (roast(it, k, CAMP.roast, CAMP.burn)) world.emit({ type: 'sizzle', x: f.x, y: f.y, z: f.z }); }
+    const k = dt * cookRate(f), sizzle = () => world.emit({ type: 'sizzle', x: f.x, y: f.y, z: f.z });
+    for (const [s, it] of Object.entries(f.att)) { if (!it || ITEMS[it.item].kind === 'camp') continue; if (ITEMS[it.item].cook) stepPot(world, f, it, k); else if (s.startsWith('dry') ? dryOut(it, k) : roast(it, k, CAMP.roast, CAMP.burn)) sizzle(); }
   }
-  world.fires = world.fires.filter((f) => f.fuel > -300 || Object.keys(f.up).length); // збудоване лишається
+  world.fires = world.fires.filter((f) => f.fuel > -300 || f.level > 1 || Object.values(f.att).some(Boolean)); // збудоване лишається
 }
 /** М'ясо на палиці смажиться, поки його тримають над вогнем; смолоскип догорає. */
 export function stepHands(world, p, dt) {
-  const it = p.gear.carry, rest = p.vehicle === null && p.pace < 0.3 && p.food > 25 && p.water > 25 && world.fires.some((q) => q.fuel > 0 && q.up.log && Math.hypot(q.x - p.x, q.z - p.z) < 3);
+  const it = p.gear.carry, rest = p.vehicle === null && p.pace < 0.3 && p.food > 25 && p.water > 25 && world.fires.some((q) => q.fuel > 0 && seats(q) && Math.hypot(q.x - p.x, q.z - p.z) < 3);
   if (rest) { p.hp = Math.min(100, p.hp + CAMP.rest * (p.gear.back?.att?.strap ? 2 : 1) * dt); p.stamina = Math.min(100, p.stamina + 6 * dt); }
   p.roasting = false;
   for (const g of Object.values(p.gear)) for (const c of [g, ...(g?.cargo ?? [])]) if (c?.lit && c !== it) c.lit = false; // сховав: погас
   if (!it) return;
-  if (it.lit && (it.left -= dt) <= 0) { p.gear.carry = null; world.tidy(p); world.say(p, 'Смолоскип догорів'); return; }
+  if (it.lit && (it.left -= dt) <= 0) { it.left = 0; it.lit = false; if (it.item !== 'lamp') { p.gear.carry = null; world.tidy(p); } world.say(p, it.item === 'lamp' ? 'У лампі скінчився жир' : `${ITEMS[it.item].name} догорів`); return; }
   if (!ITEMS[it.item].onStick) return;
   const f = world.fires.find((q) => q.fuel > 0 && Math.hypot(q.x - p.x, q.z - p.z) < CAMP.stickReach && Math.abs(q.y - p.y) < 1.2); p.roasting = !!f; if (!f) return;
   if (roast(it, dt * cookRate(f), CAMP.stick, CAMP.stickBurn)) { world.emit({ type: 'sizzle', x: f.x, y: f.y, z: f.z }); world.say(p, it.item === 'skewer' ? 'М\'ясо готове' : 'М\'ясо згоріло'); }
@@ -91,21 +100,4 @@ export function pour(from, to) {
   const k = from.item === 'water' ? Math.min(room, 2) : Math.min(room, from.water ?? 0); if (!k) return 0;
   if (from.item === 'water') from.item = 'bottle'; else { from.water -= k; if (from.dirty) to.dirty = true; if (!from.water) from.dirty = false; }
   to.water = (to.water ?? 0) + k; to.boil = 0; return k;
-}
-
-// ---------- рація ----------
-const SIDES = ['на північ', 'на північний схід', 'на схід', 'на південний схід', 'на південь', 'на південний захід', 'на захід', 'на північний захід'];
-export const sideOf = (dx, dz) => SIDES[Math.round((Math.atan2(dx, -dz) / (Math.PI * 2) + 1) * 8) % 8];
-/** Передача: погода, найближча орда, місця довкола. */
-export function broadcast(world, p) {
-  const l = [], w = world.weather, horde = world.zombies.filter((z) => z.pack && z.state !== 'dead' && Math.hypot(z.x - p.x, z.z - p.z) < 400).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], round = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} км` : `${Math.max(50, Math.round(d / 50) * 50)} м`);
-  if (horde) l.push(`Увага всім: орда ${sideOf(horde.x - p.x, horde.z - p.z)}, близько ${round(Math.hypot(horde.x - p.x, horde.z - p.z))}`);
-  l.push(w.to > w.rain + 0.1 ? 'Прогноз: дощ сильнішає' : w.rain > 0.1 ? `Прогноз: дощ ущухне десь за ${Math.max(1, Math.round(w.next / 60))} год` : w.next < 150 ? `Прогноз: за ${Math.max(1, Math.round(w.next / 60))} год може задощити` : 'Прогноз: найближчим часом сухо');
-  const near = world.map.places.filter((q) => q.name).map((q) => [q, Math.hypot(q.x - p.x, q.z - p.z)]).filter(([q, d]) => d > q.r).sort((a, b) => a[1] - b[1]).slice(0, 3); if (near.length) { const [q, d] = world.rng.pick(near); l.push(`Хтось на частоті: ${q.name}, ${sideOf(q.x - p.x, q.z - p.z)}, ${round(d)}`); }
-  p.heard = ((p.heard ?? -1) + 1) % l.length; return l[p.heard];
-}
-export function stepRadio(world, p, dt, radio) {
-  if (!radio) { p.radioIn = 4; return; }
-  if ((p.radioIn = (p.radioIn ?? 4) - dt) > 0) return;
-  p.radioIn = world.rng.range(...CAMP.radio); world.emit({ type: 'radio', player: p.id, text: broadcast(world, p) }); world.noise(p.x, p.z, 6, p);
 }

@@ -63,3 +63,11 @@ test('Зона: поява поруч із селом, авто під боко�
   const [w, p] = fresh(), c = place('Прип\'ять'); tele(w, p, c.x, c.z); w.step(); assert.ok(w.zombies.length > 20 && w.zombies.length <= ZONE_LIFE.zombies, `${w.zombies.length}`);
 });
 test('Зона: з острова не лізе збереження іншої мапи', () => { const [w] = fresh(); assert.equal(w.load({ v: 4, seed: 2026, vehicles: [], broken: [], loot: [], players: [] }), false); });
+
+test('Зона: стада за ділянками, вбиті звірі й зомбі вертаються через 30 хвилин', () => {
+  const [w, p] = fresh(); let found = null; for (const [x, z] of [[-3000, 8000], [4000, 5000], [6500, 3500], [-6000, 4000]]) { tele(w, p, x, z); p.hp = 100; run(w, 6); p.alive = true; const live = w.animals.filter((a) => a.cell !== undefined); if (live.length) { found = live; break; } }
+  assert.ok(found, 'є звірі'); const a = w.animals.find((q) => q.cell !== undefined), ci = a.cell, count = () => w.animals.filter((q) => q.cell === ci && q.state !== 'dead').length, n = w.life.herdOf(map.chunks.get(ci)).n; a.state = 'dead'; a.dead = 0; w.life.cull(a);
+  w.life.herds(); w.life.herds(); assert.ok(count() < n, 'не одразу'); w.life.culls = w.life.culls.map(([c, t]) => [c, t - 31]); for (let i = 0; i < 8; i++) w.life.herds(); assert.equal(count(), n);
+  const types = new Set(), at = (ci, place) => w.life.herdOf({ ci, place })?.type; for (let i = 0; i < 3000; i++) types.add(at(i, null)); for (const t of ['bear', 'wolf', 'moose', 'horse', 'deer', 'fox', 'boar', 'hare']) assert.ok(types.has(t), t);
+  const c = place('Прип\'ять'); tele(w, p, c.x, c.z); run(w, 1); const z = w.zombies.find((q) => q.chunk !== undefined && !w.farFromPlayers(q.x, q.z, 250)), k = z.chunk; w.hurtZombie(z, 9999, p, 0, 0); assert.equal(w.life.slain.length, 1); w.zombies = w.zombies.slice(0, 40); w.life.slain[0][1] -= 29; run(w, 0.5); assert.equal(w.life.slain.length, 1); w.life.slain[0][1] -= 2; run(w, 1); assert.equal(w.life.slain.length, 0, `${k}`); assert.ok(new Set(w.zombies.map((q) => q.job)).size > 1);
+});

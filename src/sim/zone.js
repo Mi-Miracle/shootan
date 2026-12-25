@@ -92,7 +92,7 @@ export class ZoneMap {
     }
     ch.breakables = makeBreakables(ch, (c) => ch.softs.push(c), ch.base); ch.panes = ch.breakables.filter((o) => o.flat); ch.rooms = ch.buildings.filter((b) => b.inside); ch.ladders = ch.buildings.flatMap((b) => b.ladders);
     ch.lootSpots = []; for (const b of ch.buildings) for (const l of b.loot) ch.lootSpots.push({ ...l, chance: LOOT.zoneChance }); ch.spots = ch.rooms.flatMap((b) => b.spots ?? []);
-    const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1, camp: 2, factory: 6, lab: 7, army: 8 }[P.kind] ?? 1 : bin.roads.length ? 0.7 : 0.25;
+    const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1, camp: 2, factory: 6, lab: 7, army: 8 }[P.kind] ?? 1 : bin.roads.length ? 1.2 : 0.4; ch.place = P?.kind ?? null;
     return ch;
   }
 }

@@ -104,12 +104,24 @@ export const ITEMS = {
   saline: { name: 'Фізрозчин', kind: 'medical', size: [1, 2], needs: 'ivset', blood: 25, water: 15, time: 5 },
   bloodtest: { name: 'Тест на групу крові', kind: 'medical', stack: 3, size: [1, 1], test: true, time: 3 },
   splint: { name: 'Шина', kind: 'medical', stack: 1, size: [1, 3], splint: true, time: 3.5 },
-  rawmeat: { name: 'Сире м\'ясо', kind: 'food', stack: 4, size: [1, 1], food: 18, raw: true, time: 2 },
+  rawmeat: { name: 'Сире м\'ясо', kind: 'food', stack: 4, size: [1, 1], food: 18, raw: true, cooked: 'meat', time: 2 },
+  haunch: { name: 'Окіст', kind: 'material', stack: 1, size: [3, 2] },
+  liver: { name: 'Печінка', kind: 'food', stack: 4, size: [1, 1], food: 16, water: 4, raw: true, cooked: 'offal', time: 2 },
+  heart: { name: 'Серце', kind: 'food', stack: 4, size: [1, 1], food: 14, raw: true, cooked: 'offal', time: 2 },
+  kidney: { name: 'Нирки', kind: 'food', stack: 4, size: [1, 1], food: 10, raw: true, cooked: 'offal', time: 1.6 },
+  offal: { name: 'Смажені нутрощі', kind: 'food', stack: 4, size: [1, 1], food: 34, water: 3, time: 2 },
+  rotmeat: { name: 'Гниле м\'ясо', kind: 'food', stack: 4, size: [1, 1], food: 6, raw: true, rotten: true, time: 2 },
   meat: { name: 'Смажене м\'ясо', kind: 'food', stack: 4, size: [1, 1], food: 42, water: 4, time: 2.2 },
 
   // ---------- матеріали ----------
   wood: { name: 'Дрова', kind: 'material', stack: 4, size: [2, 1] },
   hide: { name: 'Шкура', kind: 'material', stack: 4, size: [2, 1] },
+  bone: { name: 'Кістка', kind: 'material', stack: 6, size: [2, 1] },
+  guts: { name: 'Кишки', kind: 'material', stack: 4, size: [1, 1] },
+  fat: { name: 'Жир', kind: 'material', stack: 4, size: [1, 1] },
+  feather: { name: 'Пір\'я', kind: 'material', stack: 12, size: [1, 1] },
+  antler: { name: 'Ріг', kind: 'material', stack: 2, size: [2, 2] },
+  rotorgan: { name: 'Заражені нутрощі', kind: 'material', stack: 4, size: [1, 1] },
   scrap: { name: 'Металобрухт', kind: 'material', stack: 4, size: [2, 2] },
   matches: { name: 'Сірники', kind: 'material', stack: 20, size: [1, 1] },
   cleankit: { name: 'Набір для чищення', kind: 'care', size: [2, 1], time: 4 },
@@ -173,7 +185,7 @@ export const magFor = (item) => Object.keys(ITEMS).find((k) => ITEMS[k].kind ===
 /** Який предмет стоїть у цьому гнізді авто. */
 export const partFor = (slot) => slot.replace(/[1-4LR]$/, '');
 export function fitsAtt(owner, slot, it) {
-  const d = ITEMS[it.item];
+  const d = ITEMS[it.item]; if (!owner.type && !owner.item) return false; // тіло: на нього нічого не вдягнеш
   if (owner.type) return d.kind === 'part' && slot in owner.att && ITEMS[partFor(slot)] === d; // автомобіль
   return !!ITEMS[owner.item].att?.includes?.(slot) && ['att', 'mag'].includes(d.kind) && d.att === slot && d.fits.includes(owner.item);
 }
@@ -206,6 +218,16 @@ export const LOOT_TABLES = {
     ['helmet', 4, 1, 1], ['gasmask', 3, 1, 1], ['milcoat', 4, 1, 1], ['platevest', 3, 1, 1], ['chestrig', 4, 1, 1], ['cargopants', 4, 1, 1], ['boots', 5, 1, 1], ['milpack', 3, 1, 1],
   ],
 };
+
+// Кишені й сумки зомбі: хто ким був, те й носить
+Object.assign(LOOT_TABLES, {
+  pockets: [['matches', 9, 2, 8], ['chocolate', 6, 1, 1], ['apple', 4, 1, 2], ['cola', 4, 1, 1], ['bandage', 8, 1, 2], ['painkillers', 5, 1, 3], ['charcoal', 3, 1, 2], ['vitamins', 3, 1, 3], ['ammo9', 8, 2, 9], ['ammo12', 3, 1, 4], ['knife', 2, 1, 1], ['pistol', 0.8, 1, 1], ['magpm', 1.5, 1, 1], ['beans', 3, 1, 1], ['plug', 1.5, 1, 1], ['chlorine', 2, 2, 5]],
+  hunter: [['ammo12', 14, 2, 7], ['ammo762', 7, 2, 6], ['knife', 6, 1, 1], ['matches', 8, 3, 9], ['bolt', 3, 1, 4], ['stew', 6, 1, 1], ['bandage', 6, 1, 2], ['hide', 3, 1, 1], ['machete', 2, 1, 1], ['sawnoff', 1, 1, 1], ['water', 3, 1, 1]],
+  worker: [['scrap', 6, 1, 2], ['hammer', 5, 1, 1], ['gloves', 7, 1, 1], ['plug', 5, 1, 1], ['matches', 8, 2, 8], ['beans', 5, 1, 1], ['cola', 4, 1, 1], ['bandage', 6, 1, 2], ['crowbar', 1.5, 1, 1], ['carb', 1, 1, 1], ['ammo9', 3, 2, 8]],
+  soldier: [['ammo545', 16, 6, 24], ['magak', 7, 1, 1], ['ammo9', 5, 4, 12], ['ammo762', 5, 3, 8], ['ammo25', 4, 6, 16], ['bandage', 9, 1, 3], ['tourniquet', 5, 1, 1], ['morphine', 2, 1, 1], ['stew', 6, 1, 1], ['cleankit', 3, 1, 1], ['pistol', 2, 1, 1], ['magpm', 3, 1, 1], ['aksu', 0.7, 1, 1], ['reddot', 0.6, 1, 1], ['gunlight', 1, 1, 1], ['matches', 5, 3, 8]],
+  medic: [['bandage', 14, 1, 3], ['pills', 8, 1, 2], ['painkillers', 8, 1, 3], ['iodine', 7, 1, 1], ['tourniquet', 5, 1, 1], ['ivset', 5, 1, 1], ['bloodtest', 6, 1, 2], ['morphine', 3, 1, 1], ['saline', 3, 1, 1], ['suture', 2, 1, 1], ['gloves', 4, 1, 1]],
+  lab: [['bloodtest', 10, 1, 2], ['charcoal', 8, 1, 4], ['pills', 7, 1, 2], ['chlorine', 7, 3, 8], ['adrenaline', 4, 1, 1], ['salts', 5, 1, 2], ['gloves', 5, 1, 1], ['saline', 3, 1, 1], ['vitamins', 5, 1, 3]],
+});
 
 const DONORS = ['zaz', 'zhiguli', 'volga', 'niva', 'lanos']; // з яких авто знято двері й капоти, що лежать на острові
 /** Що випало: { item, count, ammo?, mods? }. Унікальний номер додає світ. */

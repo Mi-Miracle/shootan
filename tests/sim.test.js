@@ -7,8 +7,9 @@ import { generateWorld } from '../src/sim/worldgen.js';
 import { allItems, countItem, containersOf, sizeOf, cargoSize } from '../src/sim/inventory.js';
 import { ITEMS, LOOT_TABLES, magFor, partFor, weaponStats } from '../src/sim/items.js';
 import { ILLS, suits } from '../src/sim/health.js';
-import { hurtAnimal, makeAnimal } from '../src/sim/animals.js';
-import { makeZombie } from '../src/sim/zombies.js';
+import { SPECIES, hurtAnimal, makeAnimal } from '../src/sim/animals.js';
+import { FITS, JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombies.js';
+import { ANIMALS, ZOMBIE } from '../src/sim/config.js';
 import { VEHICLES, carTrouble, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
 import { breakForce, freshWear, mend, smash, wound } from '../src/sim/damage.js';
 
@@ -73,7 +74,7 @@ test('автомат стріляє чергою, пістолет одиноч�
 });
 test('зомбі бачить, наздоганяє і б\'є гравця', () => {
   const [w, p] = fresh(); tele(w, p, village.x, village.z);
-  const z = makeZombie(w, village.x + 15, village.z); z.yaw = Math.PI / 2; w.zombies = [z]; run(w, 10);
+  const z = makeZombie(w, village.x + 15, village.z); z.yaw = Math.PI / 2; z.timer = 99; w.zombies = [z]; run(w, 10);
   assert.ok(p.hp < 100, `hp ${p.hp}, state ${z.state}`);
 });
 test('зомбі заходить у будинок через двері', () => {
@@ -432,4 +433,45 @@ test('один набій: додати, вийняти, відділити', ()
   const [w, p] = roomy(), m = w.make('magak', 1, { ammo: 4 }), a = w.make('ammo545', 10); w.stow(p, m); w.stow(p, a);
   w.action('p', { type: 'fill', uid: m.uid, n: 1 }); run(w, 3); assert.equal(m.ammo, 5); w.action('p', { type: 'unload', uid: m.uid, n: 1 }); run(w, 3); assert.equal(m.ammo, 4); assert.equal(has(p, 'ammo545'), 10);
   w.action('p', { type: 'split', uid: a.uid, n: 1 }); assert.deepEqual([...allItems(p)].filter((i) => i.item === 'ammo545').map((i) => i.count).sort((x, y) => x - y), [1, 9]);
+});
+
+const corpse = (w, p, kind = 'walker', dx = 1) => { const z = makeZombie(w, p.x + dx, p.z, kind); w.zombies = [z]; w.hurtZombie(z, 9999, p, 0, 0); run(w, 1); return z; };
+test('річ із землі: у сумку або одразу в руки', () => {
+  const [w, p] = roomy(); const a = w.make('apple', 1), b = w.make('stew', 1); w.placeLoot(a, p.x + 0.5, p.y, p.z); w.placeLoot(b, p.x + 0.6, p.y, p.z);
+  w.action('p', { type: 'take', uid: a.uid }); assert.equal(p.gear.carry, null); assert.ok(has(p, 'apple')); w.action('p', { type: 'put', uid: b.uid, to: { kind: 'gear', slot: 'carry' } }); assert.equal(p.gear.carry, b); assert.equal(w.loot.size, 0);
+});
+test('тіло зомбі: обшук, рюкзак зі вмістом, забрати все', () => {
+  const [w, p] = roomy(); p.gear.back = null; const z = makeZombie(w, p.x + 1, p.z); z.job = 'soldier'; z.att = { back: w.make('milpack'), head: w.make('helmet') }; w.zombies = [z]; assert.equal(w.nearbyBodies(p).length, 0); w.hurtZombie(z, 9999, p, 0, 0); run(w, 1);
+  assert.deepEqual(w.nearbyBodies(p), [z]); z.cargo = []; const k = w.make('cola'); Object.assign(k, { cx: 0, cy: 0, cr: 0 }); z.cargo.push(k); const inBag = z.att.back.cargo.length;
+  w.action('p', { type: 'take', uid: k.uid }); assert.equal(has(p, 'cola'), 1); assert.equal(z.cargo.length, 0); w.action('p', { type: 'put', uid: k.uid, to: { kind: 'cargo', owner: z.uid, x: 2, y: 1, r: 0 } }); assert.equal(z.cargo.length, 1); assert.equal(has(p, 'cola'), 0);
+  w.action('p', { type: 'put', uid: k.uid, to: { kind: 'att', owner: z.uid, slot: 'head' } }); const pack = z.att.back; w.action('p', { type: 'loot', uid: z.uid }); assert.equal(p.gear.back, pack); assert.ok(pack.cargo.length >= inBag); assert.equal(p.gear.head.item, 'helmet'); assert.equal(has(p, 'cola'), 1); assert.equal(z.cargo.length, 0); assert.equal(p.gear.carry, null);
+  const v = JSON.parse(JSON.stringify(w.save())); assert.ok(new World({ map, seed: 5 }).load(v));
+});
+test('кишені заповнені речами, що влізли', () => {
+  const [w, p] = roomy(); let n = 0; for (let i = 0; i < 300; i++) { const z = rollZombie(w, p.x, p.z, ['military', 'city', 'lab', 'farm', null][i % 5]); fillBody(w, z); n += z.cargo.length; assert.ok(KINDS[z.kind] && JOBS[z.job]); for (const o of [z, ...Object.values(z.att).filter((a) => a?.cargo)]) { const [W, H] = cargoSize(o); for (const c of o.cargo) { const [a, b] = sizeOf(c); assert.ok(c.cx + a <= W && c.cy + b <= H); } } if (z.clothed) assert.equal(z.att.body.item, FITS[z.look].body); }
+  assert.ok(n > 200 && n < 700, `${n}`);
+});
+test('звіра ріжуть на частини, органи й кістки', () => {
+  const [w, p] = roomy(); arm(w, p, 'knife'); const d = makeAnimal(w, 'deer', p.x + 1.2, p.z); w.animals = [d]; hurtAnimal(w, d, 999, p, 0, 0); w.action('p', { type: 'butcher', id: d.id }); run(w, 9); assert.equal(w.animals.length, 0);
+  const got = (i) => has(p, i) + [...w.loot.values()].reduce((s, l) => s + (l.it.item === i ? l.it.count : 0), 0); for (const [i, n] of Object.entries(SPECIES.deer.give)) assert.equal(got(i), n, i);
+  w.stow(p, w.make('haunch')); const m = has(p, 'rawmeat'); w.action('p', { type: 'craft', id: 'cutham' }); run(w, 4); assert.ok(got('rawmeat') >= m + 3);
+  for (const S of Object.values(SPECIES)) for (const i in S.give) assert.ok(ITEMS[i], i);
+});
+test('зомбі ріжуть: гниле м\'ясо, речі з тіла лишаються, без рукавиць брудно', () => {
+  const [w, p] = roomy(), z = corpse(w, p); z.att = { head: w.make('cap') }; w.action('p', { type: 'butcher', id: z.id }); assert.equal(p.action, null, 'без ножа ніяк'); arm(w, p, 'knife'); w.action('p', { type: 'butcher', id: z.id }); run(w, 6);
+  assert.equal(w.zombies.length, 0); assert.equal(has(p, 'rotmeat'), 3); assert.ok([...w.loot.values()].some((l) => l.it.item === 'cap')); assert.ok(p.germs > 20); const it = [...allItems(p)].find((i) => i.item === 'rotmeat'); w.action('p', { type: 'use', uid: it.uid }); run(w, 3); assert.ok(p.ills.cholera);
+});
+test('види зомбі: здоровань міцний, повзун низько, шолом рятує, крикун кличе', () => {
+  const [w, p] = roomy(); const hit = (kind, head, att = {}) => { const z = makeZombie(w, p.x + 3, p.z, kind); z.att = att; const h = z.hp; w.hurtZombie(z, 40, p, 0, 0, false, head); return h - z.hp; };
+  assert.equal(hit('walker', true), 40); assert.ok(hit('walker', true, { head: w.make('helmet') }) < 30); assert.ok(hit('walker', false, { vest: w.make('platevest') }) < 30); assert.ok(KINDS.brute.hp > 300);
+  const c = makeZombie(w, p.x + 6, p.z, 'crawler'); c.yaw = Math.PI / 2; w.zombies = [c]; const def = { damage: 10, range: 40 }, eye = p.y + 1.65; let h = w.trace(p, p.x, eye, p.z, 1, 0, 0, def); assert.equal(h.kind === 'flesh', false, 'над повзуном'); const dy = c.y + 0.25 - eye, l = Math.hypot(6, dy); h = w.trace(p, p.x, eye, p.z, 6 / l, dy / l, 0, def); assert.equal(h.kind, 'flesh');
+  const s = makeZombie(w, p.x + 12, p.z, 'screamer'), far = makeZombie(w, p.x + 45, p.z); far.yaw = -Math.PI / 2; far.timer = 99; s.state = 'chase'; s.target = 'p'; w.zombies = [s, far]; run(w, 0.5); assert.equal(far.state, 'search');
+});
+test('ведмідь і пси нападають, лось лише зблизька', () => {
+  for (const [ty, d, hits] of [['bear', 12, true], ['dog', 9, true], ['moose', 3.5, true]]) { const [w, p] = roomy(); const a = makeAnimal(w, ty, p.x + d, p.z); a.yaw = Math.PI / 2; a.timer = 99; w.animals = [a]; for (let i = 0; i < 480 && p.hp > 99; i++) w.step(); assert.equal(p.hp < 99, hits, ty); }
+});
+test('убиті звірі й зомбі вертаються через пів години, збереження це пам\'ятає', () => {
+  const w = new World({ map, seed: 8 }), p = w.addPlayer('p'); assert.equal(w.zombies.length, ZOMBIE.count); assert.ok(w.zombies.filter((z) => z.pack).length >= 8, 'орди'); const foxes = () => w.animals.filter((a) => a.type === 'fox' && a.state !== 'dead').length, n = foxes(); assert.ok(n > 0);
+  hurtAnimal(w, w.animals.find((a) => a.type === 'fox'), 999, p, 0, 0); w.hurtZombie(w.zombies[0], 9999, p, 0, 0); const s = JSON.parse(JSON.stringify(w.save())), q = new World({ map, seed: 8 }); assert.ok(q.load(s)); assert.equal(q.animals.filter((a) => a.type === 'fox').length, n - 1); assert.ok(q.zombies.length < ZOMBIE.count);
+  const wait = (t) => { for (const a of w.animalRespawns) a.t -= t; w.respawns = w.respawns.map((x) => x - t); w.step(); }; const alive = () => w.zombies.filter((z) => z.state !== 'dead').length; wait(ANIMALS.respawn - 60); assert.equal(foxes(), n - 1); assert.equal(alive(), ZOMBIE.count - 1); wait(61); assert.equal(foxes(), n); assert.equal(alive(), ZOMBIE.count);
 });

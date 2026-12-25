@@ -1,21 +1,70 @@
 import { ZOMBIE, PLAYER } from './config.js';
-import { buildingAt, sees, wrap } from './senses.js';
+import { fallIll, soil } from './health.js';
+import { findSpace, putInCargo } from './inventory.js';
+import { rollLoot } from './items.js';
+import { buildingAt, makeNoise, sees, wrap } from './senses.js';
 import { carDistance } from './vehicles.js';
 
 const TAU = Math.PI * 2;
 
-export function makeZombie(world, x, z) {
-  const r = world.rng;
+/*
+ * Види зомбі. head: висота голови, top і r: тулуб для влучань; low: повзе; scream: на скільки метрів чути крик; foul: отруйні кігті;
+ * push: відкидає ударом; firm: наскільки його збиває влучання; often: як часто трапляється.
+ */
+export const KINDS = {
+  walker: { name: 'Зомбі', often: 56, hp: 100, speed: [4.3, 5.7], damage: [6, 12] },
+  runner: { name: 'Бігун', often: 15, hp: 70, speed: [6.0, 6.7], damage: [5, 9], see: 1.15, cool: 0.8 },
+  crawler: { name: 'Повзун', often: 11, hp: 60, speed: [1.7, 2.4], walk: 0.4, damage: [5, 10], low: true, head: 0.42, top: 0.42, r: 0.42 },
+  screamer: { name: 'Крикун', often: 7, hp: 80, speed: [4.4, 5.2], damage: [5, 10], see: 1.25, scream: 80 },
+  brute: { name: 'Здоровань', often: 6, hp: 340, speed: [3.3, 3.9], damage: [17, 27], cool: 1.7, push: 7, firm: 0.25, head: 1.82, top: 1.66, r: 0.42 },
+  toxic: { name: 'Отруйний', often: 5, hp: 110, speed: [3.5, 4.4], damage: [5, 9], foul: true },
+};
+/* Ким був: таблиця кишень, у що вдягнений (look з FITS), що може носити [річ, шанс]. */
+export const JOBS = {
+  civ: { name: 'житель', table: 'pockets', looks: [0, 1, 2, 3, 5, 6, 6], wear: { head: [['cap', 0.12], ['beanie', 0.12]], face: [['mask', 0.03]], back: [['schoolbag', 0.12], ['backpack', 0.05]] } },
+  hunter: { name: 'мисливець', table: 'hunter', looks: [4, 7, 7], wear: { head: [['cap', 0.35], ['beanie', 0.15]], back: [['backpack', 0.28]], feet: [['boots', 0.2]] } },
+  worker: { name: 'робітник', table: 'worker', looks: [9], wear: { head: [['cap', 0.4]], hands: [['gloves', 0.35]], back: [['schoolbag', 0.1]] } },
+  soldier: { name: 'військовий', table: 'soldier', looks: [8], wear: { head: [['helmet', 0.4]], face: [['mask', 0.12], ['gasmask', 0.12]], vest: [['chestrig', 0.28], ['platevest', 0.14]], feet: [['boots', 0.4]], back: [['milpack', 0.16]] } },
+  medic: { name: 'медик', table: 'medic', looks: [10], wear: { face: [['mask', 0.45]], hands: [['gloves', 0.2]], back: [['schoolbag', 0.18]] } },
+  lab: { name: 'науковець', table: 'lab', looks: [11], wear: { face: [['gasmask', 0.8]], hands: [['gloves', 0.4]] } },
+};
+/** Одяг, який можна зняти, за виглядом. Решта виглядів у лахмітті. Кольори цих виглядів: LOOKS у human.js */
+export const FITS = { 6: { body: 'hoodie', legs: 'jeans' }, 7: { body: 'jacket', legs: 'cargopants' }, 8: { body: 'milcoat', legs: 'cargopants' } };
+const WHO = { // хто трапляється в яких місцях, решта мешканці
+  military: { soldier: 0.8 }, army: { soldier: 0.8 }, checkpoint: { soldier: 0.7 }, duga: { soldier: 0.5, worker: 0.2 }, factory: { worker: 0.6, soldier: 0.1 }, rail: { worker: 0.5 }, dump: { worker: 0.5 }, towers: { worker: 0.7 },
+  npp: { worker: 0.45, lab: 0.3 }, lab: { lab: 0.55, medic: 0.15 }, city: { medic: 0.13, worker: 0.12, soldier: 0.08 }, town: { medic: 0.12, worker: 0.12, soldier: 0.06 }, village: { hunter: 0.3 }, farm: { hunter: 0.35 }, redforest: { lab: 0.3, hunter: 0.3 }, camp: { hunter: 0.5, soldier: 0.2 },
+}, WILD = { hunter: 0.45, soldier: 0.12 };
+
+export function makeZombie(world, x, z, kind = 'walker') {
+  const r = world.rng, K = KINDS[kind], id = world.newId();
   return {
-    id: world.newId(), x, z, y: world.map.terrain.height(x, z), vx: 0, vy: 0, vz: 0, grounded: true,
-    yaw: r.range(-Math.PI, Math.PI), hp: ZOMBIE.hp, state: 'idle', homeX: x, homeZ: z, look: r.int(0, 5),
-    speed: r.range(ZOMBIE.runMin, ZOMBIE.runMax), timer: r.range(0, 4), sense: r.next() * 0.25, target: null,
+    id, uid: id, kind, job: 'civ', att: {}, x, z, y: world.map.terrain.height(x, z), vx: 0, vy: 0, vz: 0, grounded: true,
+    yaw: r.range(-Math.PI, Math.PI), hp: K.hp, state: 'idle', homeX: x, homeZ: z, look: r.int(0, 5),
+    speed: r.range(...K.speed), timer: r.range(0, 4), sense: r.next() * 0.25, target: null, screamIn: 0,
     tx: x, tz: z, lost: 0, stuck: 0, dodge: 0, dodgeSide: 1, attack: 0, cool: 0, stun: 0, deadFor: 0, growl: r.range(2, 9), pace: 0, aware: 0,
   };
 }
+/** Зомбі, якого слід чекати в такому місці: вид, ким був, у що вдягнений. */
+export function rollZombie(world, x, z, place = null) {
+  const r = world.rng, pick = (list) => { let k = r.next(); for (const [n, w] of list) if ((k -= w) < 0) return n; return null; };
+  const odds = Object.entries(KINDS).map(([k, K]) => [k, K.often * (k === 'toxic' && ['lab', 'npp', 'redforest'].includes(place) ? 5 : 1)]), sum = odds.reduce((s, q) => s + q[1], 0);
+  const b = makeZombie(world, x, z, pick(odds.map(([k, w]) => [k, w / sum])) ?? 'walker'), job = pick(Object.entries(place ? WHO[place] ?? {} : WILD)) ?? 'civ', J = JOBS[job];
+  b.job = job; b.look = r.pick(J.looks); const on = (slot, item) => { b.att[slot] = world.make(item); }; // clothed: верх справжній, під ним інший вигляд
+  for (const [slot, list] of Object.entries(J.wear)) { const it = pick(list); if (it) on(slot, it); }
+  b.clothed = !!FITS[b.look] && r.chance(0.6); if (b.clothed) for (const [slot, item] of Object.entries(FITS[b.look])) on(slot, item); // на решті одяг подертий на лахміття
+  return b;
+}
+/** Після смерті в тіла з'являються кишені й уміст сумок. */
+export function fillBody(world, z) {
+  const r = world.rng, table = JOBS[z.job].table, add = (o, n) => { for (let i = 0; i < n; i++) { const l = rollLoot(table, r), it = world.make(l.item, l.count, l), s = findSpace(o, it); if (s) putInCargo(o, it, s.x, s.y, s.r); } };
+  z.pockets = [6, 3]; z.cargo = []; add(z, r.pick([0, 1, 1, 2, 3])); for (const [s, it] of Object.entries(z.att)) if (it?.cargo) add(it, s === 'back' ? r.int(1, 4) : r.chance(0.35) ? 1 : 0);
+}
+/** Орда тримається разом і час від часу йде далі. */
+export const makePack = (world, x, z) => ({ x, z, next: world.time + 0.3 });
+function movePack(world, k) { if (world.time < k.next) return; const r = world.rng, a = r.range(0, TAU), l = r.range(15, 55), x = k.x + Math.cos(a) * l, z = k.z + Math.sin(a) * l; k.next = world.time + r.range(0.4, 1.2); if (world.map.terrain.height(x, z) > 1.5) { k.x = x; k.z = z; } }
 
 export function stepZombie(world, z, dt) {
-  const col = world.map.col, rng = world.rng;
+  const col = world.map.col, rng = world.rng, K = KINDS[z.kind];
   if (z.state === 'dead') { // тіло летить від удару і ковзає
     if (z.deadFor < 3) { const k = z.grounded ? Math.exp(-dt * 5) : 1; z.vx *= k; z.vz *= k; col.move(z, 0.3, 0.5, 0.3, PLAYER.gravity, dt); }
     z.deadFor += dt; return;
@@ -34,7 +83,7 @@ export function stepZombie(world, z, dt) {
   // Зір наповнює настороженість поступово, а помічає лише коли вона повна. Слух керує станом search у senses.js
   z.sense -= dt;
   if (z.sense < 0) {
-    const tick = 0.2; z.sense = tick; const chase = z.state === 'chase', k = sees(world, z, near, nd, ZOMBIE.sight * (chase ? ZOMBIE.chaseSight : 1), chase);
+    const tick = 0.2; z.sense = tick; const chase = z.state === 'chase', k = sees(world, z, near, nd, ZOMBIE.sight * (K.see ?? 1) * (chase ? ZOMBIE.chaseSight : 1), chase, K.low ? 0.5 : 1.55);
     if (chase) { if (k > 0) { z.target = near.id; z.lost = 0; z.tx = near.x; z.tz = near.z; } }
     else if (k > 0) {
       z.aware += (0.3 + k * 3.2) * tick;
@@ -53,13 +102,18 @@ export function stepZombie(world, z, dt) {
       if (z.lost < 1.2) { z.tx = p.x; z.tz = p.z; } // ще секунду «відчуває», куди побіг гравець
       if (z.lost > ZOMBIE.loseAfter) { z.state = 'search'; z.timer = 9; z.aware = 0.55; }
       gx = z.tx; gz = z.tz; speed = z.speed;
-      const car = p.vehicle === null ? null : world.carOf(p), d = car ? carDistance(car, z.x, z.z) + 0.75 : Math.hypot(p.x - z.x, p.z - z.z), up = p.y - z.y, reach = up < ZOMBIE.reachUp && up > -1.6;
+      const car = p.vehicle === null ? null : world.carOf(p), d = car ? carDistance(car, z.x, z.z) + 0.75 : Math.hypot(p.x - z.x, p.z - z.z), up = p.y - z.y, reach = up < (K.low ? 0.6 : ZOMBIE.reachUp) && up > -1.6;
+      if (K.scream && (z.screamIn -= dt) < 0 && z.lost < 1 && d < 45) { z.screamIn = 20; z.stun = 1.3; z.growl = 4; world.emit({ type: 'scream', x: z.x, y: z.y, z: z.z }); makeNoise(world, z.x, z.z, K.scream); } // кличе решту
       if (z.attack > 0) {
         z.attack -= dt; speed = 0.6;
         if (z.attack <= 0) {
-          z.cool = ZOMBIE.cooldown;
+          z.cool = K.cool ?? ZOMBIE.cooldown;
           if (d < 1.95 && reach && col.clear(z.x, z.y + 1.2, z.z, p.x, p.y + 0.9, p.z))
-            world.hurt(p, rng.range(...ZOMBIE.damage), 'zombie', rng.chance(ZOMBIE.bleedChance), z);
+          {
+            world.hurt(p, rng.range(...K.damage), 'zombie', rng.chance(ZOMBIE.bleedChance), z);
+            if (K.push && p.vehicle === null) { p.vx += (p.x - z.x) / (d || 1) * K.push; p.vz += (p.z - z.z) / (d || 1) * K.push; }
+            if (K.foul && p.alive && p.vehicle === null) { soil(p, 25); if (!p.ills.poison && rng.chance(0.35)) fallIll(world, p, 'poison', 30); }
+          }
         }
       } else if (d < 1.5 && reach) {
         speed = 0;
@@ -71,17 +125,18 @@ export function stepZombie(world, z, dt) {
     if (Math.hypot(gx - z.x, gz - z.z) < 1.5) { speed = 0; z.yaw = wrap(z.yaw + Math.sin(z.timer * 1.1 + z.id) * dt * 1.6); } // роззирається
     if (z.timer < 0) { z.state = 'idle'; z.timer = 1; z.homeX = z.x; z.homeZ = z.z; }
   } else if (z.state === 'alert') { // придивляється, потім повільно йде глянути
-    z.timer -= dt; speed = z.aware > 0.6 ? ZOMBIE.walk * 1.5 : 0;
+    z.timer -= dt; speed = z.aware > 0.6 ? (K.walk ?? ZOMBIE.walk) * 1.5 : 0;
     if (z.timer < 0) { z.state = z.aware > 0.5 ? 'search' : 'idle'; z.timer = 6; }
   } else {
     z.timer -= dt;
+    if (z.pack) { movePack(world, z.pack); z.homeX = z.pack.x; z.homeZ = z.pack.z; }
     if (z.timer < 0) {
       z.timer = rng.range(3, 9);
-      if (rng.chance(0.6)) { const a = rng.range(0, TAU), r = rng.range(3, 14); z.tx = z.homeX + Math.cos(a) * r; z.tz = z.homeZ + Math.sin(a) * r; }
+      if (rng.chance(z.pack ? 0.9 : 0.6)) { const a = rng.range(0, TAU), r = z.pack ? rng.range(1, 6) : rng.range(3, 14); z.tx = z.homeX + Math.cos(a) * r; z.tz = z.homeZ + Math.sin(a) * r; }
       else { z.tx = z.x; z.tz = z.z; }
     }
     gx = z.tx; gz = z.tz;
-    speed = Math.hypot(gx - z.x, gz - z.z) > 1 ? ZOMBIE.walk : 0;
+    speed = Math.hypot(gx - z.x, gz - z.z) > 1 ? (K.walk ?? ZOMBIE.walk) * (z.pack ? 1.4 : 1) : 0;
   }
   if (z.stun > 0) speed *= 0.15;
 
@@ -114,7 +169,7 @@ export function stepZombie(world, z, dt) {
   z.vx += (dx * speed - z.vx) * k; z.vz += (dz * speed - z.vz) * k;
 
   const ox = z.x, oz = z.z;
-  col.move(z, ZOMBIE.radius, ZOMBIE.height, 0.45, PLAYER.gravity, dt);
+  col.move(z, ZOMBIE.radius, K.low ? 0.6 : ZOMBIE.height, 0.45, PLAYER.gravity, dt);
   if (z.y < -1.2) z.y = -1.2;
   z.pace = Math.hypot(z.x - ox, z.z - oz) / dt;
   if (speed > 0.5 && z.pace < speed * 0.3 && z.dodge < 0 && z.attack <= 0) {

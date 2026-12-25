@@ -24,6 +24,7 @@ import { CarView } from './vehicles3d.js';
 import { AnimalView } from './animals3d.js';
 import { World3D } from './world3d.js';
 import { SPECIES } from '../sim/animals.js';
+import { JOBS, KINDS } from '../sim/zombies.js';
 import { has } from '../sim/survival.js';
 import { combos } from '../sim/combine.js';
 import { ZombieView } from './zombies3d.js';
@@ -46,9 +47,10 @@ const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.posi
 const conn = new LocalConnection(map), layer = document.createElement('div'); ui.append(layer);
 let mode = 'menu', open = null; // open: inv | map
 const hud = new Hud(layer, new Icons(), map, island, { do: (a) => conn.act(a), open: (o) => setOpen(o), respawn: () => { conn.act({ type: 'respawn' }); face(); setOpen(null); hud.hint(); } });
+const HOLD = 0.35; let grab = null; // E на речі чи тілі: коротко або з затримкою { kind, ref, t }
 let third = false, lastCar = null, carYaw = null, idleLook = 0;
 const input = new Input(canvas, {
-  playing: () => mode === 'play',
+  playing: () => mode === 'play', up: (c) => { if (c === 'KeyE') useKey(false); },
   unlock: () => { if (mode === 'play' && !open && conn.me.alive) setMode('menu'); },
   wheel: (d) => { // лише зброя зі швидких комірок
     const me = conn.me, l = me.hotbar.map((u, i) => [u, i]).filter(([u]) => u && ITEMS[hasItem(me, u)?.item]?.kind === 'weapon'); if (!l.length || me.vehicle !== null) return;
@@ -61,9 +63,19 @@ const input = new Input(canvas, {
     if (c === 'Tab' || c === 'KeyI') setOpen(open === 'inv' ? null : 'inv'); else if (c === 'KeyM') setOpen(open === 'map' ? null : 'map');
     if (open) { if (open === 'inv') hud.inv.key(c); return; }
     if (/^Digit[1-8]$/.test(c)) conn.act({ type: 'hot', i: +c[5] - 1 }); else if (c === 'KeyV' && conn.me.vehicle !== null) third = !third;
-    else { const a = { KeyE: 'interact', KeyR: 'reload', KeyU: 'unload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
+    else { if (c === 'KeyE' && useKey(true)) return; const a = { KeyE: 'interact', KeyR: 'reload', KeyU: 'unload', KeyF: 'light', KeyG: 'drop', KeyH: 'horn', KeyT: 'throw', KeyX: 'holster' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
   },
 });
+/** E: коротко кладе в інвентар (тіло: обшук), довго бере в руки (тіло: розбирає ножем). true, якщо чекаємо на відпускання. */
+function useKey(down) {
+  if (down) { const me = conn.me, f = me.vehicle === null && !me.climb ? conn.world.findInteract(me) : null; grab = ['loot', 'body'].includes(f?.kind) ? { ...f, t: 0 } : null; return !!grab; }
+  const g = grab; grab = null; if (!g || mode !== 'play' || open) return;
+  if (g.kind === 'body') setOpen('inv'); else conn.act(conn.world.locate(conn.me, g.ref.it.uid) ? { type: 'take', uid: g.ref.it.uid } : { type: 'interact' });
+}
+function holdKey(dt) {
+  if (!grab || open || !conn.me.alive) { grab = null; return 0; } if ((grab.t += dt) < HOLD) return grab.t / HOLD;
+  const g = grab; grab = null; if (g.kind === 'body') conn.act({ type: 'butcher', id: g.ref.id }); else conn.act({ type: 'put', uid: g.ref.it.uid, to: { kind: 'gear', slot: 'carry' } }); return 0;
+}
 // Q: додати річ, на яку дивишся, до тієї, що в руках. Кілька варіантів: вибір в інвентарі
 function join() {
   const me = conn.me, f = me.vehicle === null ? conn.world.findInteract(me) : null, l = f?.kind === 'loot' ? combos(conn.world, me, f.ref.it).filter((c) => c.ok) : [];
@@ -80,7 +92,7 @@ function drawMenu() {
     <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}<button id="new" class="${can ? 'alt' : ''}">Нова гра</button></div>
     <div class="opts"><label for="mp">Мапа</label><select id="mp"><option value="zone">Чорнобильська зона</option><option value="island">Острів</option></select><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
     <label for="se">Чутливість миші</label><input id="se" type="range" min="0.2" max="3" step="0.05"><label for="vo">Гучність</label><input id="vo" type="range" min="0" max="1" step="0.05"></div>
-    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти, сісти в авто, розібрати здобич'], ['1–8', 'швидкі комірки'], ['Q', 'взяти в руки, поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'мапа'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
+    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти в сумку, обшукати, сісти в авто'], ['E тримати', 'взяти в руки, розібрати тіло ножем'], ['1–8', 'швидкі комірки'], ['Q', 'поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар, майстрування'], ['M', 'мапа'], ['F', 'ліхтарик, фари'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['H', 'сигнал авто'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
   const $ = (s) => menu.querySelector(s); $('#mp').value = ZONE ? 'zone' : 'island'; $('#mp').onchange = (e) => { opts.map = e.target.value; if (started) conn.save(); apply(); location.reload(); }; $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
   $('#q').onchange = (e) => { opts.quality = e.target.value; apply(); }; $('#se').oninput = (e) => { opts.sens = +e.target.value; apply(); }; $('#vo').oninput = (e) => { opts.volume = +e.target.value; apply(); };
   if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true); debris.clear(); } begin(!started); };
@@ -113,6 +125,8 @@ function handle(e) {
     case 'rung': if (mine) sound.rung(1.3); break;
     case 'growl': sound.growl(e, e.angry); break;
     case 'zdeath': sound.growl(e, false); break;
+    case 'scream': sound.scream(e); if (Math.hypot(e.x - me.x, e.z - me.z) < 12) shake = Math.min(1, shake + 0.4); break;
+    case 'gut': sound.bite(e); fx.burst({ ...e, y: e.y + 0.2, kind: 'flesh' }, 16); break;
     case 'call': sound.animal(e.kind, e, e.scared); break;
     case 'bite': sound.bite(e); break;
     case 'stone': sound.stone(e, e.k); fx.burst({ ...e, kind: 'ground' }, 3); break;
@@ -224,7 +238,7 @@ function frame(now) {
   if (mode === 'play') {
     const f = me.alive && !open && !car && !me.climb ? w.findInteract(me) : null, name = (l) => `${ITEMS[l.it.item].name}${l.it.count > 1 ? ` (${l.it.count})` : ''}`;
     const mix = f?.kind === 'loot' ? combos(w, me, f.ref.it)[0] : null;
-    const prompt = !f ? '' : f.kind === 'car' && f.ref.att.seat === null ? `<kbd>Tab</kbd>Збирати: ${VEHICLES[f.ref.type].name}` : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'fire' ? (f.ref.fuel > 0 ? has(me, 'rawmeat') ? 'Посмажити м\'ясо' : has(me, 'wood') ? 'Підкинути дрова' : 'Вогнище гріє' : 'Розпалити знову') : f.kind === 'well' ? 'Пити з криниці' : f.kind === 'pond' ? (ZONE ? has(me, 'chlorine') ? 'Знезаразити воду й напитися' : 'Напитися: вода брудна' : 'Морська вода солона') : f.kind === 'ladder' ? 'Лізти драбиною</span><span class="sub"><kbd>W</kbd>вгору <kbd>S</kbd>вниз <kbd>Пробіл</kbd>відпустити' : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник, деталі й ремонт` : `${name(f.ref)}</span><span class="sub"><kbd>Q</kbd>${mix ? mix.ok ? mix.name : `${mix.name}. ${mix.why}` : 'В руки'}`}`;
+    const prompt = !f ? '' : f.kind === 'car' && f.ref.att.seat === null ? `<kbd>Tab</kbd>Збирати: ${VEHICLES[f.ref.type].name}` : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'body' ? `Обшукати: ${KINDS[f.ref.kind].name}, ${JOBS[f.ref.job].name}</span><span class="sub">тримай <kbd>E</kbd>розібрати ножем` : f.kind === 'fire' ? (f.ref.fuel > 0 ? w.rawFood(me) ? `Посмажити: ${ITEMS[w.rawFood(me).item].name}` : has(me, 'wood') || has(me, 'fat') ? 'Підкинути у вогонь' : 'Вогнище гріє' : 'Розпалити знову') : f.kind === 'well' ? 'Пити з криниці' : f.kind === 'pond' ? (ZONE ? has(me, 'chlorine') ? 'Знезаразити воду й напитися' : 'Напитися: вода брудна' : 'Морська вода солона') : f.kind === 'ladder' ? 'Лізти драбиною</span><span class="sub"><kbd>W</kbd>вгору <kbd>S</kbd>вниз <kbd>Пробіл</kbd>відпустити' : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник, деталі й ремонт` : `${name(f.ref)}</span><span class="sub">тримай <kbd>E</kbd>в руки${mix ? ` <kbd>Q</kbd>${mix.ok ? mix.name : `${mix.name}. ${mix.why}`}` : ''}`}`; hud.$('prompt').style.setProperty('--hold', holdKey(dt));
     hud.update(w, me, dt, { ads: vm.ads > 0.5, prompt, scope: scoped, t, car, lastCar, spread: st.mag ? 5 + (st.spread ?? 1) * 3 + Math.min(me.pace, 6) * 1.5 + vm.kick * 12 : 4 });
   }
 }

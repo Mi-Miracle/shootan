@@ -4,9 +4,10 @@ import { VEHICLES, carTrouble, slotsOf } from '../sim/vehicles.js';
 import { combos, inHands, nearItems, takesPart } from '../sim/combine.js';
 import { RECIPES, canCraft, cargoCount, clothOf, has } from '../sim/survival.js';
 import { ILLS, MEDS, bloodName, illName, spoiled, stage } from '../sim/health.js';
+import { JOBS, KINDS } from '../sim/zombies.js';
 import { Doll } from './doll.js';
 
-const C = 42, LEFT = ['head', 'face', 'body', 'hands', 'legs', 'feet'], RIGHT = ['shoulder', 'shoulder2', 'holster', 'melee', 'vest', 'back', 'carry'];
+const C = 42, LEFT = ['head', 'face', 'body', 'hands', 'legs', 'feet'], RIGHT = ['shoulder', 'shoulder2', 'holster', 'melee', 'vest', 'back'];
 const BUILD = [['Двигун', ['engine', 'carb', 'gen', 'rad', 'battery', 'plug']], ['Кузов', ['hood', 'trunk', 'doorL', 'doorR', 'seat']], ['Колеса', ['wheel1', 'wheel2', 'wheel3', 'wheel4']]];
 const esc = (s) => s.replace(/"/g, '&quot;');
 
@@ -16,7 +17,7 @@ export class InventoryUI {
     this.icons = icons; this.act = act; this.doll = new Doll(icons); this.drag = null; this.sig = '';
     root.insertAdjacentHTML('beforeend', `<div class="inv" id="inv" hidden>
       <section class="col near" data-ground><h2>Поруч</h2><div class="body" id="i-near"></div></section>
-      <section class="col me"><div class="gear" id="i-gl"></div><canvas id="i-doll" width="420" height="840"></canvas><div class="gear" id="i-gr"></div><div class="sum" id="i-sum"></div></section>
+      <section class="col me"><div class="gear" id="i-gl"></div><canvas id="i-doll" width="420" height="840"></canvas><div class="gear" id="i-gr"></div><div class="hands" id="i-hand" data-gear="carry"></div><div class="sum" id="i-sum"></div></section>
       <section class="col mine"><h2>Спорядження</h2><div class="body" id="i-mine"></div></section>
       <p class="help"><kbd>ЛКМ</kbd>тягнути <kbd>R</kbd>повернути <kbd>2×ЛКМ</kbd>вжити, взяти <kbd>ПКМ</kbd>меню <kbd>річ на річ у руках</kbd>поєднати <kbd>1–8</kbd>у швидку комірку</p></div><div class="tip" id="i-tip" hidden></div><div class="ctx" id="i-ctx" hidden></div>`);
     this.$ = (id) => root.querySelector(`#${id}`); this.el = this.$('inv'); this.root = root; this.ctx = this.$('i-doll').getContext('2d'); this.bind();
@@ -54,25 +55,30 @@ export class InventoryUI {
     if (R.tool) need.push([ITEMS[R.tool].name, has(me, R.tool, near)]); if (R.cloth) need.push(['зайвий одяг', !!clothOf(me)]);
     return `<button data-craft="${id}" ${can ? '' : 'disabled'} title="${esc(R.about)}"><b>${R.name}</b><span>${need.map(([t, ok]) => `<i class="${ok ? 'ok' : ''}">${t}</i>`).join(', ')}</span></button>`;
   }
-  /** Що в руках і з чим це поєднується. */
+  /** Велике вікно рук: що тримаєш, модулі або вміст цієї речі і з чим вона поєднується. */
   handBox() {
-    const it = inHands(this.world, this.me); if (!it) return ''; const l = Object.entries(RECIPES).filter(([, R]) => takesPart(R, it)); if (!l.length && it !== this.me.gear.carry) return '';
-    return `<div class="box craft hand"><h3>У руках: ${ITEMS[it.item].name}<b>${this.note(it)}</b></h3>${l.length ? `<p>Перетягни сюди другу річ або натисни, що зробити.</p>` : ''}${l.map(([id]) => this.recipe(id)).join('')}</div>`;
+    const it = inHands(this.world, this.me); if (!it) return '<h3>В руках<b>порожньо</b></h3><p>Перетягни сюди будь-яку річ</p>'; const l = Object.entries(RECIPES).filter(([, R]) => takesPart(R, it)), d = ITEMS[it.item];
+    return `<h3>В руках: ${d.name}<b>${this.note(it)}</b></h3><div class="view"><div class="pic" data-uid="${it.uid}">${this.fitImg(it)}</div>${Array.isArray(d.att) ? this.atts(it) : it.cargo ? this.grid(it) : ''}${l.length ? `<div class="craft">${l.map(([id]) => this.recipe(id)).join('')}</div>` : ''}</div>`;
+  }
+  /** Тіло зомбі поруч: одяг, сумки з умістом, кишені. */
+  body(z) {
+    const worn = Object.entries(z.att).filter(([, a]) => a), cell = ([s, a]) => `<div class="att" data-att="${s}" data-owner="${z.uid}" data-uid="${a.uid}">${this.fitImg(a)}<span>${GEAR[s]}</span></div>`;
+    return `<div class="box"><h3>Тіло: ${KINDS[z.kind].name}<b>${JOBS[z.job].name}</b></h3>${worn.length ? `<div class="atts">${worn.map(cell).join('')}</div>` : ''}<h4>Кишені</h4>${this.grid(z)}${worn.filter(([, a]) => a.cargo?.length).map(([, a]) => `<h4>${ITEMS[a.item].name}</h4>${this.grid(a)}`).join('')}<div class="do"><button data-all="${z.uid}">Забрати все</button><button data-cut="${z.id}">Розібрати ножем</button></div></div>`;
   }
   slot(s) { const it = this.me.gear[s]; return `<div class="gs${it ? '' : ' empty'}${it && this.me.held === it.uid ? ' held' : ''}" data-gear="${s}"${it ? ` data-uid="${it.uid}"` : ''}>${it ? this.fitImg(it) + this.hot(it) + `<small>${this.note(it)}</small>` : `<span>${GEAR[s]}</span>`}</div>`; }
 
   update(world, me, t) {
     this.world = world; this.me = me; if (!this.open) return;
     if (!this.drag) {
-      const near = world.nearbyLoot(me).map((l) => l.it), cars = world.nearbyCars(me).slice(0, 1), sig = JSON.stringify([me.gear, me.hotbar, me.held, near, cars.map((v) => [v.uid, v.att, v.cargo, Math.round(v.fuel), Math.round(v.hp), v.raw]), me.ills && Object.entries(me.ills).map(([k, v]) => [k, stage(v), v >= 80]), Object.entries(me.meds).map(([k, t]) => [k, Math.ceil(t / 5)]), me.bleeding, Math.ceil(me.tie), me.germs >= 20, me.germs > 50, me.blood < 60, me.blood < 45, me.broken, me.warmth < 45, me.warmth < 25, me.bloodKnown]);
+      const near = world.nearbyLoot(me).map((l) => l.it), cars = world.nearbyCars(me).slice(0, 1), dead = world.nearbyBodies(me).slice(0, 3), sig = JSON.stringify([dead.map((z) => [z.uid, z.att, z.cargo]), me.gear, me.hotbar, me.held, near, cars.map((v) => [v.uid, v.att, v.cargo, Math.round(v.fuel), Math.round(v.hp), v.raw]), me.ills && Object.entries(me.ills).map(([k, v]) => [k, stage(v), v >= 80]), Object.entries(me.meds).map(([k, t]) => [k, Math.ceil(t / 5)]), me.bleeding, Math.ceil(me.tie), me.germs >= 20, me.germs > 50, me.blood < 60, me.blood < 45, me.broken, me.warmth < 45, me.warmth < 25, me.bloodKnown]);
       if (sig !== this.sig) {
         this.sig = sig; this.doll.set(me); this.mates = new Set([...allItems(me), ...near].filter((it) => combos(world, me, it).some((c) => c.ok)).map((it) => it.uid));
         const keep = [this.$('i-near').scrollTop, this.$('i-mine').scrollTop];
-        this.$('i-near').innerHTML = `${cars.map((v) => { const d = VEHICLES[v.type], bad = carTrouble(v); return `<div class="box"><h3>${d.name}${v.raw ? ', каркас' : ''}<b>${Math.round(v.hp)}%</b></h3><div class="meter"><i style="width:${v.fuel / d.tank * 100}%"></i></div><p>Пальне ${Math.round(v.fuel)} з ${d.tank} л. ${bad ?? 'На ходу'}.</p>${this.build(v)}<h4>Багажник</h4>${this.grid(v)}</div>`; }).join('')}<div class="flow">${near.map((it) => this.tile(it)).join('')}</div>${near.length || cars.length ? '' : '<p>Тут нічого немає. Перетягни сюди річ, щоб викинути.</p>'}`;
+        this.$('i-near').innerHTML = `${dead.map((z) => this.body(z)).join('')}${cars.map((v) => { const d = VEHICLES[v.type], bad = carTrouble(v); return `<div class="box"><h3>${d.name}${v.raw ? ', каркас' : ''}<b>${Math.round(v.hp)}%</b></h3><div class="meter"><i style="width:${v.fuel / d.tank * 100}%"></i></div><p>Пальне ${Math.round(v.fuel)} з ${d.tank} л. ${bad ?? 'На ходу'}.</p>${this.build(v)}<h4>Багажник</h4>${this.grid(v)}</div>`; }).join('')}<div class="flow">${near.map((it) => this.tile(it)).join('')}</div>${near.length || cars.length || dead.length ? '' : '<p>Тут нічого немає. Перетягни сюди річ, щоб викинути.</p>'}`;
         this.$('i-gl').innerHTML = LEFT.map((s) => this.slot(s)).join(''); this.$('i-gr').innerHTML = RIGHT.map((s) => this.slot(s)).join('');
-        const guns = ['shoulder', 'shoulder2', 'holster'].map((s) => me.gear[s]).filter((g) => g && Array.isArray(ITEMS[g.item].att)), boxes = containersOf(me); if (me.gear.carry?.cargo) boxes.unshift(me.gear.carry);
+        const guns = ['shoulder', 'shoulder2', 'holster'].map((s) => me.gear[s]).filter((g) => g && Array.isArray(ITEMS[g.item].att) && g.uid !== me.held), boxes = containersOf(me); this.$('i-hand').innerHTML = this.handBox(); this.$('i-hand').classList.toggle('full', !!inHands(world, me));
         this.$('i-mine').innerHTML = guns.map((g) => `<div class="box gun"><h3>${ITEMS[g.item].name}<b>${this.note(g)}</b></h3><div class="big" data-uid="${g.uid}">${this.fitImg(g)}</div>${this.atts(g)}</div>`).join('') + boxes.map((o) => `<div class="box"><h3>${ITEMS[o.item].name}</h3>${this.grid(o)}</div>`).join('') || '<p>Одяг із кишенями дає місце для речей.</p>';
-        this.$('i-mine').insertAdjacentHTML('afterbegin', this.handBox() + this.health()); this.$('i-mine').insertAdjacentHTML('beforeend', `<div class="box craft"><h3>Майстрування</h3>${Object.keys(RECIPES).map((id) => this.recipe(id)).join('')}</div>`);
+        this.$('i-mine').insertAdjacentHTML('afterbegin', this.health()); this.$('i-mine').insertAdjacentHTML('beforeend', `<div class="box craft"><h3>Майстрування</h3>${Object.keys(RECIPES).map((id) => this.recipe(id)).join('')}</div>`);
         const n = [...allItems(me)].length; this.$('i-sum').textContent = `Захист ${Math.round(world.armorOf(me) * 100)}%, речей ${n}, відчувається ${Math.round(me.felt)}°, тепло тіла ${Math.round(me.warmth)}%`;
         [this.$('i-near').scrollTop, this.$('i-mine').scrollTop] = keep;
       }
@@ -123,7 +129,7 @@ export class InventoryUI {
   // ---------- миша ----------
   uidAt(e) { const q = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-uid]'); return q ? +q.dataset.uid : null; }
   item(uid) { return uid === null ? null : this.world.locate(this.me, uid)?.it ?? null; }
-  owner(uid) { return this.world.nearbyCars(this.me).find((v) => v.uid === uid) ?? this.item(uid); }
+  owner(uid) { return this.world.nearbyCars(this.me).find((v) => v.uid === uid) ?? this.world.nearbyBodies(this.me).find((z) => z.uid === uid) ?? this.item(uid); }
   target(x, y) {
     const D = this.drag, q = document.elementFromPoint(x, y); if (!q) return null; const g = q.closest('[data-grid]'), s = q.closest('[data-gear]'), a = q.closest('[data-att]');
     // Річ у руках і будь-яка інша поєднуються в обидва боки
@@ -143,7 +149,8 @@ export class InventoryUI {
   }
   stop() { this.drag?.el.remove(); this.drag = this.press = null; this.mark?.classList.remove('ok', 'no'); this.cell?.remove(); this.sig = ''; }
   bind() {
-    this.$('i-mine').addEventListener('click', (e) => this.craftClick(e)); this.$('i-near').addEventListener('click', (e) => { const b = e.target.closest?.('[data-mount]'); if (b) this.act({ type: 'mount', owner: +b.dataset.car, slot: b.dataset.mount }); });
+    for (const q of ['i-mine', 'i-hand']) this.$(q).addEventListener('click', (e) => this.craftClick(e));
+    this.$('i-near').addEventListener('click', (e) => { const D = e.target.dataset, z = D.all; if (D.cut) this.act({ type: 'butcher', id: +D.cut }); if (z) this.act({ type: 'loot', uid: +z }); const b = e.target.closest?.('[data-mount]'); if (b) this.act({ type: 'mount', owner: +b.dataset.car, slot: b.dataset.mount }); });
     let turn = null; const doll = this.$('i-doll'); doll.addEventListener('pointerdown', (e) => { turn = e.clientX; });
     this.el.addEventListener('pointerdown', (e) => { this.$('i-ctx').hidden = true; const it = this.item(this.uidAt(e)); if (!it) return; if (e.button === 2) this.menu(it, e.clientX, e.clientY); else if (e.button === 0) this.press = { it, x: e.clientX, y: e.clientY }; });
     this.el.addEventListener('dblclick', (e) => { const it = this.item(this.uidAt(e)); if (it) this.act({ type: hasItem(this.me, it.uid) ? (this.world.locate(this.me, it.uid).where.kind === 'att' ? 'take' : 'use') : 'take', uid: it.uid }); });

@@ -92,7 +92,7 @@ export function treat(world, p, it) {
   if (d.splint && p.broken) { p.broken = false; world.say(p, 'Нога знову слухається'); }
   for (const [k, t] of Object.entries(d.med ?? {})) p.meds[k] = Math.min(t * 3, (p.meds[k] ?? 0) + t);
   if (d.med?.rush) { p.stamina = 100; p.winded = false; }
-  if (d.raw && world.rng.chance(0.6)) fallIll(world, p, 'poison', 60);
+  if (d.raw && world.rng.chance(0.6)) fallIll(world, p, 'poison', 60); if (d.rotten && !p.ills.cholera) fallIll(world, p, 'cholera', 30);
   if (d.draw) { p.blood = Math.max(1, p.blood - HEALTH.drawn); give.push(['bloodbag', { blood: p.bloodType, own: true, known: p.bloodKnown, made: world.time }]); world.say(p, 'Кров здано. Поїж, щоб відновитися'); }
   if (d.test) { const bag = p.bloodKnown && world.unknownBag(p); if (bag) { bag.known = true; world.say(p, `У пакеті: ${bloodName(bag.blood)}`); } else { p.bloodKnown = true; for (const b of world.bagsOf(p)) if (b.own) b.known = true; world.say(p, `Твоя група: ${bloodName(p.bloodType)}`); } }
   if (it.item === 'bloodbag') {

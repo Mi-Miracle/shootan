@@ -49,6 +49,8 @@ export class Sound {
   hit(pos) { this.hiss(0.12, 900, 0.4, { end: 180, pos }); this.tone(0.1, 130, 60, 0.35, { pos }); }
   step(surface, loud) { const [f, v] = { wood: [420, 0.2], water: [1200, 0.18], grass: [1500, 0.075], road: [800, 0.1] }[surface]; this.hiss(surface === 'water' ? 0.25 : 0.09, f * (0.85 + Math.random() * 0.3), v * loud, { type: surface === 'grass' ? 'bandpass' : 'lowpass', end: f * 0.5 }); if (surface === 'wood') this.tone(0.07, 110, 70, 0.14 * loud); }
   growl(pos, angry) { const f = 75 + Math.random() * 45; this.tone(angry ? 0.75 : 1.2, f * (angry ? 1.6 : 1), f * 0.75, angry ? 0.42 : 0.24, { type: 'sawtooth', trem: angry ? 31 : 19, pos, range: 48 }); this.hiss(angry ? 0.6 : 0.9, 600, angry ? 0.12 : 0.06, { type: 'bandpass', q: 2, end: 350, pos, range: 48 }); }
+  /** Крикун кличе решту. */
+  scream(pos) { this.tone(1.5, 520, 1250, 0.5, { type: 'sawtooth', trem: 43, pos, range: 120 }); this.tone(1.3, 1330, 760, 0.3, { type: 'square', trem: 29, pos, range: 120, delay: 0.25 }); this.hiss(1.5, 2300, 0.3, { type: 'bandpass', q: 1.5, end: 1200, pos, range: 120 }); }
   /** Щабель драбини під ногою. */
   rung(loud = 1) { this.tone(0.16, 520 + Math.random() * 130, 430, 0.045 * loud, { type: 'triangle' }); this.hiss(0.05, 1900, 0.07 * loud, { type: 'bandpass', q: 2 }); this.tone(0.06, 120, 80, 0.09 * loud); }
   /** Голоси тварин. */
@@ -57,6 +59,11 @@ export class Sound {
     if (kind === 'wolf') { if (scared) { this.tone(0.3, 420, 260, 0.3, o(60, { type: 'triangle' })); return; } this.tone(2.4, 290, 430, 0.3, o(120, { type: 'triangle', trem: 5 })); this.tone(1.6, 430, 250, 0.22, o(120, { type: 'triangle', delay: 2.1 })); }
     else if (kind === 'deer') { this.tone(scared ? 0.35 : 0.9, scared ? 380 : 210, scared ? 260 : 150, 0.32, o(80, { type: 'sawtooth', trem: 22 })); }
     else if (kind === 'boar') for (let i = 0; i < (scared ? 2 : 3); i++) { this.tone(0.18, scared ? 330 : 105, scared ? 210 : 75, 0.36, o(50, { type: 'sawtooth', trem: 37, delay: i * 0.27 })); this.hiss(0.16, 500, 0.15, o(50, { type: 'bandpass', delay: i * 0.27 })); }
+    else if (kind === 'dog') for (let i = 0; i < (scared ? 2 : 3); i++) { this.tone(0.13, scared ? 760 : 430, scared ? 520 : 230, 0.4, o(75, { type: 'sawtooth', delay: i * 0.31 })); this.hiss(0.09, 1300, 0.25, o(75, { type: 'bandpass', delay: i * 0.31 })); }
+    else if (kind === 'bear') { this.tone(scared ? 0.7 : 1.7, scared ? 150 : 95, 58, 0.6, o(100, { type: 'sawtooth', trem: 27 })); this.hiss(1.3, 420, 0.3, o(100, { type: 'bandpass', end: 190 })); }
+    else if (kind === 'moose') this.tone(1.2, scared ? 230 : 160, scared ? 150 : 105, 0.42, o(95, { type: 'sawtooth', trem: 12 }));
+    else if (kind === 'horse') { this.tone(1.1, scared ? 1050 : 820, 330, 0.26, o(95, { type: 'sawtooth', trem: 15 })); this.hiss(0.4, 900, 0.18, o(60, { type: 'bandpass', delay: 1.1 })); }
+    else if (kind === 'fox') for (let i = 0; i < 2; i++) this.tone(0.22, 880, 620, 0.22, o(55, { type: 'sawtooth', trem: 33, delay: i * 0.4 }));
     else if (kind === 'cow') this.tone(1.5, scared ? 190 : 135, scared ? 150 : 108, 0.42, o(90, { type: 'sawtooth', trem: 6 }));
     else if (kind === 'chicken') for (let i = 0; i < (scared ? 6 : 3); i++) this.tone(0.09, scared ? 900 : 560, scared ? 620 : 700, 0.16, o(35, { type: 'square', delay: i * (scared ? 0.11 : 0.22) }));
     else if (scared) this.tone(0.2, 1300, 900, 0.14, o(30));

@@ -29,6 +29,11 @@ export function stepSurvival(world, p, dt) {
 // need: що витрачається; tool: потрібне, але лишається; with: чим можна зробити, додаючи до речі в руках
 export const RECIPES = {
   fire: { name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, смажить м\'ясо й відлякує вовків' },
+  cutham: { name: 'Нарізати окіст', need: { haunch: 1 }, tool: 'knife', out: ['rawmeat', 3], time: 3, about: 'Три шматки м\'яса' },
+  catgut: { name: 'Хірургічна нитка', need: { guts: 1, iodine: 1 }, tool: 'knife', out: ['suture', 1], time: 5, about: 'З вичищених кишок. Зашиває рани' },
+  bonesplint: { name: 'Шина з кісток', need: { bone: 2, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
+  bonebolts: { name: 'Стріли з кістки', need: { wood: 1, bone: 1, feather: 1 }, tool: 'knife', out: ['bolt', 6], time: 4, about: 'Шість арбалетних стріл' },
+  hornspear: { name: 'Спис із рогом', need: { wood: 2, antler: 1 }, tool: 'knife', out: ['spear', 1], time: 4.5, about: 'Довгий: б\'є майже за три метри' },
   splint: { name: 'Шина', need: { wood: 1, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
   rags: { name: 'Бинти з одягу', cloth: true, need: {}, with: 'knife', out: ['bandage', 2], time: 2.5, about: 'Рве зайву річ із тканини' },
   tourniquet: { name: 'Джгут', need: { hide: 1 }, tool: 'knife', out: ['tourniquet', 1], time: 2.5, about: 'Миттю спиняє кров на дві з половиною хвилини' },

@@ -6,7 +6,7 @@ import { VEHICLES } from './vehicles.js';
  * Предмет: { uid, item, count, ammo?, att?: {слот: предмет}, cargo?: [предмети з cx, cy, cr] }.
  * Гравець має gear: {слот: предмет}. Автомобіль теж має uid, att і cargo, тож працює як сховище.
  */
-export const cargoSize = (o) => (o.type ? VEHICLES[o.type].cargo : ITEMS[o.item].cargo) ?? null;
+export const cargoSize = (o) => o.pockets ?? (o.type ? VEHICLES[o.type].cargo : ITEMS[o.item].cargo) ?? null; // pockets: кишені на тілі
 export const maxStack = (it) => ITEMS[it.item].stack ?? 1;
 export const sizeOf = (it, r = it.cr) => { const [w, h] = ITEMS[it.item].size; return r ? [h, w] : [w, h]; };
 

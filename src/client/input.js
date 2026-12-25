@@ -7,7 +7,7 @@ export class Input {
       if (e.repeat) return; this.keys.add(e.code); on.key(e.code);
       if (e.code === 'KeyC' && this.active) this.crouch = !this.crouch;
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keyup', (e) => { this.keys.delete(e.code); on.up?.(e.code); });
     addEventListener('blur', () => { this.keys.clear(); this.fire = this.ads = false; });
     addEventListener('mousemove', (e) => {
       if (!this.active || !(this.locked || this.dragLook)) return;

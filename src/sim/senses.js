@@ -23,7 +23,7 @@ export function exposure(world, p) {
 
 /** Сила, з якою істота бачить гравця: 0 це не бачить, далі що ближче, то більше. */
 export function sees(world, z, p, d, range, all, eye = 1.55) {
-  const r = Math.max(1.2, range * p.exposure);
+  if (p.cheat?.ghost) return 0; const r = Math.max(1.2, range * p.exposure);
   if (d > r) return 0;
   const dx = p.x - z.x, dz = p.z - z.z, f = (-Math.sin(z.yaw) * dx - Math.cos(z.yaw) * dz) / (d || 1);
   let k = 1 - d / r;
@@ -33,7 +33,7 @@ export function sees(world, z, p, d, range, all, eye = 1.55) {
 
 /** Звук у точці. r: дальність у тиху погоду просто неба. who: гравець, який шумить. */
 export function makeNoise(world, x, z, r, who = null) {
-  if (who) who.loud = Math.max(who.loud ?? 0, r);
+  if (who?.cheat?.ghost) return; if (who) who.loud = Math.max(who.loud ?? 0, r);
   r *= 1 - world.weather.rain * 0.35;
   const from = buildingAt(world, x, z);
   const heard = (b) => {

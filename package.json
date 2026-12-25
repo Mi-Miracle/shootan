@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "play": "vite --open",
+    "play": "node tools/play.mjs",
     "build": "vite build",
     "test": "node --test tests/*.test.js"
   },

@@ -8,11 +8,11 @@ import { itemKey, putOn } from './items3d.js';
  * Той самий одяг, що й на гравцеві. Зсередини голову сховано, бо там камера.
  */
 const BASE = { top: '#8f8d80', cut: 'tee', pants: '#4b4a46', hair: '#3a2a1e', skin: SKIN, seed: 1, shoes: '#b98566' }, WORN = ['head', 'face', 'body', 'vest', 'legs', 'feet'];
-const V = () => new THREE.Vector3(), a = V(), t = V(), d = V(), e = V(), n = V(), x = V(), z = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), EYE = [0, 0.08, -0.09];
+const V = () => new THREE.Vector3(), a = V(), t = V(), d = V(), e = V(), n = V(), x = V(), z = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), GRIP = 0.028; // GRIP: від осі кисті до осі обода
 export class Driver {
   constructor(p) {
     this.key = Driver.key(p); const g = p.gear, h = (this.h = new Human({ ...dressed(BASE, g), head: 'doll' }, `p${['body', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join()}`)); this.root = h.root; this.gas = 0; this.brake = 0; this.turn = 0;
-    for (const s of WORN) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands), 0.75); const b = h.b; this.rest = Object.fromEntries(['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'].map((k) => [k, b[k].position.clone()]));
+    for (const s of WORN) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands), 0.85); for (const q of h.hands) q.rotation.z = 0; const b = h.b; this.rest = Object.fromEntries(['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'].map((k) => [k, b[k].position.clone()]));
   }
   static key(p) { return WORN.concat('hands').map((s) => (p.gear[s] ? itemKey(p.gear[s]) : '')).join('|'); }
   /** Повертає кістку так, щоб її продовження йшло вздовж dir, а вісь згину дивилася вздовж hinge (координати тіла). */
@@ -36,8 +36,10 @@ export class Driver {
     // Кисті на ободі: повертаються з кермом, далеко за півоберту перехоплюють
     const spin = -this.turn * 2.6, hold = Math.max(-0.95, Math.min(0.95, spin)), R = m.rim.position;
     for (const [s, side] of [['L', -1], ['R', 1]]) {
-      const g = (side < 0 ? Math.PI - 0.32 : 0.32) + hold, X = Math.cos(g) * 0.19, Y = Math.sin(g) * 0.19, c = Math.cos(-0.55), q = Math.sin(-0.55), at = V().set(R.x + X * 1.12, R.y + Y * c, R.z + Y * q); at.z += 0.075; at.y -= 0.015;
-      this.reach(`arm${s}`, `fore${s}`, `hand${s}`, at, V().set(side * 0.75, -1, 0.25), 1); b[`hand${s}`].rotation.set(0.35, side * 0.5, side * (0.2 - hold * side * 0.35));
+      const g = (side < 0 ? Math.PI - 0.32 : 0.32) + hold, X = Math.cos(g) * 0.19, Y = Math.sin(g) * 0.19, c = Math.cos(-0.55), q = Math.sin(-0.55), at = V().set(R.x + X, R.y + Y * c, R.z + Y * q);
+      // Обід лежить у кулаку: вісь кулака вздовж дотичної, зап'ясток позаду обода, з боку водія
+      const T = V().set(-Math.sin(g) * side, Math.cos(g) * side * c, Math.cos(g) * side * q), W = V().set(side * 0.12, -0.42, 0.9), Zh = T.negate(); W.addScaledVector(Zh, -W.dot(Zh) * 0.62).normalize(); Zh.addScaledVector(W, -Zh.dot(W)).normalize(); const Xh = V().crossVectors(W, Zh), G = new THREE.Quaternion().setFromRotationMatrix(M.makeBasis(Xh, W, Zh)), wrist = at.sub(V().set(-side * GRIP, -0.082, 0).applyQuaternion(G));
+      this.reach(`arm${s}`, `fore${s}`, `hand${s}`, wrist, V().set(side * 0.75, -1, 0.25), 1); b[`fore${s}`].getWorldQuaternion(Q2).premultiply(this.inv).invert(); b[`hand${s}`].quaternion.copy(Q2).multiply(G);
     }
     const floor = m.floor, pz = sz - 0.72;
     for (const [s, X, Y, Z] of [['L', sx - 0.15, 0.13, 0.06], ['R', sx + 0.09 - this.brake * 0.11, 0.15 - this.gas * 0.02, -this.gas * 0.05 - this.brake * 0.04]]) { this.reach(`leg${s}`, `shin${s}`, `foot${s}`, V().set(X, floor + Y, pz + Z), V().set(s === 'L' ? -0.12 : 0.1, 1, -0.5), -1); b[`shin${s}`].getWorldQuaternion(Q2).premultiply(this.inv).invert(); b[`foot${s}`].quaternion.copy(Q2).multiply(Q.setFromAxisAngle(a.set(1, 0, 0), 0.5 - (s === 'R' ? this.gas * 0.18 + this.brake * 0.15 : 0))); }

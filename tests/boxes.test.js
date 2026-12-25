@@ -80,7 +80,7 @@ test('Зомбі й авто: доки двері водія цілі, воді�
   assert.equal(siege(0, 2.6, 60).hits, 0, 'по багажнику'); const c = siege(1.3, 0.1, 60); assert.equal(c.hits, 0, 'з боку пасажира'); assert.equal(c.v.att.doorR, null); const d = siege(0, -2.4, 40); assert.equal(d.hits, 0); assert.ok(d.v.hp < 100 && d.v.att.doorL);
 });
 test('Зомбі й авто: справжній зомбі біля дверей виламує їх, і лише тоді кусає', () => {
-  const [w, p] = fresh(); w.vehicles = []; const s = map.carSpots.find((c) => c.ready) ?? map.carSpots[0], v = makeCar(w, { type: 'volga', x: s.x, z: s.z, yaw: s.yaw }, true); w.vehicles.push(v); w.enterCar(p, v); const [x, z] = toWorld(v, 1.2, -3), q = makeZombie(w, x, z); Object.assign(q, { state: 'chase', target: p.id }); w.zombies = [q]; let safe = true; for (let i = 0; i < 1600 && v.att.doorL; i++) { w.step(0.05); q.lost = 0; if (v.att.doorL && p.hp < 99) safe = false; }
+  const [w, p] = fresh(); w.vehicles = []; const s = map.carSpots.find((c) => c.ready) ?? map.carSpots[0], v = makeCar(w, { type: 'volga', x: s.x, z: s.z, yaw: s.yaw }, true); w.vehicles.push(v); w.enterCar(p, v); const [x, z] = toWorld(v, 1.2, -3), q = makeZombie(w, x, z); Object.assign(q, { state: 'chase', target: p.id, id: 10001 }); w.zombies = [q]; let safe = true; for (let i = 0; i < 1600 && v.att.doorL; i++) { w.step(0.05); q.lost = 0; if (v.att.doorL && p.hp < 99) safe = false; }
   assert.ok(safe && v.att.doorL === null); run(w, 6); assert.ok(p.hp < 100);
 });
 

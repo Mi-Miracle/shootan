@@ -123,15 +123,15 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.asp
 addEventListener('resize', resize); addEventListener('beforeunload', () => started && conn.save());
 
 // ---------- події світу ----------
-let recoil = 0, shake = 0; const w0 = () => conn.world;
+let recoil = 0, back = 0, drift = 0, shake = 0; const PORT = new THREE.Vector3(0.02, 0.05, -0.08); const w0 = () => conn.world;
 function handle(e) {
   const mine = e.player === conn.id, me = conn.me;
   switch (e.type) {
     case 'shot': {
-      sound.shot(e.item, e.quiet); if (mine) { const k = e.kick; vm.shot(k); recoil += k * 0.011 * (input.ads ? 0.75 : 1); input.yaw += (Math.random() - 0.5) * k * 0.006; }
-      fx.shot(camera.localToWorld(new THREE.Vector3(input.ads ? 0 : 0.17, -0.1, -0.9)), e.hits, e.quiet); mark(e.hits); break;
+      sound.shot(e.item, e.quiet); if (mine) { const k = e.kick; vm.shot(k); recoil += k * 0.011 * (input.ads ? 0.75 : 1); drift += (Math.random() - 0.5) * k * 0.004; }
+      fx.shot(mine ? camera.localToWorld(vm.onScreen(vm.muzzle.position, camera, 0.8)) : new THREE.Vector3(e.x, e.y - 0.15, e.z), e.hits, e.quiet); if (mine && vm.def?.load === 'mag') { const me = w0().players.get(conn.id); fx.casing(camera.localToWorld(vm.onScreen(PORT, camera, 0.5)), new THREE.Vector3(1, 0, 0.25).applyQuaternion(camera.quaternion), me?.vx, me?.vz); } mark(e.hits); break;
     }
-    case 'windup': if (mine) { sound.swing(); vm.melee(); } break;
+    case 'windup': if (mine) { sound.swing(e.hard); vm.melee(e.hard, e.long); } break;
     case 'melee': mark(e.hits); break;
     case 'rung': if (mine) sound.rung(1.3); break;
     case 'growl': sound.growl(e, e.angry, e.kind, e.id); break;
@@ -223,7 +223,7 @@ function frame(now) {
     const I = input.read();
     conn.send(I);
     // Віддача підкидає приціл і частково повертається
-    const up = recoil * Math.min(1, dt * 16); recoil -= up; input.pitch = Math.min(1.54, input.pitch + up);
+    const up = recoil * Math.min(1, dt * 16); recoil -= up; back += up * 0.72; const side = drift * Math.min(1, dt * 16); drift -= side; input.yaw += side; const down = back * Math.min(1, dt * (recoil > 0.004 ? 1.5 : 6)); back -= down; input.pitch = Math.min(1.54, input.pitch + up - down); // постріл підкидає приціл, тоді він сам вертається майже на місце
     for (const e of conn.update(dt)) handle(e);
     for (const [id, g] of lootMeshes) { const l = conn.world.loot.get(id); if (l && (l.fly || g.userData.fly)) { g.position.set(l.x, l.y, l.z); g.rotation.y = l.rot; g.userData.fly = l.fly; } }
     me = conn.me;

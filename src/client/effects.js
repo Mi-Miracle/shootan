@@ -8,6 +8,7 @@ const BITS = { // shape: пропорції крихти, wide: розкид, gl
   concrete: { color: ['#a8a196', '#8b867c', '#bdb8ac'], size: 0.045, shape: [1, 0.8, 1.1], speed: 3.4, life: 2.5, wide: 0.08, bounce: 0.15, dust: '#a9a498' }, brick: { color: ['#9a5a44', '#7c4636', '#b0705a'], size: 0.045, shape: [1, 0.8, 1.1], speed: 3.4, life: 2.5, wide: 0.08, bounce: 0.15, dust: '#a07a68' },
   leaf: { color: ['#4f6a2c', '#6b7f3a', '#3d5424'], size: 0.05, shape: [1, 0.12, 0.7], speed: 1.8, life: 1.6, wide: 0.7, g: 3.5 },
   water: { color: ['#a9c3cc', '#8fb0bd', '#d3e2e6'], size: 0.014, shape: [1, 1.8, 1], speed: 0.7, life: 0.5, wide: 0.05, g: 11 },
+  brass: { color: ['#a07a34', '#8c6a30'], size: 0.013, shape: [0.45, 0.45, 1.5], speed: 0.5, life: 5, wide: 0.01, bounce: 0.35, g: 10 },
   mud: { color: ['#4a3c28', '#5c4a30', '#382d1e'], size: 0.045, shape: [1, 0.7, 1.2], speed: 2.6, life: 0.9, wide: 0.16, g: 11 },
   sand: { color: ['#b39c68', '#8d7d58'], size: 0.03, shape: [1, 1, 1], speed: 2.5, life: 1.2, wide: 0.15, dust: '#b8a67c' }, hay: { color: ['#c2a558', '#ab8d45'], size: 0.05, shape: [0.2, 0.2, 2.8], speed: 3, life: 3, wide: 0.3, g: 6 }, rubber: { color: ['#1c1c1b', '#2c2c2a'], size: 0.04, shape: [1, 0.4, 1], speed: 3, life: 2, wide: 0.1, bounce: 0.5 },
 };
@@ -15,7 +16,7 @@ export class Effects {
   constructor(scene, map) {
     this.map = map; this.p = Array.from({ length: N }, () => ({ life: 0, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, sx: 0, sy: 0, sz: 0, a: 0, w: 0, off: false })); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.pv = new THREE.Vector3(); this.sv = new THREE.Vector3(); this.i = 0;
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), N); this.mesh.frustumCulled = false; scene.add(this.mesh);
-    this.tr = Array.from({ length: 12 }, () => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 1), new THREE.MeshBasicMaterial({ color: '#ffdf9a', transparent: true, opacity: 0, fog: false })); l.visible = false; scene.add(l); return l; }); this.ti = 0;
+    this.tr = Array.from({ length: 12 }, () => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 1), new THREE.MeshBasicMaterial({ color: '#ffdf9a', transparent: true, opacity: 0, fog: false })); l.visible = false; scene.add(l); return l; }); this.ti = 0;
     this.flash = new THREE.PointLight('#ffb060', 0, 26, 1.6); scene.add(this.flash); this.fl = 0;
     this.m = new THREE.Matrix4(); this.c = new THREE.Color();
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(255,255,255,.75)'); q.addColorStop(0.5, 'rgba(255,255,255,.28)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const tex = new THREE.CanvasTexture(c);
@@ -39,14 +40,16 @@ export class Effects {
     this.fl = quiet ? 0 : 0.06; this.smoke(from.x, from.y, from.z, '#b9b5aa', 0.16, 0.7, 0.3, 0.22); this.flash.position.copy(from);
     for (const h of hits.slice(0, 4)) {
       const l = this.tr[(this.ti = (this.ti + 1) % this.tr.length)], to = new THREE.Vector3(h.x, h.y, h.z), d = to.distanceTo(from);
-      if (d < 4) continue;
-      l.position.lerpVectors(from, to, 0.5); l.lookAt(to); l.scale.z = d; l.visible = true; l.material.opacity = 0.5;
+      if (d < 5) continue;
+      l.userData = { from: from.clone(), to, d, at: 0 }; l.lookAt(to); l.scale.z = 0.01; l.position.copy(from); l.visible = true; l.material.opacity = 0.55; // іскра летить від дула туди, куди влучило
     }
   }
+  /** Гільза вилітає праворуч угору. right: праворуч від стрільця. */
+  casing(at, right, vx = 0, vz = 0) { this.matter({ x: at.x, y: at.y, z: at.z, vx: right.x * 3.4 + vx, vz: right.z * 3.4 + vz }, 'brass', 1); this.p[this.i].vy = 1.6 + Math.random() * 0.8; }
   update(dt) {
     for (const s of this.sm) if (s.visible) { const u = s.userData; u.life -= dt; if (u.life <= 0) { s.visible = false; continue; } const k = 1 - u.life / u.max; s.position.x += u.dx * dt; s.position.z += u.dz * dt; s.position.y += u.up * dt; s.scale.setScalar(u.size * (1 + k * 3)); s.material.opacity = u.alpha * (1 - k) * Math.min(1, k * 8); }
     this.fl -= dt; this.flash.intensity = this.fl > 0 ? 60 : 0;
-    for (const l of this.tr) if (l.visible) { l.material.opacity -= dt * 7; if (l.material.opacity <= 0) l.visible = false; }
+    for (const l of this.tr) if (l.visible) { const u = l.userData; if (u.at >= u.d) { l.visible = false; continue; } u.at += dt * 420; const head = Math.min(u.at, u.d), tail = Math.max(0, u.at - 9); if (tail >= u.d) { l.visible = false; continue; } l.position.lerpVectors(u.from, u.to, (head + tail) / 2 / u.d); l.lookAt(u.to); l.scale.z = Math.max(0.05, head - tail); }
     this.p.forEach((q, i) => {
       if (q.life <= 0) { if (!q.off) { q.off = true; this.mesh.setMatrixAt(i, this.m.makeScale(0, 0, 0)); } return; }
       q.off = false; q.life -= dt; q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const g = this.map.terrain.height(q.x, q.z) + 0.01;

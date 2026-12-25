@@ -19,26 +19,30 @@ export const VEHICLES = {
   uaz: { mass: 1650, name: 'Лісник', len: 4.1, wid: 1.76, h: 1.9, base: 2.38, track: 1.45, wheelR: 0.39, max: 22, accel: 5.6, off: 0.92, belt: 1.15, cabin: [-0.68, 1.9], hood: true, cargo: [8, 6], tank: 78, seat: [-0.4, 1.45, 0.06], lamp: [0.55, 0.87] },
   raptor: { mass: 2600, name: 'Хижак', len: 6, wid: 2.1, h: 2, base: 3.66, track: 1.8, wheelR: 0.45, max: 35, accel: 9.4, off: 0.95, belt: 1.34, cabin: [-1.34, 1.06], hood: true, cargo: [12, 8], tank: 98, seat: [-0.46, 1.6, -0.36], lamp: [0.8, 0.99] },
   raptor2: { mass: 2750, name: 'Сапсан', len: 5.95, wid: 2.2, h: 2.05, base: 3.69, track: 1.88, wheelR: 0.46, max: 38, accel: 10.4, off: 0.97, belt: 1.42, cabin: [-1.36, 1.08], hood: true, cargo: [12, 8], tank: 110, seat: [-0.48, 1.67, -0.34], lamp: [0.8, 1.12] },
+  raptor3: { mass: 2150, name: 'Яструб', len: 5.45, wid: 2.04, h: 1.98, base: 3.24, track: 1.74, wheelR: 0.44, max: 40, accel: 11.4, off: 0.98, belt: 1.33, cabin: [-1.2, 1.02], hood: true, cargo: [11, 7], tank: 80, seat: [-0.44, 1.58, -0.24], lamp: [0.72, 1.03] },
 };
 /**
  * Вдача кожного авто. drive: ведучі колеса; front: частка ваги спереду; brake: гальма, м/с²; tread: протектор (земля, багно);
- * turn: як круто бере кермо; quick: як швидко слухається; sway: хитання кузова (висота центру ваги й м'якість пружин); damp: амортизатори;
+ * turn: як круто бере кермо; quick: як швидко слухається; sway: хитання кузова (висота центру ваги й м'якість пружин); damp: амортизатори; soft: жорсткість пружин (1 звичайна, менше: м'якша й довший хід);
  * thirst: у скільки разів більше п'є пального; rev: форма тяги (менше 1: сильний знизу й швидко видихається, більше: тягне до самих обертів); note: опис для чит-меню та блокнота.
  */
 export const DRIVE = {
-  niva: { drive: 'awd', front: 0.56, brake: 8.8, tread: 0.9, turn: 1, quick: 5, sway: 1.15, damp: 1.05, rev: 0.9, note: 'Повний привід, коротка база: майже не грузне, на швидкості вертлява' },
-  volga: { drive: 'rwd', front: 0.54, brake: 8, tread: 0.52, turn: 0.86, quick: 4, sway: 1.35, damp: 0.72, rev: 1.05, note: 'Задній привід, важка й м\'яка: пливе в поворотах, на мокрому зносить корму' },
-  bus: { drive: 'awd', front: 0.52, brake: 7.7, tread: 0.86, turn: 0.95, quick: 3.4, sway: 1.32, damp: 0.85, rev: 0.7, note: 'Повний привід, висока й валка: пролізе всюди, але повільно гальмує' },
-  zhiguli: { drive: 'rwd', front: 0.53, brake: 8.8, tread: 0.42, turn: 1.04, quick: 5.8, sway: 1, damp: 0.95, rev: 1, note: 'Задній привід, легка: на газу охоче йде боком' },
-  lanos: { drive: 'fwd', front: 0.62, brake: 10.2, tread: 0.34, turn: 0.96, quick: 6.4, sway: 0.85, damp: 1.1, rev: 1.3, note: 'Передній привід: чіпка на мокрому асфальті, у багні безпорадна' },
-  pickup: { drive: 'awd', front: 0.58, brake: 8.6, tread: 0.95, turn: 0.84, quick: 4.2, sway: 1.3, damp: 1, rev: 0.8, note: 'Повний привід і важка рама: найкраща в багні, порожня корма легка' },
-  van: { drive: 'fwd', front: 0.6, brake: 8.2, tread: 0.4, turn: 0.86, quick: 4, sway: 1.5, damp: 0.9, rev: 0.85, note: 'Передній привід, високий: у швидких поворотах тягне назовні' },
-  zaz: { drive: 'rwd', front: 0.4, brake: 7.4, tread: 0.62, turn: 1.12, quick: 6.6, sway: 0.95, damp: 0.8, rev: 0.8, note: 'Двигун ззаду над ведучими колесами: у багні тягне, на слизькому крутить дзиґою' },
-  golf: { drive: 'fwd', front: 0.63, brake: 10, tread: 0.36, turn: 1.06, quick: 6.8, sway: 0.88, damp: 1.05, rev: 1.2, note: 'Передній привід, легкий і чіпкий: жвавий на асфальті, у багні слабкий' },
-  uaz: { drive: 'awd', front: 0.54, brake: 7.9, tread: 1, turn: 0.98, quick: 4, sway: 1.3, damp: 0.8, rev: 0.65, note: 'Повний привід, зубаста гума й коротка база: пролізе будь-де, але трясе й повільний' },
-  raptor: { drive: 'awd', thirst: 1.8, front: 0.57, brake: 10.4, tread: 1, turn: 0.86, quick: 5, sway: 1.12, damp: 1.25, rev: 1.15, note: 'Повний привід і довга підвіска: найшвидший поза дорогою, але широкий, важкий і жере пальне' },
-  raptor2: { drive: 'awd', thirst: 2.1, front: 0.56, brake: 11, tread: 1, turn: 0.84, quick: 5.4, sway: 1.02, damp: 1.4, rev: 1.2, note: 'Повний привід, найпотужніший двигун і найм\'якша підвіска: летить по полю, але п\'є пальне ще швидше за «Хижака»' },
+  niva: { drive: 'awd', soft: 0.9, front: 0.56, brake: 8.8, tread: 0.9, turn: 1, quick: 5, sway: 1.15, damp: 1.05, rev: 0.9, note: 'Повний привід, коротка база: майже не грузне, на швидкості вертлява' },
+  volga: { drive: 'rwd', soft: 0.72, front: 0.54, brake: 8, tread: 0.52, turn: 0.86, quick: 4, sway: 1.35, damp: 0.72, rev: 1.05, note: 'Задній привід, важка й м\'яка: пливе в поворотах, на мокрому зносить корму' },
+  bus: { drive: 'awd', soft: 0.95, front: 0.52, brake: 7.7, tread: 0.86, turn: 0.95, quick: 3.4, sway: 1.32, damp: 0.85, rev: 0.7, note: 'Повний привід, висока й валка: пролізе всюди, але повільно гальмує' },
+  zhiguli: { drive: 'rwd', soft: 0.95, front: 0.53, brake: 8.8, tread: 0.42, turn: 1.04, quick: 5.8, sway: 1, damp: 0.95, rev: 1, note: 'Задній привід, легка: на газу охоче йде боком' },
+  lanos: { drive: 'fwd', soft: 1.15, front: 0.62, brake: 10.2, tread: 0.34, turn: 0.96, quick: 6.4, sway: 0.85, damp: 1.1, rev: 1.3, note: 'Передній привід: чіпка на мокрому асфальті, у багні безпорадна' },
+  pickup: { drive: 'awd', soft: 1.1, front: 0.58, brake: 8.6, tread: 0.95, turn: 0.84, quick: 4.2, sway: 1.3, damp: 1, rev: 0.8, note: 'Повний привід і важка рама: найкраща в багні, порожня корма легка' },
+  van: { drive: 'fwd', soft: 0.95, front: 0.6, brake: 8.2, tread: 0.4, turn: 0.86, quick: 4, sway: 1.5, damp: 0.9, rev: 0.85, note: 'Передній привід, високий: у швидких поворотах тягне назовні' },
+  zaz: { drive: 'rwd', soft: 0.85, front: 0.4, brake: 7.4, tread: 0.62, turn: 1.12, quick: 6.6, sway: 0.95, damp: 0.8, rev: 0.8, note: 'Двигун ззаду над ведучими колесами: у багні тягне, на слизькому крутить дзиґою' },
+  golf: { drive: 'fwd', soft: 1.2, front: 0.63, brake: 10, tread: 0.36, turn: 1.06, quick: 6.8, sway: 0.88, damp: 1.05, rev: 1.2, note: 'Передній привід, легкий і чіпкий: жвавий на асфальті, у багні слабкий' },
+  uaz: { drive: 'awd', soft: 1.25, front: 0.54, brake: 7.9, tread: 1, turn: 0.98, quick: 4, sway: 1.3, damp: 0.8, rev: 0.65, note: 'Повний привід, зубаста гума й коротка база: пролізе будь-де, але трясе й повільний' },
+  raptor: { drive: 'awd', soft: 0.75, thirst: 1.8, front: 0.57, brake: 10.4, tread: 1, turn: 0.86, quick: 5, sway: 1.12, damp: 1.25, rev: 1.15, note: 'Повний привід і довга підвіска: найшвидший поза дорогою, але широкий, важкий і жере пальне' },
+  raptor2: { drive: 'awd', soft: 0.65, thirst: 2.1, front: 0.56, brake: 11, tread: 1, turn: 0.84, quick: 5.4, sway: 1.02, damp: 1.4, rev: 1.2, note: 'Повний привід, найпотужніший двигун і найм\'якша підвіска: летить по полю, але п\'є пальне ще швидше за «Хижака»' },
+  raptor3: { drive: 'awd', thirst: 1.9, front: 0.54, brake: 11.4, tread: 0.94, turn: 1, quick: 7, sway: 1.2, damp: 0.95, soft: 0.45, rev: 1.25, note: 'Гоночний: повний привід, злий двигун і висока м\'яка підвіска. Ковтає ями й стрибки, гостро слухається керма, на гальмах клює носом' },
 };
+/** Хід підвіски: м'які пружини (soft менше 1) просідають і випрямляються більше. */
+export const travel = (type) => { const k = DRIVE[type].soft ?? 1; return { sag: SAG / k, stop: Math.min(0.2, 0.13 / k ** 0.6), stiff: STIFF * k }; };
 export const DRIVES = { awd: 'повний', rwd: 'задній', fwd: 'передній' };
 /** Що під колесами. mu: зчеплення, soft: наскільки розкисло. Мокрий асфальт слизький, земля після довгого дощу стає багном. */
 export function surface(world, v) {
@@ -167,11 +171,11 @@ export function stepCar(world, v, dt) {
 
   // Підвіска
   const t = d.track / 2, b = d.base / 2; let up = 0, tp = 0, tr = 0, front = 0, rear = 0;
-  WHEELS.forEach(([sx, sz], i) => {
+  const spring = travel(v.type); WHEELS.forEach(([sx, sz], i) => {
     const low = v.att[`wheel${i + 1}`]?.flat ? CRASH.flatDrop : 0; // спущене колесо просідає
     const lx = sx * t, lz = sz * b, [wx, wz] = toWorld(v, lx, lz), c = T.height(wx, wz) - low - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
-    v.susp[i] = Math.max(-SAG, c);
-    const load = c < -SAG ? 0 : Math.max(0, STIFF * (c + SAG) + DAMP * D.damp * lim((v.susp[i] - was) / dt, 4) + (c > 0.13 ? STIFF * 5 * (c - 0.13) : 0));
+    v.susp[i] = Math.max(-spring.sag, c);
+    const load = c < -spring.sag ? 0 : Math.max(0, spring.stiff * (c + spring.sag) + DAMP * D.damp * lim((v.susp[i] - was) / dt, 4) + (c > spring.stop ? STIFF * 5 * (c - spring.stop) : 0));
     up += load; tp += -lz * load; tr += lx * load; if (sz < 0) front += load; else rear += load;
   });
   const flats = flatTyres(v), blown = flats.filter(Boolean).length, total = Math.min(1.8, up / G), fL = Math.min(1.6, front / (G / 2)) * D.front * 2, rL = Math.min(1.6, rear / (G / 2)) * (1 - D.front) * 2;

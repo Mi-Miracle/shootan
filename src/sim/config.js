@@ -28,6 +28,8 @@ export const ZOMBIE = {
 export const SENSES = { run: 11, walk: 4.5, sneak: 1.2, land: 7, focus: 0.8, side: 0.2, stone: 15 };
 export const ANIMALS = { active: 170, respawn: 1800, carcass: 600, herd: { deer: [3, 3], boar: [3, 2], wolf: [2, 3], hare: [6, 1], cow: [2, 2], chicken: [3, 3], fox: [3, 1], dog: [1, 3], moose: [2, 1], horse: [1, 4], bear: [1, 1] } }; // respawn: за скільки секунд вертається вбита; [груп, у групі]
 // Речі в руках: від скількох клітинок річ важка (не бігаєш) і як вона сповільнює
+/** Сильний удар (ПКМ з холодною зброєю): у скільки разів більше шкоди, втоми й часу, на скільки метрів далі. */
+export const HEAVY = { damage: 1.75, tire: 2.1, rate: 1.55, reach: 0.15, stun: 1.7 };
 export const HANDS = { heavy: 12, slow: 0.75 };
 // Рани, хвороби, переливання. germs: бруд у рані (росте, поки вона відкрита; з germsFrom може загноїтись), infect і chill: шанс за секунду,
 // draw…: здавання крові, bagHours: скільки ігрових годин кров придатна, dirtyWater: шанс холери від води з річки

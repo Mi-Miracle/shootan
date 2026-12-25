@@ -3,11 +3,15 @@ import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash }
 import { hash2 } from './rng.js';
 
 // len, wid, h: габарити; base: колісна база; off: швидкість поза дорогою; seat: очі водія [x, y, z], машина дивиться в -z
-// belt: низ вікон; cabin: від лобового до заднього скла; hood: чи є капот
+// belt: низ вікон; cabin: від лобового до заднього скла; hood: чи є капот; lamp: [x, y] фари, якщо вона не на звичному місці
 export const VEHICLES = {
   niva: { mass: 1200, name: 'Нива', len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 22, accel: 6, off: 0.85, belt: 0.99, cabin: [-0.62, 1.7], hood: true, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },
   volga: { mass: 1450, name: 'Волга', len: 4.75, wid: 1.8, h: 1.48, base: 2.8, track: 1.47, wheelR: 0.33, max: 28, accel: 6.6, off: 0.55, belt: 0.93, cabin: [-0.68, 1.4], hood: true, cargo: [8, 5], tank: 55, seat: [-0.38, 1.08, 0.2] },
-  bus: { mass: 1900, name: 'Буханка', len: 4.4, wid: 1.94, h: 2.08, base: 2.3, track: 1.45, wheelR: 0.37, max: 18, accel: 4.6, off: 0.75, belt: 1.32, cabin: [-2.02, 2.1], hood: false, cargo: [8, 8], tank: 70, seat: [-0.45, 1.62, -1.15] },
+  bus: { mass: 1900, name: 'Буханка', len: 4.4, wid: 1.94, h: 2.08, base: 2.3, track: 1.45, wheelR: 0.37, max: 18, accel: 4.6, off: 0.75, belt: 1.32, cabin: [-2.02, 2.1], hood: false, cargo: [8, 8], tank: 70, seat: [-0.45, 1.62, -1.15], lamp: [0.68, 0.88] },
+  zhiguli: { mass: 1080, name: 'Жигулі', len: 4.13, wid: 1.66, h: 1.44, base: 2.42, track: 1.38, wheelR: 0.31, max: 27, accel: 6.8, off: 0.55, belt: 0.91, cabin: [-0.74, 1.34], hood: true, cargo: [7, 4], tank: 39, seat: [-0.36, 1.06, 0.12] },
+  lanos: { mass: 1070, name: 'Ланос', len: 4.08, wid: 1.68, h: 1.43, base: 2.52, track: 1.42, wheelR: 0.3, max: 31, accel: 7.6, off: 0.45, belt: 0.94, cabin: [-0.96, 1.72], hood: true, cargo: [7, 4], tank: 48, seat: [-0.36, 1.07, 0.02] },
+  pickup: { mass: 1950, name: 'Пікап', len: 5.05, wid: 1.8, h: 1.78, base: 2.95, track: 1.52, wheelR: 0.38, max: 27, accel: 6.4, off: 0.88, belt: 1.16, cabin: [-1.0, 0.96], hood: true, cargo: [10, 8], tank: 75, seat: [-0.4, 1.37, -0.08] },
+  van: { mass: 1750, name: 'Бусик', len: 4.75, wid: 1.86, h: 1.95, base: 2.92, track: 1.58, wheelR: 0.33, max: 26, accel: 5.6, off: 0.55, belt: 1.16, cabin: [-1.6, 2.24], hood: true, cargo: [10, 9], tank: 80, seat: [-0.45, 1.42, -0.5], lamp: [0.63, 0.72] },
 };
 export const CAR_SLOTS = ['battery', 'plug', 'wheel1', 'wheel2', 'wheel3', 'wheel4'];
 export const wheelCount = (v) => [1, 2, 3, 4].filter((i) => v.att[`wheel${i}`]).length;

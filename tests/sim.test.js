@@ -252,3 +252,13 @@ test("міцність = матеріал × об'єм: бетон не злам
   const F = (k) => breakForce(w, { brk: one(k) }); assert.ok(F('wall') > F('pole') && F('pole') > F('fence') && F('fence') > F('chair')); assert.equal(breakForce(w, map.buildings.find((b) => b.type === 'house').boxes[0]), Infinity, 'стіни будинків цілі');
   for (const k of ['pole', 'rock', 'well', 'boat', 'tower', 'bush', 'pump', 'shelf', 'sandbags']) assert.ok(map.breakables.some((o) => o.kind === k && o.cols.length), k);
 });
+test('нові авто: стоять на острові, доїжджають і з\'являються у старому збереженні', () => {
+  const kinds = ['zhiguli', 'lanos', 'pickup', 'van']; for (const k of kinds) assert.ok(map.carSpots.some((s) => s.type === k && s.late), k);
+  for (const type of kinds) {
+    const [w, p, v] = carTest(); Object.assign(v, { type, hp: 100, fuel: 20, settled: false }); w.vehicles = [v]; w.enterCar(p, v); const x = v.x, z = v.z;
+    w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.hypot(v.x - x, v.z - z) > 5, `${type}: ${Math.hypot(v.x - x, v.z - z)}`); assert.ok(Math.abs(v.pitch) < 0.4 && Math.abs(v.roll) < 0.4, type);
+  }
+  const [w] = fresh(), s = JSON.parse(JSON.stringify(w.save())), late = map.carSpots.filter((q) => q.late).length; delete s.fleet; s.vehicles = s.vehicles.filter((v) => !kinds.includes(v.type)); const had = s.vehicles.length;
+  const w2 = new World({ map, seed: 9 }); assert.ok(w2.load(s)); assert.ok(w2.vehicles.length > had && w2.vehicles.length <= had + late); assert.equal(new Set(w2.vehicles.map((v) => v.uid)).size, w2.vehicles.length);
+  const again = JSON.parse(JSON.stringify(w2.save())), w3 = new World({ map, seed: 9 }); assert.ok(w3.load(again)); assert.equal(w3.vehicles.length, w2.vehicles.length);
+});

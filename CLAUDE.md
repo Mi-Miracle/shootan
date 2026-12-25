@@ -6,7 +6,7 @@
 - Для онлайну: зробити `NetConnection` з тим самим інтерфейсом, що й `LocalConnection` у `src/client/connection.js`.
 - Числа балансу тримати в `src/sim/config.js`, предмети в `src/sim/items.js`, 3D-моделі предметів у `src/client/items3d.js`.
 - Речі: `src/sim/inventory.js` (сітка, контейнери), модулі зброї й деталі авто лежать у `att`, вміст у `cargo`. Нова річ потребує запису в `items.js` і моделі в `MODELS` з `items3d.js`.
-- Транспорт: фізика в `src/sim/vehicles.js`, моделі в `src/client/vehicles3d.js`.
+- Транспорт: фізика й габарити в `src/sim/vehicles.js`, форма кузова кожного авто в `src/client/carspecs.js`, поверхня й панелі в `src/client/carbody.js`, збирання моделі в `src/client/vehicles3d.js`. Нове авто: записи у `VEHICLES` і `SPEC`, тон двигуна в `audio.js`, місце у `worldgen.js` (через `rng2` з `late: true`, щоб решта острова не змінилася).
 - Руйнування: `src/sim/damage.js`; матеріали `MATTER`, речі `BREAK` (матеріал і об'єм), пороги авто `CRASH` у `config.js`. Крихкі речі дає `map.breakables` (номер сталий для зерна), зламані лежать у `world.broken`. Нова річ, що ламається, потребує запису в `BREAK`. Стан авто: `v.wear`, малює `applyWear` у `vehicles3d.js`. Уламки: `debris.js`, крихти: `effects.js`, обробка кадру: `post.js`.
 - Зір і слух (зомбі, тварини): `src/sim/senses.js`, числа в `config.js`. Тварини: `src/sim/animals.js`, моделі в `src/client/animals3d.js`. Погода, тепло, хвороби, вогнище, ремесло (`RECIPES`): `src/sim/survival.js`. Дощ, вогонь і каміння малює `src/client/world3d.js`.
 - Декор без колізій (наличники, картини, пеньки) ставить `decor()` у `scenery.js`, моделі в `props3d.js`.

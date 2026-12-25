@@ -349,20 +349,24 @@ export function generateWorld(cfg = WORLD) {
 
   // Автомобілі: перша машина в кожному селі на ходу, решту треба ремонтувати
   const carSpots = [];
-  const carAt = (p, ready, type) => {
+  const carAt = (p, ready, type, rng, more = {}) => {
     for (let i = 0; i < 200; i++) {
       const a = rng.range(0, 6.28), r = rng.range(3, p.r * 0.95), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
       if (terrain.height(x, z) < 2 || terrain.slope(x, z) > 0.18 || carSpots.some((c) => Math.hypot(c.x - x, c.z - z) < 8)) continue;
       if (col.near(x, z, 3).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) - c.r : Math.hypot(x - Math.max(c.minX, Math.min(c.maxX, x)), z - Math.max(c.minZ, Math.min(c.maxZ, z)))) < 2.9)) continue;
-      carSpots.push({ type, x, z, yaw: rng.range(-3.1, 3.1), ready }); return;
+      carSpots.push({ type, x, z, yaw: rng.range(-3.1, 3.1), ready, ...more }); return;
     }
   };
   const types = ['niva', 'volga', 'bus']; let ti = 0;
   for (const p of places) {
-    if (p.kind === 'village') { carAt(p, true, types[ti++ % 3]); carAt(p, false, types[ti++ % 3]); }
-    else if (p.kind !== 'cabin') carAt(p, false, p.kind === 'military' ? 'bus' : types[ti++ % 3]);
-    else if (ti++ % 2) carAt({ ...p, r: 22 }, false, 'niva');
+    if (p.kind === 'village') { carAt(p, true, types[ti++ % 3], rng); carAt(p, false, types[ti++ % 3], rng); }
+    else if (p.kind !== 'cabin') carAt(p, false, p.kind === 'military' ? 'bus' : types[ti++ % 3], rng);
+    else if (ti++ % 2) carAt({ ...p, r: 22 }, false, 'niva', rng);
   }
+  // Пізніші моделі мають власний генератор випадку, щоб решта острова лишилася такою ж, як у старих збереженнях
+  const rng2 = makeRng(cfg.seed + 7001), late = { village: [['zhiguli', 'van'], ['lanos', 'pickup'], ['zhiguli', 'lanos']], military: ['pickup'], farm: ['pickup'], station: ['lanos'] }; let vi = 0;
+  for (const p of places) for (const type of p.kind === 'village' ? late.village[vi++ % 3] : late[p.kind] ?? []) carAt(p, false, type, rng2, { late: true });
+  carAt({ ...places.find((p) => p.kind === 'cabin'), r: 24 }, false, 'van', rng2, { late: true });
 
   // Точки появи: берег, далеко від поселень
   const spawns = [];

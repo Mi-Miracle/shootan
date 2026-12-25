@@ -107,7 +107,7 @@ export function hitCar(world, v, x, y, z, def, by) {
     return 'metal';
   }
   if (side && ly < 0.72) for (let i = 1; i < 5; i++) if (Math.sign(lx) === (i % 2 ? -1 : 1) && Math.hypot(Math.abs(lz - (i < 3 ? -1 : 1) * d.base / 2), ly - d.wheelR) < d.wheelR) { if (v.att[`wheel${i}`]) { if (!def.melee || def.damage > 25) popTyre(world, v, i); return 'rubber'; } }
-  if (!side && lz < 0 && Math.abs(Math.abs(lx) - (hx - 0.22)) < 0.13 && Math.abs(ly - d.belt + 0.25) < 0.16) W.off[`lamp${lx < 0 ? 'L' : 'R'}`] = 2;
+  if (!side && lz < 0 && Math.abs(Math.abs(lx) - (d.lamp?.[0] ?? hx - 0.22)) < 0.14 && Math.abs(ly - (d.lamp?.[1] ?? d.belt - 0.25)) < 0.16) W.off[`lamp${lx < 0 ? 'L' : 'R'}`] = 2;
   if (def.melee) return 'metal';
   v.hp = Math.max(0, v.hp - def.damage * (lz < d.cabin[0] ? 0.09 : 0.02)); // мотор попереду
   W.holes.push([lx, ly, lz, side ? Math.sign(lx) : 0, side ? 0 : Math.sign(lz)]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1;

@@ -1,9 +1,10 @@
 import { CRASH, MATTER } from './config.js';
 import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash } from './damage.js';
+import { partFor } from './items.js';
 import { hash2 } from './rng.js';
 
 // len, wid, h: габарити; base: колісна база; off: швидкість поза дорогою; seat: очі водія [x, y, z], машина дивиться в -z
-// belt: низ вікон; cabin: від лобового до заднього скла; hood: чи є капот; lamp: [x, y] фари, якщо вона не на звичному місці
+// belt: низ вікон; cabin: від лобового до заднього скла; hood: чи є капот; lamp: [x, y] фари, якщо вона не на звичному місці; rear: двигун ззаду, повітряне охолодження
 export const VEHICLES = {
   niva: { mass: 1200, name: 'Нива', len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 22, accel: 6, off: 0.85, belt: 0.99, cabin: [-0.62, 1.7], hood: true, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },
   volga: { mass: 1450, name: 'Волга', len: 4.75, wid: 1.8, h: 1.48, base: 2.8, track: 1.47, wheelR: 0.33, max: 28, accel: 6.6, off: 0.55, belt: 0.93, cabin: [-0.68, 1.4], hood: true, cargo: [8, 5], tank: 55, seat: [-0.38, 1.08, 0.2] },
@@ -12,15 +13,20 @@ export const VEHICLES = {
   lanos: { mass: 1070, name: 'Ланос', len: 4.08, wid: 1.68, h: 1.43, base: 2.52, track: 1.42, wheelR: 0.3, max: 31, accel: 7.6, off: 0.45, belt: 0.94, cabin: [-0.96, 1.72], hood: true, cargo: [7, 4], tank: 48, seat: [-0.36, 1.07, 0.02] },
   pickup: { mass: 1950, name: 'Пікап', len: 5.05, wid: 1.8, h: 1.78, base: 2.95, track: 1.52, wheelR: 0.38, max: 27, accel: 6.4, off: 0.88, belt: 1.16, cabin: [-1.0, 0.96], hood: true, cargo: [10, 8], tank: 75, seat: [-0.4, 1.37, -0.08] },
   van: { mass: 1750, name: 'Бусик', len: 4.75, wid: 1.86, h: 1.95, base: 2.92, track: 1.58, wheelR: 0.33, max: 26, accel: 5.6, off: 0.55, belt: 1.16, cabin: [-1.6, 2.24], hood: true, cargo: [10, 9], tank: 80, seat: [-0.45, 1.42, -0.5], lamp: [0.63, 0.72] },
+  zaz: { mass: 840, name: 'Запорожець', len: 3.77, wid: 1.57, h: 1.4, base: 2.16, track: 1.26, wheelR: 0.3, max: 23, accel: 5.4, off: 0.72, belt: 0.88, cabin: [-0.8, 1.1], hood: true, rear: true, cargo: [6, 4], tank: 40, seat: [-0.33, 1.04, 0.1], lamp: [0.57, 0.63] },
 };
-export const CAR_SLOTS = ['battery', 'plug', 'wheel1', 'wheel2', 'wheel3', 'wheel4'];
+export const CAR_SLOTS = ['engine', 'carb', 'gen', 'rad', 'battery', 'plug', 'hood', 'trunk', 'doorL', 'doorR', 'seat', 'wheel1', 'wheel2', 'wheel3', 'wheel4'];
+/** Гнізда цієї моделі: у «Запорожця» немає радіатора, у «Буханки» капота. */
+export const slotsOf = (type) => CAR_SLOTS.filter((s) => !(s === 'rad' && VEHICLES[type].rear) && !(s === 'hood' && !VEHICLES[type].hood));
+/** Гніздо кришки спереду: у «Запорожця» там багажник. */
+export const frontLid = (type) => (VEHICLES[type].rear ? 'trunk' : 'hood');
+const NEED = { engine: 'двигуна', carb: 'карбюратора', gen: 'генератора', rad: 'радіатора', battery: 'акумулятора', plug: 'свічки запалювання', seat: 'сидіння водія' };
 export const wheelCount = (v) => [1, 2, 3, 4].filter((i) => v.att[`wheel${i}`]).length;
 
 /** Чому не їде, або null. */
 export function carTrouble(v) {
+  for (const s in NEED) if (v.att[s] === null) return `Немає ${NEED[s]}`;
   if (v.hp <= 0) return 'Двигун розбитий, потрібен набір інструментів';
-  if (!v.att.battery) return 'Немає акумулятора';
-  if (!v.att.plug) return 'Немає свічки запалювання';
   if (wheelCount(v) < 4) return `Бракує коліс: ${4 - wheelCount(v)}`;
   if (v.fuel <= 0) return 'Порожній бак';
   return null;
@@ -61,11 +67,31 @@ export function rayCar(v, ox, oy, oz, dx, dy, dz) {
   const t = Math.min(box(0.1, d.belt, -d.len / 2, d.len / 2), box(d.belt, d.h, ...d.cabin)); return t === Infinity ? null : t;
 }
 
+const RARE = [['carb', 0.22], ['gen', 0.18], ['rad', 0.18], ['engine', 0.08], ['doorL', 0.12], ['doorR', 0.18], ['hood', 0.16], ['trunk', 0.14], ['seat', 0.08]]; // чого може бракувати покинутому авто
+/** Голий каркас: жодної деталі, скла, фар і бамперів, лише ґрунтовка. */
+export function bareFrame(v) {
+  for (const s of slotsOf(v.type)) v.att[s] = null;
+  Object.assign(v, { hp: 40, fuel: 0, raw: true }); Object.assign(v.wear.glass, { front: 1, rear: 1, left: 1, right: 1 });
+  for (const s of ['bumperF', 'bumperR', 'lampL', 'lampR', 'tailL', 'tailR']) v.wear.off[s] = 2;
+}
+/** Важку деталь треба знімати й ставити інструментами. Повертає, чому не вийде, або null. */
+export function mountTrouble(v, slot, part, putting) {
+  const has = (s) => v.att[s];
+  if (v.driver !== null || Math.abs(v.speed) > 0.5) return 'Спершу зупини авто й вийди';
+  if (putting && v.att[slot]) return 'Спершу зніми стару деталь';
+  if (putting && part.on && !has(part.on)) return 'Спершу постав двигун';
+  if (!putting && slot === 'engine' && (has('carb') || has('gen'))) return 'Спершу зніми карбюратор і генератор';
+  if (slot === 'engine' && v.att.hood) return VEHICLES[v.type].rear ? 'Спершу зніми кришку двигуна' : 'Спершу зніми капот';
+  return null;
+}
+
 export function makeCar(world, spot, ready) {
   const type = spot.type, v = { uid: world.newId(), type, x: spot.x, z: spot.z, y: world.map.terrain.height(spot.x, spot.z), yaw: spot.yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, susp: [0, 0, 0, 0], slip: 0, speed: 0, steer: 0, spin: 0,
     hp: ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [], wear: freshWear() };
+  if (spot.frame) { bareFrame(v); return v; }
   const miss = ready ? [] : ['battery', 'plug', 'wheel1', 'wheel3'].filter(() => world.rng.chance(0.42));
-  for (const s of CAR_SLOTS) v.att[s] = miss.includes(s) ? null : world.make(s.startsWith('wheel') ? 'wheel' : s);
+  if (!ready) RARE.forEach(([s, c], i) => { if (hash2(spot.x, spot.z, 40 + i) < c) miss.push(s); });
+  for (const s of slotsOf(type)) v.att[s] = miss.includes(s) ? null : world.make(partFor(s));
   return v;
 }
 

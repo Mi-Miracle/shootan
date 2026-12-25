@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { allItems, countItem, containersOf, sizeOf, cargoSize } from '../src/sim/inventory.js';
-import { ITEMS, LOOT_TABLES, weaponStats } from '../src/sim/items.js';
+import { ITEMS, LOOT_TABLES, partFor, weaponStats } from '../src/sim/items.js';
 import { hurtAnimal, makeAnimal } from '../src/sim/animals.js';
 import { makeZombie } from '../src/sim/zombies.js';
-import { VEHICLES, carTrouble, toWorld } from '../src/sim/vehicles.js';
+import { VEHICLES, carTrouble, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
 import { breakForce, freshWear, mend, smash, wound } from '../src/sim/damage.js';
 
 const map = generateWorld();
@@ -261,4 +261,36 @@ test('нові авто: стоять на острові, доїжджають 
   const [w] = fresh(), s = JSON.parse(JSON.stringify(w.save())), late = map.carSpots.filter((q) => q.late).length; delete s.fleet; s.vehicles = s.vehicles.filter((v) => !kinds.includes(v.type)); const had = s.vehicles.length;
   const w2 = new World({ map, seed: 9 }); assert.ok(w2.load(s)); assert.ok(w2.vehicles.length > had && w2.vehicles.length <= had + late); assert.equal(new Set(w2.vehicles.map((v) => v.uid)).size, w2.vehicles.length);
   const again = JSON.parse(JSON.stringify(w2.save())), w3 = new World({ map, seed: 9 }); assert.ok(w3.load(again)); assert.equal(w3.vehicles.length, w2.vehicles.length);
+});
+
+// ---------- збірка авто ----------
+const garage = (type, frame = true) => { // гравець з інструментами біля авто на рівному
+  const [w, p, v0] = carTest(), v = makeCar(w, { type, x: v0.x, z: v0.z, yaw: v0.yaw, frame }, true); w.vehicles = [v]; const d = VEHICLES[type], [x, z] = toWorld(v, -d.wid / 2 - 0.7, 0); tele(w, p, x, z);
+  p.gear.back = w.make('milpack'); w.stow(p, w.make('toolbox')); return [w, p, v];
+};
+test('голий каркас збирається з деталей і їде', () => {
+  const [w, p, v] = garage('zaz'); assert.ok(!('rad' in v.att), 'повітряне охолодження'); assert.ok(Object.values(v.att).every((a) => a === null)); w.enterCar(p, v); assert.equal(p.vehicle, null, 'без сидіння не сісти');
+  for (const s of slotsOf('zaz')) { assert.match(carTrouble(v), /Немає|Бракує/); const it = w.make(partFor(s)); w.giveOrDrop(p, it); run(w, 1); w.action('p', { type: 'mount', owner: v.uid, slot: s }); run(w, (ITEMS[it.item].mount ?? 0) + 0.1); assert.equal(v.att[s], it, s); if (s === 'seat') break; }
+  for (const i of [1, 2, 3, 4]) { w.giveOrDrop(p, w.make('wheel')); run(w, 1); w.action('p', { type: 'mount', owner: v.uid, slot: `wheel${i}` }); }
+  assert.equal(carTrouble(v), 'Порожній бак'); v.fuel = 20; const box = [...allItems(p)].find((i) => i.item === 'toolbox'); w.action('p', { type: 'use', uid: box.uid }); run(w, 6); assert.ok(!v.raw && v.hp > 80 && !v.wear.glass.front && has(p, 'toolbox') === 1, 'ремонт дає скло й фарбу, набір лишається');
+  w.enterCar(p, v); const x = v.x, z = v.z; w.setInput('p', { mz: 1 }); run(w, 3); assert.ok(Math.hypot(v.x - x, v.z - z) > 6);
+});
+test('деталі знімаються лише інструментом, у правильному порядку й за час', () => {
+  const [w, p, v] = garage('volga', false), take = (s, t = 10) => { w.action('p', { type: 'take', uid: v.att[s].uid }); run(w, t); }; const box = [...allItems(p)].find((i) => i.item === 'toolbox');
+  take('engine'); assert.ok(v.att.engine, 'капот заважає'); take('hood', 1); assert.ok(v.att.hood, 'ще знімає'); run(w, 3); assert.equal(v.att.hood, null); take('engine'); assert.ok(v.att.engine, 'карбюратор заважає'); take('carb'); take('gen'); const e = v.att.engine; take('engine'); assert.equal(v.att.engine, null);
+  assert.ok([...allItems(p)].includes(e) || [...w.loot.values()].some((l) => l.it === e)); assert.equal(carTrouble(v), 'Немає двигуна');
+  w.detach(p, w.locate(p, box.uid)); const door = v.att.doorL; take('doorL'); assert.equal(v.att.doorL, door, 'без інструментів ні');
+});
+test('велику деталь несуть у руках: без бігу й зброї', () => {
+  const [w, p] = fresh(); w.zombies = []; tele(w, p, village.x, village.z); const e = w.make('engine'); w.giveOrDrop(p, e); assert.equal(p.gear.carry, e); const g = w.make('knife'); p.gear.melee = g; w.action('p', { type: 'use', uid: g.uid }); assert.equal(p.gear.carry, null); assert.equal(p.held, g.uid); assert.ok(w.loot.has(e.uid));
+});
+test('сильний удар зриває капот справжньою річчю, каркас варять з брухту', () => {
+  const [w, p, v] = crash('concrete', 17); assert.equal(v.att.hood, null); const l = [...w.loot.values()].find((q) => q.it.item === 'hood'); assert.deepEqual(l.it.dye, [v.type, v.color]);
+  w.leaveCar(p); w.vehicles = []; p.gear.back = w.make('milpack'); for (const i of [['toolbox', 1], ['scrap', 4], ['scrap', 4]]) w.stow(p, w.make(...i)); p.hp = 100; const r = map.roads.find((q) => q.pts.length > 5).pts; tele(w, p, r[5][0], r[5][1]); w.setInput('p', { yaw: Math.atan2(-(r[8][0] - r[5][0]), -(r[8][1] - r[5][1])) }); run(w, 0.2);
+  w.action('p', { type: 'craft', id: 'carframe' }); run(w, 10); assert.equal(w.vehicles.length, 1); assert.ok(w.vehicles[0].raw && w.vehicles[0].type === 'zaz'); assert.equal(has(p, 'scrap'), 0);
+});
+test('старе збереження отримує запорожці, каркаси й деталі для старих авто', () => {
+  const [w] = fresh(), data = JSON.parse(JSON.stringify(w.save())); data.fleet = 2; data.vehicles = data.vehicles.filter((v) => v.type !== 'zaz' && !v.raw); for (const v of data.vehicles) for (const s of ['engine', 'carb', 'gen', 'rad', 'hood', 'trunk', 'doorL', 'doorR', 'seat']) delete v.att[s]; const n = data.vehicles.length;
+  const q = new World({ map, seed: 5 }); assert.ok(q.load(data)); assert.ok(q.vehicles.length > n && q.vehicles.some((v) => v.type === 'zaz' && !v.raw) && q.vehicles.some((v) => v.raw)); for (const v of q.vehicles) assert.deepEqual(new Set(Object.keys(v.att)), new Set(slotsOf(v.type))); assert.ok(q.vehicles.filter((v) => v.type === 'niva' && !v.raw).every((v) => v.att.engine));
+  const ids = q.vehicles.flatMap((v) => [v.uid, ...Object.values(v.att).filter(Boolean).map((a) => a.uid)]); assert.equal(new Set(ids).size, ids.length);
 });

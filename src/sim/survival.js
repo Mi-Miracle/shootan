@@ -14,9 +14,9 @@ export function stepWeather(world, dt) {
 
 /** Повітря, вітер, одяг, вогонь: скільки градусів відчуває гравець. */
 export function feltTemp(world, p) {
-  const roof = !!buildingAt(world, p.x, p.z), car = p.vehicle !== null; let warm = 0;
+  const roof = !!buildingAt(world, p.x, p.z), car = p.vehicle !== null, V = car && world.carOf(p), shut = car && V.att.doorL !== null && V.att.doorR !== null; let warm = 0;
   for (const g of Object.values(p.gear)) if (g) warm += ITEMS[g.item].warm ?? 0;
-  let t = 17 - world.nightness() * 11 - (roof || car ? 0 : world.weather.rain * 4) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 : 0) + (car ? 10 : 0) + (p.pace > 5 ? 4 : 0);
+  let t = 17 - world.nightness() * 11 - (roof || car ? 0 : world.weather.rain * 4) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 : 0) + (car ? (shut ? 10 : 2) : 0) + (p.pace > 5 ? 4 : 0);
   for (const f of world.fires) if (f.fuel > 0) { const d = Math.hypot(f.x - p.x, f.z - p.z); if (d < 5) t += 26 * (1 - d / 5) + 4; }
   return t;
 }
@@ -33,6 +33,10 @@ export const RECIPES = {
   splint: { name: 'Шина', need: { wood: 1, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
   rags: { name: 'Бинти з одягу', cloth: true, need: {}, out: ['bandage', 2], time: 2.5, about: 'Рве зайву річ із тканини' },
   furgloves: { name: 'Рукавиці зі шкіри', need: { hide: 1 }, tool: 'knife', out: ['gloves', 1], time: 3, about: 'Тепло для рук' },
+  carframe: { name: 'Каркас «Запорожця»', need: { scrap: 8 }, tool: 'toolbox', frame: 'zaz', time: 9, about: 'Голий кузов на рівному місці перед тобою. Далі постав на нього двигун, двері, колеса та інше' },
+  cardoor: { name: 'Двері авто', need: { scrap: 3 }, tool: 'toolbox', out: ['door', 1], time: 5, about: 'Підходять з будь-якого боку' },
+  carhood: { name: 'Капот', need: { scrap: 3 }, tool: 'toolbox', out: ['hood', 1], time: 5, about: 'Закриває двигун' },
+  cartrunk: { name: 'Кришка багажника', need: { scrap: 3 }, tool: 'toolbox', out: ['trunk', 1], time: 5, about: 'Для будь-якого авто' },
   furpack: { name: 'Рюкзак зі шкіри', need: { hide: 4 }, tool: 'knife', out: ['backpack', 1], time: 5, about: 'Місце 7×6' },
 };
 export const cargoCount = (p, item) => containersOf(p).reduce((s, c) => s + c.cargo.reduce((n, i) => n + (i.item === item ? i.count : 0), 0), 0);

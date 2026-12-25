@@ -47,7 +47,7 @@ export const BREAK = {
   hay: { mat: 'hay', vol: 1.4, noise: 8 }, hayroll: { mat: 'hay', vol: 2.8, noise: 10 }, tyres: { mat: 'rubber', vol: 0.12, noise: 12 }, sandbags: { mat: 'sand', vol: 1.5, noise: 14 },
 };
 /* Пошкодження авто: from: швидкість удару (м/с), з якої лишаються вм'ятини; depth: метрів на 1 м/с; решта: пороги для деталей. */
-export const CRASH = { from: 2.5, depth: 0.026, maxDepth: 0.5, dents: 16, holes: 24, lamp: 4, mirror: 3, window: 5.5, bumperLoose: 5, bumperOff: 9, hoodUp: 7, hoodOff: 14, windshield: 6, tyre: 9, bend: 8, flatDrop: 0.075 };
+export const CRASH = { from: 2.5, depth: 0.026, maxDepth: 0.5, dents: 16, holes: 24, lamp: 4, mirror: 3, window: 5.5, bumperLoose: 5, bumperOff: 9, hoodUp: 7, hoodOff: 14, windshield: 6, tyre: 9, bend: 8, doorOff: 11, flatDrop: 0.075 };
 
 export const TIME = { startHour: 9, secondsPerHour: 60 };
 export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70 };

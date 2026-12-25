@@ -1,10 +1,11 @@
-import { ATT, GEAR, ITEMS, fitsAtt, weaponStats } from '../sim/items.js';
+import { ATT, GEAR, ITEMS, fitsAtt, partFor, weaponStats } from '../sim/items.js';
 import { allItems, canPlace, cargoSize, containersOf, hasItem, sizeOf } from '../sim/inventory.js';
-import { VEHICLES, carTrouble } from '../sim/vehicles.js';
+import { VEHICLES, carTrouble, slotsOf } from '../sim/vehicles.js';
 import { RECIPES, canCraft, cargoCount, clothOf } from '../sim/survival.js';
 import { Doll } from './doll.js';
 
-const C = 42, LEFT = ['head', 'face', 'body', 'hands', 'legs', 'feet'], RIGHT = ['shoulder', 'shoulder2', 'holster', 'melee', 'vest', 'back'];
+const C = 42, LEFT = ['head', 'face', 'body', 'hands', 'legs', 'feet'], RIGHT = ['shoulder', 'shoulder2', 'holster', 'melee', 'vest', 'back', 'carry'];
+const BUILD = [['Двигун', ['engine', 'carb', 'gen', 'rad', 'battery', 'plug']], ['Кузов', ['hood', 'trunk', 'doorL', 'doorR', 'seat']], ['Колеса', ['wheel1', 'wheel2', 'wheel3', 'wheel4']]];
 const esc = (s) => s.replace(/"/g, '&quot;');
 
 /** Екран інвентарю: поруч, персонаж, спорядження. Тільки показує стан світу і шле дії. */
@@ -29,16 +30,23 @@ export class InventoryUI {
   grid(o) { const [w, h] = cargoSize(o); return `<div class="grid" data-grid="${o.uid}" style="width:${w * C}px;height:${h * C}px">${o.cargo.map((it) => this.tile(it, `left:${it.cx * C}px;top:${it.cy * C}px;`, it.cr)).join('')}</div>`; }
   fitImg(it) { return `<img class="fit" draggable="false" alt="${esc(ITEMS[it.item].name)}" src="${this.icons.get(it)}">`; }
   atts(o) { return `<div class="atts">${Object.keys(o.type ? o.att : Object.fromEntries(ITEMS[o.item].att.map((s) => [s, 1]))).map((s) => { const a = o.att[s]; return `<div class="att" data-att="${s}" data-owner="${o.uid}"${a ? ` data-uid="${a.uid}"` : ''}>${a ? this.fitImg(a) : ''}<span>${ATT[s]}</span></div>`; }).join('')}</div>`; }
+  /** Збірка авто: що стоїть, чого бракує і що з цього вже є під рукою. */
+  build(v) {
+    const all = slotsOf(v.type), done = all.filter((s) => v.att[s]).length, tools = this.world.toolsNear(this.me), d = VEHICLES[v.type];
+    const cell = (s) => { const a = v.att[s], id = partFor(s), name = s === 'hood' && d.rear ? 'Кришка двиг.' : ATT[s]; if (a) return `<div class="att" data-att="${s}" data-owner="${v.uid}" data-uid="${a.uid}">${this.fitImg(a)}<span>${name}</span></div>`;
+      const near = this.world.partNear(this.me, s); return `<div class="att miss${near ? ' can' : ''}" data-att="${s}" data-owner="${v.uid}" title="${near ? 'Натисни, щоб встановити' : `Потрібно: ${esc(ITEMS[id].name)}`}">${this.fitImg({ item: id, att: {} })}${near ? `<button data-mount="${s}" data-car="${v.uid}">${name}</button>` : `<span>${name}</span>`}</div>`; };
+    return `<h4 class="row">Збірка<b>${done} з ${all.length}</b></h4>${BUILD.map(([n, l]) => `<h5>${n}</h5><div class="atts">${l.filter((s) => all.includes(s)).map(cell).join('')}</div>`).join('')}<p>${tools ? 'Інструменти поруч. Подвійне клацання по деталі знімає її.' : 'Великі деталі ставить і знімає набір інструментів: поклади його в сумку, багажник або поруч.'}${v.raw ? ' Скло, фари, бампери й фарбу додасть ремонт набором інструментів.' : ''}</p>`;
+  }
   slot(s) { const it = this.me.gear[s]; return `<div class="gs${it ? '' : ' empty'}${it && this.me.held === it.uid ? ' held' : ''}" data-gear="${s}"${it ? ` data-uid="${it.uid}"` : ''}>${it ? this.fitImg(it) + this.hot(it) + `<small>${this.note(it)}</small>` : `<span>${GEAR[s]}</span>`}</div>`; }
 
   update(world, me, t) {
     this.world = world; this.me = me; if (!this.open) return;
     if (!this.drag) {
-      const near = world.nearbyLoot(me).map((l) => l.it), cars = world.nearbyCars(me).slice(0, 1), sig = JSON.stringify([me.gear, me.hotbar, me.held, near, cars.map((v) => [v.uid, v.att, v.cargo, Math.round(v.fuel), Math.round(v.hp)])]);
+      const near = world.nearbyLoot(me).map((l) => l.it), cars = world.nearbyCars(me).slice(0, 1), sig = JSON.stringify([me.gear, me.hotbar, me.held, near, cars.map((v) => [v.uid, v.att, v.cargo, Math.round(v.fuel), Math.round(v.hp), v.raw])]);
       if (sig !== this.sig) {
         this.sig = sig; this.doll.set(me);
         const keep = [this.$('i-near').scrollTop, this.$('i-mine').scrollTop];
-        this.$('i-near').innerHTML = `${cars.map((v) => { const d = VEHICLES[v.type], bad = carTrouble(v); return `<div class="box"><h3>${d.name}<b>${Math.round(v.hp)}%</b></h3><div class="meter"><i style="width:${v.fuel / d.tank * 100}%"></i></div><p>Пальне ${Math.round(v.fuel)} з ${d.tank} л. ${bad ?? 'На ходу'}.</p>${this.atts(v)}<h4>Багажник</h4>${this.grid(v)}</div>`; }).join('')}<div class="flow">${near.map((it) => this.tile(it)).join('')}</div>${near.length || cars.length ? '' : '<p>Тут нічого немає. Перетягни сюди річ, щоб викинути.</p>'}`;
+        this.$('i-near').innerHTML = `${cars.map((v) => { const d = VEHICLES[v.type], bad = carTrouble(v); return `<div class="box"><h3>${d.name}${v.raw ? ', каркас' : ''}<b>${Math.round(v.hp)}%</b></h3><div class="meter"><i style="width:${v.fuel / d.tank * 100}%"></i></div><p>Пальне ${Math.round(v.fuel)} з ${d.tank} л. ${bad ?? 'На ходу'}.</p>${this.build(v)}<h4>Багажник</h4>${this.grid(v)}</div>`; }).join('')}<div class="flow">${near.map((it) => this.tile(it)).join('')}</div>${near.length || cars.length ? '' : '<p>Тут нічого немає. Перетягни сюди річ, щоб викинути.</p>'}`;
         this.$('i-gl').innerHTML = LEFT.map((s) => this.slot(s)).join(''); this.$('i-gr').innerHTML = RIGHT.map((s) => this.slot(s)).join('');
         const guns = ['shoulder', 'shoulder2', 'holster'].map((s) => me.gear[s]).filter((g) => g && Array.isArray(ITEMS[g.item].att)), boxes = containersOf(me);
         this.$('i-mine').innerHTML = guns.map((g) => `<div class="box gun"><h3>${ITEMS[g.item].name}<b>${this.note(g)}</b></h3><div class="big" data-uid="${g.uid}">${this.fitImg(g)}</div>${this.atts(g)}</div>`).join('') + boxes.map((o) => `<div class="box"><h3>${ITEMS[o.item].name}</h3>${this.grid(o)}</div>`).join('') || '<p>Одяг із кишенями дає місце для речей.</p>';
@@ -57,7 +65,7 @@ export class InventoryUI {
     if (d.warm) b.push(`Тепло +${d.warm}°`); if (d.cure) b.push('Лікує хворобу'); if (d.splint) b.push('Лікує перелом'); if (d.raw) b.push('Сире: може стати зле, посмаж на вогнищі'); if (d.kind === 'material') b.push('Для майстрування'); if (d.kind === 'care') b.push('Чистить зброю, що в руках'); if (it.item === 'axe') b.push('Рубає дерева на дрова');
     if (d.mod) for (const [k, v] of Object.entries(d.mod)) { const p = Math.round((v - 1) * 100); b.push({ spread: `Розкид ${p}%`, kick: `Віддача ${p}%`, noise: `Гучність ${p > 0 ? '+' : ''}${p}%`, damage: `Шкода ${p}%`, zoom: `Збільшення ${v}×`, magAdd: `Магазин +${v}`, reload: `Перезарядка +${p}%` }[k]); }
     if (d.light) b.push('Світить удвічі яскравіше, клавіша F'); if (d.fits) b.push(`Для: ${d.fits.map((f) => ITEMS[f].name).join(', ')}`);
-    if (d.food) b.push(`Їжа +${d.food}`); if (d.water) b.push(`Вода +${d.water}`); if (d.heal) b.push(`Здоров'я +${d.heal}`); if (d.stopBleed) b.push('Спиняє кров'); if (d.armor) b.push(`Захист ${Math.round(d.armor * 100)}%`); if (d.quiet) b.push('Тихі кроки'); if (d.cargo) b.push(`Місця: ${d.cargo[0]}×${d.cargo[1]}`); if (d.fuel) b.push(`Пальне +${d.fuel} л`); if (d.repair) b.push(`Ремонт авто +${d.repair}%`); if (d.kind === 'part') b.push('Деталь автомобіля');
+    if (d.food) b.push(`Їжа +${d.food}`); if (d.water) b.push(`Вода +${d.water}`); if (d.heal) b.push(`Здоров'я +${d.heal}`); if (d.stopBleed) b.push('Спиняє кров'); if (d.armor) b.push(`Захист ${Math.round(d.armor * 100)}%`); if (d.quiet) b.push('Тихі кроки'); if (d.cargo) b.push(`Місця: ${d.cargo[0]}×${d.cargo[1]}`); if (d.fuel) b.push(`Пальне +${d.fuel} л`); if (d.repair) b.push(`Ремонт авто +${d.repair}%`); if (d.kind === 'part') b.push('Деталь автомобіля'); if (d.mount) b.push(`Встановити: ${d.mount} с з набором інструментів`); if (d.on) b.push('Ставиться на двигун'); if (d.panel) b.push('Підходить до будь-якого авто'); if (d.slots?.includes('carry')) b.push('Велика: можна нести в руках'); if (d.uses) b.push(`Вистачить на ремонтів: ${it.left ?? d.uses}`, 'Деталі знімає й ставить без витрат');
     return `<b>${d.name}${it.count > 1 ? ` (${it.count})` : ''}</b>${b.map((x) => `<span>${x}</span>`).join('')}`;
   }
   menu(it, x, y) {
@@ -94,7 +102,7 @@ export class InventoryUI {
   }
   stop() { this.drag?.el.remove(); this.drag = this.press = null; this.mark?.classList.remove('ok', 'no'); this.cell?.remove(); this.sig = ''; }
   bind() {
-    this.$('i-mine').addEventListener('click', (e) => this.craftClick(e));
+    this.$('i-mine').addEventListener('click', (e) => this.craftClick(e)); this.$('i-near').addEventListener('click', (e) => { const b = e.target.closest?.('[data-mount]'); if (b) this.act({ type: 'mount', owner: +b.dataset.car, slot: b.dataset.mount }); });
     let turn = null; const doll = this.$('i-doll'); doll.addEventListener('pointerdown', (e) => { turn = e.clientX; });
     this.el.addEventListener('pointerdown', (e) => { this.$('i-ctx').hidden = true; const it = this.item(this.uidAt(e)); if (!it) return; if (e.button === 2) this.menu(it, e.clientX, e.clientY); else if (e.button === 0) this.press = { it, x: e.clientX, y: e.clientY }; });
     this.el.addEventListener('dblclick', (e) => { const it = this.item(this.uidAt(e)); if (it) this.act({ type: hasItem(this.me, it.uid) ? (this.world.locate(this.me, it.uid).where.kind === 'att' ? 'take' : 'use') : 'take', uid: it.uid }); });

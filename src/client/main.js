@@ -118,7 +118,8 @@ function handle(e) {
     case 'use': sound.use(e.kind); break;
     case 'break': debris.smash(scenery.look(e.id), e); sound.break(e, e.mat, e.kind === 'bush' ? 0.25 : Math.hypot(e.x - me.x, e.z - me.z) < 1.5 ? 0.7 : 1); break;
     case 'glass': fx.matter(e, 'glass', e.big ? 80 : 18); sound.break(e, 'glass', e.big ? 1 : 0.5); break;
-    case 'part': sound.break(e, 'metal', 0.6); if (e.lost) debris.scrap(cars.scrap(e.uid, e.part), e); break;
+    case 'part': sound.break(e, 'metal', 0.6); if (e.lost && !ITEMS[e.part.replace(/[LR]$/, '')]) debris.scrap(cars.scrap(e.uid, e.part), e); break;
+    case 'mount': sound.break(e, 'metal', 0.35); break;
     case 'pop': sound.pop(e); fx.smoke(e.x, e.y, e.z, '#8f8a80', 0.3, 0.9, 0.4, 0.5); break;
     case 'crash': sound.crash(e, e.hit); fx.matter(e, 'metal', Math.min(40, 6 + e.hit * 2)); if (e.mat && e.mat !== 'metal') fx.matter(e, e.mat, 12); if (me.vehicle !== null) shake = Math.min(1, shake + e.hit / 14); break;
     case 'thump': sound.hit(e); fx.burst({ ...e, kind: 'flesh' }, 8); break;
@@ -201,12 +202,12 @@ function frame(now) {
 
   renderer.info.reset(); post.render(scene, camera, sky);
   if (started && me.alive && !car) {
-    vm.set(me.action?.type === 'use' ? hasItem(me, me.action.uid) : w.heldItem(me), me.gear); vm.update(mode === 'play' ? dt : 0, me, { dx, dy, ads: input.ads && input.active }, sky, camera.aspect);
+    vm.set(me.action?.type === 'use' ? hasItem(me, me.action.uid) : me.gear.carry ?? w.heldItem(me), me.gear); vm.update(mode === 'play' ? dt : 0, me, { dx, dy, ads: input.ads && input.active }, sky, camera.aspect);
     renderer.clearDepth(); renderer.render(vm.scene, vm.cam);
   }
   if (mode === 'play') {
     const f = me.alive && !open && !car ? w.findInteract(me) : null, name = (l) => `${ITEMS[l.it.item].name}${l.it.count > 1 ? ` (${l.it.count})` : ''}`;
-    const prompt = !f ? '' : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'fire' ? (f.ref.fuel > 0 ? has(me, 'rawmeat') ? 'Посмажити м\'ясо' : has(me, 'wood') ? 'Підкинути дрова' : 'Вогнище гріє' : 'Розпалити знову') : f.kind === 'well' ? 'Пити з криниці' : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник і ремонт` : name(f.ref)}`;
+    const prompt = !f ? '' : f.kind === 'car' && f.ref.att.seat === null ? `<kbd>Tab</kbd>Збирати: ${VEHICLES[f.ref.type].name}` : `<kbd>E</kbd>${f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'fire' ? (f.ref.fuel > 0 ? has(me, 'rawmeat') ? 'Посмажити м\'ясо' : has(me, 'wood') ? 'Підкинути дрова' : 'Вогнище гріє' : 'Розпалити знову') : f.kind === 'well' ? 'Пити з криниці' : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'car' ? `Сісти за кермо: ${VEHICLES[f.ref.type].name}</span><span class="sub"><kbd>Tab</kbd>багажник, деталі й ремонт` : name(f.ref)}`;
     hud.update(w, me, dt, { ads: vm.ads > 0.5, prompt, scope: scoped, t, car, lastCar, spread: st.mag ? 5 + (st.spread ?? 1) * 3 + Math.min(me.pace, 6) * 1.5 + vm.kick * 12 : 4 });
   }
 }

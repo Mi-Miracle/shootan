@@ -367,6 +367,9 @@ export function generateWorld(cfg = WORLD) {
   const rng2 = makeRng(cfg.seed + 7001), late = { village: [['zhiguli', 'van'], ['lanos', 'pickup'], ['zhiguli', 'lanos']], military: ['pickup'], farm: ['pickup'], station: ['lanos'] }; let vi = 0;
   for (const p of places) for (const type of p.kind === 'village' ? late.village[vi++ % 3] : late[p.kind] ?? []) carAt(p, false, type, rng2, { late: true });
   carAt({ ...places.find((p) => p.kind === 'cabin'), r: 24 }, false, 'van', rng2, { late: true });
+  // «Запорожці» та голі каркаси для збірки: ще один генератор, щоб не зрушити попередні авто
+  const rng3 = makeRng(cfg.seed + 7002), towns = places.filter((p) => p.kind === 'village'), one = (k) => places.find((p) => p.kind === k) ?? towns[0];
+  for (const [p, type, frame] of [[towns[0], 'zaz', false], [towns[0], 'zaz', true], [towns[1], 'zaz', false], [towns[1], 'zhiguli', true], [towns[2], 'zaz', true], [one('farm'), 'niva', true], [one('station'), 'zaz', false]]) carAt(p, false, type, rng3, { late: 2, frame });
 
   // Точки появи: берег, далеко від поселень
   const spawns = [];

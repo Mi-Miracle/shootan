@@ -1,10 +1,11 @@
 // size: [ширина, висота] у клітинках. slots: куди можна вдягнути. cargo: власна сітка.
 export const GEAR = {
   head: 'Голова', face: 'Обличчя', body: 'Верх', vest: 'Жилет', hands: 'Руки', legs: 'Штани', feet: 'Взуття', back: 'Спина',
-  shoulder: 'Плече', shoulder2: 'Друге плече', holster: 'Кобура', melee: 'Пояс',
+  shoulder: 'Плече', shoulder2: 'Друге плече', holster: 'Кобура', melee: 'Пояс', carry: 'В руках',
 };
 export const ATT = {
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
+  engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Сидіння',
   battery: 'Акумулятор', plug: 'Свічка', wheel1: 'Колесо ПЛ', wheel2: 'Колесо ПП', wheel3: 'Колесо ЗЛ', wheel4: 'Колесо ЗП',
 };
 const LONG = ['shoulder', 'shoulder2'];
@@ -54,6 +55,7 @@ export const ITEMS = {
   // ---------- матеріали ----------
   wood: { name: 'Дрова', kind: 'material', stack: 4, size: [2, 1] },
   hide: { name: 'Шкура', kind: 'material', stack: 4, size: [2, 1] },
+  scrap: { name: 'Металобрухт', kind: 'material', stack: 4, size: [2, 2] },
   matches: { name: 'Сірники', kind: 'material', stack: 20, size: [1, 1] },
   cleankit: { name: 'Набір для чищення', kind: 'care', size: [2, 1], time: 4 },
 
@@ -78,11 +80,20 @@ export const ITEMS = {
   milpack: { name: 'Армійський рюкзак', kind: 'wear', size: [4, 5], slots: ['back'], cargo: [8, 7] },
 
   // ---------- автомобіль ----------
+  // mount: скільки секунд ставити або знімати, потрібен набір інструментів; on: тримається на цій деталі; panel: має колір авто-донора
+  engine: { name: 'Двигун', kind: 'part', att: 'engine', size: [6, 5], slots: ['carry'], mount: 9 },
+  carb: { name: 'Карбюратор', kind: 'part', att: 'carb', size: [2, 2], mount: 3, on: 'engine' },
+  gen: { name: 'Генератор', kind: 'part', att: 'gen', size: [2, 2], mount: 3, on: 'engine' },
+  rad: { name: 'Радіатор', kind: 'part', att: 'rad', size: [4, 3], slots: ['carry'], mount: 4 },
+  door: { name: 'Двері авто', kind: 'part', att: 'door', size: [6, 6], slots: ['carry'], mount: 4, panel: true },
+  hood: { name: 'Капот', kind: 'part', att: 'hood', size: [7, 5], slots: ['carry'], mount: 3, panel: true },
+  trunk: { name: 'Кришка багажника', kind: 'part', att: 'trunk', size: [6, 4], slots: ['carry'], mount: 3, panel: true },
+  seat: { name: 'Сидіння авто', kind: 'part', att: 'seat', size: [4, 5], slots: ['carry'], mount: 3 },
   battery: { name: 'Акумулятор', kind: 'part', att: 'battery', size: [3, 2] },
   plug: { name: 'Свічка запалювання', kind: 'part', att: 'plug', size: [1, 1] },
   wheel: { name: 'Колесо', kind: 'part', att: 'wheel', size: [3, 3] },
   jerrycan: { name: 'Каністра пального', kind: 'service', size: [3, 3], fuel: 20, time: 4 },
-  toolbox: { name: 'Набір інструментів', kind: 'service', size: [3, 2], repair: 50, time: 5 },
+  toolbox: { name: 'Набір інструментів', kind: 'service', size: [3, 2], repair: 50, time: 5, uses: 3 },
 };
 
 export const FISTS = { name: 'Кулаки', kind: 'weapon', melee: true, damage: 18, rate: 0.5, range: 1.7, noise: 4, tire: 4 };
@@ -100,9 +111,11 @@ export function weaponStats(it) {
   return s;
 }
 
+/** Який предмет стоїть у цьому гнізді авто. */
+export const partFor = (slot) => slot.replace(/[1-4LR]$/, '');
 export function fitsAtt(owner, slot, it) {
   const d = ITEMS[it.item];
-  if (owner.type) return d.att === (slot.startsWith('wheel') ? 'wheel' : slot); // автомобіль
+  if (owner.type) return d.kind === 'part' && slot in owner.att && ITEMS[partFor(slot)] === d; // автомобіль
   return !!ITEMS[owner.item].att?.includes?.(slot) && d.kind === 'att' && d.att === slot && d.fits.includes(owner.item);
 }
 
@@ -118,10 +131,11 @@ export const LOOT_TABLES = {
   ],
   farm: [
     ['axe', 9, 1, 1], ['wood', 9, 1, 3], ['cleankit', 2, 1, 1], ['knife', 5, 1, 1], ['apple', 7, 1, 3], ['shotgun', 6, 1, 1], ['ammo12', 11, 3, 8], ['rifle', 3, 1, 1], ['ammo762', 6, 4, 8], ['scope', 1, 1, 1],
-    ['jacket', 5, 1, 1], ['gloves', 5, 1, 1], ['backpack', 3, 1, 1], ['jerrycan', 6, 1, 1], ['toolbox', 5, 1, 1], ['plug', 5, 1, 1], ['wheel', 4, 1, 1], ['battery', 3, 1, 1],
+    ['jacket', 5, 1, 1], ['gloves', 5, 1, 1], ['backpack', 3, 1, 1], ['jerrycan', 6, 1, 1], ['toolbox', 5, 1, 1], ['plug', 5, 1, 1], ['wheel', 4, 1, 1], ['battery', 3, 1, 1], ['scrap', 6, 1, 3], ['carb', 2, 1, 1], ['gen', 2, 1, 1], ['rad', 1.5, 1, 1], ['seat', 1.5, 1, 1],
   ],
   garage: [
     ['jerrycan', 14, 1, 1], ['toolbox', 11, 1, 1], ['plug', 13, 1, 1], ['wheel', 13, 1, 1], ['battery', 11, 1, 1], ['gloves', 6, 1, 1], ['bat', 5, 1, 1], ['cola', 6, 1, 1], ['bandage', 5, 1, 1], ['cap', 4, 1, 1], ['gunlight', 2, 1, 1],
+    ['scrap', 15, 1, 4], ['engine', 4, 1, 1], ['carb', 8, 1, 1], ['gen', 8, 1, 1], ['rad', 6, 1, 1], ['door', 7, 1, 1], ['hood', 4, 1, 1], ['trunk', 4, 1, 1], ['seat', 5, 1, 1],
   ],
   military: [
     ['ak', 7, 1, 1], ['mp5', 6, 1, 1], ['svd', 2.5, 1, 1], ['pistol', 5, 1, 1], ['ammo545', 15, 15, 40], ['ammo762', 8, 5, 14], ['ammo9', 9, 10, 26], ['medkit', 6, 1, 1], ['bandage', 6, 1, 3], ['stew', 5, 1, 2], ['cleankit', 5, 1, 1], ['pills', 3, 1, 2],
@@ -130,12 +144,14 @@ export const LOOT_TABLES = {
   ],
 };
 
+const DONORS = ['zaz', 'zhiguli', 'volga', 'niva', 'lanos']; // з яких авто знято двері й капоти, що лежать на острові
 /** Що випало: { item, count, ammo?, mods? }. Унікальний номер додає світ. */
 export function rollLoot(table, rng) {
   const rows = LOOT_TABLES[table];
   let r = rng.next() * rows.reduce((s, row) => s + row[1], 0), row = rows[0];
   for (const q of rows) { r -= q[1]; if (r <= 0) { row = q; break; } }
   const out = { item: row[0], count: rng.int(row[2], row[3]) }, def = ITEMS[row[0]];
+  if (def.panel) out.dye = [rng.pick(DONORS), rng.next()];
   if (def.mag) { out.ammo = rng.int(0, def.mag); out.cond = rng.int(table === 'military' ? 55 : 35, 100); }
   if (Array.isArray(def.att)) out.mods = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'att' && ITEMS[k].fits.includes(row[0]) && rng.chance(table === 'military' ? 0.09 : 0.03));
   return out;

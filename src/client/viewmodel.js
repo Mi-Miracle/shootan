@@ -5,7 +5,7 @@ import { WEAR, clothMat, handGeo, skinMat } from './human.js';
 import { ITEMS } from '../sim/items.js';
 import { clamp, lerp } from '../sim/rng.js';
 
-const sleeves = {}, sleeve = (c) => (sleeves[c] ??= merge([P('matte', lathe([[0.036, -0.005], [0.041, 0.0], [0.043, 0.02], [0.04, 0.035], [0.046, 0.07], [0.047, 0.1], [0.05, 0.13], [0.049, 0.17], [0.056, 0.22], [0.056, 0.28], [0.062, 0.36], [0.066, 0.5]], 24), c)]));
+const H = Math.PI / 2, sleeves = {}, sleeve = (c) => (sleeves[c] ??= merge([P('matte', lathe([[0.036, -0.005], [0.041, 0.0], [0.043, 0.02], [0.04, 0.035], [0.046, 0.07], [0.047, 0.1], [0.05, 0.13], [0.049, 0.17], [0.056, 0.22], [0.056, 0.28], [0.062, 0.36], [0.066, 0.5]], 24), c)]));
 /** Ставить кисть: arm це напрямок передпліччя від зап'ястка, palm куди дивиться долоня. */
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
 function orient(o, side, arm, palm) { Y.set(...arm).normalize(); X.set(...palm).multiplyScalar(-side); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); o.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); }
@@ -28,8 +28,8 @@ export class ViewModel {
     const g = `${gear.body?.item}|${gear.hands?.item}`;
     if (g !== this.gear) { this.gear = g; for (const h of [this.L, this.R]) { h.userData.c.geometry = sleeve(WEAR[gear.body?.item]?.top ?? '#c08a6a'); h.userData.tint = gear.hands ? '#94713f' : null; h.userData.curl = null; } }
     const key = it ? itemKey(it) : null; if (key === this.key) return;
-    this.key = key; this.draw = 0; this.swing = 1; this.gun.clear(); this.kind = it ? (ITEMS[it.item].kind === 'weapon' ? it.item : 'item') : 'fists'; this.def = it ? ITEMS[it.item] : null; this.att = it?.att ?? {};
-    if (it) { const m = (this.models[key] ??= itemModel(it)); this.gun.add(m); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); if (this.kind === 'bat' || this.kind === 'axe') m.position.y = 0.2; if (this.kind === 'item') { const bb = new THREE.Box3().setFromObject(m), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), k = Math.min(1, 0.26 / Math.max(s.x, s.y, s.z)); m.scale.setScalar(k); m.position.copy(c).multiplyScalar(-k); m.position.x -= Math.min(0.05, s.x * k / 2) - 0.01; } }
+    this.key = key; this.draw = 0; this.swing = 1; this.gun.clear(); this.kind = it ? (ITEMS[it.item].kind === 'weapon' ? it.item : it === gear.carry ? 'carry' : 'item') : 'fists'; this.def = it ? ITEMS[it.item] : null; this.att = it?.att ?? {};
+    if (it) { const m = (this.models[key] ??= itemModel(it)); this.gun.add(m); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); if (this.kind === 'bat' || this.kind === 'axe') m.position.y = 0.2; if (this.kind === 'item' || this.kind === 'carry') { const big = this.kind === 'carry'; if (it.item === 'door') m.rotation.set(0, H, 0); const bb = new THREE.Box3().setFromObject(m), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), k = Math.min(1, (big ? 0.46 : 0.26) / Math.max(s.x, s.y, s.z)); m.scale.setScalar(k); m.position.copy(c).multiplyScalar(-k); if (!big) m.position.x -= Math.min(0.05, s.x * k / 2) - 0.01; else this.wide = s.x * k / 2; } }
     const G = GUN[this.kind]; this.tip = G ? G.muzzle[1] - (this.att.muzzle?.item === 'silencer' ? 0.17 : 0.07) : 0; if (G) this.muzzle.position.set(0, G.muzzle[0], this.tip);
     this.sight = G ? (this.att.optic ? G.optic[0] + OPTIC_LINE[this.att.optic.item] : G.sight) : 0; this.scope = this.att.optic?.item === 'scope'; this.dot.visible = this.att.optic?.item === 'reddot'; if (this.dot.visible) this.dot.position.set(0, this.sight, G.optic[1] - 0.05);
   }
@@ -43,7 +43,7 @@ export class ViewModel {
     this.sway[0] = lerp(this.sway[0], clamp(look.dx * 0.02, -1, 1), Math.min(1, dt * 9)); this.sway[1] = lerp(this.sway[1], clamp(look.dy * 0.02, -1, 1), Math.min(1, dt * 9));
     const pace = me.grounded ? me.pace : 0; this.bob += dt * (pace > 5 ? 11.5 : pace > 0.3 ? 8 : 1.4);
     const a = this.ads, free = 1 - a * 0.9, amp = (pace > 5 ? 0.024 : pace > 0.3 ? 0.01 : 0.0022) * free, bx = Math.cos(this.bob) * amp, by = -Math.abs(Math.sin(this.bob)) * amp, P0 = this.pivot, L = this.L, R = this.R;
-    const hip = G?.hip ?? { knife: [0.17, -0.17, -0.36], bat: [0.2, -0.24, -0.42], axe: [0.2, -0.24, -0.42], item: [0.13, -0.17, -0.38] }[this.kind] ?? [0, -0.2, -0.36];
+    const hip = G?.hip ?? { knife: [0.17, -0.17, -0.36], bat: [0.2, -0.24, -0.42], axe: [0.2, -0.24, -0.42], item: [0.13, -0.17, -0.38], carry: [0, -0.4, -0.74] }[this.kind] ?? [0, -0.2, -0.36];
     this.run = lerp(this.run, pace > 5 && !a && !me.action ? 1 : 0, Math.min(1, dt * 7)); const S = this.sway, dr = (1 - this.draw) ** 2;
     P0.position.set(lerp(hip[0], 0, a) + bx - S[0] * 0.025 * free, lerp(hip[1], G ? -this.sight : hip[1], a) + by + S[1] * 0.02 * free - dr * 0.35, lerp(hip[2], G?.ads ?? hip[2], a) + this.kick * 0.045);
     P0.rotation.set(this.kick * 0.06 * (1 - a * 0.75) - dr * 0.8 - this.run * 0.22, (G ? 0.035 * (1 - a) : 0) + this.run * 0.5 + S[0] * 0.05 * free, S[0] * 0.06 * free);
@@ -60,6 +60,8 @@ export class ViewModel {
     } else if (this.kind === 'fists') {
       this.curl(R, 1); this.curl(L, 1); L.visible = R.visible = true; const f = this.swing < 1 ? Math.sin(Math.min(1, this.swing * 1.7) * Math.PI) : 0, r = this.side > 0 ? f : 0, l = this.side > 0 ? 0 : f;
       R.position.set(0.2 - r * 0.16, -0.01 + r * 0.1, -r * 0.3 + 0.06); L.position.set(-0.2 + l * 0.16, -0.01 + l * 0.1, -l * 0.3 + 0.06); orient(R, 1, [0.35, -0.55, 0.75], [-0.8, 0.0, 0.3]); orient(L, -1, [-0.35, -0.55, 0.75], [0.8, 0.0, 0.3]);
+    } else if (this.kind === 'carry') { // велика деталь в обох руках
+      this.curl(R, 0.5); this.curl(L, 0.5); L.visible = R.visible = true; this.gun.rotation.x = 0.25; for (const [h, s] of [[L, -1], [R, 1]]) { h.position.set(s * (this.wide + 0.015), -0.05, 0.14); orient(h, s, [s * 0.35, -0.35, 0.85], [-s, 0.35, 0]); }
     } else if (this.kind === 'item') {
       this.curl(R, 0.55); L.visible = false; R.visible = true; R.position.set(0.035, -0.01, 0.085); orient(R, 1, [0.35, -0.5, 0.8], [-1, 0.1, 0]);
       if (use) { const f = me.action.t / me.action.dur, up = Math.min(1, Math.sin(f * Math.PI) * 2.6), eat = ['food', 'drink'].includes(this.def.kind); P0.position.x -= up * 0.1; P0.position.y += up * (eat ? 0.1 : 0.03) + Math.sin(me.action.t * 9) * 0.006 * up; P0.position.z += up * (eat ? 0.13 : 0.02); this.gun.rotation.x = eat ? up * (this.def.kind === 'drink' ? 1.25 : 0.3) : Math.sin(me.action.t * 6) * 0.25 * up; }

@@ -125,3 +125,5 @@ canvas.nv { filter: grayscale(1) sepia(1) hue-rotate(62deg) saturate(3.2) bright
 .rig aside { width: 330px; margin-bottom: 11vh; padding: 16px 18px; background: var(--panel); border-radius: 4px; display: grid; gap: 12px; font-size: 14px; } .rig aside h2 { font-size: 17px; } .rig aside > p { color: var(--dim); line-height: 1.45; } #r-log { display: grid; gap: 8px; } #r-log b { color: #c3d79a; }
 
 .near .att small, .fire .att small { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.nap { position: absolute; inset: 0; background: #050607; opacity: 0; pointer-events: none; }

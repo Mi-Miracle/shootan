@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { P, ball, merge, MATS } from './parts.js';
+import { P, ball, cyl, merge, MATS } from './parts.js';
 import { CampView } from './campfire3d.js';
 import { Flame, flameMat } from './flame.js';
 
@@ -13,7 +13,16 @@ export class World3D {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#b9c7d0', transparent: true, opacity: 0.32, depthWrite: false })); this.rain.frustumCulled = false; this.rain.visible = false; scene.add(this.rain);
     this.light = new THREE.PointLight('#ff9340', 0, 17, 1.3); scene.add(this.light); // одне світло на найближче вогнище, щоб не перезбирати матеріали
   }
+  /** Поплавець і волосінь того, хто рибалить. */
+  angle(world, t) {
+    const p = [...world.players.values()].find((q) => q.alive && q.action?.type === 'fish'), a = p?.action; if (!a) { if (this.float) this.float.visible = this.line.visible = false; return; }
+    if (!this.float) { this.float = new THREE.Mesh(merge([P('matte', ball(0.032, 2), '#c4412c', [0, 0.012, 0]), P('matte', ball(0.031, 2), '#eee7d2', [0, -0.006, 0]), P('matte', cyl(0.004, 0.004, 0.1, 8), '#c4412c', [0, 0.06, 0])]), MATS); this.line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(39), 3)), new THREE.LineBasicMaterial({ color: '#dfe6e4', transparent: true, opacity: 0.55 })); this.line.frustumCulled = false; this.scene.add(this.float, this.line); }
+    const y = Math.sin(t * 1.9) * 0.012 + (a.on ? -0.05 - Math.abs(Math.sin(t * 13)) * 0.07 : Math.min(0, Math.sin(t * 0.7) * 0.01)), f = this.float.position.set(a.at.x + (a.on ? Math.sin(t * 9) * 0.05 : 0), y, a.at.z); this.float.rotation.set(Math.sin(t * 1.3) * 0.12 + (a.on ? 0.5 : 0), 0, 0.1);
+    const U = p.pitch, F = 1.4 * (Math.cos(U) - 0.31 * Math.sin(U)), s = [p.x - Math.sin(p.yaw) * F + Math.cos(p.yaw) * 0.17, p.y + (p.crouched ? 1 : 1.65) + 1.4 * (Math.sin(U) + 0.31 * Math.cos(U)), p.z - Math.cos(p.yaw) * F - Math.sin(p.yaw) * 0.17], // кінчик вудки на екрані
+      P3 = this.line.geometry.attributes.position; for (let i = 0; i < 13; i++) { const k = i / 12; P3.setXYZ(i, s[0] + (f.x - s[0]) * k, s[1] + (f.y + 0.1 - s[1]) * k - Math.sin(k * 3.14) * (a.on ? 0.04 : 0.28), s[2] + (f.z - s[2]) * k); } P3.needsUpdate = true; this.float.visible = this.line.visible = true;
+  }
   update(world, cam, dt, t, fx) {
+    this.angle(world, t);
     flameMat.uniforms.t.value = t;
     // Дощ навколо камери; під дахом краплі не падають
     const k = world.weather.rain; this.rain.visible = k > 0.03;

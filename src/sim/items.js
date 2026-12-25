@@ -118,6 +118,16 @@ export const ITEMS = {
   flare: { name: 'Фальшфеєр', kind: 'light', size: [1, 2] },
   lamp: { name: 'Лампа з бляшанки', kind: 'light', size: [1, 2] },
   lighter: { name: 'Запальничка', kind: 'tool', size: [1, 1], sparks: 40 }, // sparks: скільки разів підпалить, іде замість сірників
+  dosimeter: { name: 'Дозиметр', kind: 'gadget', size: [1, 1] },
+  tuner: { name: 'Камертон', kind: 'gadget', size: [1, 2] },
+  rod: { name: 'Вудка', kind: 'gadget', size: [5, 1] },
+  snare: { name: 'Сильце', kind: 'gadget', stack: 3, size: [1, 1] },
+  leadcase: { name: 'Свинцевий футляр', kind: 'module', att: 'pouch', size: [2, 2], cargo: [2, 2], only: ['find'] },
+  // знахідки зі зсувів. rad: доза за секунду, gift: що робить у кишені (множники; cold: скільки тепла забирає)
+  frostbead: { name: 'Паморозяна намистина', kind: 'find', size: [1, 1], rad: 0.1, gift: { bleed: 0.3, cold: 0.12 } },
+  stormseed: { name: 'Зерно грому', kind: 'find', size: [1, 1], rad: 0.12, gift: { wind: 1.7, thirst: 1.7 } },
+  hushstone: { name: 'Німий камінь', kind: 'find', size: [1, 1], rad: 0.11, gift: { quiet: 0.35, hunger: 1.7 } },
+  airstone: { name: 'Леткий камінь', kind: 'find', size: [1, 1], rad: 0.12, gift: { fall: 0.2, wind: 0.8 } },
   alarm: { name: 'Будильник', kind: 'gadget', size: [1, 1] },
   harmonica: { name: 'Губна гармошка', kind: 'gadget', size: [2, 1] },
   // Модулі вогнища: стають у гнізда f.att (camp.js)
@@ -156,6 +166,7 @@ export const ITEMS = {
   pills: { name: 'Антибіотики', kind: 'medical', stack: 4, size: [1, 1], med: { abx: 120 }, time: 1.5 },
   painkillers: { name: 'Знеболювальне', kind: 'medical', stack: 6, size: [1, 1], med: { pain: 180 }, time: 1.3 },
   charcoal: { name: 'Активоване вугілля', kind: 'medical', stack: 6, size: [1, 1], med: { coal: 60 }, time: 1.3 },
+  iodar: { name: 'Таблетки «Йодар»', kind: 'medical', stack: 4, size: [1, 1], med: { shield: 90 }, time: 1.3 },
   vitamins: { name: 'Вітаміни', kind: 'medical', stack: 6, size: [1, 1], med: { vitamins: 300 }, time: 1.3 },
   salts: { name: 'Регідрон', kind: 'medical', stack: 4, size: [1, 1], water: 40, med: { coal: 15 }, time: 2 },
   chlorine: { name: 'Таблетки для очищення води', kind: 'material', stack: 10, size: [1, 1] },
@@ -171,6 +182,8 @@ export const ITEMS = {
   jerky: { name: 'В\'ялене м\'ясо', kind: 'food', stack: 8, size: [1, 1], food: 36, time: 1.6 },
   pemmican: { name: 'Пемікан', kind: 'food', stack: 6, size: [1, 1], food: 62, water: 2, time: 2 },
   haunch: { name: 'Окіст', kind: 'material', stack: 1, size: [3, 2] },
+  fish: { name: 'Сира риба', kind: 'food', stack: 4, size: [2, 1], food: 14, raw: true, cooked: 'friedfish', time: 2 },
+  friedfish: { name: 'Смажена риба', kind: 'food', stack: 4, size: [2, 1], food: 38, water: 4, time: 2, burns: 'charred' },
   liver: { name: 'Печінка', kind: 'food', stack: 4, size: [1, 1], food: 16, water: 4, raw: true, cooked: 'offal', time: 2 },
   heart: { name: 'Серце', kind: 'food', stack: 4, size: [1, 1], food: 14, raw: true, cooked: 'offal', time: 2 },
   kidney: { name: 'Нирки', kind: 'food', stack: 4, size: [1, 1], food: 10, raw: true, cooked: 'offal', time: 1.6 },
@@ -342,6 +355,11 @@ for (const [t, rows] of Object.entries({
   military: [['akm', 2.6, 1, 1], ['magakm', 5, 1, 1], ['ammo39', 12, 10, 30], ['sks', 2.4, 1, 1], ['saiga', 1.4, 1, 1], ['magsaiga', 2.4, 1, 1], ['uzi', 1, 1, 1], ['maguzi', 1.6, 1, 1], ['glock', 1.6, 1, 1], ['magglock', 2.4, 1, 1], ['vss', 0.6, 1, 1], ['magvss', 1.2, 1, 1], ['ammo939', 3.4, 6, 16], ['flare', 6, 1, 1], ['kukri', 1.4, 1, 1], ['baton', 1.6, 1, 1], ['powder', 2, 1, 3]],
   pockets: [['lighter', 6, 1, 1], ['harmonica', 0.8, 1, 1], ['cloth', 3, 1, 2]], hunter: [['flare', 3, 1, 1], ['ammo39', 6, 3, 9], ['kukri', 1, 1, 1], ['jerky', 4, 1, 3], ['lighter', 4, 1, 1]], worker: [['wrench', 5, 1, 1], ['nails', 6, 4, 12], ['wire', 5, 1, 2], ['lighter', 4, 1, 1]],
   soldier: [['ammo39', 9, 6, 20], ['magakm', 4, 1, 1], ['flare', 4, 1, 1], ['ammo939', 2, 4, 10], ['magglock', 1, 1, 1], ['baton', 1, 1, 1], ['akm', 0.5, 1, 1]],
+})) LOOT_TABLES[t].push(...rows);
+// Для радіації, зсувів і полювання
+for (const [t, rows] of Object.entries({
+  home: [['dosimeter', 1.2, 1, 1], ['rod', 1.5, 1, 1]], shop: [['rod', 2, 1, 1]], medical: [['iodar', 7, 1, 3], ['dosimeter', 2, 1, 1]], farm: [['snare', 4, 1, 2], ['rod', 3, 1, 1]], garage: [['tuner', 1.4, 1, 1], ['dosimeter', 1.5, 1, 1], ['rod', 1.5, 1, 1]],
+  military: [['dosimeter', 5, 1, 1], ['iodar', 5, 1, 3], ['leadcase', 2.5, 1, 1], ['tuner', 1.6, 1, 1]], hunter: [['snare', 6, 1, 2]], soldier: [['iodar', 3, 1, 2], ['dosimeter', 2, 1, 1]], medic: [['iodar', 5, 1, 3]], lab: [['iodar', 8, 1, 4], ['dosimeter', 8, 1, 1], ['tuner', 5, 1, 1], ['leadcase', 5, 1, 1]],
 })) LOOT_TABLES[t].push(...rows);
 // Одяг, спорядження й моди: скільки ваги таблиці віддано кожній групі з wear.js
 for (const [t, shares] of Object.entries({

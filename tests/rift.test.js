@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World } from '../src/sim/world.js';
+import { ZoneMap } from '../src/sim/zone.js';
+import { ITEMS } from '../src/sim/items.js';
+import { TICK, RIFT, HUNT } from '../src/sim/config.js';
+import { RIFTS, dazed, fieldAt, nestsNear, startStorm } from '../src/sim/rift.js';
+import { takeItem } from '../src/sim/inventory.js';
+
+const fresh = (map) => { const w = new World({ seed: 5, ...(map ? { map } : {}) }), p = w.addPlayer(1); w.zombies = []; w.animals = []; w.respawns = []; w.storm.t = 1e9; return [w, p]; };
+const run = (w, s, f) => { for (let i = 0; i < s / TICK; i++) { w.zombies = f?.keep ? w.zombies : []; w.animals = []; w.step(TICK); f?.(i * TICK); } };
+const all = (w) => nestsNear(w, 0, 0, 1000, true).flatMap((q) => q.list);
+const stand = (p, x, y, z) => Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0, grounded: true, landing: 0 });
+/** Зсув потрібного виду: міняємо номер заграви, доки не знайдеться. */
+function rift(w, kind, pick = () => true) { for (let n = 0; n < 40; n++) { w.storm.n = n; const a = all(w).find((q) => q.kind === kind && pick(q)); if (a) return a; } throw new Error(`нема ${kind}`); }
+const said = (w, re) => w.drainEvents().some((e) => e.type === 'say' && re.test(e.text));
+
+test('Зсуви: сталі для зерна, на суші, не біля сіл, після заграви інші', () => {
+  const [w] = fresh(), [v] = fresh(), a = all(w); assert.ok(a.length >= 4, `усього ${a.length}`); assert.deepEqual(a, all(v));
+  for (const r of a) { assert.ok(w.map.terrain.height(r.x, r.z) > 0.5); for (const p of w.map.places) if (p.kind === 'village') assert.ok(Math.hypot(p.x - r.x, p.z - r.z) > p.r); }
+  w.storm.n++; assert.notDeepEqual(a.map((q) => q.id), all(w).map((q) => q.id));
+  let kinds = new Set(); for (let n = 0; n < 12; n++) { w.storm.n = n; for (const q of all(w)) kinds.add(q.kind); } assert.equal(kinds.size, Object.keys(RIFTS).length);
+});
+test('Сухий грім: б\'є того, хто йде, пропускає навпочіпки, камінь його розряджає', () => {
+  const [w, p] = fresh(), a = rift(w, 'static'); run(w, 0.3); stand(p, a.x + 3, a.y, a.z); p.gear = Object.fromEntries(Object.keys(p.gear).map((k) => [k, null])); p.held = null;
+  w.setInput(1, { crouch: true, mx: 0, mz: 1, yaw: Math.PI / 2, pitch: 0 }); run(w, 1.5); assert.equal(Math.round(p.hp), 100, 'навпочіпки цілий');
+  stand(p, a.x + 4, a.y, a.z); w.setInput(1, { mx: 0, mz: 1, yaw: Math.PI / 2, pitch: 0 }); run(w, 1); assert.ok(p.hp < 85, `йшов: ${p.hp}`); assert.ok(w.drainEvents().some((e) => e.type === 'zap'));
+  p.hp = 100; stand(p, a.x + 9, a.y, a.z); w.setInput(1, { yaw: 0, pitch: 0 }); w.stones.push({ id: 9999, x: a.x, y: a.y + 0.3, z: a.z, vx: 0, vy: 0, vz: 0, grounded: true, t: 0, hits: 0 }); run(w, 0.4); assert.ok(w.spent.get(a.id) > w.ticks, 'розряджений');
+  stand(p, a.x + 4, a.y, a.z); w.setInput(1, { mx: 0, mz: 1, yaw: Math.PI / 2, pitch: 0 }); run(w, 1.2); assert.equal(Math.round(p.hp), 100);
+});
+test('Паморозь студить, німе коло забирає сили й звук, вир підкидає', () => {
+  const [w, p] = fresh(); let a = rift(w, 'frost'); stand(p, a.x, a.y, a.z); p.warmth = 80; run(w, 4); assert.ok(p.warmth < 62, `${p.warmth}`);
+  a = rift(w, 'hush'); stand(p, a.x, a.y, a.z); p.stamina = 100; run(w, 2); assert.ok(p.stamina < 60); w.noise(p.x, p.z, 50, p); assert.ok(p.loud < 6);
+  a = rift(w, 'lift'); stand(p, a.x + 0.5, a.y, a.z); p.hp = 100; let top = 0; run(w, 1, () => { top = Math.max(top, p.y - a.y); }); assert.ok(top > 2, `висота ${top}`);
+});
+test('Камертон гуде біля знахідки й виводить її, футляр не пускає промені', () => {
+  const [w, p] = fresh(), a = rift(w, 'frost', (q) => q.find); p.gear.carry = w.make('tuner'); p.held = null; stand(p, a.find.x + 15, a.y, a.find.z); run(w, 0.5); const far = p.hum; assert.ok(far > 0);
+  stand(p, a.find.x + 6, a.y, a.find.z); run(w, 0.5); assert.ok(p.hum > far); stand(p, a.find.x + 1, a.y, a.find.z); run(w, 0.5);
+  const l = [...w.loot.values()].find((q) => q.it.item === 'frostbead'); assert.ok(l, 'з\'явилася'); assert.ok(w.riftTaken.has(a.id));
+  run(w, 1); assert.equal([...w.loot.values()].filter((q) => q.it.item === 'frostbead').length, 1); p.gear.carry = null; w.action(1, { type: 'take', uid: l.it.uid }); run(w, 0.5); assert.ok(p.gift.bleed < 1 && p.gift.rad > 0);
+  const c = w.make('leadcase'); assert.ok(c.cargo); w.dropNear(p, c); w.action(1, { type: 'put', uid: l.it.uid, to: { kind: 'cargo', owner: c.uid, cx: 0, cy: 0 } }); assert.equal(c.cargo[0]?.item, 'frostbead'); run(w, 0.5); assert.equal(p.gift.bleed, 1); assert.equal(p.gift.rad, 0);
+});
+test('Радіація: набирається у гнізді, маска зменшує, йодар виводить, багато шкодить', () => {
+  const [w, p] = fresh(), q = nestsNear(w, 0, 0, 1000, true)[0]; const clean = w.map.places.find((o) => o.kind === 'village'); assert.equal(fieldAt(w, clean.x, clean.z), 0);
+  p.field = q.level; p.open = 1; const take = (mask) => { p.gear.face = mask ? w.make('gasmask') : null; p.rad = 0; for (let i = 0; i < 100; i++) { stand(p, q.x, 0, q.z); p.vehicle = null; p.cheat = { god: true }; p.cheat = {}; p.hp = 100; w.step(TICK); } return p.rad; }; const bare = take(false), masked = take(true); assert.ok(bare > masked && masked >= 0, `${bare} ${masked}`);
+  stand(p, clean.x, w.map.terrain.height(clean.x, clean.z), clean.z); p.rad = 80; p.hp = 100; run(w, 6); assert.ok(p.hp < 99); const was = p.rad; w.stow(p, w.make('iodar')); w.action(1, { type: 'use', uid: [...p.gear.body.cargo, ...(p.gear.legs?.cargo ?? []), ...(p.gear.back?.cargo ?? [])].find((i) => i.item === 'iodar').uid }); run(w, 12); assert.ok(p.rad < was - 3, `${was} ${p.rad}`);
+});
+test('Заграва: попередження, шкода просто неба, дах рятує, зомбі завмирають', () => {
+  const [w, p] = fresh(); startStorm(w); assert.ok(said(w, /заграва/)); w.storm.t = 0.1; run(w, 6); assert.equal(w.storm.phase, 'peak'); assert.ok(dazed(w, { state: 'chase' })); const open = p.hp; run(w, 3); assert.ok(p.hp < open - 2, `${open} ${p.hp}`);
+  const b = w.map.buildings.find((q) => q.inside), i = b.inside; stand(p, (i.minX + i.maxX) / 2, w.map.terrain.height((i.minX + i.maxX) / 2, (i.minZ + i.maxZ) / 2) + 0.3, (i.minZ + i.maxZ) / 2); run(w, 0.5); p.hp = 80; p.rad = 0; run(w, 3); assert.ok(p.hp >= 79.9, `під дахом ${p.hp}`);
+  const n = w.storm.n; run(w, RIFT.peak); assert.equal(w.storm.phase, 'calm'); assert.equal(w.storm.n, n + 1); const s = w.save(), [u] = fresh(); assert.ok(u.load(JSON.parse(JSON.stringify(s)))); assert.equal(u.storm.n, n + 1);
+});
+test('Риболовля: клює, підсічка вчасно дає рибу, рано ні', () => {
+  const [w, p] = fresh(); p.gear.carry = w.make('rod'); p.held = null; const T = w.map.terrain; let at; for (let x = 0; x < 600 && !at; x += 0.5) if (T.height(x, 0) < 0.15) at = x - 1; stand(p, at, T.height(at, 0), 0); w.setInput(1, { yaw: -Math.PI / 2, pitch: -0.7 }); run(w, 0.4);
+  assert.equal(w.findInteract(p)?.kind, 'pond'); w.action(1, { type: 'interact' }); assert.equal(p.action?.type, 'fish'); w.action(1, { type: 'interact' }); assert.equal(p.action, null); run(w, 1);
+  w.action(1, { type: 'interact' }); assert.equal(p.action?.type, 'fish'); for (let i = 0; i < HUNT.bite[1] / TICK + 9 && !p.action.on; i++) { p.warmth = 90; w.step(TICK); } assert.ok(p.action.on); w.action(1, { type: 'interact' }); assert.ok(takeItem(p, 'fish', 1) || [...w.loot.values()].some((l) => l.it.item === 'fish')); assert.equal(ITEMS[ITEMS.fish.cooked].kind, 'food');
+});
+test('Сильце: ловить зайця, лише коли гравець далеко', () => {
+  const [w, p] = fresh(); let got = 0; for (let n = 0; n < 8; n++) { const it = w.make('snare'); w.stow(p, it); const f = w.locate(p, it.uid); w.useItem(p, f.it.uid); }
+  const set = [...w.loot.values()].filter((l) => l.it.set > 0); assert.ok(set.length >= 1, 'поставлено'); const [x, z] = [p.x, p.z]; for (const l of set) l.it.set = 2; run(w, 4); assert.ok(set.every((l) => l.it.set > 0), 'поруч не ловить');
+  stand(p, x + 40, w.map.terrain.height(x + 40, z), z); run(w, 4); assert.ok(set.every((l) => !(l.it.set > 0))); set[0].it.caught = true; delete set[0].it.sprung; stand(p, x, w.map.terrain.height(x, z), z); w.action(1, { type: 'take', uid: set[0].it.uid }); got = takeItem(p, 'rawmeat', 2) || [...w.loot.values()].some((l) => l.it.item === 'rawmeat'); assert.ok(got);
+});
+test('Сон: переводить годинник, лікує, забирає їжу; поруч зомбі не дають', () => {
+  const [w, p] = fresh(); w.time = 22; Object.assign(p, { food: 90, water: 90, hp: 50, warmth: 90, felt: 15 }); const it = w.make('bedroll'); w.dropNear(p, it); w.action(1, { type: 'gadget', uid: it.uid, do: 'sleep' }); assert.equal(p.action?.type, 'sleep'); run(w, 5); assert.ok(Math.abs(w.hour - 6.5) < 0.3, `${w.hour}`); assert.ok(p.hp > 75 && p.food < 75); assert.ok(p.alive);
+  w.spawnZombie(); Object.assign(w.zombies[0], { x: p.x + 6, z: p.z }); w.action(1, { type: 'gadget', uid: it.uid, do: 'sleep' }); assert.equal(p.action, null);
+});
+test('Зона: зсуви є, не в дорогах, гарячі місця фонять', () => {
+  const map = new ZoneMap(), w = new World({ map, seed: 5 }), p = w.addPlayer(1), a = nestsNear(w, p.x, p.z, 1500, true).flatMap((q) => q.list); assert.ok(a.length > 5, `${a.length}`); for (const r of a) assert.ok(!map.isRoad(r.x, r.z)); const npp = map.places.find((q) => q.kind === 'npp'); assert.ok(fieldAt(w, npp.x, npp.z) > 0.3);
+});

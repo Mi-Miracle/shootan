@@ -1,3 +1,4 @@
+import { dazed } from './rift.js';
 import { ZOMBIE, PLAYER } from './config.js';
 import { fallIll, soil } from './health.js';
 import { findSpace, putInCargo } from './inventory.js';
@@ -78,6 +79,7 @@ export function stepZombie(world, z, dt) {
   }
   if (!near || nd > ZOMBIE.activeRange) { z.pace = 0; return; }
 
+  if (dazed(world, z)) { z.dazed = true; z.pace = 0; z.vx = z.vz = 0; z.attack = 0; z.yaw += Math.sin(world.ticks * 0.7 + z.id) * dt * 0.1; if (z.state === 'chase') { z.state = 'idle'; z.target = null; z.timer = 4; } return; } z.dazed = false; // заграва: стоять і дивляться вгору
   z.cool -= dt; z.stun -= dt; z.dodge -= dt; z.growl -= dt;
   if (z.growl < 0) { z.growl = z.state === 'chase' ? rng.range(1.5, 4) : rng.range(7, 24); if (nd < 60) world.emit({ type: 'growl', id: z.id, kind: z.kind, x: z.x, y: z.y, z: z.z, angry: z.state === 'chase' }); }
 

@@ -26,6 +26,10 @@ export const RECIPES = {
   // Матеріали
   snap: { cat: 'mat', name: 'Зламати палицю на дрова', need: { stick: 1 }, out: ['wood', 1], time: 1.4, about: 'Голими руками' },
   hiderope: { cat: 'mat', name: 'Мотузка зі шкіри', need: { hide: 1 }, tool: 'knife', out: ['rope', 2], time: 3, about: 'Дві мотузки' },
+  rod: { cat: 'tool', name: 'Вудка', need: { stick: 1, rope: 1, wire: 1 }, tool: 'knife', out: ['rod', 1], time: 4, about: 'Візьми в руки, глянь на воду й тисни E. Клюне: тисни ще раз. Кишки чи сире м\'ясо в сумці підуть на наживку' },
+  snare: { cat: 'tool', name: 'Сильце', need: { wire: 1, stick: 1 }, out: ['snare', 1], time: 2.5, about: 'Постав у траві, відійди й повернися за кілька хвилин' },
+  tuner: { cat: 'tool', name: 'Камертон', need: { scrap: 1, wire: 1 }, tool: 'hammer', out: ['tuner', 1], time: 5, about: 'Гуде поруч зі знахідками, що ховаються в зсувах' },
+  leadcase: { cat: 'gear', name: 'Свинцевий футляр', need: { battery: 1, tin: 1 }, tool: 'toolbox', out: ['leadcase', 1], time: 7, about: 'Пластини старого акумулятора не пускають радіацію знахідок' },
   gutrope: { cat: 'mat', name: 'Мотузка з кишок', need: { guts: 2 }, out: ['rope', 1], time: 3, about: 'Міцна, хоч і пахне' },
   clothrope: { cat: 'mat', name: 'Мотузка з клаптів', need: { cloth: 3 }, out: ['rope', 1], time: 3, about: 'Скрутити й зав\'язати' },
   board: { cat: 'mat', name: 'Дошки', need: { wood: 2 }, tool: 'axe', out: ['board', 2], time: 4, about: 'Розколоти поліно вздовж' },
@@ -149,7 +153,7 @@ export const RECIPES = {
   metalchest: { cat: 'mat', name: 'Залізна скриня', need: { scrap: 7 }, tool: 'toolbox', out: ['metalchest', 1], time: 10, about: 'Найбільша зі скринь, що їх можна нести' },
 
   // Авто
-  carframe: { cat: 'car', name: 'Каркас «Запорожця»', need: { scrap: 8 }, tool: 'toolbox', frame: 'zaz', time: 9, about: 'Голий кузов на рівному місці перед тобою. Далі постав на нього двигун, двері, колеса та інше' },
+  carframe: { cat: 'car', name: 'Каркас «Січовика»', need: { scrap: 8 }, tool: 'toolbox', frame: 'zaz', time: 9, about: 'Голий кузов на рівному місці перед тобою. Далі постав на нього двигун, двері, колеса та інше' },
   cardoor: { cat: 'car', name: 'Двері авто', need: { scrap: 3 }, tool: 'toolbox', out: ['door', 1], time: 5, about: 'Підходять з будь-якого боку' },
   carhood: { cat: 'car', name: 'Капот', need: { scrap: 3 }, tool: 'toolbox', out: ['hood', 1], time: 5, about: 'Закриває двигун' },
   cartrunk: { cat: 'car', name: 'Кришка багажника', need: { scrap: 3 }, tool: 'toolbox', out: ['trunk', 1], time: 5, about: 'Для будь-якого авто' },

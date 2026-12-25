@@ -24,8 +24,8 @@ export class CheatMenu {
         <div class="make"><select id="c-a" aria-label="Тварина">${opt(SPECIES)}</select><button data-make="animal">Створити</button></div>
         <div class="make"><select id="c-v" aria-label="Авто">${opt(VEHICLES)}</select><button data-make="car">Створити</button></div>
         <div class="row"><button data-do="clear">Прибрати зомбі та хижаків поруч</button></div>
-        <h3>Час і погода</h3><div class="row">${[['Світанок', 5.5], ['День', 13], ['Вечір', 19.5], ['Ніч', 0]].map(([n, h]) => `<button data-h="${h}">${n}</button>`).join('')}</div><div class="row"><button data-rain="0">Ясно</button><button data-rain="0.5">Дощ</button><button data-rain="1">Злива</button></div>
-        <h3>Перенестися</h3><div class="make"><select id="c-p" aria-label="Місце">${named.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')}</select><button data-go>Перенести</button></div>
+        <h3>Час і погода</h3><div class="row">${[['Світанок', 5.5], ['День', 13], ['Вечір', 19.5], ['Ніч', 0]].map(([n, h]) => `<button data-h="${h}">${n}</button>`).join('')}</div><div class="row"><button data-rain="0">Ясно</button><button data-rain="0.5">Дощ</button><button data-rain="1">Злива</button><button data-do="storm">Заграва</button></div>
+        <h3>Перенестися</h3><div class="make"><select id="c-p" aria-label="Місце">${named.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')}</select><button data-go>Перенести</button></div><div class="row"><button data-do="rift">До найближчого зсуву</button></div>
         <label class="warp"><input type="checkbox" id="c-w"><span>Подвійне клацання по мапі (M) переносить туди</span></label>
       </section>
       <section class="c-r"><div class="find"><input id="c-q" type="search" placeholder="Знайти річ" aria-label="Знайти річ" autocomplete="off"><button data-close>Закрити</button></div><div class="chips">${Object.entries(TABS).map(([k, [n]]) => `<button data-tab="${k}">${n}</button>`).join('')}</div><div class="things" id="c-i"></div><p class="foot" id="c-s" role="status">Клацни річ, щоб отримати її</p></section></div>`);

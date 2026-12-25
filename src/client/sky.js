@@ -19,11 +19,11 @@ export class Sky {
     const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -0.0004; s.normalBias = 0.05; this.setShadowRange(65);
     this.hemi = new THREE.HemisphereLight('#fff', '#8a8068', 1);
     scene.add(this.sun, this.sun.target, this.hemi);
-    this.u = { top: { value: this.top }, hor: { value: this.horizon }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: C('#fff') }, night: { value: 0 }, t: { value: 0 } };
+    this.u = { top: { value: this.top }, hor: { value: this.horizon }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: C('#fff') }, night: { value: 0 }, t: { value: 0 }, storm: { value: 0 } };
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: this.u,
       vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position = p.xyww; }',
-      fragmentShader: `varying vec3 d; uniform vec3 top, hor, sunDir, sunCol; uniform float night, t;
+      fragmentShader: `varying vec3 d; uniform vec3 top, hor, sunDir, sunCol; uniform float night, t, storm;
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
         float fb(vec2 p){ return n(p)*.5 + n(p*2.1)*.27 + n(p*4.3)*.15 + n(p*8.7)*.08; }
@@ -39,6 +39,10 @@ export class Sky {
             vec2 sp = vec2(atan(v.x, v.z) * 110., v.y * 130.), g = floor(sp); c += step(.982, h(g)) * smoothstep(.16, .05, length(fract(sp) - .5)) * (.3 + h(g + 7.)) * smoothstep(.4, 1., night) * (1. - cl);
             c = mix(c, mix(hor * 1.06 + sunCol * .06, hor * .8, night), cl * .75);
           }
+          if (storm > .01) { // заграва: зелено-золоті завіси над фіолетовим небом
+            vec2 p = v.xz / (v.y + .25); float w = fb(p * 1.1 + t * .05) * 3.4, band = pow(.5 + .5 * sin(p.x * 2.1 + p.y * 1.3 + w + t * .35), 3.), ray = .55 + .45 * n(vec2(atan(v.x, v.z) * 26. + t * 1.6, t * .8));
+            vec3 a = mix(vec3(.1, .9, .5), vec3(1., .62, .12), smoothstep(.25, .8, fb(p * .8 - t * .03))); c = mix(c, vec3(.13, .05, .2) + hor * .35, storm * .75); c += a * band * ray * smoothstep(-.02, .3, v.y) * storm * (.85 + .25 * sin(t * 5.3)); 
+          }
           gl_FragColor = vec4(c, 1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -48,7 +52,7 @@ export class Sky {
   }
   setShadowRange(r) { this.range = r; const c = this.sun.shadow.camera; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); c.updateProjectionMatrix(); }
 
-  update(hour, focus, t, rain = 0) {
+  update(hour, focus, t, rain = 0, storm = 0) {
     this.rain = rain;
     const a = (hour - 6) / 12 * Math.PI, el = Math.sin(a), dir = new THREE.Vector3(Math.cos(a) * 0.9, el, 0.42).normalize();
     let i = 0; while (i < KEYS.length - 2 && el > KEYS[i + 1][0]) i++;
@@ -58,6 +62,7 @@ export class Sky {
     this.hemi.color.lerpColors(A[5], B[5], k); this.hemi.intensity = lerp(A[6], B[6], k);
     this.day = smoothstep(-0.12, 0.2, el); this.env = lerp(0.07, 0.5, this.day); this.scene.environmentIntensity = this.env;
     if (rain > 0) { const g = lerp(0.05, 0.44, this.day), c = new THREE.Color(g * 0.95, g, g * 1.05); this.top.lerp(c.clone().multiplyScalar(0.8), rain * 0.9); this.horizon.lerp(c, rain * 0.85); this.sun.intensity *= 1 - rain * 0.72; this.hemi.intensity *= 1 - rain * 0.12; }
+    this.u.storm.value = storm; if (storm > 0) { const f = 0.9 + 0.1 * Math.sin(t * 5.3); this.horizon.lerp(C('#6b7a3c'), storm * 0.6); this.top.lerp(C('#2a1a3d'), storm * 0.8); this.sun.color.lerp(C('#c9e07a'), storm); this.sun.intensity = lerp(this.sun.intensity, 1.5 * f, storm); this.hemi.color.lerp(C('#9ad08c'), storm * 0.8); this.hemi.intensity = lerp(this.hemi.intensity, 1.7 * f, storm); }
     this.scene.fog.density = this.haze * (1 + rain * 1.63);
     this.scene.fog.color.copy(this.horizon);
     this.u.sunDir.value.copy(dir); this.u.sunCol.value.copy(this.sun.color); this.u.night.value = 1 - smoothstep(-0.16, 0.04, el); this.u.t.value = t;

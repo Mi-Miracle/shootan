@@ -6,7 +6,7 @@ import { BRIDGES } from '../src/sim/geography.js';
 import { Builder } from '../src/sim/worldgen.js';
 import { smash } from '../src/sim/damage.js';
 import { ITEMS } from '../src/sim/items.js';
-import { PLAYER, ZONE_LIFE } from '../src/sim/config.js';
+import { PLAYER, TIME, ZOMBIE, ZONE_LIFE } from '../src/sim/config.js';
 
 const map = generateZone(), T = map.terrain, place = (n) => map.places.find((p) => p.name === n), struct = (t, f = () => true) => map.plan.structs.find((s) => s.type === t && f(s));
 const fresh = () => { for (const ci of [...map.chunks.keys()]) map.drop(ci); map.refresh(); const w = new World({ map, seed: 5 }); return [w, w.addPlayer('p')]; };
@@ -69,5 +69,5 @@ test('Зона: стада за ділянками, вбиті звірі й з�
   assert.ok(found, 'є звірі'); const a = w.animals.find((q) => q.cell !== undefined), ci = a.cell, count = () => w.animals.filter((q) => q.cell === ci && q.state !== 'dead').length, n = w.life.herdOf(map.chunks.get(ci)).n; a.state = 'dead'; a.dead = 0; w.life.cull(a);
   w.life.herds(); w.life.herds(); assert.ok(count() < n, 'не одразу'); w.life.culls = w.life.culls.map(([c, t]) => [c, t - 31]); for (let i = 0; i < 8; i++) w.life.herds(); assert.equal(count(), n);
   const types = new Set(), at = (ci, place) => w.life.herdOf({ ci, place })?.type; for (let i = 0; i < 3000; i++) types.add(at(i, null)); for (const t of ['bear', 'wolf', 'moose', 'horse', 'deer', 'fox', 'boar', 'hare']) assert.ok(types.has(t), t);
-  const c = place('Прип\'ять'); tele(w, p, c.x, c.z); run(w, 1); const z = w.zombies.find((q) => q.chunk !== undefined && !w.farFromPlayers(q.x, q.z, 250)), k = z.chunk; w.hurtZombie(z, 9999, p, 0, 0); assert.equal(w.life.slain.length, 1); w.zombies = w.zombies.slice(0, 40); w.life.slain[0][1] -= 29; run(w, 0.5); assert.equal(w.life.slain.length, 1); w.life.slain[0][1] -= 2; run(w, 1); assert.equal(w.life.slain.length, 0, `${k}`); assert.ok(new Set(w.zombies.map((q) => q.job)).size > 1);
+  const c = place('Прип\'ять'); tele(w, p, c.x, c.z); run(w, 1); const z = w.zombies.find((q) => q.chunk !== undefined && !w.farFromPlayers(q.x, q.z, 250)), k = z.chunk; w.hurtZombie(z, 9999, p, 0, 0); assert.equal(w.life.slain.length, 1); w.zombies = w.zombies.slice(0, 40); const back = ZOMBIE.respawnTime / TIME.secondsPerHour; w.life.slain[0][1] -= back - 1; run(w, 0.5); assert.equal(w.life.slain.length, 1); w.life.slain[0][1] -= 2; run(w, 1); assert.equal(w.life.slain.length, 0, `${k}`); assert.ok(new Set(w.zombies.map((q) => q.job)).size > 1);
 });

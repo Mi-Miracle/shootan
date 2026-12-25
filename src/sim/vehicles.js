@@ -2,6 +2,7 @@ import { CRASH, MATTER } from './config.js';
 import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash } from './damage.js';
 import { partFor } from './items.js';
 import { hash2 } from './rng.js';
+import { racksOf } from './racks.js';
 
 // len, wid, h: габарити; base: колісна база; off: швидкість поза дорогою; seat: очі водія [x, y, z], машина дивиться в -z
 // belt: низ вікон; cabin: від лобового до заднього скла; hood: чи є капот; lamp: [x, y] фари, якщо вона не на звичному місці; rear: двигун ззаду, повітряне охолодження
@@ -67,6 +68,12 @@ export function carDistance(v, x, z) {
   return Math.hypot(Math.max(0, Math.abs(lx) - d.wid / 2), Math.max(0, Math.abs(lz) - d.len / 2));
 }
 
+/** Куди йти, щоб опинитися біля дверей водія: довкола кузова, від рогу до рогу. Другим: чи вже на місці. */
+export function toDriverDoor(v, x, z) {
+  const d = VEHICLES[v.type], [lx, lz] = toLocal(v, x, z), q = Math.sign(d.seat[0]), hx = d.wid / 2 + 0.5, hz = d.len / 2 + 0.55, near = lx * q > d.wid / 2 - 0.05, end = lz < d.seat[2] ? -1 : 1;
+  const [gx, gz] = near ? [q * hx, d.seat[2]] : Math.abs(lz) > d.len / 2 - 0.05 ? [q * hx, Math.sign(lz) * hz] : [-q * hx, end * hz]; return [...toWorld(v, gx, gz), near && Math.abs(lz - d.seat[2]) < 0.75];
+}
+
 /** Виштовхує тіло з кузова. Повертає true, якщо було зіткнення. */
 export function pushFromCar(v, b, r) {
   const d = VEHICLES[v.type];
@@ -114,6 +121,7 @@ export function mountTrouble(v, slot, part, putting) {
 export function makeCar(world, spot, ready) {
   const type = spot.type, v = { uid: world.newId(), type, x: spot.x, z: spot.z, y: world.map.terrain.height(spot.x, spot.z), yaw: spot.yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, susp: [0, 0, 0, 0], slip: 0, speed: 0, steer: 0, spin: 0,
     hp: ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [], wear: freshWear() };
+  for (const s of racksOf(type)) v.att[s] = null;
   if (spot.frame) { bareFrame(v); return v; }
   const miss = ready ? [] : ['battery', 'plug', 'wheel1', 'wheel3'].filter(() => world.rng.chance(0.42));
   if (!ready) RARE.forEach(([s, c], i) => { if (hash2(spot.x, spot.z, 40 + i) < c) miss.push(s); });

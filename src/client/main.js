@@ -137,8 +137,8 @@ function handle(e) {
     case 'tune': sound.song(0.12, e.n, mine ? null : e); break;
     case 'scream': sound.scream(e, e.id); if (Math.hypot(e.x - me.x, e.z - me.z) < 12) shake = Math.min(1, shake + 0.4); break;
     case 'gut': sound.bite(e); fx.burst({ ...e, y: e.y + 0.2, kind: 'flesh' }, 16); break;
-    case 'call': sound.animal(e.kind, e, e.scared); break;
-    case 'bite': sound.bite(e); break;
+    case 'call': sound.animal(e.kind, e, e.scared, e.mood, e.id); break;
+    case 'bite': sound.bite(e); if (e.kind) sound.animal(e.kind, e, false, 'angry', e.id); break;
     case 'stone': sound.stone(e, e.k); fx.burst({ ...e, kind: 'ground' }, 3); break;
     case 'drop': sound.stone(e, 0.35); break;
     case 'throw': sound.swing(); vm.melee(); break;
@@ -168,7 +168,7 @@ function handle(e) {
     case 'mount': sound.break(e, 'metal', 0.35); break;
     case 'pop': sound.pop(e); fx.smoke(e.x, e.y, e.z, '#8f8a80', 0.3, 0.9, 0.4, 0.5); break;
     case 'crash': sound.crash(e, e.hit); fx.matter(e, 'metal', Math.min(40, 6 + e.hit * 2)); if (e.mat && e.mat !== 'metal') fx.matter(e, e.mat, 12); if (me.vehicle !== null) shake = Math.min(1, shake + e.hit / 14); break;
-    case 'thump': sound.hit(e); fx.burst({ ...e, kind: 'flesh' }, 8); break;
+    case 'thump': if (e.car) { sound.bang(e); fx.matter(e, 'metal', 6); if (me.vehicle !== null && Math.hypot(e.x - me.x, e.z - me.z) < 4) shake = Math.min(1, shake + 0.22); break; } sound.hit(e); fx.burst({ ...e, kind: 'flesh' }, 8); break;
     case 'horn': sound.horn(e); break;
     case 'enter': sound.door(e); if (me.vehicle !== null) { const v = w0().carOf(me); if (v && !carTrouble(v)) sound.starter(); } break;
     case 'death': setOpen(null); input.setActive(false); conn.save(); break;
@@ -247,7 +247,7 @@ function frame(now) {
     if (me.alive && me.hp < 30 && mode === 'play' && (beat -= dt) < 0) { beat = 0.6 + me.hp / 45; sound.heart(); }
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
+  sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; sound.wall ??= (q) => { const e = sound.ear, m = conn.me; return !w0().map.col.clear(q.x, (q.y ?? m.y) + 1.4, q.z, e.x, m.y + 1.6, e.z); }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
   sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), nv = started && me.alive && me.nv && !!worn.nv; sound.keen = !!worn.hear;
   if (nv !== seeing) { seeing = nv; renderer.toneMappingExposure = nv ? 2.6 : 0.95; amp.intensity = nv ? 0.95 : 0; renderer.domElement.classList.toggle('nv', nv); document.body.classList.toggle('nvon', nv); }
   torch.intensity = me.flashlight && me.alive && started && !car ? (w.heldItem(me)?.att?.under?.item === 'gunlight' ? 30 : worn.light ? 24 : 13) : 0; scenery.water.position.y = Math.sin(t * 0.5) * 0.04;

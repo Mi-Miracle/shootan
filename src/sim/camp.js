@@ -19,7 +19,7 @@ export const FUEL = { wood: 90, stick: 60, fat: 45 };
 export const makeFire = (world, x, y, z, fuel = CAMP.start) => { const id = world.newId(); return { id, uid: id, fire: true, x, y, z, fuel, level: 1, att: {} }; };
 /** Гнізда під модулі: на печі решітка не потрібна, там плита. */
 export const modSlots = (f) => ['fover', ...(f.level < 3 ? ['fgrate'] : []), 'fside1', 'fside2', 'froof'];
-export const foodSlots = (f) => [...(f.level > 2 ? ['pot2', 'pot3'] : []), ...modSlots(f).flatMap((s) => (f.att[s] ? GIVES[f.att[s].item]?.(+s.at(-1) || 1) ?? [] : []))];
+export const foodSlots = (f) => [...(f.level > 2 ? ['pot2', 'pot3'] : ['pot4']), ...modSlots(f).flatMap((s) => (f.att[s] ? GIVES[f.att[s].item]?.(+s.at(-1) || 1) ?? [] : []))];
 export const fireSlots = (f) => [...modSlots(f), ...foodSlots(f)];
 export const seats = (f) => ['fside1', 'fside2'].some((s) => f.att[s]?.item === 'logseat');
 export const maxFuel = (f) => CAMP.max * (f.level > 2 ? 2 : 1);
@@ -44,7 +44,7 @@ export function roast(it, dt, done, burn) {
   if (!d.cooked && d.burns && it.heat >= burn) { it.item = d.burns; return true; }
   return false;
 }
-const pieces = (c) => c.cargo.filter((i) => ITEMS[i.item].kind === 'food' && !ITEMS[i.item].rotten && i.item !== 'charred');
+const pieces = (c) => (c.cargo ?? []).filter((i) => ITEMS[i.item].kind === 'food' && !ITEMS[i.item].rotten && i.item !== 'charred');
 function stepPot(world, f, c, dt) {
   const say = () => world.emit({ type: 'sizzle', x: f.x, y: f.y, z: f.z });
   if (c.water > 0) {
@@ -53,7 +53,7 @@ function stepPot(world, f, c, dt) {
     let n = 0, food = 0; for (const i of l) { const d = ITEMS[i.item]; n += i.count; food += (ITEMS[d.cooked] ?? d).food * i.count; }
     c.cargo = c.cargo.filter((i) => !l.includes(i)); c.water -= 1; c.boil = 0; c.soup = { left: n, food: Math.round(food * CAMP.rich / n) }; say(); return;
   }
-  for (const i of c.cargo) if (roast(i, dt, CAMP.fry, CAMP.burn)) say();
+  for (const i of c.cargo ?? []) if (roast(i, dt, CAMP.fry, CAMP.burn)) say();
 }
 /** Сушарка: над вогнем швидко, без вогню нічого не відбувається. */
 function dryOut(it, dt) { it.heat = (it.heat ?? 0) + dt; const d = ITEMS[it.item]; if (!d.dried || it.heat < CAMP.dry) return false; it.item = d.dried; it.heat = 0; return true; }
@@ -63,7 +63,7 @@ export function stepFires(world, dt) {
     const was = f.fuel; f.fuel -= dt * burnRate(world, f); if (was > 0 && f.fuel <= 0) world.emit({ type: 'fireout', x: f.x, y: f.y, z: f.z });
     if (f.fuel <= 0) { f.fuel = Math.max(f.fuel, -999); continue; }
     const k = dt * cookRate(f), sizzle = () => world.emit({ type: 'sizzle', x: f.x, y: f.y, z: f.z });
-    for (const [s, it] of Object.entries(f.att)) { if (!it || ITEMS[it.item].kind === 'camp') continue; if (ITEMS[it.item].cook) stepPot(world, f, it, k); else if (s.startsWith('dry') ? dryOut(it, k) : roast(it, k, CAMP.roast, CAMP.burn)) sizzle(); }
+    for (const [s, it] of Object.entries(f.att)) { if (!it || ITEMS[it.item].kind === 'camp') continue; if (ITEMS[it.item].cook || ITEMS[it.item].boils) stepPot(world, f, it, k); else if (s.startsWith('dry') ? dryOut(it, k) : roast(it, k, CAMP.roast, CAMP.burn)) sizzle(); }
   }
   world.fires = world.fires.filter((f) => f.fuel > -300 || f.level > 1 || Object.values(f.att).some(Boolean)); // збудоване лишається
 }

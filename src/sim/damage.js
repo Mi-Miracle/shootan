@@ -1,4 +1,4 @@
-import { BREAK, CRASH, MATTER } from './config.js';
+import { BREAK, CRASH, MATTER, MAUL } from './config.js';
 import { VEHICLES, frontLid, toLocal, toWorld } from './vehicles.js';
 
 /* Руйнування: матеріали, крихкі речі у світі, вм'ятини, скло й деталі автомобілів. */
@@ -15,7 +15,7 @@ export const breakForce = (world, c) => { if (c.brk === undefined) return Infini
 export function smash(world, id, dx = 0, dz = 0, power = 4, by = null) {
   if (world.broken.has(id)) return false;
   const o = world.map.breakables[id], B = BREAK[o.kind]; world.broken.add(id); world.brokenHp.delete(id); for (const c of o.cols) c.gone = true;
-  world.emit({ type: 'break', id, kind: o.kind, mat: B.mat, x: o.x, y: o.y, z: o.z, dx, dz, power }); world.noise(o.x, o.z, B.noise, by);
+  world.emit({ type: 'break', id, kind: o.kind, mat: B.mat, x: o.x, y: o.y, z: o.z, dx, dz, power }); world.noise(o.x, o.z, B.noise, by); world.spill?.(id);
   for (const l of world.loot.values()) if (!l.fly && o.cols.some((c) => !c.cyl && l.x > c.minX - 0.1 && l.x < c.maxX + 0.1 && l.z > c.minZ - 0.1 && l.z < c.maxZ + 0.1 && Math.abs(l.y - c.maxY) < 0.2)) Object.assign(l, { vx: 0, vy: 0, vz: 0, grounded: false, fly: true }); // речі, що лежали зверху, падають
   if (B.mat === 'wood' && !B.tender && o.kind !== 'tree' && world.rng.chance(Math.min(1, o.vol * 14))) world.placeLoot(world.make('wood', o.vol > 0.5 ? 3 : 1), o.x + 0.3, o.y + 0.3, o.z);
   if (B.mat === 'metal' && !B.soft) world.placeLoot(world.make('scrap', o.kind === 'wreck' ? 4 : o.vol > 0.01 ? 2 : 1), o.x + 0.3, o.y + 0.3, o.z);
@@ -106,6 +106,23 @@ export function popTyre(world, v, i) {
   const [x, z] = toWorld(v, (i % 2 ? -1 : 1) * d.track / 2, (i < 3 ? -1 : 1) * d.base / 2); world.emit({ type: 'pop', x, y: v.y + 0.3, z }); world.noise(x, z, 26);
 }
 
+/**
+ * Зомбі чи звір б'є по авто з точки світу (x, z). Дістається тому, біля чого він стоїть: спершу сиплеться вікно, далі гнуться двері, аж поки їх не виб'ють.
+ * true: удар дістає водія. Так буває лише крізь отвір його власних дверей: удари по багажнику чи з іншого боку шкодять тільки машині.
+ */
+export function maul(world, v, x, z, dmg) {
+  const d = VEHICLES[v.type], W = v.wear, [lx, lz] = toLocal(v, x, z), hx = d.wid / 2, hz = d.len / 2, over = Math.abs(lx) - hx > Math.abs(lz) - hz, q = Math.sign(lx) || 1, near = over && lz > d.seat[2] - 0.95 && lz < d.seat[2] + 0.75, slot = q < 0 ? 'doorL' : 'doorR', door = v.att[slot];
+  if (near && q === Math.sign(d.seat[0]) && !door) return true;
+  const X = over ? q * hx : Math.max(-hx + 0.2, Math.min(hx - 0.2, lx)), Z = over ? Math.max(-hz + 0.2, Math.min(hz - 0.2, lz)) : Math.sign(lz) * hz, deep = Math.min(MAUL.dent, dmg * 0.0016), [gx, gz] = toWorld(v, X, Z);
+  world.emit({ type: 'thump', x: gx, y: v.y + 0.8, z: gz, car: true }); world.noise(gx, gz, 16);
+  const same = W.dents.find((o) => Math.hypot(o[0] - X, o[2] - Z) < 0.4); if (same) same[5] = Math.max(same[5], Math.min(MAUL.dent, same[5] + deep)); else if (W.dents.length < CRASH.dents) W.dents.push([X, d.belt * world.rng.range(0.55, 0.85), Z, over ? -q : 0, over ? 0 : -Math.sign(lz), deep, 0.3]); W.rev = (W.rev ?? 0) + 1;
+  if (over) {
+    const side = q < 0 ? 'left' : 'right'; W.beat ??= {}; W.beat[side] = (W.beat[side] ?? 0) + dmg; if (W.beat[side] > MAUL.glass && lz > d.cabin[0] - 0.2 && lz < d.cabin[1] + 0.2) glassGone(world, v, side, q * hx, d.belt + 0.25, Z);
+    if (near && door && (door.bash = (door.bash ?? 0) + dmg) >= MAUL.door) { door.bash = MAUL.door * 0.5; part(world, v, slot, 2, q * (hx + 0.5), 0.5, d.seat[2]); W.off[slot] = 0; world.noise(gx, gz, 30); }
+  } else if (lz < 0 && Math.abs(lz) - hz < 1 && world.rng.chance(MAUL.front)) crackFront(world, v, Math.max(-0.5, Math.min(0.5, lx)), d.belt + 0.2, 0.35);
+  if (!over && (d.rear ? lz > 0 : lz < 0)) v.hp = Math.max(0, v.hp - dmg * MAUL.motor); return false;
+}
+
 /** Влучання кулі або удар зброєю в точку світу. Повертає матеріал, у який влучило. */
 export function hitCar(world, v, x, y, z, def, by) {
   const d = VEHICLES[v.type], W = v.wear, [lx, lz] = toLocal(v, x, z), ly = y - v.y, hx = d.wid / 2, hz = d.len / 2, side = Math.abs(lx) / hx > Math.abs(lz) / hz, up = ly > d.belt + 0.03, cabin = lz > d.cabin[0] - 0.1 && lz < d.cabin[1] + 0.1;
@@ -126,6 +143,6 @@ export function hitCar(world, v, x, y, z, def, by) {
 export function mend(v) {
   const W = v.wear; W.dents = W.dents.map((q) => [...q.slice(0, 5), q[5] * 0.35, q[6]]).filter((q) => q[5] > 0.03);
   Object.assign(W, { web: [], holes: [], off: {}, bent: 0, glass: freshWear().glass, rev: (W.rev ?? 0) + 1 });
-  delete v.raw; for (const it of Object.values(v.att)) if (it) delete it.dye;
+  delete v.raw; for (const it of Object.values(v.att)) if (it) { delete it.dye; delete it.bash; } delete W.beat;
   for (const i of [1, 2, 3, 4]) if (v.att[`wheel${i}`]) delete v.att[`wheel${i}`].flat;
 }

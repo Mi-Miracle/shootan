@@ -50,16 +50,16 @@ export function stepAnimal(world, a, dt) {
   for (const q of world.players.values()) if (q.alive) { const l = Math.hypot(q.x - a.x, q.z - a.z); if (l < d) { d = l; p = q; } }
   if (!p || d > ANIMALS.active) { a.pace = 0; return; }
   a.cool -= dt; a.timer -= dt; a.sense -= dt; a.call -= dt;
-  if (a.call < 0) { a.call = r.range(14, 60); if (d < 70 && a.state !== 'flee') world.emit({ type: 'call', kind: a.type, x: a.x, y: a.y, z: a.z }); }
-  const flee = (x, z, t) => { if (a.state !== 'flee' && d < 80) world.emit({ type: 'call', kind: a.type, x: a.x, y: a.y, z: a.z, scared: true }); const y = Math.atan2(a.x - x, a.z - z) + r.range(-0.5, 0.5); a.state = 'flee'; a.timer = t; a.tx = a.x + Math.sin(y) * 45; a.tz = a.z + Math.cos(y) * 45; };
+  if (a.call < 0) { a.call = r.range(14, 60); if (d < (a.type === 'wolf' ? 150 : 90) && a.state !== 'flee') world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, ...(a.state === 'attack' && { mood: 'angry' }) }); if (a.state === 'attack') a.call = r.range(2.5, 5); }
+  const flee = (x, z, t) => { if (a.state !== 'flee' && d < 80) world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, scared: true }); const y = Math.atan2(a.x - x, a.z - z) + r.range(-0.5, 0.5); a.state = 'flee'; a.timer = t; a.tx = a.x + Math.sin(y) * 45; a.tz = a.z + Math.cos(y) * 45; };
   if (a.sense < 0) {
     a.sense = 0.25;
     const k = sees(world, a, p, d, S.see, !S.home, S.h * 0.9), fire = flames(world).find((f) => Math.hypot(f.x - a.x, f.z - a.z) < 13);
     if (S.hunter) {
       if (fire) flee(fire.x, fire.z, 4); // хижаки бояться вогню
-      else if (k > 0 && a.state !== 'attack' && a.state !== 'flee') for (const b of world.animals) if (b.type === a.type && b.state !== 'dead' && Math.hypot(b.x - a.x, b.z - a.z) < 25) { b.state = 'attack'; b.target = p.id; b.timer = 9; }
+      else if (k > 0 && a.state !== 'attack' && a.state !== 'flee') for (const b of world.animals) if (b.type === a.type && b.state !== 'dead' && Math.hypot(b.x - a.x, b.z - a.z) < 25) { if (b.state !== 'attack') b.call = r.range(0, 1.2); b.state = 'attack'; b.target = p.id; b.timer = 9; }
       if (k > 0 && a.state === 'attack') a.timer = 9;
-    } else if (S.guard && k > 0 && d < S.guard && p.vehicle === null && a.state !== 'flee') { if (a.state !== 'attack') world.emit({ type: 'call', kind: a.type, x: a.x, y: a.y, z: a.z }); a.state = 'attack'; a.target = p.id; a.timer = 6; }
+    } else if (S.guard && k > 0 && d < S.guard && p.vehicle === null && a.state !== 'flee') { if (a.state !== 'attack') world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, mood: 'angry' }); a.state = 'attack'; a.target = p.id; a.timer = 6; }
     else if (a.state !== 'attack' && k > (a.state === 'flee' ? 0 : 0.12)) flee(p.x, p.z, r.range(3, 6));
     else if (k > 0 && a.state !== 'flee' && a.state !== 'attack') { a.state = 'alert'; a.timer = 2; a.tx = p.x; a.tz = p.z; }
     if (a.scare && a.state !== 'attack') { const s = a.scare; if (S.hunter ? s.k > 0.75 : s.k > 0.15) flee(s.x, s.z, r.range(3, 7)); else if (a.state !== 'flee') { a.state = 'alert'; a.timer = 2.5; a.tx = s.x; a.tz = s.z; } }
@@ -97,6 +97,6 @@ export function stepAnimal(world, a, dt) {
 export function hurtAnimal(world, a, dmg, p, dx, dz) {
   if (a.state === 'dead') return;
   const S = SPECIES[a.type]; a.hp -= dmg; a.vx += dx * 2; a.vz += dz * 2;
-  if (a.hp <= 0) { a.state = 'dead'; a.dead = 0; a.vy = Math.min(4, Math.hypot(a.vx, a.vz) * 0.3); if (world.life) world.life.cull(a); else world.animalRespawns.push({ type: a.type, t: ANIMALS.respawn }); world.emit({ type: 'call', kind: a.type, x: a.x, y: a.y, z: a.z, scared: true }); return; }
+  if (a.hp <= 0) { a.state = 'dead'; a.dead = 0; a.vy = Math.min(4, Math.hypot(a.vx, a.vz) * 0.3); if (world.life) world.life.cull(a); else world.animalRespawns.push({ type: a.type, t: ANIMALS.respawn }); world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, mood: 'death' }); return; }
   if (S.bite && p.id !== null) for (const b of world.animals) { if (b.type === a.type && b.state !== 'dead' && (b === a || (S.hunter && Math.hypot(b.x - a.x, b.z - a.z) < 30))) { b.state = 'attack'; b.target = p.id; b.timer = 10; } } else a.scare = { x: p.x, z: p.z, k: 1 };
 }

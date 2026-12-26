@@ -72,6 +72,7 @@ export class ZombieView {
     if (dt === 0) this.wait.pop()?.(); // у меню потроху готуємо шоломи й рюкзаки, щоб не затинатися в грі
     const seen = new Set();
     for (const z of world.zombies) {
+      if (z.side) continue; // живих людей малює folk3d.js
       const d = Math.hypot(z.x - cam.x, z.z - cam.z); if (d > this.range) continue;
       seen.add(z.id); let b = this.map.get(z.id); if (b && b.wear !== wearKey(z)) { this.drop(b); b = null; }
       if (!b) { b = new Body(z); this.map.set(z.id, b); this.scene.add(b.root); if (z.state === 'dead') b.update(z, 1, t); }

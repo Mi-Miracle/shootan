@@ -6,10 +6,12 @@ import { P, ball, box, cyl, merge, mergeVertices, part, vertexMat } from './part
 import { CROWN, WILD_PROPS } from './foods3d.js';
 import { isFruit } from '../sim/wild.js';
 import { PROPS, propMats } from './props3d.js';
-import { FOLIAGE, detailTexture, islandTexture, leafMaterial, makeMaterials } from './textures.js';
+import { FOLIAGE, detailTexture, leafMaterial, makeMaterials } from './textures.js';
 import { ZONE_PROPS } from './zoneprops.js';
 import { fallen, ruined } from './homeprops.js';
 import './placeprops.js';
+import { PIT, mound } from '../sim/village.js';
+import './village3d.js';
 import { wreckGeo, wreckMats } from './vehicles3d.js';
 
 let DETAIL = null;
@@ -29,20 +31,6 @@ export function groundMaterial(map, { uniforms = {}, head = '', paint = '' } = {
   };
   return m;
 }
-function terrainMesh(map, island) {
-  const T = map.terrain, n = T.cells + 1, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
-  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
-    const i = z * n + x;
-    pos.set([x * T.cell - T.half, T.heights[i], z * T.cell - T.half], i * 3); uv.set([x / T.cells, 1 - z / T.cells], i * 2);
-    if (x < T.cells && z < T.cells) idx.push(i, i + n, i + 1, i + 1, i + n, i + n + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = groundMaterial(islandTexture(island));
-  const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true;
-  return mesh;
-}
-
 let MATS = null; const materials = () => { if (!MATS) { MATS = makeMaterials(); for (const m of [MATS.roofR, MATS.roofG, MATS.roofB]) m.side = THREE.DoubleSide; } return MATS; };
 /** Накопичує трикутники однієї поверхні без проміжних геометрій: у місті на ділянку припадають тисячі коробок. */
 class Faces {
@@ -178,7 +166,7 @@ function* plants(map, group, lods, note, cardsOf = null) {
 
 const H4 = Math.PI / 4, GEOS = {}; let GLASSY = null, RUSTY = null, WIRE = null;
 const glassMats = () => GLASSY ??= propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; });
-const TALL = /^(roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|truck|buswreck|btr|bigpipe|seabox)/;
+const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|truck|buswreck|btr|bigpipe|seabox)/;
 const quiet = new Set(['rebar', 'logseat', 'radio', 'helm', 'guitar', 'capsule', 'cement', 'papers', 'books', 'rubble', 'debris', 'boards', 'bottles', 'toys', 'gasmasks', 'carpet', 'poster', 'board', 'noticeboard', 'ivy', 'mural', 'picture', 'doorfall', 'mattress', 'rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox', 'winframe']);
 const D = '#6d4c30', D2 = '#5a3d26';
 const EXTRA = {
@@ -258,6 +246,8 @@ function decor(map, put) {
 }
 
 /** Трава лише навколо камери: клітинки світу завжди дають той самий кущик. */
+/** Назад із повороту споруди. */
+const turned = (q, x, z) => [[x, z], [-z, x], [-x, -z], [z, -x]][q % 4];
 export class Grass {
   constructor(map, scene, time) {
     this.map = map; this.R = 44; this.step = 0.62; this.max = 14000; this.last = null; this.density = 1;
@@ -272,7 +262,7 @@ export class Grass {
     if (this.last && Math.hypot(x - this.last[0], z - this.last[1]) < 5) return;
     this.last = [x, z];
     const { step: st, R, terrain, map: M } = this, a = this.mesh.instanceMatrix.array, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
-    const houses = M.buildings.filter((b) => b.inside && Math.hypot(b.x - x, b.z - z) < R + Math.max(14, b.w ?? 0, b.d ?? 0)).map((b) => b.inside);
+    const houses = M.buildings.filter((b) => b.inside && Math.hypot(b.x - x, b.z - z) < R + Math.max(14, b.w ?? 0, b.d ?? 0)).flatMap((b) => (b.apron ? [b.apron, ...(b.mound ? [] : [b.inside])] : [b.inside])), hills = M.buildings.filter((b) => b.mound && Math.hypot(b.x - x, b.z - z) < R + 20);
     let n = 0; const max = this.max * this.density, k = Math.ceil(R / st), cx = Math.round(x / st), cz = Math.round(z / st);
     for (let i = -k; i <= k && n < max; i++) for (let j = -k; j <= k && n < max; j++) {
       const gx = cx + i, gz = cz + j, h = hash2(gx, gz, 1), d = Math.hypot(i, j) * st;
@@ -280,7 +270,7 @@ export class Grass {
       const wx = (gx + hash2(gx, gz, 2) - 0.5) * st, wz = (gz + hash2(gx, gz, 3) - 0.5) * st;
       if (Math.abs(wx) > this.edge || Math.abs(wz) > this.edge || M.isRoad(wx, wz) || noise2(wx / 7, wz / 7, 4) < 0.24) continue;
       if (this.beds?.some((b) => { const dx = wx - b.x, dz = wz - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw); return Math.abs(dx * c - dz * s) < 1.42 && Math.abs(dx * s + dz * c) < 0.62; })) continue; // на грядці трава не росте
-      const y = terrain.height(wx, wz);
+      let y = terrain.height(wx, wz); for (const b of hills) if (Math.abs(wx - b.x) < 12.6 && Math.abs(wz - b.z) < 12.6) y = b.y + PIT + mound(...turned(b.rot, wx - b.x, wz - b.z)) - 0.1;
       if (y < 2.3 || houses.some((b) => wx > b.minX - 0.3 && wx < b.maxX + 0.3 && wz > b.minZ - 0.3 && wz < b.maxZ + 0.3)) continue;
       const sc = 0.7 + hash2(gx, gz, 5) * 0.9;
       m4.compose(p.set(wx, y - 0.02, wz), q.setFromAxisAngle(up, h * 40), s.set(sc, sc, sc)).toArray(a, n++ * 16);
@@ -332,12 +322,3 @@ export function makeWater(scene, time, size = 4000) {
   water.rotation.x = -Math.PI / 2; scene.add(water); return water;
 }
 export const finish = (it) => { for (let r = it.next(); ; r = it.next()) if (r.done) return r.value; };
-
-export function buildScenery(map, island, scene) {
-  const time = { value: 0 }, patch = finish(buildPatch(map, terrainMesh(map, island), map.breakables)); scene.add(patch.group);
-  let world = null, done = new Set(), reach = 1; const { flip, look, lods } = patch, picks = new PickSync(() => flip);
-  /** Ховає зламане у цьому світі й повертає ціле, якщо світ новий. */
-  const sync = (w) => { if (w !== world) { world = w; for (const id of done) if (!w.broken.has(id)) flip(id, false, w.broken); done = new Set([...done].filter((id) => w.broken.has(id))); } if (done.size !== w.broken.size) for (const id of w.broken) if (!done.has(id)) { done.add(id); flip(id, true, w.broken);} picks.update(w); };
-  const water = makeWater(scene, time), grass = new Grass(map, scene, time);
-  return { grass, water, time, group: patch.group, update: (cam) => { grass.update(cam.x, cam.z); lodStep(lods, cam, reach); }, sync, look, setReach: (v) => { reach = v; for (const l of lods) l.on = -1; } };
-}

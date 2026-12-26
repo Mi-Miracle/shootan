@@ -1,3 +1,5 @@
+import { TRADE } from './config.js';
+import { havensOf } from './haven.js';
 import { SPECIES, makeAnimal } from './animals.js';
 import { clamp } from './rng.js';
 import { allItems } from './inventory.js';
@@ -8,6 +10,8 @@ import { spotsNear, stainAt } from './radiation.js';
 import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
 import { RIFTS, nestsNear, startStorm } from './rift.js';
 import { KINDS, rollZombie } from './zombies.js';
+import { SIDES, muster } from './people.js';
+import { goalText, ready } from './tasks.js';
 
 /*
  * Чит-меню для тестів. Працює, лише коли world.cheats === true: це вмикає LocalConnection.
@@ -44,6 +48,7 @@ export const KITS = {
   shop: { name: 'Крамниця й ліки', items: [['sausage'], ['lard'], ['cheese', 2], ['canfish'], ['cancorn'], ['noodles', 2], ['popcorn'], ['honey'], ['cookies', 3], ['chips', 2], ['juice'], ['kvass'], ['mineral'], ['pepperdram'], ['plaster', 8], ['sponge', 2], ['spirit'], ['ointment'], ['syrup'], ['heatpack', 4], ['ammonia', 2], ['glucose', 3], ['thermometer']] },
   junk: { name: 'Мотлох на деталі', items: [['screwdriver'], ['phone'], ['remote'], ['calculator'], ['handheld'], ['camera'], ['cassetteplayer'], ['receiver'], ['laptop'], ['wallclock'], ['kettle'], ['iron'], ['hairdryer'], ['fan'], ['drill'], ['desklamp'], ['toycar'], ['rubberboot'], ['sewbox']] },
   keeps: { name: 'Речі на згадку', items: [['badge'], ['stamps'], ['silvercoin'], ['motanka'], ['puzzle'], ['cassette'], ['teddy'], ['medal'], ['pocketwatch'], ['oldphoto'], ['pysanka'], ['chessknight'], ['porcelain'], ['ring']] },
+  money: { name: 'На базар', items: [['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['laptop'], ['camera'], ['veilgland'], ['medal']] },
   tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
 };
 
@@ -52,7 +57,7 @@ const blocked = (w, x, z, r) => w.map.col.near(x, z, r + 0.5).some((c) => (c.cyl
 /** Вільне місце попереду гравця, а як нема, то хоч десь поруч. */
 function spot(w, p, r, gap) { for (let k = 0; k < 4; k++) for (let i = 0; i < 12; i++) { const [x, z] = near(p, r + k * 2.5, (i % 2 ? 1 : -1) * i * 0.26); if (w.map.terrain.height(x, z) > 0.4 && !blocked(w, x, z, gap) && w.vehicles.every((v) => carDistance(v, x, z) > gap + 0.5)) return [x, z]; } return null; }
 
-const full = (w, id, n) => { const d = ITEMS[id]; return w.make(id, clamp(Math.round(n) || 1, 1, 99), d.cap || d.mag ? { ammo: d.cap ?? d.mag } : {}); };
+const full = (w, id, n) => { const d = ITEMS[id]; return w.make(id, clamp(Math.round(n) || 1, 1, Math.max(99, d.stack ?? 1)), d.cap || d.mag ? { ammo: d.cap ?? d.mag } : {}); };
 const pack = (w, p, it) => { if (!w.stow(p, it, true, false)) w.dropNear(p, it); };
 
 function give(w, p, id, n = 1) {
@@ -98,6 +103,12 @@ export function cheat(w, p, a) {
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
     case 'spot': { let s = null; for (const d of [200, 500, 1500, 4000]) { s = spotsNear(w.map, p.x, p.z, d).filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > q.r + 12).sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0]; if (s) break; } if (!s) { w.say(p, 'Поблизу немає гарячих плям'); break; } go(w, p, s.x + s.r + 6, s.z); p.yaw = Math.atan2(p.x - s.x, p.z - s.z); w.say(p, `Попереду гаряча пляма, фон ${Math.round(stainAt(w.map, s.x, s.z) * 100)}%`); break; }
+    case 'haven': { const l = havensOf(w.map), h = l[(p.havenNo = ((p.havenNo ?? -1) + 1) % l.length)]; go(w, p, h.x, h.z); w.say(p, `${h.name}: ти тут`); break; }
+    case 'trust': p.trust = (p.trust ?? 0) >= TRADE.trust ? 0 : TRADE.trust; p.grudge = {}; w.trade.clear(); w.say(p, p.trust ? 'Торговці вважають тебе своїм. Товар оновлено' : 'Для торговців ти знову чужий. Товар оновлено'); break;
+    case 'goal': { const l = (p.tasks ?? []).filter((t) => t.at && !ready(p, t)), t = l[(p.goalNo = ((p.goalNo ?? -1) + 1) % (l.length || 1))]; if (!t) { w.say(p, 'Немає завдання з місцем на мапі'); break; } go(w, p, t.at.x + Math.min(60, t.at.r * 0.7), t.at.z); w.say(p, goalText(t)); break; }
+    case 'done': for (const t of p.tasks ?? []) { t.got = t.n; if (t.kind === 'hunt') t.from = (p.deeds[t.key] ?? 0) - t.n; if (t.kind === 'bring' && t.item) give(w, p, t.item, t.n); if (t.kindOf) give(w, p, Object.keys(ITEMS).find((i) => ITEMS[i].kind === t.kindOf)); if (t.kind === 'fetch') { const it = w.make('parcel'); it.task = t.id; t.put = it.uid; pack(w, p, it); } } w.say(p, p.tasks?.length ? 'Лишилося віддати завдання' : 'Завдань немає'); break;
+    case 'rep': { const v = (p.rep?.order ?? 0) > 0 ? -60 : 60; p.rep = { loner: v, order: v, free: v }; for (const z of w.zombies) z.squad?.foes.clear(); w.say(p, v > 0 ? 'Для всіх угруповань ти свій' : 'Усі угруповання вважають тебе ворогом'); break; }
+    case 'squad': if (SIDES[a.kind]) { const s = spot(w, p, 22, 1); if (s) muster(w, { key: `cheat${w.newId()}`, side: a.kind, kind: 'camp', x: s[0], z: s[1], n: clamp(a.n ?? 3, 1, 8) }, 0); } break;
     case 'dose': p.rad = clamp((p.rad ?? 0) + 20, 0, 100); p.dust = clamp((p.dust ?? 0) + 30, 0, 100); p.inner = clamp((p.inner ?? 0) + 25, 0, 100); w.say(p, 'Доза +20, пил +30, всередині +25'); break;
     case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;
     case 'animal': if (SPECIES[a.kind]) { const s = spot(w, p, 14, 0.8); if (s) w.animals.push(Object.assign(makeAnimal(w, a.kind, ...s), { herd: w.newId() })); } break;

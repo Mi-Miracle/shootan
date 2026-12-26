@@ -1,5 +1,6 @@
 import { FLOOR, STAIR, ZONE_BLOCKS, facade, flight, slab } from './blocks.js';
 import { FURNISH, Room } from './rooms.js';
+import { person } from './village.js';
 import { barrel, crate, shelf, workbench } from './worldgen.js';
 
 /*
@@ -85,7 +86,7 @@ export const LANDMARKS = {
     size(b, n * 3 + 3, 9, 5.4); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 3.1; for (const k of i % 2 ? [0] : [0, 1]) { b.prop(`container:${rng.int(0, 3)}`, x, 0, 0, null, k * 2.6); hid(b, x, k * 2.6, 0, 2.44, 2.6, 6.06); } }
     b.ladder(-(n - 1) / 2 * 3.1, -3.27, 2, 0, 5.2, 0.9); b.box((n - 1) / 2 * 3.1, -0.4, 3.8, 1.8, 1.6, 1.1, 'concrete'); b.loot('military', -(n - 1) / 2 * 3.1, 5.22, 1); if (n > 1) b.loot('military', -(n - 3) / 2 * 3.1, 2.62, 1); b.loot('garage', 0, 0.05, 4.4);
   },
-  camp(b, rng) { size(b, 9, 9, 2); b.prop('firepit', 0, 0, 0, null, 0); for (const [x, z, q] of [[0, 1.9, 0], [1.9, 0, 1], [-1.9, 0.2, 1]]) b.prop('logseat', x, z, q, null, 0); b.prop('tent', -2.6, -3, 0, null, 0); b.prop('tent', 2.4, -3.1, 0, null, 0); b.prop('bottles', 0.9, 1, 0, null, 0); b.prop('debris', -1, 1, 0, null, 0); b.prop('guitar', 1.9, 0.6, 1, null, 0.36); crate(b, 3.6, 1.4, 0); b.loot('military', 3.6, 1.02, 1.4); b.loot('home', -2.6, 0.05, -2.8); b.loot('home', 2.4, 0.05, -2.9); b.loot('shop', 0.8, 0.05, 1.6); },
+  camp(b, rng, { folk }) { size(b, 9, 9, 2); if (folk) { person(b, 'sirnyk', 0.35, 0, 1.75, 2, 'log'); person(b, 'zhuk', -1.75, 0, 0.3, 1, 'guitar'); person(b, 'lom', 0.9, 0, -1.9, 0); b.b.home = 'camp'; const [x, z] = b.rotXZ(0, 0); b.b.hearth = { x, z }; } else b.prop('firepit', 0, 0, 0, null, 0); for (const [x, z, q] of [[0, 1.9, 0], [1.9, 0, 1], [-1.9, 0.2, 1]]) b.prop('logseat', x, z, q, null, 0); b.prop('tent', -2.6, -3, 0, null, 0); b.prop('tent', 2.4, -3.1, 0, null, 0); b.prop('bottles', 0.9, 1, 0, null, 0); b.prop('debris', -1, 1, 0, null, 0); if (!folk) b.prop('guitar', 1.9, 0.6, 1, null, 0.36); crate(b, 3.6, 1.4, 0); if (folk) return; b.loot('military', 3.6, 1.02, 1.4); b.loot('home', -2.6, 0.05, -2.8); b.loot('home', 2.4, 0.05, -2.9); b.loot('shop', 0.8, 0.05, 1.6); },
   heli(b, rng) { size(b, 9, 20, 4); b.prop('heli', 0, 0, 0, null, 0); hid(b, 0, 0, 2, 2.5, 1.3, 9); hid(b, 0, 1.3, 1.6, 2.3, 1.2, 7.4); hid(b, 0, 1.4, -6.5, 0.8, 0.7, 8); for (const s of [-1, 1]) hid(b, s * 1.9, 0.8, 2, 1.4, 0.6, 2.2); b.loot('military', 2.6, 0.05, 5); b.loot('medical', -2.4, 0.05, 0); b.loot('military', 3.4, 0.05, -1); },
 
   // ---------- схованки вздовж доріг ----------

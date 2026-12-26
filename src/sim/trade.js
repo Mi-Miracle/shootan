@@ -1,0 +1,185 @@
+import { TRADE } from './config.js';
+import { dayRng, forbids, havenAt, havensOf } from './haven.js';
+import { freshHealth } from './health.js';
+import { deed } from './journal.js';
+import { ITEMS } from './items.js';
+import { mend } from './damage.js';
+import { clamp } from './rng.js';
+import { KEEPSAKES } from './sundries.js';
+import { VEHICLES } from './vehicles.js';
+import { folkBy, talkable } from './people.js';
+import { countItem, inside, takeItem } from './inventory.js';
+
+/*
+ * Торгівля: ціни в купонах, товар на прилавках, обмін і послуги.
+ * Ціна речі (value) однакова для всіх, торговець лише множить її: дає менше (sell), просить більше (buy). Що більше наторгуєш (p.trust), то кращі умови.
+ * Прилавок (world.trade: торговець → { day, cash, stock, back }) щодня новий і залежить від зерна й дня; back: що здали гравці, його можна викупити до завтра.
+ */
+const KEEP = Object.fromEntries(KEEPSAKES.map((k) => [k, 90]));
+/** Ціни, які не вгадати з властивостей речі. */
+export const PRICE = {
+  coupon: 1, ...KEEP, silvercoin: 220, medal: 260, pocketwatch: 240, ring: 300, porcelain: 130, badge: 60, stamps: 80,
+  pistol: 900, tt: 1000, cobalt: 1100, glock: 1700, uzi: 2200, mp5: 2900, borz: 420, ppsh: 2700, aksu: 3600, ak: 4400, akm: 5200, sks: 3400, vss: 8200, rifle: 4000, svd: 7600, mosincut: 2200, shotgun: 1500, sawnoff: 1000, pump: 2600, saiga: 4200, pipegun: 120, pipeshot: 220, crossbow: 800,
+  ammo9: 3, ammo25: 3, ammo12: 6, ammo545: 4, ammo39: 5, ammo762: 8, ammo939: 10, bolt: 12,
+  reddot: 700, scope: 1300, holo: 900, longscope: 1900, laser: 450, silencer: 1500, bottlesil: 25, pipesil: 260, brake: 420, grip: 320, stock: 260, gunlight: 340, gunlight2: 650,
+  magborz: 70, bigmag: 520, drumppsh: 380, magvss: 420, magsvd: 320, magsaiga: 300,
+  bandage: 30, plaster: 8, sponge: 45, splint: 50, tourniquet: 70, suture: 170, medkit: 420, spirit: 60, iodine: 60, pills: 70, painkillers: 25, charcoal: 20, vitamins: 20, salts: 25, morphine: 260, adrenaline: 280, bloodkit: 90, bloodbag: 240, saline: 120, bloodtest: 60, chlorine: 12, ivset: 60, ointment: 70, syrup: 60, heatpack: 35, ammonia: 30, glucose: 15, thermometer: 60,
+  dosstrip: 40, bloodmeter: 900, iodide: 45, sorbent: 70, flush: 90, marrow: 480, settler: 45, wardpen: 420, soap: 35, decon: 220, iodar: 80, wolfbrew: 150, shadebrew: 220, springbrew: 200, calmbrew: 200, stonebrew: 220,
+  water: 25, canteen: 90, waterskin: 60, thermos: 110, mre: 170, ration: 130, salt: 6, sugar: 8, tealeaf: 3, coffee: 14, mint: 3, chamomile: 3, fireweed: 3, rosehip: 3, flour: 12, buckwheat: 12, deathcap: 1, flyagaric: 1, rotmeat: 1, charred: 1, skewburnt: 1, glowfin: 90, glowfillet: 60, seabass: 70, catfish: 60, pike: 50, carp: 45, energy: 45, tonic: 60,
+  map: 40, compass: 50, lighter: 45, firesteel: 60, screwdriver: 45, pliers: 55, handsaw: 80, multitool: 380, stashnote: 120, torch: 8, flare: 40, lamp: 70, penlight: 60, torchlight: 160, searchlight: 380, dosimeter: 260, tuner: 280, beeper: 340, seeker: 1100, oracle: 2600, radiometer: 620, spectro: 1500, clicker: 120, alarm: 60, harmonica: 90, digstick: 12, rod: 110, spinrod: 260, fishtrap: 60, snare: 30,
+  cells: 25, circuit: 45, spring: 12, rubber: 15, thread: 10, bulb: 15, plastic: 10, motor: 70, lens: 40, paper: 5, lockpick: 70, wheat: 6, compost: 6, jar: 10, haunch: 60, wood: 10, stick: 2, stone: 1, rope: 45, bottle: 5, tin: 5, hide: 45, tanned: 90, cloth: 12, board: 14, nails: 2, wire: 15, glue: 30, powder: 25, bone: 8, guts: 8, fat: 14, feather: 2, antler: 70, scrap: 14, matches: 2, tossbolt: 3, gutline: 15, fishline: 40, braidline: 120, bonehook: 6, fishhook: 8, spoonlure: 35, bobber: 10, worm: 2, maggot: 2,
+  veilgland: 420, springtendon: 360, thirdeye: 460, bilesac: 320, floatbone: 380, lancet: 30, twinfang: 140, glowantler: 260, bearmarrow: 320, quill: 45, rotorgan: 60,
+  blackpebble: 7500, binocs: 480, monocle: 300, petard: 35, molotov: 90, smokecan: 160, grenade: 420, bookcraft: 260, bookmedic: 260, bookhunt: 220, bookcook: 200, bookauto: 240, booklocks: 320, bookgarden: 180,
+  cleankit: 180, gunoil: 90, gunkit: 380, whetstone: 50, tape: 30, sewkit: 80, armorkit: 260, pot: 90, tinpot: 25, tripod: 60, spit: 50, grill: 80, rack: 60, logseat: 30, canopy: 90,
+  engine: 1800, carb: 420, gen: 480, rad: 420, door: 260, hood: 240, trunk: 220, seat: 160, battery: 520, plug: 90, wheel: 340, jerrycan: 260, toolbox: 420,
+  keepnet: 50, worktable: 260, cooktable: 220, medtable: 220, gunbench: 300, sewtable: 260, toolcase: 120, cooler: 160, plasticbox: 110, ammocrate: 240, woodchest: 200, metalchest: 340, drumbox: 220, roofbox: 520,
+  phone: 90, remote: 40, calculator: 50, handheld: 120, camera: 150, cassetteplayer: 110, receiver: 110, laptop: 260, wallclock: 70, kettle: 45, iron: 40, hairdryer: 45, fan: 60, drill: 130, desklamp: 40, toycar: 35, rubberboot: 20, sewbox: 70,
+  radio: 320, nvg1: 1600, nvg: 3200, nvg3: 6200, headset: 520, steelplate: 330, ceramic: 1100, softplate: 380, hogplate: 260, filter: 90, filterdust: 60, filtergas: 160, filtercombo: 320, filterrag: 12, oxycell: 420, spark1: 700, spark2: 1600, spark4: 3600, leadcase: 260, leadshell: 420, leadtwin: 900, leadlining: 480, altyn: 3200, panomask: 700, rebreather: 2600, barrier: 5200, sarcophag: 6800, barrierpants: 2600, sarcopants: 3200, seekerbelt: 900, leadbelt: 2400,
+};
+/** Ціна цілої нової речі. */
+export function price(id) {
+  if (PRICE[id] !== undefined) return PRICE[id]; const d = ITEMS[id], cells = d.size[0] * d.size[1];
+  switch (d.kind) {
+    case 'weapon': return Math.round((d.damage * (d.brittle ? 1 : 3.6) + (d.chop ? 40 : 0)) / 5) * 5;
+    case 'mag': return 40 + d.cap * 5;
+    case 'wear': return Math.round([20, 45, 190, 620, 1900][d.tier ?? 1] * (0.55 + (d.armor ?? 0) * 3.2 + (d.cargo ? d.cargo[0] * d.cargo[1] / 45 : 0)) / 5) * 5;
+    case 'module': return Math.round((60 + (d.armor ?? 0) * 3000 + (d.cargo ? d.cargo[0] * d.cargo[1] * 14 : 0)) / 5) * 5;
+    case 'food': case 'drink': return Math.max(2, Math.round((d.food ?? 0) * 0.95 + Math.max(0, d.water ?? 0) * 0.45 + 2));
+    case 'find': return d.rare ? 4200 : 1100;
+    case 'seed': return 6;
+    default: return 20 + cells * 8;
+  }
+}
+/** Скільки лишилося в речі, з якої витрачають потроху: 0..1. */
+const rest = (it, d) => { const all = d.uses ?? d.life ?? d.sparks; return all && it.left !== undefined ? clamp(it.left / all, 0.05, 1) : 1; };
+const state = (it) => (it.cond === undefined ? 1 : 0.25 + 0.75 * clamp(it.cond, 0, 100) / 100);
+/** Повна ціна речі разом із модулями, набоями й тим, що всередині. */
+export function value(it) {
+  const d = ITEMS[it.item]; let v = price(it.item) * (d.kind === 'money' ? 1 : state(it) * rest(it, d)) * it.count;
+  if (it.ammo && d.ammo) v += price(d.ammo) * it.ammo; for (const a of Object.values(it.att ?? {})) if (a) v += value(a); for (const c of it.cargo ?? []) v += value(c); return v;
+}
+
+// ---------- торговці ----------
+/** Хто чим торгує. buys: що бере за повну ціну; sure: що є завжди; pool: з чого щодня набирає n речей; cash: скільки купонів має зранку. */
+const TRADERS = {
+  general: { name: 'Крамниця в підвалі', text: 'Усього потроху, для початку вистачить. Бере все', any: true, buys: ['food', 'drink', 'tool', 'junk', 'keep', 'book', 'light', 'camp', 'cookware', 'optic', 'box', 'material'], cash: 5000, n: 18, fix: ['wear'],
+    sure: [['water', 4], ['stew', 4], ['bandage', 6], ['matches', 20], ['cells', 6], ['ammo9', 30], ['ammo12', 10], ['pistol', 1], ['magpm', 1], ['tossbolt', 8], ['rope', 1]],
+    pool: ['bread', 'chocolate', 'canfish', 'noodles', 'cookies', 'map', 'compass', 'lighter', 'penlight', 'canteen', 'radio', 'schoolbag', 'sportbag', 'backpack', 'raincoat', 'sweater', 'jacket', 'workjacket', 'hiking', 'cargopants', 'leathergloves', 'woolgloves', 'ushanka', 'gasmask', 'tinpot', 'snare', 'screwdriver', 'lockpick', 'tape', 'nails', 'cloth', 'plasticbox', 'fishhook', 'rod', 'sewkit', 'axe', 'shovel', 'jerrycan', 'soap', 'iodine', 'charcoal', 'painkillers', 'dosstrip', 'filter', 'sawnoff', 'ammo25', 'knife', 'cleankit'] },
+  arms: { name: 'Зброяр', text: 'Просте й надійне. Серйозного тут не буває', buys: ['weapon', 'att', 'mag', 'ammo', 'throw', 'care', 'optic', 'armor'], cash: 6000, n: 12, fix: ['weapon'],
+    sure: [['ammo9', 60], ['ammo12', 24], ['ammo545', 30], ['magpm', 2], ['cleankit', 1], ['pistol', 1]],
+    pool: ['tt', 'sawnoff', 'shotgun', 'borz', 'mosincut', 'aksu', 'crossbow', 'ammo25', 'ammo39', 'ammo762', 'bolt', 'magtt', 'magborz', 'magak', 'brake', 'grip', 'gunlight', 'bottlesil', 'gunoil', 'whetstone', 'petard', 'chestrig', 'policevest', 'softplate', 'magpouch', 'machete', 'knife', 'bat'] },
+  medic: { name: 'Медпункт', text: 'Ліки й перев\'язка. Лікує на місці', buys: ['medical', 'herb'], cash: 3000, n: 9, heal: true, sure: [['bandage', 10], ['iodine', 1], ['charcoal', 4], ['painkillers', 6], ['pills', 2], ['splint', 1]],
+    pool: ['suture', 'tourniquet', 'saline', 'bloodkit', 'bloodtest', 'spirit', 'ointment', 'sponge', 'plaster', 'syrup', 'vitamins', 'salts', 'glucose', 'heatpack', 'iodide', 'settler', 'chlorine', 'gauze', 'respirator', 'medpouch', 'bookmedic', 'thermometer', 'soap'] },
+  mech: { name: 'Механік', text: 'Запчастини, пальне, ремонт авто', buys: ['part', 'service', 'tool', 'junk', 'metal'], cash: 4000, n: 10, car: true, sure: [['jerrycan', 1], ['toolbox', 1], ['wheel', 2], ['plug', 2], ['battery', 1]],
+    pool: ['carb', 'gen', 'rad', 'door', 'hood', 'trunk', 'seat', 'wheel', 'wire', 'scrap', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'pliers', 'handsaw', 'screwdriver', 'wrench', 'crowbar', 'hammer', 'roofbox', 'drumbox', 'workpants', 'workboots', 'hardhat', 'bookauto', 'cells'] },
+  sci: { name: 'Науковець', text: 'Знахідки, трофеї мутантів, прилади', buys: ['find', 'trophy', 'gadget', 'book', 'medical'], cash: 9000, n: 8, wash: true, sure: [['dosimeter', 1], ['filter', 2], ['iodide', 3], ['tossbolt', 12], ['dosstrip', 5]],
+    pool: ['tuner', 'beeper', 'gasmask', 'respirator', 'filterdust', 'liquidcoat', 'liquidpants', 'sealgloves', 'sealboots', 'sorbent', 'flush', 'tacbelt', 'spark1', 'leadcase', 'cells', 'lens', 'circuit', 'bookgarden'] },
+  bar: { name: 'Шинок', text: 'Гаряча їжа, напої, чутки', buys: ['food', 'drink', 'cookware', 'keep', 'seed'], cash: 2500, n: 10, meal: true, sure: [['water', 6], ['bread', 4], ['stew', 4], ['meat', 2], ['kvass', 2]],
+    pool: ['cola', 'compote', 'energy', 'juice', 'mineral', 'sausage', 'lard', 'cheese', 'dumplings', 'pancakes', 'pie', 'pickles', 'jarmeat', 'jarfish', 'friedfillet', 'bakedpotato', 'honey', 'coffee', 'tealeaf', 'sugar', 'salt', 'flour', 'buckwheat', 'chocolate', 'jerky', 'seedcabbage', 'seedcucumber', 'seedpumpkin', 'seedcarrot', 'bookcook', 'harmonica'] },
+  loner: { name: 'Обмін', text: 'Що в рюкзаку, те й на обмін', any: true, buys: ['food', 'drink', 'medical', 'ammo'], cash: 320, n: 5, sure: [['ammo12', 4], ['bandage', 1]],
+    pool: ['bread', 'stew', 'jerky', 'matches', 'water', 'charcoal', 'painkillers', 'ammo9', 'ammo39', 'ammo545', 'tossbolt', 'cells', 'map', 'compass', 'rope', 'knife', 'dosstrip', 'filterrag', 'lighter', 'snare', 'iodide', 'hide', 'stashnote'] },
+};
+export { TRADERS };
+const HERBS = new Set(['chlorine', 'ivset', 'mint', 'chamomile', 'fireweed', 'rosehip', 'bearmarrow']), METAL = new Set(['scrap', 'wire', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'cells', 'rope', 'plastic', 'bulb', 'tape']), TROPHY = new Set(['veilgland', 'springtendon', 'thirdeye', 'bilesac', 'floatbone', 'lancet', 'twinfang', 'glowantler', 'bearmarrow', 'quill', 'rotorgan', 'glowfin', 'glowfillet', 'glowcap', 'filter', 'filterdust', 'filtergas', 'filtercombo', 'leadcase']);
+/** Чи це його товар. */
+export function wantsKind(kind, id) {
+  const T = TRADERS[kind], d = ITEMS[id]; if (T.buys.includes(d.kind)) return true;
+  return (T.buys.includes('armor') && ['wear', 'module'].includes(d.kind) && (d.armor ?? 0) >= 0.08) || (T.buys.includes('herb') && HERBS.has(id)) || (T.buys.includes('metal') && METAL.has(id)) || (T.buys.includes('trophy') && TROPHY.has(id));
+}
+/** Що сьогодні беруть дорожче: три речі, які справді трапляються. */
+const WANTS = {
+  general: ['canteen', 'thermos', 'backpack', 'jacket', 'cloth', 'wood', 'hide', 'meat', 'laptop', 'camera', 'wallclock', 'honey', 'tanned', 'pocketwatch', 'binocs', 'fish', 'cells', 'sewbox'], arms: ['ak', 'mp5', 'shotgun', 'pistol', 'aksu', 'ammo762', 'ammo545', 'reddot', 'scope', 'grenade', 'steelplate', 'helmet', 'gunoil', 'sks', 'tt', 'silencer'],
+  medic: ['bandage', 'medkit', 'morphine', 'adrenaline', 'suture', 'spirit', 'saline', 'chamomile', 'rosehip', 'pills', 'iodine', 'bloodbag', 'ointment'], mech: ['battery', 'wheel', 'carb', 'gen', 'rad', 'scrap', 'wire', 'motor', 'circuit', 'drill', 'toolbox', 'fan', 'rubber'],
+  sci: ['veilgland', 'springtendon', 'thirdeye', 'bilesac', 'floatbone', 'lancet', 'twinfang', 'glowantler', 'quill', 'rotorgan', 'frostbead', 'stormseed', 'emberheart', 'glowfin', 'mirrorchip', 'greenbile'], loner: ['bandage', 'water', 'stew', 'cells', 'matches', 'ammo12', 'ammo39', 'bread', 'charcoal'], bar: ['meat', 'fish', 'pike', 'carp', 'honey', 'porcini', 'potato', 'cabbage', 'jam', 'wheat', 'apple', 'haunch', 'coffee', 'liver', 'lard', 'pumpkin'],
+};
+export { WANTS };
+export const wantsOf = (world, f) => { const r = dayRng(world, f.id, 3), l = [...WANTS[f.kind]], out = []; while (out.length < TRADE.wants) out.push(l.splice(r.int(0, l.length - 1), 1)[0]); return out; };
+/** Наскільки гравець свій: 0..1. */
+export const trustOf = (p) => clamp((p.trust ?? 0) / TRADE.trust, 0, 1);
+const lerp = ([a, b], k) => a + (b - a) * k;
+/** Скільки торговець дасть за одну штуку. Щонайменше нуль: сміття він не бере. */
+export function payFor(world, f, p, it) {
+  const T = TRADERS[f.kind], own = wantsKind(f.kind, it.item); if (it.item === 'coupon' || (!own && !T.any && !wantsOf(world, f).includes(it.item))) return 0;
+  const k = lerp(TRADE.sell, trustOf(p)); return value(it) / it.count * (wantsOf(world, f).includes(it.item) ? k * TRADE.want : own ? k : TRADE.odd);
+}
+export const askFor = (p, it) => value(it) / it.count * lerp(TRADE.buy, trustOf(p));
+/** Суми округлюємо на користь торговця, тож на копійках не наживешся. */
+export const payout = (each, n) => Math.floor(each * n + 1e-6), charge = (each, n) => Math.max(1, Math.ceil(each * n - 1e-6));
+
+const fresh = (world, id, n, r) => { const d = ITEMS[id], it = world.make(id, n, d.cap || d.mag ? { ammo: d.cap ?? d.mag } : {}); if (it.cond !== undefined) it.cond = r.int(d.kind === 'weapon' ? 65 : 75, 100); return it; };
+/** Прилавок на сьогодні. Рахується, коли хтось до нього підійшов. */
+export function counterOf(world, f) {
+  const day = Math.floor(world.time / 24), old = world.trade.get(f.id); if (old?.day === day) return old; const T = TRADERS[f.kind], r = dayRng(world, f.id), stock = [], put = (id, n) => { const m = ITEMS[id].stack ?? 1; for (let left = n; left > 0; left -= m) stock.push(fresh(world, id, Math.min(m, left), r)); };
+  for (const [id, n] of T.sure) put(id, n); const l = T.pool.filter((id) => !T.sure.some(([i]) => i === id)); for (let i = 0; i < T.n && l.length; i++) { const id = l.splice(r.int(0, l.length - 1), 1)[0], m = ITEMS[id].stack ?? 1; put(id, m > 1 ? Math.max(1, Math.round(m * r.range(0.3, 1))) : 1); }
+  for (const [k, q] of world.trade) if (q.day < day) world.trade.delete(k); const s = { day, cash: Math.round(T.cash * r.range(0.85, 1.2)), stock, back: [] }; world.trade.set(f.id, s); return s;
+}
+
+// ---------- що можна здати ----------
+/** Усе, що гравець може продати з себе й з авто поруч: { it, worn, car }. Повну сумку спершу треба спорожнити. */
+export function* goods(world, p) {
+  const bag = function* (o, more) { for (const c of o.cargo ?? []) if (c.item !== 'coupon') { yield { it: c, ...more }; yield* bag(c, more); } for (const a of Object.values(o.att ?? {})) if (a?.cargo) yield* bag(a, more); };
+  for (const g of Object.values(p.gear)) if (g) { if (g.item !== 'coupon') yield { it: g, worn: ITEMS[g.item].kind === 'wear' }; yield* bag(g, {}); }
+  for (const v of world.nearbyCars(p)) yield* bag(v, { car: true });
+}
+const full = (it) => [...inside(it)].some((q) => q.cargo?.length) || !!it.soup;
+export const vendorNear = (world, p, id) => { const f = folkBy(world, id); return f && f.kind !== 'guard' && !(f.man && !talkable(f.man, p)) && p.vehicle === null && Math.hypot(f.x - p.x, f.z - p.z) < TRADE.reach && Math.abs(f.y - p.y) < 2 ? f : null; };
+export const grudgeOf = (world, p, f) => { const t = p.grudge?.[f.haven]; return t !== undefined && world.time - t < TRADE.grudge; };
+
+/** Рахує кошик, нічого не міняючи: { sell, buy, give (дістане гравець), take (платить), trouble }. */
+export function weigh(world, p, f, a) {
+  const S = counterOf(world, f), own = new Map([...goods(world, p)].map((g) => [g.it.uid, g])), all = new Map([...S.stock, ...S.back].map((it) => [it.uid, it])), sell = [], buy = []; let give = 0, take = 0, trouble = null;
+  const list = (l) => { const m = new Map(); for (const q of Array.isArray(l) ? l.slice(0, 200) : []) if (Number.isFinite(q?.n) && q.n >= 1) m.set(q.uid, Math.floor(q.n)); return m; };
+  for (const [uid, n] of list(a.sell)) { const g = own.get(uid); if (!g) { trouble ??= 'Цієї речі вже немає при собі'; continue; } const k = Math.min(n, g.it.count), each = payFor(world, f, p, g.it); if (full(g.it)) { trouble ??= `${ITEMS[g.it.item].name}: спершу спорожни`; continue; } if (!payout(each, k)) { trouble ??= `${ITEMS[g.it.item].name}: такого не беру`; continue; } sell.push({ ...g, n: k }); give += payout(each, k); }
+  for (const [uid, n] of list(a.buy)) { const it = all.get(uid); if (!it) { trouble ??= 'Цього вже немає на прилавку'; continue; } const k = Math.min(n, it.count); buy.push({ it, n: k }); take += charge(askFor(p, it), k); }
+  const net = give - take; if (!sell.length && !buy.length) trouble ??= 'Кошик порожній'; if (-net > countItem(p, 'coupon')) trouble ??= 'Не вистачає купонів'; if (net > S.cash) trouble ??= 'У торговця стільки купонів немає. Візьми щось навзамін'; return { sell, buy, give, take, net, trouble };
+}
+const part = (world, it, n) => { if (n >= it.count) return it; it.count -= n; const { uid, count, cx, cy, cr, ...more } = it; return { ...structuredClone(more), uid: world.newId(), count: n }; };
+function hand(world, p, it) { delete it.cx; delete it.cy; delete it.cr; if (world.stow(p, it, true, false)) return true; world.dropNear(p, it); return false; }
+export function payOut(world, p, n) { let all = true; for (; n > 0; n -= 500) all = hand(world, p, world.make('coupon', Math.min(500, n))) && all; return all; }
+
+/** Дія trade: { with, sell: [{uid, n}], buy: [{uid, n}] }. */
+export function trade(world, p, a) {
+  const f = vendorNear(world, p, a.with), no = (t) => { world.say(p, t); world.emit({ type: 'traded', player: p.id, with: a.with, ok: false, text: t }); }; if (!f) return no('Підійди до торговця ближче');
+  if (grudgeOf(world, p, f)) return no('З тобою зараз не торгують'); if (a.service) return serve(world, p, f, a, no); const q = weigh(world, p, f, a), S = counterOf(world, f); if (q.trouble) return no(q.trouble);
+  for (const g of q.sell) { let it = g.it; if (g.n < it.count) it = part(world, it, g.n); else world.detach(p, world.locate(p, it.uid)); delete it.cx; delete it.cy; delete it.cr; it.lit = it.on = false; mergeBack(S.back, it); } while (S.back.length > TRADE.back) S.back.shift();
+  if (q.net < 0) takeItem(p, 'coupon', -q.net); S.cash -= q.net; let fits = true; for (const { it, n } of q.buy) { const l = S.stock.includes(it) ? S.stock : S.back; if (n >= it.count) l.splice(l.indexOf(it), 1); fits = hand(world, p, part(world, it, n)) && fits; } if (q.net > 0) fits = payOut(world, p, q.net) && fits;
+  p.trust = (p.trust ?? 0) + q.give + q.take; deed(world, p, 'trade', q.give + q.take); world.tidy(p); world.emit({ type: 'traded', player: p.id, with: f.id, ok: true, net: q.net, text: fits ? 'Домовились' : 'Домовились. Не все влізло, решта на землі' }); if (!fits) world.say(p, 'Не все влізло в сумки, решта на землі');
+}
+function mergeBack(l, it) { const m = ITEMS[it.item].stack ?? 1; if (m > 1 && it.left === undefined) for (const o of l) if (o.item === it.item && o.left === undefined && o.count < m && it.count > 0) { const k = Math.min(it.count, m - o.count); o.count += k; it.count -= k; } if (it.count > 0) l.push(it); }
+
+// ---------- послуги ----------
+/** Чого бракує речі до цілої, у купонах. */
+export const fixCost = (it) => (it?.cond === undefined || it.cond > 99 ? 0 : Math.ceil(price(it.item) * 0.75 * (100 - it.cond) / 100 * TRADE.fix));
+/** Послуги цього торговця: [{ id, name, note, cost, uid?, off? }]. */
+export function services(world, p, f) {
+  const T = TRADERS[f.kind], out = [];
+  if (T.heal) { const n = Object.keys(p.ills ?? {}).length, c = Math.ceil((100 - p.hp) * 1.6 + (100 - p.blood) * 1.4 + p.bleeding * 30 + n * 90 + (p.broken ? 120 : 0)); out.push({ id: 'heal', name: 'Вилікувати', note: 'Рани, кров, перелом, хвороби', cost: c ? c + TRADE.heal : 0, off: c ? null : 'Ти здоровий' }); }
+  if (T.wash) { const d = p.dust ?? 0, r = (p.rad ?? 0) + (p.inner ?? 0); out.push({ id: 'wash', name: 'Змити пил', note: 'Радіоактивний пил зі шкіри й одягу', cost: Math.ceil(TRADE.wash + d), off: d > 1 ? null : 'Пилу немає' }, { id: 'purge', name: 'Вивести радіацію', note: 'Крапельниця: доза й те, що всередині', cost: Math.ceil(80 + r * TRADE.purge), off: r > 1 ? null : 'Нема чого виводити' }); }
+  if (T.meal) out.push({ id: 'meal', name: 'Гарячий обід', note: 'Борщ, хліб і чай: ситий і зігрітий', cost: TRADE.meal, off: p.food > 95 && p.water > 95 ? 'Ти ситий' : null });
+  if (T.car) { const v = world.nearbyFixable(p); if (!v) out.push({ id: 'car', name: 'Полагодити авто', note: 'Постав машину поруч із механіком', cost: 0, off: 'Авто поруч немає' }); else { const N = VEHICLES[v.type].name, need = Math.ceil((100 - v.hp) * TRADE.car + (v.wear?.dents?.length ?? 0) * 6 + (v.wear?.holes?.length ?? 0) * 10), gas = Math.floor(VEHICLES[v.type].tank - v.fuel); out.push({ id: 'car', name: 'Полагодити авто', note: `${N}: кузов і двигун. Відсутні деталі купуй окремо`, cost: need, off: need > 0 ? null : 'Авто ціле' }, { id: 'fuel', name: 'Залити бак', note: `${N}: ще ${Math.max(0, gas)} л`, cost: gas * TRADE.fuel, off: gas > 0 ? null : 'Бак повний' }); } }
+  if (T.fix) for (const { it } of goods(world, p)) if (T.fix.includes(ITEMS[it.item].kind) && fixCost(it) > 0) out.push({ id: 'fix', uid: it.uid, item: it.item, name: `Полагодити: ${ITEMS[it.item].name}`, note: `Стан ${Math.round(it.cond)}%`, cost: fixCost(it) });
+  return out;
+}
+function serve(world, p, f, a, no) {
+  const s = services(world, p, f).find((q) => q.id === a.service && (q.uid ?? null) === (a.uid ?? null)); if (!s) return no('Такого тут не роблять'); if (s.off) return no(s.off); if (countItem(p, 'coupon') < s.cost) return no('Не вистачає купонів');
+  takeItem(p, 'coupon', s.cost); counterOf(world, f).cash += s.cost; world.tidy(p);
+  if (s.id === 'heal') { const { bloodType, bloodKnown, meds, germs } = p; Object.assign(p, freshHealth(world.rng), { bloodType, bloodKnown, meds, germs, hp: 100, blood: 100, broken: false }); }
+  else if (s.id === 'wash') p.dust = 0; else if (s.id === 'purge') { p.rad = 0; p.inner = 0; } else if (s.id === 'meal') { p.food = Math.min(100, p.food + 70); p.water = Math.min(100, p.water + 60); p.warmth = Math.max(p.warmth, 80); }
+  else if (s.id === 'car') { const v = world.nearbyFixable(p); v.hp = 100; mend(v); } else if (s.id === 'fuel') { const v = world.nearbyFixable(p); v.fuel = VEHICLES[v.type].tank; } else if (s.id === 'fix') { const g = [...goods(world, p)].find((q) => q.it.uid === s.uid); g.it.cond = 100; g.it.jam = false; }
+  p.trust = (p.trust ?? 0) + s.cost; deed(world, p, 'trade', s.cost); world.emit({ type: 'use', player: p.id, kind: s.id === 'meal' ? 'food' : s.id === 'heal' || s.id === 'purge' ? 'medical' : 'service' }); world.emit({ type: 'traded', player: p.id, with: f.id, ok: true, net: -s.cost, text: 'Готово' });
+}
+
+// ---------- розмови ----------
+const LINES = {
+  novice: ['Павук сидить у підвалі, під насипом. Гукни його, як щось треба', 'Мій перший тиждень тут. А здається, що рік', 'Не лізь у мерехтіння. Кинь болт, тоді йди', 'Дід Гнат каже, що за залізницею знову вештаються бандити', 'Сідай до вогню, ноги відпочинуть', 'Хочеш грошей, то питай роботу: у кожного тут щось болить', 'Заграву перечікуй під дахом, а краще в підвалі'],
+  tysha: ['Ніна каже, житиму', 'Тихіше... Голова гуде'], sonya: ['Дай доспати. Я з нічної варти'],
+  order: ['Тримайся дороги й не роби дурниць', 'Зона має бути закрита. Крапка', '«Вольниця» тобі не друзі, запам\'ятай', 'Полковник Кремінь у Військових коморах. Шукаєш діла, то до нього'],
+  free: ['Зона нічия, то й ми нічиї', 'Стороною проходив? То сідай, не бійся', 'Отаман Вихор на «Паростку» роботу дає всім', '«Сторожа» хоче паркан. А ми хочемо жити'],
+  guard: ['Зброю в кобуру, і проблем не буде', 'Зомбі сюди не пускаємо. Бандитів теж', 'Крамниця в підвалі, сходи з боку дороги', 'Заганяєш до нас мерців, то прибираємо ми', 'Ніч перечекай тут, надворі неспокійно'] };
+export const chat = (world, p, f) => { world.say(p, `${f.name}: ${world.rng.pick(LINES[f.id] ?? LINES[f.side] ?? LINES[f.kind] ?? LINES.guard)}`); };
+/** Оголошення торгової хвилі: куди йти й що сьогодні беруть дорожче. */
+export function advert(world, p) {
+  const H = havensOf(world.map).map((h) => [h, Math.hypot(h.x - p.x, h.z - p.z)]).sort((a, b) => a[1] - b[1]); if (!H.length) return null; const [h, d] = H[0], f = world.rng.pick(h.folk.filter((q) => TRADERS[q.kind]));
+  return { h, d, text: `${f.name}, ${TRADERS[f.kind].name.toLowerCase()}, сьогодні дорого бере: ${wantsOf(world, f).map((i) => ITEMS[i].name.toLowerCase()).join(', ')}` };
+}
+export const forbidsLoot = (world, p, o) => !!havenAt(world.map, o.x, o.z) && forbids(world, p, 'Це торговцеве. Тут не крадуть');

@@ -1,3 +1,5 @@
+import { fence } from './haven.js';
+import { fillPerson, stepPerson } from './people.js';
 import { dazed } from './rift.js';
 import { ZOMBIE, PLAYER } from './config.js';
 import { fallIll, soil } from './health.js';
@@ -24,6 +26,7 @@ export const KINDS = {
   // мутанти: здібності в mutants.js, трапляються окремо (mutantOdds)
   shade: { name: 'Тінник', often: 0, mutant: true, hp: 210, speed: [5.6, 6.3], damage: [15, 23], see: 1.4, cool: 1.2, head: 1.78, top: 1.6 }, leaper: { name: 'Стрибун', often: 0, mutant: true, hp: 130, speed: [5, 5.8], walk: 1.2, damage: [10, 16], see: 1.3, low: true, head: 0.75, top: 0.72, r: 0.45, cool: 0.9 },
   whisper: { name: 'Шептун', often: 0, mutant: true, hp: 95, speed: [2.2, 2.8], damage: [4, 7], see: 1.5 }, bloat: { name: 'Пухир', often: 0, mutant: true, hp: 150, speed: [2.7, 3.3], damage: [6, 9], burst: true, firm: 0.5, head: 1.75, top: 1.6, r: 0.42 },
+  human: { name: 'Людина', often: 0, human: true, hp: 100, speed: [3.2, 3.9], damage: [0, 0], head: 1.62 }, // живі люди: people.js
   hurler: { name: 'Жбурляч', often: 0, mutant: true, hp: 150, speed: [2.8, 3.4], damage: [8, 13], see: 1.3 },
 };
 /* Ким був: таблиця кишень, look у лахмітті (LOOKS у human.js), dress: з яких груп одяг { група: вага } (wear.js), odds: шанс мати річ на цьому місці. */
@@ -33,6 +36,7 @@ export const JOBS = {
   worker: { name: 'робітник', table: 'worker', looks: [9], dress: { work: 1 }, clothed: 0.55, odds: { head: 0.45, face: 0.1, hands: 0.35, back: 0.08, vest: 0.3 } },
   soldier: { name: 'військовий', table: 'soldier', looks: [8], dress: { mil: 9, tac: 1 }, clothed: 0.6, odds: { head: 0.55, face: 0.25, hands: 0.15, back: 0.18, vest: 0.42 } },
   medic: { name: 'медик', table: 'medic', looks: [10], dress: { med: 1 }, clothed: 0.5, odds: { face: 0.45, hands: 0.3, back: 0.2 } },
+  bandit: { name: 'бандит' }, loner: { name: 'бродяга' }, order: { name: '«Сторожа»' }, free: { name: '«Вольниця»' }, // лише назви: одяг і кишені в people.js
   lab: { name: 'науковець', table: 'lab', looks: [11], dress: { med: 1 }, clothed: 0.4, odds: { face: 0.8, hands: 0.4, back: 0.05 } },
 };
 const WHO = { // хто трапляється в яких місцях, решта мешканці
@@ -62,16 +66,28 @@ export function rollZombie(world, x, z, place = null) {
   return b;
 }
 /** Після смерті в тіла з'являються кишені й уміст сумок. */
+/** Як часто в кишені є купони. */
+const COINS = { soldier: 0.6 };
 export function fillBody(world, z) {
+  if (z.side) return fillPerson(world, z);
   const r = world.rng, table = JOBS[z.job].table, add = (o, n) => { for (let i = 0; i < n; i++) { const l = rollLoot(table, r), it = world.make(l.item, l.count, l), s = findSpace(o, it); if (s) putInCargo(o, it, s.x, s.y, s.r); } };
   const vest = z.att.vest, room = (it) => freeSlot(vest, it); if (vest && ITEMS[vest.item].att) { const m = world.make('magpouch'), s = r.chance(0.5) && room(m); if (s) { vest.att[s] = m; if (r.chance(0.6)) putInCargo(m, world.make('magak', 1, { ammo: r.int(3, 30) }), 0, 0, 0); } const q = world.make('radio'), c = r.chance(0.12) && room(q); if (c) vest.att[c] = q; }
-  z.pockets = [6, 3]; z.cargo = []; trophy(world, z); if (KINDS[z.kind].mutant) return; add(z, r.pick([0, 1, 1, 2, 3])); for (const [s, it] of Object.entries(z.att)) if (it?.cargo) add(it, s === 'back' ? r.int(1, 4) : r.chance(0.35) ? 1 : 0);
+  z.pockets = [6, 3]; z.cargo = []; trophy(world, z); if (KINDS[z.kind].mutant) return; if (r.chance(COINS[z.job] ?? 0.4)) { const c = world.make('coupon', r.int(3, z.job === 'soldier' ? 60 : 35)); putInCargo(z, c, 5, 2, 0); } add(z, r.pick([0, 1, 1, 2, 3])); for (const [s, it] of Object.entries(z.att)) if (it?.cargo) add(it, s === 'back' ? r.int(1, 4) : r.chance(0.35) ? 1 : 0);
 }
 /** Орда тримається разом і час від часу йде далі. */
 export const makePack = (world, x, z) => ({ x, z, next: world.time + 0.3 });
 function movePack(world, k) { if (world.time < k.next) return; const r = world.rng, a = r.range(0, TAU), l = r.range(15, 55), x = k.x + Math.cos(a) * l, z = k.z + Math.sin(a) * l; k.next = world.time + r.range(0.4, 1.2); if (world.map.terrain.height(x, z) > 1.5) { k.x = x; k.z = z; } }
 
+/** Куди йти, коли той, хто йде, і ціль по різні боки стін: крізь найзручніші двері. */
+export function through(world, z, gx, gz) {
+  const mine = buildingAt(world, z.x, z.z), goal = buildingAt(world, gx, gz); if (mine === goal) return [gx, gz]; const b = mine ?? goal; let best = null, bd = Infinity;
+  for (const d of b.doors) { const l = Math.hypot(d.ox - z.x, d.oz - z.z) + Math.hypot(d.ox - gx, d.oz - gz); if (l < bd) { bd = l; best = d; } } if (!best) return [gx, gz];
+  const near = mine ? [best.ix, best.iz] : [best.ox, best.oz], far = mine ? [best.ox, best.oz] : [best.ix, best.iz], ax = far[0] - near[0], az = far[1] - near[1], len = Math.hypot(ax, az);
+  const side = Math.abs((z.x - near[0]) * az - (z.z - near[1]) * ax) / len, past = ((z.x - near[0]) * ax + (z.z - near[1]) * az) / len; return side < 0.35 && past > -0.6 ? far : near;
+}
+
 export function stepZombie(world, z, dt) {
+  if (z.side) return stepPerson(world, z, dt);
   const col = world.map.col, rng = world.rng, K = KINDS[z.kind];
   if (z.state === 'dead') { // тіло летить від удару і ковзає
     if (z.deadFor < 3) { const k = z.grounded ? Math.exp(-dt * 5) : 1; z.vx *= k; z.vz *= k; col.move(z, 0.3, 0.5, 0.3, PLAYER.gravity, dt); }
@@ -153,22 +169,7 @@ export function stepZombie(world, z, dt) {
   }
   if (z.stun > 0) speed *= 0.15;
 
-  // Шлях крізь двері, коли зомбі й ціль по різні боки стін
-  if (speed > 0) {
-    const mine = buildingAt(world, z.x, z.z), goal = buildingAt(world, gx, gz);
-    if (mine !== goal) {
-      const b = mine ?? goal;
-      let best = null, bd = Infinity;
-      for (const d of b.doors) { const l = Math.hypot(d.ox - z.x, d.oz - z.z) + Math.hypot(d.ox - gx, d.oz - gz); if (l < bd) { bd = l; best = d; } }
-      if (best) {
-        const near = mine ? [best.ix, best.iz] : [best.ox, best.oz], far = mine ? [best.ox, best.oz] : [best.ix, best.iz];
-        const ax = far[0] - near[0], az = far[1] - near[1], len = Math.hypot(ax, az);
-        const side = Math.abs((z.x - near[0]) * az - (z.z - near[1]) * ax) / len;
-        const past = ((z.x - near[0]) * ax + (z.z - near[1]) * az) / len;
-        [gx, gz] = side < 0.35 && past > -0.6 ? far : near;
-      }
-    }
-  }
+  if (speed > 0) [gx, gz] = through(world, z, gx, gz);
 
   let dx = gx - z.x, dz = gz - z.z;
   const dist = Math.hypot(dx, dz);
@@ -182,7 +183,7 @@ export function stepZombie(world, z, dt) {
   if (!hold?.hold || hold.still) { z.vx += (dx * speed - z.vx) * k; z.vz += (dz * speed - z.vz) * k; }
 
   const ox = z.x, oz = z.z;
-  col.move(z, ZOMBIE.radius, K.low ? 0.6 : ZOMBIE.height, 0.45, PLAYER.gravity, dt);
+  col.move(z, ZOMBIE.radius, K.low ? 0.6 : ZOMBIE.height, 0.45, PLAYER.gravity, dt); fence(world, z);
   if (z.y < -1.2) z.y = -1.2;
   z.pace = Math.hypot(z.x - ox, z.z - oz) / dt;
   if (speed > 0.5 && z.pace < speed * 0.3 && z.dodge < 0 && z.attack <= 0) {

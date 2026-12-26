@@ -29,6 +29,12 @@ export class World3D {
     if (this.prey?.userData.id !== fight?.id) { if (this.prey) this.scene.remove(this.prey); this.prey = null; if (fight) { this.prey = itemModel({ item: fight.id, count: 1 }); this.prey.userData.id = fight.id; const [lo, hi] = FISH[fight.id].kg; this.prey.scale.setScalar(0.85 + 0.6 * Math.min(1, (fight.kg - lo) / (hi - lo))); this.scene.add(this.prey); } }
     if (this.prey) { const up = a.hard ? Math.max(0, Math.sin(t * 6)) ** 3 : 0; this.prey.position.set(f.x, -0.11 + up * 0.16, f.z); this.prey.rotation.set(0, Math.atan2(-a.dir[0], -a.dir[1]) + (a.hard ? Math.PI : 0) + Math.sin(t * (a.hard ? 17 : 7)) * 0.35, Math.PI / 2 - 0.2 + Math.sin(t * 8) * 0.25 * (a.hard ? 1 : 0.3), 'YXZ'); }
   }
+  /** Підвал із лампами: світить найближча до гравця, на переході гасне одна й розгоряється друга. Повертає 0..1: наскільки ми під землею. */
+  cellar(cam, dt, t) {
+    const b = this.map.buildings.find((q) => q.lights && Math.abs(q.x - cam.x) < 14 && Math.abs(q.z - cam.z) < 14), deep = b ? Math.min(1, Math.max(0, (b.y + 4.1 - cam.y) / 1.6)) : 0; if (!deep) { this.lamp = null; return 0; }
+    const d = (l) => Math.hypot(l.x - cam.x, l.z - cam.z), l = b.lights.reduce((a, q) => (d(q) < d(a) ? q : a)); if (!this.lamp) { this.lamp = l; this.glim = 0; }
+    if (this.lamp !== l) { if ((this.glim -= dt * 5) <= 0) this.lamp = l; } else this.glim = Math.min(1, this.glim + dt * 3); const { x, y, z } = this.lamp; this.light.color.set('#ffc27a'); this.light.position.set(x, y, z); this.light.intensity = 15 * this.glim * deep * (0.96 + Math.sin(t * 23) * Math.sin(t * 3.1) * 0.05); return deep;
+  }
   update(world, cam, dt, t, fx) {
     this.hot.update(world, cam, dt);
     this.angle(world, t); this.beds.update(world, t); this.stashes.update(world);

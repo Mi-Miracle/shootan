@@ -1,3 +1,4 @@
+import { hearPerson } from './people.js';
 import { SENSES } from './config.js';
 import { clamp } from './rng.js';
 import { wornStats } from './wear.js';
@@ -24,7 +25,7 @@ export function exposure(world, p) {
 
 /** Сила, з якою істота бачить гравця: 0 це не бачить, далі що ближче, то більше. */
 export function sees(world, z, p, d, range, all, eye = 1.55) {
-  if (p.cheat?.ghost || smoked(world, z, p)) return 0; const r = Math.max(1.2, range * p.exposure);
+  if (p.cheat?.ghost || p.haven || smoked(world, z, p)) return 0; const r = Math.max(1.2, range * p.exposure);
   if (d > r) return 0;
   const dx = p.x - z.x, dz = p.z - z.z, f = (-Math.sin(z.yaw) * dx - Math.cos(z.yaw) * dz) / (d || 1);
   let k = 1 - d / r;
@@ -34,7 +35,7 @@ export function sees(world, z, p, d, range, all, eye = 1.55) {
 
 /** Звук у точці. r: дальність у тиху погоду просто неба. who: гравець, який шумить. */
 export function makeNoise(world, x, z, r, who = null) {
-  if (who?.cheat?.ghost) return; if (who) who.loud = Math.max(who.loud ?? 0, r);
+  if (who?.cheat?.ghost || who?.haven) return; if (who) who.loud = Math.max(who.loud ?? 0, r);
   r *= 1 - world.weather.rain * 0.35;
   const from = buildingAt(world, x, z);
   const heard = (b) => {
@@ -44,7 +45,7 @@ export function makeNoise(world, x, z, r, who = null) {
   };
   for (const b of world.zombies) {
     if (b.state === 'dead' || b.state === 'chase') continue;
-    const k = heard(b); if (!k) continue;
+    const k = heard(b); if (!k) continue; if (b.side) { hearPerson(world, b, x, z, k, who); continue; }
     // Що тихіше чутно, то гірше зрозуміло, звідки
     const err = (1 - k) * 9, a = world.rng.range(0, TAU);
     b.state = 'search'; b.tx = x + Math.cos(a) * err; b.tz = z + Math.sin(a) * err; b.timer = 7 + k * 9; b.aware = Math.max(b.aware, 0.2 + k * 0.3);

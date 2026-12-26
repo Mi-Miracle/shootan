@@ -143,34 +143,6 @@ export const detailTexture = () => tex(canvas(256, (g, n) => {
   g.putImageData(d, 0, 0);
 }), false);
 
-/** Малюнок острова: фарбує землю і служить мапою. */
-export function paintIsland(map, size = 1024) {
-  const { terrain, roads, cfg } = map, k = size / terrain.size, half = terrain.half;
-  return canvas(size, (g) => {
-    const d = g.createImageData(size, size);
-    for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
-      const x = px / k - half, z = py / k - half, h = terrain.height(x, z), sl = terrain.slope(x, z);
-      const n = fbm(x / 34, z / 34, 41, 2), big = noise2(x / 110, z / 110, 43);
-      let r = lerp(82, 122, n * 0.6 + big * 0.4), gr = lerp(98, 118, n), b = lerp(48, 62, n);
-      const forest = smoothstep(0.42, 0.62, fbm(x / 95, z / 95, cfg.seed + 55, 3)) * 0.55;
-      r = lerp(r, 74, forest); gr = lerp(gr, 74, forest); b = lerp(b, 42, forest);
-      const sand = smoothstep(2.6, 1.3, h + (n - 0.5) * 1.2); r = lerp(r, 186, sand); gr = lerp(gr, 168, sand); b = lerp(b, 126, sand);
-      const wet = smoothstep(0.35, -0.2, h); r = lerp(r, 112, wet); gr = lerp(gr, 104, wet); b = lerp(b, 82, wet);
-      const rock = smoothstep(0.5, 0.85, sl + (n - 0.5) * 0.2); r = lerp(r, 118, rock); gr = lerp(gr, 114, rock); b = lerp(b, 106, rock);
-      d.data.set([r, gr, b, 255], (py * size + px) * 4);
-    }
-    g.putImageData(d, 0, 0);
-    g.lineCap = g.lineJoin = 'round';
-    const path = (pts) => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo']((p[0] + half) * k, (p[1] + half) * k)); g.stroke(); };
-    for (const [extra, style] of [[2.2, 'rgba(112,94,66,.35)'], [0.6, 'rgba(124,106,78,.75)'], [-0.6, '#8d7a5c']])
-      for (const r of roads) { g.lineWidth = Math.max(0.6, (r.w * 2 + extra) * k * 0.8); g.strokeStyle = style; path(r.pts); }
-  });
-}
-
-export function islandTexture(c) {
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
-
 // ---------- листя з прозорістю ----------
 const leafTex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const bleed = (g, n, rgb) => { const d = g.getImageData(0, 0, n, n); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] < 8) { d.data[i] = rgb[0]; d.data[i + 1] = rgb[1]; d.data[i + 2] = rgb[2]; d.data[i + 3] = 1; } g.putImageData(d, 0, 0); };

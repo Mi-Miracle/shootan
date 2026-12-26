@@ -133,22 +133,22 @@ export const barrel = (b, x, z) => b.prop('barrel', x, z, 0, [0.56, 0.88, 0.56])
 export const workbench = (b, x, z, r, t) => { b.prop('workbench', x, z, r, [1.9, 0.82, 0.7]); b.loot(t, x + (r % 2 ? 0 : 0.5), 0.94, z + (r % 2 ? 0.5 : 0)); b.loot(t, x - (r % 2 ? 0 : 0.4), 0.94, z - (r % 2 ? 0.4 : 0)); };
 
 export const TEMPLATES = {
-  house(b, mat, roof) {
+  house(b, mat, roof, bare) { // bare: лише стіни й дах, обстава своя (village.js)
     b.shell(8, 6, 2.8, mat);
     b.wall('x', 3, -4, 4, 2.8, [DOOR(-1.5), WIN(1.8)], mat); b.wall('x', -3, -4, 4, 2.8, [WIN(-1.8), WIN(1.8)], mat);
     b.wall('z', -4, -3, 3, 2.8, [WIN(0)], mat); b.wall('z', 4, -3, 3, 2.8, [WIN(0.3)], mat);
     b.door(-1.5, 3, 0, 1); b.roof(8, 6, 2.95, 2.1, roof); b.prop('chimney', 2.2, -1.2, 0, null, 3.6);
-    bed(b, -3.3, -1.8); table(b, 1.7, -2.3, 'home'); shelf(b, 3.62, -1.5, 'z', 'home'); stove(b, -1.5, -2.55); wardrobe(b, -3.55, 1.95, 1);
+    if (bare) return; bed(b, -3.3, -1.8); table(b, 1.7, -2.3, 'home'); shelf(b, 3.62, -1.5, 'z', 'home'); stove(b, -1.5, -2.55); wardrobe(b, -3.55, 1.95, 1);
     b.prop('rug', -0.6, 0.2, 0); b.prop('lamp', -2.4, -2.6, 0); b.prop('curtain', 1.8, 2.86, 2); b.prop('curtain', 1.8, -2.86, 0);
     b.loot('home', 2.8, 0.1, 1.9); b.loot('home', -0.4, 0.12, 0.4);
   },
-  bighouse(b, mat, roof) {
+  bighouse(b, mat, roof, bare) {
     b.shell(11, 7, 2.9, mat);
     b.wall('x', 3.5, -5.5, 5.5, 2.9, [WIN(-3.4), DOOR(0.2), WIN(3.4)], mat); b.wall('x', -3.5, -5.5, 5.5, 2.9, [WIN(-3.4), WIN(0.8), WIN(3.6)], mat);
     b.wall('z', -5.5, -3.5, 3.5, 2.9, [WIN(0)], mat); b.wall('z', 5.5, -3.5, 3.5, 2.9, [WIN(0)], mat);
     b.wall('z', -1.5, -3.5, 3.5, 2.9, [{ at: 1.4, w: 1.7, y0: 0, y1: 2.2 }], mat, 0.15);
     b.door(0.2, 3.5, 0, 1); b.roof(11, 7, 3.05, 2.5, roof); b.prop('chimney', -2.5, -1.4, 0, null, 3.9);
-    bed(b, -4.8, -2.3); shelf(b, -2.6, -3.12, 'x', 'home'); wardrobe(b, -1.9, -1.3, 3); b.prop('rug', -3.6, 0.5, 1); b.prop('lamp', -5.1, 1.2, 0);
+    if (bare) return; bed(b, -4.8, -2.3); shelf(b, -2.6, -3.12, 'x', 'home'); wardrobe(b, -1.9, -1.3, 3); b.prop('rug', -3.6, 0.5, 1); b.prop('lamp', -5.1, 1.2, 0);
     table(b, 3.4, -2.7, 'home'); shelf(b, 5.12, 1.9, 'z', 'home'); stove(b, 1.95, -3.05); fridge(b, 5.05, -3.0); b.prop('sofa', -0.95, -1.4, 1, [1.9, 0.75, 0.85]); b.prop('rug', 1.4, 0.2, 0);
     b.prop('tv', 2.6, 1.1, 3, [1.1, 0.95, 0.45]); b.prop('curtain', 3.4, 3.36, 2); b.prop('curtain', -3.4, 3.36, 2);
     b.loot('home', -4.7, 0.1, 2.7); b.loot('home', 0.4, 0.12, -0.6); b.loot('home', -2.8, 0.1, 2.9);
@@ -177,12 +177,12 @@ export const TEMPLATES = {
     b.door(0, 1.8, 0, 1); b.roof(3.6, 3.6, 2.55, 1.0, roof, 0.3);
     shelf(b, -0.4, -1.42, 'x', 'farm'); b.loot('home', -1.2, 0.1, 0.6); barrel(b, 1.3, -1.3);
   },
-  garage(b, mat, roof) {
+  garage(b, mat, roof, bare) {
     b.shell(6.4, 8, 3, mat, 'concrete');
     b.wall('x', 4, -3.2, 3.2, 3, [{ at: 0, w: 3.6, y0: 0, y1: 2.6 }], mat); b.wall('x', -4, -3.2, 3.2, 3, [WIN(1.4)], mat);
     b.wall('z', -3.2, -4, 4, 3, [WIN(0)], mat); b.wall('z', 3.2, -4, 4, 3, [], mat);
     b.door(0, 4, 0, 1); b.roof(6.4, 8, 3.15, 1.3, roof, 0.3);
-    workbench(b, -1.2, -3.5, 0, 'garage'); shelf(b, 2.8, -1.8, 'z', 'garage'); b.prop('tyres', 2.6, 1.0, 0, [0.7, 0.9, 0.7]); barrel(b, -2.7, 2.9); barrel(b, -2.7, -1.6);
+    if (bare) return; workbench(b, -1.2, -3.5, 0, 'garage'); shelf(b, 2.8, -1.8, 'z', 'garage'); b.prop('tyres', 2.6, 1.0, 0, [0.7, 0.9, 0.7]); barrel(b, -2.7, 2.9); barrel(b, -2.7, -1.6);
     b.loot('garage', 1.3, 0.1, -3.2); b.loot('garage', -2.5, 0.1, 1.2);
   },
   barracks(b) {

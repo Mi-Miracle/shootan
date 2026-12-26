@@ -1,5 +1,6 @@
 import { FOODS, FOOD_LOOT } from './foods.js';
 import { rollBlood } from './health.js';
+import { RADITEMS, RADLOOT } from './radgear.js';
 import { rackFits } from './racks.js';
 import { RELICS } from './relics.js';
 import { MODULES, WEARABLES, WEARCARE, dress } from './wear.js';
@@ -12,7 +13,7 @@ export const ATT = {
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
   engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Сидіння',
   pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
-  plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр',
+  plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр', oxy: 'Кисень',
   lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', line: 'Волосінь', hook: 'Гачок, блешня', float: 'Поплавець', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
   fover: 'Над вогнем', fgrate: 'Решітка', fside1: 'Поруч', fside2: 'Поруч', froof: 'Навіс',
   pot: 'Посуд', pot2: 'Плита', pot3: 'Плита', pot4: 'На жарі', spit1: 'Рожен', spit2: 'Рожен', spit3: 'Рожен', grill1: 'Решітка', grill2: 'Решітка', dry1: 'Сушити', dry2: 'Сушити', dry3: 'Сушити', dry4: 'Сушити', dry5: 'Сушити', dry6: 'Сушити',
@@ -127,7 +128,7 @@ export const ITEMS = {
   torchlight: { name: 'Ліхтар «Промінь»', kind: 'gadget', size: [1, 2], beam: { lvl: 2, power: 26, range: 70, angle: 0.52, tint: '#fff0d0', life: 2100 } },
   searchlight: { name: 'Прожектор «Маяк»', kind: 'gadget', size: [2, 2], beam: { lvl: 3, power: 90, range: 150, angle: 0.36, tint: '#eef4ff', life: 1200 } },
   cells: { name: 'Батарейки', kind: 'material', stack: 8, size: [1, 1] },
-  dosimeter: { name: 'Дозиметр', kind: 'gadget', size: [1, 1] },
+  dosimeter: { name: 'Дозиметр «Шпак»', kind: 'gadget', size: [1, 1] },
   tuner: { name: 'Камертон', kind: 'gadget', size: [1, 2] },
   beeper: { name: 'Детектор «Маячок»', kind: 'gadget', size: [1, 2] },
   seeker: { name: 'Детектор «Шукач»', kind: 'gadget', size: [2, 2] },
@@ -149,7 +150,7 @@ export const ITEMS = {
   fishtrap: { name: 'Верша', kind: 'gadget', size: [4, 2], hp: 40 },
   snare: { name: 'Сильце', kind: 'gadget', stack: 3, size: [1, 1] },
   leadcase: { name: 'Свинцевий футляр', kind: 'module', att: 'pouch', size: [2, 2], cargo: [2, 2], only: ['find'], shield: true },
-  ...RELICS,
+  ...RELICS, ...RADITEMS,
   alarm: { name: 'Будильник', kind: 'gadget', size: [1, 1] },
   harmonica: { name: 'Губна гармошка', kind: 'gadget', size: [2, 1] },
   // Модулі вогнища: стають у гнізда f.att (camp.js)
@@ -417,7 +418,7 @@ Object.assign(LOOT_TABLES, {
 dress(LOOT_TABLES.clothes, { civ: 60, hunt: 8, work: 10 });
 for (const [t, rows] of Object.entries({ home: [['plasticbox', 1.6, 1, 1], ['cooler', 1.4, 1, 1], ['toolcase', 1, 1, 1], ['chlorine', 3, 2, 8]], shop: [['plasticbox', 2, 1, 1], ['cooler', 2.4, 1, 1], ['roofbox', 0.8, 1, 1]], farm: [['woodchest', 5, 1, 1], ['drumbox', 4, 1, 1], ['plasticbox', 2, 1, 1]], garage: [['toolcase', 5, 1, 1], ['metalchest', 4, 1, 1], ['roofbox', 4, 1, 1], ['drumbox', 3, 1, 1]], military: [['ammocrate', 7, 1, 1], ['toolcase', 2, 1, 1]] })) LOOT_TABLES[t].push(...rows);
 
-for (const [t, rows] of Object.entries(FOOD_LOOT)) LOOT_TABLES[t].push(...rows);
+for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT)]) LOOT_TABLES[t].push(...rows);
 
 const DONORS = ['zaz', 'zhiguli', 'volga', 'niva', 'lanos']; // з яких авто знято двері й капоти, що лежать на острові
 /** Перше вільне гніздо для речі. */
@@ -441,7 +442,7 @@ export function rollLoot(table, rng) {
   if (row[0] === 'bloodbag') { out.blood = rollBlood(rng); out.known = rng.chance(0.75); } // на решті етикетка стерлася
   if (def.melee) out.cond = rng.int(45, 100); if (row[0] === 'canteen' && rng.chance(0.5)) { out.water = rng.int(1, 4); out.dirty = rng.chance(0.4); }
   if (def.mag) { if (!fed(row[0]) || rng.chance(0.75)) out.ammo = rng.int(0, def.mag); out.cond = rng.int(table === 'military' ? 55 : 35, 100); }
-  if (def.hp) out.cond = rng.int(def.tier > 2 ? 45 : 25, 100);
+  if (def.hp) out.cond = rng.int(def.tier > 2 ? 45 : 25, 100); if (def.life && rng.chance(0.45)) out.left = Math.round(def.life * rng.range(0.3, 0.95)); // уживаний фільтр
   if (def.kind === 'wear') out.mods = rollMods(row[0], rng);
   else if (Array.isArray(def.att)) out.mods = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'att' && ITEMS[k].fits.includes(row[0]) && rng.chance(table === 'military' ? 0.09 : 0.03));
   return out;

@@ -14,7 +14,8 @@ import { LocalConnection } from './connection.js';
 import { Debris } from './debris.js';
 import { Effects } from './effects.js';
 import { Post } from './post.js';
-import { onDosimeter, Hud } from './hud.js';
+import { meterOf } from '../sim/radiation.js';
+import { Hud } from './hud.js';
 import { drawScan } from './scanner.js';
 import { Input } from './input.js';
 import { Icons, groundMesh, itemKey, makeEnv } from './items3d.js';
@@ -57,7 +58,7 @@ const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.posi
 
 const conn = new LocalConnection(map), layer = document.createElement('div'); ui.append(layer);
 let mode = 'menu', open = null; // open: inv | notes | radio | map | cheat
-const hud = new Hud(layer, new Icons(), map, island, { do: (a) => conn.act(a), open: (o) => setOpen(o), respawn: () => { conn.act({ type: 'respawn' }); face(); setOpen(null); hud.hint(); } });
+const hud = new Hud(layer, new Icons(), map, island, { do: (a) => { conn.act(a); if (a.type === 'cheat' && ['spot', 'rift'].includes(a.do)) face(); }, open: (o) => setOpen(o), respawn: () => { conn.act({ type: 'respawn' }); face(); setOpen(null); hud.hint(); } });
 const QUIET = Object.fromEntries(['frost', 'static', 'hush', 'lift', 'burn', 'press', 'acid', 'echo'].map((k) => [k, 0])), BEEPS = { beeper: 1450, seeker: 1900, oracle: 2350 }; // тиша зсувів; висота писку детекторів
 const HOLD = 0.35; let grab = null; // E на речі чи тілі: коротко або з затримкою { kind, ref, t }
 let third = false, lastCar = null, carYaw = null, idleLook = 0;
@@ -166,6 +167,9 @@ function handle(e) {
     case 'fold': sound.fold(e.from); if (mine) { shake = 1; hud.sick(); } break;
     case 'settle': sound.settle(e.kind, e); fx.matter({ ...e, y: e.y + 0.1 }, { acid: 'water', lift: 'leaf' }[e.kind] ?? 'ground', 12, 0.8); break;
     case 'reveal': sound.tone(1.6, 1318, 1312, 0.12, { pos: e, top: 5000 }); sound.tone(1.9, 1976, 1970, 0.06, { pos: e, delay: 0.12, top: 5000 }); break;
+    case 'geiger': if (mine) sound.alarm3(); break;
+    case 'probe': if (mine) { sound.hiss(0.03, 3400, 0.12, { type: 'bandpass', q: 3 }); [0.25, 0.4, 0.55].forEach((d, i) => sound.tone(0.07, 880 + i * 220, 880 + i * 220, 0.07, { type: 'square', top: 4200, delay: d })); } break;
+    case 'quills': for (let i = 0; i < 3; i++) sound.hiss(0.12, 2600, 0.3, { type: 'bandpass', q: 2.5, end: 5200, pos: e, range: 40, delay: i * 0.045 }); break;
     case 'storm': if (e.phase === 'warn') sound.siren(); break;
     case 'cast': sound.swing(); sound.splash(e, 0.6); break;
     case 'nibble': sound.splash(e, 1); fx.matter({ ...e, y: 0.03 }, 'water', 8, 0.8); break;
@@ -281,11 +285,11 @@ function frame(now) {
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   sound.whisper(started && mode === 'play' && me.alive ? me.psy ?? 0 : 0, dt); sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; sound.wall ??= (q) => { const e = sound.ear, m = conn.me; return !w0().map.col.clear(q.x, (q.y ?? m.y) + 1.4, q.z, e.x, m.y + 1.6, e.z); }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
-  sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), nv = started && me.alive && me.nv ? worn.nv || 0 : 0; sound.keen = !!worn.hear;
+  sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), nv = started && me.alive && me.nv ? worn.nv || 0 : 0; sound.keen = !!worn.hear; sound.mask(started && mode === 'play' && me.alive && ['gasmask', 'hosemask', 'panomask', 'rebreather'].includes(me.gear.face?.item) ? 1.6 - worn.breath : 0, dt, me.pace ?? 0);
   if (nv !== seeing) { seeing = nv; const [ex, am] = NV[nv]; renderer.toneMappingExposure = ex; amp.intensity = am; for (const k of [1, 2, 3]) { renderer.domElement.classList.toggle(`nv${k}`, nv === k); document.body.classList.toggle(`nvon${k}`, nv === k); } }
   { const B = started && me.alive && !car ? me.beam : null; if (B) { const o = BEAM_AT[B.at]; torch.position.set(...o); torch.distance = B.range; torch.angle = B.angle; torch.color.set(B.tint); torch.intensity = B.low && Math.sin(t * 31) * Math.sin(t * 7.3) > 0.55 ? B.power * 0.15 : B.power; } else torch.intensity = 0; } scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
   if (scenery.grass.beds !== w.beds || scenery.grass.bedCount !== w.beds.length) { scenery.grass.beds = w.beds; scenery.grass.bedCount = w.beds.length; scenery.grass.last = null; }
-  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); rifts.update(w, camera.position, sky, dt, t, camera.fov, renderer.domElement.height); { const on = started && mode === 'play' && me.alive; sound.rifts(on && !car ? rifts.near : QUIET, on && me.gear.carry?.item === 'tuner' ? me.hum ?? 0 : 0, on && onDosimeter(me) ? 0.35 + (me.dose ?? 0) * 34 : null, on ? w.storm.k * (roof ? 0.45 : 1) : 0, dt, on && me.riftKind === 'hush' && me.rift !== null, on && me.hum > 0 && BEEPS[me.gear.carry?.item] ? { k: me.hum, f: BEEPS[me.gear.carry.item] } : null); drawScan(me, on, t); } fx.update(dt); debris.update(mode === 'play' ? dt : 0, sound);
+  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, mode === 'play' ? dt : 0, t); animals.update(w, camera.position, mode === 'play' ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); rifts.update(w, camera.position, sky, dt, t, camera.fov, renderer.domElement.height); { const on = started && mode === 'play' && me.alive; sound.rifts(on && !car ? rifts.near : QUIET, on && me.gear.carry?.item === 'tuner' ? me.hum ?? 0 : 0, on && meterOf(me) ? 0.35 + (me.dose ?? 0) * 34 : null, on ? w.storm.k * (roof ? 0.45 : 1) : 0, dt, on && me.riftKind === 'hush' && me.rift !== null, on && me.hum > 0 && BEEPS[me.gear.carry?.item] ? { k: me.hum, f: BEEPS[me.gear.carry.item] } : null); drawScan(me, on, t); } fx.update(dt); debris.update(mode === 'play' ? dt : 0, sound);
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 
   renderer.info.reset(); post.render(scene, camera, sky);

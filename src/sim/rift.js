@@ -1,11 +1,12 @@
 import { deed } from './journal.js';
 import { RIFT } from './config.js';
+import { SAFE, auraAt, stainAt, stepMeters, stepRadiation } from './radiation.js';
 import { ITEMS } from './items.js';
 import { containersOf } from './inventory.js';
 import { SEEKERS } from './relics.js';
 import { buildingAt } from './senses.js';
 import { clamp, hash2 } from './rng.js';
-import { batter, wornStats } from './wear.js';
+import { batter } from './wear.js';
 
 /*
  * Зсуви: місця, де природа збилася. Усе залежить від зерна світу й номера заграви (storm.n), тож мережі передавати нічого:
@@ -20,7 +21,7 @@ export const RIFTS = {
   burn: { name: 'Жар-яма', r: 3.8, find: 'emberheart', rare: 'suncore', hint: 'Повітря тремтить від жару' }, press: { name: 'Гніт', r: 4.6, find: 'leadtear', rare: 'worldweight', hint: 'Тіло важчає, тягне до середини. Тікай' },
   acid: { name: 'Зелена калюжа', r: 3, find: 'greenbile', rare: 'bitterroot', hint: 'Підошви шиплять' }, echo: { name: 'Луна', r: 3.2, find: 'mirrorchip', rare: 'twinshard', hint: 'Чуєш власні кроки попереду себе' },
 };
-const KINDS = Object.keys(RIFTS), HOT = { npp: 0.55, redforest: 0.4, dump: 0.45, lab: 0.25, duga: 0.2 }, SAFE = new Set(['village', 'station', 'cabin', 'checkpoint', 'camp', 'farm']);
+const KINDS = Object.keys(RIFTS);
 export const makeStorm = (rng) => ({ n: 0, phase: 'calm', t: rng.range(...RIFT.calm), k: 0 });
 
 const free = (world, x, z, r) => { const m = world.map; return m.terrain.height(x, z) > 0.7 && !m.isRoad(x, z) && !buildingAt(world, x, z) && !m.col.near(x, z, r).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r)); };
@@ -43,10 +44,9 @@ export function nestsNear(world, x, z, d = 120, all = false) {
   return out;
 }
 export const riftsNear = (world, x, z, d = 120) => nestsNear(world, x, z, d).flatMap((q) => q.list).filter((a) => Math.hypot(a.x - x, a.z - z) < d);
-/** Фон 0..1: гнізда зсувів, гарячі місця мапи. */
+/** Фон 0..1: сталий фон мапи (radiation.js) і гнізда зсувів. */
 export function fieldAt(world, x, z) {
-  let v = 0; for (const p of world.map.places) { const h = HOT[p.kind]; if (h) v = Math.max(v, h * clamp(1.15 - Math.hypot(p.x - x, p.z - z) / (p.r * 0.8), 0, 1)); }
-  for (const q of nestsNear(world, x, z, 40)) v = Math.max(v, q.level * clamp(1.2 - Math.hypot(q.x - x, q.z - z) / q.r, 0, 1)); return v;
+  let v = stainAt(world.map, x, z); for (const q of nestsNear(world, x, z, 40)) v = Math.max(v, q.level * clamp(1.2 - Math.hypot(q.x - x, q.z - z) / q.r, 0, 1)); return v;
 }
 const isFind = (i) => ITEMS[i.item].kind === 'find';
 /** Активатор на вдягненому ремені. */
@@ -65,11 +65,10 @@ const sheltered = (world, p) => (buildingAt(world, p.x, p.z) || p.y < world.map.
 /** Крок для гравця: доза, зсуви, камертон. Повертає { dh, cause, wind, bleed, thirst, hunger }. */
 export function stepRift(world, p, dt) {
   const S = world.storm; p.rad ??= 0;
-  if ((p.fieldIn = (p.fieldIn ?? 0) - dt) < 0) { p.fieldIn = 0.25; p.gift = gifts(p); p.field = fieldAt(world, p.x, p.z); p.open = sheltered(world, p); listen(world, p); }
-  const G = p.gift, guard = 1 - clamp(wornStats(p).air, 0, 1) * 0.85, cover = p.vehicle !== null ? 0.5 : p.open ? 1 : 0.7, sky = S.k * p.open; p.dose = (p.field * cover * RIFT.dose + sky * RIFT.skyDose) * guard + G.rad;
-  p.rad = clamp(p.rad + (p.dose - (p.meds.shield ? RIFT.pill : 0) - G.sink - RIFT.fade) * dt, 0, 100); if (p.cheat?.god) p.rad = 0;
-  const out = { dh: 0, cause: null, wind: G.wind, bleed: G.bleed, thirst: G.thirst, hunger: G.hunger };
-  if (p.rad > RIFT.hurtAt) { out.dh -= RIFT.hurt * (p.rad - RIFT.hurtAt) / (100 - RIFT.hurtAt); out.cause = 'rad'; out.wind *= 0.75; if ((p.vomitRad = (p.vomitRad ?? 20) - dt) < 0 && p.rad > 60) { p.vomitRad = world.rng.range(25, 50); p.food = Math.max(0, p.food - 5); p.water = Math.max(0, p.water - 6); world.emit({ type: 'vomit', player: p.id }); } }
+  if ((p.fieldIn = (p.fieldIn ?? 0) - dt) < 0) { p.fieldIn = 0.25; p.gift = gifts(p); p.field = Math.max(fieldAt(world, p.x, p.z), auraAt(world, p.x, p.z)); p.open = sheltered(world, p); listen(world, p); stepMeters(world, p); }
+  const G = p.gift, cover = p.vehicle !== null ? 0.5 : p.open ? 1 : 0.7, sky = S.k * p.open, W = stepRadiation(world, p, dt, cover, sky, G), guard = (1 - W.seal * 0.6) * (1 - W.hot * 0.2) * (1 - W.lead * 0.5);
+  const out = { dh: 0, cause: null, wind: G.wind * W.breath, bleed: G.bleed, thirst: G.thirst, hunger: G.hunger };
+  if (p.rad > RIFT.hurtAt) { out.dh -= RIFT.hurt * (p.rad - RIFT.hurtAt) / (100 - RIFT.hurtAt); out.cause = 'rad'; out.wind *= 0.75; if ((p.vomitRad = (p.vomitRad ?? 20) - dt) < 0 && p.rad > 60 && !p.meds.settle) { p.vomitRad = world.rng.range(25, 50); p.food = Math.max(0, p.food - 5); p.water = Math.max(0, p.water - 6); world.emit({ type: 'vomit', player: p.id }); } }
   if (S.phase === 'peak' && sky > 0.3) { out.dh -= RIFT.skyHurt * sky * guard; out.cause = 'sky'; }
   if (G.cold) p.warmth = clamp(p.warmth - G.cold * dt, 0, G.cold < 0 ? Math.max(p.warmth, 85) : 100); if (G.blood) p.blood = clamp(p.blood + G.blood * dt, 20, 100); if (G.heal > 0 ? p.hp < 100 : p.hp > 25) out.dh += G.heal;
   if (p.vehicle !== null || p.cheat?.fly) { p.rift = null; return out; }

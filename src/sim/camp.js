@@ -1,6 +1,7 @@
 import { CAMP } from './config.js';
 import { boilDown, boilTime, wordFor } from './cooking.js';
 import { ITEMS } from './items.js';
+import { swallow } from './radiation.js';
 import { fallIll } from './health.js';
 import { buildingAt } from './senses.js';
 
@@ -91,7 +92,7 @@ export function inside(it) {
 }
 /** Тепло, сили, ліки й отрута, які дає їжа чи напій. */
 export function nourish(world, p, d) {
-  if (d.warms) p.warmth = Math.min(100, p.warmth + d.warms); if (d.pep) { p.stamina = Math.min(100, p.stamina + d.pep); p.winded = false; } if (d.dose) p.rad = Math.min(100, (p.rad ?? 0) + d.dose);
+  if (d.warms) p.warmth = Math.min(100, p.warmth + d.warms); if (d.pep) { p.stamina = Math.min(100, p.stamina + d.pep); p.winded = false; } swallow(world, p, d); if (d.dose) p.rad = Math.min(100, (p.rad ?? 0) + d.dose);
   for (const [k, t] of Object.entries(d.med ?? {})) p.meds[k] = Math.min(t * 3, (p.meds[k] ?? 0) + t); if (d.toxic) fallIll(world, p, 'poison', d.toxic);
 }
 /** Ковток із фляги чи казана або порція юшки. false: нема чого. */

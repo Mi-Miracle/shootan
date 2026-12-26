@@ -1,4 +1,4 @@
-import { MUTANT } from './config.js';
+import { BEAST, MUTANT } from './config.js';
 import { buildingAt } from './senses.js';
 import { putInCargo } from './inventory.js';
 
@@ -60,5 +60,5 @@ export function stepVeil(world, z, p, d, dt) {
 }
 /** Каміння жбурляча: чи влучило в когось. */
 export function stoneHits(world, s) {
-  for (const p of world.players.values()) if (p.alive && Math.hypot(p.x - s.x, p.z - s.z) < 0.55 && s.y > p.y && s.y < p.y + 1.9) { world.hurt(p, world.rng.range(...MUTANT.stone), 'zombie', world.rng.chance(0.2), { x: s.x - s.vx, z: s.z - s.vz }); return true; } return false;
+  for (const p of world.players.values()) if (p.alive && Math.hypot(p.x - s.x, p.z - s.z) < 0.55 && s.y > p.y && s.y < p.y + 1.9) { world.hurt(p, world.rng.range(...(s.kind === 'quill' ? BEAST.quill : MUTANT.stone)), s.kind === 'quill' ? 'quill' : 'zombie', world.rng.chance(0.2), { x: s.x - s.vx, z: s.z - s.vz }); return true; } return false;
 }

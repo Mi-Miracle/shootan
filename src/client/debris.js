@@ -79,7 +79,7 @@ export class Debris {
       const b = this.list[i], p = b.m.position; b.life -= dt; if (b.life <= 0) { this.scene.remove(b.m); this.list.splice(i, 1); continue; }
       if (b.life < 1.5) b.m.scale.copy(b.base).multiplyScalar(smooth(b.life / 1.5)); if (b.rest) continue;
       b.vy -= 13 * dt; p.x += b.vx * dt; p.y += b.vy * dt; p.z += b.vz * dt; b.m.quaternion.premultiply(this.q.setFromAxisAngle(b.ax, b.w * dt));
-      let g = T.height(p.x, p.z); for (const c of this.map.col.near(p.x, p.z, 0.05)) if (!c.cyl && c.maxY < p.y + 0.35 && p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ) g = Math.max(g, c.maxY);
+      let g = T.floor(p.x, p.z, p.y); for (const c of this.map.col.near(p.x, p.z, 0.05)) if (!c.cyl && c.maxY < p.y + 0.35 && p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ) g = Math.max(g, c.maxY);
       g += b.thin; if (p.y > g) continue;
       p.y = g; const k = Math.exp(-b.F.drag * dt * 3); b.vx *= k; b.vz *= k; b.w *= 0.55; if (b.vy < -1.2) b.vy *= -b.F.bounce; else { b.vy = 0; b.lay = (b.lay ?? 0) + dt; }
       // Довгі шматки лягають пласко

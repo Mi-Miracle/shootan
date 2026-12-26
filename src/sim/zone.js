@@ -9,7 +9,7 @@ import { ZONE_BLOCKS } from './blocks.js';
 import { Colliders } from './physics.js';
 import { fbm, hash2, makeRng } from './rng.js';
 import { Builder, ROOFS, TEMPLATES, WALLS, fenceBuilding, makeBreakables, wreck } from './worldgen.js';
-import { FEET } from './stalker.js';
+import { DENS, denOf } from './dens.js';
 import { nailUp } from './shelter.js';
 import { makePlan } from './zoneplan.js';
 
@@ -24,7 +24,7 @@ export const LANDMARK = /^(stack|duga:|cooling|ferris|pylon)/; // видно з�
 
 export class ZoneMap {
   constructor(cfg = ZONE) {
-    this.cfg = cfg; this.zone = true; this.places = ZONE_PLACES.map((p) => ({ ...p })); this.roads = zoneRoads(); this.terrain = new ZoneTerrain(cfg, this.places, this.roads); this.plan = makePlan(cfg, this.roads, this.terrain);
+    this.cfg = cfg; this.zone = true; this.places = ZONE_PLACES.map((p) => ({ ...p })); this.roads = zoneRoads(); this.terrain = new ZoneTerrain(cfg, this.places, this.roads); this.plan = makePlan(cfg, this.roads, this.terrain); this.terrain.dig(this.plan.structs.filter((s) => DENS[s.type]).map((s) => denOf(s, () => this.terrain.height(s.x, s.z, true))));
     this.col = new Colliders(this.terrain); this.soft = new Colliders(this.terrain); this.n = cfg.size / cfg.chunk; this.chunks = new Map(); this.breakables = {}; this.lootSpots = {}; this.carSpots = []; this.version = 0; for (const k of LISTS) this[k] = [];
     this.bins = new Map(); const bin = (ci) => { if (!this.bins.has(ci)) this.bins.set(ci, { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], roads: [], pads: [] }); return this.bins.get(ci); };
     for (const k of ['structs', 'fences', 'props', 'wells', 'cars', 'wrecks']) for (const o of this.plan[k]) bin(this.index(o.x, o.z))[k].push(o);
@@ -71,8 +71,8 @@ export class ZoneMap {
 
     // Будівлі
     for (const s of bin.structs) {
-      const r = makeRng(Math.floor(hash2(s.x * 3, s.z * 3, 11) * 2 ** 31)), b = new Builder(s.type, s.x, s.type === 'dugout' ? Math.max(...FEET.map(([i, j]) => T.height(s.x + i, s.z + j))) - 0.04 : T.height(s.x, s.z, true), s.z, s.rot);
-      if (s.type === 'canopy') { gasStation(b, ch); } else if (ZONE_BLOCKS[s.type]) ZONE_BLOCKS[s.type](b, r, s.opt); else if (s.opt.home) home(b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS), s.opt.home); else TEMPLATES[s.type](b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS));
+      const r = makeRng(Math.floor(hash2(s.x * 3, s.z * 3, 11) * 2 ** 31)), b = new Builder(s.type, s.x, T.height(s.x, s.z, true) - (DENS[s.type]?.sink ?? 0), s.z, s.rot);
+      if (s.type === 'canopy') { gasStation(b, ch); } else if (ZONE_BLOCKS[s.type]) ZONE_BLOCKS[s.type](b, r, s.opt, (x, z) => T.height(...b.rotXZ(x, z)) - b.b.y); else if (s.opt.home) home(b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS), s.opt.home); else TEMPLATES[s.type](b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS));
       for (const p of b.b.props) if (LANDMARK.test(p.type)) p.far = true;
       for (const [px, pz, pr, ph, from = -1] of b.b.posts ?? []) { const [wx, wz] = b.rotXZ(px, pz); ch.cols.push({ cyl: true, x: wx, z: wz, r: pr, minY: b.b.y + from, maxY: b.b.y + ph, mat: 'metal' }); }
       ch.buildings.push(b.b);

@@ -71,7 +71,7 @@ export class BaseView {
     for (const f of world.forts) {
       const d = Math.hypot(f.x - cam.x, f.z - cam.z); if (d > 160) continue; ids.add(f.id); const v = this.live.get(f.id) ?? this.build(f);
       if (v.leaves) { v.a += ((f.open ? 1 : 0) - v.a) * Math.min(1, dt * 7); for (const m of v.leaves) m.rotation.y = v.a * 1.75 * (f.side ?? 1) * m.userData.s; }
-      if (v.lock !== !!f.lock) { v.lock = !!f.lock; this.pad(v, f); } if (v.led) v.led.material = t % 1.6 < 0.2 ? DARK : f.lock ? GREEN : RED; if (v.locks) for (const q of v.locks) q.children[0].material = f.open && f.kind !== 'chest' ? GREEN : RED;
+      if (v.lock !== !!f.lock) { v.lock = !!f.lock; this.pad(v, f); } if (v.led) v.led.material = t % 1.6 < 0.2 ? DARK : f.lock ? GREEN : RED; if (v.locks) for (const q of v.locks) q.children[0].material = f.lock === 'new' ? t % 0.8 < 0.4 ? DARK : GREEN : f.open && f.kind !== 'chest' ? GREEN : RED;
       if (v.glass) { const l = lit(world, f); v.glass.material = l ? ON : OFF; if (l) on.push([d + Math.abs(f.y - cam.y - 1) * 3, f]); }
       if (f.kind === 'gen') { v.body.position.set(f.on ? Math.sin(t * 91) * 0.0025 : 0, f.on ? Math.abs(Math.sin(t * 73)) * 0.003 : 0, 0); if (f.on && d < 34 && tick) { const p = { x: f.x, y: f.y + 0.4, z: f.z }; sound.hiss(0.09, 150 + Math.random() * 40, 0.22, { type: 'bandpass', end: 105, pos: p, range: 32 }); if (Math.random() < 0.12) fx.smoke(f.x, f.y + 0.4, f.z, '#8b8c8d', 0.12, 1.2, 0.5, 0.16); } }
     }

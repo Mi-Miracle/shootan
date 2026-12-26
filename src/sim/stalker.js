@@ -1,10 +1,11 @@
+import { DENS, denHash, denKind } from './dens.js';
 import { hash2 } from './rng.js';
 
 /*
  * Місця за мотивами Зони зі «Сталкера» і схованки вздовж доріг. kit: інструменти з makePlan() (zoneplan.js),
  * координати в кожному плані відносні до середини місця. Самі споруди: landmarks.js і blocks.js.
  */
-const SIZES = { bunker: [27, 20], cellar: [25, 25], lab: [33, 20], crane: [7, 7], watertower: [4, 4], tank: [11, 11], unfinished: [32, 16], ship: [54, 14], containers: [13, 10], dugout: [16.5, 14.5], camp: [10, 10], heli: [10, 22], slabs: [7, 5], fbs: [6, 4], truck: [3, 9.4], buswreck: [3.6, 11.4], btr: [4.4, 7.4], box20: [3, 8.4], bigpipe: [7, 5], crash: [5.4, 6.4], roadblock: [8, 3.4], shedroof: [25, 9], hangar: [12, 18], barracks: [15, 7], watchtower: [3, 3], shop: [10, 8] };
+const SIZES = { bunker: [27, 20], cellar: [25, 25], lab: [33, 20], crane: [7, 7], watertower: [4, 4], tank: [11, 11], unfinished: [32, 16], ship: [54, 14], containers: [13, 10], camp: [10, 10], heli: [10, 22], slabs: [7, 5], fbs: [6, 4], truck: [3, 9.4], buswreck: [3.6, 11.4], btr: [4.4, 7.4], box20: [3, 8.4], bigpipe: [7, 5], crash: [5.4, 6.4], roadblock: [8, 3.4], shedroof: [25, 9], hangar: [12, 18], barracks: [15, 7], watchtower: [3, 3], shop: [10, 8] };
 
 /* Хто живе в якій хаті селища: [північний бік, південний], рахуючи від заходу. null: порожня чи зруйнована. */
 const CORDON = [['medic', null], ['bar', 'arms'], [null, 'sci'], [null, 'elder'], ['ruin', null], [null, 'ruin']];
@@ -72,16 +73,19 @@ export function placeRefuges(kit, roads, skip) {
 
 /* Де є дах із цілими вікнами чи без вікон завжди, хоч що випаде зернові: відносно цих будівель рахуємо, де укриття бракує. Хати не рахуємо: у половини вибите вікно. */
 const SAFE = /^(panel|hall|shop|store|garage|pool|firehouse|station|works|turbines|church|hangar|cellar|bunker|ship|culture|barn)$/;
-/** Де міряти землю під землянкою: під стінами й на порозі. */
-export const FEET = [[0, 0], [3, 3], [-3, 3], [3, -3], [-3, -3], [0, 4], [0, -4], [4, 0], [-4, 0]];
-/** Землянки «Укриття»: від доріг не далі за cfg.near метрів, від будь-якої суші не далі за cfg.wild. Стоять лише на ділянках, де більше нічого з кімнатами нема, щоб номери речей у старих збереженнях не зсунулися. */
+/** Сховки (dens.js): землянки, погреби, підвали руїн, сухі колодязі. Від доріг не далі за cfg.near метрів, від будь-якої суші не далі за cfg.wild. Стоять лише на ділянках, де більше нічого з кімнатами нема, щоб номери речей у старих збереженнях не зсунулися. */
 export function placeShelters(kit, roads, terrain, cfg, skip) {
   const { near, wild, size, chunk } = cfg, G = 600, grid = new Map(), cell = (v) => Math.floor(v / G), key = (x, z) => `${cell(x)}|${cell(z)}`, own = (x, z) => `${Math.floor((x + size / 2) / chunk)}|${Math.floor((z + size / 2) / chunk)}`;
   const busy = new Set(), know = (x, z) => { const k = key(x, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x, z]); }; for (const s of kit.structs) { if (SAFE.test(s.type)) know(s.x, s.z); if (SAFE.test(s.type) || /^(house|bighouse|ruin|shed|barracks|unfinished)$/.test(s.type)) busy.add(own(s.x, s.z)); }
   const far = (x, z) => { let d = Infinity; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const o of grid.get(`${cell(x) + i}|${cell(z) + j}`) ?? []) d = Math.min(d, Math.hypot(o[0] - x, o[1] - z)); return d; };
   const bits = new Map(), H = (x, z) => { const i = Math.floor(x / 512), j = Math.floor(z / 512), k = `${i}|${j}`; let F = bits.get(k); if (!F) bits.set(k, F = terrain.feats(i * 512, j * 512, i * 512 + 512, j * 512 + 512)); return terrain.at(x, z, F); };
-  const [W, D] = SIZES.dugout, level = (x, z) => { let lo = Infinity, hi = -Infinity; for (const [i, j] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { const y = H(x + i * W * 0.42, z + j * D * 0.42); lo = Math.min(lo, y); hi = Math.max(hi, y); if (lo < 2.2 || hi - lo > 1.3) return false; } let a = Infinity, c = -Infinity; for (const [i, j] of FEET) { const y = H(x + i, z + j); a = Math.min(a, y); c = Math.max(c, y); if (c - a > 0.42) return false; } return true; };
-  const put = (x, z, rot, roadside = false) => { if (Math.max(Math.abs(x), Math.abs(z)) > size / 2 - 40 || busy.has(own(x, z)) || skip(x, z) || !level(x, z) || !kit.add('dugout', x, z, rot, SIZES.dugout, { kind: hash2(x, z, 47) > 0.5 ? 1 : 0, roadside }, { h: 3.4, gap: 2 })) return false; know(x, z); return true; };
+  const W = 12, D = 12, edge = (v) => { const m = ((v + size / 2) % chunk + chunk) % chunk; return Math.min(m, chunk - m); };
+  /** Чи земля тут рівна: перепад на всій площі й під стінами. Повертає найнижчу точку або null. */
+  const level = (x, z, w, d) => { let lo = Infinity, hi = -Infinity; for (const [i, j] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { const y = H(x + i * w * 0.5, z + j * d * 0.5); lo = Math.min(lo, y); hi = Math.max(hi, y); if (lo < 2.2 || hi - lo > 1.1) return null; } for (const [i, j] of [[0, 0], [3, 3], [-3, 3], [3, -3], [-3, -3]]) { const y = H(x + i, z + j); if (y > hi + 0.25 || y < lo - 0.25) return null; } return lo; };
+  const put = (x, z, rot, roadside = false) => {
+    x = Math.round(x * 2) / 2; z = Math.round(z * 2) / 2; if (Math.max(Math.abs(x), Math.abs(z)) > size / 2 - 40 || busy.has(own(x, z)) || skip(x, z) || Math.min(edge(x), edge(z)) < 9) return false; const lo = level(x, z, W, D); if (lo === null) return false;
+    const type = denKind(denHash(x, z), lo > 4.4, roadside), { w, d, need } = DENS[type]; if (lo < need || !kit.add(type, x, z, rot, [w, d], { roadside }, { h: 3.4, gap: 2 })) return false; know(x, z); return true;
+  };
   for (const r of roads) if (!r.street && r.kind !== 'rail') {
     const at = (i) => { const a = r.pts[i], b = r.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, first = hash2(a[0], a[1], 46) > 0.5 ? 1 : -1; for (const side of [first, -first]) { const nx = -(b[1] - a[1]) / l * side, nz = (b[0] - a[0]) / l * side, wide = Math.abs(nz) > Math.abs(nx), rot = wide ? (nz > 0 ? 2 : 0) : nx > 0 ? 3 : 1; for (const more of [2, 6, 12]) { const off = r.w + (wide ? D : W) / 2 + more; if (put(a[0] + nx * off, a[1] + nz * off, rot, true)) return true; } } return false; };
     let from = null; for (let i = 1; i < r.pts.length - 1; i++) {

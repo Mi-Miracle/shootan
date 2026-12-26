@@ -18,7 +18,7 @@ import { METERS, freshRad, meterOf, swallow, vigour } from './radiation.js';
 import { ease, edge, grow, kept, skill, sneak } from './skills.js';
 import { FORTS, buildFort, fortSpot, homeOf, paneKey, razeFort, stepBase, useFort, wakeBase } from './base.js';
 import { clearGuests } from './guests.js';
-import { closed, gateway, hold, lockAct, passes, stepGuard } from './guard.js';
+import { closed, gateway, hang, hold, lockAct, onLock, passes, stepGuard } from './guard.js';
 import { barred, carAct, fitAlarm, jolt, lidAt, stepCars, trip, useLid } from './carlock.js';
 import { makeHappen, stepHappen, wakeHappen } from './happenings.js';
 import { gifts, makeStorm, riftsNear, stepRift, stepStorm } from './rift.js';
@@ -461,7 +461,7 @@ export class World {
     if (it.item === 'chlorine') return this.purify(p);
     if (it.item === 'stashnote') return readNote(this, p, f);
     if (it.item === 'keyfob') { this.emit({ type: 'fob', player: p.id, uid: it.car }); return; }
-    if (it.item === 'codelock') { this.say(p, 'Стань біля своїх дверей, воріт чи скрині й натисни L'); return; }
+    if (it.item === 'codelock') { hang(this, p); return; }
     if (it.item === 'map') { this.emit({ type: 'map', player: p.id }); return; }
     if (it.item === 'compass') { this.say(p, `Дивишся ${sideOf(-Math.sin(p.yaw), -Math.cos(p.yaw))}`); return; }
     if (d.kind === 'light') return this.lightTorch(p, it);
@@ -647,6 +647,7 @@ export class World {
     for (const z of this.zombies) if (z.side && Math.abs(z.x - p.x) < 4 && Math.abs(z.z - p.z) < 4 && Math.abs(z.y - p.y) < 2 && talkable(z, p)) test('folk', z.face, z.x, clamp(eye, z.y + 0.6, z.y + 1.6), z.z, 3.6);
     for (const b of this.map.banks ?? []) if (Math.abs(b.x - p.x) < 4 && Math.abs(b.z - p.z) < 4) test('bank', b, b.x, b.y + 0.7, b.z, 2.6);
     for (const f of this.forts) if (Math.abs(f.x - p.x) < 5 && Math.abs(f.z - p.z) < 5 && Math.abs(f.y - p.y) < 3.2 && f.kind !== 'boards') { const [fx, fz] = f.w ? [clamp(p.x + dx * 1.2, f.x - Math.abs(Math.cos(f.rot)) * f.w / 2, f.x + Math.abs(Math.cos(f.rot)) * f.w / 2), clamp(p.z + dz * 1.2, f.z - Math.abs(Math.sin(f.rot)) * f.w / 2, f.z + Math.abs(Math.sin(f.rot)) * f.w / 2)] : [f.x, f.z]; test('fort', f, fx, f.w ? clamp(eye, f.y + 0.3, f.y + 2) : f.kind === 'bulb' ? f.y - 0.3 : f.y + 0.4, fz, BASE.take); }
+    if (best?.kind === 'fort' && onLock(this, p, best.ref, eye, dx, dy, dz)) best = { kind: 'lock', ref: best.ref };
     if (!best) for (const f of this.forts) if (f.kind === 'boards' && Math.abs(f.x - p.x) < 3 && Math.abs(f.z - p.z) < 3) test('fort', f, f.x, clamp(eye, f.y, f.y + f.h), f.z, 2.2);
     for (const b of this.nearbyBoxes(p)) if (b.kind === 'evcrate') test('crate', b, b.x, b.y + 0.4, b.z, 3);
     if (best) return best;
@@ -682,7 +683,7 @@ export class World {
   interact(p) {
     if (p.action?.type === 'fish') return reel(this, p); const f = this.findInteract(p);
     if (!f || p.action) return;
-    if (f.kind === 'ward') return this.emit({ type: 'keypad', player: p.id, id: f.ref.id });
+    if (f.kind === 'ward' || f.kind === 'lock') return this.emit({ type: 'keypad', player: p.id, id: f.ref.id });
     if (!['folk', 'fort', 'exit', 'crate'].includes(f.kind) && this.homes.length && Number.isFinite(f.ref?.x) && closed(this, p, f.ref.x, f.ref.y ?? p.y, f.ref.z)) { this.say(p, 'Це чужа приватна територія'); return; }
     if (f.kind === 'folk') { const r = f.ref; if (!TRADERS[r.kind] && !givesWork(r)) chat(this, p, r); else { if (TRADERS[r.kind]) counterOf(this, r); this.emit({ type: 'shop', player: p.id, id: f.ref.id }); } return; }
     if (f.kind === 'bank') return this.openBank(p, f.ref);
@@ -986,7 +987,7 @@ export class World {
     p.stamina = clamp(p.stamina + (fast ? -c.climbTire : c.staminaRegen * 0.5) * dt, 0, 100); p.x += (x - p.x) * k; p.z += (z - p.z) * k; p.vx = p.vy = p.vz = 0; p.y += v * dt; p.pace = Math.abs(v); p.grounded = true; p.landing = 0;
     const was = p.rung ?? 0; p.rung = Math.floor(p.y / 0.62); if (p.rung !== was) this.emit({ type: 'rung', player: p.id, x, y: p.y, z });
     if (v > 0 && p.y >= l.y1) { p.climb = null; p.climbWait = 0.5; p.x = l.x - l.nx * l.over; p.z = l.z - l.nz * l.over; p.y = l.y1 + 0.02; }
-    else if (v < 0 && p.y <= Math.max(l.y0, this.map.terrain.height(p.x, p.z))) { p.y = Math.max(l.y0, this.map.terrain.height(p.x, p.z)); p.climb = null; p.climbWait = 0.5; }
+    else if (v < 0 && p.y <= Math.max(l.y0, this.map.terrain.floor(p.x, p.z, p.y))) { p.y = Math.max(l.y0, this.map.terrain.floor(p.x, p.z, p.y)); p.climb = null; p.climbWait = 0.5; }
   }
 
   /** Верх невисокої перешкоди попереду, на яку можна залізти, або 0. */
@@ -1066,7 +1067,7 @@ export class World {
       if (p.cheat?.fast) speed *= 3; speed *= (1 - wornStats(p).slow) * (p.gift?.speed ?? 1); if (p.hp < 25 && !numb(p)) speed *= 0.85;
       if (p.broken) { speed *= limp(p); if (!p.meds.morphine) sprint = false; }
       if (sprint && p.action?.type === 'rounds') p.action = null; // побіг: набивати ніколи
-      const steep = p.grounded ? this.map.terrain.height(p.x, p.z) >= p.y - 0.05 ? this.map.terrain.slope(p.x, p.z) : 0 : 0; if (steep > 0.5) speed *= Math.max(0.35, 1.5 - steep); // круті схили сповільнюють
+      const steep = p.grounded ? this.map.terrain.floor(p.x, p.z, p.y) >= p.y - 0.05 ? this.map.terrain.slope(p.x, p.z) : 0 : 0; if (steep > 0.5) speed *= Math.max(0.35, 1.5 - steep); // круті схили сповільнюють
       p.stamina = clamp(p.stamina + (sprint ? (p.meds.rush ? 0 : -c.staminaDrain * ease(p, 'endure', 'drain')) : (moving ? 0.7 : 1) * c.staminaRegen * (p.wind ?? 1) * edge(p, 'endure', 'wind')) * dt, 0, 100);
 
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
@@ -1245,7 +1246,7 @@ export class World {
   // ---------- лут і зомбі ----------
   placeLoot(it, x, y, z, spot = -1) {
     if (spot < 0) {
-      let g = this.map.terrain.height(x, z);
+      let g = this.map.terrain.floor(x, z, y);
       for (const c of this.map.col.near(x, z, 0.1)) if (!c.cyl && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && c.maxY <= y + 0.05) g = Math.max(g, c.maxY);
       y = g;
     }

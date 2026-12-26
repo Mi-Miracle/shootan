@@ -4,10 +4,10 @@ import { World } from '../src/sim/world.js';
 import { ZoneMap } from '../src/sim/zone.js';
 import { ALARM, GUARD, SKILL, TICK } from '../src/sim/config.js';
 import { FORTS, buildFort, homeOf } from '../src/sim/base.js';
-import { claims, closed, passes, wardOf } from '../src/sim/guard.js';
+import { claims, closed, lockSpot, passes, wardOf } from '../src/sim/guard.js';
 import { barred, cabinSky, fitAlarm, fobCars, lidAt, locked } from '../src/sim/carlock.js';
 import { allItems } from '../src/sim/inventory.js';
-import { VEHICLES, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
+import { CLASSES, VEHICLES, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
 import { makeZombie } from '../src/sim/zombies.js';
 import { openSky } from '../src/sim/storm.js';
 import { smash } from '../src/sim/damage.js';
@@ -45,7 +45,7 @@ test('Код пристрою: три помилки блокують, вірн�
   w.action(1, { type: 'lock', id: f.id, do: 'kick', who: 2 }); assert.ok(!h.mates.includes(2)); assert.ok(closed(w, q, p.x, p.y, p.z)); w.action(2, { type: 'raze', id: f.id }); run(w, 6); assert.ok(wardOf(w, h), 'чужий не розбере');
 });
 test('Кодовий замок: на дверях і скрині без пристрою', () => {
-  const [w, p, q, h] = yard(); w.forts = w.forts.filter((f) => f.kind !== 'ward'); const c = w.forts.find((f) => f.kind === 'chest'); put(p, c.x + 0.8, c.y, c.z); put(q, c.x - 0.8, c.y, c.z); w.action(1, { type: 'lock', id: c.id, do: 'set', code: '1111' }); assert.ok(!c.lock, 'без самого замка ніяк'); p.gear.back = w.make('milpack'); w.giveOrDrop(p, w.make('codelock')); w.action(1, { type: 'lock', id: c.id, do: 'set', code: '1111' }); assert.ok(c.lock); assert.ok(![...allItems(p)].some((i) => i.item === 'codelock'));
+  const [w, p, q, h] = yard(); w.forts = w.forts.filter((f) => f.kind !== 'ward'); const c = w.forts.find((f) => f.kind === 'chest'); put(p, c.x + 0.8, c.y, c.z); put(q, c.x - 0.8, c.y, c.z); w.action(1, { type: 'lock', id: c.id, do: 'set', code: '1111' }); assert.ok(!c.lock, 'без самого замка ніяк'); p.gear.back = w.make('milpack'); w.giveOrDrop(p, w.make('codelock')); w.action(1, { type: 'use', uid: [...allItems(p)].find((i) => i.item === 'codelock').uid }); assert.equal(c.lock, 'new'); assert.ok(passes(w, q, c), 'без коду ще не тримає'); p.yaw = Math.atan2(p.x - c.x, p.z - c.z); p.pitch = -1; w.drainEvents(); w.action(1, { type: 'interact' }); assert.ok(w.drainEvents().some((e) => e.type === 'keypad' && e.id === c.id), 'E дає панель'); w.action(1, { type: 'lock', id: c.id, do: 'set', code: '1111' }); assert.equal(c.lock, true); const [lx, ly, lz] = lockSpot(c), aim = () => { const X = lx - p.x, Y = ly - p.y - 1.65, Z = lz - p.z; p.yaw = Math.atan2(-X, -Z); p.pitch = Math.atan2(Y, Math.hypot(X, Z)); }; aim(); assert.equal(w.findInteract(p)?.kind, 'lock'); p.yaw += 0.35; assert.notEqual(w.findInteract(p)?.kind, 'lock'); assert.ok(![...allItems(p)].some((i) => i.item === 'codelock'));
   assert.ok(!passes(w, q, c)); assert.ok(!w.nearbyBoxes(q).length, 'чужий не бачить вмісту'); w.drainEvents(); w.action(2, { type: 'lock', id: c.id, do: 'try', code: '1111' }); assert.ok(passes(w, q, c)); assert.ok(w.nearbyBoxes(q).length);
   w.action(1, { type: 'lock', id: c.id, do: 'off' }); assert.ok(!c.lock); assert.ok([...allItems(p)].some((i) => i.item === 'codelock')); assert.ok(FORTS.ward);
 });
@@ -59,11 +59,11 @@ test('Сигналізація: чужому замкнено, сирена кл
   assert.equal(fitAlarm(w, q, v), false); const s = JSON.parse(JSON.stringify(w.save())); assert.equal(s.vehicles[0].alarm.owner, 1);
 });
 test('Капот, багажник, вікна: руками й з брелка; двигун дорогих заводиться здалеку', () => {
-  const [w, p, , v] = garage('raptor'), d = VEHICLES.raptor; assert.equal(lidAt(v, ...toWorld(v, 0, -d.len / 2 - 0.6)), 'hood'); assert.equal(lidAt(v, ...toWorld(v, 0, d.len / 2 + 0.6)), 'trunk'); assert.equal(lidAt(v, ...toWorld(v, -d.wid / 2 - 0.6, 0)), null);
+  const [w, p, , v] = garage('raptor2'), d = VEHICLES.raptor2; assert.equal(lidAt(v, ...toWorld(v, 0, -d.len / 2 - 0.6)), 'hood'); assert.equal(lidAt(v, ...toWorld(v, 0, d.len / 2 + 0.6)), 'trunk'); assert.equal(lidAt(v, ...toWorld(v, -d.wid / 2 - 0.6, 0)), null);
   const [fx, fz] = toWorld(v, 0, -d.len / 2 - 0.8); put(p, fx, p.y, fz, Math.atan2(fx - v.x, fz - v.z)); p.pitch = -0.4; const f = w.findInteract(p); assert.equal(f?.part, 'hood'); w.action(1, { type: 'interact' }); assert.ok(v.open.hood); w.action(1, { type: 'interact' }); assert.ok(!v.open.hood); w.action(1, { type: 'car', do: 'win' }); assert.ok(v.open.win); assert.ok(cabinSky(v) > ALARM.sky[0]);
   fitAlarm(w, p, v); put(p, v.x + 50, p.y, v.z); w.action(1, { type: 'car', do: 'hood', uid: v.uid }); assert.ok(v.open.hood); w.action(1, { type: 'car', do: 'lock', uid: v.uid }); assert.ok(v.alarm.on && !v.open.hood && !v.open.win, 'замок усе зачиняє'); assert.equal(cabinSky(v), ALARM.sky[0]);
   const fuel = v.fuel; w.action(1, { type: 'car', do: 'engine', uid: v.uid }); assert.ok(v.idle > 0); run(w, 20); assert.ok(v.fuel < fuel && v.heat > 0.2); w.action(1, { type: 'car', do: 'engine', uid: v.uid }); assert.ok(!(v.idle > 0)); v.fuel = 0; w.action(1, { type: 'car', do: 'engine', uid: v.uid }); assert.ok(!(v.idle > 0), 'без пального ні'); assert.equal(fobCars(w, p)[0].v, v); v.fuel = 50; v.type = 'niva'; w.action(1, { type: 'car', do: 'engine', uid: v.uid }); assert.ok(!(v.idle > 0), 'дешеві лише ключем');
-  for (const t of ['raptor', 'raptor2', 'raptor3']) assert.ok(VEHICLES[t].remote); p.vehicle = v.uid; p.y = map.terrain.height(v.x, v.z); p.x = v.x; p.z = v.z; assert.equal(openSky(w, p), cabinSky(v)); assert.ok(slotsOf('niva').includes('hood'));
+  assert.deepEqual(Object.keys(VEHICLES).filter((t) => VEHICLES[t].remote), ['raptor2', 'raptor3']); assert.ok(Object.values(VEHICLES).every((q) => CLASSES[q.cls])); p.vehicle = v.uid; p.y = map.terrain.height(v.x, v.z); p.x = v.x; p.z = v.z; assert.equal(openSky(w, p), cabinSky(v)); assert.ok(slotsOf('niva').includes('hood'));
 });
 test('Нові навички ростуть від справ', () => {
   const [w, p] = fresh(900, 8200); w.vehicles = []; w.setInput(1, { mx: 0, mz: 1, yaw: 0, pitch: 0, sprint: true }); run(w, 6); assert.ok(p.skills.endure > 0); w.setInput(1, {}); const z = makeZombie(w, p.x, p.z - 1.1); z.mine = true; w.zombies = [z]; for (let i = 0; i < 60 && !(p.skills.force > 0); i++) { Object.assign(p, { stamina: 100, held: null }); z.hp = 100; z.x = p.x; z.z = p.z - 1.1; z.y = p.y; w.setInput(1, { yaw: 0, pitch: -0.25, fire: i % 2 === 0 }); run(w, 0.4); } assert.ok(p.skills.force > 0);

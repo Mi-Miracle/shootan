@@ -6,7 +6,7 @@ import { buildingAt } from './senses.js';
 /*
  * Укриття від заграви. Повністю ховають підвали, бункери й кімнати з дахом, де жодне вибите й не забите вікно не дивиться просто на гравця.
  * Небо, що дістало крізь вікно, слабшає з відстанню (RIFT.leak); стіни його спиняють, тож ванна чи коридор без вікон теж рятують.
- * Де укриття стоять на мапі: roadside «укриття» в stalker.js (placeShelters); чи всюди до них можна добігти, перевіряє tests/shelter.test.js.
+ * Де укриття стоять на мапі: сховки dens.js, місця їм шукає placeShelters у stalker.js; чи всюди до них можна добігти, перевіряє tests/shelter.test.js.
  */
 
 /** У частини хат вибиті вікна давно забиті дошками: ставить позначку q.nailed і повертає перешкоди. Викликати, коли вже відомо, які шибки цілі. */
@@ -41,7 +41,7 @@ export function safeSpot(world, b) {
 /** Найближче укриття серед складених ділянок: { x, z, d, b } (x, z: двері), або null. На одну заграву кожен будинок рахуємо раз. */
 export function nearestShelter(world, x, z, far = 700) {
   const S = world.storm, memo = S && world.shelters?.n === S.n && world.shelters.v === world.broken.size + world.forts.length ? world.shelters : (world.shelters = { n: S?.n, v: world.broken.size + world.forts.length, m: new Map() });
-  const list = []; for (const b of world.map.rooms ?? world.map.buildings) { if (!b.inside || !b.doors.length) continue; let d = Infinity, at = null; for (const q of b.doors) { const l = Math.hypot(q.ox - x, q.oz - z); if (l < d) { d = l; at = q; } } if (d < far) list.push({ b, d, x: at.ox, z: at.oz }); }
+  const list = []; for (const b of world.map.rooms ?? world.map.buildings) { if (!b.inside || !(b.doors.length || b.hatch)) continue; let d = Infinity, at = null; for (const q of b.hatch ? [{ ox: b.hatch.x, oz: b.hatch.z }] : b.doors) { const l = Math.hypot(q.ox - x, q.oz - z); if (l < d) { d = l; at = q; } } if (d < far) list.push({ b, d, x: at.ox, z: at.oz }); }
   for (const o of list.sort((a, b) => a.d - b.d)) { if (!memo.m.has(o.b)) memo.m.set(o.b, !!safeSpot(world, o.b)); if (memo.m.get(o.b)) return o; } return null;
 }
 

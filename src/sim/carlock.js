@@ -42,7 +42,7 @@ export function useLid(world, p, v, s) { if (barred(p, v)) { world.say(p, 'За�
 /** Набір із замком поставлено на авто: перший раз додає брелок, далі ще один. */
 export function fitAlarm(world, p, v) {
   if (v.alarm) { world.say(p, 'Тут уже стоїть сигналізація'); return false; } if (!v.att.battery) { world.say(p, 'Сигналізації потрібен акумулятор'); return false; } if (v.att[driverDoor(v)] === null) { world.say(p, 'Спершу постав двері водія'); return false; }
-  v.alarm = { on: false, owner: p.id }; giveFob(world, p, v); v.flash = 1; world.emit({ type: 'chirp', ...at(v), n: 2 }); world.say(p, `${VEHICLES[v.type].name}: замок стоїть, брелок твій. L: замкнути чи відімкнути`); return true;
+  v.alarm = { on: false, owner: p.id }; giveFob(world, p, v); v.flash = 1; world.emit({ type: 'chirp', ...at(v), n: 2 }); world.say(p, `${VEHICLES[v.type].name}: замок стоїть, брелок твій. Візьми його в руки й тисни ЛКМ`); return true;
 }
 export function giveFob(world, p, v) { const it = world.make('keyfob'); it.car = v.uid; it.tag = VEHICLES[v.type].name; world.giveOrDrop(p, it); return it; }
 

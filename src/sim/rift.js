@@ -27,7 +27,7 @@ export const RIFTS = {
 const KINDS = Object.keys(RIFTS);
 export const makeStorm = (rng) => ({ n: 0, phase: 'calm', t: rng.range(...RIFT.calm), k: 0 });
 
-const free = (world, x, z, r) => { const m = world.map; return m.terrain.height(x, z) > 0.7 && !m.isRoad(x, z) && !buildingAt(world, x, z) && !m.col.near(x, z, r).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r)); };
+const free = (world, x, z, r) => { const m = world.map; return m.terrain.height(x, z) > 0.7 && !m.isRoad(x, z) && !buildingAt(world, x, z) && !(m.terrain.denAt && [[0, 0], [7, 7], [-7, 7], [7, -7], [-7, -7], [9, 0], [-9, 0], [0, 9], [0, -9]].some(([i, j]) => m.terrain.denAt(x + i, z + j))) && !m.col.near(x, z, r).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r)); };
 /** Гніздо в клітині: { x, z, r, level, list: [{ id, kind, x, y, z, r, find }] } або null. Далі за reach не рахуємо (undefined): у Зоні там ще не завантажено стін і дерев. */
 function nest(world, i, j, reach, px, pz) {
   const m = world.map, big = !!m.zone, cell = RIFT.cell[big ? 1 : 0], n = world.storm.n, seed = m.cfg.seed, h = (k) => hash2(i * 7 + k, j * 13 + n * 31, seed + k * 17), H = m.cfg.size / 2 - 40;

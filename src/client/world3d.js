@@ -31,6 +31,7 @@ export class World3D {
   }
   /** Підвал із лампами: світить найближча до гравця, на переході гасне одна й розгоряється друга. Повертає 0..1: наскільки ми під землею. */
   cellar(cam, dt, t) {
+    const den = this.map.terrain.denAt?.(cam.x, cam.z); if (den && cam.y < den.roof + 0.1) { const V = den.void, k = Math.min(cam.x - V.minX, V.maxX - cam.x, cam.z - V.minZ, V.maxZ - cam.z); this.lamp = null; return Math.max(0, Math.min(1, k / 0.7)) * (den.sink > 2 ? 0.8 : 0.5); } // сховок без ламп
     const b = this.map.buildings.find((q) => q.lights && Math.abs(q.x - cam.x) < 14 && Math.abs(q.z - cam.z) < 14), deep = b ? Math.min(1, Math.max(0, (b.y + 4.1 - cam.y) / 1.6)) : 0; if (!deep) { this.lamp = null; return 0; }
     const d = (l) => Math.hypot(l.x - cam.x, l.z - cam.z), l = b.lights.reduce((a, q) => (d(q) < d(a) ? q : a)); if (!this.lamp) { this.lamp = l; this.glim = 0; }
     if (this.lamp !== l) { if ((this.glim -= dt * 5) <= 0) this.lamp = l; } else this.glim = Math.min(1, this.glim + dt * 3); const { x, y, z } = this.lamp; this.light.color.set('#ffc27a'); this.light.position.set(x, y, z); this.light.intensity = 15 * this.glim * deep * (0.96 + Math.sin(t * 23) * Math.sin(t * 3.1) * 0.05); return deep;

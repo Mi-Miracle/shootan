@@ -1,14 +1,8 @@
 import { ALARM } from '../sim/config.js';
 import { fobCars, locked } from '../sim/carlock.js';
-import { LOCKABLE, homeHere, kin } from '../sim/guard.js';
-import { countItem } from '../sim/inventory.js';
-import { VEHICLES, carTrouble } from '../sim/vehicles.js';
+import { kin } from '../sim/guard.js';
+import { CLASSES, VEHICLES, carTrouble } from '../sim/vehicles.js';
 
-/** Двері, ворота, скриня чи пристрій свого дому, до яких дотягується рука: сюди ставлять код. */
-export function lockNear(world, me) {
-  const f = me.vehicle === null ? world.findInteract(me)?.ref : null, mine = (q) => { const h = world.homes.find((o) => o.id === q.home); return !!h && kin(h, me); }, fits = (q) => q?.home !== undefined && (q.kind === 'ward' || LOCKABLE.includes(q.kind));
-  if (fits(f)) return f; let at = null, best = 1.9; for (const q of world.forts) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (d < best && Math.abs(q.y - me.y) < 2.2 && fits(q) && mine(q)) { best = d; at = q; } } return at;
-}
 const WHAT = { door: 'Двері', gate: 'Ворота', chest: 'Скриня дому', ward: 'Охоронний пристрій' }, esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const ico = (d) => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const I = {
@@ -16,7 +10,7 @@ const I = {
   engine: 'M12 3a9 9 0 0 1 6.400 15.400L17 17a7 7 0 1 0-10 0l-1.400 1.400A9 9 0 0 1 12 3zm-1 4h2v7h-2z', find: 'M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.500A2.500 2.500 0 1 0 12 11.500 2.500 2.500 0 0 0 12 6.500z', panic: 'M12 2 1.500 21h21zm-1 7h2v6h-2zm0 7.500h2v2h-2z',
 };
 
-/** Клавіатура кодового замка й пульт брелка. Відкриває main.js (L, O), режими hud.open: lock і fob. */
+/** Клавіатура кодового замка й пульт брелка. Відкриває main.js (E по замку, ЛКМ із брелком у руках), режими hud.open: lock і fob. */
 export class KeysUI {
   constructor(root, act) {
     this.act = act; this.id = null; this.code = ''; this.setting = false; this.sel = null; this.sig = '';
@@ -28,7 +22,7 @@ export class KeysUI {
   }
   show(o) { this.pad.hidden = o !== 'lock'; this.fob.hidden = o !== 'fob'; this.code = ''; this.sig = ''; }
   /** Перед відкриттям: який замок. */
-  aim(world, me, f) { const h = world.homes.find((q) => q.id === f.home); this.id = f.id; this.setting = !!h && kin(h, me) && !f.lock && f.kind !== 'ward'; }
+  aim(world, me, f) { const h = world.homes.find((q) => q.id === f.home); this.id = f.id; this.setting = !!h && kin(h, me) && f.lock !== true && f.kind !== 'ward'; }
   press(k) {
     if (k === 'C') this.code = this.code.slice(0, -1); else if (k === 'OK') { if (this.code.length === 4) { this.act({ type: 'lock', id: this.id, do: this.setting ? 'set' : 'try', code: this.code }); this.code = ''; } } else if (this.code.length < 4) this.code += k; this.beep?.(k); this.sig = '';
   }
@@ -38,11 +32,11 @@ export class KeysUI {
   update(world, me) {
     if (!this.pad.hidden) {
       const f = world.forts.find((q) => q.id === this.id), h = f && world.homes.find((q) => q.id === f.home); if (!h || Math.hypot(f.x - me.x, f.z - me.z) > (f.kind === 'ward' ? 60 : 5) || me.vehicle !== null) return false;
-      const own = kin(h, me), boss = h.owner === me.id, kit = f.lock || f.kind === 'ward' || countItem(me, 'codelock') > 0, can = own && (f.kind !== 'ward' || boss), typing = !own || this.setting, sig = JSON.stringify([this.code, this.setting, f.lock, own, kit, h.mates, h.names]); if (sig === this.sig) return true; this.sig = sig;
-      this.$('k-name').textContent = WHAT[f.kind]; this.$('k-code').innerHTML = typing ? [0, 1, 2, 3].map((i) => `<b class="${i === this.code.length ? 'at' : ''}">${this.code[i] ?? '_'}</b>`).join('') : `<span>${f.lock ? 'Замкнено' : 'Без коду'}</span>`; for (const b of this.pad.querySelectorAll('[data-k]')) b.disabled = !typing || (own && !kit);
+      const own = kin(h, me), boss = h.owner === me.id, kit = !!f.lock || f.kind === 'ward', fresh = f.lock === 'new', can = own && (f.kind !== 'ward' || boss), typing = !own || this.setting, sig = JSON.stringify([this.code, this.setting, f.lock, own, kit, h.mates, h.names]); if (sig === this.sig) return true; this.sig = sig;
+      this.$('k-name').textContent = WHAT[f.kind]; this.$('k-code').innerHTML = typing ? [0, 1, 2, 3].map((i) => `<b class="${i === this.code.length ? 'at' : ''}">${this.code[i] ?? '_'}</b>`).join('') : `<span>${f.lock === true ? 'Замкнено' : 'Без коду'}</span>`; for (const b of this.pad.querySelectorAll('[data-k]')) b.disabled = !typing || (own && !kit);
       const mates = f.kind === 'ward' && boss ? h.mates.map((id) => `<li><span>${esc(h.names?.[id] ?? `Гравець ${id}`)}</span><button data-kick="${id}">Прибрати</button></li>`).join('') : '';
       this.$('k-side').innerHTML = !own ? `<p>${f.kind === 'ward' ? `Приватна територія${h.names?.[h.owner] ? `: ${esc(h.names[h.owner])}` : ''}. Код пускає всередину й додає тебе до друзів дому.` : 'Знаєш код? Набери чотири цифри. Замок запам\'ятає тебе.'}</p>`
-        : `<p>${f.kind === 'ward' ? (f.lock ? 'Код діє: хто його набере на межі, стане другом дому.' : 'Без коду сюди не зайде ніхто, крім тебе й друзів. Постав код, щоб впускати інших.') : f.lock ? 'Свої відчиняють без коду, чужий мусить набрати чотири цифри.' : kit ? 'Придумай чотири цифри й натисни ОК.' : 'Потрібен кодовий замок: майструють із плати, трапляється в гаражах і у військових.'}</p>${can && kit ? `<div class="do">${f.lock || f.kind === 'ward' ? `<button data-lock="set">${f.lock ? 'Змінити код' : 'Поставити код'}</button>` : ''}${f.lock ? `<button data-lock="off">${f.kind === 'ward' ? 'Прибрати код' : 'Зняти замок'}</button>` : ''}</div>` : ''}${f.kind === 'ward' ? `<h3>Кого пускає</h3>${mates ? `<ul>${mates}</ul>` : '<p>Лише господаря.</p>'}` : ''}`;
+        : `<p>${f.kind === 'ward' ? (f.lock ? 'Код діє: хто його набере на межі, стане другом дому.' : 'Без коду сюди не зайде ніхто, крім тебе й друзів. Постав код, щоб впускати інших.') : fresh ? 'Новий замок. Придумай чотири цифри й натисни ОК.' : 'Свої відчиняють без коду, чужий мусить набрати чотири цифри.'}</p>${can && kit ? `<div class="do">${!fresh ? `<button data-lock="set">${f.lock ? 'Змінити код' : 'Поставити код'}</button>` : ''}${f.lock ? `<button data-lock="off">${f.kind === 'ward' ? 'Прибрати код' : 'Зняти замок'}</button>` : ''}</div>` : ''}${f.kind === 'ward' ? `<h3>Кого пускає</h3>${mates ? `<ul>${mates}</ul>` : '<p>Лише господаря.</p>'}` : ''}`;
       return true;
     }
     if (!this.fob.hidden) {
@@ -51,7 +45,7 @@ export class KeysUI {
       this.$('f-lcd').innerHTML = `<div><span>${V.name}</span><span>${mets} м</span></div><strong>${dead ? 'Не відповідає' : !ok ? 'Далеко' : v.siren > 0 ? 'Тривога!' : locked(v) ? 'Замкнено' : 'Відімкнено'}</strong><div><span>${ok && !dead ? `${v.idle > 0 ? 'двигун працює' : v.driver !== null ? 'за кермом хтось є' : 'двигун спить'}, ${Math.round(v.fuel)} л` : dead ? 'немає акумулятора' : `брелок бере ${ALARM.range} м`}</span><span>${ok && !dead ? [O.win && 'вікна', O.hood && 'капот', O.trunk && 'багажник'].filter(Boolean).join(', ') : ''}</span></div>`;
       const b = (k, icon, name, lit = false, off = false) => `<button data-f="${k}" class="${lit ? 'on' : ''}" ${on && !off ? '' : 'disabled'}>${ico(I[icon])}<span>${name}</span></button>`;
       this.$('f-keys').innerHTML = b('lock', v.alarm.on ? 'shut' : 'open', v.siren > 0 ? 'Тихо' : v.alarm.on ? 'Відімкнути' : 'Замкнути', v.alarm.on) + b('engine', 'engine', v.idle > 0 ? 'Заглушити' : 'Завести', v.idle > 0, !V.remote) + b('win', 'win', O.win ? 'Підняти вікна' : 'Опустити вікна', O.win) + b('hood', 'hood', 'Капот', O.hood, !V.hood || v.att.hood === null) + b('trunk', 'trunk', 'Багажник', O.trunk, v.att.trunk === null) + b('find', 'find', 'Де авто') + b('panic', 'panic', 'Тривога', v.siren > 0);
-      this.$('f-side').innerHTML = `<h3>Мої авто</h3><ul>${list.map((o) => `<li><button data-car="${o.v.uid}" class="${o.v.uid === this.sel ? 'on' : ''}">${VEHICLES[o.v.type].name}<small>${Math.round(o.d)} м</small></button></li>`).join('')}</ul><p>${V.remote ? 'Це авто заводиться з брелка: салон встигне нагрітися, але пальне йде.' : 'Двигун із брелка заводиться лише в дорогих авто.'}</p><p><kbd>L</kbd>замкнути чи відімкнути найближче</p>`; return true;
+      this.$('f-side').innerHTML = `<h3>Мої авто</h3><ul>${list.map((o) => `<li><button data-car="${o.v.uid}" class="${o.v.uid === this.sel ? 'on' : ''}">${VEHICLES[o.v.type].name}<small>${Math.round(o.d)} м</small></button></li>`).join('')}</ul><p>Клас «${CLASSES[V.cls]}». ${V.remote ? 'Заводиться з брелка: салон встигне нагрітися, але пальне йде.' : 'Двигун із брелка заводиться лише в авто класу «Топ».'}</p>`; return true;
     } return true;
   }
 }

@@ -21,7 +21,7 @@ import { KINDS, makeZombie } from './zombies.js';
 
 /** Скільки неба падає на гравця: 1 просто неба, в авто менше, коли зачинено (cabinSky), у будинку скільки світить крізь вибиті вікна (skyIn), 0 в укритті. */
 export function openSky(world, p) {
-  if (p.y < world.map.terrain.height(p.x, p.z) - 1.5) return 0; const b = buildingAt(world, p.x, p.z); if (!b) { const v = p.vehicle === null ? null : world.carOf(p); return v ? cabinSky(v) : p.vehicle !== null ? 0.5 : 1; }
+  if (p.y < world.map.terrain.height(p.x, p.z) - 1.5 && !world.map.terrain.denAt?.(p.x, p.z)) return 0; const b = buildingAt(world, p.x, p.z); if (!b) { const v = p.vehicle === null ? null : world.carOf(p); return v ? cabinSky(v) : p.vehicle !== null ? 0.5 : 1; }
   return skyIn(world, b, p.x, p.y, p.z);
 }
 

@@ -58,7 +58,7 @@ export class Colliders {
       }
     }
 
-    let ground = this.terrain.height(b.x, b.z), ceil = Infinity;
+    let ground = this.terrain.floor(b.x, b.z, b.y), ceil = Infinity;
     for (const c of near) {
       const over = c.cyl
         ? Math.hypot(b.x - c.x, b.z - c.z) < c.r + r * 0.6
@@ -95,11 +95,11 @@ export class Colliders {
     }
     for (let s = 1; s < best + 1; s += 1) {
       const t = Math.min(s, best);
-      if (oy + dy * t < this.terrain.height(ox + dx * t, oz + dz * t)) {
+      if (oy + dy * t < this.terrain.floor(ox + dx * t, oz + dz * t, oy + dy * t)) {
         let lo = t - 1, hi = t;
         for (let i = 0; i < 7; i++) {
           const m = (lo + hi) / 2;
-          if (oy + dy * m < this.terrain.height(ox + dx * m, oz + dz * m)) hi = m; else lo = m;
+          if (oy + dy * m < this.terrain.floor(ox + dx * m, oz + dz * m, oy + dy * m)) hi = m; else lo = m;
         }
         return { t: Math.max(0, hi), kind: 'ground' };
       }

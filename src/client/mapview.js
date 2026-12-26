@@ -1,12 +1,13 @@
 // Паперова мапа: розгортається за згинами, коліщатко наближає, миша тягне, подвійний клік ставить позначку.
 // Без компаса видно лише приблизне місце, обведене олівцем.
+import { DENS } from '../sim/dens.js';
 import { POND, RIVERS, redness, woods } from '../sim/geography.js';
 import { havensOf } from '../sim/haven.js';
 import { ready } from '../sim/tasks.js';
 import { hash2 } from '../sim/rng.js';
 
 const FOLDS = 6, EDGE = 20, N = 1600, LET = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩ';
-const BIG = { panel: '#6b665c', hall: '#7a5b3f', store: '#3f5d7a', culture: '#7a3f35', reactor: '#4a4c50', sarcophagus: '#4a4038', turbines: '#4a4c50', works: '#5c5147', pool: '#3f6d7a', church: '#8a6a2a', duga: '#333', cooling: '#55534c', wheel: '#b3861c', wagon: '#5b3a2c', dugout: '#3d7a3a' };
+const BIG = { panel: '#6b665c', hall: '#7a5b3f', store: '#3f5d7a', culture: '#7a3f35', reactor: '#4a4c50', sarcophagus: '#4a4038', turbines: '#4a4c50', works: '#5c5147', pool: '#3f6d7a', church: '#8a6a2a', duga: '#333', cooling: '#55534c', wheel: '#b3861c', wagon: '#5b3a2c', dugout: '#3d7a3a', pohrib: '#3d7a3a', ruincellar: '#7a4a35', drywell: '#3d6a7a', heatwell: '#3d6a7a' };
 export class MapView {
   constructor(root, map) {
     this.S = map.cfg.size; this.H = this.S / 2; this.Q = 1000; this.K = N / this.S; this.key = 'shutan-marks-zone';
@@ -51,7 +52,7 @@ export class MapView {
     const line = (pts) => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); g.stroke(); }, seen = (x, z, r) => X(x) > -r * s && X(x) < W + r * s && Y(z) > -r * s && Y(z) < Ht + r * s; g.lineCap = g.lineJoin = 'round';
     g.strokeStyle = '#8fa9ad'; for (const r of RIVERS) { g.lineWidth = Math.max(1.4, r.w * 2 * s); line(r.line ?? r.pts); } g.lineWidth = POND.w * 2 * s; line([POND.a, POND.b]);
     for (const [out, col] of [[2.4, '#6b5a40'], [0, null]]) for (const r of this.map.roads) { if (r.street && this.z < 3) continue; if (r.kind === 'rail') { if (out) { g.lineWidth = Math.max(1, 2.4 * s); g.strokeStyle = '#3c3830'; line(r.pts); } continue; } const w = Math.max(r.street ? 0.8 : r.kind === 'asphalt' ? 2.2 : 1.1, r.w * 2 * s); g.lineWidth = w + (r.street && this.z < 8 ? 0 : out); g.strokeStyle = col ?? (r.kind === 'dirt' ? '#d8c79a' : r.street ? '#efe6c8' : '#e6c27a'); line(r.pts); }
-    if (this.z > 2.5) for (const b of this.map.plan.structs) { if (!seen(b.x, b.z, 260) || b.type === 'bridge') continue; if (b.type === 'pylon') { if (this.z > 6) { g.fillStyle = '#555'; g.fillRect(X(b.x) - 1.5, Y(b.z) - 1.5, 3, 3); } continue; } if ((b.w < 7 && this.z < 14) || (b.type === 'dugout' && this.z < 5)) continue; g.fillStyle = BIG[b.type] ?? '#5a3a2c'; const w = Math.max(1.6, b.w * s), d = Math.max(1.6, b.d * s); if (['cooling', 'stack', 'wheel'].includes(b.type)) { g.beginPath(); g.arc(X(b.x), Y(b.z), w / 2, 0, 7); g.fill(); } else g.fillRect(X(b.x) - w / 2, Y(b.z) - d / 2, w, d); }
+    if (this.z > 2.5) for (const b of this.map.plan.structs) { if (!seen(b.x, b.z, 260) || b.type === 'bridge') continue; if (b.type === 'pylon') { if (this.z > 6) { g.fillStyle = '#555'; g.fillRect(X(b.x) - 1.5, Y(b.z) - 1.5, 3, 3); } continue; } if ((b.w < 7 && this.z < 14 && !DENS[b.type]) || (DENS[b.type] && this.z < 5)) continue; g.fillStyle = BIG[b.type] ?? '#5a3a2c'; const w = Math.max(1.6, b.w * s), d = Math.max(1.6, b.d * s); if (['cooling', 'stack', 'wheel'].includes(b.type)) { g.beginPath(); g.arc(X(b.x), Y(b.z), w / 2, 0, 7); g.fill(); } else g.fillRect(X(b.x) - w / 2, Y(b.z) - d / 2, w, d); }
   }
   /** exact: є компас, тож місце й напрямок точні. */
   draw(me, car, exact = true) {

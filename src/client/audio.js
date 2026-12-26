@@ -46,6 +46,8 @@ export class Sound {
   siren() { for (let i = 0; i < 3; i++) { this.tone(3.6, 190, 415, 0.07, { type: 'triangle', delay: i * 5.2 }); this.tone(2, 415, 170, 0.06, { type: 'triangle', delay: i * 5.2 + 3.2 }); } }
   /** Удар заграви: глухий поштовх, гуркіт, що котиться обрієм, і дзвін у вухах. Під дахом глухіше. */
   surge(k, indoors = false) { const v = k * (indoors ? 0.5 : 1); this.tone(1.6, 72, 20, 0.9 * v); this.tone(3.4, 41, 27, 0.6 * v, { type: 'triangle', trem: 7 }); this.hiss(0.5, indoors ? 500 : 2600, 0.8 * v, { end: 90 }); this.hiss(5.5, indoors ? 170 : 420, 0.55 * v, { end: 50, delay: 0.25 }); if (!indoors) this.tone(3.8, 3950, 3920, 0.05 * k, { top: 6000, delay: 0.3 }); }
+  /** Літак проходить високо над головою. */
+  plane(pos) { for (let i = 0; i < 14; i++) { const k = Math.sin((i + 0.5) / 14 * Math.PI) * 0.34, o = { delay: i * 0.9, pos, range: 1500 }; this.tone(1.3, 74 - i * 0.9, 73 - i * 0.9, k, { type: 'sawtooth', top: 420, trem: 11, ...o }); this.hiss(1.4, 520 - i * 14, k * 0.7, o); } }
   splash(pos, k = 1) { this.hiss(0.28 * k, 1500, 0.3 * k, { type: 'bandpass', q: 0.7, end: 500, pos, range: 40 }); for (let i = 0; i < 3; i++) this.tone(0.07, 500 + Math.random() * 500, 900, 0.05 * k, { delay: 0.06 + i * 0.07, pos, range: 30 }); }
   setVolume(v) { this.volume = v; if (this.ctx) this.out.gain.value = v; }
   loop(freq, vol) {

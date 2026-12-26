@@ -62,6 +62,8 @@ export const MUTANT = { leap: [14, 22], psyRange: 26, psy: 4.5, cloud: 4.2, clou
 export const RAD = { gamma: 0.7, settle: 1.15, dustDose: 0.34, dustFade: 0.02, rain: 0.45, wade: 2.2, breath: 0.95, innerDose: 0.36, innerFade: 0.035, bind: 0.75, dirtyHands: 0.07, water: 60, weakAt: 30, drop: 1.5, cell: [175, 300], chance: [0.34, 0.2], spot: [8, 22], trail: [4600, 420, 0.24], aura: 8 };
 // Мутовані звірі (beasts.js). keen: у скільки разів далі сліпий чує кроки; rage: як лютує, коли здоров'я менше rageAt; plate: що лишається від удару в лоб; голки: здалеку, як часто, швидкість, удар; odds: шанс стада на гарячій ділянці й деінде; isle: скільки гуртів на острові
 export const BEAST = { keen: 3, rage: 1.3, rageAt: 0.45, plate: 0.35, quillFar: 17, quillEvery: [2.2, 3.6], quillSpeed: 19, quill: [5, 9], odds: [0.7, 0.05], isle: 3 };
+// Випадкові події (happenings.js). first, every: секунд до першої й між подіями; far, close: за скільки метрів від гравця; haven, home: не ближче до безпечних зон і домів; hours: ігрових годин до прибирання; relic: шанс артефакту в супутнику; thanks: повага бродяг за порятунок
+export const HAPPEN = { first: [260, 460], every: [420, 840], far: [150, 300], close: [95, 130], haven: 190, home: 170, hours: 11, relic: 0.35, thanks: 12 };
 export const HUNT = { snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
 // Риболовля. bite: секунд до клювання, bait і float: множники від наживки й поплавця; calm, run: скільки секунд риба йде спокійно й скільки рветься; reel: метрів за секунду; breath: скільки сил у риби;
 // slack: скільки можна не підмотувати; snap: скільки волосіні забирає обрив, wear, wearKg: знос за кожну рибу; net: до якої відстані риба сама йде в садок; trap: секунд, поки верша наловить

@@ -142,7 +142,7 @@ canvas.nv1 { filter: grayscale(1) sepia(1) hue-rotate(48deg) saturate(3.6) brigh
 
 /* Безпечна зона й торгівля */
 .haven { position: absolute; top: 48px; left: 50%; translate: -50%; display: flex; gap: 10px; align-items: baseline; padding: 3px 14px; font-size: 14px; color: var(--dim); text-shadow: 0 1px 3px #000; background: radial-gradient(closest-side, rgba(20, 44, 26, .7), transparent); white-space: nowrap; } .haven b { color: #9fce9f; font-weight: 600; }
-.mapv li i.hv { background: #3f7a4a; border-radius: 2px 2px 50% 50%; } .mapv li i.job { background: #c88c28; border-radius: 50%; }
+.mapv li i.hv { background: #3f7a4a; border-radius: 2px 2px 50% 50%; } .mapv li i.ev { background: #7a2c52; border-radius: 50%; } .mapv li i.job { background: #c88c28; border-radius: 50%; }
 .shop { position: absolute; inset: 0; z-index: 5; pointer-events: auto; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(300px, 24vw, 380px) minmax(0, 1fr); gap: 14px 20px; padding: 18px 26px 12px; background: linear-gradient(rgba(14, 13, 10, .8), rgba(14, 13, 10, .92)); }
 .shop header { grid-column: 1 / -1; display: flex; align-items: center; gap: 34px; padding-bottom: 12px; border-bottom: 1px solid var(--line); } .shop header > div:first-child { flex: 1; } .shop h2 { font-size: 25px; font-weight: 600; } .shop header p { color: var(--dim); }
 .shop h3 { display: flex; justify-content: space-between; font-size: 17px; font-weight: 600; margin-bottom: 8px; } .shop h3 span { color: var(--amber); font-variant-numeric: tabular-nums; } .shop h4 { display: flex; justify-content: space-between; margin: 12px 0 6px; font-size: 14px; font-weight: 400; color: var(--dim); } .shop h4:first-child { margin-top: 0; }

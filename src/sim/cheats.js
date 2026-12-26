@@ -1,3 +1,4 @@
+import { KINDS as HAPPENINGS, happen } from './happenings.js';
 import { TRADE } from './config.js';
 import { havensOf } from './haven.js';
 import { SPECIES, makeAnimal } from './animals.js';
@@ -100,6 +101,7 @@ export function cheat(w, p, a) {
     case 'kit': kit(w, p, a.id); break;
     case 'fix': repair(w, p); break;
     case 'grow': for (const b of w.beds) { b.wet = 1; for (const q of b.plots) if (q) q.k = Math.min(1, q.k + 0.5); } w.picked.clear(); w.say(p, 'Грядки підросли, кущі й дерева знову повні'); break;
+    case 'happen': { const e = happen(w, p, a.kind || null); w.say(p, e ? `Подія: ${HAPPENINGS[e.kind].name}, ${Math.round(Math.hypot(e.x - p.x, e.z - p.z))} м` : 'Поруч немає вільного місця'); break; }
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
     case 'spot': { let s = null; for (const d of [200, 500, 1500, 4000]) { s = spotsNear(w.map, p.x, p.z, d).filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > q.r + 12).sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0]; if (s) break; } if (!s) { w.say(p, 'Поблизу немає гарячих плям'); break; } go(w, p, s.x + s.r + 6, s.z); p.yaw = Math.atan2(p.x - s.x, p.z - s.z); w.say(p, `Попереду гаряча пляма, фон ${Math.round(stainAt(w.map, s.x, s.z) * 100)}%`); break; }

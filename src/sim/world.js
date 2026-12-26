@@ -15,6 +15,8 @@ import { burnOf, modeOf, stepGadgets, tweak } from './gadgets.js';
 import { sideOf, stepRadio, tune } from './radio.js';
 import { HERDS, pickBeast } from './beasts.js';
 import { METERS, freshRad, meterOf, swallow, vigour } from './radiation.js';
+import { clearGuests } from './guests.js';
+import { makeHappen, stepHappen, wakeHappen } from './happenings.js';
 import { gifts, makeStorm, riftsNear, stepRift, stepStorm } from './rift.js';
 import { benchesAt, craftTime } from './benches.js';
 import { bedSpot, digBed, finishTend, growBeds, plotAt, tend } from './garden.js';
@@ -58,6 +60,7 @@ export class World {
     this.respawns = [];
     this.animals = []; this.animalRespawns = []; this.fires = []; this.beds = []; this.stones = []; this.picked = new Map(); this.boxes = new Map(); // picked: обламані кущі й обібране каміння, номер → { n, t }
     this.weather = makeWeather(this.rng); this.storm = makeStorm(makeRng(seed + 61)); this.riftTaken = new Set(); // заграва й забрані знахідки (rift.js)
+    clearGuests(map); this.happen = makeHappen(makeRng(seed + 97)); // випадкові події (happenings.js)
     this.broken = new Set(); this.brokenHp = new Map(); this.through = []; // номери зламаних речей з map.breakables, недобиті, пробите кулею
     for (const o of Object.values(map.breakables)) for (const c of o.cols) { c.gone = false; c.chops = 0; }
     this.trade = new Map(); this.watch = new Map(); // прилавки торговців і куди дивиться охорона
@@ -626,6 +629,7 @@ export class World {
     for (const f of this.map.folk ?? []) if (Math.abs(f.x - p.x) < 4 && Math.abs(f.z - p.z) < 4 && Math.abs(f.y - p.y) < 2) test('folk', f, f.x, clamp(eye, f.y + 0.6, f.y + 1.6), f.z, 3.6);
     for (const z of this.zombies) if (z.side && Math.abs(z.x - p.x) < 4 && Math.abs(z.z - p.z) < 4 && Math.abs(z.y - p.y) < 2 && talkable(z, p)) test('folk', z.face, z.x, clamp(eye, z.y + 0.6, z.y + 1.6), z.z, 3.6);
     for (const b of this.map.banks ?? []) if (Math.abs(b.x - p.x) < 4 && Math.abs(b.z - p.z) < 4) test('bank', b, b.x, b.y + 0.7, b.z, 2.6);
+    for (const b of this.nearbyBoxes(p)) if (b.kind === 'evcrate') test('crate', b, b.x, b.y + 0.4, b.z, 3);
     if (best) return best;
     for (const f of this.fires) test('fire', f, f.x, f.y + 0.2, f.z, 3);
     for (const s of p.stashes ?? []) if (Math.hypot(s.x - p.x, s.z - p.z) < 4) test('stash', s, s.x, this.map.terrain.height(s.x, s.z) + 0.1, s.z, 3);
@@ -660,6 +664,7 @@ export class World {
     if (!f || p.action) return;
     if (f.kind === 'folk') { const r = f.ref; if (!TRADERS[r.kind] && !givesWork(r)) chat(this, p, r); else { if (TRADERS[r.kind]) counterOf(this, r); this.emit({ type: 'shop', player: p.id, id: f.ref.id }); } return; }
     if (f.kind === 'bank') return this.openBank(p, f.ref);
+    if (f.kind === 'crate') return this.emit({ type: 'open', player: p.id, uid: f.ref.uid, mat: 'metal', big: false, x: f.ref.x, y: f.ref.y + 0.5, z: f.ref.z });
     if (f.kind === 'bed') return lieDown(this, p);
     if (f.kind === 'exit') return this.leaveCar(p);
     if (f.kind === 'car') return this.enterCar(p, f.ref);
@@ -1223,7 +1228,7 @@ export class World {
     this.life?.step(dt);
     for (const v of this.vehicles) if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) stepCar(this, v, dt);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
-    stepWeather(this, dt); stepStorm(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt);
+    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
     const live = this.zombies.filter((z) => z.state !== 'dead');
     separateZombies(live);
@@ -1247,7 +1252,7 @@ export class World {
     const players = [...this.players.values()].map(({ input, action, vault, ...p }) => p);
     const zone = this.life?.save();
     const boxes = [...this.boxes.values()].filter((b) => b.mine || this.time - b.t < LOOT.boxHours);
-    return { v: 7, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 7, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, happen: this.happen, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   /** Збереження до магазинів і хвороб: кожна зброя дістає свій магазин, стара «хвороба» стає отруєнням. */
@@ -1271,7 +1276,7 @@ export class World {
     for (const v of data.vehicles) v.wear ??= freshWear();
     if (this.life) this.life.load(data.zone);
     for (const id of data.broken) { const o = this.map.breakables[id]; if (!o) { if (this.life) this.broken.add(id); continue; } this.broken.add(id); for (const c of o.cols) c.gone = true; }
-    this.trade = new Map(data.trade ?? []); this.time = data.time; this.weather = data.weather; this.fires = data.fires; if (data.storm) this.storm = data.storm; this.riftTaken = new Set(data.taken ?? []);
+    this.trade = new Map(data.trade ?? []); this.time = data.time; this.weather = data.weather; this.fires = data.fires; if (data.storm) this.storm = data.storm; if (data.happen) { this.happen = data.happen; wakeHappen(this); } this.riftTaken = new Set(data.taken ?? []);
     this.loot = new Map(data.loot.map((l) => [l.id, l]));
     this.nextId = Math.max(data.nextId, this.nextId);
     for (const p of data.players) {

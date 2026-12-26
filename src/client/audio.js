@@ -112,6 +112,8 @@ export class Sound {
   }
   /** Зомбі гатить по кузову. */
   bang(pos, k = 1) { const o = { pos, range: 55 }, f = 70 + Math.random() * 40; this.tone(0.28, f * 1.6, f * 0.7, 0.75 * k, { type: 'triangle', ...o }); this.hiss(0.16, 520 + Math.random() * 300, 0.6 * k, { type: 'bandpass', q: 1.4, end: 180, ...o }); this.tone(0.5, 230 + Math.random() * 90, 205, 0.16 * k, { type: 'square', trem: 37, top: 1300, ...o }); this.hiss(0.09, 2600, 0.12 * k, { type: 'bandpass', q: 5, delay: 0.03, ...o }); }
+  /** Вибух: глухий удар, рев і відлуння; петарда лише ляскає. */
+  boom(pos, big) { const o = { pos, range: big ? 260 : 110 }; if (!big) { this.hiss(0.09, 5200, 0.95, { end: 500, ...o }); this.tone(0.09, 260, 70, 0.6, o); this.hiss(0.7, 900, 0.14, { end: 200, delay: 0.07, ...o }); return; } this.tone(0.9, 96, 24, 1, o); this.hiss(0.09, 5200, 1, { ...o }); this.hiss(1.5, 1500, 1, { end: 60, ...o }); this.hiss(3.2, 420, 0.4, { end: 50, delay: 0.16, ...o }); for (let i = 0; i < 6; i++) this.hiss(0.05, 1800 + i * 260, 0.12, { type: 'bandpass', q: 2, delay: 0.5 + i * 0.13, ...o }); }
   bite(pos) { this.tone(0.35, 180, 90, 0.5, { type: 'sawtooth', trem: 40, pos }); this.hiss(0.12, 1800, 0.35, { end: 300, pos }); }
   stone(pos, k) { this.hiss(0.05, 2300, 0.5 * k, { type: 'bandpass', q: 2, pos, range: 45 }); this.tone(0.05, 420, 200, 0.3 * k, { pos, range: 45 }); }
   cough() { for (const d of [0, 0.32]) { this.hiss(0.16, 900, 0.32, { type: 'bandpass', end: 380, delay: d }); this.tone(0.13, 190, 120, 0.2, { type: 'sawtooth', delay: d }); } }

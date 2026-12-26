@@ -26,7 +26,7 @@ export const ILLS = {
   wound: { name: 'Зараження рани', about: 'На початку вистачить антисептика, далі лише антибіотики', fever: true, worse: 0.16, cure: 'abx', better: 0.5, hurt: 0.9, hurtAt: 35, wind: 0.75, cause: 'sepsis' },
   reaction: { name: 'Несумісна кров', about: 'Минає за хвилину. Адреналін рятує одразу', sickly: true, better: 1.2, cure: 'rush', fast: 12, hurt: 1.8, hurtAt: 0, wind: 0.6, cause: 'blood' },
 };
-export const MEDS = { abx: 'Антибіотики діють', pain: 'Знеболено', morphine: 'Морфін діє', rush: 'Адреналін діє', vitamins: 'Вітаміни діють', pep: 'Бадьорість: сили відновлюються швидше', coal: 'Вугілля діє', shield: 'Йодар виводить радіацію', veil: 'Тебе майже не видно', spring: 'Ноги пружинять', calm: 'Думки захищені', stone: 'Шкіра мов кора', block: 'Йодид: пил не засвоюється', bind: 'Сорбент виводить радіацію зсередини', marrow: 'Кровотворення підсилено', settle: 'Нудоти нема', ward: 'Доза вдвічі менша' };
+export const MEDS = { syrup: 'Мікстура тамує кашель', abx: 'Антибіотики діють', pain: 'Знеболено', morphine: 'Морфін діє', rush: 'Адреналін діє', vitamins: 'Вітаміни діють', pep: 'Бадьорість: сили відновлюються швидше', coal: 'Вугілля діє', shield: 'Йодар виводить радіацію', veil: 'Тебе майже не видно', spring: 'Ноги пружинять', calm: 'Думки захищені', stone: 'Шкіра мов кора', block: 'Йодид: пил не засвоюється', bind: 'Сорбент виводить радіацію зсередини', marrow: 'Кровотворення підсилено', settle: 'Нудоти нема', ward: 'Доза вдвічі менша' };
 export const stage = (level) => (level < 35 ? 'легка форма' : level < 70 ? 'середня' : 'важка');
 export const illName = (k, level) => (k === 'wound' && level >= 80 ? 'Сепсис' : ILLS[k].name);
 export const freshHealth = (rng) => ({ ills: {}, meds: {}, germs: 0, tie: 0, blood: 100, bleeding: 0, bloodType: rollBlood(rng), bloodKnown: false, vomitIn: 12, coughIn: 6, healthIn: 1, fever: false });
@@ -59,13 +59,13 @@ export function stepHealth(world, p, dt) {
   let cough = false, sickly = false;
   for (const k of Object.keys(p.ills)) {
     const I = ILLS[k], cure = I.cure && p.meds[I.cure]; let v = p.ills[k];
-    if (k === 'cold') { v += (p.warmth < 45 || p.wet > 0.6 ? 0.22 : p.meds.vitamins ? -0.4 : -0.12) * dt; if (v >= 100) { delete p.ills.cold; fallIll(world, p, 'lungs', 20); continue; } }
+    if (k === 'cold') { v += (p.warmth < 45 || p.wet > 0.6 ? 0.22 : p.meds.syrup ? -0.55 : p.meds.vitamins ? -0.4 : -0.12) * dt; if (v >= 100) { delete p.ills.cold; fallIll(world, p, 'lungs', 20); continue; } }
     else if (cure) v -= (I.fast ?? I.better) * dt; else if (I.worse) v += (strong ? -0.03 : I.worse * (0.5 + guard / 2)) * dt; else v -= I.better * dt;
     if (v <= 0) { delete p.ills[k]; world.say(p, k === 'reaction' ? 'Відпустило' : `Минуло: ${I.name.toLowerCase()}`); continue; }
     p.ills[k] = v = Math.min(100, v);
     if (I.hurt && v >= I.hurtAt) { out.dh -= I.hurt * v / 100; out.cause = I.cause; }
     if (I.fever && v > 25 && !p.meds.pain) p.fever = true;
-    if (I.cough && v > 15) cough = true; if (I.sickly) sickly = true;
+    if (I.cough && v > 15 && !p.meds.syrup) cough = true; if (I.sickly) sickly = true;
     if (I.thirst) out.thirst *= 1 + (I.thirst - 1) * v / 100; out.wind *= 1 - (1 - I.wind) * Math.min(1, v / 50);
   }
   if (Object.keys(p.ills).length) out.hunger = 1.4; if (p.fever) out.thirst *= 1.5;
@@ -74,12 +74,15 @@ export function stepHealth(world, p, dt) {
   return out;
 }
 
+/** Що каже градусник: тепло тіла й чи є жар. */
+export const gaugeWord = (p) => { const t = p.fever ? 38.4 + Math.max(0, ...Object.values(p.ills)) / 60 : 36.6 - Math.max(0, 55 - p.warmth) / 16, sick = Object.keys(p.ills).map((k) => illName(k, p.ills[k]).toLowerCase()); return `Температура ${t.toFixed(1).replace('.', ',')}°${t < 35.5 ? ': ти замерзаєш' : t > 37.5 ? ': жар' : ''}${sick.length ? `. Ознаки: ${sick.join(', ')}` : t >= 35.5 && t <= 37.5 ? ': усе гаразд' : ''}`; };
 /** Чому цю річ зараз не вжити, або null. */
 export function medTrouble(world, p, it, has) {
   const d = ITEMS[it.item];
   if (d.needs && !has(p, d.needs)) return `Потрібно: ${ITEMS[d.needs].name}`;
   if (d.draw && p.blood < HEALTH.drawFrom) return 'Замало власної крові, щоб її здавати';
-  if (d.tie && !p.bleeding) return 'Кров не йде';
+  if ((d.tie || d.patch) && !p.bleeding) return 'Кров не йде';
+  if (d.warms && p.warmth > 92) return 'Тобі й так тепло';
   if (d.test && p.bloodKnown && !world.unknownBag(p)) return `Твоя група вже відома: ${bloodName(p.bloodType)}`;
   if (d.scrub && (p.dust ?? 0) < 3) return 'Пилу на тобі немає';
   if (d.wash && !world.nearWater(p) && !has(p, 'water')) return 'Мило без води не допоможе: стань біля води чи візьми пляшку';
@@ -89,6 +92,8 @@ export function medTrouble(world, p, it, has) {
 /** Дія ліків. Повертає речі, які треба віддати гравцеві: [[предмет, поля]]. */
 export function treat(world, p, it) {
   const d = ITEMS[it.item], give = [];
+  if (d.patch) { p.bleeding = Math.max(0, p.bleeding - 1); p.germs *= 0.85; }
+  if (d.warms) p.warmth = Math.min(100, p.warmth + d.warms); if (d.pep) { p.stamina = Math.min(100, p.stamina + d.pep); p.winded = false; }
   if (d.scrub) { scrub(world, p, d.scrub); if (d.wash) world.rinse(p); }
   if (d.strip) world.say(p, `Картка стала ${stripColour(p.rad ?? 0)}`);
   if (d.flush) { p.rad = Math.max(0, p.rad - d.flush[0]); p.inner = Math.max(0, (p.inner ?? 0) - d.flush[1]); world.say(p, 'Кров промито: доза впала'); }

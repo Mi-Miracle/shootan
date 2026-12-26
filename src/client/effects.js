@@ -20,7 +20,7 @@ export class Effects {
     this.flash = new THREE.PointLight('#ffb060', 0, 26, 1.6); scene.add(this.flash); this.fl = 0;
     this.m = new THREE.Matrix4(); this.c = new THREE.Color();
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(255,255,255,.75)'); q.addColorStop(0.5, 'rgba(255,255,255,.28)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const tex = new THREE.CanvasTexture(c);
-    this.sm = Array.from({ length: 48 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); s.visible = false; s.userData = { life: 0 }; scene.add(s); return s; }); this.si = 0;
+    this.sm = Array.from({ length: 110 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); s.visible = false; s.userData = { life: 0 }; scene.add(s); return s; }); this.si = 0;
     for (let i = 0; i < N; i++) this.mesh.setColorAt(i, this.c.set('#fff'));
   }
   burst(h, n = 7) { this.matter(h, KIND[h.kind] ?? h.kind, n); }
@@ -43,6 +43,14 @@ export class Effects {
       if (d < 5) continue;
       l.userData = { from: from.clone(), to, d, at: 0 }; l.lookAt(to); l.scale.z = 0.01; l.position.copy(from); l.visible = true; l.material.opacity = 0.55; // іскра летить від дула туди, куди влучило
     }
+  }
+  /** Спалах світла в точці на t секунд. */
+  flare(p, t = 0.12) { this.flash.position.set(p.x, p.y + 0.8, p.z); this.fl = Math.max(this.fl, t); }
+  /** Вибух: спалах, земля й уламки врізнобіч, стовп диму. Петарда робить те саме в мініатюрі. */
+  blast(p, big) {
+    this.flare(p, big ? 0.16 : 0.05); this.matter({ ...p, y: p.y + 0.2 }, 'metal', big ? 46 : 10); if (!big) { this.smoke(p.x, p.y + 0.2, p.z, '#cfcac0', 0.25, 1.2, 0.5, 0.5); return; }
+    for (let i = 0; i < 12; i++) { const a = i * 0.5236; this.matter({ x: p.x, y: p.y + 0.1, z: p.z, dx: Math.cos(a), dz: Math.sin(a) }, 'ground', 7, 7); this.smoke(p.x + Math.cos(a) * 0.9, p.y + 0.5 + (i % 3) * 0.5, p.z + Math.sin(a) * 0.9, i % 3 ? '#4a4540' : '#8a7a5c', 1.3, 2.4 + (i % 4) * 0.5, 0.9, 0.55); }
+    for (let i = 0; i < 5; i++) this.smoke(p.x, p.y + 0.4 + i * 0.35, p.z, i < 2 ? '#ffd080' : '#ff7a2a', 1.5, 0.34 + i * 0.05, 2.5, 0.95);
   }
   /** Гільза вилітає праворуч угору. right: праворуч від стрільця. */
   casing(at, right, vx = 0, vz = 0) { this.matter({ x: at.x, y: at.y, z: at.z, vx: right.x * 3.4 + vx, vz: right.z * 3.4 + vz }, 'brass', 1); this.p[this.i].vy = 1.6 + Math.random() * 0.8; }

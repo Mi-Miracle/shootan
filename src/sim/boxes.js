@@ -52,7 +52,7 @@ export function aimAt(o, ex, ey, ez, dx, dy, dz) {
 
 // ---------- що стоїть на мапі ----------
 /* Габарити моделей: [ширина, висота, глибина] */
-export const SIZES = { chest: [0.98, 0.62, 0.56], nightstand: [0.46, 0.56, 0.4], ammobox: [0.98, 0.42, 0.44], toolchest: [0.76, 1.02, 0.46], drum: [0.6, 0.94, 0.6], dumpster: [1.6, 1.3, 1.05], seabox: [2.44, 2.35, 2.2], waterpump: [0.42, 1.25, 0.42] };
+export const SIZES = { chest: [0.98, 0.62, 0.56], nightstand: [0.46, 0.56, 0.4], ammobox: [0.98, 0.42, 0.44], toolchest: [0.76, 1.02, 0.46], drum: [0.6, 0.94, 0.6], dumpster: [1.6, 1.3, 1.05], seabox: [2.44, 2.35, 2.2], waterpump: [0.42, 1.25, 0.42], safe: [0.62, 1.1, 0.58] };
 /* Під стіною знадвору й у кімнаті: [що, шанс]… */
 const HOME = { out: [['drum', 0.3], ['chest', 0.12], ['dumpster', 0.1]], in: [['nightstand', 0.75], ['chest', 0.4], ['nightstand', 0.35]] };
 const AROUND = {
@@ -60,15 +60,17 @@ const AROUND = {
   garage: { out: [['drum', 0.5], ['dumpster', 0.2]], in: [['toolchest', 0.8]] }, barracks: { out: [['ammobox', 0.6], ['dumpster', 0.25], ['seabox', 0.25]], in: [['ammobox', 0.7], ['nightstand', 0.7], ['nightstand', 0.5]] }, hangar: { out: [['seabox', 0.8], ['ammobox', 0.5], ['drum', 0.5]], in: [['ammobox', 0.8], ['toolchest', 0.7], ['ammobox', 0.4]] },
   panel: { out: [['dumpster', 0.75], ['dumpster', 0.35], ['chest', 0.06]], in: [] }, hall: { out: [['seabox', 0.5], ['dumpster', 0.5], ['drum', 0.4]], in: [] },
 };
+/** Сейфи на острові: другий прохід, щоб номери давніших речей не зсунулися. */
+export const SAFES = { shop: { out: [], in: [['safe', 0.8]] }, bighouse: { out: [], in: [['safe', 0.35]] }, house: { out: [], in: [['safe', 0.12]] }, barracks: { out: [], in: [['safe', 0.7]] }, hangar: { out: [], in: [['safe', 0.6]] }, garage: { out: [], in: [['safe', 0.25]] } };
 const WATER = { house: 0.035, bighouse: 0.05, panel: 0.05, shop: 0.06 };
 /**
  * Скрині, діжки, контейнери й водяні колонки під стінами й у кімнатах. Кладе у props (late: номери йдуть у кінці списку, тож старі збереження цілі).
  * near(x, z, r): перешкоди поруч; add(c): нова перешкода. Усе залежить лише від місця будівлі.
  */
-export function placeStores({ buildings, props, terrain, isRoad }, near, add, least = {}) { // least: скільки щонайменше має бути на всій мапі
+export function placeStores({ buildings, props, terrain, isRoad }, near, add, least = {}, table = AROUND, salt = 57) { // least: скільки щонайменше має бути на всій мапі
   const spots = [];
   for (const b of buildings) {
-    const A = AROUND[b.type], I = b.inside; if (!A || !I) continue; const r = makeRng(Math.floor(hash2(b.x * 3, b.z * 3, 57) * 2 ** 31)), doors = [...(b.doors ?? []).map((d) => [d.ox ?? d.x, d.oz ?? d.z, d.ix ?? d.x, d.iz ?? d.z]), ...(b.leaves ?? []).map((l) => [l.x, l.z, l.x, l.z])];
+    const A = table[b.type], I = b.inside; if (!A || !I) continue; const r = makeRng(Math.floor(hash2(b.x * 3, b.z * 3, salt) * 2 ** 31)), doors = [...(b.doors ?? []).map((d) => [d.ox ?? d.x, d.oz ?? d.z, d.ix ?? d.x, d.iz ?? d.z]), ...(b.leaves ?? []).map((l) => [l.x, l.z, l.x, l.z])];
     const put = (type, out) => {
       const [w, h, d] = SIZES[type], gap = out ? (type === 'waterpump' ? r.range(2.5, 5) : 0.3) : 0.14;
       for (let i = 0; i < 26; i++) {
@@ -85,7 +87,7 @@ export function placeStores({ buildings, props, terrain, isRoad }, near, add, le
       return null;
     };
     for (const [type, k] of A.in) if (r.chance(k)) put(type, false); for (const [type, k] of A.out) if (r.chance(k)) put(type, true);
-    if (r.chance(WATER[b.type] ?? 0)) put('waterpump', true); spots.push([b.type, put]);
+    if (table === AROUND && r.chance(WATER[b.type] ?? 0)) put('waterpump', true); spots.push([b.type, put]);
   }
   for (const [type, n] of Object.entries(least)) { let have = props.filter((o) => o.late && o.type === type).length; for (const [kind, put] of spots) if (have < n && (type === 'waterpump' ? WATER[kind] : AROUND[kind].out.some(([t]) => t === type)) && put(type, true)) have++; }
 }

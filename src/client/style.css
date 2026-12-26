@@ -136,3 +136,6 @@ canvas.nv1 { filter: grayscale(1) sepia(1) hue-rotate(48deg) saturate(3.6) brigh
 .near .att small, .fire .att small { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .nap { position: absolute; inset: 0; background: #050607; opacity: 0; pointer-events: none; }
+
+.lens.glass i, .lens.glass b, .lens.glass u, .lens.twin i, .lens.twin b, .lens.twin u { display: none; }
+.lens.twin { background: #050505; mask-image: radial-gradient(circle at calc(50% - 23vh) 50%, transparent 0 40.5vh, #000 42vh), radial-gradient(circle at calc(50% + 23vh) 50%, transparent 0 40.5vh, #000 42vh); mask-composite: intersect; } .lens.twin::after { display: none; }

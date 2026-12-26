@@ -39,6 +39,11 @@ export const KITS = {
   benches: { name: 'Столи', items: [['worktable'], ['medtable'], ['gunbench'], ['sewtable'], ['cooktable'], ['hammer'], ['board', 4], ['nails', 40]] },
   toys: { name: 'Дрібниці', items: [['radio'], ['alarm'], ['harmonica'], ['lamp'], ['lighter'], ['flare', 1], ['flare', 1], ['torch']] },
   haul: { name: 'Вантаж і вода', items: [['woodchest'], ['metalchest'], ['drumbox'], ['ammocrate'], ['roofbox'], ['cooler'], ['toolcase'], ['canteen'], ['pot'], ['chlorine', 4], ['matches', 5], ['wood', 4], ['crowbar']] },
+  tools: { name: 'Знаряддя, книги, оптика', items: [['screwdriver'], ['pliers'], ['handsaw'], ['multitool'], ['firesteel'], ['lockpick', 10], ['thermos'], ['binocs'], ['monocle'], ['holo'], ['longscope'], ['laser'], ['bookcraft'], ['bookmedic'], ['bookhunt'], ['bookcook'], ['bookauto'], ['booklocks'], ['bookgarden']] },
+  blast: { name: 'Вибухи, вогонь, дим', items: [['petard', 5], ['molotov', 4], ['smokecan', 4], ['grenade', 5], ['matches', 10]] },
+  shop: { name: 'Крамниця й ліки', items: [['sausage'], ['lard'], ['cheese', 2], ['canfish'], ['cancorn'], ['noodles', 2], ['popcorn'], ['honey'], ['cookies', 3], ['chips', 2], ['juice'], ['kvass'], ['mineral'], ['pepperdram'], ['plaster', 8], ['sponge', 2], ['spirit'], ['ointment'], ['syrup'], ['heatpack', 4], ['ammonia', 2], ['glucose', 3], ['thermometer']] },
+  junk: { name: 'Мотлох на деталі', items: [['screwdriver'], ['phone'], ['remote'], ['calculator'], ['handheld'], ['camera'], ['cassetteplayer'], ['receiver'], ['laptop'], ['wallclock'], ['kettle'], ['iron'], ['hairdryer'], ['fan'], ['drill'], ['desklamp'], ['toycar'], ['rubberboot'], ['sewbox']] },
+  keeps: { name: 'Речі на згадку', items: [['badge'], ['stamps'], ['silvercoin'], ['motanka'], ['puzzle'], ['cassette'], ['teddy'], ['medal'], ['pocketwatch'], ['oldphoto'], ['pysanka'], ['chessknight'], ['porcelain'], ['ring']] },
   tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
 };
 

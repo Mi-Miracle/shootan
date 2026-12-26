@@ -3,8 +3,11 @@
  * dig: лопата чи копачка;
  * with: чим можна зробити, додаючи до речі в руках; cloth: іде зайва річ із тканини; fire: потрібен вогонь поруч; place: лягає на землю, frame: каркас авто.
  */
-export const CATS = { fire: 'Вогонь, табір, столи', food: 'Їжа', garden: 'Город', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто' };
+import { SUNDRY_RECIPES } from './sundries.js';
+
+export const CATS = { fire: 'Вогонь, табір, столи', food: 'Їжа', garden: 'Город', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто', strip: 'Розбирання мотлоху' };
 export const RECIPES = {
+  ...SUNDRY_RECIPES,
   // Вогонь і табір
   fire: { cat: 'fire', name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, відлякує звірів. Далі його можна обкласти камінням, поставити рожен або скласти піч' },
   brushfire: { cat: 'fire', name: 'Багаття з палиць', need: { stick: 4, matches: 1 }, place: true, time: 3, about: 'Те саме вогнище, коли дров немає' },

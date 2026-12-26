@@ -15,7 +15,7 @@ const worn = (p, it) => Object.entries(p.gear).some(([s, g]) => s !== 'carry' &&
 
 /** Чи бере річ участь у рецепті. */
 export const takesPart = (R, it) => it.item in R.need || (!!R.tool && isTool(R.tool, it)) || (!!R.with && isTool(R.with, it)) || (!!R.cloth && isCloth(it));
-export const toolName = (t) => (t === 'knife' ? 'ніж або інше лезо' : t === 'hammer' ? 'молоток або кувалда' : t === 'axe' ? 'сокира' : t === 'dig' ? 'лопата або копачка' : ITEMS[t].name);
+export const toolName = (t) => (t === 'knife' ? 'ніж або інше лезо' : t === 'hammer' ? 'молоток або кувалда' : t === 'axe' ? 'сокира' : t === 'dig' ? 'лопата або копачка' : t === 'screw' ? 'викрутка або мультитул' : t === 'pliers' ? 'плоскогубці або мультитул' : t === 'saw' ? 'ножівка' : ITEMS[t].name);
 export const lacking = (p, id, near) => {
   const R = RECIPES[id], out = Object.entries(R.need).filter(([i, n]) => cargoCount(p, i, near) < n).map(([i, n]) => `${ITEMS[i].name} ${cargoCount(p, i, near)}/${n}`);
   return out.length ? `Бракує: ${out.join(', ')}` : R.tool && !hasTool(p, R.tool, near) ? `Потрібно: ${toolName(R.tool)}` : R.fire && !p.byFire ? 'Потрібен вогонь поруч' : R.bench && !p.benches?.includes(R.bench) ? `Потрібен ${BENCHES[R.bench].name} поруч` : null;

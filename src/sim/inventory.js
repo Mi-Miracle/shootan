@@ -55,7 +55,7 @@ export function* inside(it) {
 export function* allItems(p) { for (const g of Object.values(p.gear)) if (g) yield* inside(g); }
 
 /** Запальничка йде замість сірників: скільки разів ще підпалить. */
-export const sparks = (it) => (it.item === 'lighter' ? it.left ?? ITEMS.lighter.sparks : 0);
+export const sparks = (it) => (ITEMS[it.item].sparks ? it.left ?? ITEMS[it.item].sparks : 0);
 /** Скільки штук item дає ця річ. */
 export const worth = (it, item) => (it.item === item ? it.count : item === 'matches' ? sparks(it) : 0);
 export const countItem = (p, item) => { let n = 0; for (const it of allItems(p)) n += worth(it, item); return n; };

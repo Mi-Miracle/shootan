@@ -1,6 +1,7 @@
 import { SENSES } from './config.js';
 import { clamp } from './rng.js';
 import { wornStats } from './wear.js';
+import { smoked } from './blasts.js';
 
 /* Помітність: що видно (exposure) і що чутно (noise). Однаково діє на зомбі й тварин. */
 const TAU = Math.PI * 2;
@@ -23,7 +24,7 @@ export function exposure(world, p) {
 
 /** Сила, з якою істота бачить гравця: 0 це не бачить, далі що ближче, то більше. */
 export function sees(world, z, p, d, range, all, eye = 1.55) {
-  if (p.cheat?.ghost) return 0; const r = Math.max(1.2, range * p.exposure);
+  if (p.cheat?.ghost || smoked(world, z, p)) return 0; const r = Math.max(1.2, range * p.exposure);
   if (d > r) return 0;
   const dx = p.x - z.x, dz = p.z - z.z, f = (-Math.sin(z.yaw) * dx - Math.cos(z.yaw) * dz) / (d || 1);
   let k = 1 - d / r;

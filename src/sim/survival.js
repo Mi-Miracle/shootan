@@ -36,7 +36,7 @@ export const cargoCount = (p, item, near) => stock(p, near).reduce((n, i) => n +
 export const clothOf = (p) => stock(p).find((i) => ITEMS[i.item].cloth && !loaded(i));
 export const has = (p, item, near) => { for (const i of allItems(p)) if (i.item === item) return true; return !!near?.some((i) => i.item === item); };
 /** Чи годиться річ як знаряддя: замість ножа будь-яке лезо, замість молотка кувалда. */
-export const isTool = (tool, it) => { const d = ITEMS[it.item]; return it.item === tool || (tool === 'knife' ? !!d.sharp && !d.chop && d.grip !== 'pole' : tool === 'hammer' ? it.item === 'sledge' : tool === 'dig' ? ['shovel', 'digstick'].includes(it.item) : tool === 'axe' && !!d.chop); };
+export const isTool = (tool, it) => { const d = ITEMS[it.item]; return it.item === tool || (tool === 'knife' ? it.item === 'multitool' || !!d.sharp && !d.chop && d.grip !== 'pole' : tool === 'hammer' ? it.item === 'sledge' : tool === 'dig' ? ['shovel', 'digstick'].includes(it.item) : tool === 'saw' ? it.item === 'handsaw' : tool === 'pliers' || tool === 'screw' ? it.item === 'toolbox' || it.item === 'multitool' || (tool === 'screw' && it.item === 'screwdriver') : tool === 'axe' && !!d.chop); };
 export const hasTool = (p, tool, near) => { for (const i of allItems(p)) if (isTool(tool, i)) return true; return !!near?.some((i) => isTool(tool, i)); };
 /** cloth: тканину вже вибрано (вона може лежати й на землі). */
 export const canCraft = (p, id, near, cloth = null) => { const R = RECIPES[id]; return !!R && Object.entries(R.need).every(([i, n]) => cargoCount(p, i, near) >= n) && (!R.tool || hasTool(p, R.tool, near)) && (!R.fire || !!p.byFire) && (!R.bench || !!p.benches?.includes(R.bench)) && (!R.cloth || !!cloth || !!clothOf(p)); };

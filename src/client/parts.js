@@ -43,6 +43,11 @@ export function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx
 /** Скорочення: P('metal', geo, color, [x,y,z], [rx,ry,rz], [sx,sy,sz]) */
 export const P = (m, geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) => part(geo, color, ...p, ...r, ...s, m);
 
+/** Плоска фігура з контуру [x, z], завтовшки h, лежить на підлозі. */
+export const slab = (m, pts, h, c, p = [0, 0, 0], bev = 0.0015, rot) => { const s = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.0004, h - bev * 2), bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, bev).rotateX(-Math.PI / 2); return P(m, g, c, p, rot); };
+/** Перефарбовує частину по вершинах: f(x, y, z, колір) міняє колір на місці. */
+export function tint(g, f) { const p = g.attributes.position, a = g.attributes.color, c = new THREE.Color(); for (let i = 0; i < p.count; i++) { f(p.getX(i), p.getY(i), p.getZ(i), c.setRGB(a.getX(i), a.getY(i), a.getZ(i))); a.setXYZ(i, c.r, c.g, c.b); } return g; }
+
 const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint', 'glow'];
 export function merge(parts) {
   if (merge.wreck) parts = merge.wreck(parts); // побита річ: див. ruined() у homeprops.js

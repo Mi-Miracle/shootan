@@ -3,7 +3,7 @@ import { RATE, voice } from './voices.js';
 // Усі звуки синтезуються на льоту, без файлів.
 /** Види звуків з окремою гучністю. OF: який метод до якого виду належить, решта це fx. Вид береться від найпершого виклику: клацання під час перезарядки це зброя. */
 export const BUSES = ['guns', 'beasts', 'steps', 'fx', 'cars', 'radio', 'amb', 'ui'];
-const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['engine', 'starter', 'idle', 'wail', 'chirp', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['ambience', 'rifts', 'siren', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
+const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['engine', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['ambience', 'rifts', 'siren', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
 export class Sound {
   constructor() { this.voices = {}; this.mix = {}; this.cat = null; this.ctx = null; this.volume = 0.7; this.ear = { x: 0, y: 0, z: 0, yaw: 0 }; }
   start() {
@@ -74,7 +74,7 @@ export class Sound {
     for (let i = 0; i < n * 3; i++) { const at = c.currentTime + Math.floor(i / 3) * 0.19 + (i % 3) * 0.03, o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * (1 - (i % 3) * 0.012); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.05 * k, at + 0.006); g.gain.linearRampToValueAtTime(0, at + 0.024); o.connect(g).connect(out); o.start(at); o.stop(at + 0.03); }
   }
   /** Смерть і нове життя: старі тони, відлуння зсувів і дзвін у вухах не тягнуться далі. */
-  calm() { if (!this.ctx) return; const t = this.ctx.currentTime; for (const h of Object.values(this.hums ?? {})) { h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(0, t, 0.05); } for (const [o, g] of this.tones ?? []) { try { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.05); o.stop(t + 0.3); } catch { /* уже змовк */ } } this.tones?.clear(); this.beepIn = 0; this.skid.g.gain.setTargetAtTime(0, t, 0.05); this.engine(false); }
+  calm() { if (!this.ctx) return; const t = this.ctx.currentTime; for (const h of Object.values(this.hums ?? {})) { h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(0, t, 0.05); } for (const [o, g] of this.tones ?? []) { try { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.05); o.stop(t + 0.3); } catch { /* уже змовк */ } } this.tones?.clear(); this.beepIn = 0; this.skid.g.gain.setTargetAtTime(0, t, 0.05); this.engine(false); this.road(0, true, 0, 0, false); }
   /** Скільки гучності лишається на відстані d: поруч повна, далі спадає як у житті, а біля межі чутності зникає зовсім. */
   static fall(d, range) { return d >= range ? 0 : (1 - (d / range) ** 2) / (1 + Math.max(0, d - 1.5) / (range * 0.075)); }
   /** Вихід для звуку в точці світу: гучність, бік, повітря глушить верхи, стіна глушить усе, далекий звук більше чути відлунням. */
@@ -144,12 +144,21 @@ export class Sound {
   hurt() { this.hiss(0.16, 500, 0.45, { end: 120 }); this.tone(0.25, 190, 110, 0.3, { type: 'triangle' }); }
   use(kind) { if (kind === 'drink') for (let i = 0; i < 4; i++) this.tone(0.12, 220, 330, 0.12, { delay: i * 0.35 }); else if (kind === 'food') for (let i = 0; i < 4; i++) this.hiss(0.08, 1500, 0.12, { type: 'bandpass', delay: i * 0.3 }); else for (let i = 0; i < 3; i++) this.hiss(0.25, 2600, 0.06, { type: 'bandpass', delay: i * 0.5 }); }
   /** Двигун власної машини: оберти ростуть зі швидкістю, кожна «передача» скидає тон. */
-  engine(on, speed = 0, gas = 0, type = 'niva') {
+  /** rpm: оберти 0..1 зі щитка (revs у cabin.js). */
+  engine(on, turns = 0, gas = 0, type = 'niva') {
     const c = this.ctx; if (!c) return;
     if (!this.eng) { const f = c.createBiquadFilter(), g = c.createGain(), a = c.createOscillator(), b = c.createOscillator(), n = c.createBufferSource(), ng = c.createGain(); a.type = 'sawtooth'; b.type = 'square'; f.type = 'lowpass'; g.gain.value = 0; n.buffer = this.noise; n.loop = true; ng.gain.value = 0.25; a.connect(f); b.connect(f); n.connect(ng).connect(f); f.connect(g).connect(this.to); a.start(); b.start(); n.start(); this.eng = { f, g, a, b }; }
-    const e = this.eng, t = c.currentTime, s = Math.abs(speed), gear = Math.min(3, Math.floor(s / 6.5)), rpm = on ? 0.28 + (s - gear * 6.5) / 6.5 * 0.55 + gear * 0.06 + Math.abs(gas) * 0.12 : 0.15, base = { niva: 62, volga: 54, bus: 48, zhiguli: 60, lanos: 72, pickup: 46, van: 50, zaz: 66, golf: 70, uaz: 49, raptor: 41, raptor2: 38, raptor3: 52 }[type] * (0.6 + rpm * 1.5);
+    const e = this.eng, t = c.currentTime, rpm = on ? 0.14 + turns * 0.98 + Math.abs(gas) * 0.05 : 0.15, base = { niva: 62, volga: 54, bus: 48, zhiguli: 60, lanos: 72, pickup: 46, van: 50, zaz: 66, golf: 70, uaz: 49, raptor: 41, raptor2: 38, raptor3: 52 }[type] * (0.6 + rpm * 1.5);
     e.a.frequency.setTargetAtTime(base, t, 0.08); e.b.frequency.setTargetAtTime(base * 0.502, t, 0.08); e.f.frequency.setTargetAtTime(170 + rpm * 520 + Math.abs(gas) * 260, t, 0.08); e.g.gain.setTargetAtTime(on ? 0.075 + Math.abs(gas) * 0.055 : 0, t, on ? 0.12 : 0.25);
   }
+  /** Дорога під колесами: шум шин і вітер ростуть зі швидкістю, асфальт шипить, ґрунт гуркоче, гума верещить на межі зчеплення. inside: у салоні глухіше. */
+  road(speed, paved, squeal, film, inside) {
+    const c = this.ctx; if (!c) return; if (!this.tyres) { if (!speed) return; const o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = o2.type = 'sawtooth'; f.type = 'bandpass'; f.Q.value = 5; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(this.to); o.start(); o2.start(); this.tyres = { roll: this.loop(300, 0), wind: this.loop(900, 0), o, o2, f, g }; }
+    const T = this.tyres, t = c.currentTime, k = Math.min(1, speed / 30), cry = paved ? squeal * (1 - film * 0.75) * Math.min(1, speed / 5) : 0; T.roll.g.gain.setTargetAtTime(k ** 0.8 * (paved ? 0.12 : 0.24) * (inside ? 1 : 0.8), t, 0.1); T.roll.f.frequency.setTargetAtTime((paved ? 240 + film * 900 : 150) + k * (paved ? 520 : 260), t, 0.12); T.wind.g.gain.setTargetAtTime(k * k * (inside ? 0.09 : 0.14), t, 0.2); T.wind.f.frequency.setTargetAtTime(500 + k * 1100, t, 0.2);
+    const f = 620 + Math.min(1, speed / 20) * 260 + Math.random() * 40; T.o.frequency.setTargetAtTime(f, t, 0.05); T.o2.frequency.setTargetAtTime(f * 1.07, t, 0.05); T.f.frequency.setTargetAtTime(f * 1.5, t, 0.05); T.g.gain.setTargetAtTime(cry * (inside ? 0.05 : 0.08), t, 0.05);
+  }
+  /** Колесо вскочило у вибоїну: глухий удар у підвіску. */
+  thud(k) { this.tone(0.11, 74 + Math.random() * 18, 38, Math.min(0.5, 0.14 + k * 0.3), { type: 'sine' }); this.hiss(0.07, 240, Math.min(0.35, k * 0.25), { type: 'bandpass', q: 0.8 }); }
   starter(pos) { for (let i = 0; i < 4; i++) this.tone(0.13, 95, 70, 0.22, { type: 'sawtooth', delay: i * 0.14, pos, range: 60 }); }
   /** Двигун на холостих: один такт, main.js повторює. */
   idle(pos, type) { const f = { raptor: 44, raptor2: 40, raptor3: 56 }[type] ?? 60; this.tone(0.17, f, f * 0.94, 0.2, { type: 'sawtooth', pos, range: 45, top: 320 }); this.hiss(0.15, 190, 0.1, { type: 'bandpass', end: 140, pos, range: 30 }); }

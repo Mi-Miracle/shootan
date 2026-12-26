@@ -10,6 +10,8 @@ import { akMag, b, bore, curve, guard, hook, itemParts, loop, pin, pr, ribs, scr
 const H = Math.PI / 2, STEEL = '#4a4d50', DARK = '#26282a', BLACK = '#17181a', BRASS = '#b98d44', WOOD = '#8a4f28', WOOD2 = '#6b3d1f', RUST = '#6f4a34', PIPE = '#75695a', PINE = '#b08a58', TAPE = '#2c2e31', RAG = '#8c8368';
 export function mv(name, ...list) { return list.flat(9).map((g) => { g.userData.part = name; return g; }); }
 /** Стрижень між двома точками. */
+/** Гнучка палиця з n колін: таку можна зігнути. */
+export const blank = (m, a, c, r, color, r1 = r, n = 12) => Array.from({ length: n }, (_, i) => { const at = (k) => a.map((v, j) => v + (c[j] - v) * k), q = (k) => r + (r1 - r) * k; return rod(m, at(i / n), at((i + 1.03) / n), q(i / n), color, q((i + 1) / n)); });
 export function rod(m, a, c, r, color, r1 = r, n = 10) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...c), d = B.clone().sub(A), g = cyl(r1, r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return P(m, g, color, A.add(B).multiplyScalar(0.5).toArray());
 }

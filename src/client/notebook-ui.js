@@ -1,18 +1,22 @@
 import { CATS, RECIPES, canCraft, cargoCount, clothOf, hasTool } from '../sim/survival.js';
 import { nearItems, toolName } from '../sim/combine.js';
 import { ITEMS } from '../sim/items.js';
+import { BENCHES, craftTime } from '../sim/benches.js';
+import { DEEDS, GOALS } from '../sim/journal.js';
+import { STASHES } from '../sim/stash.js';
+import { kgText } from '../sim/fishing.js';
 import { mhz } from '../sim/radio.js';
 
 /** Що треба для рецепта: [{ item, name, have, n, ok }]. */
 export function needs(me, id, near) {
   const R = RECIPES[id], l = Object.entries(R.need).map(([i, n]) => { const have = Math.min(n, cargoCount(me, i, near)); return { item: i, name: ITEMS[i].name, have, n, ok: have >= n }; });
-  if (R.tool) l.push({ item: R.tool, name: toolName(R.tool), tool: true, ok: hasTool(me, R.tool, near) }); if (R.cloth) l.push({ item: 'tshirt', name: 'зайва річ із тканини', tool: true, ok: !!clothOf(me) }); if (R.fire) l.push({ item: 'matches', name: 'вогонь поруч', tool: true, ok: !!me.byFire }); return l;
+  if (R.tool) l.push({ item: R.tool === 'dig' ? 'shovel' : R.tool, name: toolName(R.tool), tool: true, ok: hasTool(me, R.tool, near) }); if (R.cloth) l.push({ item: 'tshirt', name: 'зайва річ із тканини', tool: true, ok: !!clothOf(me) }); if (R.fire) l.push({ item: 'matches', name: 'вогонь поруч', tool: true, ok: !!me.byFire }); if (R.bench) l.push({ item: Object.keys(ITEMS).find((k) => ITEMS[k].bench === R.bench), name: `${BENCHES[R.bench].name} поруч`, tool: true, ok: !!me.benches?.includes(R.bench) }); return l;
 }
 /** Кнопка рецепта для вікна рук. */
 export function recipeButton(world, me, id) {
   const R = RECIPES[id], near = nearItems(world, me), l = needs(me, id, near); return `<button data-craft="${id}" ${canCraft(me, id, near) ? '' : 'disabled'}><b>${R.name}</b><span>${l.map((q) => `<i class="${q.ok ? 'ok' : ''}">${q.name}${q.n ? ` ${q.have}/${q.n}` : ''}</i>`).join(', ')}</span></button>`;
 }
-const PIC = { fire: 'wood', brushfire: 'stick', raft: 'board' }, pic = (id) => RECIPES[id].out?.[0] ?? PIC[id] ?? Object.keys(RECIPES[id].need)[0] ?? 'cloth';
+const PIC = { fire: 'wood', brushfire: 'stick', raft: 'board', bed: 'carrot' }, pic = (id) => RECIPES[id].out?.[0] ?? PIC[id] ?? Object.keys(RECIPES[id].need)[0] ?? 'cloth';
 const clock = (h) => `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 
 /** Блокнот: ліворуч перелік рецептів за розділами, праворуч сторінка вибраного. Останній розділ: записи з рації. */
@@ -28,9 +32,9 @@ export class NotebookUI {
   show(v) { this.el.hidden = !v; this.sig = ''; if (!v) this.$('n-find').blur(); }
   update(world, me) {
     if (this.el.hidden || (this.last && performance.now() - this.last < 160 && this.sig)) return; this.last = performance.now(); const near = nearItems(world, me), ok = {}; for (const id in RECIPES) ok[id] = canCraft(me, id, near);
-    const sig = JSON.stringify([ok, needs(me, this.pick, near), me.log?.length, me.log?.[0]?.t, !!me.action]); if (sig === this.sig) return; this.sig = sig; const ready = Object.values(ok).filter(Boolean).length;
-    const tab = (k, n, c = '') => `<button data-cat="${k}" class="${this.cat === k ? 'on' : ''}">${n}${c ? `<i>${c}</i>` : ''}</button>`; this.$('n-cats').innerHTML = tab('all', 'Усе', ready) + tab('fav', 'Обране') + Object.entries(CATS).map(([k, n]) => tab(k, n, Object.keys(RECIPES).filter((id) => RECIPES[id].cat === k && ok[id]).length)).join('') + tab('log', 'Записи з рації');
-    this.$('n-can').classList.toggle('on', this.can); this.el.classList.toggle('log', this.cat === 'log'); if (this.cat === 'log') { this.$('n-list').innerHTML = this.log(me); this.$('n-page').innerHTML = '<h2>Записи з рації</h2><p>Сюди потрапляє все, що вдалося почути: погода, орди, криниці, покинуті авто, координати числової станції.</p><p><kbd>K</kbd>рація</p>'; return; }
+    const sig = JSON.stringify([ok, needs(me, this.pick, near), me.log?.length, me.log?.[0]?.t, this.cat === 'deeds' && [Object.values(me.deeds ?? {}).map(Math.round), me.stashes?.length, me.goals?.length, Math.floor(world.time * 6)], !!me.action, me.benches]); if (sig === this.sig) return; this.sig = sig; const ready = Object.values(ok).filter(Boolean).length;
+    const tab = (k, n, c = '') => `<button data-cat="${k}" class="${this.cat === k ? 'on' : ''}">${n}${c ? `<i>${c}</i>` : ''}</button>`; this.$('n-cats').innerHTML = tab('all', 'Усе', ready) + tab('fav', 'Обране') + Object.entries(CATS).map(([k, n]) => tab(k, n, Object.keys(RECIPES).filter((id) => RECIPES[id].cat === k && ok[id]).length)).join('') + tab('deeds', 'Журнал', me.stashes?.length) + tab('log', 'Записи з рації');
+    this.$('n-can').classList.toggle('on', this.can); this.el.classList.toggle('log', ['log', 'deeds'].includes(this.cat)); if (this.cat === 'deeds') { this.$('n-list').innerHTML = this.deeds(world, me); this.$('n-page').innerHTML = this.goals(me); return; } if (this.cat === 'log') { this.$('n-list').innerHTML = this.log(me); this.$('n-page').innerHTML = '<h2>Записи з рації</h2><p>Сюди потрапляє все, що вдалося почути: погода, орди, криниці, покинуті авто, координати числової станції.</p><p><kbd>K</kbd>рація</p>'; return; }
     const hit = (id) => { const R = RECIPES[id], q = this.find; return !q || [R.name, R.about, ...Object.keys(R.need).map((i) => ITEMS[i].name), R.out && ITEMS[R.out[0]].name].join(' ').toLowerCase().includes(q); };
     const ids = Object.keys(RECIPES).filter((id) => (this.find || this.cat === 'all' || (this.cat === 'fav' ? this.fav.includes(id) : RECIPES[id].cat === this.cat)) && (!this.can || ok[id]) && hit(id)), top = this.$('n-list').scrollTop; if (ids.length && !ids.includes(this.pick)) this.pick = ids[0];
     const row = (id) => `<button data-r="${id}" class="${ok[id] ? 'ok' : ''}${id === this.pick ? ' on' : ''}"><img alt="" src="${this.icons.get({ item: pic(id), count: 9, att: {} })}"><span>${RECIPES[id].name}</span></button>`, by = this.cat === 'all' && !this.find ? Object.entries(CATS).map(([k, n]) => [n, ids.filter((id) => RECIPES[id].cat === k)]).filter(([, l]) => l.length) : [['', ids]];
@@ -40,7 +44,17 @@ export class NotebookUI {
   page(me, id, near, can) {
     const R = RECIPES[id], out = R.out, l = needs(me, id, near), uses = out ? Object.entries(RECIPES).filter(([k, q]) => k !== id && (out[0] in q.need || q.tool === out[0])).slice(0, 6) : [];
     return `<h2>${R.name}</h2><div class="draw"><img alt="" src="${this.icons.get({ item: pic(id), count: 9, att: {} })}">${out?.[1] > 1 ? `<b>× ${out[1]}</b>` : ''}</div><p>${R.about}.</p><h3>Потрібно</h3><ul>${l.map((q) => `<li class="${q.ok ? 'ok' : ''}"><img alt="" src="${this.icons.get({ item: q.item, count: 9, att: {} })}"><span>${q.name}</span><b>${q.n ? `${q.have} з ${q.n}` : q.ok ? 'є' : 'немає'}</b></li>`).join('')}</ul>
-      <div class="go2"><button data-craft="${id}" ${can && !me.action ? '' : 'disabled'}>${me.action?.type === 'craft' ? 'Роблю…' : 'Зробити'}</button><button class="star" data-fav="${id}">${this.fav.includes(id) ? 'Прибрати з обраного' : 'В обране'}</button><small>${String(R.time).replace(".", ",")} с${R.place ? ', ставиться на землю перед тобою' : ''}</small></div>${uses.length ? `<h3>Знадобиться для</h3><p class="uses">${uses.map(([k, q]) => `<button data-r="${k}">${q.name}</button>`).join('')}</p>` : ''}`;
+      <div class="go2"><button data-craft="${id}" ${can && !me.action ? '' : 'disabled'}>${me.action?.type === 'craft' ? 'Роблю…' : 'Зробити'}</button><button class="star" data-fav="${id}">${this.fav.includes(id) ? 'Прибрати з обраного' : 'В обране'}</button><small>${String(craftTime(me, R)).replace('.', ',')} с${craftTime(me, R) < R.time ? ', удвічі швидше біля стола' : ''}${R.place ? ', ставиться на землю перед тобою' : ''}</small></div>${uses.length ? `<h3>Знадобиться для</h3><p class="uses">${uses.map(([k, q]) => `<button data-r="${k}">${q.name}</button>`).join('')}</p>` : ''}`;
+  }
+  /** Журнал: прожите, справи, схованки, рекорди риб. */
+  deeds(world, me) {
+    const D = me.deeds ?? {}, num = (k) => { const [, , per] = DEEDS[k], v = D[k] ?? 0; return per ? (v / per).toFixed(1).replace('.', ',') : k === 'sleep' ? v.toFixed(1).replace('.', ',') : v; }, days = Math.floor((world.time - me.bornAt) / 24), hours = Math.floor((world.time - me.bornAt) % 24), line = (a, b) => `<li><span>${a}</span><b>${b}</b></li>`, fish = Object.entries(me.catches ?? {}).sort((a, b) => b[1].kg - a[1].kg);
+    return `<h3>За це життя</h3><ul class="tally">${line('Прожито', `${days ? `${days} дн. ` : ''}${hours} год`)}${Object.entries(DEEDS).filter(([k]) => (D[k] ?? 0) > 0).map(([k, [n, unit]]) => line(n, `${num(k)} ${unit}`)).join('')}</ul>
+      <h3>Схованки за записками</h3>${me.stashes?.length ? `<ol>${me.stashes.map((s) => `<li><b>${STASHES[s.kind].name}</b><p>«${STASHES[s.kind].text}» ${s.where}.</p></li>`).join('')}</ol>` : '<p>Записки трапляються в кишенях мертвих. Прочитай, і місце з\'явиться на мапі.</p>'}
+      ${fish.length ? `<h3>Найбільша риба</h3><ul class="tally">${fish.map(([k, c]) => line(`${ITEMS[k].name}, спіймано ${c.n}`, kgText(c.kg))).join('')}</ul>` : ''}`;
+  }
+  goals(me) {
+    const got = new Map((me.goals ?? []).map((g) => [g.name, g.t])), D = me.deeds ?? {}; return `<h2>Віхи</h2><p>Досягнуто ${got.size} з ${GOALS.length}. Рахуються за одне життя.</p><ul class="tally goals">${GOALS.map(([k, n, name]) => { const per = DEEDS[k][2] ?? 1, at = Math.min(D[k] ?? 0, n) / per, t = n / per, f = (v) => (Number.isInteger(v) ? v : v.toFixed(1).replace('.', ',')); return `<li class="${got.has(name) ? 'ok' : ''}"><span>${name}<small>${DEEDS[k][0].toLowerCase()}</small></span><b>${got.has(name) ? 'є' : `${f(at)} з ${f(t)}`}</b></li>`; }).join('')}</ul>`;
   }
   log(me) { return me.log?.length ? `<ol>${me.log.map((q) => `<li><b>${clock(q.t)}</b><span>${q.name || 'Нерозбірливо'}, ${mhz(q.f)}</span><p>${q.text}</p></li>`).join('')}</ol>` : '<p>Поки порожньо. Увімкни рацію й послухай канали.</p>'; }
 }

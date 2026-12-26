@@ -22,6 +22,7 @@ export const WEARABLES = {
   kevlar: W('Кевларовий шолом', 'head', 3, [2, 2], { armor: 0.18, warm: 1, hp: 210, hard: true, dry: 0.7, att: ['visor', 'cover', 'lamp'], from: { mil: 3, tac: 5 } }),
   opscore: W('Тактичний шолом', 'head', 4, [2, 2], { armor: 0.2, warm: 1, hp: 240, hard: true, dry: 0.6, att: ['visor', 'lamp', 'ears', 'cover', 'patch'], from: { tac: 4 } }),
   altyn: W('Шолом «Алтин»', 'head', 4, [2, 2], { armor: 0.27, warm: 2, hp: 330, hard: true, dry: 1, slow: 0.03, att: ['visor', 'ears', 'cover', 'lamp'], from: { tac: 1.5 } }),
+  bandlamp: W('Налобний ліхтарик на ремінці', 'head', 1, [1, 1], { hp: 30, light: true, beam: { lvl: 1, power: 17, range: 42, angle: 0.68, tint: '#fff0d0', life: 2400 }, from: { hunt: 3, work: 3, civ: 1.5 } }),
   strawhat: W('Солом\'яний бриль', 'head', 1, [2, 2], { armor: 0.005, dry: 0.3, hp: 20, cloth: true, from: { civ: 2, hunt: 3 } }),
   hunthat: W('Мисливський капелюх', 'head', 2, [2, 2], { armor: 0.02, warm: 1.5, dry: 0.6, hide: 0.03, hp: 45, cloth: true, att: ['patch'], from: { hunt: 5 } }),
   taccap: W('Тактична кепка', 'head', 2, [2, 1], { armor: 0.02, warm: 0.5, hide: 0.02, hp: 45, cloth: true, att: ['patch', 'ears'], from: { mil: 2, tac: 3 } }),
@@ -137,6 +138,11 @@ export const WEARABLES = {
   milpack: W('Армійський рюкзак', 'back', 3, [4, 5], { cargo: [8, 7], hp: 130, att: [...P(3), 'flask', 'strap', 'rain'], from: { mil: 4 } }),
   assaultpack: W('Штурмовий рюкзак', 'back', 3, [3, 4], { cargo: [7, 6], hp: 150, hide: 0.02, att: [...P(4), 'flask', 'patch', 'rain'], from: { tac: 3, mil: 1 } }),
   raidpack: W('Рейдовий рюкзак', 'back', 4, [4, 5], { cargo: [8, 8], hp: 180, slow: 0.02, att: [...P(4), 'flask', 'flask2', 'strap', 'rain', 'patch', 'clip'], from: { tac: 1.8 } }),
+  // ---------- ремені для активаторів ----------
+  ropebelt: W('Ремінь із мотузки', 'waist', 1, [2, 1], { hp: 30, att: ['activator'], from: { hunt: 1.5, work: 1 } }),
+  tacbelt: W('Тактичний ремінь', 'waist', 2, [2, 1], { armor: 0.01, hp: 90, att: ['activator', 'case1'], from: { mil: 3, work: 1 } }),
+  seekerbelt: W('Ремінь шукача', 'waist', 3, [2, 1], { armor: 0.02, hp: 130, att: ['activator', 'case1', 'case2'], from: { tac: 2, mil: 0.7, med: 0.6 } }),
+  leadbelt: W('Екранований ремінь', 'waist', 4, [2, 2], { armor: 0.03, hp: 190, slow: 0.01, att: ['activator', 'case1', 'case2', 'case3'], from: { tac: 0.9 } }),
   courier: W('Сумка кур\'єра', 'back', 1, [4, 4], { cargo: [6, 6], hp: 45, slow: 0.03, hide: -0.12, from: { civ: 2 } }),
   basket: W('Плетений кошик', 'back', 1, [3, 3], { cargo: [5, 5], hp: 35, slow: 0.02, from: { hunt: 3, civ: 1 } }),
   duffel: W('Армійський баул', 'back', 2, [4, 4], { cargo: [8, 6], hp: 100, slow: 0.03, att: ['strap', 'patch', 'rain'], from: { mil: 3 } }),
@@ -153,8 +159,12 @@ export const MODULES = {
   groin: M('Паховий щиток', 'groin', [2, 2], { armor: 0.05, hp: 130, hard: true, from: { tac: 2 } }),
   visor: M('Броньоване забрало', 'visor', [2, 1], { armor: 0.08, hp: 140, hard: true, dry: 0.2, from: { tac: 2.5, mil: 1 } }),
   goggles: M('Тактичні окуляри', 'visor', [2, 1], { armor: 0.02, air: 0.08, hp: 40, hard: true, from: { mil: 3, tac: 3 } }),
-  headlamp: M('Налобний ліхтар', 'lamp', [1, 1], { light: true, from: { work: 5, hunt: 3, mil: 2, civ: 1 } }),
-  nvg: M('Прилад нічного бачення', 'lamp', [2, 1], { nv: true, from: { tac: 2, mil: 0.7 } }),
+  headlamp: M('Ліхтар на шолом', 'lamp', [1, 1], { light: true, beam: { lvl: 1, power: 20, range: 45, angle: 0.66, tint: '#fff0d0', life: 2400 }, from: { work: 5, hunt: 3, mil: 2, civ: 1 } }),
+  helmlamp: M('Нашоломний ліхтар «Шахтар»', 'lamp', [2, 1], { light: true, beam: { lvl: 2, power: 34, range: 65, angle: 0.62, tint: '#fff3dc', life: 2100 }, from: { work: 3, mil: 1.5, tac: 1 } }),
+  helmlamp2: M('Подвійний нашоломний ліхтар', 'lamp', [2, 1], { light: true, beam: { lvl: 3, power: 56, range: 95, angle: 0.6, tint: '#f1f6ff', life: 1700 }, from: { tac: 1.6, work: 0.5 } }),
+  nvg1: M('ПНБ «Сова»', 'lamp', [2, 1], { nv: 1, nvLife: 1500, slow: 0.005, from: { mil: 2, hunt: 0.6 } }),
+  nvg3: M('ПНБ «Пугач»', 'lamp', [2, 2], { nv: 3, nvLife: 2400, from: { tac: 0.5 } }),
+  nvg: M('ПНБ «Сич»', 'lamp', [2, 1], { nv: 2, nvLife: 1800, from: { tac: 2, mil: 0.7 } }),
   headset: M('Активні навушники', 'ears', [2, 1], { hear: true, from: { tac: 2.5, mil: 1 } }),
   helmetcover: M('Камуфляжний чохол на шолом', 'cover', [1, 1], { hide: 0.05, warm: 0.5, from: { mil: 4, tac: 2 } }),
   filter: M('Фільтр до протигаза', 'filter', [1, 1], { air: 0.4, from: { mil: 4, med: 5, work: 1 } }),
@@ -169,6 +179,12 @@ export const MODULES = {
   knuckles: M('Накладки на кісточки', 'knuckle', [1, 1], { armor: 0.02, hp: 80, hard: true, from: { tac: 3 } }),
   insoles: M('М\'які устілки', 'insole', [1, 1], { warm: 1, quiet: 0.86, from: { civ: 3, tac: 1, work: 1 } }),
   woolsoles: M('Вовняні устілки', 'insole', [1, 1], { warm: 3, quiet: 0.94, from: { hunt: 3, mil: 1 } }),
+  // cargo активатора: скільки знахідок живить; leak: яка частка їхніх променів дістає до тіла
+  spark1: M('Активатор «Іскра»', 'activator', [1, 1], { cargo: [1, 1], only: ['find'], leak: 1, from: { hunt: 0.8, work: 1, mil: 1.4 } }),
+  spark2: M('Активатор «Дуга»', 'activator', [2, 1], { cargo: [2, 1], only: ['find'], leak: 0.9, from: { mil: 0.7, tac: 1, med: 0.5 } }),
+  spark4: M('Активатор «Горно»', 'activator', [2, 2], { cargo: [2, 2], only: ['find'], leak: 0.75, from: { tac: 0.5 } }),
+  leadshell: M('Свинцева гільза', 'case', [1, 1], { cargo: [1, 1], only: ['find'], shield: true, from: { work: 0.8, mil: 1.2, med: 0.6 } }),
+  leadtwin: M('Подвійна гільза', 'case', [2, 1], { cargo: [2, 1], only: ['find'], shield: true, from: { tac: 1, mil: 0.4 } }),
   bedroll: M('Каремат', 'strap', [3, 1], { warm: 1.5, rest: true, from: { hunt: 3, mil: 2 } }),
   raincover: M('Чохол на рюкзак', 'rain', [1, 1], { dry: 0.25, hide: 0.03, from: { hunt: 2, mil: 2, tac: 1 } }),
 };
@@ -199,7 +215,7 @@ export function wornStats(p) {
     for (const it of [g, ...Object.values(g.att ?? {})]) {
       const d = it && ALL[it.item]; if (!d) continue; const k = firmness(it);
       S.open *= 1 - (d.armor ?? 0) * k; S.warm += (d.warm ?? 0) * (k ? 1 : 0.5); dry += (d.dry ?? 0) * (0.4 + 0.6 * k); S.quiet *= d.quiet ?? 1; S.seen *= 1 - (d.hide ?? 0); S.stale *= 1 - Math.min(1, (d.air ?? 0) * (k ? 1 : 0.3)); S.slow += d.slow ?? 0;
-      if (d.light) S.light = true; if (d.nv) S.nv = true; if (d.hear) S.hear = true;
+      if (d.light) S.light = true; if (d.nv) S.nv = Math.max(S.nv || 0, d.nv); if (d.hear) S.hear = true;
     }
     S.dry += Math.min(1, dry) * (DRY[slot] === 1 ? 0.15 : DRY[slot]);
   }

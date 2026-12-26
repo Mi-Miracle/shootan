@@ -2,14 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GRIPS, LOADS, MELEE } from '../src/client/motions.js';
 import { CATS, RECIPES } from '../src/sim/survival.js';
+import { CROPS } from '../src/sim/garden.js';
+import { HARVEST, ORCHARD } from '../src/sim/wild.js';
 import { World } from '../src/sim/world.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { allItems, countItem, containersOf, sizeOf, cargoSize, takeItem } from '../src/sim/inventory.js';
 import { ITEMS, LOOT_TABLES, fitsAtt, magFor, partFor, weaponStats } from '../src/sim/items.js';
 import { ILLS, suits } from '../src/sim/health.js';
 import { SPECIES, hurtAnimal, makeAnimal } from '../src/sim/animals.js';
+import { TROPHY } from '../src/sim/mutants.js';
+import { FISH } from '../src/sim/fishing.js';
 import { JOBS, KINDS, fillBody, makeZombie, rollZombie } from '../src/sim/zombies.js';
-import { ANIMALS, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
+import { ANIMALS, FORAGE, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
 import { DRIVE, VEHICLES, carTrouble, makeCar, slotsOf, stepCar, toWorld } from '../src/sim/vehicles.js';
 import { racksOf } from '../src/sim/racks.js';
 import { fireSlots, makeFire, sip } from '../src/sim/camp.js';
@@ -537,8 +541,8 @@ test('режими вогню: черга, одиночні, по три', () =>
   const m = arm(w, p, 'mp5', 30); run(w, 0.5); w.action('p', { type: 'gadget', uid: m.uid, do: 'mode', n: ITEMS.mp5.modes.indexOf('burst') }); const n = m.ammo; w.setInput('p', { fire: true }); w.step(); w.setInput('p', {}); run(w, 0.6); assert.equal(n - m.ammo, 3);
 });
 test('рецепти: усе існує, має розділ, і кожен матеріал десь береться', () => {
-  const found = new Set([...Object.values(LOOT_TABLES).flat().map((r) => r[0]), ...Object.values(SPECIES).flatMap((s) => Object.keys(s.give)), 'bone', 'fat', 'stick', 'stone', 'wood', 'tin', 'bottle', 'feather', 'antler', 'guts', 'hide', 'haunch', 'jerky']), made = new Set(Object.values(RECIPES).map((R) => R.out?.[0]));
-  for (const [id, R] of Object.entries(RECIPES)) { assert.ok(CATS[R.cat], `${id}: розділ`); assert.ok(R.time > 0 && R.about && R.name, id); if (R.out) assert.ok(ITEMS[R.out[0]] && R.out[1] <= (ITEMS[R.out[0]].stack ?? 1), `${id}: ${R.out}`); for (const t of [R.tool, R.with]) if (t) assert.ok(t === 'axe' || ITEMS[t], `${id}: ${t}`); for (const i of Object.keys(R.need)) assert.ok(ITEMS[i] && (found.has(i) || made.has(i)), `${id}: ${i} ніде взяти`); }
+  const found = new Set([...Object.values(LOOT_TABLES).flat().map((r) => r[0]), ...Object.values(SPECIES).flatMap((s) => Object.keys(s.give)), 'bone', 'fat', 'stick', 'stone', 'wood', 'tin', 'bottle', 'feather', 'antler', 'guts', 'hide', 'haunch', 'jerky', 'rotmeat', ...Object.values(TROPHY), ...Object.keys(FISH), ...Object.keys(CROPS), ...Object.keys(HARVEST), ...ORCHARD.map((k) => FORAGE[k].item)]), made = new Set(Object.values(RECIPES).map((R) => R.out?.[0])); for (const l of [found, made]) for (const i of [...l]) if (i) for (const k of ['cooked', 'dried']) if (ITEMS[i][k]) l.add(ITEMS[i][k]);
+  for (const [id, R] of Object.entries(RECIPES)) { assert.ok(CATS[R.cat], `${id}: розділ`); assert.ok(R.time > 0 && R.about && R.name, id); if (R.out) assert.ok(ITEMS[R.out[0]] && R.out[1] <= (ITEMS[R.out[0]].stack ?? 1), `${id}: ${R.out}`); for (const t of [R.tool, R.with]) if (t) assert.ok(t === 'axe' || t === 'dig' || ITEMS[t], `${id}: ${t}`); for (const i of Object.keys(R.need)) assert.ok(ITEMS[i] && (found.has(i) || made.has(i)), `${id}: ${i} ніде взяти`); }
   assert.ok(Object.keys(RECIPES).length > 120); for (const c of Object.keys(CATS)) assert.ok(Object.values(RECIPES).some((R) => R.cat === c), c);
 });
 test('мапа й компас: старе збереження отримує обидва, новий гравець шукає або має свої', () => {
@@ -598,7 +602,7 @@ test('чит-меню: безсмертя, набої, невидимість, �
 test('чит-меню: видати, набори, створити, час, погода, перенести, політ', () => {
   const [w, p] = fresh(); w.cheats = true; w.zombies = []; const c = (a) => w.action('p', { type: 'cheat', ...a });
   c({ do: 'give', item: 'svd' }); assert.ok([...allItems(p)].some((i) => i.item === 'svd') || [...w.loot.values()].some((l) => l.it.item === 'svd'));
-  for (const [id, K] of Object.entries(KITS)) { for (const [i] of K.items) assert.ok(ITEMS[i], `${id}: ${i}`); for (const i of [...K.wear ?? [], ...K.mods ?? []]) assert.ok(ITEMS[i], `${id}: ${i}`); c({ do: 'kit', id }); } assert.equal(p.gear.head.item, 'opscore'); assert.equal(p.gear.head.att.lamp.item, 'nvg');
+  for (const [id, K] of Object.entries(KITS)) { for (const [i] of K.items) assert.ok(ITEMS[i], `${id}: ${i}`); for (const i of [...K.wear ?? [], ...K.mods ?? []]) assert.ok(ITEMS[i], `${id}: ${i}`); c({ do: 'kit', id }); } assert.equal(p.gear.head.item, 'opscore'); assert.ok(ITEMS[p.gear.head.att.lamp.item].nv);
   c({ do: 'zombie', kind: 'brute', n: 3 }); assert.equal(w.zombies.filter((z) => z.kind === 'brute').length, 3); c({ do: 'clear' }); assert.equal(w.zombies.length, 0); c({ do: 'animal', kind: 'bear' }); assert.ok(w.animals.some((a) => a.type === 'bear'));
   const n = w.vehicles.length; c({ do: 'car', kind: 'lanos' }); assert.equal(w.vehicles.length, n + 1); const t = w.time; c({ do: 'time', h: 2 }); assert.ok(w.time > t && Math.abs(w.hour - 2) < 0.01); c({ do: 'rain', v: 1 }); assert.equal(w.weather.rain, 1);
   c({ do: 'go', x: village.x, z: village.z }); assert.ok(Math.hypot(p.x - village.x, p.z - village.z) < 60); c({ do: 'set', key: 'fly', on: true }); p.input.jump = true; run(w, 1); p.input.jump = false; assert.ok(p.y > map.terrain.height(p.x, p.z) + 8); c({ do: 'set', key: 'fly', on: false }); run(w, 4); assert.ok(p.alive && p.hp > 99);
@@ -657,4 +661,21 @@ test('голоси зомбі: чистий звук без тріску, кож
   const rms = (s) => Math.sqrt(s.reduce((q, v) => q + v * v, 0) / s.length);
   for (const k of Object.keys(VOICES)) for (const m of ['idle', 'angry', 'death']) { const s = voice(k, m, 3); assert.ok(s.length > 4000 && s.every(Number.isFinite), `${k} ${m}`); let top = 0; for (const v of s) top = Math.max(top, Math.abs(v)); assert.ok(top <= 1.001 && rms(s) > 0.02, `${k} ${m} ${top}`); assert.ok(Math.abs(s[0]) < 0.05 && Math.abs(s[s.length - 1]) < 0.05, 'без клацання на краях'); }
   const a = voice('walker', 'idle', 1), b = voice('walker', 'idle', 2); assert.ok(a.length !== b.length || a.some((v, i) => Math.abs(v - b[i]) > 0.01));
+});
+test('Ліхтарі й ПНБ: рівні, батарейки сідають, запасні стають самі', () => {
+  const [w, p] = fresh(); strip(p); w.action('p', { type: 'light' }); assert.ok(!p.flashlight, 'без ліхтаря темно');
+  const a = w.make('torchlight'); put(w, p, 'jacket'); w.stow(p, w.make('penlight')); w.stow(p, a); w.action('p', { type: 'light' }); assert.ok(p.flashlight); assert.equal(p.beam.range, ITEMS.torchlight.beam.range, 'світить кращий');
+  a.charge = 0.001; run(w, 0.4); assert.ok(p.flashlight, 'перейшов на слабший'); assert.equal(p.beam.range, ITEMS.penlight.beam.range);
+  for (const it of [a, ...p.gear.body.cargo]) if (ITEMS[it.item].beam) it.charge = 0; run(w, 0.3); assert.ok(!p.flashlight); w.stow(p, w.make('cells', 2)); w.action('p', { type: 'light' }); assert.ok(p.flashlight, 'нові батарейки');
+  const L = (k) => Object.values({ ...ITEMS }).filter((d) => d.beam && d.beam.lvl === k).map((d) => d.beam.range); for (const k of [2, 3]) assert.ok(Math.min(...L(k)) > Math.max(...L(k - 1)) - 1, `рівень ${k}`);
+});
+test('Мутанти: зникає, стрибає, тисне на голову, лопається, кидає каміння', () => {
+  const [w, p] = roomy(); const put1 = (kind, d) => { const z = makeZombie(w, p.x, p.z - d, kind); Object.assign(z, { state: 'chase', target: p.id, lost: 0, tx: p.x, tz: p.z, y: p.y }); w.zombies = [z]; p.hp = 100; p.bleeding = 0; return z; };
+  for (const k of ['shade', 'leaper', 'whisper', 'bloat', 'hurler']) assert.ok(KINDS[k].mutant && KINDS[k].hp > 0);
+  let z = put1('shade', 14); run(w, 1.2); assert.ok(z.veil > 0.6, `прозорий ${z.veil}`); const e = w.drainEvents(); assert.ok(e.some((q) => q.type === 'track'), 'сліди'); w.hurtZombie(z, 10, p, 0, 1, false); run(w, 0.4); assert.ok(z.veil < 0.5, 'проявився');
+  z = put1('leaper', 7); z.leapIn = 0; let up = 0; run(w, 0.1); for (let i = 0; i < 60; i++) { w.step(); up = Math.max(up, z.y - p.y); } assert.ok(up > 0.5, `стрибнув ${up}`); assert.ok(p.hp < 100, 'дістав');
+  z = put1('whisper', 12); p.psy = 0; run(w, 5); assert.ok(p.psy > 0.8 && p.hp < 95, `${p.psy} ${p.hp}`); p.meds.calm = 60; run(w, 4); assert.ok(p.psy < 0.1); delete p.meds.calm;
+  z = put1('bloat', 6); w.hurtZombie(z, 9999, p, 0, 0, false); assert.equal(w.clouds.length, 1); assert.ok(z.cargo.some((i) => i.item === 'bilesac')); run(w, 16); assert.equal(w.clouds.length, 0);
+  z = put1('hurler', 14); z.liftIn = 0; run(w, 3); assert.ok(p.hp < 100, `каміння ${p.hp}`);
+  let n = 0; for (let i = 0; i < 400; i++) if (KINDS[rollZombie(w, p.x, p.z, 'redforest').kind].mutant) n++; assert.ok(n > 40 && n < 130, `${n}`);
 });

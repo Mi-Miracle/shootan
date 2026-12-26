@@ -1,0 +1,29 @@
+import { ITEMS } from '../sim/items.js';
+import { allItems } from '../sim/inventory.js';
+import { RECIPES, isTool } from '../sim/survival.js';
+import { jugOf } from '../sim/garden.js';
+import { clamp01, smooth, track } from './motions.js';
+
+/*
+ * Справи порожніми руками: що роблять кисті, поки йде дія. Поза: { p: місце кисті, arm: куди лікоть, palm: куди долоня, curl: згин пальців }.
+ * q: 1 права, -1 ліва; t: секунди від початку; f: частка зробленого.
+ */
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), WORK = (q) => ({ p: [q * 0.085, -0.17, -0.42], arm: [q * 0.5, -0.55, 0.66], palm: [-q * 0.85, -0.45, 0.2], curl: 0.7 });
+/** Дотягнутися, взяти, забрати до себе; руки працюють по черзі. rise: наскільки вище чи нижче тягнутися. */
+const reach = (rise, sec, close = 0.95) => (q, t) => {
+  const c = (((t / sec + (q > 0 ? 0 : 0.5)) % 1) + 1) % 1, k = track(c, [[0, 0], [0.36, 1], [0.52, 1], [0.86, 0], [1, 0]]), held = c > 0.44 && c < 0.86;
+  return { p: mix([q * 0.15, -0.23, -0.36], [q * 0.05, -0.13 + rise, -0.6], k), arm: mix([q * 0.45, -0.6, 0.66], [q * 0.32, -0.45 - rise, 0.82], k), palm: mix([-q * 0.8, 0.5, 0.2], [-q * 0.75, rise > 0 ? 0.2 : -0.62, 0], k), curl: held ? close : 0.3 };
+};
+export const CHORES = {
+  craft: (q, t) => { const w = WORK(q), a = t * 6.2 + (q > 0 ? 0 : 2.2), big = q > 0 ? 1 : 0.35; w.p[0] += Math.cos(a) * 0.016 * big; w.p[1] += Math.sin(a) * 0.02 * big; w.p[2] += Math.sin(t * 1.9) * 0.02; w.palm[1] += Math.sin(a) * 0.45 * big; return w; },
+  wrench: (q, t) => { const w = WORK(q), k = Math.sin(t * 5) * 0.5 + 0.5; if (q > 0) { w.p = [0.06 + k * 0.05, -0.1 - k * 0.07, -0.47]; w.palm = [-0.5, -0.8 + k * 0.7, -0.2]; w.curl = 0.95; } else { w.p = [-0.09, -0.14, -0.49]; w.curl = 0.7; } return w; },
+  pick: reach(-0.03, 1.1), high: reach(0.17, 1.25), place: reach(-0.05, 0.95, 0.45),
+  sow: (q, t) => { if (q < 0) return { p: [-0.1, -0.17, -0.38], arm: [-0.55, -0.45, 0.7], palm: [0.25, 0.95, 0.1], curl: 0.45 }; const c = (t / 0.95) % 1, k = track(c, [[0, 0], [0.42, 1], [0.68, 1], [1, 0]]); return { p: mix([-0.02, -0.11, -0.39], [0.05, -0.15, -0.58], k), arm: [0.4, -0.5, 0.76], palm: [-0.35, -0.92, 0.1], curl: c > 0.5 && c < 0.72 ? 0.3 : 0.7 }; },
+  open: (q, t, f) => { const k = smooth(clamp01(f * 1.5 - 0.45)), pull = Math.sin(t * 15) * 0.006 * (1 - k); return { p: mix([q * 0.07, -0.15, -0.55 + pull], [q * 0.27, -0.13, -0.48], k), arm: [q * 0.4, -0.5, 0.76], palm: [-q * 0.6, -0.5 + k * 0.4, -0.35], curl: 0.7 }; },
+};
+/** Яка справа йде: назва з CHORES, 'skin' (ніж у руці), 'dig' (лопата), 'pour' (ллє з посудини) або null. */
+export function choreOf(a) {
+  if (!a) return null; if (a.type === 'tend') return { water: 'pour', reap: 'pick' }[a.do] ?? 'sow'; if (a.type === 'forage') return a.high ? 'high' : 'pick'; if (a.type === 'open') return a.dur > 0.4 ? 'open' : null; if (a.type === 'dig' || (a.type === 'craft' && RECIPES[a.id]?.tool === 'dig')) return 'dig'; return { craft: 'craft', skin: 'skin', build: 'place', wrench: 'wrench' }[a.type] ?? null;
+}
+/** Що при цьому видно в руці: ніж, пляшка або нічого. */
+export function choreItem(me, chore) { return chore === 'skin' ? [me.gear.carry, ...allItems(me)].filter((i) => i && ITEMS[i.item].grip === 'knife' && isTool('knife', i))[0] ?? null : chore === 'dig' ? [me.gear.carry, ...allItems(me)].filter((i) => i && isTool('dig', i)).sort((a, b) => (b.item === 'shovel') - (a.item === 'shovel'))[0] ?? null : chore === 'pour' ? jugOf(me) : null; }

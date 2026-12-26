@@ -1,5 +1,7 @@
 import { CAMP } from './config.js';
+import { boilDown, boilTime, wordFor } from './cooking.js';
 import { ITEMS } from './items.js';
+import { fallIll } from './health.js';
 import { buildingAt } from './senses.js';
 
 /*
@@ -49,9 +51,8 @@ function stepPot(world, f, c, dt) {
   const say = () => world.emit({ type: 'sizzle', x: f.x, y: f.y, z: f.z });
   if (c.water > 0) {
     c.boil = (c.boil ?? 0) + dt; if (c.boil >= CAMP.boil) c.dirty = false;
-    const l = c.soup ? [] : pieces(c); if (!l.length || c.boil < CAMP.soup) return;
-    let n = 0, food = 0; for (const i of l) { const d = ITEMS[i.item]; n += i.count; food += (ITEMS[d.cooked] ?? d).food * i.count; }
-    c.cargo = c.cargo.filter((i) => !l.includes(i)); c.water -= 1; c.boil = 0; c.soup = { left: n, food: Math.round(food * CAMP.rich / n) }; say(); return;
+    const l = c.soup ? [] : pieces(c); if (!l.length || c.boil < boilTime(l)) return;
+    c.cargo = c.cargo.filter((i) => !l.includes(i)); c.water -= 1; c.boil = 0; c.soup = boilDown(l); say(); return;
   }
   for (const i of c.cargo ?? []) if (roast(i, dt, CAMP.fry, CAMP.burn)) say();
 }
@@ -84,13 +85,18 @@ export function stepHands(world, p, dt) {
 export const holdsWater = (it) => ITEMS[it.item].vol ?? 0;
 /** Що зараз у посуді, словами. */
 export function inside(it) {
-  const out = []; if (it.soup) out.push(`юшка, порцій: ${it.soup.left}`);
+  const out = []; if (it.soup) out.push(`${wordFor(it.soup).toLowerCase()}, порцій: ${it.soup.left}`);
   if (it.water > 0) out.push(`${it.dirty ? 'брудна вода' : 'чиста вода'} ${it.water}/${holdsWater(it)}`);
   return out.join(', ') || 'порожньо';
 }
+/** Тепло, сили, ліки й отрута, які дає їжа чи напій. */
+export function nourish(world, p, d) {
+  if (d.warms) p.warmth = Math.min(100, p.warmth + d.warms); if (d.pep) { p.stamina = Math.min(100, p.stamina + d.pep); p.winded = false; } if (d.dose) p.rad = Math.min(100, (p.rad ?? 0) + d.dose);
+  for (const [k, t] of Object.entries(d.med ?? {})) p.meds[k] = Math.min(t * 3, (p.meds[k] ?? 0) + t); if (d.toxic) fallIll(world, p, 'poison', d.toxic);
+}
 /** Ковток із фляги чи казана або порція юшки. false: нема чого. */
 export function sip(world, p, it) {
-  if (it.soup) { p.food = Math.min(100, p.food + it.soup.food); p.water = Math.min(100, p.water + 10); p.warmth = Math.min(100, p.warmth + 15); if (--it.soup.left <= 0) delete it.soup; return true; }
+  if (it.soup) { const S = it.soup; p.food = Math.min(100, p.food + S.food); p.water = Math.min(100, p.water + (S.water ?? 10)); nourish(world, p, { warms: 15, ...S }); if (--it.soup.left <= 0) delete it.soup; return true; }
   if (!(it.water > 0)) return false;
   it.water -= 1; p.water = Math.min(100, p.water + CAMP.sip); if (it.dirty && !p.badWater && world.rng.chance(CAMP.dirty)) p.badWater = world.rng.range(25, 60); if (!it.water) it.dirty = false; return true;
 }

@@ -4,9 +4,12 @@ import { carColor } from './carspecs.js';
 import { MATS, P, ball, box, cap, carPaint, cyl, lathe, mats, merge, profile, soften, torus } from './parts.js';
 import { ARMS, ARM_GUNS, mv } from './arms3d.js';
 import { ARSENAL, ARSENAL_GUNS } from './arsenal3d.js';
+import { BENCH_MODELS, FOOD_MODELS } from './foods3d.js';
+import { TACKLE_MODELS } from './tackle3d.js';
 import { RIFT_MODELS } from './riftitems.js';
 import { BOX_MODELS } from './boxes3d.js';
 import { CAMP_MODELS } from './campitems.js';
+import { scanTex } from './scanner.js';
 import { clothMat, foldedGeo, skinMat, wearBone, wearMesh } from './human.js';
 import { GEAR_MODELS, PACKS, coverGeo, padGeo, rainGeo } from './wardrobe.js';
 
@@ -68,7 +71,7 @@ const shellRound = (x, y, z, r = 0.0055, l = 0.03, rx = 0) => [P('metal', cyl(r,
 
 // Зброя дивиться в -z, нуль біля спускового гачка. Решта зброї в arms3d.js.
 const MODELS = {
-  ...ARMS, ...ARSENAL, ...RIFT_MODELS, ...CAMP_MODELS, ...BOX_MODELS, ...GEAR_MODELS,
+  ...ARMS, ...ARSENAL, ...RIFT_MODELS, ...TACKLE_MODELS, ...FOOD_MODELS, ...BENCH_MODELS, ...CAMP_MODELS, ...BOX_MODELS, ...GEAR_MODELS,
   ak: () => [
     pr('metal', [[-0.2, -0.004], [0.115, -0.004], [0.122, 0.01], [0.122, 0.046], [-0.2, 0.046]], 0.033, DARK), pr('metal', [[-0.135, 0.046], [0.112, 0.046], [0.114, 0.062], [0.102, 0.073], [-0.135, 0.073]], 0.031, DARK, 0, 0.007),
     ...ribs(6, (i) => [b('metal', 0.031, 0.0035, 0.007, DARK, [0, 0.0735, -0.11 + i * 0.035])]), b('metal', 0.004, 0.016, 0.075, '#8b8d8c', [0.0165, 0.052, -0.055]), ...mv('bolt', P('metal', cyl(0.0045, 0.0045, 0.03, 10), STEEL, [0.03, 0.052, -0.095], [0, 0, H])), b('metal', 0.003, 0.009, 0.12, STEEL, [0.0185, 0.03, -0.01], [0.06, 0, 0]),
@@ -121,11 +124,12 @@ const MODELS = {
   bat: () => [P('wood', lathe([[0, -0.32], [0.02, -0.318], [0.022, -0.305], [0.0135, -0.29], [0.013, -0.1], [0.02, 0.08], [0.031, 0.26], [0.0335, 0.42], [0.027, 0.465], [0, 0.475]]), '#a9753f'), P('matte', cyl(0.0148, 0.0145, 0.17, 16), '#2a2320', [0, -0.2, 0]), ...ribs(9, (i) => [P('matte', torus(0.0148, 0.0014, 14), '#16110f', [0, -0.275 + i * 0.019, 0], [H + 0.18, 0, 0])]), ...[0.31, 0.37].map((y) => P('matte', cyl(0.0335, 0.0335, 0.012, 20), '#7b2b22', [0, y, 0]))],
   axe: () => [P('wood', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.33, 0.03], [0, -0.24, 0.0], [0, -0.05, 0.012], [0, 0.14, 0], [0, 0.31, -0.004]].map((v) => new THREE.Vector3(...v))), 24, 0.0155, 12), '#9c6a38', [0, 0, 0], [0, 0, 0], [0.75, 1, 1.15]), pr('metal', [[0.045, 0.285], [0.045, 0.245], [-0.03, 0.243], [-0.085, 0.215], [-0.122, 0.185], [-0.132, 0.25], [-0.118, 0.318], [-0.08, 0.298], [-0.03, 0.287]], 0.026, '#55595b', 0, 0.006), pr('metal', [[-0.1, 0.2], [-0.124, 0.183], [-0.135, 0.25], [-0.12, 0.32], [-0.1, 0.309], [-0.108, 0.25]], 0.008, '#c3c7c8', 0, 0.003), P('wood', cyl(0.0145, 0.0145, 0.012, 12), '#c39a5d', [0, 0.292, -0.002])],
 
-  reddot: () => [pr('metal', [[-0.04, 0], [0.04, 0], [0.036, 0.012], [-0.036, 0.012]], 0.026, BLACK), P('metal', lathe([[0.0175, -0.031], [0.0208, -0.031], [0.0208, 0.031], [0.0175, 0.031], [0.0175, -0.031]], 28), BLACK, [0, 0.034, 0], [H, 0, 0]), b('metal', 0.012, 0.012, 0.03, BLACK, [0, 0.012, 0]), P('metal', cyl(0.0075, 0.0075, 0.012, 14), DARK, [0.023, 0.036, 0.004], [0, 0, H]), P('metal', cyl(0.0075, 0.0075, 0.01, 14), DARK, [0, 0.057, 0.004])],
+  reddot: () => [pr('metal', [[-0.04, 0], [0.04, 0], [0.036, 0.012], [-0.036, 0.012]], 0.026, BLACK), P('metal', lathe([[0.0205, -0.022], [0.0228, -0.022], [0.0228, 0.022], [0.0205, 0.022], [0.0205, -0.022]], 32), BLACK, [0, 0.036, 0], [H, 0, 0]), b('metal', 0.012, 0.012, 0.03, BLACK, [0, 0.012, 0]), P('metal', cyl(0.0075, 0.0075, 0.012, 14), DARK, [0.026, 0.038, 0.004], [0, 0, H]), P('metal', cyl(0.0075, 0.0075, 0.01, 14), DARK, [0, 0.061, 0.004])],
   scope: () => [pr('metal', [[-0.05, -0.012], [0.04, -0.012], [0.03, 0.018], [-0.04, 0.018]], 0.02, DARK), tube(0.0145, -0.1, 0.1, 0.038, BLACK), tube(0.0205, -0.165, -0.1, 0.038, BLACK, 'metal', 0.0165), tube(0.0205, 0.09, 0.15, 0.038, BLACK), tube(0.022, 0.148, 0.185, 0.038, '#0f0f10', 'matte'), P('metal', cyl(0.0135, 0.0135, 0.026, 18), DARK, [0, 0.058, -0.01]), P('metal', cyl(0.0115, 0.0115, 0.022, 18), DARK, [0.021, 0.038, -0.01], [0, 0, H]), P('glass', cyl(0.0185, 0.0185, 0.003, 20), '#5f7fa0', [0, 0.038, -0.1655], [H, 0, 0]), P('glass', cyl(0.018, 0.018, 0.003, 20), '#30405a', [0, 0.038, 0.1855], [H, 0, 0])],
   silencer: () => [tube(0.0175, 0, -0.17, 0, BLACK), tube(0.0185, -0.01, -0.03, 0, DARK), ...ribs(3, (i) => [P('metal', torus(0.0174, 0.0013, 20), DARK, [0, 0, -0.06 - i * 0.04])]), tube(0.0055, -0.165, -0.1712, 0, '#050505', 'matte')],
   brake: () => [tube(0.0135, 0, -0.06, 0, STEEL), ...ribs(3, (i) => [b('metal', 0.0285, 0.013, 0.007, BLACK, [0, 0, -0.018 - i * 0.014])])],
   grip: () => [b('matte', 0.022, 0.012, 0.05, BLACK, [0, -0.005, 0]), P('matte', lathe([[0, -0.1], [0.0145, -0.098], [0.0165, -0.088], [0.0135, -0.05], [0.016, -0.02], [0.013, -0.008], [0, -0.008]]), BLACK), ...ribs(5, (i) => [P('matte', torus(0.0146, 0.0014, 18), '#0e0e0f', [0, -0.035 - i * 0.011, 0], [H, 0, 0])])],
+  gunlight2: () => [b('metal', 0.022, 0.012, 0.05, BLACK, [0, -0.006, 0]), tube(0.0145, 0.045, -0.04, -0.026, DARK), tube(0.021, -0.04, -0.066, -0.026, DARK, 'metal', 0.016), P('glow', cyl(0.0185, 0.0185, 0.003, 22), '#f3f8ff', [0, -0.026, -0.0675], [H, 0, 0]), ...ribs(5, (i) => [b('metal', 0.032, 0.003, 0.004, '#3b4043', [0, -0.026, -0.006 + i * 0.009])]), b('matte', 0.012, 0.01, 0.02, '#c2551b', [0.016, -0.026, 0.036], undefined, undefined, 0.002)],
   gunlight: () => [b('metal', 0.02, 0.012, 0.04, BLACK, [0, -0.006, 0]), tube(0.012, 0.035, -0.035, -0.022, DARK), tube(0.0165, -0.035, -0.055, -0.022, DARK, 'metal', 0.013), P('glass', cyl(0.0145, 0.0145, 0.003, 18), '#f3ecca', [0, -0.022, -0.0555], [H, 0, 0])],
   stock: () => [tube(0.013, 0, 0.17, 0, BLACK), pr('matte', [[0.07, 0.022], [0.21, 0.026], [0.216, -0.085], [0.2, -0.09], [0.16, -0.03], [0.07, -0.018]], 0.034, '#232522', 0, 0.007, [[[0.11, 0.0], [0.19, 0.002], [0.192, -0.05], [0.165, -0.018], [0.11, -0.01]]]), b('matte', 0.036, 0.12, 0.016, '#101010', [0, -0.03, 0.222], undefined, undefined, 0.006)],
 
@@ -219,7 +223,7 @@ export const GUN = {
   ak: { sight: 0.0862, muzzle: [0.026, -0.6], under: [-0.006, -0.32], optic: [0.077, -0.05], stock: [0.024, 0.122], mag: true, R: [0.002, -0.045, 0.052], L: [-0.002, -0.0, -0.285], hip: [0.17, -0.2, -0.45], ads: -0.25 },
   svd: { sight: 0.0857, muzzle: [0.032, -0.9], optic: [0.074, -0.05], R: [0.002, -0.05, 0.06], L: [-0.002, -0.0, -0.36], hip: [0.17, -0.195, -0.44], ads: -0.24 },
 };
-export const OPTIC_LINE = { reddot: 0.034, scope: 0.038 };
+export const OPTIC_LINE = { reddot: 0.036, scope: 0.038 };
 
 /** Держак стоїть уздовж y (бита, сокира, лопата), а не вістрям у -z. */
 export const upright = (id) => !!ITEMS[id].grip && ITEMS[id].grip !== 'knife';
@@ -268,6 +272,7 @@ export function wornMods(it) {
     if (place === 'body') { if (base === 'patch') add(m, slot === 'patch' ? 'armL' : 'armR', [slot === 'patch' ? -0.108 : 0.108, -0.085, -0.004], slot === 'patch' ? H : -H).rotation.set(0, slot === 'patch' ? H : -H, slot === 'patch' ? -0.36 : 0.36, 'ZYX'); else if (base === 'clip') { const p = FRONT[slot]; add(m, 'chest', [p[0], p[1] - CHEST, p[2] + 0.02], p[3], p[4]); } continue; }
     if (place === 'legs') { const p = LEG[slot]; if (p) add(mount(base, a, m), p[0], p.slice(1, 4), p[4], base === 'pouch' ? 0.9 : 1); continue; }
     if (place === 'feet') { if (base === 'sheath') add(mount(base, a, m), 'shinR', [0.082, -0.19, 0.01], -H, 0.92); continue; }
+    if (place === 'waist') { const p = { activator: [0.118, 0.015, -0.14, -0.5], case1: [-0.12, 0.012, -0.14, 0.5], case2: [-0.196, 0.012, -0.03, 1.4], case3: [0.196, 0.012, -0.02, -1.4] }[slot]; m.rotation.x = H; add(m, 'hips', p.slice(0, 3), p[3], 0.95); continue; }
     if (place === 'back') {
       const [w, h, d] = PACKS[id], up = id === 'expedition' ? 0.12 : 0, z = 0.135 + d / 2, X = w / 2 + 0.05, y = 1.46 - h / 2 + up - CHEST;
       if (base === 'rain') add(new THREE.Mesh(geoOf2(`rain${id}`, () => rainGeo(id)), MATS), 'chest', [0, 0, 0]);
@@ -322,6 +327,7 @@ export function magMouth(key, geo, ammo) {
 }
 
 /** Модель предмета з усіма модифікаціями. */
+const SCREEN = { seeker: [0.056, 0.0312, -0.026], oracle: [0.074, 0.0332, -0.022] }; // бік, висота, зсув екрана
 export function itemModel(it) {
   const id = it.item, d = ITEMS[id], g = new THREE.Group(), add = (geo, mat = MATS) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; g.add(q); return q; };
   if (d.kind === 'wear') {
@@ -332,6 +338,7 @@ if (wearBone(id)) { const w = wearMesh(id); for (const q of wornMods(it)) w.add(
   else if (looseCount(it)) add(looseGeo(id, it.count));
   else { add(itemGeo(id), d.panel ? paintOf(it) : MATS); if (d.cap && it.ammo > 0) add(topRound(id)); }
   if (id === 'radio' && it.on) add(geoOf('radio-on', () => [b('matte', 0.0342, 0.0202, 0.0032, '#cfe58d', [0, 0.084, -0.0169]), ...ribs(3, (i) => [b('matte', 0.006, 0.009, 0.0036, '#26300f', [0.009 - i * 0.009, 0.084, -0.017])]), P('matte', ball(0.0035, 1), '#5fff6a', [0.018, 0.1155, -0.0165])]));
+  if (id === 'seeker' || id === 'oracle') { const [w, y, z] = SCREEN[id], q = new THREE.Mesh(new THREE.PlaneGeometry(w, w).rotateX(-H), (SCREEN.mat ??= new THREE.MeshBasicMaterial({ map: scanTex(), toneMapped: false }))); q.position.set(0, y, z); g.add(q); }
   if (d.load === 'mag' && !it.att?.mag) { const q = g.getObjectByName('mag'); if (q) q.visible = false; }
   const G = GUN[id], s = split(id), A = it.att ?? {};
   if (s) { if (!A.stock) add(s.stock); if (!A.muzzle) add(s.muzzle); }

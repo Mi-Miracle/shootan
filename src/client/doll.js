@@ -13,7 +13,7 @@ export class Doll {
     const g = p.gear, key = ['body', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join(), full = key + Object.entries(g).map(([s, i]) => (i ? s + itemKey(i) : '')).join() + p.held; if (full === this.full) return; this.full = full;
     if (this.h) this.scene.remove(this.h.root);
     const h = (this.h = new Human({ ...dressed(BASE, g), head: 'doll' }, `p${key}`)); this.scene.add(h.root);
-    for (const s of ['head', 'face', 'body', 'vest', 'legs', 'feet', 'back']) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands));
+    for (const s of ['head', 'face', 'body', 'vest', 'legs', 'feet', 'waist', 'back']) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands));
     const put = (it, bone, abs, rot) => { const m = itemModel(it); m.rotation.set(...rot); h.attach(m, bone, abs); return m; }, back = g.back ? 0.19 + (PACKS[g.back.item]?.[2] ?? 0.13) : 0.17;
     for (const [s, x, t] of [['shoulder', 0.1, 0.16], ['shoulder2', -0.1, -0.16]]) if (g[s] && g[s].uid !== p.held) { const m = upright(g[s].item); put(g[s], 'chest', [x, 1.22, back + (x > 0 ? 0 : 0.03)], m ? [0, Math.PI / 2, t] : [Math.PI / 2, t, 0]); }
     if (g.holster && g.holster.uid !== p.held) put(g.holster, 'hips', [0.2, 0.93, 0.0], [-1.45, 0, 0]);

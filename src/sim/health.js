@@ -25,7 +25,7 @@ export const ILLS = {
   wound: { name: 'Зараження рани', about: 'На початку вистачить антисептика, далі лише антибіотики', fever: true, worse: 0.16, cure: 'abx', better: 0.5, hurt: 0.9, hurtAt: 35, wind: 0.75, cause: 'sepsis' },
   reaction: { name: 'Несумісна кров', about: 'Минає за хвилину. Адреналін рятує одразу', sickly: true, better: 1.2, cure: 'rush', fast: 12, hurt: 1.8, hurtAt: 0, wind: 0.6, cause: 'blood' },
 };
-export const MEDS = { abx: 'Антибіотики діють', pain: 'Знеболено', morphine: 'Морфін діє', rush: 'Адреналін діє', vitamins: 'Вітаміни діють', coal: 'Вугілля діє', shield: 'Йодар виводить радіацію' };
+export const MEDS = { abx: 'Антибіотики діють', pain: 'Знеболено', morphine: 'Морфін діє', rush: 'Адреналін діє', vitamins: 'Вітаміни діють', pep: 'Бадьорість: сили відновлюються швидше', coal: 'Вугілля діє', shield: 'Йодар виводить радіацію', veil: 'Тебе майже не видно', spring: 'Ноги пружинять', calm: 'Думки захищені', stone: 'Шкіра мов кора' };
 export const stage = (level) => (level < 35 ? 'легка форма' : level < 70 ? 'середня' : 'важка');
 export const illName = (k, level) => (k === 'wound' && level >= 80 ? 'Сепсис' : ILLS[k].name);
 export const freshHealth = (rng) => ({ ills: {}, meds: {}, germs: 0, tie: 0, blood: 100, bleeding: 0, bloodType: rollBlood(rng), bloodKnown: false, vomitIn: 12, coughIn: 6, healthIn: 1, fever: false });
@@ -46,6 +46,7 @@ export function stepHealth(world, p, dt) {
   const r = world.rng, C = HEALTH, out = { dh: 0, cause: null, hunger: 1, thirst: 1, wind: 1 };
   for (const k in p.meds) if ((p.meds[k] -= dt) <= 0) delete p.meds[k];
   if (p.tie > 0 && (p.tie -= dt) <= 0) { p.tie = 0; if (p.bleeding) world.say(p, 'Джгут довелося зняти, рана знову кровоточить'); }
+  if (p.meds.pep) { out.wind *= 1.7; out.thirst *= 1.15; }
   p.germs = clamp(p.germs + (p.bleeding ? C.germsOpen : -C.germsClean) * dt, 0, 100);
   // Сите, тепле й невтомлене тіло стримує хворобу саме
   const strong = p.food > 60 && p.water > 60 && p.blood > 60 && p.warmth > 50, guard = p.meds.vitamins ? 0.4 : 1; p.fever = false;
@@ -92,7 +93,7 @@ export function treat(world, p, it) {
   if (d.splint && p.broken) { p.broken = false; world.say(p, 'Нога знову слухається'); }
   for (const [k, t] of Object.entries(d.med ?? {})) p.meds[k] = Math.min(t * 3, (p.meds[k] ?? 0) + t);
   if (d.med?.rush) { p.stamina = 100; p.winded = false; }
-  if (d.raw && world.rng.chance(0.6)) fallIll(world, p, 'poison', 60); if (d.rotten && !p.ills.cholera) fallIll(world, p, 'cholera', 30);
+  if (d.raw && !d.toxic && world.rng.chance(d.dose ? 0.1 : ['potato', 'porcini', 'chanterelle', 'birchbolete', 'dough'].includes(it.item) ? 0.25 : 0.6)) fallIll(world, p, 'poison', 60); if (d.rotten && !p.ills.cholera) fallIll(world, p, 'cholera', 30);
   if (d.draw) { p.blood = Math.max(1, p.blood - HEALTH.drawn); give.push(['bloodbag', { blood: p.bloodType, own: true, known: p.bloodKnown, made: world.time }]); world.say(p, 'Кров здано. Поїж, щоб відновитися'); }
   if (d.test) { const bag = p.bloodKnown && world.unknownBag(p); if (bag) { bag.known = true; world.say(p, `У пакеті: ${bloodName(bag.blood)}`); } else { p.bloodKnown = true; for (const b of world.bagsOf(p)) if (b.own) b.known = true; world.say(p, `Твоя група: ${bloodName(p.bloodType)}`); } }
   if (it.item === 'bloodbag') {

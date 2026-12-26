@@ -7,7 +7,7 @@ export const PLAYER = {
   walk: 3.9, sprint: 6.8, crouch: 1.8, swim: 1.9, jump: 5.2, gravity: 15, step: 0.45,
   climb: 1.7, climbFast: 2.6, climbTire: 7, // драбина: м/с, швидко (Shift) і скільки витривалості на це йде
   hotbar: 8, start: { body: 'hoodie', legs: 'jeans', feet: 'sneakers', shoulder: 'ak', melee: 'knife' },
-  pockets: [['magak', 1, 30], ['ammo545', 30], ['bandage', 2], ['matches', 8], ['apple', 2], ['map', 1], ['compass', 1]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
+  pockets: [['magak', 1, 30], ['ammo545', 30], ['bandage', 2], ['matches', 8], ['apple', 2], ['map', 1], ['compass', 1], ['penlight', 1], ['cells', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
   foodPerSec: 100 / (30 * 60), waterPerSec: 100 / (22 * 60),
   starvePerSec: 0.45,
   bloodPerSec: 0.55, bloodRegen: 0.12, bloodLow: 50, bloodFaint: 1.1, bloodHit: 4, // кров: втрата на рану за секунду, відновлення, від якої позначки падає здоров'я і як швидко, втрата від кривавого удару
@@ -28,6 +28,8 @@ export const ZOMBIE = {
 export const SENSES = { run: 11, walk: 4.5, sneak: 1.2, land: 7, focus: 0.8, side: 0.2, stone: 15 };
 export const ANIMALS = { active: 170, respawn: 1800, carcass: 600, herd: { deer: [3, 3], boar: [3, 2], wolf: [2, 3], hare: [6, 1], cow: [2, 2], chicken: [3, 3], fox: [3, 1], dog: [1, 3], moose: [2, 1], horse: [1, 4], bear: [1, 1] } }; // respawn: за скільки секунд вертається вбита; [груп, у групі]
 // Речі в руках: від скількох клітинок річ важка (не бігаєш) і як вона сповільнює
+/** Сильний удар (ПКМ з холодною зброєю): у скільки разів більше шкоди, втоми й часу, на скільки метрів далі. */
+export const HEAVY = { damage: 1.75, tire: 2.1, rate: 1.55, reach: 0.15, stun: 1.7 };
 export const HANDS = { heavy: 12, slow: 0.75 };
 // Рани, хвороби, переливання. germs: бруд у рані (росте, поки вона відкрита; з germsFrom може загноїтись), infect і chill: шанс за секунду,
 // draw…: здавання крові, bagHours: скільки ігрових годин кров придатна, dirtyWater: шанс холери від води з річки
@@ -44,13 +46,21 @@ export const RADIO = { min: 1440, max: 1480, pause: [25, 45], log: 30 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
 // Зсуви й радіація. cell: сторона клітини, у якій може бути гніздо (острів, Зона), chance: як часто; reveal: з якої відстані камертон виводить знахідку, hear: звідки він гуде;
 // dose: набирання за секунду в найгарячішому місці, fade: сама минає, hurtAt: з якої позначки болить; warn, peak: скільки триває заграва, calm: перерва між ними, skyDose і skyHurt просто неба
-export const RIFT = { cell: [170, 380], chance: [0.42, 0.4], hear: 38, reveal: 2.4, dose: 1.5, fade: 0.05, hurtAt: 45, hurt: 0.9, pill: 0.45, warn: 75, peak: 45, calm: [1500, 2700], skyDose: 1.5, skyHurt: 2.2 };
+export const RIFT = { cell: [170, 380], chance: [0.42, 0.4], hear: 38, reveal: 2.4, dose: 1.5, fade: 0.05, hurtAt: 45, hurt: 0.9, pill: 0.45, warn: 75, peak: 45, calm: [1500, 2700], skyDose: 1.5, skyHurt: 2.2,
+  // на скільки секунд зсув вщухає від камінця й від болта; полум'я Жар-ями: скільки палає, відпочиває, шкода; Гніт: як тягне й чавить; калюжа; луна кидає на [від, до] м
+  still: [5, 14], flare: [1.3, 1.7, 34], press: [30, 34], acid: 5, echo: [9, 17], black: 0.1, rare: 0.28 };
 // Риболовля й сильця, секунд. bite: коли клює, window: скільки є часу підсікти, bait: у скільки разів швидше з наживкою; snare: за скільки щось попадеться і як далеко треба відійти
-export const HUNT = { bite: [9, 26], window: 1.7, bait: 0.45, big: 0.22, snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
+export const MUTANT = { leap: [14, 22], psyRange: 26, psy: 4.5, cloud: 4.2, cloudTime: 14, pop: 34, fumes: 6, stone: [7, 12] }; // шкода стрибка, на скільки метрів тисне шептун і скільки забирає, хмара пухиря: радіус, секунди, удар, їдкість; камінь жбурляча
+export const HUNT = { snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
+// Риболовля. bite: секунд до клювання, bait і float: множники від наживки й поплавця; calm, run: скільки секунд риба йде спокійно й скільки рветься; reel: метрів за секунду; breath: скільки сил у риби;
+// slack: скільки можна не підмотувати; snap: скільки волосіні забирає обрив, wear, wearKg: знос за кожну рибу; net: до якої відстані риба сама йде в садок; trap: секунд, поки верша наловить
+export const FISHING = { bite: [9, 26], bait: 0.45, float: 1.6, window: 1.3, lure: 0.55, snag: 0.05, calm: [1.6, 3.6], run: [0.8, 1.9], reel: 1.25, reach: 22, breath: 9, slack: 3.2, snap: 34, wear: 2.5, wearKg: 5, rod: 7, rodCatch: 0.6, net: 6, trap: [220, 460], trapWear: 14 };
 // Сон: годин щонайбільше вдень, коли вставати, за годину: голод, спрага, здоров'я, кров; quiet: зомбі ближче не дадуть заснути
 export const SLEEP = { nap: 3, wake: 6.5, food: 2.4, water: 3.1, hp: 7, blood: 4, quiet: 35, fall: 4.5, beds: ['bed', 'cot', 'medbed', 'sofa', 'mattress', 'gurney'] };
 // Куди сягає рука по гілки й каміння: скільки дає один кущ чи камінь, за скільки секунд відростає (знаходиться) знову
-export const FORAGE = { bush: { item: 'stick', n: 1, max: 3, time: 1.7 }, rock: { item: 'stone', n: 2, max: 10, time: 1.5 }, regrow: 1800 };
+export const FORAGE = { bush: { item: 'stick', n: 1, max: 3, time: 1.7 }, rock: { item: 'stone', n: 2, max: 10, time: 1.5 }, appletree: { item: 'apple', n: 2, max: 8, time: 1.4 }, peartree: { item: 'pear', n: 2, max: 8, time: 1.4 }, cherrytree: { item: 'cherry', n: 5, max: 20, time: 1.6 }, plumtree: { item: 'plum', n: 4, max: 16, time: 1.5 }, wild: 1.3, regrow: 1800 };
+// Город: gap: метрів між рослинами; dry: за скільки ігрових годин висихає полита грядка; thirsty: як росте на сухому; fed: множник від добрива; jug: скільки вологи дає порція води
+export const GARDEN = { gap: 0.62, dry: 9, thirsty: 0.22, fed: 1.4, jug: 0.5 };
 
 /*
  * Матеріали. hard: наскільки мнуть кузов; bounce: відскок; pierce: яка частка сили кулі лишається після пробиття (0: не пробити).

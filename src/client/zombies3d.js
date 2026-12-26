@@ -3,6 +3,7 @@ import { Human, LOOK_COUNT, WEAR, clothMat, dressed, gloveOf, handGeo, skinMat, 
 import { GLOVES, RIGID } from './wardrobe.js';
 import { itemKey, putOn } from './items3d.js';
 
+import { MUT, ghost, mutate } from './mutants3d.js';
 import { KINDS } from '../sim/zombies.js';
 import { ZOMBIE } from '../sim/config.js';
 import { clamp, lerp } from '../sim/rng.js';
@@ -13,20 +14,24 @@ const SIZE = { brute: [1.14, 1.12, 1.14], runner: [0.9, 1.01, 0.9], screamer: [0
 const wearKey = (z) => Object.values(z.att).map((a) => (a ? itemKey(a) : '')).join();
 export class Body {
   constructor(z) {
-    this.wear = wearKey(z); const i = z.look % LOOK_COUNT, base = zombieLook(i, (this.fat = z.kind === 'brute' ? 1 : 0) === 1), A = z.att, under = z.clothed ? { ...base, ...(A.body ? {} : { top: '#8a867a', cut: 'tee' }), ...(A.legs ? {} : { pants: '#4b4d50', leg: 'shorts' }) } : base;
+    this.wear = wearKey(z); this.gear = []; this.limp = 0; if (MUT[z.kind]) { this.fat = MUT[z.kind].look.fat ?? 0; this.h = new Human({ ...MUT[z.kind].look, head: `m${z.kind}` }, `m${z.kind}`); this.h.glove(null); this.mut = mutate(this, z.kind); this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.near = null; this.phase = z.id * 1.7; this.chase = 0; this.yaw = z.yaw; this.root = this.h.root; this.root.position.set(z.x, z.y, z.z); this.root.scale.set(...this.mut.size).multiplyScalar(0.97 + (z.id % 5) * 0.015); this.ghost = (v) => ghost(this, v); return; } const i = z.look % LOOK_COUNT, base = zombieLook(i, (this.fat = z.kind === 'brute' ? 1 : 0) === 1), A = z.att, under = z.clothed ? { ...base, ...(A.body ? {} : { top: '#8a867a', cut: 'tee' }), ...(A.legs ? {} : { pants: '#4b4d50', leg: 'shorts' }) } : base;
     const own = ['body', 'legs', 'feet'].map((s) => A[s]?.item ?? (z.clothed ? '-' : '')).join(); this.h = new Human({ ...dressed(under, A), head: `z${i}` }, `z${i}${own}`); this.h.glove(gloveOf(A.hands)); this.root = this.h.root; if (this.fat) for (const q of this.h.hands) q.scale.set(1.3, 1.08, 1.25); if (this.fat) this.h.b.head.scale.setScalar(1.1);
     this.phase = z.id * 1.7; this.chase = 0; this.yaw = z.yaw; this.root.position.set(z.x, z.y, z.z); this.root.scale.set(...(SIZE[z.kind] ?? [1, 1, 1])).multiplyScalar(0.96 + (z.id % 7) * 0.013);
     if (z.kind === 'toxic') { this.h.headMesh.material = SICK[0]; this.h.body.material = SICK[1]; for (const q of this.h.hands) q.material = SICK[0]; } else if (z.kind === 'screamer') this.h.headMesh.material = PALE;
     this.gear = []; for (const s of ['head', 'face', 'body', 'vest', 'legs', 'feet', 'back']) { const it = A[s]; if (!it) continue; const l = putOn(this.h, it); if (this.fat && wearBone(it.item)) { const q = l[0]; if (s === 'vest') { q.scale.set(1.45, 1.05, 1.72); q.position.y += 0.05; q.rotation.x = -0.12; } else if (s === 'back') q.position.z += 0.07; } this.gear.push(...l); } this.limp = (z.id % 3) * 0.13; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.near = null;
   }
   detail(d) { // дрібниці видно лише зблизька
-    const near = d < 28, shadow = d < 60; for (const q of this.gear) q.visible = d < 90; if (near === this.near && shadow === this.sh) return; this.near = near; this.sh = shadow;
+    const near = d < 28, shadow = d < 60 && !this.faded; if (this.extra) for (const q of this.extra) q.visible = d < 90; for (const q of this.gear) q.visible = d < 90; if (near === this.near && shadow === this.sh) return; this.near = near; this.sh = shadow;
     for (const m of [...this.h.hands, this.h.eyes]) m.visible = near || d < 45; this.h.body.castShadow = shadow; this.h.headMesh.castShadow = near; for (const m of [...this.h.hands, ...this.h.shoes]) m.castShadow = near;
   }
   update(z, dt, t) {
     const k = Math.min(1, dt * 18), P = this.root.position, b = this.h.b, HY = this.h.hipY;
     if (Math.hypot(z.x - P.x, z.z - P.z) > 4) P.set(z.x, z.y, z.z); else P.set(lerp(P.x, z.x, k), lerp(P.y, z.y, k), lerp(P.z, z.z, k));
     this.yaw += (((z.yaw - this.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * k; this.root.rotation.y = this.yaw;
+    if (this.mut?.own) return this.mut.pose(this, z, dt, t); if (this.mut && z.state !== 'dead') { this.stride(z, dt, t); return this.mut.pose(this, z, dt, t); } if (z.state === 'dead') { this.ghost?.(z.veil ?? 0); if (this.h.halo) this.h.halo.visible = false; } this.stride(z, dt, t);
+  }
+  stride(z, dt, t) {
+    const b = this.h.b, HY = this.h.hipY;
     if (KINDS[z.kind].low) return this.crawl(z, dt, t);
     if (z.state === 'dead') {
       const f = clamp(z.deadFor / 0.75, 0, 1), e = f * f, back = z.id % 2 ? 1 : -1, r = Math.min(1, dt * 7), s = this.tilt;

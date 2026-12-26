@@ -4,7 +4,7 @@ import { redness, segDistance, woods } from '../sim/geography.js';
 import { ZONE_BLOCKS } from '../sim/blocks.js';
 import { Builder } from '../sim/worldgen.js';
 import { LANDMARK } from '../sim/zone.js';
-import { Grass, buildPatch, groundMaterial, lodStep, makeWater, plantGeo, propGeo } from './scenery.js';
+import { Grass, PickSync, buildPatch, groundMaterial, lodStep, makeWater, plantGeo, propGeo } from './scenery.js';
 import { propMats } from './props3d.js';
 import { mergeGeometries } from './parts.js';
 import { shadeCanvas } from './textures.js';
@@ -121,7 +121,7 @@ export function buildZone(map, scene, renderer, sky) {
   let world = null, seenBroken = 0, work = null, reach = 1; const water = makeWater(scene, time, 16000), grass = new Grass(map, scene, time);
   const drop = (ci) => { const p = patches.get(ci); patches.delete(ci); flag[ci] = 0; done.needsUpdate = true; if (!p.group) return; scene.remove(p.group); p.group.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); if (o.geometry.userData.own) o.geometry.dispose(); } else if (o.isMesh || o.isLineSegments) { if (o.geometry !== propGeo('stump')) o.geometry.dispose(); if (o.road) { o.road.dispose(); o.material.dispose(); } } }); };
   function* assemble(ch) {
-    const g = ground(ch); yield; const p = yield* buildPatch(ch, g, map.breakables, cards); rails(ch, p.group); for (const o of ch.breakables) if (world?.broken.has(o.id)) p.flip(o.id, true, world.broken); lodStep(p.lods, eye, reach); p.group.updateMatrixWorld(true); p.group.updateMatrixWorld = () => {}; return p; // нерухоме: матриць більше не чіпаємо
+    const g = ground(ch); yield; const p = yield* buildPatch(ch, g, map.breakables, cards); rails(ch, p.group); for (const o of ch.breakables) if (world?.broken.has(o.id)) p.flip(o.id, true, world.broken); if (world) for (const k of picks.gone) if (Math.floor(+k.slice(1) / 16384) === ch.ci) p.flip(k, true); lodStep(p.lods, eye, reach); p.group.updateMatrixWorld(true); p.group.updateMatrixWorld = () => {}; return p; // нерухоме: матриць більше не чіпаємо
   }
   const eye = new THREE.Vector3(), put = (ci, ch, p) => { patches.set(ci, { ...p, ch }); scene.add(p.group); flag[ci] = 255; done.needsUpdate = true; };
   /** Складає ділянки, яких бракує: найближчу першою, не довше за ms мілісекунд. */
@@ -133,9 +133,11 @@ export function buildZone(map, scene, renderer, sky) {
     }
     return false;
   };
+  const picks = new PickSync((k) => patches.get(Math.floor(+k.slice(1) / 16384))?.flip);
   const sync = (w) => {
-    if (w !== world) { world = w; for (const ci of [...patches.keys()]) drop(ci); work = null; seenBroken = 0; }
+    if (w !== world) { picks.reset(); world = w; for (const ci of [...patches.keys()]) drop(ci); work = null; seenBroken = 0; }
     if (seenBroken !== w.broken.size) { let i = 0; for (const id of w.broken) if (i++ >= seenBroken) patches.get(Math.floor(id / 16384))?.flip(id, true, w.broken); seenBroken = w.broken.size; }
+    picks.update(w);
   };
   const look = (id) => patches.get(Math.floor(id / 16384))?.look(id) ?? [];
   const update = (cam) => {

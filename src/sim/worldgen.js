@@ -1,3 +1,4 @@
+import { adopt, placeOrchard, sowWild } from './wild.js';
 import { BREAK, WORLD, LOOT } from './config.js';
 import { placeStores } from './boxes.js';
 import { Terrain } from './terrain.js';
@@ -397,6 +398,7 @@ export function generateWorld(cfg = WORLD) {
   for (const [p, type, frame] of [[towns[0], 'zaz', false], [towns[0], 'zaz', true], [towns[1], 'zaz', false], [towns[1], 'zhiguli', true], [towns[2], 'zaz', true], [one('farm'), 'niva', true], [one('station'), 'zaz', false]]) carAt(p, false, type, rng3, { late: 2, frame });
   const rng4 = makeRng(cfg.seed + 7003); for (const [p, type] of [[one('military'), 'uaz'], [one('farm'), 'uaz'], [towns[0], 'golf'], [towns[2] ?? towns[0], 'golf'], [one('station'), 'raptor']]) carAt(p, false, type, rng4, { late: 3 });
   carAt(one('military'), false, 'raptor2', makeRng(cfg.seed + 7004), { late: 4 });
+  carAt(one('farm'), false, 'raptor3', makeRng(cfg.seed + 7005), { late: 6 });
 
   // Точки появи: берег, далеко від поселень
   const spawns = [];
@@ -411,7 +413,8 @@ export function generateWorld(cfg = WORLD) {
     }
   }
   for (let i = 0; i < 9; i++) { const s = spawns[Math.floor(i / 9 * spawns.length)], l = Math.hypot(s.x, s.z), k = (l + 3) / l; props.push({ type: 'boat', x: s.x * k, y: terrain.height(s.x * k, s.z * k) - 0.05, z: s.z * k, rot: Math.atan2(s.x, s.z) + rng.range(-0.5, 0.5) }); }
-  bushes.push(...extra); placeStores({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c), { waterpump: 3, seabox: 2, ammobox: 4 }); const soft = new Colliders(terrain), breakables = makeBreakables({ buildings, props, wells, trees, rocks, bushes }, (c) => soft.add(c));
+  bushes.push(...extra); placeStores({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c), { waterpump: 3, seabox: 2, ammobox: 4 }); placeOrchard({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c)); const soft = new Colliders(terrain), breakables = makeBreakables({ buildings, props, wells, trees, rocks, bushes }, (c) => soft.add(c));
+  sowWild({ trees, bushes, buildings, terrain, isRoad }); adopt(breakables, trees, bushes);
   const panes = breakables.filter((o) => o.flat);
   return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, breakables, panes, soft, lootSpots, carSpots, spawns, ladders: buildings.flatMap((b) => b.ladders) };
 }

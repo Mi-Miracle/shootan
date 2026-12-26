@@ -2,6 +2,7 @@ import { CAMP, GADGET } from './config.js';
 import { holdsWater } from './camp.js';
 import { ITEMS } from './items.js';
 import { allItems } from './inventory.js';
+import { stepTrap } from './fishing.js';
 import { lieDown, stepSnare } from './pastimes.js';
 import { radWord } from './rift.js';
 import { freqOf, mhz, tune, turnRadio } from './radio.js';
@@ -62,7 +63,7 @@ export function stepGadgets(world, dt) {
     } else if (it.lit && gone) { it.left = (it.left ?? burnOf(it)) - step; if (it.item === 'flare' && Math.floor(it.left) % 3 === 0) world.noise(x, z, GADGET.flareSeen); if (it.left <= 0) gone(); }
   };
   for (const p of world.players.values()) if (p.alive) for (const it of allItems(p)) live(it, p.x, p.y + 1, p.z, p, null);
-  for (const l of world.loot.values()) if (l.it.item === 'snare') stepSnare(world, l, step); else if (l.it.item === 'alarm' || l.it.lit) { if (l.it.lit) world.glow.push(l); live(l.it, l.x, l.y, l.z, null, () => { if (l.it.item === 'lamp') { l.it.lit = false; l.it.left = 0; } else world.loot.delete(l.id); }); }
+  for (const l of world.loot.values()) if (l.it.item === 'snare') stepSnare(world, l, step); else if (l.it.item === 'fishtrap') stepTrap(world, l, step); else if (l.it.item === 'alarm' || l.it.lit) { if (l.it.lit) world.glow.push(l); live(l.it, l.x, l.y, l.z, null, () => { if (l.it.item === 'lamp') { l.it.lit = false; l.it.left = 0; } else world.loot.delete(l.id); }); }
 }
 export const burnOf = (it) => ({ torch: CAMP.torch, flare: GADGET.flare, lamp: GADGET.lamp }[it.item] ?? 60);
 

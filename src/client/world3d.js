@@ -4,6 +4,7 @@ import { BedView, StashView } from './garden3d.js';
 import { CampView } from './campfire3d.js';
 import { Flame, flameMat } from './flame.js';
 import { itemModel } from './items3d.js';
+import { HotSigns } from './hotsigns.js';
 import { FISH } from '../sim/fishing.js';
 
 /* Дощ, вогнища й кинуте каміння. */
@@ -11,7 +12,7 @@ const DROPS = 2600, BOX = 26;
 
 export class World3D {
   constructor(scene, map) {
-    this.scene = scene; this.map = map; this.beds = new BedView(scene); this.stashes = new StashView(scene); this.fires = new Map(); this.stones = new Map(); this.glow = new Map(); this.stoneGeo = merge([P('matte', ball(0.045, 1), '#8a877f', [0, 0, 0], [0, 0, 0], [1.2, 0.8, 1])]);
+    this.scene = scene; this.map = map; this.beds = new BedView(scene); this.stashes = new StashView(scene); this.hot = new HotSigns(scene, map); this.fires = new Map(); this.stones = new Map(); this.glow = new Map(); this.stoneGeo = merge([P('matte', ball(0.045, 1), '#8a877f', [0, 0, 0], [0, 0, 0], [1.2, 0.8, 1])]);
     const n = DROPS, pos = new Float32Array(n * 6), g = new THREE.BufferGeometry(); this.seed = Array.from({ length: n }, () => [Math.random() * BOX, Math.random() * 14, Math.random() * BOX, 0.8 + Math.random() * 0.4]);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#b9c7d0', transparent: true, opacity: 0.32, depthWrite: false })); this.rain.frustumCulled = false; this.rain.visible = false; scene.add(this.rain);
     this.light = new THREE.PointLight('#ff9340', 0, 17, 1.3); scene.add(this.light); // одне світло на найближче вогнище, щоб не перезбирати матеріали
@@ -28,6 +29,7 @@ export class World3D {
     if (this.prey) { const up = a.hard ? Math.max(0, Math.sin(t * 6)) ** 3 : 0; this.prey.position.set(f.x, -0.11 + up * 0.16, f.z); this.prey.rotation.set(0, Math.atan2(-a.dir[0], -a.dir[1]) + (a.hard ? Math.PI : 0) + Math.sin(t * (a.hard ? 17 : 7)) * 0.35, Math.PI / 2 - 0.2 + Math.sin(t * 8) * 0.25 * (a.hard ? 1 : 0.3), 'YXZ'); }
   }
   update(world, cam, dt, t, fx) {
+    this.hot.update(world, cam, dt);
     this.angle(world, t); this.beds.update(world, t); this.stashes.update(world);
     flameMat.uniforms.t.value = t;
     // Дощ навколо камери; під дахом краплі не падають
@@ -55,7 +57,7 @@ export class World3D {
     const live = new Set(); for (const g of glow) { if (g.d > 90) continue; live.add(g.id); let q = this.glow.get(g.id); if (!q) { q = new Flame(...({ flare: [0.05, 0.16], lamp: [0.018, 0.06] }[g.it.item] ?? [0.07, 0.26])); q.root.children.forEach((m) => { m.renderOrder = 1; }); this.scene.add(q.root); this.glow.set(g.id, q); } q.root.position.set(g.x, g.y - (g.it.item === 'lamp' ? 0.28 : 0.31), g.z); if (Math.random() < dt * (g.it.item === 'flare' ? 9 : 2)) fx.smoke(g.x, g.y, g.z, g.it.item === 'flare' ? '#c9a09a' : '#6d6a66', 0.12, 1.6, 0.5, 0.25); }
     for (const [id, q] of this.glow) if (!live.has(id)) { this.scene.remove(q.root); this.glow.delete(id); }
     for (const c of world.clouds ?? []) if (Math.random() < dt * 14 && Math.hypot(c.x - cam.x, c.z - cam.z) < 90) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * c.r * 0.8; fx.smoke(c.x + Math.cos(a) * r, c.y - 0.2 + Math.random() * 0.9, c.z + Math.sin(a) * r, Math.random() < 0.5 ? '#8fa03c' : '#6f7d2e', 1.1, 2.6, 0.12, 0.34 * Math.min(1, c.t / 3)); }
-    const seen = new Set(); for (const s of world.stones) { seen.add(s.id); let m = this.stones.get(s.id); if (!m) { m = new THREE.Mesh(this.stoneGeo, MATS); m.castShadow = true; this.scene.add(m); this.stones.set(s.id, m); } m.position.set(s.x, s.y + 0.03, s.z); if (!s.grounded) m.rotation.x += dt * 12; }
+    const seen = new Set(); for (const s of world.stones) { seen.add(s.id); let m = this.stones.get(s.id); if (!m) { m = new THREE.Mesh(s.kind === 'quill' ? (this.quillGeo ??= itemModel({ item: 'quill', count: 1 }).children[0].geometry) : this.stoneGeo, MATS); if (s.kind === 'quill') m.scale.setScalar(1.7); m.castShadow = true; this.scene.add(m); this.stones.set(s.id, m); } m.position.set(s.x, s.y + 0.03, s.z); if (s.kind === 'quill') { if (!s.grounded) m.rotation.set(Math.atan2(s.vy, Math.hypot(s.vx, s.vz)), Math.atan2(-s.vx, -s.vz), 0, 'YXZ'); } else if (!s.grounded) m.rotation.x += dt * 12; }
     for (const [id, m] of this.stones) if (!seen.has(id)) { this.scene.remove(m); this.stones.delete(id); }
   }
 }

@@ -59,7 +59,7 @@ test('Знахідки: у кожної є добре й погане, діют�
 });
 test('Радіація: набирається у гнізді, маска зменшує, йодар виводить, багато шкодить', () => {
   const [w, p] = fresh(), q = nestsNear(w, 0, 0, 1000, true)[0]; const clean = w.map.places.find((o) => o.kind === 'village'); assert.equal(fieldAt(w, clean.x, clean.z), 0);
-  p.field = q.level; p.open = 1; const take = (mask) => { p.gear.face = mask ? w.make('gasmask') : null; p.rad = 0; for (let i = 0; i < 100; i++) { stand(p, q.x, 0, q.z); p.vehicle = null; p.cheat = { god: true }; p.cheat = {}; p.hp = 100; w.step(TICK); } return p.rad; }; const bare = take(false), masked = take(true); assert.ok(bare > masked && masked >= 0, `${bare} ${masked}`);
+  p.field = q.level; p.open = 1; const take = (mask) => { p.gear.face = mask ? w.make('gasmask') : null; if (mask) p.gear.face.att.filter = w.make('filter'); p.rad = p.dust = p.inner = 0; for (let i = 0; i < 100; i++) { stand(p, q.x, 0, q.z); p.vehicle = null; p.cheat = { god: true }; p.cheat = {}; p.hp = 100; w.step(TICK); } return p.rad; }; const bare = take(false), masked = take(true); assert.ok(bare > masked && masked >= 0, `${bare} ${masked}`);
   stand(p, clean.x, w.map.terrain.height(clean.x, clean.z), clean.z); p.rad = 80; p.hp = 100; run(w, 6); assert.ok(p.hp < 99); const was = p.rad; w.stow(p, w.make('iodar')); w.action(1, { type: 'use', uid: [...p.gear.body.cargo, ...(p.gear.legs?.cargo ?? []), ...(p.gear.back?.cargo ?? [])].find((i) => i.item === 'iodar').uid }); run(w, 12); assert.ok(p.rad < was - 3, `${was} ${p.rad}`);
 });
 test('Заграва: попередження, шкода просто неба, дах рятує, зомбі завмирають', () => {

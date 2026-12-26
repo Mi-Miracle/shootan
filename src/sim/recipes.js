@@ -177,6 +177,24 @@ export const RECIPES = {
   nailbolts: { cat: 'ammo', name: 'Стріли з цвяхами', need: { stick: 1, nails: 4, tape: 1 }, tool: 'knife', out: ['bolt', 4], time: 4, about: 'Чотири арбалетні стріли' },
   flare: { cat: 'ammo', name: 'Фальшфеєр', need: { powder: 2, tin: 1, cloth: 1, fat: 1 }, out: ['flare', 1], time: 5, about: 'Горить хвилину яскравим червоним. Кинь: зомбі підуть на нього' },
 
+  // Радіація: захист, прилади, ліки (radiation.js)
+  gauze: { cat: 'wear', name: 'Ватно-марлева пов\'язка', need: { bandage: 2 }, out: ['gauze', 1], time: 2.5, about: 'Затримує третину пилу. Краще, ніж нічого' },
+  filmsuit: { cat: 'wear', name: 'Накидка з плівки', need: { tape: 1, cloth: 3, bottle: 1 }, tool: 'knife', out: ['filmsuit', 1], time: 7, about: 'Пил не сідає на одяг, поки плівка ціла' },
+  filmpants: { cat: 'wear', name: 'Штани з плівки', need: { tape: 1, cloth: 2, bottle: 1 }, tool: 'knife', out: ['filmpants', 1], time: 6, about: 'Разом із накидкою закривають щілини' },
+  leadapron: { cat: 'wear', name: 'Свинцевий фартух', need: { battery: 2, tanned: 2, rope: 1 }, tool: 'hammer', fire: true, out: ['leadapron', 1], time: 12, about: 'Свинець з акумуляторів спиняє чверть променів' },
+  leadlining: { cat: 'gear', name: 'Свинцева підкладка', need: { battery: 1, cloth: 3 }, tool: 'sewkit', out: ['leadlining', 1], time: 8, about: 'Пришити під костюм: важче, зате промені слабші' },
+  filterrag: { cat: 'gear', name: 'Саморобний фільтр', need: { tin: 1, cloth: 3, charcoal: 1 }, tool: 'knife', out: ['filterrag', 1], time: 4, about: 'Клапті й таблетка вугілля: на п\'ять хвилин у пилу' },
+  filterdust: { cat: 'gear', name: 'Протипиловий фільтр', need: { filter: 1, cloth: 4, glue: 1 }, tool: 'knife', out: ['filterdust', 1], time: 6, about: 'Складки тканини ловлять дрібний пил' },
+  filtercombo: { cat: 'gear', name: 'Комбінований фільтр', need: { filterdust: 1, filtergas: 1, tape: 1 }, tool: 'toolbox', out: ['filtercombo', 1], time: 8, about: 'Два в одному: і пил, і газ, і надовго' },
+  clicker: { cat: 'tool', name: 'Клацалка «Цвіркун»', need: { lamp: 1, wire: 2, cells: 1 }, tool: 'toolbox', out: ['clicker', 1], time: 9, about: 'Трубка, дріт і динамік: клацає, коли поруч фонить' },
+  quilllancet: { cat: 'med', name: 'Скарифікатори з голок', need: { quill: 1 }, tool: 'knife', out: ['lancet', 4], time: 3, about: 'Гострі кінчики для проби крові' },
+  soap: { cat: 'med', name: 'Мило', need: { fat: 2, wood: 1, water: 1 }, back: 'bottle', fire: true, out: ['soap', 1], time: 8, about: 'Жир і попіл: змиває радіоактивний пил' },
+  decon: { cat: 'med', name: 'Розчин «Чистик»', need: { soap: 1, iodine: 1, water: 1 }, out: ['decon', 1], time: 5, about: 'Змиває весь пил одразу, води не треба' },
+  hornsorbent: { cat: 'med', name: 'Сорбент зі світного рогу', need: { glowantler: 1, charcoal: 2 }, tool: 'knife', out: ['sorbent', 3], time: 6, about: 'Те, що збирало радіацію у звірі, збере її й у тобі' },
+  marrowshot: { cat: 'med', name: 'Кровотвір із мозку горбаня', need: { bearmarrow: 1, vitamins: 1 }, fire: true, out: ['marrow', 2], time: 8, about: 'Кров відновлюється вчетверо швидше' },
+  wolfbrew: { cat: 'med', name: 'Настій двоголова', need: { twinfang: 2, bottle: 1, water: 1 }, fire: true, out: ['wolfbrew', 2], time: 7, about: 'Сили повертаються швидше чотири хвилини' },
+  soakmeat: { cat: 'food', name: 'Вимочити гаряче м\'ясо', need: { hotmeat: 2, salt: 2, water: 1 }, back: 'bottle', out: ['rawmeat', 1], time: 9, about: 'Сіль і вода витягують бруд. З двох шматків чистим лишається один' },
+
   // Одяг і взуття
   furhat: { cat: 'wear', name: 'Вушанка зі шкури', need: { hide: 1, rope: 1 }, tool: 'knife', out: ['ushanka', 1], time: 5, about: 'Тепла' },
   furmitts: { cat: 'wear', name: 'Хутряні рукавиці', need: { hide: 1 }, tool: 'knife', out: ['mittens', 1], time: 4, about: 'Гріють руки' },

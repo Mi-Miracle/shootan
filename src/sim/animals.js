@@ -1,6 +1,8 @@
 import { deed } from './journal.js';
 import { flames } from './camp.js';
+import { BEASTS, fury, hears, plate, stepQuills } from './beasts.js';
 import { ANIMALS, PLAYER } from './config.js';
+import { spotsNear } from './radiation.js';
 import { sees, wrap } from './senses.js';
 
 const TAU = Math.PI * 2;
@@ -21,6 +23,7 @@ export const SPECIES = {
   hare: { name: 'Заєць', hp: 10, r: 0.18, h: 0.3, walk: 0.7, run: 8, see: 13, give: { rawmeat: 1, bone: 1, liver: 1 }, parts: [[0, 0.16, 0.14], [0.16, 0.23, 0.08, 1]] },
   cow: { name: 'Корова', hp: 190, r: 0.55, h: 1.5, walk: 0.6, run: 4.6, see: 8, give: { rawmeat: 8, haunch: 2, hide: 3, bone: 4, liver: 2, heart: 1, kidney: 2, guts: 3, fat: 3 }, home: true, parts: [[0.5, 1.02, 0.38], [0, 1.0, 0.4], [-0.55, 1.02, 0.38], [1.08, 1.2, 0.2, 1]] },
   chicken: { name: 'Курка', hp: 6, r: 0.15, h: 0.4, walk: 0.5, run: 3.4, see: 4.5, give: { rawmeat: 1, feather: 4, bone: 1, liver: 1 }, home: true, parts: [[0, 0.2, 0.14], [0.1, 0.36, 0.06, 1]] },
+  ...BEASTS,
 };
 
 export function freeSpot(world, x, z, far) {
@@ -30,9 +33,10 @@ export function freeSpot(world, x, z, far) {
 /** Одна тварина або група поруч. */
 export function spawnAnimals(world, type, n, far = 70) {
   const S = SPECIES[type], r = world.rng, homes = world.map.places.filter((p) => p.kind === 'farm' || (type === 'chicken' && p.kind === 'village'));
+  const hot = S.mutant ? spotsNear(world.map, 0, 0, 380) : []; // мутанти тримаються гарячих плям
   for (let i = 0; i < 60; i++) {
     let x, z;
-    if (S.home && homes.length) { const h = r.pick(homes), a = r.range(0, TAU), d = r.range(h.r * 0.5, h.r + 12); x = h.x + Math.cos(a) * d; z = h.z + Math.sin(a) * d; } else { x = r.range(-370, 370); z = r.range(-370, 370); if (world.map.places.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 40)) continue; }
+    if (hot.length && i < 40) { const q = r.pick(hot), a = r.range(0, TAU), d = r.range(0, q.r + 25); x = q.x + Math.cos(a) * d; z = q.z + Math.sin(a) * d; } else if (S.home && homes.length) { const h = r.pick(homes), a = r.range(0, TAU), d = r.range(h.r * 0.5, h.r + 12); x = h.x + Math.cos(a) * d; z = h.z + Math.sin(a) * d; } else { x = r.range(-370, 370); z = r.range(-370, 370); if (world.map.places.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 40)) continue; }
     if (!freeSpot(world, x, z, far) || (S.hunter && (far = Math.max(far, 110), !world.farFromPlayers(x, z, far)))) continue;
     const herd = world.newId(); for (let k = 0, t = 0; k < n && t < 30; t++) { const ax = x + r.range(-5, 5) * (k ? 1 : 0), az = z + r.range(-5, 5) * (k ? 1 : 0); if (!freeSpot(world, ax, az, far * 0.8)) continue; k++; world.animals.push(Object.assign(makeAnimal(world, type, ax, az), { herd })); }
     return true;
@@ -51,11 +55,11 @@ export function stepAnimal(world, a, dt) {
   for (const q of world.players.values()) if (q.alive) { const l = Math.hypot(q.x - a.x, q.z - a.z); if (l < d) { d = l; p = q; } }
   if (!p || d > ANIMALS.active) { a.pace = 0; return; }
   a.cool -= dt; a.timer -= dt; a.sense -= dt; a.call -= dt;
-  if (a.call < 0) { a.call = r.range(14, 60); if (d < (a.type === 'wolf' ? 150 : 90) && a.state !== 'flee') world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, ...(a.state === 'attack' && { mood: 'angry' }) }); if (a.state === 'attack') a.call = r.range(2.5, 5); }
+  if (a.call < 0) { a.call = r.range(14, 60); if (d < (a.type === 'wolf' || a.type === 'twinwolf' ? 150 : 90) && a.state !== 'flee') world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, ...(a.state === 'attack' && { mood: 'angry' }) }); if (a.state === 'attack') a.call = r.range(2.5, 5); }
   const flee = (x, z, t) => { if (a.state !== 'flee' && d < 80) world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, scared: true }); const y = Math.atan2(a.x - x, a.z - z) + r.range(-0.5, 0.5); a.state = 'flee'; a.timer = t; a.tx = a.x + Math.sin(y) * 45; a.tz = a.z + Math.cos(y) * 45; };
   if (a.sense < 0) {
     a.sense = 0.25;
-    const k = sees(world, a, p, d, S.see, !S.home, S.h * 0.9), fire = flames(world).find((f) => Math.hypot(f.x - a.x, f.z - a.z) < 13);
+    const k = S.blind ? p.cheat?.ghost ? 0 : hears(p, d) : sees(world, a, p, d, S.see, !S.home, S.h * 0.9), fire = flames(world).find((f) => Math.hypot(f.x - a.x, f.z - a.z) < 13);
     if (S.hunter) {
       if (fire) flee(fire.x, fire.z, 4); // хижаки бояться вогню
       else if (k > 0 && a.state !== 'attack' && a.state !== 'flee') for (const b of world.animals) if (b.type === a.type && b.state !== 'dead' && Math.hypot(b.x - a.x, b.z - a.z) < 25) { if (b.state !== 'attack') b.call = r.range(0, 1.2); b.state = 'attack'; b.target = p.id; b.timer = 9; }
@@ -69,11 +73,11 @@ export function stepAnimal(world, a, dt) {
   let speed = 0, gx = a.tx, gz = a.tz;
   if (a.state === 'attack') {
     const q = world.players.get(a.target); if (!q?.alive || a.timer < 0) { a.state = 'graze'; a.timer = 2; } else {
-      const l = Math.hypot(q.x - a.x, q.z - a.z), car = q.vehicle !== null, reach = S.r + 1; gx = q.x; gz = q.z; speed = l > reach * 0.8 ? S.run : 0;
+      const l = Math.hypot(q.x - a.x, q.z - a.z), car = q.vehicle !== null, reach = S.r + 1, mad = fury(a); gx = q.x; gz = q.z; speed = l > reach * 0.8 ? S.run * mad : 0; const aim = S.quills ? stepQuills(world, a, q, l, dt) : null; if (aim) ({ gx, gz, speed } = aim);
       // Вовки кружляють між укусами
       if (S.pack && a.cool > 0.2 && l < 6) { const s = a.seed > 0.5 ? 1 : -1; gx = q.x + (a.z - q.z) * s + (a.x - q.x) * 0.9; gz = q.z - (a.x - q.x) * s + (a.z - q.z) * 0.9; speed = S.run * 0.6; }
       if (car && l < 5) flee(q.x, q.z, 5);
-      else if (l < reach && a.cool < 0 && Math.abs(q.y - a.y) < 1.4) { a.cool = r.range(1.3, 2.2); a.bite = 0.35; world.emit({ type: 'bite', kind: a.type, x: a.x, y: a.y, z: a.z }); world.hurt(q, r.range(...S.bite), a.type, r.chance(0.3), a); if (S.knock) { q.vx += (q.x - a.x) / l * S.knock; q.vz += (q.z - a.z) / l * S.knock; if (S.guard && r.chance(0.5)) flee(q.x, q.z, 5); } }
+      else if (l < reach && a.cool < 0 && Math.abs(q.y - a.y) < 1.4) { a.cool = S.double && !a.again ? 0.45 : r.range(1.3, 2.2) / mad; a.again = S.double && !a.again; a.bite = 0.35; world.emit({ type: 'bite', kind: a.type, x: a.x, y: a.y, z: a.z }); world.hurt(q, r.range(...S.bite) * mad, a.type, r.chance(0.3), a); if (S.knock) { q.vx += (q.x - a.x) / l * S.knock; q.vz += (q.z - a.z) / l * S.knock; if (S.guard && r.chance(0.5)) flee(q.x, q.z, 5); } }
     }
   } else if (a.state === 'flee') { speed = S.run * (a.hp < S.hp * 0.4 ? 0.62 : 1); if (a.timer < 0 || Math.hypot(gx - a.x, gz - a.z) < 2) { a.state = 'graze'; a.timer = r.range(2, 5); a.homeX = a.x; a.homeZ = a.z; a.tx = a.x; a.tz = a.z; } }
   else if (a.state === 'alert') { if (a.timer < 0) { a.state = 'graze'; a.tx = a.x; a.tz = a.z; a.timer = 2; } }
@@ -84,7 +88,7 @@ export function stepAnimal(world, a, dt) {
     } else if (a.timer < 0) { a.trot = false; a.timer = r.range(4, 12); const go = r.chance(S.hunter ? 0.8 : 0.5), an = r.range(0, TAU), l = r.range(3, S.hunter ? 40 : 14); a.tx = go ? a.homeX + Math.cos(an) * l : a.x; a.tz = go ? a.homeZ + Math.sin(an) * l : a.z; if (S.hunter && go) { a.homeX = a.tx; a.homeZ = a.tz; } }
     gx = a.tx; gz = a.tz; speed = Math.hypot(gx - a.x, gz - a.z) > 1 ? S.walk * (a.trot ? 2.1 : 1) : 0;
   }
-  a.bite = Math.max(0, (a.bite ?? 0) - dt); a.bend = speed === 0 && a.state === 'graze' && !S.hunter ? 1 : 0;
+  a.bite = Math.max(0, (a.bite ?? 0) - dt); a.bend = speed === 0 && a.state === 'graze' && (!S.hunter || S.blind) ? 1 : 0;
   let dx = gx - a.x, dz = gz - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const T = world.map.terrain; // не забігати у воду
   if (speed > 0 && T.height(a.x + dx * 4, a.z + dz * 4) < 0.6) { const s = a.seed > 0.5 ? 1 : -1; [dx, dz] = [dz * s, -dx * s]; a.tx = a.x + dx * 25; a.tz = a.z + dz * 25; }
@@ -97,7 +101,7 @@ export function stepAnimal(world, a, dt) {
 
 export function hurtAnimal(world, a, dmg, p, dx, dz) {
   if (a.state === 'dead') return;
-  const S = SPECIES[a.type]; a.hp -= dmg; a.vx += dx * 2; a.vz += dz * 2;
-  if (a.hp <= 0) { a.state = 'dead'; a.dead = 0; if (p.gear) deed(world, p, 'hunt'); a.vy = Math.min(4, Math.hypot(a.vx, a.vz) * 0.3); if (world.life) world.life.cull(a); else world.animalRespawns.push({ type: a.type, t: ANIMALS.respawn }); world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, mood: 'death' }); return; }
+  const S = SPECIES[a.type], calm = fury(a) === 1; dmg *= plate(a, dx, dz); a.hp -= dmg; if (calm && a.hp > 0 && fury(a) > 1) { a.cool = 0.6; world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, mood: 'angry' }); } a.vx += dx * 2; a.vz += dz * 2;
+  if (a.hp <= 0) { a.state = 'dead'; a.dead = 0; if (p.gear) deed(world, p, S.mutant ? 'beast' : 'hunt'); a.vy = Math.min(4, Math.hypot(a.vx, a.vz) * 0.3); if (world.life) world.life.cull(a); else world.animalRespawns.push({ type: a.type, t: ANIMALS.respawn }); world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, mood: 'death' }); return; }
   if (S.bite && p.id !== null) for (const b of world.animals) { if (b.type === a.type && b.state !== 'dead' && (b === a || (S.hunter && Math.hypot(b.x - a.x, b.z - a.z) < 30))) { b.state = 'attack'; b.target = p.id; b.timer = 10; } } else a.scare = { x: p.x, z: p.z, k: 1 };
 }

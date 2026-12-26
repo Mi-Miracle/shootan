@@ -4,6 +4,7 @@ import { allItems } from './inventory.js';
 import { ITEMS, fitsAtt, partFor } from './items.js';
 import { freshHealth } from './health.js';
 import { freshWear } from './damage.js';
+import { spotsNear, stainAt } from './radiation.js';
 import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
 import { RIFTS, nestsNear, startStorm } from './rift.js';
 import { KINDS, rollZombie } from './zombies.js';
@@ -23,6 +24,12 @@ export const KITS = {
   camp: { name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 18], ['tripod'], ['spit'], ['grill'], ['rack'], ['logseat'], ['canopy'], ['hide', 2], ['rope', 2], ['rawmeat', 3]] },
   craft: { name: 'Майстер', items: [['toolbox'], ['hammer'], ['sewkit'], ['knife'], ['axe'], ['scrap', 8], ['wire', 6], ['nails', 40], ['cloth', 20], ['tanned', 8], ['rope', 4], ['board', 4], ['powder', 8], ['glue', 3], ['tin', 4], ['fat', 4], ['stick', 5]] },
   rift: { name: 'Зсуви й промені', wear: ['leadbelt'], mods: ['spark4', 'leadtwin', 'leadtwin'], items: [['oracle'], ['seeker'], ['beeper'], ['tuner'], ['tossbolt', 20], ['emberheart'], ['worldweight'], ['suncore'], ['dosimeter'], ['leadcase'], ['iodar', 4], ['stone', 6], ['gasmask'], ['filter']] },
+  rad: { name: 'Радіація: прилади й ліки', items: [['spectro'], ['radiometer'], ['dosimeter'], ['clicker'], ['bloodmeter'], ['lancet', 10], ['dosstrip', 5], ['iodar', 4], ['iodide', 4], ['sorbent', 4], ['flush'], ['ivset'], ['marrow', 2], ['settler', 4], ['wardpen', 2], ['decon'], ['soap']] },
+  masks: { name: 'Протигази й фільтри', items: [['gauze'], ['respirator'], ['hosemask'], ['panomask'], ['rebreather'], ['oxycell'], ['filter'], ['filterdust'], ['filtergas'], ['filtercombo'], ['filterrag']] },
+  liquid: { name: 'Ліквідатор', wear: ['chemhood', 'gasmask', 'liquidcoat', 'sealgloves', 'liquidpants', 'gumboots', 'leadapron'], mods: ['filterdust'], items: [['dosimeter']] },
+  eco: { name: 'Костюм «Еколог»', wear: ['chemhood', 'panomask', 'ecosuit', 'sealgloves', 'ecopants', 'sealboots'], mods: ['filtercombo', 'filterdust', 'leadlining'], items: [['radiometer']] },
+  barrier: { name: 'Костюм «Бар\'єр»', wear: ['chemhood', 'panomask', 'barrier', 'sealgloves', 'barrierpants', 'sealboots'], mods: ['filtercombo', 'filtercombo', 'leadlining'], items: [['spectro']] },
+  sarco: { name: 'Костюм «Саркофаг»', wear: ['chemhood', 'rebreather', 'sarcophag', 'sealgloves', 'sarcopants', 'sealboots', 'leadapron'], mods: ['oxycell', 'filtercombo', 'leadlining'], items: [['spectro']] },
   light: { name: 'Світло й ніч', wear: ['opscore'], mods: ['nvg3'], items: [['penlight'], ['torchlight'], ['searchlight'], ['cells', 8], ['headlamp'], ['helmlamp'], ['helmlamp2'], ['nvg1'], ['nvg'], ['gunlight2'], ['bandlamp']] },
   wild: { name: 'Сильця, сон, ночівля', items: [['snare', 3], ['bedroll'], ['matches', 5], ['wood', 6], ['spit'], ['fish', 2]] },
   fishing: { name: 'Рибалка', items: [['spinrod'], ['rod'], ['keepnet'], ['tacklebox'], ['fishtrap'], ['fishline'], ['braidline'], ['fishhook', 6], ['spoonlure', 3], ['bobber', 2], ['worm', 20], ['maggot', 10], ['knife']] },
@@ -55,7 +62,7 @@ function kit(w, p, id) {
   for (const [i, n] of K.items) pack(w, p, full(w, i, n ?? 1)); w.tidy(p); w.say(p, `Набір «${K.name}» видано`);
 }
 function heal(w, p) {
-  const { bloodType, bloodKnown } = p; Object.assign(p, freshHealth(w.rng), { bloodType, bloodKnown, hp: 100, blood: 100, food: 100, water: 100, stamina: 100, winded: false, warmth: 90, wet: 0, broken: false, badWater: 0, rad: 0 });
+  const { bloodType, bloodKnown } = p; Object.assign(p, freshHealth(w.rng), { bloodType, bloodKnown, hp: 100, blood: 100, food: 100, water: 100, stamina: 100, winded: false, warmth: 90, wet: 0, broken: false, badWater: 0, rad: 0, dust: 0, inner: 0 });
 }
 function repair(w, p) {
   const fix = (it) => { if (!it) return; if (it.cond !== undefined) { it.cond = 100; it.jam = false; } for (const a of Object.values(it.att ?? {})) fix(a); };
@@ -85,6 +92,8 @@ export function cheat(w, p, a) {
     case 'grow': for (const b of w.beds) { b.wet = 1; for (const q of b.plots) if (q) q.k = Math.min(1, q.k + 0.5); } w.picked.clear(); w.say(p, 'Грядки підросли, кущі й дерева знову повні'); break;
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
+    case 'spot': { let s = null; for (const d of [200, 500, 1500, 4000]) { s = spotsNear(w.map, p.x, p.z, d).filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > q.r + 12).sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0]; if (s) break; } if (!s) { w.say(p, 'Поблизу немає гарячих плям'); break; } go(w, p, s.x + s.r + 6, s.z); p.yaw = Math.atan2(p.x - s.x, p.z - s.z); w.say(p, `Попереду гаряча пляма, фон ${Math.round(stainAt(w.map, s.x, s.z) * 100)}%`); break; }
+    case 'dose': p.rad = clamp((p.rad ?? 0) + 20, 0, 100); p.dust = clamp((p.dust ?? 0) + 30, 0, 100); p.inner = clamp((p.inner ?? 0) + 25, 0, 100); w.say(p, 'Доза +20, пил +30, всередині +25'); break;
     case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;
     case 'animal': if (SPECIES[a.kind]) { const s = spot(w, p, 14, 0.8); if (s) w.animals.push(Object.assign(makeAnimal(w, a.kind, ...s), { herd: w.newId() })); } break;
     case 'car': if (VEHICLES[a.kind] && p.vehicle === null) { const s = spot(w, p, 7, 2.6); if (!s) { w.say(p, 'Тут немає рівного місця для авто'); break; } const v = makeCar(w, { type: a.kind, x: s[0], z: s[1], yaw: p.yaw + Math.PI / 2 }, true); v.hp = 100; v.fuel = VEHICLES[a.kind].tank; w.vehicles.push(v); } break;

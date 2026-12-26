@@ -1,11 +1,14 @@
 import { SPECIES, freeSpot, makeAnimal } from './animals.js';
-import { ANIMALS, LOOT, TIME, ZOMBIE, ZONE_LIFE } from './config.js';
+import { HERDS, pickBeast } from './beasts.js';
+import { spotsNear, stainAt } from './radiation.js';
+import { ANIMALS, BEAST, LOOT, TIME, ZOMBIE, ZONE_LIFE } from './config.js';
 import { stuff } from './boxes.js';
 import { rollLoot } from './items.js';
 import { hash2, makeRng } from './rng.js';
 import { makeCar } from './vehicles.js';
 import { makePack, rollZombie } from './zombies.js';
 
+const HAUNT = new Set(['npp', 'redforest', 'dump', 'lab', 'duga', 'factory']); // де мутованих звірів не менше, ніж у лісі
 const BACK = ZOMBIE.respawnTime / TIME.secondsPerHour, BRED = ANIMALS.respawn / TIME.secondsPerHour; // повернення вбитих в ігрових годинах
 
 /*
@@ -69,6 +72,7 @@ export class ZoneLife {
 
   /** Чиє це пасовище: { type, n } або null. Залежить лише від ділянки. */
   herdOf(ch) {
+    const hot = stainAt(this.map, ch.x, ch.z) + (spotsNear(this.map, ch.x, ch.z, 100).length ? 0.1 : 0); if (hash2(ch.ci, 41, 73) < BEAST.odds[hot > 0.05 ? 0 : 1] * (ch.place && !HAUNT.has(ch.place) ? 0.35 : 1)) { const t = pickBeast(hash2(ch.ci, 43, 79)); return { type: t, n: HERDS[t][0] }; }
     const r = makeRng(Math.floor(hash2(ch.ci, 19, 58) * 2 ** 31)), wild = !ch.place || ['redforest', 'cabin'].includes(ch.place), farm = ['farm', 'village'].includes(ch.place); if (!r.chance(wild ? 0.42 : farm ? 0.75 : 0.3)) return null;
     let k = r.next() * 100; const odds = wild ? [['deer', 20], ['boar', 16], ['hare', 18], ['fox', 12], ['wolf', 11], ['moose', 8], ['horse', 7], ['bear', 5], ['dog', 3]] : farm ? [['chicken', 45], ['cow', 30], ['dog', 15], ['fox', 10]] : [['dog', 75], ['fox', 25]];
     const type = (odds.find(([, w]) => (k -= w) <= 0) ?? odds[0])[0]; return { type, n: { deer: 3, boar: 2, wolf: 3, dog: 3, hare: 1, fox: 1, cow: 2, chicken: 3, moose: 1, horse: 4, bear: 1 }[type] };

@@ -17,7 +17,7 @@ export class CheatMenu {
     root.insertAdjacentHTML('beforeend', `<div class="cheat" id="cheat" hidden>
       <section class="c-l"><h2>Чит-меню</h2>
         <h3>Гравець</h3><div class="flags">${Object.entries(FLAGS).map(([k, [n, about]]) => `<label title="${esc(about)}"><input type="checkbox" data-flag="${k}"><span>${n}</span></label>`).join('')}</div>
-        <div class="row"><button data-do="heal">Вилікувати</button><button data-do="hurt">Поранити</button><button data-do="fix">Полагодити речі й авто</button></div>
+        <div class="row"><button data-do="heal">Вилікувати</button><button data-do="dose">Опромінити</button><button data-do="hurt">Поранити</button><button data-do="fix">Полагодити речі й авто</button></div>
         <h3>Набори</h3><div class="row">${Object.entries(KITS).map(([k, K]) => `<button data-kit="${k}">${K.name}</button>`).join('')}</div>
         <h3>Створити поруч</h3>
         <div class="make"><select id="c-z" aria-label="Вид зомбі"><option value="">Будь-який зомбі</option>${opt(KINDS)}</select><button data-make="zombie">Один</button><button data-make="zombie" data-n="8">Вісім</button></div>
@@ -25,7 +25,7 @@ export class CheatMenu {
         <div class="make"><select id="c-v" aria-label="Авто">${opt(VEHICLES)}</select><button data-make="car">Створити</button></div>
         <div class="row"><button data-do="clear">Прибрати зомбі та хижаків поруч</button></div>
         <h3>Час і погода</h3><div class="row">${[['Світанок', 5.5], ['День', 13], ['Вечір', 19.5], ['Ніч', 0]].map(([n, h]) => `<button data-h="${h}">${n}</button>`).join('')}</div><div class="row"><button data-rain="0">Ясно</button><button data-rain="0.5">Дощ</button><button data-rain="1">Злива</button><button data-do="storm">Заграва</button><button data-do="grow">Дозріти врожай</button></div>
-        <h3>Перенестися</h3><div class="make"><select id="c-p" aria-label="Місце">${named.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')}</select><button data-go>Перенести</button></div><div class="row"><button data-do="rift">До найближчого зсуву</button></div>
+        <h3>Перенестися</h3><div class="make"><select id="c-p" aria-label="Місце">${named.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')}</select><button data-go>Перенести</button></div><div class="row"><button data-do="rift">До найближчого зсуву</button><button data-do="spot">До гарячої плями</button></div>
         <label class="warp"><input type="checkbox" id="c-w"><span>Подвійне клацання по мапі (M) переносить туди</span></label>
       </section>
       <section class="c-r"><div class="find"><input id="c-q" type="search" placeholder="Знайти річ" aria-label="Знайти річ" autocomplete="off"><button data-close>Закрити</button></div><div class="chips">${Object.entries(TABS).map(([k, [n]]) => `<button data-tab="${k}">${n}</button>`).join('')}</div><div class="things" id="c-i"></div><p class="foot" id="c-s" role="status">Клацни річ, щоб отримати її</p></section></div>`);

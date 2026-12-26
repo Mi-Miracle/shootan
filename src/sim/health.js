@@ -1,6 +1,7 @@
 import { HEALTH } from './config.js';
 import { ITEMS } from './items.js';
 import { clamp } from './rng.js';
+import { probe, scrub, stripColour, swallow } from './radiation.js';
 
 /*
  * Кров, рани, хвороби й ліки.
@@ -25,7 +26,7 @@ export const ILLS = {
   wound: { name: 'Зараження рани', about: 'На початку вистачить антисептика, далі лише антибіотики', fever: true, worse: 0.16, cure: 'abx', better: 0.5, hurt: 0.9, hurtAt: 35, wind: 0.75, cause: 'sepsis' },
   reaction: { name: 'Несумісна кров', about: 'Минає за хвилину. Адреналін рятує одразу', sickly: true, better: 1.2, cure: 'rush', fast: 12, hurt: 1.8, hurtAt: 0, wind: 0.6, cause: 'blood' },
 };
-export const MEDS = { abx: 'Антибіотики діють', pain: 'Знеболено', morphine: 'Морфін діє', rush: 'Адреналін діє', vitamins: 'Вітаміни діють', pep: 'Бадьорість: сили відновлюються швидше', coal: 'Вугілля діє', shield: 'Йодар виводить радіацію', veil: 'Тебе майже не видно', spring: 'Ноги пружинять', calm: 'Думки захищені', stone: 'Шкіра мов кора' };
+export const MEDS = { abx: 'Антибіотики діють', pain: 'Знеболено', morphine: 'Морфін діє', rush: 'Адреналін діє', vitamins: 'Вітаміни діють', pep: 'Бадьорість: сили відновлюються швидше', coal: 'Вугілля діє', shield: 'Йодар виводить радіацію', veil: 'Тебе майже не видно', spring: 'Ноги пружинять', calm: 'Думки захищені', stone: 'Шкіра мов кора', block: 'Йодид: пил не засвоюється', bind: 'Сорбент виводить радіацію зсередини', marrow: 'Кровотворення підсилено', settle: 'Нудоти нема', ward: 'Доза вдвічі менша' };
 export const stage = (level) => (level < 35 ? 'легка форма' : level < 70 ? 'середня' : 'важка');
 export const illName = (k, level) => (k === 'wound' && level >= 80 ? 'Сепсис' : ILLS[k].name);
 export const freshHealth = (rng) => ({ ills: {}, meds: {}, germs: 0, tie: 0, blood: 100, bleeding: 0, bloodType: rollBlood(rng), bloodKnown: false, vomitIn: 12, coughIn: 6, healthIn: 1, fever: false });
@@ -49,7 +50,7 @@ export function stepHealth(world, p, dt) {
   if (p.meds.pep) { out.wind *= 1.7; out.thirst *= 1.15; }
   p.germs = clamp(p.germs + (p.bleeding ? C.germsOpen : -C.germsClean) * dt, 0, 100);
   // Сите, тепле й невтомлене тіло стримує хворобу саме
-  const strong = p.food > 60 && p.water > 60 && p.blood > 60 && p.warmth > 50, guard = p.meds.vitamins ? 0.4 : 1; p.fever = false;
+  const strong = !(p.rad > 45) && p.food > 60 && p.water > 60 && p.blood > 60 && p.warmth > 50, guard = (p.meds.vitamins ? 0.4 : 1) * (1 + Math.max(0, (p.rad ?? 0) - 30) / 35); p.fever = false;
   if ((p.healthIn -= dt) <= 0) {
     p.healthIn += 1;
     if (!p.ills.wound && p.germs >= C.germsFrom && r.chance(p.germs * C.infect * guard)) { fallIll(world, p, 'wound', 10); p.germs = 0; }
@@ -80,12 +81,19 @@ export function medTrouble(world, p, it, has) {
   if (d.draw && p.blood < HEALTH.drawFrom) return 'Замало власної крові, щоб її здавати';
   if (d.tie && !p.bleeding) return 'Кров не йде';
   if (d.test && p.bloodKnown && !world.unknownBag(p)) return `Твоя група вже відома: ${bloodName(p.bloodType)}`;
+  if (d.scrub && (p.dust ?? 0) < 3) return 'Пилу на тобі немає';
+  if (d.wash && !world.nearWater(p) && !has(p, 'water')) return 'Мило без води не допоможе: стань біля води чи візьми пляшку';
   if (d.clean && !d.stopBleed && !p.germs && !p.ills.wound) return 'Рани чисті';
   return null;
 }
 /** Дія ліків. Повертає речі, які треба віддати гравцеві: [[предмет, поля]]. */
 export function treat(world, p, it) {
   const d = ITEMS[it.item], give = [];
+  if (d.scrub) { scrub(world, p, d.scrub); if (d.wash) world.rinse(p); }
+  if (d.strip) world.say(p, `Картка стала ${stripColour(p.rad ?? 0)}`);
+  if (d.flush) { p.rad = Math.max(0, p.rad - d.flush[0]); p.inner = Math.max(0, (p.inner ?? 0) - d.flush[1]); world.say(p, 'Кров промито: доза впала'); }
+  if (d.probe) probe(world, p, illName);
+  if (d.raw) swallow(world, p, d);
   if (d.blood) p.blood = Math.min(100, p.blood + d.blood);
   if (d.stopBleed) { p.bleeding = 0; p.tie = 0; p.germs *= 0.7; }
   if (d.clean) { p.germs = 0; if (p.ills.wound) { if (p.ills.wound < 35) { delete p.ills.wound; world.say(p, 'Рану очищено'); } else world.say(p, 'Запущено: потрібні антибіотики'); } }

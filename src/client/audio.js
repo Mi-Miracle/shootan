@@ -27,6 +27,10 @@ export class Sound {
     if (Math.random() < near.static * dt * 9) this.hiss(0.03, 5200, 0.1 * near.static, { type: 'highpass' }); if (geiger !== null && Math.random() < geiger * dt) this.hiss(0.007, 3600, 0.16, { type: 'bandpass', q: 1.4 }); if (storm > 0.5 && Math.random() < dt * 0.35) this.hiss(2.6, 240, 0.4 * storm, { end: 70 });
     if (this.hushed !== hushed) { this.hushed = hushed; this.out.gain.setTargetAtTime(this.volume * (hushed ? 0.1 : 1), this.ctx.currentTime, 0.25); }
   }
+  /** Радіометр попереджає: три короткі сигнали. */
+  alarm3() { for (let i = 0; i < 3; i++) this.tone(0.09, 2350, 2350, 0.09, { type: 'square', top: 6000, delay: i * 0.15 }); }
+  /** Подих у протигазі: вдих крізь фільтр, клапан, видих. k: наскільки важко дихати. */
+  mask(k, dt, pace) { if (!this.ctx || !k) { this.breathIn = 0.4; return; } if ((this.breathIn -= dt * (1 + pace * 0.22)) > 0) return; this.breathOut = !this.breathOut; this.breathIn = this.breathOut ? 1.9 : 1.5; if (this.breathOut) this.hiss(1.0, 620, 0.05 + k * 0.05, { type: 'bandpass', q: 0.9, end: 380 }); else { this.hiss(0.9, 1500, 0.035 + k * 0.05, { type: 'bandpass', q: 1.6, end: 2300 }); this.hiss(0.03, 900, 0.07, { type: 'bandpass', q: 3 }); } }
   /** Шептун у голові: гул і обривки шепоту то ліворуч, то праворуч. */
   whisper(k, dt) { if (!this.ctx) return; const T = performance.now() / 1000; this.hum('psy', 41 + Math.sin(T * 1.9) * 7, k * 0.12, 'sawtooth'); this.hum('psy2', 1730 + Math.sin(T * 3.1) * 260, k * k * 0.012); if (Math.random() < k * dt * 7) { const a = Math.random() * 6.283, e = this.ear; this.hiss(0.12 + Math.random() * 0.3, 1600 + Math.random() * 2600, 0.24 * k, { type: 'bandpass', q: 5, end: 900 + Math.random() * 2500, pos: { x: e.x + Math.cos(a) * 2, z: e.z + Math.sin(a) * 2 }, range: 12 }); } }
   /** Розряд сухого грому. */

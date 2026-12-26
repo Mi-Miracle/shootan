@@ -27,6 +27,12 @@ export const VOICES = {
   cow: { f: 118, size: 0.72, rough: 0.12, breath: 0.12, wet: 0, gain: 1.05 },
   chicken: { f: 520, size: 1.7, rough: 0.25, breath: 0.2, wet: 0, gain: 0.7 },
   hare: { f: 980, size: 1.6, rough: 0.35, breath: 0.4, wet: 0, gain: 0.6 },
+  twinwolf: { f: 232, size: 0.9, rough: 0.45, breath: 0.3, wet: 0.15, gain: 1 },
+  blindboar: { f: 60, size: 0.74, rough: 0.95, breath: 0.85, wet: 0.45, gain: 1.05 },
+  glowdeer: { f: 178, size: 1.0, rough: 0.12, breath: 0.7, wet: 0, gain: 0.9 },
+  ratwolf: { f: 760, size: 1.5, rough: 0.6, breath: 0.45, wet: 0.1, gain: 0.75 },
+  humpbear: { f: 44, size: 0.6, rough: 0.85, breath: 0.7, wet: 0.4, gain: 1.2 },
+  quilldog: { f: 246, size: 1.15, rough: 0.7, breath: 0.8, wet: 0.1, gain: 0.95 },
   man: { f: 112, size: 1, rough: 0.08, breath: 0.1, wet: 0, gain: 1 },
 };
 /* len: секунди, pitch і loud: криві [частка часу, значення], mouth: голосні по черзі, push: перевантаження */
@@ -101,6 +107,9 @@ const CALLS = {
   },
   hare: { scared: [{ len: [0.35, 0.6], pitch: [[0, 0.9], [0.3, 1.3], [1, 0.9]], loud: HIT, mouth: [E, A], push: 1.8, trem: [13, 0.06] }], death: DYING(1.1) },
 };
+/* Мутовані звірі кричать як їхні предки, але своїм голосом. Двоголов виє у два горла: дрижання дає друге. */
+const twice = (l, trem) => l.map((q) => ({ ...q, trem: q.trem ?? trem }));
+Object.assign(CALLS, { twinwolf: { ...CALLS.wolf, idle: twice(CALLS.wolf.idle.map((q) => ({ ...q, trem: undefined })), [7.5, 0.09]), angry: twice(CALLS.wolf.angry, [13, 0.12]) }, blindboar: CALLS.boar, glowdeer: { ...CALLS.deer, idle: twice(CALLS.deer.idle, [3.2, 0.05]) }, ratwolf: { idle: CALLS.fox.scared, angry: CALLS.dog.angry.slice(1), scared: CALLS.dog.scared, death: DYING(1.4) }, humpbear: CALLS.bear, quilldog: CALLS.dog });
 export const CRIES = Object.keys(CALLS);
 /** Форми голосу на цей настрій: чим більше варіантів, тим менше повторів. */
 const shapes = (kind, mood) => CALLS[kind]?.[mood] ?? (CALLS[kind] ? CALLS[kind].idle ?? CALLS[kind].scared : MOODS[mood] ?? MOODS.idle);

@@ -7,13 +7,15 @@ import { batter, firmness, guardOf, struck, wornList, wornStats } from './wear.j
 import { FIRE_LEVELS, FUEL, fireSlots, holdsWater, makeFire, maxFuel, modSlots, nourish, pour, sip, stepFires, stepHands } from './camp.js';
 import { burnOf, modeOf, stepGadgets, tweak } from './gadgets.js';
 import { sideOf, stepRadio, tune } from './radio.js';
+import { HERDS, pickBeast } from './beasts.js';
+import { METERS, freshRad, meterOf, swallow, vigour } from './radiation.js';
 import { gifts, makeStorm, riftsNear, stepRift, stepStorm } from './rift.js';
 import { benchesAt, craftTime } from './benches.js';
 import { bedSpot, digBed, finishTend, growBeds, plotAt, tend } from './garden.js';
 import { HARVEST, isFruit } from './wild.js';
 import { cast, emptyTrap, legacyRod, reel, setTrap, stepFish } from './fishing.js';
 import { emptySnare, lieDown, setSnare, wakeUp } from './pastimes.js';
-import { SLEEP, ANIMALS, BOXES, CAMP, FORAGE, GADGET, HANDS, HEAVY, LOADING, MATTER, SENSES, TICK, PLAYER, SURVIVAL, ZOMBIE, TAP, TIME, hourLength, LOOT } from './config.js';
+import { SLEEP, ANIMALS, BEAST, BOXES, RAD, CAMP, FORAGE, GADGET, HANDS, HEAVY, LOADING, MATTER, SENSES, TICK, PLAYER, SURVIVAL, ZOMBIE, TAP, TIME, hourLength, LOOT } from './config.js';
 import { drinkRaw, flowing, freshHealth, limp, medTrouble, numb, rollBlood, soil, stepDirty, stepHealth, treat } from './health.js';
 import { ATT, GEAR, ITEMS, FISTS, careTrouble, condWord, fed, fitsAtt, freeSlot, magFor, partFor, rollLoot, roughly, weaponStats } from './items.js';
 import { allItems, bulky, burden, canPlace, cargoSize, containersOf, countItem, findSpace, hasItem, inside, loaded, makeItem, maxStack, mergeInto, putInCargo, search, takeItem, worth } from './inventory.js';
@@ -59,6 +61,7 @@ export class World {
     for (let i = 0; i < ZOMBIE.hordes; i++) if (this.spawnZombie()) { const b = this.zombies.at(-1), n = this.rng.int(...ZOMBIE.horde); b.pack = makePack(this, b.x, b.z); for (let k = 1; k < n; k++) if (this.spawnZombie(b.pack)) this.zombies.at(-1).pack = b.pack; }
     while (this.zombies.length < ZOMBIE.count) this.spawnZombie();
     for (const [type, [groups, n]] of Object.entries(ANIMALS.herd)) for (let i = 0; i < groups; i++) spawnAnimals(this, type, n);
+    for (let i = 0, r = makeRng(seed + 88); i < BEAST.isle; i++) { const t = pickBeast(r.next()); spawnAnimals(this, t, HERDS[t][0]); }
   }
 
   newId() { return this.nextId++; }
@@ -67,8 +70,8 @@ export class World {
   drainEvents() { const e = this.events; this.events = []; return e; }
   get hour() { return this.time % 24; }
   nightness() { const h = this.hour; return h < 12 ? 1 - smoothstep(4.5, 6.5, h) : smoothstep(19.5, 21.5, h); }
-  make(item, count = 1, { ammo, mods, cond, dye, blood, known, own, made, water, dirty } = {}) {
-    const it = makeItem(this.newId(), item, count);
+  make(item, count = 1, { ammo, mods, cond, dye, blood, known, own, made, water, dirty, left } = {}) {
+    const it = makeItem(this.newId(), item, count); if (left !== undefined) it.left = left;
     if (ammo !== undefined) it.ammo = ammo;
     if (ITEMS[item].kind === 'weapon' || ITEMS[item].hp) it.cond = cond ?? 100;
     if (water) Object.assign(it, { water, dirty: !!dirty });
@@ -104,7 +107,7 @@ export class World {
     const s = this.rng.pick(near.length ? near : quiet.length ? quiet : this.map.spawns);
     Object.assign(p, {
       x: s.x, z: s.z, y: this.map.terrain.height(s.x, s.z), vx: 0, vy: 0, vz: 0, grounded: true, landing: 0,
-      yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, pace: 0, alive: true, vehicle: null, climb: null, rad: 0, dose: 0, field: 0, hum: 0, rift: null, gift: gifts({ gear: {} }),
+      yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, pace: 0, alive: true, vehicle: null, climb: null, ...freshRad(), hum: 0, rift: null, gift: gifts({ gear: {} }),
       hp: 100, food: 75, water: 70, stamina: 100, winded: false, ...freshHealth(this.rng), badWater: 0, strike: null, flashlight: false, nv: false,
       gear: Object.fromEntries(Object.keys(GEAR).map((k) => [k, null])), hotbar: new Array(PLAYER.hotbar).fill(null), held: null,
       cool: 0, trigger: false, action: null, kills: 0, deeds: {}, goals: [], stashes: [],
@@ -436,7 +439,7 @@ export class World {
     if (it.item === 'compass') { this.say(p, `Дивишся ${sideOf(-Math.sin(p.yaw), -Math.cos(p.yaw))}`); return; }
     if (d.kind === 'light') return this.lightTorch(p, it);
     if (it.item === 'alarm') return tweak(this, p, it, it.wait > 0 || it.ring > 0 ? 'off' : 'set', it.set ?? GADGET.alarm[1]);
-    if (it.item === 'harmonica') return tweak(this, p, it, 'play'); if (it.item === 'dosimeter') return tweak(this, p, it, 'power'); if (it.item === 'snare') return setSnare(this, p, f); if (it.item === 'fishtrap') return setTrap(this, p, f);
+    if (it.item === 'harmonica') return tweak(this, p, it, 'play'); if (METERS[it.item]) return tweak(this, p, it, 'power'); if (it.item === 'snare') return setSnare(this, p, f); if (it.item === 'fishtrap') return setTrap(this, p, f);
     if (['tuner', 'rod', 'spinrod'].includes(it.item)) { if (p.gear.carry !== it) return this.put(p, uid, { kind: 'gear', slot: 'carry' }); this.say(p, it.item !== 'tuner' ? 'Стань біля води, глянь на неї й тисни E' : 'Іди поволі й слухай: що ближче знахідка, то гучніше гуде'); return; }
     if (d.kind === 'find') { this.say(p, 'Діє сама, поки лежить у кишені'); return; }
     if (it.item === 'lighter') return tweak(this, p, it, 'flick');
@@ -571,7 +574,7 @@ export class World {
     p.water = clamp(p.water + (d.water ?? 0), 0, 100);
     p.hp = clamp(p.hp + (d.heal ?? 0), 0, 100);
     if (d.kind === 'medical') { const bad = medTrouble(this, p, it, has); if (bad) { this.say(p, bad); return; } }
-    const give = d.kind === 'medical' || d.raw ? treat(this, p, it) : []; if (d.kind !== 'medical') nourish(this, p, d.raw ? { ...d, med: null } : d); if (d.needs) takeItem(p, d.needs, 1);
+    const give = d.kind === 'medical' || d.raw ? treat(this, p, it) : []; if (d.kind !== 'medical') nourish(this, p, d.raw ? { ...d, med: null } : d); if (d.needs) takeItem(p, d.needs, 1); if (d.probe) { this.tidy(p); return; }
     if (it.dirty && !p.badWater && this.rng.chance(CAMP.dirty)) p.badWater = this.rng.range(25, 60);
     if (d.care) { const g = hasItem(p, a.target), was = g?.cond ?? 100; if (!g || careTrouble(it, g)) return; g.cond = Math.max(was, Math.min(d.care.max, was + d.care.add)); g.jam = false; this.say(p, `${ITEMS[g.item].name}: стан ${condWord(g.cond)}`); }
     if (d.uses && (it.left = (it.left ?? d.uses) - 1) > 0) return;
@@ -666,6 +669,10 @@ export class World {
   // ---------- вода й сховища ----------
   /** Набирає посудину або п'є з рук. Брудну воду знезаражує таблетка, якщо вона є. */
   drinkAt(p, dirty) {
+    if (dirty && p.field > 0.08) { // вода в брудному місці сама фонить
+      if (meterOf(p) && METERS[meterOf(p).item].alarm && !(this.time - (p.waterWarned ?? -9) < 0.12)) { p.waterWarned = this.time; p.cool = 0.5; this.say(p, 'Прилад тріщить над водою: пити її не можна. Натисни ще раз, якщо байдуже'); return; }
+      if (!this.canFill(p)) swallow(this, p, { inner: p.field * RAD.water });
+    }
     if (this.fillVessel(p, dirty) || p.water > 99) return; const pure = dirty && takeItem(p, 'chlorine', 1) > 0; if (dirty) drinkRaw(this, p, pure); else p.water = Math.min(100, p.water + TAP.sip);
     if (pure) { this.say(p, 'Знезаразив воду таблеткою'); this.tidy(p); } this.emit({ type: 'use', player: p.id, kind: 'drink' }); p.cool = 0.5;
   }
@@ -673,6 +680,9 @@ export class World {
     if (p.cool > 0) return; const w = tapWater(o); this.emit({ type: 'tap', x: o.x, y: o.y + 0.9, z: o.z, kind: w === null ? 'dry' : o.kind }); p.cool = 0.5; this.noise(o.x, o.z, 5, p);
     if (w === null) { this.say(p, 'Труби сухі, кран лише сичить'); return; } if (w === 'dirty' && !this.canFill(p) && p.water <= 99 && !has(p, 'chlorine')) this.say(p, 'Вода іржава й тхне: краще скип\'ятити або кинути таблетку'); this.drinkAt(p, w === 'dirty');
   }
+  /** Чи є тут де вмитися, і вода з пляшки, якщо нема. */
+  nearWater(p) { return p.y < 0.6 && this.map.terrain.height(p.x, p.z) < 0.5 || this.map.wells.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 3.5) || this.map.col.near(p.x, p.z, 2).some((c) => { const o = c.brk !== undefined && this.map.breakables[c.brk]; return o && TAPS[o.kind] && !o.ruin && tapWater(o) !== null; }); }
+  rinse(p) { if (!this.nearWater(p) && takeItem(p, 'water', 1)) this.giveOrDrop(p, this.make('bottle')); p.wet = Math.min(1, p.wet + 0.2); }
   /** Кран на кухонній тумбі: окрема дія, бо E відчиняє саму тумбу. */
   tapNear(p, id) { const o = this.map.breakables[id]; if (o && TAPS[o.kind] && !o.ruin && !this.broken.has(id) && Math.hypot(o.x - p.x, o.z - p.z) < BOXES.reach + 0.8 && Math.abs(o.y - p.y) < 1.7) this.useTap(p, o); }
   startOpen(p, o) {
@@ -923,11 +933,11 @@ export class World {
   // ---------- шкода ----------
   hurt(p, dmg, cause, bleed = false, from = null) {
     if (!p.alive || p.cheat?.god) return;
-    if (cause === 'zombie' || SPECIES[cause]) {
+    if (cause === 'zombie' || cause === 'quill' || SPECIES[cause]) {
       const v = this.carOf(p); if (v) { const had = v.att.doorL; if (!maul(this, v, from?.x ?? v.x, from?.z ?? v.z, dmg)) { if (had && !v.att.doorL) this.say(p, 'Твої двері вибито!'); return; } } // у кабіні дістають лише крізь вибиті двері водія
       const a = this.armorOf(p);
-      for (const g of struck(p, this.rng.next(), SPECIES[cause] && cause !== 'bear' && cause !== 'moose')) { for (const n of batter(g, dmg * 0.8)) this.say(p, `${n}: подерто вщент`); if (guardOf(g) > 0.12) break; } // броня не пускає удар далі
-      dmg *= (1 - a) * (p.gift?.hurt ?? 1) * (p.meds.stone ? 0.6 : 1); if (bleed && this.rng.chance(a)) bleed = false;
+      for (const g of struck(p, this.rng.next(), SPECIES[cause]?.h < 1.2)) { for (const n of batter(g, dmg * 0.8)) this.say(p, `${n}: подерто вщент`); if (guardOf(g) > 0.12) break; } // броня не пускає удар далі
+      if (SPECIES[cause]?.dirt) p.dust = Math.min(100, (p.dust ?? 0) + SPECIES[cause].dirt * (1 - a)); dmg *= (1 - a) * (p.gift?.hurt ?? 1) * (p.meds.stone ? 0.6 : 1); if (bleed && this.rng.chance(a)) bleed = false;
     }
     p.hp -= dmg;
     if (bleed) { p.bleeding = Math.min(3, p.bleeding + 1); p.blood = Math.max(0, p.blood - PLAYER.bloodHit); soil(p, cause === 'zombie' ? this.rng.range(20, 45) : SPECIES[cause] ? 25 : 8); }
@@ -1011,7 +1021,7 @@ export class World {
     if (!p.water) { dh -= c.starvePerSec; cause = 'thirst'; }
     if (p.warmth < SURVIVAL.coldAt) { dh -= SURVIVAL.coldPerSec * (1 - p.warmth / SURVIVAL.coldAt); cause = 'cold'; }
     const flow = flowing(p);
-    p.blood = clamp(p.blood + (flow ? -c.bloodPerSec * flow * rift.bleed : p.food > 30 && p.water > 30 ? c.bloodRegen : 0) * dt, 0, 100);
+    p.blood = clamp(p.blood + (flow ? -c.bloodPerSec * flow * rift.bleed : p.food > 30 && p.water > 30 ? c.bloodRegen * (p.meds.marrow ? 4 : 1) * vigour(p) : 0) * dt - (p.rad > 80 && !p.meds.marrow ? 0.05 * dt : 0), 0, 100);
     if (p.blood < c.bloodLow) { dh -= c.bloodFaint * (1 - p.blood / c.bloodLow); cause = 'bleed'; }
     if (!dh && p.food > 45 && p.water > 45 && !Object.keys(p.ills).length && p.warmth > 35) dh = c.regenPerSec;
     p.hp = p.cheat?.god ? 100 : Math.min(100, p.hp + dh * dt);

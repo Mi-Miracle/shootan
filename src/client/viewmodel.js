@@ -1,6 +1,7 @@
 import { FOODS } from '../sim/foods.js';
 import { FISH } from '../sim/fishing.js';
 import { RELICS } from '../sim/relics.js';
+import { RADITEMS } from '../sim/radgear.js';
 import * as THREE from 'three';
 import { MATS, P, lathe, merge } from './parts.js';
 import { GUN, OPTIC_LINE, itemKey, itemModel, magMouth } from './items3d.js';
@@ -55,6 +56,7 @@ const PALM = 0.0145, UP = { turn: [-H, 0, 0] }, HOLD = {
   rod: ['rod', { up: 0.46, dir: [-0.1, 0.62, -0.95] }], spinrod: ['rod', { up: 0.46, dir: [-0.1, 0.62, -0.95] }], keepnet: ['handle'], fishtrap: ['hug'], tacklebox: ['handle'], ...Object.fromEntries([...Object.keys(FISH).filter((k) => !FISH[k].cut), 'fillet', 'friedfillet', 'dryfish', 'glowfillet', 'gutline', 'fishline', 'braidline', 'fishhook', 'bonehook', 'spoonlure', 'bobber', 'worm', 'maggot'].map((k) => [k, ['tray']])), tuner: ['rod', { up: 0.115, dir: [-0.12, 0.9, -0.42] }], dosimeter: ['tray'], snare: ['tray'], iodar: ['wrap'], leadcase: ['tray'], friedfish: ['tray'],
   flare: ['rod', { up: 0.3, dir: [-0.12, 0.93, -0.3] }], lamp: ['tray'], ...Object.fromEntries(['lighter', 'alarm', 'jerky', 'pemmican', 'cloth', 'nails', 'wire', 'glue', 'powder', 'ammo39', 'ammo939'].map((k) => [k, ['tray']])), harmonica: ['tray'], waterskin: ['wrap', { up: 0.1 }], tanned: ['hug', { near: 0 }], board: ['hug', { near: 0, turn: [0, H, 0] }], grill: ['hug', { near: 0, tilt: 0.7 }], ...Object.fromEntries(['tripod', 'spit', 'rack', 'logseat', 'canopy'].map((k) => [k, ['hug', { near: 0, turn: [0, H, 0] }]])),
   ...Object.fromEntries(Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'box').map((k) => [k, k === 'toolcase' ? ['handle'] : ['hug', { low: 0.3, near: 0 }]])),
+  ...Object.fromEntries(Object.keys(RADITEMS).map((k) => [k, ['tray']])), ...Object.fromEntries(['marrow', 'wardpen'].map((k) => [k, ['wrap', { turn: [H, 0, 0] }]])), flush: ['wrap', { up: 0.05 }], decon: ['wrap', { up: 0.05 }], wolfbrew: ['wrap', { up: 0.05 }], glowantler: ['wrap', { turn: [H, 0, 0], up: 0 }], hogplate: ['hug', { near: 0 }], leadlining: ['hug', { near: 0 }], ...Object.fromEntries(['filterdust', 'filtergas', 'filtercombo', 'filterrag'].map((k) => [k, ['tray']])), oxycell: ['wrap', { up: 0.05 }],
   door: ['hug', { turn: [0, H, 0], tilt: 0.95 }], hood: ['hug', { tilt: 0.95 }], trunk: ['hug', { tilt: 0.95 }], wheel: ['hug', { tilt: 0.9 }],
 };
 /** Де середина магазина за глибиною на висоті y. */

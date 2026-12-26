@@ -180,7 +180,7 @@ const soilBody = (o, x, y, z, c, n2) => {
 function paintUpper(o) {
   const top = C(o.top), skin = C(o.skin), K = cutFor(o.cut), long = !!K.long;
   return (x, y, z, c) => {
-    const ax = Math.abs(x), n2 = noise2(x * 48, y * 48 + z * 41, 8), bare = (y > 0.86 && ax > 0.2 && cutOf(ax, y, long) > -0.002) || (y > 1.455 && Math.hypot(x, z - 0.012) < 0.0655);
+    const ax = Math.abs(x), n2 = noise2(x * 48, y * 48 + z * 41, 8), bare = (y > 0.86 && ax > (K.skirt ? 0.27 : 0.2) && cutOf(ax, y, long) > -0.002) || (y > 1.455 && Math.hypot(x, z - 0.012) < 0.0655);
     if (bare) c.copy(skin).multiplyScalar(0.9 + n2 * 0.14);
     else {
       c.copy(top); pattern(o.tp, x, y, z, c); c.multiplyScalar(0.86 + n2 * 0.2);

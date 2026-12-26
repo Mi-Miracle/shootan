@@ -7,6 +7,9 @@ html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(
 button, input, select { font: inherit; color: inherit; pointer-events: auto; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, .38)); }
+.visor { position: absolute; inset: 0; opacity: 0; transition: opacity .4s; }
+.visor.wide { opacity: .92; background: radial-gradient(ellipse 72% 78% at 50% 47%, transparent 78%, rgba(10, 12, 12, .55) 90%, rgba(6, 7, 7, .96) 100%); }
+.visor.two { opacity: .95; background: radial-gradient(ellipse 60% 74% at 50% 48%, transparent 74%, rgba(12, 14, 11, .6) 90%, rgba(7, 8, 6, .97) 100%); }
 .vig.blood { background: radial-gradient(ellipse at center, transparent 35%, rgba(120, 14, 8, .75)); opacity: 0; }
 .compass { position: absolute; top: 14px; left: 50%; width: 320px; margin-left: -160px; height: 26px; overflow: hidden; mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); text-shadow: 0 1px 3px #000; }
 .compass div { position: absolute; left: 128px; display: flex; } .compass span { width: 64px; text-align: center; } .compass .m { color: var(--dim); font-size: 12px; line-height: 20px; }

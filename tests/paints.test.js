@@ -3,9 +3,10 @@ import test from 'node:test';
 import { ARTS, PAINTS, lookOf } from '../src/sim/paints.js';
 import { VEHICLES, makeCar } from '../src/sim/vehicles.js';
 import { World } from '../src/sim/world.js';
-import { generateWorld } from '../src/sim/worldgen.js';
+import { ZoneMap } from '../src/sim/zone.js';
 
-const setup = (type) => { const w = new World({ map: generateWorld(3), zombies: 0, seed: 1 }), p = w.addPlayer('p', { x: 0, z: 0, yaw: 0 }); w.vehicles.length = 0; const v = makeCar(w, { type, x: p.x + 2.2, z: p.z, yaw: 0 }, true); v.y = p.y; w.vehicles.push(v); return { w, p, v }; };
+const map = new ZoneMap();
+const setup = (type) => { const w = new World({ map, seed: 1 }), p = w.addPlayer('p'); w.life.visit(900, 8200); w.happen.next = w.storm.t = 1e9; Object.assign(p, { x: 900, z: 8200, y: map.terrain.height(900, 8200) + 0.05, vehicle: null, cheat: { god: true } }); w.vehicles.length = 0; const v = makeCar(w, { type, x: p.x + 2.2, z: p.z, yaw: 0 }, true); v.y = p.y; w.vehicles.push(v); return { w, p, v }; };
 const kit = (w, p) => { const it = w.make('airbrush'); p.gear.carry = it; return it; };
 
 test('з заводу «Сапсан» і «Яструб» уже з малюнком, решта авто без', () => {

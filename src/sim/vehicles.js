@@ -205,7 +205,7 @@ function strike(v, rx, rz, nx, nz, bounce, other = null, ox = 0, oz = 0) {
 const circles = (v) => { const d = VEHICLES[v.type], r = d.wid / 2 * 0.96, off = d.len / 2 - r; return [r, [-off, 0, off].map((k) => toWorld(v, 0, k))]; };
 
 export function stepCar(world, v, dt) {
-  const d = VEHICLES[v.type], D = DRIVE[v.type], p = v.driver === null ? null : world.players.get(v.driver), I = p?.input, T = world.map.terrain;
+  const d = VEHICLES[v.type], D = DRIVE[v.type], p = v.driver === null ? null : world.players.get(v.driver), I = p?.board ? { ...p.input, mz: 0, mx: 0, jump: true } : p?.input, T = world.map.terrain;
   if (!p && v.settled) return;
   const ok = p && !v.cut && !carTrouble(v), gas = ok ? I.mz : 0, hand = !!I?.jump || !p, h = d.h * 0.36;
   v.throttle = gas; v.locked = hand && !!p;

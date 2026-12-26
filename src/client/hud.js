@@ -1,3 +1,4 @@
+import { doorOpen, exitDoor } from '../sim/seats.js';
 import { homeOf } from '../sim/base.js';
 import { knownTo } from '../sim/happenings.js';
 import { ITEMS } from '../sim/items.js';
@@ -48,7 +49,7 @@ export class Hud {
         <div class="act" id="act"><span></span><div><i></i></div></div>
         <div class="stats">${Object.entries(SHAPES).map(([k, d]) => `<div class="st" id="s-${k}"><u></u><svg viewBox="0 0 24 24"><defs><clipPath id="c-${k}"><rect x="0" y="0" width="24" height="24"/></clipPath></defs><path class="bg" d="${d}"/><path class="fg" d="${d}" clip-path="url(#c-${k})"/></svg></div>`).join('')}</div>
         <div class="ills" id="ills"></div><div class="sense" id="sense"><div id="eye"><svg viewBox="0 0 24 24"><path d="${EYE}"/></svg><i></i></div><div id="ear"><svg viewBox="0 0 24 24"><path d="${EAR}"/></svg><i></i></div></div><div class="stam"><i id="stam"></i></div><div class="bar" id="bar"></div>
-        <div class="dash" id="dash" hidden><div class="spd"><b id="d-s">0</b>км/год</div><div class="meter"><i id="d-f"></i></div><p id="d-t"></p><p class="k"><kbd>E</kbd>вийти <kbd>Alt</kbd>меню авто <kbd>V</kbd>камера <kbd>F</kbd>фари <kbd>H</kbd>сигнал <kbd>Пробіл</kbd>ручник</p></div>
+        <div class="dash" id="dash" hidden><div class="spd"><b id="d-s">0</b>км/год</div><div class="meter"><i id="d-f"></i></div><p id="d-t"></p><p class="k"><kbd>E</kbd><span id="d-out">відчинити двері</span> <kbd>Alt</kbd>меню авто <kbd>V</kbd>камера <kbd>F</kbd>фари <kbd>H</kbd>сигнал <kbd>Пробіл</kbd>ручник</p></div>
       </div>
       <nav class="tabs" id="tabs" hidden><button data-t="inv">Інвентар</button><button data-t="notes">Блокнот</button><button data-t="radio">Рація</button><button data-t="map">Мапа</button><button data-t="">Закрити</button></nav>
       <div class="nap" id="nap"></div>
@@ -95,7 +96,7 @@ export class Hud {
     const bar = me.hotbar.map((u, i) => { const it = u && hasItem(me, u); if (!it) return `<div class="slot"><em>${i + 1}</em></div>`; const d = ITEMS[it.item], n = d.mag || d.cap ? '' : countItem(me, it.item) > 1 ? countItem(me, it.item) : ''; return `<div class="slot ${me.held === u ? 'on' : ''}"><em>${i + 1}</em><img src="${this.icons.get(it)}" alt="${d.name}"><small>${n}</small></div>`; }).join('');
     const gps = has(me, 'compass'), chart = has(me, 'map'), rig = !!myRadio(me); this.set('rg', rig, (v) => { this.$('tabs').querySelector('[data-t="radio"]').disabled = !v; }); this.set('gp', gps, (v) => { this.$('compass').hidden = !v; }); this.set('mp', chart, (v) => { this.$('tabs').querySelector('[data-t="map"]').disabled = !v; });
     this.set('bar', bar, (v) => { this.$('bar').innerHTML = v; });
-    this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; });
+    this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; }); if (car) this.set('dout', doorOpen(car, exitDoor(car, me.seat ?? 'seat')), (v) => { this.$('d-out').textContent = v ? 'вийти' : 'відчинити двері'; });
     if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.car.update(car, world.ticks); this.$('dash').classList.toggle('in', !!this.inside); this.set('ds', Math.round(kmh(car)), (v) => { this.$('d-s').textContent = v; }); this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad || (car.cut && car.driver !== null && 'Двигун заглушено: завести можна в меню авто') || (car.driver !== null && footing(world, car)) || (this.inside ? '' : `${D.name}: пальне ${Math.round(car.fuel)} л, стан ${Math.round(car.hp)}%`), (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
     this.me = me; this.cheats.step(); this.inv.update(world, me, t); this.notes.update(world, me); this.rig.update(world, me); this.shop.update(world, me); if (!this.mapv.el.hidden) { this.mapv.events = knownTo(world, me); this.mapv.home = homeOf(world, me); this.mapv.draw(me, lastCar, gps); }
     this.set('pr', prompt, (v) => { this.$('prompt').innerHTML = v; }); this.set('sc', scope, (v) => { const l = this.$('lens'); l.hidden = !v; l.className = `lens ${v === true ? '' : v || ''}`; });

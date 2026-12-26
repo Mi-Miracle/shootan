@@ -151,7 +151,7 @@ test('машина їде, повертає, гальмує, випускає в
   const [w, p, v] = carTest(); assert.equal(carTrouble(v), null); w.enterCar(p, v); const x = v.x, z = v.z, f = v.fuel, yaw = v.yaw;
   w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.hypot(v.x - x, v.z - z) > 6, `${Math.hypot(v.x - x, v.z - z)}`); assert.ok(v.speed > 4 && v.fuel < f); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) < 0.5);
   w.setInput('p', { mz: 0.4, mx: 1 }); run(w, 0.5); assert.ok(v.yaw < yaw, 'праворуч'); w.setInput('p', { jump: true }); run(w, 4); assert.ok(Math.abs(v.speed) < 0.1, `${v.speed}`);
-  w.action('p', { type: 'interact' }); assert.equal(p.vehicle, null); run(w, 0.5); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) > 1);
+  w.setInput('p', {}); w.action('p', { type: 'interact' }); assert.equal(p.vehicle, v.uid, 'спершу двері'); assert.ok(v.open.doorL); run(w, 0.5); w.action('p', { type: 'interact' }); assert.equal(p.vehicle, v.uid, 'встає не вмить'); run(w, 1.2); assert.equal(p.vehicle, null); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) > 1); run(w, 2); assert.ok(!v.open?.doorL, 'двері зачинилися самі');
 });
 test('без деталей не їде, після ремонту їде', () => {
   const [w, p, v] = carTest(); v.att.battery = null; v.fuel = 0; w.enterCar(p, v); w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.abs(v.speed) < 3); w.leaveCar(p); w.setInput('p', {});

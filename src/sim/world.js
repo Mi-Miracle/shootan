@@ -1,6 +1,6 @@
 import { lamps, stepLight, toggleLight, toggleNv } from './light.js';
 import { deed } from './journal.js';
-import { forbids, havenAt, insult, stepFolk, stepHaven } from './haven.js';
+import { forbids, havenAt, havensOf, insult, stepFolk, stepHaven } from './haven.js';
 import { fallPerson, struckPerson, talkable } from './people.js';
 import { givesWork, stepTasks, taskAct } from './tasks.js';
 import { TRADERS, chat, counterOf, trade } from './trade.js';
@@ -24,7 +24,7 @@ import { FORTS, buildFort, fortSpot, homeOf, paneKey, razeFort, stepBase, useFor
 import { clearGuests } from './guests.js';
 import { closed, gateway, hang, hold, lockAct, onLock, passes, stepGuard } from './guard.js';
 import { cabinAct, running, spark } from './cabin.js';
-import { aimSide, exitAt, exitDoor, keepRunning, seatOf, sitter, swingDoor } from './seats.js';
+import { aimSide, board, exitAt, exitDoor, getOut, keepRunning, seatOf, sitter, stepBoard, swingDoor } from './seats.js';
 import { barred, carAct, fitAlarm, jolt, lidAt, rattle, stepCars, useLid } from './carlock.js';
 import { makeHappen, stepHappen, wakeHappen } from './happenings.js';
 import { gifts, makeStorm, riftsNear, stepRift, stepStorm } from './rift.js';
@@ -117,7 +117,7 @@ export class World {
   /** Гравець вийшов із гри онлайн: речі й місце чекають на нього. */
   leave(id) { const p = this.players.get(id); if (!p) return; if (p.vehicle !== null) this.leaveCar(p); p.action = null; delete p.queue; this.players.delete(id); this.away.set(id, p); }
   /** Повернувся: стає там, де вийшов. */
-  comeBack(id) { const p = this.away.get(id); if (!p) return null; this.away.delete(id); Object.assign(p, { input: { ...NO_INPUT }, vehicle: null, action: null }); this.players.set(id, p); this.life?.visit(p.x, p.z); return p; }
+  comeBack(id) { const p = this.away.get(id); if (!p) return null; this.away.delete(id); Object.assign(p, { input: { ...NO_INPUT }, vehicle: null, action: null, board: null }); this.players.set(id, p); this.life?.visit(p.x, p.z); return p; }
 
   /** Місце появи на великій мапі: околиця випадкового села, де є куди поставити авто. */
   zoneSpawn(at) {
@@ -184,7 +184,7 @@ export class World {
   action(id, a) {
     const p = this.players.get(id);
     if (!p) return;
-    if (a.type === 'respawn') { if (!p.alive) { const h = a.home && homeOf(this, p); this.respawn(p, h ? h.at : null, !!h); this.emit({ type: 'spawn', player: id }); } return; }
+    if (a.type === 'respawn') { if (!p.alive) { const h = a.home && homeOf(this, p); this.respawn(p, h ? h.at : havensOf(this.map)[0]?.start ?? null, !!h); this.emit({ type: 'spawn', player: id }); } return; }
     if (!p.alive) return;
     switch (a.type) {
       case 'hot': { const uid = p.hotbar[a.i]; if (uid) this.useItem(p, uid); break; }
@@ -706,7 +706,7 @@ export class World {
     if (f.kind === 'crate') return this.emit({ type: 'open', player: p.id, uid: f.ref.uid, mat: 'metal', big: false, x: f.ref.x, y: f.ref.y + 0.5, z: f.ref.z });
     if (f.kind === 'fort') return useFort(this, p, f.ref);
     if (f.kind === 'bed') { const same = p.sit?.id === f.ref.id; if (!same && !sitDown(this, p, f.ref)) return; if (SLEEP.beds.includes(f.ref.kind) && (same || REST[f.ref.kind].lie)) lieDown(this, p); return; }
-    if (f.kind === 'exit') return this.leaveCar(p);
+    if (f.kind === 'exit') return getOut(this, p);
     if (f.kind === 'car') return f.part ? useLid(this, p, f.ref, f.part) : f.door ? this.useSide(p, f.ref, f) : barred(p, f.ref) ? rattle(this, p, f.ref) : this.say(p, 'Підійди збоку до дверей');
     if (f.kind === 'port') return usePort(this, p, f.ref, f.what);
     if (f.kind === 'ladder') return this.grabLadder(p, f.ref);
@@ -952,21 +952,21 @@ export class World {
   /** Двері чи сидіння, на яке дивиться гравець. */
   useSide(p, v, f) {
     if (barred(p, v)) return rattle(this, p, v); if (Math.abs(v.speed) > 1.5) return this.say(p, 'Авто їде');
-    if (f.seat) { if (sitter(v, f.seat) !== null) return this.say(p, 'Місце зайняте'); this.enterCar(p, v, f.seat); if (p.vehicle === v.uid) swingDoor(this, v, f.door, false); return; } swingDoor(this, v, f.door, !v.open?.[f.door]);
+    if (f.seat) { if (sitter(v, f.seat) !== null) return this.say(p, 'Місце зайняте'); if (f.seat === 'seat' && v.att.seat === null) return this.say(p, 'Немає сидіння водія'); return board(this, p, v, f.seat, f.door); } swingDoor(this, v, f.door, !v.open?.[f.door]);
   }
   enterCar(p, v, seat = 'seat') {
     standUp(p);
-    if (sitter(v, seat) !== null) return; if (barred(p, v)) return rattle(this, p, v); const drives = seat === 'seat';
+    if (sitter(v, seat) !== null) return; if (barred(p, v)) return rattle(this, p, v); const drives = seat === 'seat'; p.board = null;
     if (drives && v.att.seat === null) { this.say(p, 'Немає сидіння водія'); return; }
     const c = p.gear.carry; if (c) { p.gear.carry = null; if (!this.stow(p, c, true, false)) { if (bulky(c)) this.dropNear(p, c); else p.gear.carry = c; } } p.action = null;
     p.seat = seat; if (drives) { v.driver = p.id; v.cut = false; v.settled = false; } else (v.riders ??= {})[seat] = p.id; p.vehicle = v.uid; p.crouched = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
     const ran = v.idle > 0; this.emit({ type: 'enter', player: p.id, x: v.x, y: v.y, z: v.z, ran: ran || !drives }); if (!drives) return; const t = carTrouble(v); if (!t && !ran) spark(v); this.say(p, t ?? `${VEHICLES[v.type].name}: ${DRIVES[DRIVE[v.type].drive]} привід`); if (v.idle > 0) v.idle = 0;
   }
   leaveCar(p) {
-    const v = this.carOf(p); p.vehicle = null;
+    const v = this.carOf(p); p.vehicle = null; p.board = null;
     if (!v) return;
     const seat = p.seat ?? 'seat', ran = v.driver === p.id && running(v); if (v.driver === p.id) { v.driver = null; v.throttle = 0; v.horn = false; if (ran) { keepRunning(v); if (p.alive) this.say(p, v.alarm ? 'Двигун працює. Замкни авто брелком, і він заглухне' : 'Двигун працює: заглушити можна в меню авто (Alt)'); } } else if (v.riders) for (const k of Object.keys(v.riders)) if (v.riders[k] === p.id) delete v.riders[k]; p.seat = null;
-    const d = VEHICLES[v.type], side = (d.wid / 2 + 0.55) * (seatOf(v.type, seat).at[0] < 0 ? -1 : 1), mid = exitAt(v, seat); swingDoor(this, v, exitDoor(v, seat), true, 1.2);
+    const d = VEHICLES[v.type], side = (d.wid / 2 + 0.55) * (seatOf(v.type, seat).at[0] < 0 ? -1 : 1), mid = exitAt(v, seat); { const e = exitDoor(v, seat); swingDoor(this, v, e, true); if (v.open?.[e]) (v.shutIn ??= {})[e] = 1.2; }
     for (const [lx, lz] of [[side, mid], [-side, mid], [0, d.len / 2 + 0.6], [0, -d.len / 2 - 0.6]]) {
       const [x, z] = toWorld(v, lx, lz);
       if (!this.map.col.clear(v.x, v.y + 1.1, v.z, x, v.y + 1.1, z)) continue;
@@ -1035,7 +1035,7 @@ export class World {
 
   kill(p, cause) {
     if (p.vehicle !== null) this.leaveCar(p);
-    standUp(p); p.hp = 0; p.alive = false; p.strike = null; p.climb = null; p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
+    standUp(p); p.hp = 0; p.alive = false; p.strike = null; p.climb = null; p.board = null; p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
     for (const [slot, g] of Object.entries(p.gear)) {
       p.gear[slot] = null;
       if (g) this.placeLoot(g, p.x + this.rng.range(-0.9, 0.9), p.y + 0.6, p.z + this.rng.range(-0.9, 0.9));
@@ -1064,6 +1064,7 @@ export class World {
 
   /** Сам рух, без решти життя: його ж повторює екран гравця онлайн. Повертає, чи біжить. */
   movePlayer(p, I, dt) {
+    if (p.board) I = { ...NO_INPUT, yaw: I.yaw, pitch: I.pitch, crouch: p.crouched };
     const c = PLAYER; let sprint = false; p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54);
     const v = p.vehicle === null ? null : this.carOf(p), fromX = p.x, fromZ = p.z;
     if (v) {
@@ -1139,7 +1140,7 @@ export class World {
     p.hp = p.cheat?.god ? 100 : Math.min(100, p.hp + dh * dt);
     if (p.hp <= 0) { this.kill(p, cause); return; }
 
-    if (p.action?.type === 'rounds') this.stepRounds(p, dt); else if (p.action?.type === 'fluid') stepPour(this, p, dt); else if (p.action?.type === 'fish' && (stepFish(this, p, dt), true)); else if (p.action && (p.action.t += dt) >= p.action.dur) this.finishAction(p);
+    stepBoard(this, p, dt); if (p.action?.type === 'rounds') this.stepRounds(p, dt); else if (p.action?.type === 'fluid') stepPour(this, p, dt); else if (p.action?.type === 'fish' && (stepFish(this, p, dt), true)); else if (p.action && (p.action.t += dt) >= p.action.dur) this.finishAction(p);
     shutLid(this, p); p.cool -= dt;
     if (p.vehicle === null && !p.climb) { if (p.queue && this.rewind && p.input.fire) this.rewind(p, () => this.stepWeapon(p, sprint, dt)); else this.stepWeapon(p, sprint, dt); }
   }
@@ -1358,7 +1359,7 @@ export class World {
     this.nextId = Math.max(data.nextId, this.nextId);
     for (const p of data.players) {
       const q = this.addPlayer(p.id, p); if (!lamps(this, q).length && !q.lampGiven) { q.lampGiven = true; this.stow(q, this.make('penlight')); } this.vehicles = data.vehicles; const car = p.vehicle !== null && this.vehicles.find((v) => v.uid === p.vehicle);
-      if (car) { q.vehicle = car.uid; q.seat = p.seat ?? 'seat'; this.leaveCar(q); }
+      q.board = null; if (car) { q.vehicle = car.uid; q.seat = p.seat ?? 'seat'; this.leaveCar(q); }
       if (data.v < 6) for (const i of ['map', 'compass']) { const it = this.make(i); if (!this.stow(q, it, false)) this.lost = [...this.lost ?? [], [it, q]]; } // раніше мапа й компас були завжди
     }
     for (const v of this.vehicles) for (const s of slotsOf(v.type)) if (v.att[s] === undefined) v.att[s] = this.make(partFor(s)); for (const v of this.vehicles) for (const s of racksOf(v.type)) v.att[s] ??= null; // раніше двері, капот і двигун не були окремими речами

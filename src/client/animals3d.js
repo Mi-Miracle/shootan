@@ -1,3 +1,4 @@
+import { setLevel, steady } from './lod.js';
 import * as THREE from 'three';
 import { SPECIES } from '../sim/animals.js';
 import { ANIMALS } from '../sim/config.js';
@@ -180,7 +181,7 @@ export class AnimalView {
     for (const a of world.animals) {
       const d = Math.hypot(a.x - cam.x, a.z - cam.z); if (d > (a.type === 'hare' || a.type === 'chicken' ? 80 : 170)) continue;
       seen.add(a.id); let m = this.map.get(a.id); if (!m) { m = new AnimalModel(a.type); m.root.position.set(a.x, a.y, a.z); m.yaw = a.yaw; m.root.scale.setScalar(0.94 + a.seed * 0.12); this.map.set(a.id, m); this.scene.add(m.root); }
-      const P0 = m.root.position, k = Math.min(1, dt * 18); P0.set(lerp(P0.x, a.x, k), lerp(P0.y, a.y, k), lerp(P0.z, a.z, k)); m.yaw += (((a.yaw - m.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * Math.min(1, dt * 12); m.root.rotation.y = m.yaw; m.pose(a, dt, t);
+      const P0 = m.root.position, k = Math.min(1, dt * 18); P0.set(lerp(P0.x, a.x, k), lerp(P0.y, a.y, k), lerp(P0.z, a.z, k)); m.yaw += (((a.yaw - m.yaw + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI) * Math.min(1, dt * 12); m.root.rotation.y = m.yaw; setLevel(m.root, (m.lv = steady(d, m.lv))); m.root.visible = d < 12 || (a.x - cam.x) * (cam.fx ?? 0) + (a.z - cam.z) * (cam.fz ?? 0) > -d * 0.3; if (m.root.visible || a.state === 'dead') m.pose(a, dt, t);
       if (a.state === 'dead' && a.dead > ANIMALS.carcass - 10) P0.y -= (a.dead - ANIMALS.carcass + 10) * 0.05;
     }
     for (const [id, m] of this.map) if (!seen.has(id)) { this.scene.remove(m.root); m.skin?.skeleton.dispose(); this.map.delete(id); }

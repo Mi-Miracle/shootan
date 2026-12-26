@@ -1,3 +1,4 @@
+import { setLevel, steady } from './lod.js';
 import * as THREE from 'three';
 import { P, ball, cap, merge, MATS } from './parts.js';
 import { PROPS, propMats } from './props3d.js';
@@ -66,7 +67,7 @@ export class Folk {
   lie(T) { // на спині, голова на подушці, рука на животі
     const { b } = this.h; this.root.position.set(this.f.x - Math.sin(this.yaw) * 0.86, this.f.y + 0.13, this.f.z - Math.cos(this.yaw) * 0.86); this.root.rotation.set(Math.PI / 2, this.yaw, 0, 'YXZ'); b.neck.rotation.set(-0.2, 0, 0); b.head.rotation.set(-0.12 + Math.sin(T * 0.5) * 0.02, 0.25, 0); b.chest.rotation.set(Math.sin(T * 1.1) * 0.02, 0, 0); b.hips.rotation.set(0, 0, 0); b.spine.rotation.set(0, 0, 0); b.legR.rotation.set(0, 0, 0.04); b.legL.rotation.set(0, 0, -0.04); b.armR.rotation.set(0.5, 0, 0.1); b.foreR.rotation.set(1.2, 0, -0.9); b.armL.rotation.set(0.08, 0, 0.05); if (this.h.lids) this.h.lids.visible = true;
   }
-  detail(d) { const near = d < 26; if (near === this.near) return; this.near = near; for (const m of [...this.h.hands, ...this.h.shoes, this.h.headMesh]) m.castShadow = near; this.h.eyes.visible = near; }
+  detail(d) { setLevel(this.root, (this.lv = steady(d, this.lv))); const near = d < 26; if (near === this.near) return; this.near = near; for (const m of [...this.h.hands, ...this.h.shoes, this.h.headMesh]) m.castShadow = near; this.h.eyes.visible = near; }
   /** Обидві кисті на зброї: місце зброї задано, руки тягнуться до неї. */
   hold() {
     this.root.updateMatrixWorld(true); this.root.getWorldQuaternion(this.inv ??= new THREE.Quaternion()).invert(); const g = this.gun, b = this.h.b;
@@ -113,7 +114,7 @@ const worn = (z) => Object.values(z.att).map((a) => (a ? itemKey(a) : '')).join(
 /** Усі, хто стоїть довкола камери. Тіла складаємо по одному, щоб не затинатися. */
 export class FolkView {
   constructor(scene, map) {
-    this.scene = scene; this.map = new Map(); this.range = 130; this.next = 0; const L = havensOf(map); // у меню складаємо всіх наперед: перше обличчя рахується довго
+    this.scene = scene; this.map = new Map(); this.range = 130; this.near = 190; this.next = 0; const L = havensOf(map); // у меню складаємо всіх наперед: перше обличчя рахується довго
     this.wait = [...L.flatMap((h) => h.folk), ...L.flatMap((h) => Array.from({ length: h.watch.length }, (_, i) => ({ id: `${h.id}-g${i}`, kind: 'guard' }))).filter((f, i, l) => l.findIndex((o) => Folk.guise(o) === Folk.guise(f)) === i), ...Object.entries(OUTFITS).flatMap(([side, l]) => l.map((_, i) => ({ id: `warm${side}${i}`, kind: 'man', look: outfit(side, i) })))].reverse();
   }
   shot(id) { const b = this.map.get(id); if (b) b.kick = 1; }
@@ -121,7 +122,7 @@ export class FolkView {
     if (dt === 0 && this.wait.length) { const b = new Folk({ x: 0, y: 0, z: 0, yaw: 0, ...this.wait.pop() }); b.h.body.skeleton.dispose(); }
     const seen = new Set(); let built = t < this.next;
     for (const z of world.zombies) {
-      if (!z.side) continue; const id = z.face.id, d = Math.hypot(z.x - cam.x, z.z - cam.z); if (d > 190) continue; let b = this.map.get(id); if (b && (b.z !== z || b.wear !== worn(z))) { this.drop(id); b = null; }
+      if (!z.side) continue; const id = z.face.id, d = Math.hypot(z.x - cam.x, z.z - cam.z); if (d > this.near) continue; let b = this.map.get(id); if (b && (b.z !== z || b.wear !== worn(z))) { this.drop(id); b = null; }
       if (!b) { if (built) continue; built = true; this.next = t + 0.12; b = new Man(z); this.map.set(id, b); this.scene.add(b.root); if (z.state === 'dead') b.update(cam, null, 1, t); } seen.add(id); b.detail(d); b.root.visible = d < 8 || (z.x - cam.x) * cam.fx + (z.z - cam.z) * cam.fz > -4; if (b.root.visible) b.update(cam, null, dt, t);
     }
     const L = world.map.folk ?? [];

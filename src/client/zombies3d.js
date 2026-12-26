@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Human, LOOK_COUNT, WEAR, clothMat, dressed, gloveOf, handGeo, skinMat, warmCuts, wearBone, wearMesh, zombieLook } from './human.js';
 import { GLOVES, RIGID } from './wardrobe.js';
 import { itemKey, putOn } from './items3d.js';
+import { setLevel, steady } from './lod.js';
 
 import { MUT, ghost, mutate } from './mutants3d.js';
 import { KINDS } from '../sim/zombies.js';
@@ -21,6 +22,7 @@ export class Body {
     this.gear = []; for (const s of ['head', 'face', 'body', 'vest', 'legs', 'feet', 'back']) { const it = A[s]; if (!it) continue; const l = putOn(this.h, it); if (this.fat && wearBone(it.item)) { const q = l[0]; if (s === 'vest') { q.scale.set(1.45, 1.05, 1.72); q.position.y += 0.05; q.rotation.x = -0.12; } else if (s === 'back') q.position.z += 0.07; } this.gear.push(...l); } this.limp = (z.id % 3) * 0.13; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.near = null;
   }
   detail(d) { // дрібниці видно лише зблизька
+    setLevel(this.root, (this.lv = steady(d, this.lv)));
     const near = d < 28, shadow = d < 60 && !this.faded; if (this.extra) for (const q of this.extra) q.visible = d < 90; for (const q of this.gear) q.visible = d < 90; if (near === this.near && shadow === this.sh) return; this.near = near; this.sh = shadow;
     for (const m of [...this.h.hands, this.h.eyes]) m.visible = near || d < 45; this.h.body.castShadow = shadow; this.h.headMesh.castShadow = near; for (const m of [...this.h.hands, ...this.h.shoes]) m.castShadow = near;
   }

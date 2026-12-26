@@ -34,7 +34,7 @@ export class CarRadio {
     return !o.bad && !el.paused && el.readyState > 2;
   }
   unplug(o) { if (!o.el) return; const el = o.el; el.onerror = el.onloadedmetadata = null; el.pause(); el.removeAttribute('src'); el.load(); o.g2.disconnect(); o.el = o.url = null; o.bad = 0; }
-  chain() { const c = this.sound.ctx, g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 900; f.connect(g).connect(p).connect(this.sound.out); return { g, f, p }; }
+  chain(bus = 'radio') { const c = this.sound.ctx, g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 900; f.connect(g).connect(p).connect(this.sound.buses[bus].in); return { g, f, p }; }
   stop(o) { const t = this.sound.ctx.currentTime; o.g.gain.setTargetAtTime(0, t, 0.04); for (const s of [o.src, o.air, ...(o.osc ?? [])]) s?.stop(t + 0.3); setTimeout(() => { this.unplug(o); o.p.disconnect(); }, 300); }
   /** inside: номер авто, у салоні якого вухо. on: чи грає гра. */
   update(world, inside, on) {
@@ -52,7 +52,7 @@ export class CarRadio {
     }
     // Сигнали: тон тримається, доки натиснуто
     for (const v of world.vehicles) { const go = on && v.horn && Math.hypot(v.x - e.x, v.z - e.z) < 260; let o = this.horns.get(v.uid); if (!go) { if (o) { this.stop(o); this.horns.delete(v.uid); } continue; }
-      if (!o) { this.horns.set(v.uid, (o = this.chain())); o.osc = (TONES[v.type] ?? [370, 466]).filter(Boolean).flatMap((f) => [f, f * 1.007]).map((f) => { const q = c.createOscillator(), g = c.createGain(); q.type = VEHICLES[v.type].mass > 1900 ? 'sawtooth' : 'square'; q.frequency.setValueAtTime(f * 0.94, c.currentTime); q.frequency.setTargetAtTime(f, c.currentTime, 0.02); g.gain.value = 0.3; q.connect(g).connect(o.f); q.start(); return q; }); }
+      if (!o) { this.horns.set(v.uid, (o = this.chain('cars'))); o.osc = (TONES[v.type] ?? [370, 466]).filter(Boolean).flatMap((f) => [f, f * 1.007]).map((f) => { const q = c.createOscillator(), g = c.createGain(); q.type = VEHICLES[v.type].mass > 1900 ? 'sawtooth' : 'square'; q.frequency.setValueAtTime(f * 0.94, c.currentTime); q.frequency.setTargetAtTime(f, c.currentTime, 0.02); g.gain.value = 0.3; q.connect(g).connect(o.f); q.start(); return q; }); }
       this.place(o, v, 260, v.uid === inside, 0.32, true); if (v.uid === inside) o.f.frequency.setTargetAtTime(2200, c.currentTime, 0.02); }
     for (const uid of this.horns.keys()) if (!world.vehicles.some((v) => v.uid === uid)) { this.stop(this.horns.get(uid)); this.horns.delete(uid); }
   }

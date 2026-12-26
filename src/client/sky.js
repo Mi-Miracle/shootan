@@ -50,6 +50,8 @@ export class Sky {
     }));
     this.under = 0; this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
   }
+  /** S: { range, map, every } або null: без тіней. */
+  setShadows(S) { this.sun.castShadow = !!S; if (!S) return; const s = this.sun.shadow; if (s.mapSize.x !== S.map) { s.mapSize.set(S.map, S.map); s.map?.dispose(); s.map = null; } this.setShadowRange(S.range); }
   setShadowRange(r) { this.range = r; const c = this.sun.shadow.camera; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); c.updateProjectionMatrix(); }
 
   update(hour, focus, t, rain = 0, storm = 0) {

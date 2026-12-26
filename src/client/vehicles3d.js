@@ -1,3 +1,4 @@
+import { levels, setLevel, steady } from './lod.js';
 import * as THREE from 'three';
 import { ITEMS } from '../sim/items.js';
 import { PORTS, VEHICLES, travel } from '../sim/vehicles.js';
@@ -391,6 +392,7 @@ export function showCaps(m, v, bay, dt = 9) {
 }
 
 const G_HATCH = new Set(Object.keys(SPEC).filter((t) => !SPEC[t].trunk && !SPEC[t].bed));
+const NOCAST = new Set(['inner', 'seat', 'ambient', 'engine', 'carb', 'gen', 'rad', 'battery', 'mirrorL', 'mirrorR']); // усе це ховається в тіні самого кузова
 const OFF = ['bumperF', 'bumperR', 'hood', 'trunk', 'mirrorL', 'mirrorR'], PANELS = ['hood', 'trunk', 'doorL', 'doorR'], UNDER = ['engine', 'carb', 'gen', 'rad', 'battery'];
 export function carModel(v) {
   const G = build(v.type), V = VEHICLES[v.type], root = new THREE.Group(), body = new THREE.Group(), color = carColor(v.raw ? ['raw', 0] : [v.type, v.color]); root.rotation.order = 'YXZ'; root.add(body);
@@ -399,7 +401,7 @@ export function carModel(v) {
   const part = {}, web = Array.from({ length: 8 }, () => new THREE.Vector3()), panes = {}, skin = [];
   for (const [n, g] of Object.entries(G.part)) { // деталі на власних осях, щоб могли відвиснути
     const pivot = new THREE.Group(), q = add(g, M, true, pivot), B = g.boundingBox, c = n === G.lid && G.lidded ? G.hinge : n === G.back ? [0, G.bed ? B.min.y + 0.02 : B.max.y - 0.02, G.bed ? (B.min.z + B.max.z) / 2 : B.min.z + 0.02] : B.getCenter(new THREE.Vector3()).toArray(); if (n.startsWith('bumper')) c[0] = V.wid / 2 - 0.2;
-    pivot.position.set(...c); q.position.set(-c[0], -c[1], -c[2]); body.add(pivot); part[n] = pivot; pivot.mesh = q; pivot.home = c; skin.push(q);
+    pivot.position.set(...c); q.position.set(-c[0], -c[1], -c[2]); body.add(pivot); part[n] = pivot; pivot.mesh = q; pivot.home = c; skin.push(q); if (NOCAST.has(n)) q.castShadow = false;
   }
   const wind = webMat(web); for (const [n, g] of Object.entries(G.panes)) { const with_ = n === 'rear' && G.hatch ? part[G.back] : null, q = panes[n] = add(g, n === 'front' ? wind : glassMat, false, with_ ?? body); if (with_) q.position.set(...with_.home.map((k) => -k)); q.renderOrder = 2; skin.push(q); }
   const lamps = [add(G.lampL, lampOff, false), add(G.lampR, lampOff, false)], tail = [add(G.tailL, tailOff, false), add(G.tailR, tailOff, false)]; skin.push(...lamps, ...tail);
@@ -411,11 +413,18 @@ export function carModel(v) {
   return { root, body, caps, part, panes, web, screens, lamps, tail, rim, wheels, holes, skin, paint, lampAt: G.lampAt, floor: SPEC[v.type].sill + 0.07, lid: G.lid, back: G.back, bed: G.bed, swing: { hood: 0, trunk: 0, win: 0 }, travel: travel(v.type), dyes: {}, gone: {}, marks: new Map(), sig: '', bumps: '[]' };
 }
 const ray = new THREE.Raycaster(), QT = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1);
+/** Ставить авто рівень деталей k. Зім'яті копії кожного рівня лишаються в запасі, щоб на межі відстаней нічого не рахувати знову. */
+function detailCar(m, k) {
+  if (m.lod === k) return; let whole = true; const D = m.dents;
+  for (const q of m.skin) { const u = q.userData; u.full ??= u.base; const L = k ? levels(u.full) : [u.full]; if (!L) { whole = false; continue; } const base = L[k]; if (base === u.base) continue; if (q.geometry !== u.base) (u.kept ??= new Map()).set(u.base, q.geometry); u.base = base; const kept = u.kept?.get(base); u.kept?.delete(base); q.geometry = kept ?? (D?.length ? dented(base, D) : base); }
+  for (const w of m.wheels) setLevel(w, k); for (const s of Object.values(m.racks ?? {})) setLevel(s.g, k); m.lod = whole ? k : -1;
+}
+const forget = (q) => { for (const g of q.userData.kept?.values() ?? []) g.dispose(); q.userData.kept?.clear(); };
 /** Приводить модель до стану v.wear. Важке робить лише тоді, коли з'явилися нові пошкодження. */
 export function applyWear(m, v) {
   const W = v.wear; if (!W) return;
   const bumps = JSON.stringify(W.dents), sig = bumps + JSON.stringify([W.web, W.holes, W.glass, W.off, Object.entries(v.att).map(([s, a]) => [s, !!a, a?.dye])]); if (sig === m.sig) return; m.sig = sig;
-  if (bumps !== m.bumps) { m.bumps = bumps; for (const q of m.skin) { const base = q.userData.base, old = q.geometry === base ? null : q.geometry; if (W.dents.length) q.geometry = dented(base, W.dents, old); else { old?.dispose(); q.geometry = base; } } }
+  if (bumps !== m.bumps) { m.bumps = bumps; m.dents = W.dents; for (const q of m.skin) { forget(q); const base = q.userData.base, old = q.geometry === base ? null : q.geometry; if (W.dents.length) q.geometry = dented(base, W.dents, old); else { old?.dispose(); q.geometry = base; } } }
   const none = (n) => v.att[n] === null; m.gone = { leftD: none('doorL'), rightD: none('doorR'), rear: none('trunk') && !SPEC[v.type].trunk && !SPEC[v.type].bed };
   for (const n of [...PANELS, ...UNDER, 'seat']) { const q = m.part[n]; if (!q) continue; q.visible = !none(n); const dye = String(v.att[n]?.dye ?? ''); if (PANELS.includes(n) && m.dyes[n] !== dye && (dye || m.dyes[n])) { m.dyes[n] = dye; m.spare?.[n]?.dispose(); if (dye) { const M = [...MATS]; M[5] = carPaint(carColor(v.att[n].dye), 0.24); (m.spare ??= {})[n] = M[5]; q.mesh.material = M; } else q.mesh.material = m.part.body.mesh.material; } }
   for (const n of OFF) { const q = m.part[n]; if (!q) continue; const s = W.off[n] ?? 0, lid = n === m.lid; q.visible = s < 2 && !none(n === 'mirrorL' ? 'doorL' : n === 'mirrorR' ? 'doorR' : n); q.rotation.set(lid && s ? 0.3 : 0, lid && s ? 0.03 : 0, n.startsWith('bumper') && s ? 0.13 : 0); }
@@ -452,7 +461,7 @@ export class CarView {
       if (!m && Math.hypot(v.x - cam.x, v.z - cam.z) > 300) continue; // на великій мапі авто десятки: моделі лише для ближніх
       if (!m) { m = carModel(v); m.type = v.type; m.raw = !!v.raw; this.map.set(v.uid, m); this.scene.add(m.root); }
       const d = Math.hypot(v.x - cam.x, v.z - cam.z); m.root.visible = d < 260; if (!m.root.visible) continue;
-      const V = VEHICLES[v.type], mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; for (const o of m.screens) o.visible = d < 55 && !v.raw; if (m.part.ambient) m.part.ambient.visible = d < 30 && v.driver !== null && v.att.battery !== null; { const live = mine && !v.raw, I = idleMats(v.type); if (live) this.gauges.update(v, world.hour, Math.round(17 - world.nightness() * 11 - world.weather.rain * 4), world.nightness(), dt, world.ticks); m.screens[0].material = live ? this.gauges.mat : I[0]; m.screens[1].material = live ? this.gauges.deck(v.type).mat : I[1]; } if (v.dome && (mine || d < near)) { near = mine ? -1 : d; glow = m; } if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const A = m.swing, O = v.open ?? {}; for (const k of ['hood', 'trunk', 'win']) A[k] += clamp((O[k] ? 1 : 0) - A[k], -dt * (k === 'win' ? 1.1 : 2.2), dt * (k === 'win' ? 1.1 : 1.8)); const bay = d < 40 && !(v.att.hood && !W.off.hood && A.hood < 0.02); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk && A.trunk < 0.02) : bay); // здалеку салону не видно, а мотор лише без капота
+      const V = VEHICLES[v.type], mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; detailCar(m, (m.lv = steady(Math.max(0, d - V.len / 2), m.lv))); applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; for (const o of m.screens) o.visible = d < 55 && !v.raw; if (m.part.ambient) m.part.ambient.visible = d < 30 && v.driver !== null && v.att.battery !== null; { const live = mine && !v.raw, I = idleMats(v.type); if (live) this.gauges.update(v, world.hour, Math.round(17 - world.nightness() * 11 - world.weather.rain * 4), world.nightness(), dt, world.ticks); m.screens[0].material = live ? this.gauges.mat : I[0]; m.screens[1].material = live ? this.gauges.deck(v.type).mat : I[1]; } if (v.dome && (mine || d < near)) { near = mine ? -1 : d; glow = m; } if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const A = m.swing, O = v.open ?? {}; for (const k of ['hood', 'trunk', 'win']) A[k] += clamp((O[k] ? 1 : 0) - A[k], -dt * (k === 'win' ? 1.1 : 2.2), dt * (k === 'win' ? 1.1 : 1.8)); const bay = d < 40 && !(v.att.hood && !W.off.hood && A.hood < 0.02); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk && A.trunk < 0.02) : bay); // здалеку салону не видно, а мотор лише без капота
       for (const c of Object.values(m.caps)) c.g.visible = false; if (d < 45) showCaps(m, v, bay, dt);
       m.root.position.set(P0.x, P0.y, P0.z); m.root.rotation.set(v.pitch, v.yaw, v.roll);
       m.body.position.y = (v.driver !== null || v.idle > 0) && v.fuel > 0 ? Math.sin(performance.now() * 0.09) * 0.0016 : 0; // дрижання двигуна
@@ -471,7 +480,7 @@ export class CarView {
   }
   /** Копія деталі для уламка, що відлетів: геометрія з центром у нулі та її матеріали. */
   scrap(uid, name) { const m = this.map.get(uid), q = m?.part[name]?.mesh; if (!q) return null; const g = q.geometry.clone().center(); return { geo: g, mat: q.material }; }
-  drop(m) { this.scene.remove(m.root); for (const q of m.skin) if (q.geometry !== q.userData.base) q.geometry.dispose(); m.paint.dispose(); for (const q of Object.values(m.spare ?? {})) q.dispose(); }
+  drop(m) { this.scene.remove(m.root); for (const q of m.skin) forget(q); for (const q of m.skin) if (q.geometry !== q.userData.base) q.geometry.dispose(); m.paint.dispose(); for (const q of Object.values(m.spare ?? {})) q.dispose(); }
   get(uid) { return this.map.get(uid); }
   clear() { for (const m of this.map.values()) this.drop(m); this.map.clear(); }
 }

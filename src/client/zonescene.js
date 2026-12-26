@@ -4,7 +4,8 @@ import { redness, segDistance, woods } from '../sim/geography.js';
 import { ZONE_BLOCKS } from '../sim/blocks.js';
 import { Builder } from '../sim/worldgen.js';
 import { LANDMARK } from '../sim/zone.js';
-import { Grass, PickSync, buildPatch, groundMaterial, lodStep, makeWater, plantGeo, propGeo } from './scenery.js';
+import { Grass, PickSync, buildPatch, crowdStep, groundMaterial, lodStep, makeWater, plantGeo, propGeo } from './scenery.js';
+import { Crowd, allow } from './lod.js';
 import { propMats } from './props3d.js';
 import { mergeGeometries } from './parts.js';
 import { shadeCanvas } from './textures.js';
@@ -57,7 +58,11 @@ export function buildZone(map, scene, renderer, sky) {
   // ---------- далека земля: сітка 94 м на всю Зону ----------
   const FN = 257, FS = map.cfg.size / (FN - 1), far = T.rough(FN); { // великі річки й озеро теж тут, дрібниці ні
     const pos = new Float32Array(FN * FN * 3), col = new Float32Array(FN * FN * 3), idx = []; for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const k = j * FN + i, x = i * FS - half, z = j * FS - half, h = far[k]; pos.set([x, h - 0.7, z], k * 3); groundColor(x, z, h, 0, col, k * 3); const w = woods(x, z) * 0.35; for (let c = 0; c < 3; c++) col[k * 3 + c] *= 0.86 - w; if (i < FN - 1 && j < FN - 1) idx.push(k, k + FN, k + 1, k + 1, k + FN, k + FN + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, distant(new THREE.MeshLambertMaterial({ vertexColors: true }), 1, gate('vertex'))); m.frustumCulled = false; scene.add(m);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const mat = distant(new THREE.MeshLambertMaterial({ vertexColors: true }), 1, gate('vertex')), Q = 32;
+    for (let J = 0; J < FN - 1; J += Q) for (let I = 0; I < FN - 1; I += Q) { // квадрати по 3 км: те, що за спиною, відеокарта не чіпає
+      const part = new THREE.BufferGeometry(), own = [], box = new THREE.Box3(), v = new THREE.Vector3(); for (let j = J; j < J + Q; j++) { const o = (j * (FN - 1) + I) * 6; own.push(...idx.slice(o, o + Q * 6)); } for (const k of ['position', 'normal', 'color']) part.setAttribute(k, g.attributes[k]); part.setIndex(own);
+      for (const k of own) box.expandByPoint(v.fromArray(pos, k * 3)); part.boundingBox = box; part.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); scene.add(new THREE.Mesh(part, mat));
+    }
   }
   const farHeight = (x, z) => { const X = Math.min(FN - 1.001, Math.max(0, (x + half) / FS)), Z = Math.min(FN - 1.001, Math.max(0, (z + half) / FS)), i = X | 0, j = Z | 0, fx = X - i, fz = Z - j, k = j * FN + i; return lerp(lerp(far[k], far[k + 1], fx), lerp(far[k + FN], far[k + FN + 1], fx), fz); };
 
@@ -74,6 +79,7 @@ export function buildZone(map, scene, renderer, sky) {
   };
 
   // ---------- силуети й орієнтири ----------
+  const marks = [];
   { const win = [], plain = [], cube = (x0, y0, z0, x1, y1, z1, tint, windows, at) => {
       const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), n = g.attributes.position.count, u = g.attributes.uv, N2 = g.attributes.normal, c = new Float32Array(n * 3), a = new Float32Array(n * 2), w = [x1 - x0, y1 - y0, z1 - z0]; for (let i = 0; i < n; i++) { c.set(tint, i * 3); a.set(at, i * 2); const L = Math.abs(N2.getX(i)) > 0.5 ? w[2] : w[0]; if (Math.abs(N2.getY(i)) > 0.5) u.setXY(i, 0.1, 0.1); else u.setXY(i, u.getX(i) * Math.round(L / 3.6), u.getY(i) * Math.round(w[1] / 3)); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aAt', new THREE.BufferAttribute(a, 2)); (windows ? win : plain).push(g); };
     const TINT = { rust: [0.34, 0.2, 0.13], metal: [0.36, 0.37, 0.37], brick: [0.36, 0.17, 0.12], plasterW: [0.55, 0.52, 0.44], plasterY: [0.5, 0.38, 0.17], tileW: [0.5, 0.52, 0.48], concrete: [0.36, 0.36, 0.34], trim: [0.68, 0.65, 0.57], panel: [0.44, 0.43, 0.38] };
@@ -86,7 +92,7 @@ export function buildZone(map, scene, renderer, sky) {
     // Орієнтири не міняються ні зблизька, ні здалеку
     const farMats = propMats.map((m) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return distant(c, 0.42); }), sets = new Map();
     for (const s of map.plan.structs) { const type = { stack: `stack:${s.opt.h}:${s.opt.r}`, cooling: s.opt.full ? 'cooling' : 'coolingcut', wheel: 'ferris', duga: `duga:${s.opt.n}:${s.opt.step}:${s.opt.h}`, pylon: 'pylon' }[s.type]; if (!type || !LANDMARK.test(type)) continue; if (!sets.has(type)) sets.set(type, []); sets.get(type).push(s); }
-    for (const [type, list] of sets) { const im = new THREE.InstancedMesh(propGeo(type), farMats, list.length); list.forEach((s, i) => im.setMatrixAt(i, new THREE.Matrix4().makeRotationY(s.rot * Math.PI / 2).setPosition(s.x, T.at(s.x, s.z, T.feats(s.x - 4, s.z - 4, s.x + 4, s.z + 4)), s.z))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
+    for (const [type, list] of sets) { const im = new THREE.InstancedMesh(propGeo(type), farMats, list.length); list.forEach((s, i) => im.setMatrixAt(i, new THREE.Matrix4().makeRotationY(s.rot * Math.PI / 2).setPosition(s.x, T.at(s.x, s.z, T.feats(s.x - 4, s.z - 4, s.x + 4, s.z + 4)), s.z))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); im.updateMatrixWorld(true); marks.push(new Crowd(im)); }
     const pts = []; for (let i = 1; i < (sets.get('pylon') ?? []).length; i++) { const [a, b] = [sets.get('pylon')[i - 1], sets.get('pylon')[i]], l = Math.hypot(b.x - a.x, b.z - a.z); if (l > 380) continue; const Y = [a, b].map((s) => farHeight(s.x, s.z)); for (const [y, L] of [[20, 6.3], [25, 7.5], [30, 4.9]]) for (const s of [-1, 1]) { let last = null; for (let k = 0; k <= 12; k++) { const t = k / 12, p = [lerp(a.x, b.x, t) + s * L, lerp(Y[0], Y[1], t) + y - 1.8 - Math.sin(t * Math.PI) * 7, lerp(a.z, b.z, t)]; if (last) pts.push(...last, ...p); last = p; } } }
     if (pts.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3)); const w = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#2a2c2d' })); w.frustumCulled = false; scene.add(w); }
   }
@@ -152,7 +158,7 @@ export function buildZone(map, scene, renderer, sky) {
   };
   const look = (id) => patches.get(Math.floor(id / 16384))?.look(id) ?? [];
   const update = (cam) => {
-    eye.copy(cam); const own = map.chunkAt(cam.x, cam.z); build(own && !patches.has(own.ci) ? 400 : 5); forest(cam.x, cam.z); grass.update(cam.x, cam.z); for (const p of patches.values()) lodStep(p.lods, cam, reach); water.position.x = water.at.x = cam.x; water.position.z = water.at.y = cam.z;
+    eye.copy(cam); const own = map.chunkAt(cam.x, cam.z); build(own && !patches.has(own.ci) ? 400 : 5); forest(cam.x, cam.z); grass.update(cam.x, cam.z); allow(60); for (const p of patches.values()) { lodStep(p.lods, cam, reach); crowdStep(p.lods, cam); } for (const c of marks) c.step(cam); water.position.x = water.at.x = cam.x; water.position.z = water.at.y = cam.z;
   };
   return { grass, water, time, update, sync, look, build, patches, setReach: (v) => { reach = v; for (const p of patches.values()) for (const l of p.lods) l.on = -1; } };
 }

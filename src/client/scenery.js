@@ -14,6 +14,7 @@ import './dens3d.js';
 import { PIT, mound } from '../sim/village.js';
 import './village3d.js';
 import { wreckGeo, wreckMats } from './vehicles3d.js';
+import { Crowd } from './lod.js';
 
 let DETAIL = null;
 /** Земля з дрібною фактурою. paint: код, що домальовує поверхню (дороги великої мапи). */
@@ -159,7 +160,7 @@ function* plants(map, group, lods, note, cardsOf = null) {
       const [kx, kz] = key.split('|').map(Number), N = [make(near[0], kind === 'rock' ? stone : bark, false, true), make(near[1], leaf[kind], true, true)].filter(Boolean), F = far ? [make(far[0], bark), make(far[1], leaf[kind], true)].filter(Boolean) : null, C = card ? [make(card.geo, card.mat, true)] : null;
       for (const f of [...F ?? [], ...C ?? []]) f.castShadow = false;
       if (F) lods.push({ x: (kx + 0.5) * CH, z: (kz + 0.5) * CH, near: N, far: F, cut: map.zone ? 48 : 95, max: kind === 'bush' ? (map.zone ? 170 : 230) : C ? 150 : 9e9, card: C });
-      else if (map.zone) lods.push({ x: (kx + 0.5) * CH, z: (kz + 0.5) * CH, near: N, far: [], cut: 330, max: 9e9 });
+      else if (map.zone) lods.push({ x: (kx + 0.5) * CH, z: (kz + 0.5) * CH, near: N, far: [], cut: 330, max: 9e9, crowds: N.map((im) => new Crowd(im)) });
     }
     yield;
   }
@@ -203,7 +204,7 @@ function* details(map, group, lods, note) {
   for (const [k, list] of sets) {
     const [cx, cz, type, level] = k.split('|'), room = level !== '', geo = propGeo(type), im = new THREE.InstancedMesh(geo, type === 'wreck' ? rust : ['pane', 'shards'].includes(type) ? glassSide : propMats, list.length);
     list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); list.forEach((m, i) => { if (m.brk !== undefined) note(m.brk, im, i, m, true, m.after); }); im.castShadow = !room && !quiet.has(type.split(':')[0]); im.receiveShadow = true; if (type === 'pane') im.renderOrder = 1;
-    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier', 'dumpster'].includes(type) || /^(sign|ladder|mural|downpipe):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } groups.get(g).add(im); if (++made % 24 === 0) yield;
+    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier', 'dumpster'].includes(type) || /^(sign|ladder|mural|downpipe):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(), crowds = (q2.userData.crowds = []); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], crowds, cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } const q2 = groups.get(g); q2.add(im); q2.userData.crowds.push(new Crowd(im)); if (++made % 24 === 0) yield;
   }
   // Дроти між стовпами провисають
   const pts = []; for (const [a, b] of map.wires) for (const s of [-0.6, 0.6]) { const o = (p) => [p.x - ox + Math.sin(p.rot) * s + Math.cos(p.rot) * 0.1, p.y + 6.93, p.z - oz + Math.cos(p.rot) * s - Math.sin(p.rot) * 0.1], A = o(a), B = o(b); let last = A; for (let i = 1; i <= 10; i++) { const t = i / 10, c = A.map((v, k) => v + (B[k] - v) * t); c[1] -= Math.sin(t * Math.PI) * 0.5; pts.push(...last, ...c); last = c; } }
@@ -293,7 +294,7 @@ export class PickSync {
 export function* buildPatch(map, ground, breakables, cardsOf) {
   const group = new THREE.Group(), lods = [], ox = map.ox ?? 0, oz = map.oz ?? 0, move = new THREE.Matrix4().makeTranslation(ox, 0, oz); group.position.set(ox, 0, oz); group.add(ground); yield; yield* buildingMeshes(map, group, lods); yield;
   // Де намальовано кожну крихку річ: номер з map.breakables дає список інстансів
-  const seen = new Map(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), show = (r, on) => { r.im.setMatrixAt(r.i, on ? r.m : HIDE); r.im.instanceMatrix.needsUpdate = true; };
+  const seen = new Map(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), show = (r, on) => { if (r.im.crowd) { r.im.crowd.set(r.i, on ? r.m : null); return; } r.im.setMatrixAt(r.i, on ? r.m : HIDE); r.im.instanceMatrix.needsUpdate = true; };
   const note = (id, im, i, m, near, after = false) => { if (id === undefined) return; if (!seen.has(id)) seen.set(id, []); const r = { im, i, m: m.clone(), near, after }; seen.get(id).push(r); if (after) show(r, false); };
   yield* plants(map, group, lods, note, cardsOf); const cutWires = yield* details(map, group, lods, note), stumps = new Map();
   const flip = (id, gone, broken) => {
@@ -310,6 +311,8 @@ export function lodStep(lods, cam, reach) {
     for (const m of l.near) m.visible = k === 0; for (const m of l.far) m.visible = k === 1; for (const m of l.card ?? []) m.visible = k === 2;
   }
 }
+/** Перекладає речі видимих ділянок за рівнями деталей. Викликати, коли матриці ділянки вже пораховано. */
+export function crowdStep(lods, cam) { for (const l of lods) if (l.on === 0 && l.crowds) for (const c of l.crowds) c.step(cam); }
 export function makeWater(scene, time, size = 4000) {
   const at = { value: new THREE.Vector2() }, water = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshPhongMaterial({ color: '#3a5f68', transparent: true, opacity: 0.86, shininess: 90, specular: '#8fa6ad' })); water.at = at.value;
   water.material.onBeforeCompile = (s) => {

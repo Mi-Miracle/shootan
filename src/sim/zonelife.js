@@ -28,24 +28,24 @@ export class ZoneLife {
   keeps(l) { return l.spot < 0; }
 
   /** Одразу складає все ближнє навколо точки (поява, завантаження). */
-  visit(x, z) { this.map.focus([{ x, z }], 9); this.meet(); }
+  visit(x, z) { this.map.focus([{ x, z }, ...this.world.players.values()].filter((p) => Number.isFinite(p.x)), 9); this.meet(); }
   // Ділянки, яких цей світ ще не бачив (мапа могла скласти їх для титульного краєвиду чи попередньої гри)
   meet() { for (const ch of this.map.chunks.values()) if (ch.life !== this) { ch.life = this; this.arrive(ch); } }
   // Ділянку щойно складено: прибрати зламане, поставити авто
   arrive(ch) {
-    const w = this.world; for (const o of ch.breakables) if (w.broken.has(o.id)) for (const c of o.cols) c.gone = true;
+    const w = this.world; for (const o of ch.breakables) if (w.broken.has(o.id)) for (const c of o.cols) c.gone = true; if (w.replica) return; // решту надішле сервер
     for (const b of ch.buildings) if (b.hearth) { let f = w.fires.find((q) => Math.hypot(q.x - b.hearth.x, q.z - b.hearth.z) < 1); if (!f) w.fires.push(f = makeFire(w, b.hearth.x, this.map.terrain.height(b.hearth.x, b.hearth.z), b.hearth.z)); f.level = Math.max(2, f.level); f.keep = true; } // вогнище селища не гасне
     if (!this.seen.has(ch.ci)) { this.seen.add(ch.ci); for (const c of ch.cars) w.vehicles.push(makeCar(w, c, c.ready)); }
   }
 
   step(dt) {
     const w = this.world; this.herdIn -= dt; if ((this.wait -= dt) > 0) return; this.wait = 0.25;
-    const at = [...w.players.values()]; if (!at.length) return; this.map.focus(at, 1); this.meet();
+    const at = [...w.players.values()]; if (!at.length) return; this.map.focus(at, 1); this.meet(); if (w.replica) return; const cap = ZONE_LIFE.zombies * Math.min(3, at.length);
     const near = (ci) => at.some((p) => Math.abs(this.map.cell(p.x) - ci % this.map.n) <= ZONE_LIFE.active && Math.abs(this.map.cell(p.z) - Math.floor(ci / this.map.n)) <= ZONE_LIFE.active);
     for (const ci of this.active.keys()) if (!near(ci)) this.sleep(ci);
     let one = this.fresh ? 99 : 1; for (const ch of this.map.chunks.values()) if (!this.active.has(ch.ci) && near(ch.ci) && one-- > 0) this.wake(ch); this.fresh = false;
     w.zombies = w.zombies.filter((z) => !w.farFromPlayers(z.x, z.z, 460)); 
-    this.slain = this.slain.filter(([ci, t]) => { if (w.time - t < BACK) return true; const ch = this.active.has(ci) && this.map.chunks.get(ci); return !!ch && w.zombies.length < ZONE_LIFE.zombies && !this.zombie(ch, 70); }); // вбитий вертається на свою ділянку, але не на очах
+    this.slain = this.slain.filter(([ci, t]) => { if (w.time - t < BACK) return true; const ch = this.active.has(ci) && this.map.chunks.get(ci); return !!ch && w.zombies.length < cap && !this.zombie(ch, 70); }); // вбитий вертається на свою ділянку, але не на очах
     if (this.herdIn < 0) { for (const [k, l] of this.fallen) { const q = l.filter(([, t]) => w.time - t < PEOPLE.back); if (q.length) this.fallen.set(k, q); else this.fallen.delete(k); } this.herdIn = 4; this.herds(); }
   }
   // Гравець підійшов: лут за зерном ділянки, зомбі за її небезпекою
@@ -58,8 +58,8 @@ export class ZoneLife {
       const l = rollLoot(s.table, r), it = stuff(w, w.make(l.item, l.count, l), s.table); w.placeLoot(it, s.x, w.holds(s) ? s.y : this.map.terrain.height(s.x, s.z) + 0.1, s.z, spot); put.push({ spot, id: it.uid, count: it.count, y: w.loot.get(it.uid).y });
     });
     const lost = this.slain.filter(([c]) => c === ch.ci).length, home = w.zombies.some((z) => z.squad?.kind === 'camp' && this.map.cell(z.squad.x) === this.map.cell(ch.x) && this.map.cell(z.squad.z) === this.map.cell(ch.z)), horde = !home && ch.danger >= 1 && hash2(ch.ci, 3, 77) < ZONE_LIFE.horde ? w.rng.int(...ZOMBIE.horde) : 0, n = Math.floor(ch.danger * (home ? 0.1 : 1) * w.rng.range(0.6, 1.3) + w.rng.next()) + horde - lost, far = w.time < 9.05 ? 60 : 35; let pack = null;
-    for (let i = 0; i < Math.min(horde, n) && w.zombies.length < ZONE_LIFE.zombies; i++) { if (!this.zombie(ch, 70, pack)) break; const b = w.zombies.at(-1); b.pack = pack ??= makePack(w, b.x, b.z); }
-    for (let i = horde; i < n && w.zombies.length < ZONE_LIFE.zombies; i++) this.zombie(ch, far);
+    for (let i = 0; i < Math.min(horde, n) && w.zombies.length < ZONE_LIFE.zombies * Math.min(3, w.players.size); i++) { if (!this.zombie(ch, 70, pack)) break; const b = w.zombies.at(-1); b.pack = pack ??= makePack(w, b.x, b.z); }
+    for (let i = horde; i < n && w.zombies.length < ZONE_LIFE.zombies * Math.min(3, w.players.size); i++) this.zombie(ch, far);
   }
   sleep(ci) { const w = this.world; this.check(ci); for (const q of this.active.get(ci)) if (w.loot.get(q.id)?.spot === q.spot) w.loot.delete(q.id); this.active.delete(ci); w.zombies = w.zombies.filter((z) => z.chunk !== ci || !w.farFromPlayers(z.x, z.z, 200)); }
   /** Що забрали, зрушили чи відсипали: таке місце порожнє, а решта речі живе далі сама. */

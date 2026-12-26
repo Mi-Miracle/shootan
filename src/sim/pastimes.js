@@ -29,8 +29,16 @@ export function lieDown(world, p, uid) { const bad = p.action ? null : awake(wor
 /** Скільки годин проспить: уночі до ранку, вдень дрімає, а голод будить раніше. */
 export function sleepHours(world, p) { const h = world.hour, S = SLEEP, night = h > 19.5 || h < S.wake - 0.5; return clamp(Math.min(night ? (S.wake - h + 24) % 24 : S.nap, (p.food - 8) / S.food, (p.water - 8) / S.water), 0.5, 11); }
 export function wakeUp(world, p) {
-  const bad = awake(world, p); if (bad) { world.say(p, bad); return; } const h = sleepHours(world, p), S = SLEEP, sec = h * hourLength(world.hour), roof = !!buildingAt(world, p.x, p.z);
-  deed(world, p, 'sleep', h); world.time += h; p.food = Math.max(5, p.food - S.food * h); p.water = Math.max(5, p.water - S.water * h); p.hp = Math.min(100, p.hp + S.hp * h * (roof ? 1 : 0.6)); p.blood = Math.min(100, p.blood + S.blood * h); p.stamina = 100; p.winded = false; p.warmth = Math.max(p.warmth, 60); p.wet = 0; p.rad = Math.max(0, (p.rad ?? 0) - h);
-  for (const k in p.meds) if ((p.meds[k] -= sec) <= 0) delete p.meds[k]; for (const f of world.fires) f.fuel = Math.max(0, f.fuel - sec); for (const l of world.loot.values()) if (l.it.item === 'snare' && l.it.set > 0 && Math.hypot(l.x - p.x, l.z - p.z) > HUNT.away) l.it.set = Math.max(0.01, l.it.set - sec);
-  world.weather.next -= sec; world.storm.t = Math.max(90, world.storm.t - sec); world.emit({ type: 'slept', player: p.id, h }); const m = Math.round(h * 60); world.say(p, `Ти проспав ${Math.floor(m / 60)} год ${m % 60} хв`);
+  const bad = awake(world, p); if (bad) { world.say(p, bad); return; }
+  if (world.online) { // онлайн час іде для всіх: ніч минає, коли сплять усі
+    const up = [...world.players.values()].filter((q) => q.alive && q !== p && !(q.asleep > world.ticks)); if (up.length) { p.asleep = world.ticks + 3; p.action = { type: 'sleep', uid: null, t: 0, dur: 2, label: `Дрімаю: чекаю, поки ляжуть інші (${up.length})` }; return; }
+    const all = [...world.players.values()].filter((q) => q.alive), h0 = Math.min(...all.map((q) => sleepHours(world, q))); for (const q of all) { delete q.asleep; q.action = null; rest(world, q, h0, q === p); } return;
+  }
+  rest(world, p, sleepHours(world, p), true);
+}
+function rest(world, p, h, first) {
+  const S = SLEEP, sec = h * hourLength(world.hour), roof = !!buildingAt(world, p.x, p.z);
+  deed(world, p, 'sleep', h); if (first) world.time += h; p.food = Math.max(5, p.food - S.food * h); p.water = Math.max(5, p.water - S.water * h); p.hp = Math.min(100, p.hp + S.hp * h * (roof ? 1 : 0.6)); p.blood = Math.min(100, p.blood + S.blood * h); p.stamina = 100; p.winded = false; p.warmth = Math.max(p.warmth, 60); p.wet = 0; p.rad = Math.max(0, (p.rad ?? 0) - h);
+  for (const k in p.meds) if ((p.meds[k] -= sec) <= 0) delete p.meds[k]; if (first) for (const f of world.fires) f.fuel = Math.max(0, f.fuel - sec); if (first) for (const l of world.loot.values()) if (l.it.item === 'snare' && l.it.set > 0 && Math.hypot(l.x - p.x, l.z - p.z) > HUNT.away) l.it.set = Math.max(0.01, l.it.set - sec);
+  if (first) { world.weather.next -= sec; world.storm.t = Math.max(90, world.storm.t - sec); } world.emit({ type: 'slept', player: p.id, h }); const m = Math.round(h * 60); world.say(p, `Ти проспав ${Math.floor(m / 60)} год ${m % 60} хв`);
 }

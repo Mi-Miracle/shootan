@@ -50,12 +50,12 @@ const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, c
  * гравці приходять через setInput / action, назад ідуть стан і події з drainEvents().
  */
 export class World {
-  constructor({ map = generateWorld(), seed = Math.floor(Math.random() * 1e9) } = {}) {
-    this.map = map;
+  constructor({ map = generateWorld(), seed = Math.floor(Math.random() * 1e9), replica = false } = {}) {
+    this.map = map; if (replica) { this.replica = true; for (const k of ['emit', 'say', 'noise', 'hurt', 'kill', 'hurtZombie', 'hurtAnimal']) this[k] = () => {}; } // replica: копія на екрані гравця онлайн, усе справжнє робить сервер (src/net)
     this.rng = makeRng(seed);
     this.nextId = 1; this.cheats = false; // чит-меню: вмикає лише гра наодинці
     this.time = TIME.startHour; // години від початку гри; день = time / 24
-    this.players = new Map();
+    this.players = new Map(); this.away = new Map(); // away: ті, хто зараз не в грі (онлайн)
     this.zombies = [];
     this.loot = new Map();
     this.events = [];
@@ -105,6 +105,11 @@ export class World {
     return p;
   }
 
+  /** Гравець вийшов із гри онлайн: речі й місце чекають на нього. */
+  leave(id) { const p = this.players.get(id); if (!p) return; if (p.vehicle !== null) this.leaveCar(p); p.action = null; delete p.queue; this.players.delete(id); this.away.set(id, p); }
+  /** Повернувся: стає там, де вийшов. */
+  comeBack(id) { const p = this.away.get(id); if (!p) return null; this.away.delete(id); Object.assign(p, { input: { ...NO_INPUT }, vehicle: null, action: null }); this.players.set(id, p); this.life?.visit(p.x, p.z); return p; }
+
   /** Місце появи на великій мапі: околиця випадкового села, де є куди поставити авто. */
   zoneSpawn(at) {
     if (at) { this.life.visit(at.x, at.z); return at; }
@@ -151,9 +156,9 @@ export class World {
   giveCar(p) {
     const at = this.carPlace(p, 45);
     if (!at) return;
-    const old = this.vehicles.find((v) => v.starter); if (old && old.driver !== null) return;
+    const old = this.vehicles.find((v) => v.starter === p.id || (v.starter === true && !this.online)); if (old && old.driver !== null) return;
     this.vehicles = this.vehicles.filter((v) => v !== old);
-    const v = makeCar(this, { type: 'niva', x: at.x, z: at.z, yaw: this.life ? p.yaw : Math.atan2(at.x, at.z) }, true); v.starter = true; v.hp = 100; v.fuel = 35;
+    const v = makeCar(this, { type: 'niva', x: at.x, z: at.z, yaw: this.life ? p.yaw : Math.atan2(at.x, at.z) }, true); v.starter = this.online ? p.id : true; v.hp = 100; v.fuel = 35;
     v.cargo = old?.cargo ?? []; if (!old) for (const i of PLAYER.trunk) { const it = this.make(i), f = findSpace(v, it); if (f) putInCargo(v, it, f.x, f.y, f.r); }
     this.vehicles.push(v);
   }
@@ -1002,11 +1007,26 @@ export class World {
     this.emit({ type: 'death', player: p.id, cause });
   }
 
+  /** Онлайн: кожен крок руху робиться рівно з тим введенням, з яким його вже зробив екран гравця, тож обидва збігаються. queue: [{ n, I, acts }], turns: запас кроків, щоб ніхто не бігав швидше за час. */
+  follow(p, dt) {
+    const Q = p.queue; p.turns = Math.min(12, (p.turns ?? 0) + 1.05); let n = Q.length > 6 ? 3 : Q.length > 3 ? 2 : 1, sprint = false, fire = false;
+    if (!Q.length && (p.mute = (p.mute ?? 0) + 1) > 30) { p.turns = Math.min(p.turns, 2); p.input = { ...NO_INPUT, yaw: p.yaw, pitch: p.pitch, crouch: p.crouched }; return this.advance(p, p.input, dt); } // зв'язок завис: стоїть, а не висить у повітрі
+    while (n-- > 0 && Q.length && p.turns >= 1) { p.turns--; p.mute = 0; const q = Q.shift(); p.input = q.I; fire ||= q.I.fire; sprint = this.advance(p, q.I, dt); p.ack = q.n; for (const a of q.acts ?? []) this.action(p.id, a); if (!p.alive) break; }
+    p.input = { ...p.input, fire }; return sprint;
+  }
+  /** Один крок руху: авто, яке він веде, і він сам. */
+  advance(p, I, dt) { const v = p.vehicle === null ? null : this.carOf(p); if (v?.driver === p.id) stepCar(this, v, dt); return this.movePlayer(p, I, dt); }
+
   stepPlayer(p, dt) {
-    const I = p.input, c = PLAYER;
-    if (!p.alive) { p.pace = 0; return; }
-    p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54); topUp(p);
-    let sprint = false;
+    const c = PLAYER;
+    if (!p.alive) { p.pace = 0; if (p.queue?.length) { p.ack = p.queue.at(-1).n; p.queue.length = 0; } return; }
+    topUp(p); const sprint = p.queue ? this.follow(p, dt) : this.movePlayer(p, p.input, dt); if (!p.alive) return;
+    this.livePlayer(p, sprint, dt);
+  }
+
+  /** Сам рух, без решти життя: його ж повторює екран гравця онлайн. Повертає, чи біжить. */
+  movePlayer(p, I, dt) {
+    const c = PLAYER; let sprint = false; p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54);
     const v = p.vehicle === null ? null : this.carOf(p);
     if (v) {
       p.x = v.x; p.y = v.y; p.z = v.z; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; if (Math.abs(v.speed) > 0.5) deed(this, p, 'drive', Math.abs(v.speed) * dt); p.stamina = Math.min(100, p.stamina + c.staminaRegen * dt);
@@ -1052,9 +1072,13 @@ export class World {
       p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; if (p.grounded && p.pace > 0.3 && p.pace < 15) deed(this, p, 'walk', p.pace * dt); if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
       if (p.landing > 4) this.noise(p.x, p.z, SENSES.land * this.quietness(p), p);
       if (p.landing > 9.5) { this.hurt(p, (p.landing - 9.5) * 11 * (p.gift?.fall ?? 1) * (p.meds.spring ? 0.4 : 1), 'fall'); if (p.alive && this.rng.chance((p.landing - 9) * 0.3 * (p.gift?.fall ?? 1))) { p.broken = true; this.say(p, 'Зламано ногу, потрібна шина'); } }
-      if (!p.alive) return;
     }
+    return sprint;
+  }
 
+  /** Решта життя: чуття, хвороби, голод, справи, зброя. */
+  livePlayer(p, sprint, dt) {
+    const c = PLAYER;
     if ((p.senseIn = (p.senseIn ?? 0) - dt) < 0) { p.senseIn = 0.1; stepHaven(this, p); stepTasks(this, p, 0.1); stepLight(this, p, 0.1); p.exposure = exposure(this, p) * ease(p, 'stealth', 'seen'); sneak(this, p, 0.1); p.watched = this.zombies.reduce((m, z) => Math.max(m, z.state === 'chase' && z.target === p.id && z.lost < 1 ? 2 : z.state === 'alert' && Math.hypot(z.x - p.x, z.z - p.z) < 40 ? Math.min(1, z.aware) : 0), 0); }
     p.loud = Math.max(0, (p.loud ?? 0) - (6 + p.loud * 1.6) * dt);
     if ((p.stepIn = (p.stepIn ?? 0) - dt) < 0) { p.stepIn = 0.4; const n = footNoise(this, p); if (n) this.noise(p.x, p.z, n, p); }
@@ -1076,7 +1100,7 @@ export class World {
 
     if (p.action?.type === 'rounds') this.stepRounds(p, dt); else if (p.action?.type === 'fish' && (stepFish(this, p, dt), true)); else if (p.action && (p.action.t += dt) >= p.action.dur) this.finishAction(p);
     p.cool -= dt;
-    if (p.vehicle === null && !p.climb) this.stepWeapon(p, sprint, dt);
+    if (p.vehicle === null && !p.climb) { if (p.queue && this.rewind && p.input.fire) this.rewind(p, () => this.stepWeapon(p, sprint, dt)); else this.stepWeapon(p, sprint, dt); }
   }
 
   stepWeapon(p, sprint, dt) {
@@ -1237,7 +1261,7 @@ export class World {
   step(dt = TICK) {
     this.time += dt / hourLength(this.hour);
     this.life?.step(dt);
-    for (const v of this.vehicles) if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) stepCar(this, v, dt);
+    for (const v of this.vehicles) if (v.driver !== null && this.players.get(v.driver)?.queue) continue; else if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) stepCar(this, v, dt);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
     stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
@@ -1260,7 +1284,7 @@ export class World {
 
   // ---------- збереження ----------
   save() {
-    const players = [...this.players.values()].map(({ input, action, vault, ...p }) => p);
+    const players = [...this.players.values()].concat([...this.away.values()]).map(({ input, action, vault, queue, turns, mute, ack, asleep, ...p }) => p);
     const zone = this.life?.save();
     const boxes = [...this.boxes.values()].filter((b) => b.mine || this.time - b.t < LOOT.boxHours);
     return { v: 7, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, happen: this.happen, homes: this.homes, forts: this.forts, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };

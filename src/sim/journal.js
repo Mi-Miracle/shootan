@@ -15,5 +15,5 @@ export const GOALS = [
   ['task', 1, 'Перше доручення', 'Слово дотримано'], ['task', 10, 'Надійна людина', 'Десять завдань виконано'], ['rescue', 1, 'Своїх не кидаємо', 'Бродяги пам\'ятатимуть, хто прийшов'], ['bandit', 1, 'Хто кого', 'Перший бандит більше не грабуватиме'], ['bandit', 25, 'Гроза доріг', 'Двадцять п\'ять бандитів'],
 ];
 export function deed(world, p, key, n = 1) {
-  const D = (p.deeds ??= {}), was = D[key] ?? 0; D[key] = was + n; for (const [k, need, name, text] of GOALS) if (k === key && was < need && D[key] >= need) { (p.goals ??= []).push({ name, t: world.time }); world.say(p, `${name}. ${text}`); world.emit({ type: 'goal', player: p.id }); }
+  if (world.replica) return; const D = (p.deeds ??= {}), was = D[key] ?? 0; D[key] = was + n; for (const [k, need, name, text] of GOALS) if (k === key && was < need && D[key] >= need) { (p.goals ??= []).push({ name, t: world.time }); world.say(p, `${name}. ${text}`); world.emit({ type: 'goal', player: p.id }); }
 }

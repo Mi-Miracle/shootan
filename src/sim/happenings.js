@@ -65,9 +65,13 @@ export function happen(world, p, kind = null, at = null) {
 }
 
 // ---------- що стоїть на місці ----------
+/** Об що тут можна впертися: корпуси з HULL. Екран гравця онлайн кличе це сам. */
+export function hulls(map, e) {
+  const cols = []; for (const o of e.props) for (const [along, side, r, h] of HULL[o.type] ?? []) { const [x, z] = spotOf(o, along, side); cols.push({ cyl: true, x, z, r, minY: o.y - 1, maxY: o.y + h, mat: 'metal' }); } raise(map, `ev${e.id}`, cols);
+}
 /** Перешкоди події. Після завантаження збереження піднімаються знову. */
 export function stand(world, e) {
-  const cols = []; for (const o of e.props) for (const [along, side, r, h] of HULL[o.type] ?? []) { const [x, z] = spotOf(o, along, side); cols.push({ cyl: true, x, z, r, minY: o.y - 1, maxY: o.y + h, mat: 'metal' }); } raise(world.map, `ev${e.id}`, cols);
+  hulls(world.map, e);
 }
 function put(world, e, type, along, side, turn = 0, tilt = null) { const [x, z] = spotOf(e, along, side), o = { type, x, y: ground(world, x, z), z, rot: e.rot + turn, ...(tilt ? { tilt } : {}) }; e.props.push(o); return o; }
 /** Ящик із трофеями: tables: звідки лут, extra: що точно буде. */

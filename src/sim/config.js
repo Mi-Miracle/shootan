@@ -50,7 +50,9 @@ export const PICKS = { time: 9, snap: 0.42, noise: 4 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
 // Зсуви й радіація. cell: сторона клітини, у якій може бути гніздо (острів, Зона), chance: як часто; reveal: з якої відстані камертон виводить знахідку, hear: звідки він гуде;
 // dose: набирання за секунду в найгарячішому місці, fade: сама минає, hurtAt: з якої позначки болить; warn, peak: скільки триває заграва, calm: перерва між ними, skyDose і skyHurt просто неба
-export const RIFT = { cell: [170, 380], chance: [0.42, 0.4], hear: 38, reveal: 2.4, dose: 1.5, fade: 0.05, hurtAt: 45, hurt: 0.9, pill: 0.45, warn: 75, peak: 45, calm: [1500, 2700], skyDose: 1.5, skyHurt: 2.2,
+export const RIFT = { cell: [170, 380], chance: [0.42, 0.4], hear: 38, reveal: 2.4, dose: 1.5, fade: 0.05, hurtAt: 45, hurt: 0.9, pill: 0.45, warn: 90, peak: 60, calm: [1500, 2700], skyDose: 1.5, skyHurt: 2.4,
+  // заграва (storm.js): на якій секунді піку б'ють хвилі, шкода хвилі гравцеві й людям, шанс убити зомбі; leak: [за скільки метрів від вибитого вікна, скільки неба]; run: як далеко біжать під дах; rage: скільки секунд потім лютують зомбі, fury: у скільки разів; prowl: скільки мутантів приходить
+  waves: [14, 32, 50], wave: 26, waveFolk: [18, 55], waveKill: 0.1, leak: [2.2, 0.16], run: 160, rage: 100, fury: 1.25, prowl: [0, 2],
   // на скільки секунд зсув вщухає від камінця й від болта; полум'я Жар-ями: скільки палає, відпочиває, шкода; Гніт: як тягне й чавить; калюжа; луна кидає на [від, до] м
   still: [5, 14], flare: [1.3, 1.7, 34], press: [30, 34], acid: 5, echo: [9, 17], black: 0.1, rare: 0.28 };
 // Риболовля й сильця, секунд. bite: коли клює, window: скільки є часу підсікти, bait: у скільки разів швидше з наживкою; snare: за скільки щось попадеться і як далеко треба відійти
@@ -60,6 +62,12 @@ export const MUTANT = { leap: [14, 22], psyRange: 26, psy: 4.5, cloud: 4.2, clou
 export const RAD = { gamma: 0.7, settle: 1.15, dustDose: 0.34, dustFade: 0.02, rain: 0.45, wade: 2.2, breath: 0.95, innerDose: 0.36, innerFade: 0.035, bind: 0.75, dirtyHands: 0.07, water: 60, weakAt: 30, drop: 1.5, cell: [175, 300], chance: [0.34, 0.2], spot: [8, 22], trail: [4600, 420, 0.24], aura: 8 };
 // Мутовані звірі (beasts.js). keen: у скільки разів далі сліпий чує кроки; rage: як лютує, коли здоров'я менше rageAt; plate: що лишається від удару в лоб; голки: здалеку, як часто, швидкість, удар; odds: шанс стада на гарячій ділянці й деінде; isle: скільки гуртів на острові
 export const BEAST = { keen: 3, rage: 1.3, rageAt: 0.45, plate: 0.35, quillFar: 17, quillEvery: [2.2, 3.6], quillSpeed: 19, quill: [5, 9], odds: [0.7, 0.05], isle: 3 };
+// Випадкові події (happenings.js). first, every: секунд до першої й між подіями; far, close: за скільки метрів від гравця; haven, home: не ближче до безпечних зон і домів; hours: ігрових годин до прибирання; relic: шанс артефакту в супутнику; thanks: повага бродяг за порятунок
+export const HAPPEN = { first: [260, 460], every: [420, 840], far: [150, 300], close: [95, 130], haven: 190, home: 170, hours: 11, relic: 0.35, thanks: 12 };
+// Навички (skills.js). base, curve: досвід на рівень l це base × l^curve; keep: частка після смерті; gain: найбільший вплив на десятому рівні; xp: скільки дає одна справа; sneakBy: як близько має бути ворог
+export const SKILL = { base: 28, curve: 1.9, keep: 0.65, sneakBy: 24, gain: { spread: 0.4, kick: 0.35, reload: 0.3, jam: 0.5, wrench: 0.4, care: 0.5, craft: 0.25, medic: 0.4, last: 0.5, mend: 12, seen: 0.3, step: 0.4, stab: 1 }, xp: { hit: 5, head: 11, wrench: 12, care: 9, service: 22, craft: 0.7, med: 11, sneak: 0.9, stab: 16 } };
+// Власний дім (base.js). area: найбільша будівля, м²; yard: на скільки метрів навколо хати можна будувати; reach: як далеко сягає погляд; door, gate: найширший проріз; most: речей на дім; chest: сітка скрині; tank, burn: пальне генератора, літрів і літрів за ігрову годину; calm: не ближче цього з'являються зомбі; back: гніздо звуків
+export const BASE = { area: 420, yard: 24, reach: 2.8, door: 1.75, gate: 5.6, most: 90, chest: [10, 9], tank: 40, burn: 0.9, calm: 9, take: 2.6 };
 export const HUNT = { snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
 // Риболовля. bite: секунд до клювання, bait і float: множники від наживки й поплавця; calm, run: скільки секунд риба йде спокійно й скільки рветься; reel: метрів за секунду; breath: скільки сил у риби;
 // slack: скільки можна не підмотувати; snap: скільки волосіні забирає обрив, wear, wearKg: знос за кожну рибу; net: до якої відстані риба сама йде в садок; trap: секунд, поки верша наловить

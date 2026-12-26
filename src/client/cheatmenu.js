@@ -3,6 +3,7 @@ import { ITEMS } from '../sim/items.js';
 import { SPECIES } from '../sim/animals.js';
 import { VEHICLES } from '../sim/vehicles.js';
 import { SIDES } from '../sim/people.js';
+import { KINDS as EVENTS } from '../sim/happenings.js';
 import { KINDS } from '../sim/zombies.js';
 
 const TABS = {
@@ -18,14 +19,15 @@ export class CheatMenu {
     root.insertAdjacentHTML('beforeend', `<div class="cheat" id="cheat" hidden>
       <section class="c-l"><h2>Чит-меню</h2>
         <h3>Гравець</h3><div class="flags">${Object.entries(FLAGS).map(([k, [n, about]]) => `<label title="${esc(about)}"><input type="checkbox" data-flag="${k}"><span>${n}</span></label>`).join('')}</div>
-        <div class="row"><button data-do="heal">Вилікувати</button><button data-do="dose">Опромінити</button><button data-do="hurt">Поранити</button><button data-do="fix">Полагодити речі й авто</button></div>
+        <div class="row"><button data-do="heal">Вилікувати</button><button data-do="dose">Опромінити</button><button data-do="hurt">Поранити</button><button data-do="fix">Полагодити речі й авто</button><button data-do="skills">Навички: усі або нічого</button></div>
         <h3>Набори</h3><div class="row">${Object.entries(KITS).map(([k, K]) => `<button data-kit="${k}">${K.name}</button>`).join('')}</div>
         <h3>Створити поруч</h3>
         <div class="make"><select id="c-z" aria-label="Вид зомбі"><option value="">Будь-який зомбі</option>${opt(Object.fromEntries(Object.entries(KINDS).filter(([, K]) => !K.human)))}</select><button data-make="zombie">Один</button><button data-make="zombie" data-n="8">Вісім</button></div>
         <div class="make"><select id="c-s" aria-label="Чий загін">${opt(SIDES)}</select><button data-make="squad" data-n="3">Загін поруч</button></div>
         <div class="make"><select id="c-a" aria-label="Тварина">${opt(SPECIES)}</select><button data-make="animal">Створити</button></div>
         <div class="make"><select id="c-v" aria-label="Авто">${opt(VEHICLES)}</select><button data-make="car">Створити</button></div>
-        <div class="row"><button data-do="clear">Прибрати зомбі та хижаків поруч</button></div>
+        <div class="make"><select id="c-e" aria-label="Подія">${opt(EVENTS)}</select><button data-make="happen">Подія поруч</button></div>
+        <div class="row"><button data-do="home">Зайняти цей дім</button><button data-do="clear">Прибрати зомбі та хижаків поруч</button></div>
         <h3>Час і погода</h3><div class="row">${[['Світанок', 5.5], ['День', 13], ['Вечір', 19.5], ['Ніч', 0]].map(([n, h]) => `<button data-h="${h}">${n}</button>`).join('')}</div><div class="row"><button data-rain="0">Ясно</button><button data-rain="0.5">Дощ</button><button data-rain="1">Злива</button><button data-do="storm">Заграва</button><button data-do="grow">Дозріти врожай</button></div>
         <h3>Перенестися</h3><div class="make"><select id="c-p" aria-label="Місце">${named.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')}</select><button data-go>Перенести</button></div><div class="row"><button data-do="rift">До найближчого зсуву</button><button data-do="spot">До гарячої плями</button><button data-do="haven">До безпечної зони</button><button data-do="trust">Свій для торговців</button><button data-do="goal">До цілі завдання</button><button data-do="done">Виконати взяті завдання</button><button data-do="rep">Угруповання: друг або ворог</button></div>
         <label class="warp"><input type="checkbox" id="c-w"><span>Подвійне клацання по мапі (M) переносить туди</span></label>
@@ -38,7 +40,7 @@ export class CheatMenu {
       const b = e.target.closest('button'), d = b?.dataset; if (!d) return;
       if ('close' in d) return this.close?.(); if (d.tab) { this.tab = d.tab; $('c-q').value = ''; return this.list(); }
       if (d.do) this.act({ do: d.do }); else if (d.kit) this.act({ do: 'kit', id: d.kit }); else if (d.h) this.act({ do: 'time', h: +d.h }); else if (d.rain) this.act({ do: 'rain', v: +d.rain });
-      else if (d.item) this.act({ do: 'give', item: d.item, n: ITEMS[d.item].stack ?? 1 }); else if (d.make) this.act({ do: d.make, kind: $({ squad: 'c-s', zombie: 'c-z', animal: 'c-a', car: 'c-v' }[d.make]).value, n: +(d.n ?? 1) });
+      else if (d.item) this.act({ do: 'give', item: d.item, n: ITEMS[d.item].stack ?? 1 }); else if (d.make) this.act({ do: d.make, kind: $({ squad: 'c-s', zombie: 'c-z', animal: 'c-a', car: 'c-v', happen: 'c-e' }[d.make]).value, n: +(d.n ?? 1) });
       else if ('go' in d) { const p = named[+$('c-p').value]; this.act({ do: 'go', x: p.x, z: p.z + (p.r ?? 20) * 0.4 }); this.close?.(); }
     });
   }

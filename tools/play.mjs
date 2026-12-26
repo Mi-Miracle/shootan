@@ -21,7 +21,7 @@ function browser() {
   return [b, a].map((d) => join(d, 'Microsoft/Edge/Application/msedge.exe')).concat([a, b, c].map((d) => join(d, 'Google/Chrome/Application/chrome.exe'))).find((f) => existsSync(f)) ?? null;
 }
 /** Відкриває вікно гри. false: такого браузера немає, хай відкриє звичайний. */
-function openWindow(url) {
+export function openWindow(url) {
   const exe = process.platform === 'win32' ? browser() : null; if (!exe) return false;
   try { spawn(exe, [`--app=${url}`, '--window-size=1600,900'], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return true; } catch { return false; }
 }

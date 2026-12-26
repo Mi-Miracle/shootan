@@ -7,10 +7,12 @@
     "dev": "vite",
     "play": "node tools/play.mjs",
     "build": "vite build",
+    "host": "node tools/host.mjs",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "vite": "^8.4.5"

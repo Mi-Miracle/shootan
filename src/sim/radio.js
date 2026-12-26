@@ -1,3 +1,4 @@
+import { KINDS } from './happenings.js';
 import { advert } from './trade.js';
 import { RIFTS, riftsNear } from './rift.js';
 import { RADIO } from './config.js';
@@ -36,6 +37,7 @@ export function broadcast(world, p, id = 'weather') {
   if (id === 'weather' && S.t < 300) return 'Прилади сходять з розуму: найближчим часом буде заграва';
   if (id === 'weather') return `${w.to > w.rain + 0.1 ? 'Дощ сильнішає' : w.rain > 0.1 ? `Дощ ущухне десь за ${Math.max(1, Math.round(w.next / 60))} год` : w.next < 150 ? `За ${Math.max(1, Math.round(w.next / 60))} год може задощити` : 'Найближчим часом сухо'}. Повітря ${Math.round(17 - world.nightness() * 11 - w.rain * 4)}°${(w.mud ?? 0) > 0.35 ? '. Ґрунтові дороги розкисли' : (w.film ?? 0) > 0.3 ? '. Асфальт слизький' : ''}`;
   if (id === 'army') {
+    const ev = by(world.happen.list.filter((e) => KINDS[e.kind].radio && world.time - e.born < 4), p).find(([, d]) => d < 1500); if (ev) { if (!ev[0].heard.includes(p.id)) ev[0].heard.push(p.id); return `${KINDS[ev[0].kind].radio}: ${where(ev[0], p, ev[1])}`; }
     const live = world.zombies.filter((z) => z.state !== 'dead' && !z.side), horde = by(live.filter((z) => z.pack), p).find(([, d]) => d < 450);
     if (horde) return `Усім постам: орда ${where(horde[0], p, horde[1])}. Не наближатися`; const n = live.filter((z) => Math.hypot(z.x - p.x, z.z - p.z) < 150).length;
     return n ? `У вашому квадраті заражених: ${n < 5 ? 'кілька' : n < 12 ? 'до десятка' : 'багато'}. Будьте на зв'язку` : 'Квадрат чистий. Продовжуємо спостереження';

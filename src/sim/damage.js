@@ -13,7 +13,7 @@ export const breakForce = (world, c) => { if (c.brk === undefined) return Infini
 
 /** Ламає річ. dx, dz: куди летять уламки, power: швидкість удару. */
 export function smash(world, id, dx = 0, dz = 0, power = 4, by = null) {
-  if (world.broken.has(id)) return false;
+  if (world.replica || world.broken.has(id)) return false;
   const o = world.map.breakables[id], B = BREAK[o.kind]; world.broken.add(id); world.brokenHp.delete(id); for (const c of o.cols) c.gone = true;
   world.emit({ type: 'break', id, kind: o.kind, mat: B.mat, x: o.x, y: o.y, z: o.z, dx, dz, power }); world.noise(o.x, o.z, B.noise, by); world.spill?.(id);
   for (const l of world.loot.values()) if (!l.fly && o.cols.some((c) => !c.cyl && l.x > c.minX - 0.1 && l.x < c.maxX + 0.1 && l.z > c.minZ - 0.1 && l.z < c.maxZ + 0.1 && Math.abs(l.y - c.maxY) < 0.2)) Object.assign(l, { vx: 0, vy: 0, vz: 0, grounded: false, fly: true }); // речі, що лежали зверху, падають

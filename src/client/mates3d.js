@@ -1,0 +1,40 @@
+import * as THREE from 'three';
+import { ITEMS } from '../sim/items.js';
+import { burden } from '../sim/inventory.js';
+import { GUN, itemKey, itemModel } from './items3d.js';
+import { Man } from './folk3d.js';
+
+/* Друзі онлайн: те саме тіло, що в людей Зони, але в справжніх речах гравця. У руках те, що він тримає; ім'я над головою. */
+const num = (id) => [...String(id)].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7) >>> 0;
+const heldOf = (p) => Object.values(p.gear).find((i) => i && i.uid === p.held) ?? burden(p) ?? null, keyOf = (p) => Object.entries(p.gear).map(([s, i]) => (i ? s + itemKey(i) : '')).join() + p.held;
+function tag(name) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), F = '600 34px Georgia, serif'; g.font = F; c.width = Math.ceil(g.measureText(name).width) + 24; c.height = 48; g.font = F; g.textBaseline = 'middle'; g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,10,8,.8)'; g.fillStyle = '#ece3cc'; g.strokeText(name, 12, 25); g.fillText(name, 12, 25);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false })); s.userData.k = c.width / c.height; return s;
+}
+class Mate extends Man {
+  constructor(p) {
+    const n = num(p.id), held = heldOf(p), gun = held && GUN[held.item] && ITEMS[held.item].kind === 'weapon' ? held : null;
+    super({ id: n % 1e6, face: { id: p.id, name: p.name }, mate: { p, gun }, look: 0, side: null, get x() { return p.x; }, get y() { return p.y; }, get z() { return p.z; }, get yaw() { return p.yaw; }, get pace() { return p.pace ?? 0; }, get vx() { return p.vx ?? 0; }, get vz() { return p.vz ?? 0; }, att: p.gear, stun: 0, tx: 0, tz: 0, get state() { return p.alive ? 'chase' : 'dead'; }, get load() { return p.act === 'reload' || p.act === 'rounds' ? 1 : 0; }, get vis() { return true; }, deadFor: 0 });
+    this.p = p; this.full = keyOf(p); this.low3 = 0; this.hot = 0; if (held && !gun) { const m = itemModel(held), two = !!ITEMS[held.item].melee; m.position.set(-0.03, -0.09, 0); m.rotation.set(two ? 0 : -1.4, 0, 0); this.h.b.handR.add(m); this.tool = m; }
+    this.name = tag(p.name ?? ''); this.name.position.y = 2.02; this.root.add(this.name);
+  }
+  update(me, S, dt, t) {
+    const { p, z, h } = this, b = h.b; if (!p.alive) z.deadFor += dt; this.hot = Math.max(0, this.hot - dt); if (this.kick > 0.9) this.hot = 1.2; const aim = !!this.gun && (p.ads || this.hot > 0); z.tx = p.x - Math.sin(p.yaw) * 30; z.tz = p.z - Math.cos(p.yaw) * 30; Object.defineProperty(z, 'vis', { value: aim, configurable: true });
+    super.update(me, S, dt, t); const d = Math.hypot(me.x - p.x, me.y - p.y, me.z - p.z), k = 0.17 + d * 0.012; this.name.visible = d < 90 && p.alive; this.name.scale.set(this.name.userData.k * k, k, 1); if (!p.alive) return;
+    this.low3 += ((p.crouched ? 1 : 0) - this.low3) * Math.min(1, dt * 9); const c = this.low3; b.hips.position.y = h.hipY - c * 0.4; if (c > 0.01) { for (const s of ['L', 'R']) { const f = s === 'L' ? 1 : 0.55; b[`leg${s}`].rotation.x += c * 1.25 * f; b[`shin${s}`].rotation.x -= c * (2.05 - (1 - f) * 0.2); b[`foot${s}`].rotation.x += c * 0.7; } b.spine.rotation.x -= c * 0.2; this.name.position.y = 2.02 - c * 0.4; }
+    if (!aim) b.head.rotation.x += p.pitch * 0.6; if (this.gun) { const A = this.ready; this.gun.position.y -= c * 0.4; if (A > 0.01) { this.gun.rotation.x += p.pitch * A; this.gun.position.y += Math.sin(p.pitch) * 0.36 * A; b.chest.rotation.x += p.pitch * 0.3 * A; } this.hold(); }
+    else if (this.tool) { b.armR.rotation.x = 0.3; b.foreR.rotation.x = 1.05; } if (p.climb) for (const [s, q] of [['L', 0], ['R', Math.PI]]) { const w = Math.sin(p.y * 5 + q); b[`arm${s}`].rotation.x = 2.3 + w * 0.35; b[`fore${s}`].rotation.x = 0.5 - w * 0.3; b[`leg${s}`].rotation.x = 0.7 - w * 0.5; b[`shin${s}`].rotation.x = -1.1 + w * 0.5; }
+  }
+}
+export class MateView {
+  constructor(scene) { this.scene = scene; this.map = new Map(); this.next = 0; }
+  shot(id) { const m = this.map.get(id); if (m) m.kick = 1; }
+  update(world, self, cam, dt, t) {
+    const seen = new Set(); for (const p of world.players.values()) {
+      if (p.id === self || p.x === undefined || !p.gear) continue; const d = Math.hypot(p.x - cam.x, p.z - cam.z); if (d > 260) continue; let m = this.map.get(p.id); if (m && (m.p !== p || m.full !== keyOf(p))) { if (t < this.next) { seen.add(p.id); m.update(cam, null, dt, t); continue; } this.drop(p.id); m = null; }
+      if (!m) { if (t < this.next) continue; this.next = t + 0.25; m = new Mate(p); this.map.set(p.id, m); this.scene.add(m.root); } seen.add(p.id); m.detail(d); m.root.visible = p.vehicle === null || p.vehicle === undefined; if (m.root.visible) m.update(cam, null, dt, t);
+    }
+    for (const id of [...this.map.keys()]) if (!seen.has(id)) this.drop(id);
+  }
+  drop(id) { const m = this.map.get(id); this.scene.remove(m.root); m.h.body.skeleton.dispose(); m.name.material.map.dispose(); m.name.material.dispose(); this.map.delete(id); }
+}

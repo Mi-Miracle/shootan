@@ -7,6 +7,7 @@ import { ITEMS, fed, magFor, rollLoot } from './items.js';
 import { deed } from './journal.js';
 import { clamp, hash2, makeRng } from './rng.js';
 import { buildingAt, sees, wrap } from './senses.js';
+import { hideStep } from './storm.js';
 import { KINDS, through } from './zombies.js';
 
 /*
@@ -169,7 +170,8 @@ export function stepPerson(world, z, dt) {
     z.sense = 0.25; lookAround(world, z); if (z.hp < 100 && z.state === 'idle') z.hp += 0.3; // у спокої перев'язується
     if (z.bitten < 0) { const b = world.zombies.find((q) => !q.side && q.state !== 'dead' && q.stun <= 0 && Math.abs(q.x - z.x) < 1.7 && Math.abs(q.z - z.z) < 1.7); if (b) { z.bitten = 1.2; b.yaw = Math.atan2(-(z.x - b.x), -(z.z - b.z)); world.emit({ type: 'swing', id: b.id, x: b.x, y: b.y, z: b.z }); world.hurtZombie(z, world.rng.range(...KINDS[b.kind].damage), { id: null, kills: 0, x: b.x, z: b.z }, 0, 0, 0); if (z.state === 'dead') return; } }
   }
-  let m; if (z.state === 'chase') m = fight(world, z, dt);
+  let m = hideStep(world, z); if (m) z.timer -= dt; // заграва: усі під дах
+  else if (z.state === 'chase') m = fight(world, z, dt);
   else if (z.state === 'alert') { z.timer -= dt; if (z.timer < 0) { z.state = 'idle'; z.timer = 1; } m = { gx: z.x, gz: z.z, speed: 0, face: Math.atan2(-(z.tx - z.x), -(z.tz - z.z)) }; }
   else if (z.state === 'search') { z.timer -= dt; const l = Math.hypot(z.tx - z.x, z.tz - z.z); m = { gx: z.tx, gz: z.tz, speed: l > 2 ? 2 : 0, face: l > 2 ? undefined : z.yaw + Math.sin(z.timer * 1.2) * 0.8 }; if (z.timer < 0) { z.state = 'idle'; z.timer = 1; z.tx = z.homeX; z.tz = z.homeZ; if (z.squad?.kind !== 'walk') z.timer = 9; } }
   else m = wander(world, z, dt);

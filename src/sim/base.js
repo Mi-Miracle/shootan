@@ -112,6 +112,6 @@ export const lit = (world, f) => world.forts.some((g) => g.kind === 'gen' && g.h
 export function stepBase(world, dt, hours) { for (const f of world.forts) if (f.kind === 'gen' && f.on) { f.fuel = Math.max(0, f.fuel - BASE.burn * hours); if (!f.fuel) { f.on = false; world.emit({ type: 'gen', on: false, x: f.x, y: f.y + 0.5, z: f.z }); } } }
 /** Скільки вікон і дверей дому закрито: для блокнота. */
 export function homeState(world, h) {
-  const l = world.forts.filter((f) => f.home === h.id), n = (k) => l.filter((f) => f.kind === k).length, b = world.map.buildings.filter((q) => q.inside && h.rects.some((r) => r.minX < q.inside.maxX && r.maxX > q.inside.minX && r.minZ < q.inside.maxZ && r.maxZ > q.inside.minZ)), win = b.flatMap((q) => q.panes).filter((q) => within(h, q.x, q.y - 1, q.z, 0.5)).length, g = l.find((f) => f.kind === 'gen');
-  return { windows: win, boards: n('boards'), doors: n('door') + n('gate'), bulbs: n('bulb'), ward: n('ward') > 0, locks: l.filter((f) => f.lock && f.kind !== 'ward').length, gen: g ? { fuel: g.fuel, on: g.on } : null };
+  const l = world.forts.filter((f) => f.home === h.id), n = (k) => l.filter((f) => f.kind === k).length, b = world.map.buildings.filter((q) => q.inside && h.rects.some((r) => r.minX < q.inside.maxX && r.maxX > q.inside.minX && r.minZ < q.inside.maxZ && r.maxZ > q.inside.minZ)), all = b.flatMap((q) => q.panes).filter((q) => within(h, q.x, q.y - 1, q.z, 0.5)), win = all.length, g = l.find((f) => f.kind === 'gen');
+  return { windows: win, boards: n('boards') + all.filter((q) => q.nailed).length, doors: n('door') + n('gate'), bulbs: n('bulb'), ward: n('ward') > 0, locks: l.filter((f) => f.lock && f.kind !== 'ward').length, gen: g ? { fuel: g.fuel, on: g.on } : null };
 }

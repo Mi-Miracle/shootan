@@ -190,7 +190,7 @@ function* details(map, group, lods, note) {
     const I = b.slim && b.inside, room = (x, z) => !!I && x > I.minX && x < I.maxX && z > I.minZ && z < I.maxZ;
     for (const p of b.props) if (!p.far) put(p.type, p.x, p.y, p.z, p.rot, one, p.brk, false, !TALL.test(p.type) && room(p.x, p.z) && p.y < b.y + b.h - 0.9);
     for (const l of b.leaves) put('doorleaf', l.x, l.y, l.z, l.rot, V(l.w, l.h, 1), l.brk, false, !!l.inner);
-    for (const p of b.panes) { if (p.whole) put('pane', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk); put('shards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk, p.whole); if (b.slim) put('winframe', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); } // друге видно, коли шибку вибито
+    for (const p of b.panes) { if (p.whole) put('pane', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk); put('shards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk, p.whole); if (p.nailed) put('winboards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); if (b.slim) put('winframe', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); } // друге видно, коли шибку вибито
     if (b.fence) {
       const f = b.fence, L = Math.hypot(f.x1 - f.x0, f.z1 - f.z0), a = -Math.atan2(f.z1 - f.z0, f.x1 - f.x0), wood = f.mat === 'wood', step = wood ? PICKET : PANEL, n = Math.round(L / step), at = (t) => { const x = f.x0 + (f.x1 - f.x0) * t, z = f.z0 + (f.z1 - f.z0) * t; return [x, map.terrain.height(x, z), z]; };
       for (let i = 0; i <= n; i++) { const [x, y, z] = at(i / n), h = hash2(x, z, 4), part = f.parts[Math.min(f.parts.length - 1, Math.floor(i / (wood ? SECTION : 1)))]; if (!wood) { put('cpost', x, y, z, a, one, part.brk); continue; } if (h > 0.07) put('picket', x, y - 0.05, z, a + (h - 0.5) * 0.12, V(1, 0.94 + h * 0.1, 1), part.brk); if (i % 12 === 0) put('post', x, y, z, a); }

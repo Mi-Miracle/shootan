@@ -18,7 +18,7 @@ test('Викид: просто неба за одну заграву гинеш,
 });
 test('Викид: вибите вікно поруч пропускає трохи неба, ціле ні', () => {
   const [w, p] = fresh(), b = w.map.buildings.find((q) => q.inside && q.panes.some((o) => o.whole) && q.doors.length), q = b.panes.find((o) => o.whole), I = b.inside, cx = (I.minX + I.maxX) / 2, cz = (I.minZ + I.maxZ) / 2, l = Math.hypot(cx - q.x, cz - q.z);
-  stand(p, q.x + (cx - q.x) / l * 0.8, q.y - 1, q.z + (cz - q.z) / l * 0.8); assert.ok(buildingAt(w, p.x, p.z)); const whole = openSky(w, p); w.broken.add(q.brk); const hole = openSky(w, p); assert.ok(hole > whole && hole < 0.2, `${whole} ${hole}`);
+  stand(p, q.x + (cx - q.x) / l * 0.8, q.y - 1, q.z + (cz - q.z) / l * 0.8); assert.ok(buildingAt(w, p.x, p.z)); const whole = openSky(w, p); w.broken.add(q.brk); const hole = openSky(w, p); assert.ok(hole > whole && hole < 0.4, `${whole} ${hole}`);
 });
 test('Викид: люди біжать під дах, зомбі потім лютують, поруч з\'являються знахідки', () => {
   const [w, p] = fresh(), b = w.map.buildings.find((q) => q.inside && q.doors.length), d = b.doors[0], out = [d.ox + (d.ox - d.ix) * 9, d.oz + (d.oz - d.iz) * 9]; p.cheat = { god: true, ghost: true }; stand(p, out[0] + 2, w.map.terrain.height(...out) + 0.2, out[1]);

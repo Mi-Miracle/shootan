@@ -67,6 +67,14 @@ export const LANDMARKS = {
     const x = w / 2 - 3; b.prop('barstand', x, 1.2, 1, [4.2, 1.1, 0.7]); shelf(b, w / 2 - 0.5, 0, 'z', 'military'); shelf(b, w / 2 - 0.5, 1.9, 'z', kind === 'bar' ? 'shop' : 'military'); shelf(b, w / 2 - 0.5, 3.8, 'z', 'medical'); b.loot('military', x, 1.22, 0.6); b.loot('shop', x, 1.22, 2.2); b.prop('radio', x, 2.8, 1, null, 1.2); crate(b, w / 2 - 1, -4); crate(b, w / 2 - 2.2, -4.1); b.loot('military', w / 2 - 1, 1.12, -4); barrel(b, w / 2 - 3.6, -4.2);
     const B = new Room(b, rng, wall + 0.2, -d / 2 + 0.3, x - 1, d / 2 - 0.3, { wear: 0.15, doors: [[wall, -2, 1]] }); if (kind === 'bar') for (let i = 0; i < 3; i++) B.dine(null, 3); else { B.dine(null, 2); B.put('cot', 's'); B.put('tv', 's'); } B.wall('poster', 'n', 0.3, 1.5); B.wall('carpet', 'n', 0.75, 1.5); B.mess(2, ['bottles', 'debris', 'papers']); b.prop(`sign:${kind === 'bar' ? 'БАР' : 'СКУПКА'}`, -w / 2 + 3, d / 2 + 2.25, 0, null, 2.7);
   },
+  /** Землянка «Укриття»: одна кімнатка під насипом, без вікон. kind 0 з бетону, 1 з колод. */
+  dugout(b, rng, { kind = 0 }) {
+    const w = 5.4, d = 4.4, H = 2.35, m0 = kind ? 'wood' : 'concrete', at = -w / 2 + 1.5; inside(b, w, d); size(b, w, d, H); b.b.paper = 'paintG'; b.box(0, -1.9, 0, w + 0.4, 2, d + 0.4, m0); b.box(0, H, 0, w + 0.4, 0.35, d + 0.4, m0);
+    facade(b, 'x', d / 2, -w / 2, w / 2, 0.1, H - 0.1, [D(at, 1.15, 2)], m0, 0.35); facade(b, 'x', -d / 2, -w / 2, w / 2, 0.1, H - 0.1, [], m0, 0.35); for (const s of [-1, 1]) b.box(s * w / 2, 0.1, 0, 0.35, H - 0.1, d, m0); b.door(at, d / 2, 0, 1);
+    b.prop(`berm:${w}:${d}:${H + 0.35}`, 0, 0, 0, null, 0); for (let i = 0; i < 7; i++) { const y = i * 0.41, m = (7 - i) * 0.6; hid(b, 0, y, -d / 2 - m / 2 - 0.2, w + m * 2, 0.41, m, 'sand'); for (const s of [-1, 1]) hid(b, s * (w / 2 + m / 2 + 0.2), y, -0.2, m, 0.41, d, 'sand'); }
+    for (const s of [-1, 1]) b.box(at + s * 0.85, 0, d / 2 + 0.85, 0.25, 2.3, 1.5, m0); b.box(at, 2.3, d / 2 + 0.85, 2.05, 0.18, 1.7, m0); b.prop('sign:УКРИТТЯ', at, d / 2 + 1.74, 0, null, 2.5);
+    const R = new Room(b, rng, -w / 2 + 0.25, -d / 2 + 0.25, w / 2 - 0.25, d / 2 - 0.25, { wear: 0.15, table: kind ? 'farm' : 'military', doors: [[at, d / 2 - 0.3, 1]] }); R.put('cot', 'n', 0.5, { loot: 0.3 }); R.put('cot', 'e', 0.7, { loot: 0.3 }); if (rng.chance(0.6)) R.put('table', 'w', 0.2, { loot: 0.4 }); if (rng.chance(0.4)) barrel(b, w / 2 - 0.6, d / 2 - 0.65); R.wall('poster', 'n', 0.25, 1.45); R.mess(2, ['bottles', 'debris', 'papers']);
+  },
   /** Корабель на мілині: у трюмі бар, на палубу драбина, вище рубка. */
   ship(b, rng, { text = 'СКАДОВСЬК' }) {
     const w = 44, d = 10, H = 3.4, y1 = 0.3; inside(b, 38, d - 0.4, -2); size(b, w, d, 14); b.b.paper = 'metal'; b.prop(`ship:${text}`, 0, 0, 0, null, 0); b.box(-2, -3, 0, 40, 3.25, d, 'rust'); b.box(-2, 0.2, 0, 39.7, 0.1, d - 0.3, 'floor');

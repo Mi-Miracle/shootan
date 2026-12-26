@@ -8,6 +8,7 @@ import { sideOf } from './radio.js';
 import { riftsNear } from './rift.js';
 import { clamp } from './rng.js';
 import { buildingAt } from './senses.js';
+import { skyIn } from './shelter.js';
 import { wornStats } from './wear.js';
 import { KINDS, makeZombie } from './zombies.js';
 
@@ -18,10 +19,10 @@ import { KINDS, makeZombie } from './zombies.js';
  * Дах рятує, але крізь вибиті вікна поруч небо дістає: відійди від вікна або забий його дошками.
  */
 
-/** Скільки неба падає на гравця: 1 просто неба, в авто менше, коли зачинено (cabinSky), 0 під дахом, трохи біля вибитого вікна. */
+/** Скільки неба падає на гравця: 1 просто неба, в авто менше, коли зачинено (cabinSky), у будинку скільки світить крізь вибиті вікна (skyIn), 0 в укритті. */
 export function openSky(world, p) {
   if (p.y < world.map.terrain.height(p.x, p.z) - 1.5) return 0; const b = buildingAt(world, p.x, p.z); if (!b) { const v = p.vehicle === null ? null : world.carOf(p); return v ? cabinSky(v) : p.vehicle !== null ? 0.5 : 1; }
-  let leak = 0; for (const q of b.panes ?? []) { if (q.whole && !world.broken.has(q.brk) || world.boarded?.(q)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < RIFT.leak[0] && Math.abs(q.y - p.y - 1) < 1.6) leak = Math.max(leak, RIFT.leak[1] * (1 - d / RIFT.leak[0])); } return leak;
+  return skyIn(world, b, p.x, p.y, p.z);
 }
 
 /** Початок: звірі тікають, загони чують сирени. */
@@ -40,7 +41,7 @@ export function shockwave(world, n) {
 /** Найближчий дах для людини Зони, або null. Рахується раз на заграву. */
 export function refuge(world, z) {
   if (z.den?.n === world.storm.n) return z.den.at; let at = null, bd = RIFT.run;
-  for (const b of world.map.buildings) { const I = b.inside; if (!I || !b.doors.length) continue; for (const q of b.doors) { const d = Math.hypot(q.ox - z.x, q.oz - z.z); if (d < bd) { bd = d; const l = Math.hypot(q.ix - q.ox, q.iz - q.oz) || 1; at = [q.ix + (q.ix - q.ox) / l * 1.4 + (z.id % 3 - 1) * 0.8, q.iz + (q.iz - q.oz) / l * 1.4 + (z.id % 2) * 0.8]; if (at[0] < I.minX + 0.4 || at[0] > I.maxX - 0.4 || at[1] < I.minZ + 0.4 || at[1] > I.maxZ - 0.4) at = [clamp(at[0], I.minX + 0.6, I.maxX - 0.6), clamp(at[1], I.minZ + 0.6, I.maxZ - 0.6)]; } } }
+  for (const b of world.map.buildings) { const I = b.inside; if (!I || !b.doors.length || b.type === 'ruin') continue; for (const q of b.doors) { const d = Math.hypot(q.ox - z.x, q.oz - z.z); if (d < bd) { bd = d; const l = Math.hypot(q.ix - q.ox, q.iz - q.oz) || 1; at = [q.ix + (q.ix - q.ox) / l * 1.4 + (z.id % 3 - 1) * 0.8, q.iz + (q.iz - q.oz) / l * 1.4 + (z.id % 2) * 0.8]; if (at[0] < I.minX + 0.4 || at[0] > I.maxX - 0.4 || at[1] < I.minZ + 0.4 || at[1] > I.maxZ - 0.4) at = [clamp(at[0], I.minX + 0.6, I.maxX - 0.6), clamp(at[1], I.minZ + 0.6, I.maxZ - 0.6)]; } } }
   z.den = { n: world.storm.n, at }; return at;
 }
 /** Куди людині бігти під загравою: рух для stepPerson, або null, якщо живе своїм життям. */

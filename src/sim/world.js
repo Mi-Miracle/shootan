@@ -719,7 +719,7 @@ export class World {
   }
 
   /** Чи забите вікно дошками. */
-  boarded(q) { return this.sealed.size > 0 && this.sealed.has(paneKey(q)); }
+  boarded(q) { return !!q.nailed || this.sealed.size > 0 && this.sealed.has(paneKey(q)); }
   // ---------- вода й сховища ----------
   /** Набирає посудину або п'є з рук. Брудну воду знезаражує таблетка, якщо вона є. */
   drinkAt(p, dirty) {

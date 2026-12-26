@@ -9,6 +9,7 @@ import { ZONE_BLOCKS } from './blocks.js';
 import { Colliders } from './physics.js';
 import { fbm, hash2, makeRng } from './rng.js';
 import { Builder, ROOFS, TEMPLATES, WALLS, fenceBuilding, makeBreakables, wreck } from './worldgen.js';
+import { nailUp } from './shelter.js';
 import { makePlan } from './zoneplan.js';
 
 /*
@@ -22,7 +23,7 @@ export const LANDMARK = /^(stack|duga:|cooling|ferris|pylon)/; // видно з�
 
 export class ZoneMap {
   constructor(cfg = ZONE) {
-    this.cfg = cfg; this.zone = true; this.places = ZONE_PLACES.map((p) => ({ ...p })); this.roads = zoneRoads(); this.terrain = new ZoneTerrain(cfg, this.places, this.roads); this.plan = makePlan(cfg, this.roads);
+    this.cfg = cfg; this.zone = true; this.places = ZONE_PLACES.map((p) => ({ ...p })); this.roads = zoneRoads(); this.terrain = new ZoneTerrain(cfg, this.places, this.roads); this.plan = makePlan(cfg, this.roads, this.terrain);
     this.col = new Colliders(this.terrain); this.soft = new Colliders(this.terrain); this.n = cfg.size / cfg.chunk; this.chunks = new Map(); this.breakables = {}; this.lootSpots = {}; this.carSpots = []; this.version = 0; for (const k of LISTS) this[k] = [];
     this.bins = new Map(); const bin = (ci) => { if (!this.bins.has(ci)) this.bins.set(ci, { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], roads: [], pads: [] }); return this.bins.get(ci); };
     for (const k of ['structs', 'fences', 'props', 'wells', 'cars', 'wrecks']) for (const o of this.plan[k]) bin(this.index(o.x, o.z))[k].push(o);
@@ -99,7 +100,7 @@ export class ZoneMap {
     placeStores(ch, (x, z, r) => ch.cols.filter((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : c.minX < x + r && c.maxX > x - r && c.minZ < z + r && c.maxZ > z - r)), (c) => ch.cols.push(c));
     const here = { ...ch, isRoad: (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); return i < 0 || j < 0 || i > 255 || j > 255 || !!mask[j * 256 + i]; } }; // ділянка ще не в мапі, тож дороги беремо з її власної маски, а чужу землю не чіпаємо
     placeOrchard(here, (x, z, r) => ch.cols.filter((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : c.minX < x + r && c.maxX > x - r && c.minZ < z + r && c.maxZ > z - r)), (c) => ch.cols.push(c));
-    ch.breakables = makeBreakables(ch, (c) => ch.softs.push(c), ch.base); sowWild(here); adopt(ch.breakables, ch.trees, ch.bushes, ch.base); ch.panes = ch.breakables.filter((o) => o.flat); ch.rooms = ch.buildings.filter((b) => b.inside); ch.ladders = ch.buildings.flatMap((b) => b.ladders);
+    ch.breakables = makeBreakables(ch, (c) => ch.softs.push(c), ch.base); ch.cols.push(...nailUp(ch.buildings)); sowWild(here); adopt(ch.breakables, ch.trees, ch.bushes, ch.base); ch.panes = ch.breakables.filter((o) => o.flat); ch.rooms = ch.buildings.filter((b) => b.inside); ch.ladders = ch.buildings.flatMap((b) => b.ladders);
     ch.lootSpots = []; for (const b of ch.buildings) for (const l of b.loot) ch.lootSpots.push({ ...l, chance: LOOT.zoneChance }); ch.spots = ch.rooms.flatMap((b) => b.spots ?? []);
     const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1, camp: 2, factory: 6, lab: 7, army: 8 }[P.kind] ?? 1 : bin.roads.length ? 1.2 : 0.4; ch.place = P?.kind ?? null;
     const reach = HAVENS.filter((h) => Math.abs(h.x - O.x) < 128 + h.r && Math.abs(h.z - O.z) < 128 + h.r), mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256, room = (x, z) => Math.abs(x - O.x) < 125 && Math.abs(z - O.z) < 125, lane = (x, z) => bin.roads.some((r) => segDistance(x, z, r.a, r.b) < r.w / 2 + 1); ch.folk = []; ch.banks = [];

@@ -18,7 +18,7 @@ import { openWindow } from './play.mjs';
 import { TICK } from '../src/sim/config.js';
 import { ZoneMap } from '../src/sim/zone.js';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..'), TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
 export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 'server'), dist = join(root, 'dist'), port, password, music, log = console.log } = {}) {

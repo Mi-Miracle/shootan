@@ -1,3 +1,4 @@
+import { giveFob, myAlarms, stripAlarm } from './carlock.js';
 import { TRADE } from './config.js';
 import { dayRng, forbids, havenAt, havensOf } from './haven.js';
 import { freshHealth } from './health.js';
@@ -32,7 +33,7 @@ export const PRICE = {
   veilgland: 420, springtendon: 360, thirdeye: 460, bilesac: 320, floatbone: 380, lancet: 30, twinfang: 140, glowantler: 260, bearmarrow: 320, quill: 45, rotorgan: 60,
   blackpebble: 7500, binocs: 480, monocle: 300, petard: 35, molotov: 90, smokecan: 160, grenade: 420, bookcraft: 260, bookmedic: 260, bookhunt: 220, bookcook: 200, bookauto: 240, booklocks: 320, codelock: 260, caralarm: 680, keyfob: 60, bookgarden: 180,
   cleankit: 180, gunoil: 90, gunkit: 380, whetstone: 50, tape: 30, sewkit: 80, armorkit: 260, pot: 90, tinpot: 25, tripod: 60, spit: 50, grill: 80, rack: 60, logseat: 30, canopy: 90,
-  engine: 1800, carb: 420, gen: 480, rad: 420, door: 260, hood: 240, trunk: 220, seat: 160, battery: 520, plug: 90, wheel: 340, jerrycan: 260, motoroil: 190, coolant: 160, watercan: 150, toolbox: 420,
+  engine: 1800, carb: 420, gen: 480, rad: 420, door: 260, hood: 240, trunk: 220, seat: 160, battery: 520, gascyl: 140, gasstove: 320, genset: 1500, minifridge: 760, charger: 380, rotfood: 1, plug: 90, wheel: 340, jerrycan: 260, motoroil: 190, coolant: 160, watercan: 150, toolbox: 420,
   keepnet: 50, worktable: 260, cooktable: 220, medtable: 220, gunbench: 300, sewtable: 260, toolcase: 120, cooler: 160, plasticbox: 110, ammocrate: 240, woodchest: 200, metalchest: 340, drumbox: 220, roofbox: 520,
   phone: 90, remote: 40, calculator: 50, handheld: 120, camera: 150, cassetteplayer: 110, receiver: 110, laptop: 260, wallclock: 70, kettle: 45, iron: 40, hairdryer: 45, fan: 60, drill: 130, desklamp: 40, toycar: 35, rubberboot: 20, sewbox: 70,
   radio: 320, nvg1: 1600, nvg: 3200, nvg3: 6200, headset: 520, steelplate: 330, ceramic: 1100, softplate: 380, hogplate: 260, filter: 90, filterdust: 60, filtergas: 160, filtercombo: 320, filterrag: 12, oxycell: 420, spark1: 700, spark2: 1600, spark4: 3600, leadcase: 260, leadshell: 420, leadtwin: 900, leadlining: 480, altyn: 3200, panomask: 700, rebreather: 2600, barrier: 5200, sarcophag: 6800, barrierpants: 2600, sarcopants: 3200, seekerbelt: 900, leadbelt: 2400,
@@ -52,7 +53,7 @@ export function price(id) {
   }
 }
 /** Скільки лишилося в речі, з якої витрачають потроху: 0..1. */
-const rest = (it, d) => { const all = d.uses ?? d.life ?? d.sparks ?? d.litres; return all && it.left !== undefined ? clamp(it.left / all, 0.05, 1) : 1; };
+const rest = (it, d) => { const all = d.gas ? 1 : d.uses ?? d.life ?? d.sparks ?? d.litres; return all && it.left !== undefined ? clamp(it.left / all, 0.05, 1) : 1; };
 const state = (it) => (it.cond === undefined ? 1 : 0.25 + 0.75 * clamp(it.cond, 0, 100) / 100);
 /** Повна ціна речі разом із модулями, набоями й тим, що всередині. */
 export function value(it) {
@@ -71,8 +72,8 @@ const TRADERS = {
     pool: ['tt', 'sawnoff', 'shotgun', 'borz', 'mosincut', 'aksu', 'crossbow', 'ammo25', 'ammo39', 'ammo762', 'bolt', 'magtt', 'magborz', 'magak', 'brake', 'grip', 'gunlight', 'bottlesil', 'gunoil', 'whetstone', 'petard', 'chestrig', 'policevest', 'softplate', 'magpouch', 'machete', 'knife', 'bat'] },
   medic: { name: 'Медпункт', text: 'Ліки й перев\'язка. Лікує на місці', buys: ['medical', 'herb'], cash: 3000, n: 9, heal: true, sure: [['bandage', 10], ['iodine', 1], ['charcoal', 4], ['painkillers', 6], ['pills', 2], ['splint', 1]],
     pool: ['suture', 'tourniquet', 'saline', 'bloodkit', 'bloodtest', 'spirit', 'ointment', 'sponge', 'plaster', 'syrup', 'vitamins', 'salts', 'glucose', 'heatpack', 'iodide', 'settler', 'chlorine', 'gauze', 'respirator', 'medpouch', 'bookmedic', 'thermometer', 'soap'] },
-  mech: { name: 'Механік', text: 'Запчастини, пальне, ремонт авто', buys: ['part', 'service', 'tool', 'junk', 'metal'], cash: 4000, n: 10, car: true, sure: [['jerrycan', 1], ['motoroil', 1], ['coolant', 1], ['toolbox', 1], ['wheel', 2], ['plug', 2], ['battery', 1]],
-    pool: ['carb', 'gen', 'rad', 'door', 'hood', 'trunk', 'seat', 'wheel', 'wire', 'scrap', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'pliers', 'handsaw', 'screwdriver', 'wrench', 'crowbar', 'hammer', 'roofbox', 'drumbox', 'workpants', 'workboots', 'hardhat', 'bookauto', 'cells', 'caralarm', 'codelock'] },
+  mech: { name: 'Механік', text: 'Запчастини, пальне, ремонт авто', buys: ['part', 'home', 'service', 'tool', 'junk', 'metal'], cash: 4000, n: 10, car: true, sure: [['jerrycan', 1], ['motoroil', 1], ['coolant', 1], ['toolbox', 1], ['wheel', 2], ['plug', 2], ['battery', 1], ['gascyl', 2], ['charger', 1], ['genset', 1]],
+    pool: ['carb', 'gen', 'rad', 'door', 'hood', 'trunk', 'seat', 'wheel', 'wire', 'scrap', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'pliers', 'handsaw', 'screwdriver', 'wrench', 'crowbar', 'hammer', 'roofbox', 'drumbox', 'workpants', 'workboots', 'hardhat', 'bookauto', 'cells', 'caralarm', 'codelock', 'gasstove', 'minifridge'] },
   sci: { name: 'Науковець', text: 'Знахідки, трофеї мутантів, прилади', buys: ['find', 'trophy', 'gadget', 'book', 'medical'], cash: 9000, n: 8, wash: true, sure: [['dosimeter', 1], ['filter', 2], ['iodide', 3], ['tossbolt', 12], ['dosstrip', 5]],
     pool: ['tuner', 'beeper', 'gasmask', 'respirator', 'filterdust', 'liquidcoat', 'liquidpants', 'sealgloves', 'sealboots', 'sorbent', 'flush', 'tacbelt', 'spark1', 'leadcase', 'cells', 'lens', 'circuit', 'bookgarden'] },
   bar: { name: 'Шинок', text: 'Гаряча їжа, напої, чутки', buys: ['food', 'drink', 'cookware', 'keep', 'seed'], cash: 2500, n: 10, meal: true, sure: [['water', 6], ['bread', 4], ['stew', 4], ['meat', 2], ['kvass', 2]],
@@ -158,6 +159,8 @@ export function services(world, p, f) {
   if (T.wash) { const d = p.dust ?? 0, r = (p.rad ?? 0) + (p.inner ?? 0); out.push({ id: 'wash', name: 'Змити пил', note: 'Радіоактивний пил зі шкіри й одягу', cost: Math.ceil(TRADE.wash + d), off: d > 1 ? null : 'Пилу немає' }, { id: 'purge', name: 'Вивести радіацію', note: 'Крапельниця: доза й те, що всередині', cost: Math.ceil(80 + r * TRADE.purge), off: r > 1 ? null : 'Нема чого виводити' }); }
   if (T.meal) out.push({ id: 'meal', name: 'Гарячий обід', note: 'Борщ, хліб і чай: ситий і зігрітий', cost: TRADE.meal, off: p.food > 95 && p.water > 95 ? 'Ти ситий' : null });
   if (T.car) { const v = world.nearbyFixable(p); if (!v) out.push({ id: 'car', name: 'Полагодити авто', note: 'Постав машину поруч із механіком', cost: 0, off: 'Авто поруч немає' }); else { const N = VEHICLES[v.type].name, need = Math.ceil((100 - v.hp) * TRADE.car + (v.wear?.dents?.length ?? 0) * 6 + (v.wear?.holes?.length ?? 0) * 10), gas = Math.floor(VEHICLES[v.type].tank - v.fuel); out.push({ id: 'car', name: 'Полагодити авто', note: `${N}: кузов і двигун. Відсутні деталі купуй окремо`, cost: need, off: need > 0 ? null : 'Авто ціле' }, { id: 'fuel', name: 'Залити бак', note: `${N}: ще ${Math.max(0, gas)} л`, cost: gas * TRADE.fuel, off: gas > 0 ? null : 'Бак повний' }, { id: 'fluids', name: 'Долити воду й мастило', note: `${N}: радіатор і двигун під кришку`, cost: Math.ceil((1 - levelOf(v, 'oil')) * 170 + (cooled(v.type) ? (1 - levelOf(v, 'water')) * 90 : 0)), off: levelOf(v, 'oil') < 0.97 || (cooled(v.type) && levelOf(v, 'water') < 0.97) ? null : 'Усе повне' }); } }
+  if (T.car) for (const v of myAlarms(world, p)) { const N = VEHICLES[v.type].name; out.push({ id: 'fob', uid: v.uid, name: 'Новий брелок', note: `${N}: старі брелоки теж працюють`, cost: TRADE.fob, off: null }); if (world.nearbyFixable(p) === v) out.push({ id: 'unalarm', uid: v.uid, name: 'Зняти сигналізацію', note: `${N}: набір із замком повернеться тобі`, cost: TRADE.fob, off: null }); }
+  if (T.car) for (const { it } of goods(world, p)) if (ITEMS[it.item].gas && (it.left ?? 1) < 0.95) out.push({ id: 'gas', uid: it.uid, item: it.item, name: 'Заправити газовий балон', note: `Лишилося ${Math.round(it.left * 100)}%`, cost: Math.ceil(TRADE.gas * (1 - it.left)), off: null });
   if (T.fix) for (const { it } of goods(world, p)) if (T.fix.includes(ITEMS[it.item].kind) && fixCost(it) > 0) out.push({ id: 'fix', uid: it.uid, item: it.item, name: `Полагодити: ${ITEMS[it.item].name}`, note: `Стан ${Math.round(it.cond)}%`, cost: fixCost(it) });
   return out;
 }
@@ -167,6 +170,8 @@ function serve(world, p, f, a, no) {
   if (s.id === 'heal') { const { bloodType, bloodKnown, meds, germs } = p; Object.assign(p, freshHealth(world.rng), { bloodType, bloodKnown, meds, germs, hp: 100, blood: 100, broken: false }); }
   else if (s.id === 'wash') p.dust = 0; else if (s.id === 'purge') { p.rad = 0; p.inner = 0; } else if (s.id === 'meal') { p.food = Math.min(100, p.food + 70); p.water = Math.min(100, p.water + 60); p.warmth = Math.max(p.warmth, 80); }
   else if (s.id === 'car') { const v = world.nearbyFixable(p); v.hp = 100; mend(v); } else if (s.id === 'fuel') { const v = world.nearbyFixable(p); v.fuel = VEHICLES[v.type].tank; } else if (s.id === 'fluids') { const v = world.nearbyFixable(p); v.water = v.oil = 1; if (v.boiled) { v.boiled = false; v.heat = 0.8; } } else if (s.id === 'fix') { const g = [...goods(world, p)].find((q) => q.it.uid === s.uid); g.it.cond = 100; g.it.jam = false; }
+  if (s.id === 'fob' || s.id === 'unalarm') { const v = world.vehicles.find((q) => q.uid === s.uid); if (s.id === 'fob') giveFob(world, p, v); else stripAlarm(world, p, v); }
+  if (s.id === 'gas') [...goods(world, p)].find((q) => q.it.uid === s.uid).it.left = 1;
   p.trust = (p.trust ?? 0) + s.cost; deed(world, p, 'trade', s.cost); world.emit({ type: 'use', player: p.id, kind: s.id === 'meal' ? 'food' : s.id === 'heal' || s.id === 'purge' ? 'medical' : 'service' }); world.emit({ type: 'traded', player: p.id, with: f.id, ok: true, net: -s.cost, text: 'Готово' });
 }
 
@@ -183,4 +188,3 @@ export function advert(world, p) {
   const H = havensOf(world.map).map((h) => [h, Math.hypot(h.x - p.x, h.z - p.z)]).sort((a, b) => a[1] - b[1]); if (!H.length) return null; const [h, d] = H[0], f = world.rng.pick(h.folk.filter((q) => TRADERS[q.kind]));
   return { h, d, text: `${f.name}, ${TRADERS[f.kind].name.toLowerCase()}, сьогодні дорого бере: ${wantsOf(world, f).map((i) => ITEMS[i].name.toLowerCase()).join(', ')}` };
 }
-export const forbidsLoot = (world, p, o) => !!havenAt(world.map, o.x, o.z) && forbids(world, p, 'Це торговцеве. Тут не крадуть');

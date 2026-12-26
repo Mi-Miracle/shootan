@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { P, ball, cyl, merge, MATS } from './parts.js';
 import { BedView, StashView } from './garden3d.js';
 import { CampView } from './campfire3d.js';
+import { HobView } from './homeware3d.js';
 import { Flame, flameMat } from './flame.js';
-import { itemModel } from './items3d.js';
+import { itemKey, itemModel } from './items3d.js';
 import { HotSigns } from './hotsigns.js';
 import { FISH } from '../sim/fishing.js';
 import { smokeSize } from '../sim/blasts.js';
@@ -53,8 +54,8 @@ export class World3D {
     let best = 60, lit = null; const ids = new Set();
     for (const f of world.fires) {
       ids.add(f.id); let m = this.fires.get(f.id);
-      if (!m) { m = new CampView(f); this.scene.add(m.root); this.fires.set(f.id, m); }
-      const on = f.fuel > 0, d = Math.hypot(f.x - cam.x, f.z - cam.z), hot = m.update(f, t, d < 25); if (hot && Math.random() < dt * 7) fx.smoke(f.x, f.y + (f.level > 2 ? 0.7 : 0.62), f.z, '#dfe3e2', 0.2, 1.4, 0.7, 0.22);
+      if (!m) { m = f.gas ? new HobView(f, itemModel, itemKey) : new CampView(f); this.scene.add(m.root); this.fires.set(f.id, m); }
+      const on = f.fuel > 0, d = Math.hypot(f.x - cam.x, f.z - cam.z), hot = m.update(f, t, d < 25); if (f.gas) { if (hot && Math.random() < dt * 5) fx.smoke(f.x, f.y + 1.1, f.z, '#dfe3e2', 0.16, 1.2, 0.6, 0.2); continue; } if (hot && Math.random() < dt * 7) fx.smoke(f.x, f.y + (f.level > 2 ? 0.7 : 0.62), f.z, '#dfe3e2', 0.2, 1.4, 0.7, 0.22);
       if (on && d < best) { best = d; lit = f; } if (on && d < 60 && Math.random() < dt * 5) fx.smoke(f.x, f.y + 0.7, f.z, '#6d6a66', 0.35, 2.6, 1.1, 0.3);
     }
     for (const [id, m] of this.fires) if (!ids.has(id)) { this.scene.remove(m.root); this.fires.delete(id); }

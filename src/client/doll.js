@@ -10,9 +10,9 @@ const BASE = { top: '#8f8d80', cut: 'tee', pants: '#4b4a46', hair: '#3a2a1e', sk
 export class Doll {
   constructor(icons) { this.r = icons.r; this.scene = new THREE.Scene(); this.scene.environment = icons.scene.environment; this.scene.environmentIntensity = 0.7; this.cam = new THREE.PerspectiveCamera(24, 0.5, 0.1, 20); const a = new THREE.DirectionalLight('#ffe9cc', 2.8), b = new THREE.DirectionalLight('#9fbbe0', 1.4); a.position.set(-2, 3, -3); b.position.set(3, 1.5, 1.5); this.scene.add(a, b); this.yaw = 0.35; }
   set(p) {
-    const g = p.gear, key = ['body', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join(), full = key + Object.entries(g).map(([s, i]) => (i ? s + itemKey(i) : '')).join() + p.held; if (full === this.full) return; this.full = full;
+    const g = p.gear, key = ['body', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join(), full = key + Object.entries(g).map(([s, i]) => (i ? s + itemKey(i) : '')).join() + p.held + p.she; if (full === this.full) return; this.full = full;
     if (this.h) this.scene.remove(this.h.root);
-    const h = (this.h = new Human({ ...dressed(BASE, g), head: 'doll' }, `p${key}`)); this.scene.add(h.root);
+    const h = (this.h = new Human({ ...dressed(p.she ? { ...BASE, she: 1, tress: 'bob' } : BASE, g), head: 'doll' }, `p${key}`)); this.scene.add(h.root);
     for (const s of ['head', 'face', 'body', 'vest', 'legs', 'feet', 'waist', 'back']) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands));
     const put = (it, bone, abs, rot) => { const m = itemModel(it); m.rotation.set(...rot); h.attach(m, bone, abs); return m; }, back = g.back ? 0.19 + (PACKS[g.back.item]?.[2] ?? 0.13) : 0.17;
     for (const [s, x, t] of [['shoulder', 0.1, 0.16], ['shoulder2', -0.1, -0.16]]) if (g[s] && g[s].uid !== p.held) { const m = upright(g[s].item); put(g[s], 'chest', [x, 1.22, back + (x > 0 ? 0 : 0.03)], m ? [0, Math.PI / 2, t] : [Math.PI / 2, t, 0]); }

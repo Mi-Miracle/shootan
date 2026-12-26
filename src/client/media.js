@@ -9,3 +9,6 @@ export function askMedia(now = performance.now()) {
 export function titleOf(i, now = performance.now()) {
   const T = MEDIA.titles.get(i) ?? MEDIA.titles.set(i, { at: -1e9, title: '' }).get(i); if (now - T.at > 9000) { T.at = now; fetch(`/radio/${i}.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) T.title = j.title || ''; }).catch(() => {}); } return T.title;
 }
+const WARM = new Map();
+/** Під'єднатися до станції наперед: гравець на неї дивиться. */
+export function warmUp(i, now = performance.now()) { if (!MEDIA.stations[i] || now - (WARM.get(i) ?? -1e9) < 50000) return; WARM.set(i, now); fetch(`/radio/${i}.json?warm`).catch(() => {}); }

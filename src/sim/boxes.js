@@ -1,6 +1,7 @@
 import { BOXES, LOOT, TAP } from './config.js';
 import { hash2, makeRng } from './rng.js';
 import { ITEMS, rollLoot } from './items.js';
+import { dropHob } from './household.js';
 import { findSpace, putInCargo } from './inventory.js';
 
 /*
@@ -35,14 +36,14 @@ export function stuff(world, it, table) { if (ITEMS[it.item].kind === 'box' && w
 export const boxTitle = (o) => (o.ruin ? `${STORES[o.kind].name}, розбита` : STORES[o.kind].name);
 /** Відчиняє: новий уміст, якщо сюди ще не заглядали або минуло багато часу. */
 export function openStore(world, o) {
-  let b = world.boxes.get(o.id); const K = STORES[o.kind], old = b && !b.mine && world.time - b.t > LOOT.boxHours;
-  if (!b) { b = { uid: world.newId(), box: o.id, kind: o.kind, name: boxTitle(o), pockets: K.grid, cargo: [], att: {}, x: o.x, y: o.y, z: o.z, t: world.time }; world.boxes.set(o.id, b); } else if (!old) return b;
+  let b = world.boxes.get(o.id); const K = STORES[o.kind]; if (b && o.kind === 'fridge') b.att.battery ??= null; const old = b && !b.mine && world.time - b.t > LOOT.boxHours;
+  if (!b) { b = { uid: world.newId(), box: o.id, kind: o.kind, name: boxTitle(o), pockets: K.grid, cargo: [], att: o.kind === 'fridge' ? { battery: null } : {}, x: o.x, y: o.y, z: o.z, t: world.time }; world.boxes.set(o.id, b); } else if (!old) return b;
   b.cargo = []; b.t = world.time; if (!world.rng.chance(o.ruin ? 0.6 : K.empty ?? BOXES.empty)) fill(world, b, K.own, o.ruin ? [1, 2] : K.n, setting(world, o), K.local); return b;
 }
 /** Розбили: усе, що було всередині, лишається на землі. */
 export function spill(world, o) {
-  if (!STORES[o.kind]) return; const b = world.boxes.get(o.id) ?? (world.rng.chance(BOXES.spill) ? openStore(world, o) : null); if (!b) return;
-  for (const it of b.cargo) world.placeLoot(it, o.x + world.rng.range(-0.6, 0.6), o.y + 0.4, o.z + world.rng.range(-0.6, 0.6)); world.boxes.delete(o.id);
+  if (!STORES[o.kind]) return; const hob = o.kind === 'stove' && world.fires.find((f) => f.prop === o.id); if (hob) dropHob(world, hob); const b = world.boxes.get(o.id) ?? (world.rng.chance(BOXES.spill) ? openStore(world, o) : null); if (!b) return;
+  for (const it of [...b.cargo, b.att.battery].filter(Boolean)) world.placeLoot(it, o.x + world.rng.range(-0.6, 0.6), o.y + 0.4, o.z + world.rng.range(-0.6, 0.6)); world.boxes.delete(o.id);
 }
 /** Точка на речі, найближча до погляду: щоб довга стінка бралася з будь-якого краю. */
 export function aimAt(o, ex, ey, ez, dx, dy, dz) {

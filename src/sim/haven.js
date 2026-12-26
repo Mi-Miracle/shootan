@@ -9,10 +9,10 @@ import { hash2, makeRng } from './rng.js';
  * watch: пости охорони від середини зони. Усе залежить лише від мапи, у збереженні про це нічого немає.
  */
 export const HAVENS = [
-  { id: 'novice', name: 'Селище новачків', x: -912, z: 10293, r: 95, start: { x: -690, z: 10307, yaw: Math.PI / 2 }, folk: [
+  { id: 'novice', name: 'Селище новачків', x: -896, z: 10299, r: 56, start: { x: -690, z: 10307, yaw: Math.PI / 2 }, folk: [
     { id: 'pavuk', kind: 'general', name: 'Павук' }, { id: 'nina', kind: 'medic', name: 'Лікарка Ніна' }, { id: 'porokh', kind: 'arms', name: 'Порох' }, { id: 'hvynt', kind: 'mech', name: 'Гвинт' }, { id: 'mlynar', kind: 'bar', name: 'Мельник' }, { id: 'orest', kind: 'sci', name: 'Доцент Орест' }, { id: 'hnat', kind: 'elder', name: 'Дід Гнат' },
     { id: 'sirnyk', kind: 'novice', name: 'Сірник' }, { id: 'zhuk', kind: 'novice', name: 'Жук' }, { id: 'lom', kind: 'novice', name: 'Лом' }, { id: 'kulko', kind: 'novice', name: 'Кулько' }, { id: 'sonya', kind: 'novice', name: 'Соня' }, { id: 'tysha', kind: 'novice', name: 'Тиша' },
-  ], watch: [[-86, 5], [84, 5], [-60, 34], [30, 34], [-52, -34], [14, -38]] },
+  ], watch: [[-49, 4], [49, 4], [-22, 34], [22, 36], [-30, -32], [6, -36]] },
 ];
 export const havensOf = (map) => (map.zone ? HAVENS : []);
 /** Зона, у якій лежить точка; m: ще стільки метрів за її межею. */
@@ -77,6 +77,5 @@ export function stepFolk(world, dt) {
     world.emit({ type: 'shot', player: null, folk: f.id, item: 'ak', x: f.x + dx * 0.5, y, z: f.z + dz * 0.5, kick: 0, hits: [at] });
   }
 }
-export const lootless = (map, s) => !!havenAt(map, s.x, s.z);
 /** Випадок торговця: свій на кожен день. */
 export const dayRng = (world, id, salt = 0) => makeRng(Math.floor(hash2([...id].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7) % 99991, Math.floor(world.time / 24) + salt * 977, world.map.cfg.seed + 5) * 2 ** 31));

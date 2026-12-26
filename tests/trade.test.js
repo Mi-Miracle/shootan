@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { ITEMS, LOOT_TABLES } from '../src/sim/items.js';
-import { HAVEN, TICK, TRADE } from '../src/sim/config.js';
+import { HAVEN, LOOT, TICK, TRADE } from '../src/sim/config.js';
 import { HAVENS, havenAt } from '../src/sim/haven.js';
 import { TRADERS, WANTS, askFor, charge, counterOf, fixCost, goods, payFor, payout, price, services, value, wantsOf, weigh } from '../src/sim/trade.js';
 import { countItem } from '../src/sim/inventory.js';
@@ -45,8 +45,8 @@ test('У підвал заходять сходами й виходять ним
   for (const to of [[-3.6, -5.6], [-6.55, -5.6], [-6.55, 2.9]]) assert.ok(go(...at(...to), 12), `назад: ${to}`); assert.ok(go(x, z, 12), 'нагору'); assert.ok(p.y > top - 0.3);
 });
 test('Нова гра починається на дорозі до селища, з машиною й без ворогів поруч', () => { const S = H.start; for (const ci of [...map.chunks.keys()]) map.drop(ci); map.refresh(); const w = new World({ map, seed: 9 }), p = w.addPlayer(1, S); assert.ok(Math.hypot(p.x - H.x, p.z - H.z) < 400 && !havenAt(map, p.x, p.z)); assert.ok(map.isRoad(p.x, p.z)); assert.ok(w.vehicles.some((v) => v.starter && Math.hypot(v.x - p.x, v.z - p.z) < 45)); run(w, 3); assert.equal(p.hp, 100); assert.ok(w.farFromZombies(p, 25)); });
-test('У безпечній зоні немає ні луту, ні мерців, ні зсувів, ні гарячих плям', () => {
-  const [w, p] = fresh(); run(w, 2); assert.ok(![...w.loot.values()].some((l) => l.spot >= 0 && havenAt(map, l.x, l.z))); assert.ok(!w.zombies.some((z) => havenAt(map, z.x, z.z))); assert.ok(!w.animals.some((z) => havenAt(map, z.x, z.z))); assert.equal(p.haven, H.id);
+test('У безпечній зоні є лут, але немає ні мерців, ні зсувів, ні гарячих плям', () => {
+  const [w, p] = fresh(); run(w, 2); assert.ok(Object.values(map.lootSpots).filter((l) => havenAt(map, l.x, l.z)).length > 20); assert.ok(!w.zombies.some((z) => havenAt(map, z.x, z.z))); assert.ok(!w.animals.some((z) => havenAt(map, z.x, z.z))); assert.equal(p.haven, H.id);
   for (let n = 0; n < 6; n++) { w.storm.n = n; w.nests = undefined; assert.ok(!nestsNear(w, H.x, H.z, 200, true).some((q) => Math.hypot(q.x - H.x, q.z - H.z) < H.r)); assert.ok(!spotsNear(map, H.x, H.z, H.r).some((q) => Math.hypot(q.x - H.x, q.z - H.z) < H.r + q.r)); }
 });
 test('Зомбі не бачить гравця в селищі, не заходить і не дістає, а охорона його вбиває', () => {
@@ -60,7 +60,11 @@ test('У селищі не стріляють, а за межею все як з
   const [w, p] = fresh(); p.gear.shoulder = w.make('ak', 1, { ammo: 30 }); visit(w, p, 'nina'); const g = p.gear.shoulder, n = g.ammo; p.held = g.uid; w.drainEvents(); const fire = (on) => w.setInput(1, { yaw: p.yaw, pitch: 0.5, fire: on }); fire(true); run(w, 1); fire(false); run(w, 0.2); assert.equal(g.ammo, n); assert.ok(w.drainEvents().some((e) => e.type === 'say' && /не б'ються/.test(e.text)));
   Object.assign(p, { x: H.x + H.r + 9, z: H.z, y: T.height(H.x + H.r + 9, H.z) }); run(w, 0.3); assert.equal(p.haven, null); fire(true); run(w, 0.5); assert.ok(g.ammo < n);
 });
-test('Чужі шафи в селищі не відчиняються', () => { const [w, p] = fresh(), o = Object.values(map.breakables).find((q) => q.kind === 'cabinet' && havenAt(map, q.x, q.z)); assert.ok(o); Object.assign(p, { x: o.x - 1, z: o.z, y: o.y }); run(w, 0.2); w.startOpen(p, o); assert.equal(p.action, null); });
+test('Шафи в селищі відчиняються, а забраний лут вертається за годину справжнього часу', () => {
+  const [w, p] = fresh(), o = Object.values(map.breakables).find((q) => q.kind === 'cabinet' && havenAt(map, q.x, q.z)); assert.ok(o); Object.assign(p, { x: o.x - 1, z: o.z, y: o.y }); run(w, 0.2); w.startOpen(p, o); assert.equal(p.action?.type, 'open');
+  assert.ok(Math.abs(LOOT.zoneHours - 29.54) < 0.05); run(w, 5); const l = [...w.loot.values()].find((q) => q.spot >= 0 && Math.hypot(q.x - p.x, q.z - p.z) > LOOT.back + 5); w.loot.delete(l.id); w.life.sweep(); assert.ok(w.life.taken.has(l.spot)); const back = () => [...w.loot.values()].some((q) => q.spot === l.spot);
+  w.time += LOOT.zoneHours * 0.9; w.life.refill(); assert.ok(!back()); let n = 0; for (let i = 0; i < 40 && !back(); i++, n++) { w.time += LOOT.zoneHours * 1.01; w.life.refill(); } assert.ok(back()); assert.ok(n < 40);
+});
 test('Кожна річ має ціну, а продати дешевше, ніж купити, навіть коли річ сьогодні потрібна', () => {
   for (const id of Object.keys(ITEMS)) assert.ok(price(id) >= 1 && Number.isFinite(price(id)), id);
   for (const k of [0, 1]) { assert.ok(TRADE.sell[k] * TRADE.want < TRADE.buy[k], `умови ${k}`); assert.ok(TRADE.odd < TRADE.buy[k]); } assert.ok(TRADE.sell[1] * TRADE.want < TRADE.fix); // полагоджене не продаси з прибутком

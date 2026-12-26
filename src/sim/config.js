@@ -80,12 +80,16 @@ export const ALARM = { range: 120, near: 4, siren: 25, noise: 95, find: 30, time
 export const FLUID = { water: 7, oil: 4, unit: 0.5, bottle: 0.5, rate: { water: 1.5, oil: 1, fuel: 3 }, tilt: 0.7, cap: 1.3, lid: 0.9, reach: 2.7, aim: 0.17, spill: 6, splash: 0.03, oilLife: 5400, waterLife: 7200, leak: 4, low: 0.35, dry: 0.12, wear: 0.5, hot: 1.3, boil: 1.65, cool: 0.9, calm: 80, rise: 110, harm: 6 };
 /** Голос онлайн: near і over: на скільки метрів чути живий голос і чужу рацію; radio: доки рацію чути чисто і де вона замовкає; noise: як далеко голос чують зомбі (тихо, криком); gate: поріг для розмови без клавіші; lag: запас проти ривків мережі, с. */
 export const VOICE = { near: 48, over: 16, radio: [4500, 11000], noise: [5, 34], gate: 0.09, lag: 0.1, tap: 260 };
-export const CABIN = { horn: 8, hornNoise: 110, near: 8, loud: 12, shut: 0.55, lure: 0.6, every: 1.5, news: 13, track: 200 };
+// left: скільки секунд двигун крутиться після того, як водій вийшов (доки є пальне). Акумулятор: gain заряд за секунду з двигуном, start за один запуск, low: менше не заведеться, drain: розряд за секунду без двигуна
+export const BATTERY = { gain: 0.0025, start: 0.015, low: 0.06, drain: { radio: 0.00006, lights: 0.0007, high: 0.0011, dome: 0.00012, blink: 0.0002, siren: 0.0006, horn: 0.0012 } };
+export const CABIN = { left: 36000, horn: 8, hornNoise: 110, near: 8, loud: 12, shut: 0.55, lure: 0.6, every: 1.5, news: 13, track: 200 };
 export const HUNT = { snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
 // Риболовля. bite: секунд до клювання, bait і float: множники від наживки й поплавця; calm, run: скільки секунд риба йде спокійно й скільки рветься; reel: метрів за секунду; breath: скільки сил у риби;
 // slack: скільки можна не підмотувати; snap: скільки волосіні забирає обрив, wear, wearKg: знос за кожну рибу; net: до якої відстані риба сама йде в садок; trap: секунд, поки верша наловить
 export const FISHING = { bite: [9, 26], bait: 0.45, float: 1.6, window: 1.3, lure: 0.55, snag: 0.05, calm: [1.6, 3.6], run: [0.8, 1.9], reel: 1.25, reach: 22, breath: 9, slack: 3.2, snap: 34, wear: 2.5, wearKg: 5, rod: 7, rodCatch: 0.6, net: 6, trap: [220, 460], trapWear: 14 };
 // Сон: годин щонайбільше вдень, коли вставати, за годину: голод, спрага, здоров'я, кров; quiet: зомбі ближче не дадуть заснути
+/** Побут: дріт генератора дістає на cable м, charge і fridge частка заряду за ігрову годину, gas секунд горить балон, cooler: у сумці-холодильнику їжа старіє вдвічі повільніше, rest: сидячи сили вертаються швидше, очі над сидінням. */
+export const HOUSE = { cable: 14, charge: 0.25, fridge: 0.022, gas: 2700, flame: 60, cooler: 0.5, rest: 1.8, sitEye: 0.72, lieEye: 0.24 };
 export const SLEEP = { nap: 3, wake: 6.5, food: 2.4, water: 3.1, hp: 7, blood: 4, quiet: 35, fall: 4.5, beds: ['bed', 'cot', 'medbed', 'sofa', 'mattress', 'gurney'] };
 // Куди сягає рука по гілки й каміння: скільки дає один кущ чи камінь, за скільки секунд відростає (знаходиться) знову
 export const FORAGE = { bush: { item: 'stick', n: 1, max: 3, time: 1.7 }, rock: { item: 'stone', n: 2, max: 10, time: 1.5 }, appletree: { item: 'apple', n: 2, max: 8, time: 1.4 }, peartree: { item: 'pear', n: 2, max: 8, time: 1.4 }, cherrytree: { item: 'cherry', n: 5, max: 20, time: 1.6 }, plumtree: { item: 'plum', n: 4, max: 16, time: 1.5 }, wild: 1.3, regrow: 1800 };
@@ -131,7 +135,10 @@ export const TIME = { startHour: 9, dawn: 5.5, dusk: 20.5, day: 150, night: 75 }
 TIME.secondsPerHour = ((TIME.dusk - TIME.dawn) * TIME.day + (24 - TIME.dusk + TIME.dawn) * TIME.night) / 24;
 /** Скільки справжніх секунд триває ця ігрова година. */
 export const hourLength = (h) => (h >= TIME.dawn && h < TIME.dusk ? TIME.day : TIME.night);
-export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70, zoneChance: 0.3, zoneHours: 24, boxHours: 24 }; // zone…: велика мапа, де лут повертається через стільки ігрових годин
+/** Скільки ігрових годин минає за стільки справжніх (без сну). */
+export const realHours = (n) => n * 3600 * 24 / ((TIME.dusk - TIME.dawn) * TIME.day + (24 - TIME.dusk + TIME.dawn) * TIME.night);
+/** Забране й спорожнені сховища наповнюються знову за годину справжнього часу; back: не ближче до гравця, ніж на стільки метрів. */
+export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70, zoneChance: 0.3, zoneHours: realHours(1), boxHours: realHours(1), back: 14 };
 // Велика мапа: ближні ділянки (у клітинках від гравця), скільки зомбі тримати водночас, на якій частці ділянок ходить орда, з якої відстані звірів прибирати
 export const ZONE_LIFE = { active: 1, zombies: 80, horde: 0.07, herdLost: 460 };
 /**
@@ -148,4 +155,4 @@ export const HAVEN = { reach: 52, rim: 20, aim: [0.7, 1.5], hit: 0.66, damage: 6
  * Торгівля в купонах. sell: яку частку ціни дає торговець, buy: скільки просить; [для новачка, для свого]. trust: на скільки купонів наторгувати, щоб стати своїм.
  * want: у скільки разів дорожче беруть те, що сьогодні потрібне. Після будь-яких змін продаж має лишатися дешевшим за купівлю (є тест).
  */
-export const TRADE = { sell: [0.45, 0.55], buy: [1.25, 1.1], odd: 0.3, trust: 20000, want: 1.7, wants: 3, reach: 3.7, grudge: 1, fix: 0.95, fuel: 6, car: 9, heal: 25, wash: 30, purge: 9, meal: 45, back: 40 };
+export const TRADE = { fob: 180, gas: 60, sell: [0.45, 0.55], buy: [1.25, 1.1], odd: 0.3, trust: 20000, want: 1.7, wants: 3, reach: 3.7, grudge: 1, fix: 0.95, fuel: 6, car: 9, heal: 25, wash: 30, purge: 9, meal: 45, back: 40 };

@@ -14,12 +14,13 @@ export class LocalConnection {
   constructor(map) { this.map = map; this.id = 'me'; this.acc = 0; this.saveIn = 10; this.reset(false); }
   static hasSave() { try { return !!saved(); } catch { return false; } }
 
-  reset(keep) {
+  /** she: хто грає, жінка (1) чи чоловік (0). Обирають у меню, і для збереженої гри теж. */
+  reset(keep, she = 0) {
     this.world = new World({ map: this.map }); this.world.cheats = true;
     let ok = false;
     if (keep) try { ok = this.world.load(JSON.parse(saved())); } catch { /* зіпсоване збереження: почнемо спочатку */ }
     if (!ok || !this.world.players.has(this.id)) this.world.addPlayer(this.id, havensOf(this.map)[0]?.start); // нова гра починається на дорозі до селища новачків
-    this.prev = { x: this.me.x, y: this.me.y, z: this.me.z };
+    this.me.she = she; this.prev = { x: this.me.x, y: this.me.y, z: this.me.z };
   }
   get me() { return this.world.players.get(this.id); }
   send(input) { this.world.setInput(this.id, input); }

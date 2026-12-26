@@ -11,10 +11,10 @@ const BASE = { top: '#8f8d80', cut: 'tee', pants: '#4b4a46', hair: '#3a2a1e', sk
 const V = () => new THREE.Vector3(), a = V(), t = V(), d = V(), e = V(), n = V(), x = V(), z = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), GRIP = 0.028; // GRIP: від осі кисті до осі обода
 export class Driver {
   constructor(p) {
-    this.key = Driver.key(p); const g = p.gear, h = (this.h = new Human({ ...dressed(BASE, g), head: 'doll' }, `p${['body', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join()}`)); this.root = h.root; this.gas = 0; this.brake = 0; this.turn = 0;
+    this.key = Driver.key(p); const g = p.gear, h = (this.h = new Human({ ...dressed(p.she ? { ...BASE, she: 1, tress: 'bob' } : BASE, g), head: 'doll' }, `p${['body', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join()}`)); this.root = h.root; this.gas = 0; this.brake = 0; this.turn = 0;
     for (const s of WORN) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands), 0.85); for (const q of h.hands) q.rotation.z = 0; const b = h.b; this.rest = Object.fromEntries(['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'].map((k) => [k, b[k].position.clone()]));
   }
-  static key(p) { return WORN.concat('hands').map((s) => (p.gear[s] ? itemKey(p.gear[s]) : '')).join('|'); }
+  static key(p) { return WORN.concat('hands').map((s) => (p.gear[s] ? itemKey(p.gear[s]) : '')).join('|') + (p.she ? 'w' : ''); }
   /** Повертає кістку так, щоб її продовження йшло вздовж dir, а вісь згину дивилася вздовж hinge (координати тіла). */
   aim(bone, rest, dir, hinge) {
     const y = e.copy(dir).negate().normalize(); x.copy(hinge).addScaledVector(y, -hinge.dot(y)).normalize(); z.crossVectors(x, y); M.makeBasis(x, y, z); Q.setFromRotationMatrix(M);
@@ -26,13 +26,22 @@ export class Driver {
     const P = d.copy(pole).addScaledVector(u, -pole.dot(u)).normalize(), E = S.clone().addScaledVector(u, k).addScaledVector(P, w), T = S.clone().addScaledVector(u, far), d1 = E.clone().sub(S), d2 = T.sub(E), hinge = V().crossVectors(d1, d2).multiplyScalar(flex);
     this.aim(b[up], A, d1, hinge); this.aim(b[low], L, d2, hinge);
   }
+  rest_(m, sx, sy, sz) {
+    const b = this.h.b, knee = sy - 0.62;
+    for (const [s, side] of [['L', -1], ['R', 1]]) {
+      this.reach(`leg${s}`, `shin${s}`, `foot${s}`, V().set(sx + side * 0.11, m.floor + 0.1, sz - 0.56), V().set(side * 0.12, 1, -0.5), -1); b[`shin${s}`].getWorldQuaternion(Q2).premultiply(this.inv).invert(); b[`foot${s}`].quaternion.copy(Q2).multiply(Q.setFromAxisAngle(a.set(1, 0, 0), 0.05));
+      this.reach(`arm${s}`, `fore${s}`, `hand${s}`, V().set(sx + side * 0.12, knee + 0.1, sz - 0.26), V().set(side * 0.8, -0.8, 0.5), 1); b[`hand${s}`].quaternion.set(0.1, 0, 0, 1).normalize();
+    }
+  }
   /** m: модель авто, inside: дивимося з кабіни. */
-  update(v, m, inside, dt) {
-    const D = VEHICLES[v.type], b = this.h.b, [sx, sy, sz] = D.seat, k = Math.min(1, dt * 9), fwd = v.speed >= -0.5; this.gas += ((v.throttle > 0 === fwd && v.throttle !== 0 ? 1 : 0) - this.gas) * k; this.brake += ((v.throttle !== 0 && v.throttle > 0 !== fwd) || v.locked ? k * (1 - this.brake) : -this.brake * k); this.turn += (v.steer - this.turn) * Math.min(1, dt * 14);
+  /** ride: очі пасажира [x, y, z]; він сидить спокійно, руки на колінах. */
+  update(v, m, inside, dt, ride = null) {
+    const D = VEHICLES[v.type], b = this.h.b, [sx, sy, sz] = ride ?? D.seat, k = Math.min(1, dt * 9), fwd = v.speed >= -0.5; this.gas += ((v.throttle > 0 === fwd && v.throttle !== 0 ? 1 : 0) - this.gas) * k; this.brake += ((v.throttle !== 0 && v.throttle > 0 !== fwd) || v.locked ? k * (1 - this.brake) : -this.brake * k); this.turn += (v.steer - this.turn) * Math.min(1, dt * 14);
     this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.updateMatrixWorld(true); this.root.getWorldQuaternion(this.inv ??= new THREE.Quaternion()).invert(); const lean = -this.turn * 0.09;
     b.hips.rotation.set(0.2, 0, 0); b.spine.rotation.set(-0.06, 0, lean); b.chest.rotation.set(-0.1, -this.turn * 0.08, lean); b.neck.rotation.set(0.04, 0, -lean); b.head.rotation.set(-0.08, -this.turn * 0.35, -lean * 0.6); b.head.scale.setScalar(inside ? 0.001 : 1);
     b.hips.position.set(0, 0, 0); this.root.updateMatrixWorld(true); // очі мають потрапити туди, де камера, зсередини тіло трохи позаду
     b.neck.getWorldPosition(a); this.root.worldToLocal(a); b.hips.position.set(sx - a.x, sy - 0.17 - a.y - (inside ? 0.05 : 0), sz + 0.1 - a.z + (inside ? 0.06 : 0)); this.root.updateMatrixWorld(true);
+    if (ride) return this.rest_(m, sx, sy, sz);
     // Кисті на ободі: повертаються з кермом, далеко за півоберту перехоплюють
     const spin = -this.turn * 2.6, hold = Math.max(-0.95, Math.min(0.95, spin)), R = m.rim.position;
     for (const [s, side] of [['L', -1], ['R', 1]]) {

@@ -42,7 +42,7 @@ const blend = (h, a, b, t) => { h.position.copy(a.p).lerp(b.p, t); h.quaternion.
 
 /* Як тримати річ: wrap у кулаку, tray на долоні, handle за ручку, hug обома руками. turn: поворот моделі, щоб довга сторона стала вздовж кулака. */
 const PALM = 0.0145, UP = { turn: [-H, 0, 0] }, HOLD = {
-  ...SUNDRY_HOLD,
+  ...SUNDRY_HOLD, gascyl: ['handle'], gasstove: ['hug', { low: 0.1 }], genset: ['hug', { low: 0.25, near: 0 }], minifridge: ['hug', { low: 0.3, near: 0 }], charger: ['handle'], rotfood: ['tray'],
   water: ['wrap', { up: 0.05 }], cola: ['wrap'], stew: ['wrap'], beans: ['wrap'], pills: ['wrap'], grip: ['wrap'], gunlight: ['wrap', UP], gunlight2: ['wrap', UP], silencer: ['wrap', UP], scope: ['wrap', UP], stock: ['wrap', UP], splint: ['wrap', { ...UP, up: 0.15 }],
   apple: ['tray', { ball: true }], ...Object.fromEntries(['reddot', 'brake', 'ammo9', 'ammo12', 'ammo762', 'ammo545', 'chocolate', 'bandage', 'rawmeat', 'meat', 'matches', 'cleankit', 'plug', 'gloves', 'ammo25', 'painkillers', 'charcoal', 'salts', 'chlorine', 'bloodtest', 'tourniquet', 'suture', 'ivset', 'liver', 'heart', 'kidney', 'offal', 'rotmeat', 'rotorgan', 'guts', 'fat', 'feather'].map((k) => [k, ['tray']])),
   ...Object.fromEntries(Object.keys(ITEMS).filter((k) => ITEMS[k].cap).map((k) => [k, ['wrap', { up: k === 'drumppsh' ? 0 : 0.16 }]])), bone: ['wrap', { ...UP, up: 0 }], antler: ['wrap', { ...UP, up: 0.12 }], vitamins: ['wrap'], iodine: ['wrap', { up: 0.1 }], morphine: ['wrap', { turn: [H, 0, 0] }], adrenaline: ['wrap', { turn: [H, 0, 0] }], bloodbag: ['wrap', { up: -0.28, yaw: 0.2 }], bloodkit: ['wrap', { up: -0.28, yaw: 0.2 }], saline: ['wrap', { up: -0.28, yaw: 0.2 }],

@@ -4,6 +4,7 @@ import { ITEMS } from './items.js';
 import { allItems } from './inventory.js';
 import { stepTrap } from './fishing.js';
 import { lieDown, stepSnare } from './pastimes.js';
+import { lidded, startLid } from './fluids.js';
 import { METERS, fieldWord, reading } from './radiation.js';
 import { radWord } from './rift.js';
 import { freqOf, mhz, tune, turnRadio } from './radio.js';
@@ -20,7 +21,7 @@ export const modeOf = (it) => { const m = modesOf(it.item); return m ? m[(it.mod
 
 /** Кнопки речі: [{ do, n, name, on }]. */
 export function controls(it) {
-  const d = ITEMS[it.item], l = []; if (!d) return l;
+  const d = ITEMS[it.item], l = []; if (!d) return l; if (lidded(it)) l.push({ do: 'cap', name: it.lid ? 'Закрутити кришку' : 'Відкрутити кришку' });
   if (it.item === 'radio') { tune(it); l.push({ do: 'power', name: it.on ? 'Вимкнути' : 'Увімкнути', on: it.on }); if (it.on) l.push({ do: 'ch', n: -1, name: '‹ Канал' }, { do: 'ch', n: 1, name: 'Канал ›' }, { do: 'freq', n: -1, name: '− 0,1' }, { do: 'freq', n: 1, name: '+ 0,1' }, { do: 'scan', n: 1, name: 'Пошук' }, { do: 'vol', name: `Гучність ${it.vol}` }); }
   if (it.item === 'alarm') { for (const s of GADGET.alarm) l.push({ do: 'set', n: s, name: s < 60 ? `${s} с` : `${s / 60} хв`, on: it.set === s && it.wait > 0 }); if (it.wait > 0 || it.ring > 0) l.push({ do: 'off', name: 'Вимкнути' }); }
   if (METERS[it.item]) l.push({ do: 'power', name: it.on ? 'Вимкнути' : 'Увімкнути', on: it.on }); if (it.item === 'bedroll') l.push({ do: 'sleep', name: 'Розстелити й лягти спати' });
@@ -42,6 +43,7 @@ export function gadgetState(it) {
 }
 export function tweak(world, p, it, what, n) {
   const say = (t) => world.say(p, t), click = () => world.emit({ type: 'click', player: p.id });
+  if (what === 'cap') { if (p.gear.carry !== it) world.put(p, it.uid, { kind: 'gear', slot: 'carry' }); return startLid(world, p, it); }
   if (it.item === 'radio') return turnRadio(world, p, it, what, n);
   if (it.item === 'alarm') { if (what === 'set' && GADGET.alarm.includes(n)) { it.set = it.wait = n; it.ring = 0; say(`Будильник задзвонить за ${clockOf(n)}`); world.emit({ type: 'wind', player: p.id }); } else if (what === 'off') { it.wait = it.ring = 0; click(); } return; }
   if (it.item === 'harmonica' && what === 'play') { if (p.action || p.vehicle !== null) return; p.action = { type: 'play', uid: it.uid, t: 0, dur: GADGET.tune, label: 'Граю на гармошці' }; world.emit({ type: 'tune', player: p.id, x: p.x, y: p.y + 1.5, z: p.z, n: world.rng.int(0, 2) }); return world.noise(p.x, p.z, 24, p); }

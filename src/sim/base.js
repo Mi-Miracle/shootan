@@ -3,7 +3,7 @@ import { raise } from './guests.js';
 import { askAt, claims, kin, passes, wardOf, welcome } from './guard.js';
 import { havenAt } from './haven.js';
 import { ITEMS } from './items.js';
-import { takeItem } from './inventory.js';
+import { inside, startLid } from './fluids.js';
 import { buildingAt } from './senses.js';
 
 /*
@@ -97,8 +97,10 @@ export function useFort(world, p, f) {
   if (f.kind === 'ward' || !passes(world, p, f, h)) { world.emit({ type: 'keypad', player: p.id, id: (kin(h, p) ? f : askAt(world, f)).id }); return; }
   if (f.kind === 'chest') { if (!kin(h, p)) welcome(world, p, h); const b = world.boxes.get(`home:${h.id}`); if (b) world.emit({ type: 'open', player: p.id, uid: b.uid, mat: 'wood', big: true, x: f.x, y: f.y + 0.5, z: f.z }); return; }
   if (f.kind === 'door' || f.kind === 'gate') { if (f.open && body(world, f)) { world.say(p, 'У прорізі хтось стоїть'); return; } f.open = !f.open; f.side = f.open ? ((p.x - f.x) * Math.sin(f.rot) + (p.z - f.z) * Math.cos(f.rot) > 0 ? -1 : 1) : f.side; settleFort(world, f); world.emit({ type: 'hinge', kind: f.kind, open: f.open, x: f.x, y: f.y + 1, z: f.z }); world.noise(f.x, f.z, f.kind === 'gate' ? 14 : 5, p); return; }
-  if (f.kind === 'gen') { const was = f.fuel; if (was <= 0 || (was < BASE.tank - 5 && p.gear.carry?.item === 'jerrycan')) { // порожній бак заправляє каністра з речей, неповний лише та, що в руках
-    if (!takeItem(p, 'jerrycan', 1)) { world.say(p, 'Бак порожній. Потрібна каністра пального'); return; } f.fuel = Math.min(BASE.tank, f.fuel + ITEMS.jerrycan.fuel); world.tidy(p); world.emit({ type: 'use', player: p.id, kind: 'service' }); world.say(p, `Генератор заправлено: ${Math.round(f.fuel)} л`); if (was > 0) return; } f.on = !f.on; world.emit({ type: 'gen', on: f.on, x: f.x, y: f.y + 0.5, z: f.z }); return; }
+  if (f.kind === 'gen') { // порожній бак, а з каністрою в руках і неповний, спершу заправляють
+    const c = p.gear.carry, can = ITEMS[c?.item]?.fluid === 'fuel' && inside(c, 'fuel') > 0 ? c : null; if (f.fuel <= 0 && !can) { world.say(p, 'Бак порожній. Візьми в руки каністру пального'); return; }
+    if (can && f.fuel < BASE.tank - 5) { if (!can.lid) return startLid(world, p, can); const n = Math.min(BASE.tank - f.fuel, inside(can, 'fuel')); f.fuel += n; can.left = inside(can, 'fuel') - n; world.emit({ type: 'glug', x: f.x, y: f.y + 0.6, z: f.z, what: 'fuel' }); world.say(p, `Генератор заправлено: ${Math.round(f.fuel)} л`); return; }
+    f.on = !f.on; world.emit({ type: 'gen', on: f.on, x: f.x, y: f.y + 0.5, z: f.z }); return; }
   if (f.kind === 'bulb') world.say(p, lit(world, f) ? 'Світить від генератора' : 'Лампа чекає на генератор');
 }
 /** Розібрати: частина матеріалів вертається. Скриня забирає з собою весь дім. */

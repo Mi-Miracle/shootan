@@ -49,6 +49,8 @@ export const slab = (m, pts, h, c, p = [0, 0, 0], bev = 0.0015, rot) => { const 
 export function tint(g, f) { const p = g.attributes.position, a = g.attributes.color, c = new THREE.Color(); for (let i = 0; i < p.count; i++) { f(p.getX(i), p.getY(i), p.getZ(i), c.setRGB(a.getX(i), a.getY(i), a.getZ(i))); a.setXYZ(i, c.r, c.g, c.b); } return g; }
 
 const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint', 'glow'];
+/** Позначає частини як кришку, яку можна відкрутити. */
+export const lidOf = (...l) => l.flat(9).map((g) => { g.userData.part = 'lid'; return g; });
 export function merge(parts) {
   if (merge.wreck) parts = merge.wreck(parts); // побита річ: див. ruined() у homeprops.js
   const by = KINDS.map((k) => parts.filter((g) => (g.userData.m ?? 'matte') === k)), used = by.map((l, i) => [l, i]).filter(([l]) => l.length);

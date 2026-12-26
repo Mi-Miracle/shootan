@@ -27,7 +27,7 @@ test('Дім: квартиру багатоповерхівки можна за�
 });
 test('Дім: генератор дає світло, пальне вигоряє; розбирання вертає матеріали', () => {
   const [w, p] = fresh(town.x, town.z), b = pick((q) => q.units?.length > 6), u = b.units[2]; assert.ok(stand(w, p, u.rects[0], u.y0 + 0.02)); buildFort(w, p, 'chest'); const h = homeOf(w, p); const g = { id: w.newId(), home: h.id, kind: 'gen', x: p.x + 0.8, y: p.y, z: p.z, rot: 0, fuel: 0, on: false }; w.forts.push(g); const l = { id: w.newId(), home: h.id, kind: 'bulb', x: p.x, y: p.y + 2.5, z: p.z, rot: 0 }; w.forts.push(l);
-  assert.ok(!lit(w, l)); p.held = null; p.gear.carry = w.make('jerrycan'); const use = () => { p.yaw = -Math.PI / 2; p.pitch = -0.9; assert.equal(w.findInteract(p)?.ref, g); w.action(1, { type: 'interact' }); }; use(); assert.ok(g.on && lit(w, l)); run(w, 8); assert.ok(g.fuel < 20 && g.fuel > 19); use(); assert.ok(!g.on);
+  assert.ok(!lit(w, l)); p.held = null; p.gear.carry = w.make('jerrycan'); p.gear.carry.lid = true; const use = () => { p.yaw = -Math.PI / 2; p.pitch = -0.9; assert.equal(w.findInteract(p)?.ref, g); w.action(1, { type: 'interact' }); }; use(); assert.equal(g.fuel, 20); assert.equal(p.gear.carry.left, 0); use(); assert.ok(g.on && lit(w, l)); run(w, 8); assert.ok(g.fuel < 20 && g.fuel > 19); use(); assert.ok(!g.on);
   w.action(1, { type: 'raze', id: w.forts[0].id }); run(w, 5.5); assert.equal(w.homes.length, 0); assert.equal(w.forts.length, 0); assert.ok([...allItems(p)].some((i) => i.item === 'board') || [...w.loot.values()].some((q) => q.it.item === 'board'));
 });
 test('Дім: після смерті можна повернутися, а поруч ніхто не з\'являється', () => {

@@ -17,7 +17,7 @@ import { ANIMALS, FORAGE, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
 import { DRIVE, VEHICLES, carTrouble, makeCar, slotsOf, stepCar, toWorld } from '../src/sim/vehicles.js';
 import { racksOf } from '../src/sim/racks.js';
 import { fireSlots, makeFire, sip } from '../src/sim/camp.js';
-import { STATIONS, TALK, broadcast, freqOf, signal } from '../src/sim/radio.js';
+import { STATIONS, TALK, broadcast, dial, freqOf, mhz, signal } from '../src/sim/radio.js';
 import { appable, exeOf } from '../tools/play.mjs';
 import { KITS } from '../src/sim/cheats.js';
 import { MODULES, WEARABLES, batter, wornStats } from '../src/sim/wear.js';
@@ -156,7 +156,7 @@ test('машина їде, повертає, гальмує, випускає в
 test('без деталей не їде, після ремонту їде', () => {
   const [w, p, v] = carTest(); v.att.battery = null; v.fuel = 0; w.enterCar(p, v); w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.abs(v.speed) < 3); w.leaveCar(p); w.setInput('p', {});
   p.gear.back = w.make('milpack'); const b = w.make('battery'), c = w.make('jerrycan'); w.stow(p, b); w.stow(p, c);
-  w.action('p', { type: 'use', uid: b.uid }); assert.equal(v.att.battery, b); w.action('p', { type: 'use', uid: c.uid }); run(w, 5); assert.equal(Math.round(v.fuel), 20); assert.equal(carTrouble(v), null);
+  w.action('p', { type: 'use', uid: b.uid }); assert.equal(v.att.battery, b); w.action('p', { type: 'use', uid: c.uid }); assert.equal(p.gear.carry, c, 'каністра йде в руки'); v.fuel = 20; assert.equal(carTrouble(v), null);
 });
 test('багажник тримає речі, машина збиває зомбі', () => {
   const [w, p, v] = carTest(), a = [...allItems(p)].find((i) => i.item === 'apple'); tele(w, p, v.x - Math.cos(v.yaw) * 1.5, v.z + Math.sin(v.yaw) * 1.5);
@@ -528,7 +528,7 @@ test('рація: вмикач, канали, частоти, пошук, ста
   const [w, p] = camp(), r = w.make('radio'); p.gear.carry = r; const heard = [], emit = w.emit; w.emit = (e) => { if (e.type === 'radio') heard.push(e); emit.call(w, e); }; const turn = (what, n) => w.action('p', { type: 'gadget', uid: r.uid, do: what, n });
   turn('power'); assert.ok(r.on); assert.equal(freqOf(r), TALK, 'перший канал для розмов'); run(w, 4); assert.equal(heard.length, 0); turn('ch', 1); assert.equal(freqOf(r), STATIONS.weather.f); run(w, 4); assert.equal(heard[0].id, 'weather'); turn('ch', 1); assert.equal(r.ch, 2); run(w, 4); assert.equal(heard[1].id, 'army');
   turn('freq', 4); assert.equal(freqOf(r), STATIONS.army.f + 4); heard.length = 0; run(w, 8); assert.equal(heard.length, 0, 'між станціями лише шум'); turn('scan', 1); assert.equal(freqOf(r), STATIONS.stalkers.f); turn('ch', -1); assert.equal(freqOf(r), STATIONS.weather.f, 'канал пам\'ятає свою частоту'); turn('ch', -2); assert.equal(r.ch, 7);
-  turn('freq', -9999); assert.ok(freqOf(r) >= RADIO.min); turn('freq', NaN); turn('нічого'); assert.ok(p.log.length >= 2); turn('power'); run(w, 0.2); assert.equal(p.air, null); assert.ok(signal(w, p, STATIONS.army.f + 1).k < signal(w, p, STATIONS.army.f).k); for (const id of Object.keys(STATIONS)) assert.ok(broadcast(w, p, id).length > 3, id);
+  turn('set', 1523.75); assert.equal(freqOf(r), 1523.75); assert.equal(mhz(freqOf(r)), '152,375'); turn('set', 99); turn('set', '1500'); turn('set', NaN); assert.equal(freqOf(r), 1523.75); assert.equal(dial('152,375'), 1523.75); assert.equal(dial(' 144.3 '), 1443); for (const t of ['', 'abc', '99', '200', '14 4']) assert.equal(dial(t), null, t); turn('freq', -9999); assert.ok(freqOf(r) >= RADIO.min); turn('freq', NaN); turn('нічого'); assert.ok(p.log.length >= 2); turn('power'); run(w, 0.2); assert.equal(p.air, null); assert.ok(signal(w, p, STATIONS.army.f + 1).k < signal(w, p, STATIONS.army.f).k); for (const id of Object.keys(STATIONS)) assert.ok(broadcast(w, p, id).length > 3, id);
 });
 test('дрібні речі: будильник дзвонить, фальшфеєр горить на землі, запальничка замість сірників, лампу доливають', () => {
   const [w, p] = camp(); w.fires = []; const a = w.make('alarm'), rings = [], emit = w.emit; w.emit = (e) => { if (e.type === 'ring') rings.push(e); emit.call(w, e); }; p.gear.carry = a; w.action('p', { type: 'gadget', uid: a.uid, do: 'set', n: 15 }); run(w, 14); assert.equal(rings.length, 0); w.action('p', { type: 'throw' }); assert.equal(p.gear.carry, null); run(w, 3); assert.ok(rings.length >= 1); assert.ok(Math.hypot(rings[0].x - p.x, rings[0].z - p.z) > 4, 'дзвонить там, куди кинули');

@@ -288,7 +288,7 @@ export const ITEMS = {
   metalchest: { name: 'Залізна скриня', kind: 'box', size: [5, 3], slots: ['carry'], cargo: [8, 5], dim: [0.8, 0.48, 0.42] },
   drumbox: { name: 'Діжка з кришкою', kind: 'box', size: [4, 5], slots: ['carry'], cargo: [6, 6], dim: [0.56, 0.86, 0.56] },
   roofbox: { name: 'Багажний бокс на дах', kind: 'box', size: [7, 3], slots: ['carry'], cargo: [10, 5], dim: [0.78, 0.36, 1.35] },
-  jerrycan: { name: 'Каністра пального', kind: 'service', size: [3, 3], fuel: 20, time: 4 },
+  jerrycan: { name: 'Каністра пального', kind: 'service', size: [3, 3], fluid: 'fuel', litres: 20, refill: true },
   toolbox: { name: 'Набір інструментів', kind: 'service', size: [3, 2], repair: 50, time: 5, uses: 3 },
   ...WEARABLES, ...MODULES, ...WEARCARE,
 };

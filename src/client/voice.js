@@ -4,12 +4,12 @@ import { Sound } from './audio.js';
 
 /*
  * Голос онлайн: мікрофон → шматки по 40 мс → сервер; чужі шматки → динаміки з гучністю за відстанню або крізь «рацію».
- * Режим opts.voice: 'hold' (Y тримати), 'open' (сам чує, коли говориш), 'off'. Рація завжди з клавіші під Esc.
+ * Режим opts.voice: 'hold' (чути, поки клавішу затиснуто), 'open' (мікрофон слухає весь час), 'off'. Коротке натискання клавіші голосу міняє hold і open. Рація завжди лише поки тримаєш.
  * Мікрофон браузер дає лише на https або localhost: на звичайній http-адресі друг чує всіх, але сам не говорить.
  */
 const TAP = 'registerProcessor("tap", class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(1024); this.n = 0; } process(i) { const c = i[0][0]; if (c) for (let k = 0; k < c.length; k++) { this.b[this.n++] = c[k]; if (this.n === 1024) { this.port.postMessage(this.b.slice()); this.n = 0; } } return true; } });';
 export class Voice {
-  constructor(sound, say) { this.sound = sound; this.say = say; this.mode = 'hold'; this.volume = 1; this.keys = { near: false, radio: false }; this.state = 'none'; this.lines = new Map(); this.seq = 0; this.code = { v: 0, i: 0 }; this.level = 0; this.hang = 0; this.on = 0; this.box = new Float32Array(FRAME); this.n = 0; this.pos = 0; this.sum = 0; this.cnt = 0; }
+  constructor(sound, say) { this.sound = sound; this.say = say; this.mode = 'hold'; this.volume = 1; this.keys = { near: false, radio: false }; this.state = 'none'; this.at = 0; this.onMode = null; this.lines = new Map(); this.seq = 0; this.code = { v: 0, i: 0 }; this.level = 0; this.hang = 0; this.on = 0; this.box = new Float32Array(FRAME); this.n = 0; this.pos = 0; this.sum = 0; this.cnt = 0; }
   get allowed() { return !!navigator.mediaDevices?.getUserMedia; }
   /** Просить мікрофон. Перший раз браузер питає дозволу. */
   async open() {
@@ -23,9 +23,10 @@ export class Voice {
   why() { return { http: 'Мікрофон працює лише за адресою https. Попроси в того, хто тримає сервер, інтернет-адресу (trycloudflare)', denied: 'Браузер не дає мікрофон: дозволь його біля рядка адреси', 'none!': 'Мікрофона не знайдено', asking: 'Чекаю на дозвіл браузера' }[this.state] ?? null; }
   /** Клавіша голосу. what: near | radio. */
   key(what, down, me) {
-    if (!down) { this.keys[what] = false; return; } if (what === 'near' && this.mode === 'off') { this.say('Голос вимкнено в меню'); return; } if (what === 'radio' && !me.air) { this.say('Увімкни рацію: K, далі P'); return; }
-    this.keys[what] = true; if (this.state !== 'ready') { this.open().then(() => { const w = this.why(); if (w) this.say(w); }); } else if (this.mic.state === 'suspended') this.mic.resume(); if (what === 'radio') this.sound.click(0, 0.14);
+    if (!down) { const tap = this.keys[what] && what === 'near' && performance.now() - this.at < VOICE.tap; this.keys[what] = false; if (tap) this.toggle(); return; } if (what === 'near' && this.mode === 'off') { this.say('Голос вимкнено в меню'); return; } if (what === 'radio' && !me.air) { this.say('Спершу ввімкни рацію у її вікні'); return; }
+    this.at = performance.now(); this.keys[what] = true; if (this.state !== 'ready') { this.open().then(() => { const w = this.why(); if (w) this.say(w); }); } else if (this.mic.state === 'suspended') this.mic.resume(); if (what === 'radio') this.sound.click(0, 0.14);
   }
+  toggle() { this.mode = this.mode === 'open' ? 'hold' : 'open'; this.hang = 0; this.onMode?.(this.mode); this.sound.click(0, 0.12); this.say(this.mode === 'open' ? 'Мікрофон слухає весь час' : 'Мікрофон лише поки тримаєш клавішу'); }
   release() { this.keys.near = this.keys.radio = false; }
   /** Звук із мікрофона: середнє до 16 кГц, шматок за шматком. */
   take(b, rate) {

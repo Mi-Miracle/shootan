@@ -1,0 +1,27 @@
+/*
+ * Клавіші гравця. Гра всюди питає звичну клавішу (KeyE, KeyY…), а тут лежить, що натиснути насправді: own = { звична: справжня }.
+ * Нова справа з клавішею потребує запису в ACTIONS, інакше її не змінити. Цифри, Enter, Esc, Tab і F1 сталі.
+ */
+export const ACTIONS = [
+  ['Голос і рація', [['KeyY', 'голос поруч'], ['Backquote', 'говорити в рацію'], ['KeyK', 'вікно рації'], ['KeyP', 'рація: живлення'], ['BracketLeft', 'рація: канал назад'], ['BracketRight', 'рація: канал уперед'], ['Minus', 'рація: частота нижче'], ['Equal', 'рація: частота вище']]],
+  ['Рух', [['KeyW', 'вперед'], ['KeyS', 'назад'], ['KeyA', 'ліворуч'], ['KeyD', 'праворуч'], ['ShiftLeft', 'біг'], ['KeyC', 'присісти'], ['Space', 'стрибок']]],
+  ['Речі', [['KeyE', 'взяти, відчинити, сісти'], ['KeyQ', 'поєднати з рукою'], ['KeyR', 'перезарядити'], ['KeyB', 'глянути набої'], ['KeyU', 'розрядити'], ['KeyZ', 'режим вогню'], ['KeyX', 'прибрати з рук'], ['KeyG', 'викинути'], ['KeyT', 'кинути'], ['KeyF', 'ліхтарик, фари'], ['KeyN', 'нічне бачення']]],
+  ['Вікна й авто', [['KeyJ', 'блокнот'], ['KeyM', 'мапа'], ['AltLeft', 'меню авто'], ['KeyH', 'сигнал авто'], ['KeyV', 'камера в авто']]],
+];
+export const KEYS = ACTIONS.flatMap(([, l]) => l.map(([k]) => k)), FIXED = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'F1', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`)];
+const NAMES = { Backquote: '~', BracketLeft: '[', BracketRight: ']', Minus: '−', Equal: '=', Space: 'Пробіл', ShiftLeft: 'Shift', ShiftRight: 'Правий Shift', ControlLeft: 'Ctrl', ControlRight: 'Правий Ctrl', AltLeft: 'Alt', AltRight: 'Правий Alt', CapsLock: 'Caps', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Mouse1: 'Коліщатко', Mouse3: 'Миша 4', Mouse4: 'Миша 5' };
+export const nameOf = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+const SAME = { ShiftRight: 'ShiftLeft', AltRight: 'AltLeft' }; // праві двійники, доки їх не віддали під іншу справу
+export class Bindings {
+  constructor(own = {}) { this.own = {}; for (const k of KEYS) if (typeof own?.[k] === 'string' && own[k] !== k && !FIXED.includes(own[k])) this.own[k] = own[k]; this.turn(); }
+  turn() { this.back = new Map(KEYS.map((k) => [this.real(k), k])); }
+  real(k) { return this.own[k] ?? k; }
+  /** Звична клавіша за натиснутою: null, якщо цю клавішу тепер ніщо не слухає. */
+  logic(code) { const k = this.back.get(code); if (k) return k; if (SAME[code]) return this.back.get(SAME[code]) ?? null; return KEYS.includes(code) ? null : code; }
+  name(k) { return nameOf(this.real(k)); }
+  /** Ставить справі k клавішу code. Якщо та зайнята, справи міняються клавішами: повертає ту другу. false: клавіша стала. */
+  set(k, code) { if (!KEYS.includes(k) || FIXED.includes(code)) return false; const other = this.back.get(code), was = this.real(k); this.own[k] = code; if (other && other !== k) this.own[other] = was; for (const q of KEYS) if (this.own[q] === q) delete this.own[q]; this.turn(); return other && other !== k ? other : null; }
+  reset() { this.own = {}; this.turn(); }
+  /** Підмінює назви клавіш у готовому тексті: <kbd>E</kbd> стає тим, що натискають тепер. */
+  text(html) { return Object.keys(this.own).length ? html.replace(/<kbd>([^<]+)<\/kbd>/g, (all, n) => { const k = KEYS.find((q) => nameOf(q) === n); return k ? `<kbd>${this.name(k)}</kbd>` : all; }) : html; }
+}

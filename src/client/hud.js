@@ -37,7 +37,7 @@ export const lived = (h) => { const d = Math.floor(h / 24), r = Math.floor(h % 2
 const way = (me) => { const D = me.den; if (!D) return ''; const a = Math.atan2(D.x - me.x, -(D.z - me.z)) + me.yaw, k = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; return `. Укриття ${'↑↗→↘↓↙←↖'[k]} ${Math.max(5, Math.round(Math.hypot(D.x - me.x, D.z - me.z) / 5) * 5)} м`; };
 export class Hud {
   constructor(root, icons, map, act) {
-    this.icons = icons; this.root = root;
+    this.icons = icons; this.root = root; this.binds = act.binds;
     root.innerHTML = `
       <div class="hud" hidden>
         <div class="vig" id="vig"></div><div class="visor" id="visor"></div><div class="vig blood" id="blood"></div><div class="lens" id="lens" hidden><i></i><b></b><u></u></div>
@@ -53,7 +53,7 @@ export class Hud {
       <div class="nap" id="nap"></div>
       <div class="chat" id="chat"><div id="lines" role="log"></div><div id="voice"></div><input id="saytext" type="search" maxlength="160" placeholder="Написати всім, Enter надсилає" aria-label="Чат" autocomplete="off" hidden></div>
       <div class="dead" id="dead" hidden><h1>Ти загинув</h1><p id="cause"></p><button id="athome" hidden>Повернутися додому</button><button id="again">Почати знову</button></div>`;
-    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do); this.keys = new KeysUI(root, act.do); this.car = new CarUI(root, act.do); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
+    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do, act.binds); this.keys = new KeysUI(root, act.do); this.car = new CarUI(root, act.do); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
     const names = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
     this.$('tape').innerHTML = [...Array(17)].map((_, i) => `<span class="${i % 2 ? 'm' : ''}">${names[i % 8]}</span>`).join('');
     this.$('again').onclick = () => act.respawn(); this.$('athome').onclick = () => act.respawn(true); this.$('tabs').onclick = (e) => { const t = e.target.dataset.t; if (t !== undefined) act.open(t || null); };
@@ -66,11 +66,11 @@ export class Hud {
   radio(t, name) { if (!this.rig.el.hidden) return; const e = this.$('radio'); e.lastChild.innerHTML = '<b></b> <span></span>'; e.lastChild.firstChild.textContent = name ? `${name}.` : ''; e.lastChild.lastChild.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   /** Рядок чату: name немає, коли це новина сервера. */
   /** Хто говорить: own 0 мовчу, 1 голосом, 2 у рацію; l: [{ name, radio }]. */
-  voice(own, l, freq) {
-    const sig = own + freq + l.map((q) => q.name + q.radio).join('|'); if (sig === this.vsig) return; this.vsig = sig; this.rig.talk = l.filter((q) => q.radio).map((q) => q.name).join(', ') || (own === 2 ? 'передача' : ''); const row = (t, cls) => Object.assign(document.createElement('div'), { textContent: t, className: cls }); this.$('voice').replaceChildren(...l.map((q) => row(q.name, q.radio ? 'air' : 'near')), ...(own ? [row(own === 2 ? `Говориш у рацію, ${freq} МГц` : 'Говориш', own === 2 ? 'air own' : 'near own')] : []));
+  voice(own, l, freq, open = false) {
+    const sig = own + freq + open + l.map((q) => q.name + q.radio).join('|'); if (sig === this.vsig) return; this.vsig = sig; this.rig.talk = l.filter((q) => q.radio).map((q) => q.name).join(', ') || (own === 2 ? 'передача' : ''); const row = (t, cls) => Object.assign(document.createElement('div'), { textContent: t, className: cls }); this.$('voice').replaceChildren(...l.map((q) => row(q.name, q.radio ? 'air' : 'near')), ...(own ? [row(own === 2 ? `Говориш у рацію, ${freq} МГц` : 'Говориш', own === 2 ? 'air own' : 'near own')] : open ? [row('Мікрофон увімкнено', 'near idle')] : []));
   }
   chat(name, text) { const l = document.createElement('div'); if (name) { const b = document.createElement('b'); b.textContent = `${name}: `; l.append(b); } else l.className = 'news'; l.append(text); this.$('lines').append(l); while (this.$('lines').children.length > 7) this.$('lines').firstChild.remove(); setTimeout(() => l.classList.add('old'), 14000); }
-  hint() { const e = this.$('hint'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  hint() { const e = this.$('hint'); e.innerHTML = this.binds.text(this.hinted ??= e.innerHTML); const k = this.el0 ??= this.root.querySelector('#dash .k'); k.innerHTML = this.binds.text(this.dashed ??= k.innerHTML); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   sick() { this.queasy = 1; }
   /** Після сну очі розплющуються поволі. */
   slept() { this.nap = 1.3; }

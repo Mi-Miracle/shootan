@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ITEMS } from '../sim/items.js';
 import { carColor } from './carspecs.js';
-import { slab, tint, MATS, P, ball, box, cap, carPaint, cyl, lathe, mats, merge, profile, soften, torus } from './parts.js';
+import { slab, tint, MATS, P, ball, box, cap, carPaint, cyl, lathe, mats, merge, profile, soften, torus, lidOf } from './parts.js';
 import { ARMS, ARM_GUNS, mv } from './arms3d.js';
 import { ARSENAL, ARSENAL_GUNS } from './arsenal3d.js';
 import { BENCH_MODELS, FOOD_MODELS } from './foods3d.js';
@@ -189,7 +189,7 @@ const MODELS = {
   seat: () => [b('matte', 0.5, 0.15, 0.5, '#4a4034', [0, 0.17, 0], undefined, undefined, 0.05), b('matte', 0.48, 0.6, 0.13, '#4a4034', [0, 0.48, 0.25], [0.18, 0, 0], undefined, 0.05), b('matte', 0.27, 0.15, 0.09, '#4a4034', [0, 0.86, 0.33], [0.1, 0, 0], undefined, 0.04), ...[-0.12, 0, 0.12].flatMap((x) => [b('matte', 0.006, 0.44, 0.012, '#1d1a15', [x, 0.48, 0.186], [0.18, 0, 0]), b('matte', 0.006, 0.006, 0.4, '#1d1a15', [x, 0.246, -0.01])]), ...[-0.2, 0.2].map((x) => b('metal', 0.03, 0.03, 0.5, STEEL, [x, 0.02, 0])), ...[-0.2, 0.2].flatMap((x) => [-0.18, 0.18].map((z) => b('metal', 0.02, 0.08, 0.03, STEEL, [x, 0.06, z]))), ...[-0.05, 0.05].map((x) => P('metal', cyl(0.007, 0.007, 0.12, 8), '#b8b9b4', [x, 0.78, 0.31]))],
   scrap: () => [b('metal', 0.34, 0.012, 0.22, '#6b4a34', [0, 0.02, 0], [0.05, 0.2, 0.06]), b('metal', 0.26, 0.01, 0.2, '#7d7f7c', [0.03, 0.05, -0.02], [-0.1, 0.9, 0.12]), P('metal', cyl(0.022, 0.022, 0.36, 14), '#5a4032', [-0.04, 0.08, 0.02], [H, 0, 1.1]), b('metal', 0.03, 0.03, 0.32, '#55564f', [0.05, 0.085, 0.03], [0.05, 0.5, 0]), b('metal', 0.16, 0.008, 0.13, '#8a5a3a', [-0.06, 0.112, -0.03], [0.2, 0.4, -0.25]), P('metal', torus(0.05, 0.012, 20), '#4b4d4e', [0.08, 0.115, -0.03], [H - 0.2, 0, 0])],
   wheel: () => wheelParts(0.34, 0.19).map((g) => g.rotateZ(H).translate(0, 0.1, 0)),
-  jerrycan: () => [b('metal', 0.165, 0.43, 0.34, '#5a2620', [0, 0.215, 0], undefined, undefined, 0.028), ...[-1, 1].flatMap((s) => [b('metal', 0.006, 0.36, 0.022, '#6d3028', [s * 0.083, 0.2, 0], [0.72, 0, 0]), b('metal', 0.006, 0.36, 0.022, '#6d3028', [s * 0.083, 0.2, 0], [-0.72, 0, 0]), L('oil', new THREE.PlaneGeometry(0.15, 0.09), [s * 0.0875, 0.2, 0], [0, s * H, 0])]), ...[-0.045, 0, 0.045].map((x) => P('metal', cap(0.009, 0.16), '#4a1f1a', [x, 0.47, 0.04], [H, 0, 0])), b('metal', 0.12, 0.04, 0.02, '#4a1f1a', [0, 0.445, 0.125]), b('metal', 0.12, 0.04, 0.02, '#4a1f1a', [0, 0.445, -0.045]), P('metal', cyl(0.026, 0.03, 0.05, 18), STEEL, [0, 0.45, -0.125], [-0.35, 0, 0])],
+  jerrycan: () => [b('metal', 0.165, 0.43, 0.34, '#5a2620', [0, 0.215, 0], undefined, undefined, 0.028), ...[-1, 1].flatMap((s) => [b('metal', 0.006, 0.36, 0.022, '#6d3028', [s * 0.083, 0.2, 0], [0.72, 0, 0]), b('metal', 0.006, 0.36, 0.022, '#6d3028', [s * 0.083, 0.2, 0], [-0.72, 0, 0]), L('oil', new THREE.PlaneGeometry(0.15, 0.09), [s * 0.0875, 0.2, 0], [0, s * H, 0])]), ...[-0.045, 0, 0.045].map((x) => P('metal', cap(0.009, 0.16), '#4a1f1a', [x, 0.47, 0.04], [H, 0, 0])), b('metal', 0.12, 0.04, 0.02, '#4a1f1a', [0, 0.445, 0.125]), b('metal', 0.12, 0.04, 0.02, '#4a1f1a', [0, 0.445, -0.045]), ...lidOf(P('metal', cyl(0.026, 0.03, 0.05, 18), STEEL, [0, 0.45, -0.125], [-0.35, 0, 0]))],
   toolbox: () => [b('metal', 0.4, 0.15, 0.19, '#2b4b6b', [0, 0.076, 0], undefined, undefined, 0.006), pr('metal', [[-0.1, 0.15], [0.1, 0.15], [0.1, 0.165], [0.05, 0.2], [-0.05, 0.2], [-0.1, 0.165]], 0.406, '#335878'), b('metal', 0.41, 0.006, 0.2, '#1c3044', [0, 0.151, 0]), P('metal', cap(0.008, 0.19), STEEL, [0, 0.228, 0], [0, 0, H]), ...[-0.1, 0.1].flatMap((x) => [b('metal', 0.012, 0.035, 0.014, STEEL, [x, 0.213, 0]), b('metal', 0.03, 0.045, 0.008, '#b0b1ac', [x * 1.2, 0.15, 0.1])]), L('tool', new THREE.PlaneGeometry(0.16, 0.08), [0, 0.075, 0.0962])],
 };
 /** Рама вікна дверей: стійки між точками [z, y]. */
@@ -248,6 +248,9 @@ for (const [id, parts] of [...Object.entries(magOf).map(([m, gun]) => [m, () => 
 const topRound = (id) => geoOf(`${id}-top`, () => { const bb = middle(MODELS[id]()), [r, l] = { ammo9: [0.0046, 0.024], ammo25: [0.0044, 0.03], ammo545: [0.0048, 0.048], ammo762: [0.0058, 0.06], ammo39: [0.0056, 0.042], ammo939: [0.0058, 0.044], ammo12: [0.0094, 0.052] }[ITEMS[id].ammo], z = id === 'bigmag' || id === 'magak' ? bb.min.z + 0.052 : (bb.min.z + bb.max.z) / 2; return shellRound(0, bb.max.y - 0.0005, id === 'magpm' || id === 'magtt' ? bb.min.z + 0.014 : z, r, l, H); });
 export const itemParts = (id) => MODELS[id]();
 export const itemGeo = (id) => geoOf(id, MODELS[id]);
+/** Каністра без кришки: на її місці темна шийка. LID_AT: де в неї кришка. */
+export const LID_AT = { jerrycan: [0, 0.45, -0.125], motoroil: [-0.055, 0.236, 0], coolant: [-0.045, 0.244, 0], watercan: [0, 0.352, -0.08] };
+const bareGeo = (id) => geoOf(`${id}-bare`, () => { const [x, y, z] = LID_AT[id]; return [...MODELS[id]().flat(9).filter((g) => g.userData.part !== 'lid'), P('matte', cyl(0.017, 0.019, 0.026, 22), '#26282a', [x, y - 0.004, z]), P('matte', cyl(0.0135, 0.0135, 0.001, 20), '#020202', [x, y + 0.0095, z])]; });
 /** Геометрія за рухомими частинами: { body, mag, bolt, barrel… }. */
 const moving = {}, partsOf = (id) => (moving[id] ??= (() => { const by = {}; for (const g of itemParts(id)) (by[g.userData.part ?? 'body'] ??= []).push(g); return Object.fromEntries(Object.entries(by).map(([k, l]) => [k, merge(l)])); })());
 // Частини, які можна замінити: приклад і магазин
@@ -348,7 +351,7 @@ if (wearBone(id)) { const w = wearMesh(id); for (const q of wornMods(it)) w.add(
   }
   if (d.kind === 'weapon') for (const [k, geo] of Object.entries(partsOf(id))) { const q = add(geo); q.name = k; if (k === 'slack' || (k === 'arrow' && it.ammo === 0)) q.visible = false; if (it.ammo === 0 && k === 'taut') q.visible = false; if (it.ammo === 0 && k === 'slack') q.visible = true; }
   else if (looseCount(it)) add(looseGeo(id, it.count));
-  else { add(itemGeo(id), d.panel ? paintOf(it) : MATS); if (d.cap && it.ammo > 0) add(topRound(id)); }
+  else { add(it.lid && LID_AT[id] ? bareGeo(id) : itemGeo(id), d.panel ? paintOf(it) : MATS); if (d.cap && it.ammo > 0) add(topRound(id)); }
   if (id === 'radio' && it.on) add(geoOf('radio-on', () => [b('matte', 0.0342, 0.0202, 0.0032, '#cfe58d', [0, 0.084, -0.0169]), ...ribs(3, (i) => [b('matte', 0.006, 0.009, 0.0036, '#26300f', [0.009 - i * 0.009, 0.084, -0.017])]), P('matte', ball(0.0035, 1), '#5fff6a', [0.018, 0.1155, -0.0165])]));
   if (SCREEN[id]) { const [w, y, z] = SCREEN[id], q = new THREE.Mesh(new THREE.PlaneGeometry(w, w).rotateX(-H), (SCREEN.mat ??= new THREE.MeshBasicMaterial({ map: scanTex(), toneMapped: false }))); q.position.set(0, y, z); g.add(q); }
   if (d.load === 'mag' && !it.att?.mag) { const q = g.getObjectByName('mag'); if (q) q.visible = false; }
@@ -362,7 +365,7 @@ if (wearBone(id)) { const w = wearMesh(id); for (const q of wornMods(it)) w.add(
   return g;
 }
 const PAINTS = {}, colorOf = (it) => (it.dye ? carColor(it.dye) : '#8d9492'), paintOf = (it) => (PAINTS[colorOf(it)] ??= MATS.with(5, carPaint(colorOf(it), 0.24))); // двері й капот зберігають колір авто, з якого їх знято
-export const itemKey = (it) => `${it.item}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}${it.on || it.lit ? '*' : ''}${looseCount(it) || ''}|${Object.entries(it.att ?? {}).filter(([, a]) => a).map(([s, a]) => (ITEMS[it.item].kind === 'wear' ? s : '') + a.item)}`;
+export const itemKey = (it) => `${it.item}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}${it.on || it.lit ? '*' : ''}${it.lid ? '^' : ''}${looseCount(it) || ''}|${Object.entries(it.att ?? {}).filter(([, a]) => a).map(([s, a]) => (ITEMS[it.item].kind === 'wear' ? s : '') + a.item)}`;
 
 export function groundMesh(it) {
   const id = it.item, d = ITEMS[id], m = itemModel(it), g = new THREE.Group(); g.add(m);

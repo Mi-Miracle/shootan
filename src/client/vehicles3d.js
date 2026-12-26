@@ -306,6 +306,14 @@ function build(type) {
 const RU = '#5d3a26';
 const GL = { color: '#a9c0bd', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide };
 const glassMat = new THREE.MeshStandardMaterial(GL);
+/** Скло очима того, хто в салоні: легкий відтінок і світлий верхній край, за яким видно, як шибка йде вниз. */
+const innerGlass = new THREE.MeshStandardMaterial({ ...GL, color: '#8fb3a8', opacity: 0.2, roughness: 0.15 }), rimGlass = new THREE.MeshStandardMaterial({ color: '#a8d6c6', roughness: 0.25, transparent: true, opacity: 0.85, emissive: '#3c6256', emissiveIntensity: 0.35 }), brims = new Map();
+/** Верхній край шибки: верхня опукла межа її точок уздовж авто. */
+function brim(geo) {
+  let g = brims.get(geo.uuid); if (g) return g; const P = geo.attributes.position, all = Array.from({ length: P.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(P, i)).sort((a, b) => a.z - b.z || a.y - b.y), hull = [];
+  for (const q of all) { while (hull.length > 1) { const a = hull.at(-2), b = hull.at(-1); if ((b.z - a.z) * (q.y - a.y) - (b.y - a.y) * (q.z - a.z) >= -1e-7) hull.pop(); else break; } hull.push(q); }
+  const pts = hull.filter((q, i) => !i || q.distanceTo(hull[i - 1]) > 0.004); g = pts.length > 1 ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), pts.length * 6, 0.0035, 5) : new THREE.BufferGeometry(); brims.set(geo.uuid, g); return g;
+}
 /** Залишки гартованого скла: зубці по краю рами. */
 const shardMat = detailed(new THREE.MeshStandardMaterial({ ...GL, opacity: 0.5 }), 'float eg = min(min(vEdge.x, 1. - vEdge.x), min(vEdge.y * .6, (1. - vEdge.y) * 1.6)); if (eg > .015 + .085 * pow(pN(vec3(vEdge * vec2(17., 13.), 3.)), 2.)) discard; diffuseColor.rgb *= 1.25;');
 { const old = shardMat.onBeforeCompile; shardMat.onBeforeCompile = (s) => { old(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vEdge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vEdge;'); }; }
@@ -452,13 +460,17 @@ export function applyWear(m, v) {
   skins.forEach((q, i) => q.matrixWorld.copy(kept[i])); m.holes.count = k; m.holes.instanceMatrix.needsUpdate = true;
 }
 
+/** Бічні шибки зсередини й знадвору. */
+export function insideGlass(m, W, on) {
+  for (const n of ['leftD', 'rightD', 'leftB', 'rightB']) { const q = m.panes[n]; if (!q || W.glass[n.slice(0, -1)]) { if (q?.brim) q.brim.visible = false; continue; } q.material = on ? innerGlass : glassMat; if (on && !q.brim) q.add((q.brim = new THREE.Mesh(brim(q.userData.base ?? q.geometry), rimGlass))); if (q.brim) q.brim.visible = on; }
+}
 /** Кришки й вікна за m.swing (0 зачинено, 1 відчинено): передня кришка на завісах біля скла, ляда вгору, борт пікапа вниз, шибки в двері. */
 export function swingOpen(m, v) {
   const A = m.swing, W = v.wear;
   for (const n of ['hood', 'trunk']) { const q = m.part[n]; if (!q || W.off[n]) continue; const e = A[n] * A[n] * (3 - 2 * A[n]); q.rotation.x = n === m.lid ? e * 0.98 : m.bed ? e * 1.5 : -e * (G_HATCH.has(v.type) ? 1.25 : 1.05); }
   for (const [d, n] of Object.entries(GLASS)) {
     const q = m.part[d], g = m.panes[n], e = A[d] * A[d] * (3 - 2 * A[d]), s = d.endsWith('L') ? -1 : 1; if (q) q.rotation.y = s * e * 1.12; // дверцята на передніх завісах
-    if (g) { const down = d.startsWith('door') ? A.win : 0; g.position.y = (g.userData.y ?? 0) - 0.46 * down; if (down > 0.93) g.visible = false; }
+    if (g) { const B = g.geometry.boundingBox ?? (g.geometry.computeBoundingBox(), g.geometry.boundingBox), down = d.startsWith('door') ? A.win * A.win * (3 - 2 * A.win) : 0; g.position.y = (g.userData.y ?? 0) - Math.min(0.6, B.max.y - B.min.y + 0.02) * down; if (down > 0.98) g.visible = false; }
   }
   if (m.part.mirrorL) for (const [n, d, s] of [['mirrorL', 'doorL', -1], ['mirrorR', 'doorR', 1]]) { const q = m.part[n], h = m.part[d]; if (!q || !h) continue; const a = h.rotation.y, x = q.home[0] - h.home[0], z = q.home[2] - h.home[2]; q.position.set(h.home[0] + x * Math.cos(a) + z * Math.sin(a), q.home[1], h.home[2] - x * Math.sin(a) + z * Math.cos(a)); q.rotation.y = a; }
 }
@@ -480,11 +492,12 @@ export class CarView {
       if (!m && Math.hypot(v.x - cam.x, v.z - cam.z) > 300) continue; // на великій мапі авто десятки: моделі лише для ближніх
       if (!m) { m = carModel(v); m.type = v.type; m.raw = !!v.raw; this.map.set(v.uid, m); this.scene.add(m.root); }
       const d = Math.hypot(v.x - cam.x, v.z - cam.z); m.root.visible = d < 260; if (!m.root.visible) continue;
-      const V = VEHICLES[v.type], look = m.look === null ? null : this.trial?.uid === v.uid ? this.trial : lookOf(v); if (look) relook(m, v.type, look); const mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; detailCar(m, (m.lv = steady(Math.max(0, d - V.len / 2), m.lv))); applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; for (const o of m.screens) o.visible = d < 55 && !v.raw; if (m.part.ambient) m.part.ambient.visible = d < 30 && inside_(v) && live(v); { const live = mine && !v.raw, I = idleMats(v.type); if (live) this.gauges.update(v, world.hour, Math.round(17 - world.nightness() * 11 - world.weather.rain * 4), world.nightness(), dt, world.ticks); m.screens[0].material = live ? this.gauges.mat : I[0]; m.screens[1].material = live ? this.gauges.deck(v.type).mat : I[1]; } if (v.dome && (mine || d < near)) { near = mine ? -1 : d; glow = m; } if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const A = m.swing, O = v.open ?? {}; for (const k of ['hood', 'trunk', 'win', ...LEAVES]) A[k] += clamp((O[k] ? 1 : 0) - A[k], -dt * (k === 'win' ? 1.1 : 2.6), dt * (k === 'win' ? 1.1 : 2.4)); const bay = d < 40 && !(v.att.hood && !W.off.hood && A.hood < 0.02); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk && A.trunk < 0.02) : bay); // здалеку салону не видно, а мотор лише без капота
+      const V = VEHICLES[v.type], look = m.look === null ? null : this.trial?.uid === v.uid ? this.trial : lookOf(v); if (look) relook(m, v.type, look); const mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; detailCar(m, (m.lv = steady(Math.max(0, d - V.len / 2), m.lv))); applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; for (const o of m.screens) o.visible = d < 55 && !v.raw; if (m.part.ambient) m.part.ambient.visible = d < 30 && inside_(v) && live(v); { const live = mine && !v.raw, I = idleMats(v.type); if (live) this.gauges.update(v, world.hour, Math.round(17 - world.nightness() * 11 - world.weather.rain * 4), world.nightness(), dt, world.ticks); m.screens[0].material = live ? this.gauges.mat : I[0]; m.screens[1].material = live ? this.gauges.deck(v.type).mat : I[1]; } if (v.dome && (mine || d < near)) { near = mine ? -1 : d; glow = m; } if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const A = m.swing, O = v.open ?? {}; for (const k of ['hood', 'trunk', 'win', ...LEAVES]) A[k] += clamp((O[k] ? 1 : 0) - A[k], -dt * (k === 'win' ? 0.55 : 2.6), dt * (k === 'win' ? 0.55 : 2.4)); const bay = d < 40 && !(v.att.hood && !W.off.hood && A.hood < 0.02); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk && A.trunk < 0.02) : bay); // здалеку салону не видно, а мотор лише без капота
       for (const c of Object.values(m.caps)) c.g.visible = false; if (d < 45) showCaps(m, v, bay, dt);
       m.root.position.set(P0.x, P0.y, P0.z); m.root.rotation.set(v.pitch, v.yaw, v.roll);
       m.body.position.y = (v.driver !== null || v.idle > 0) && v.fuel > 0 ? Math.sin(performance.now() * 0.09) * 0.0016 : 0; // дрижання двигуна
-      for (const [n, q] of Object.entries(m.panes)) q.visible = !m.gone[n] && !v.raw && (!(mine && inside) || !!W.glass[n.replace(/[DB]$/, '')] || (n === 'front' && W.web.length > 0)); // з місця водія видно лише тріщини й уламки
+      for (const [n, q] of Object.entries(m.panes)) q.visible = !m.gone[n] && !v.raw && (!(mine && inside) || /[DB]$/.test(n) || !!W.glass[n] || (n === 'front' && W.web.length > 0)); // лобове й заднє з салону не видно, доки цілі: видно лише тріщини й уламки
+      insideGlass(m, W, mine && inside);
       if (W.off[m.lid] === 1 && m.part[m.lid]) m.part[m.lid].rotation.x = 0.27 + Math.min(0.12, Math.abs(v.speed) * 0.008) + Math.sin(performance.now() * 0.02) * Math.min(0.03, Math.abs(v.speed) * 0.003);
       swingOpen(m, v);
       for (const [n, k] of [['bumperF', 1], ['bumperR', -1]]) if (W.off[n] === 1) m.part[n].rotation.z = 0.13 + Math.sin(performance.now() * 0.013 * k) * Math.min(0.04, Math.abs(v.speed) * 0.004);

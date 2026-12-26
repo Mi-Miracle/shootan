@@ -209,7 +209,7 @@ function apply() {
   const S = SHADOWS[opts.shadow]; sharpen(); post.set({ ao: opts.ao, bloom: opts.bloom, rays: opts.rays, aa: opts.aa, sharp: opts.sharp, color: opts.color, vig: opts.vig }); sky.setShadows(S); shadowEvery = S?.every ?? 1; lod.shadow = S?.range ?? 0;
   if (scenery.grass.density !== opts.grass) { scenery.grass.density = opts.grass; scenery.grass.last = null; } if (reachNow !== opts.far) scenery.setReach(reachNow = opts.far); zombies.range = opts.crowd; folk.range = Math.min(opts.crowd, 130); folk.near = opts.crowd + 20;
   Object.assign(input, { sens: opts.sens, aim: opts.aim, flip: opts.invert ? -1 : 1, raw: opts.raw, tapAim: opts.aimkey === 'tap', tapRun: opts.runkey === 'tap', holdCrouch: opts.crouchkey === 'hold' });
-  sound.setMix({ ...Object.fromEntries(BUSES.map((k) => [k, opts[`v_${k}`]])), night: opts.night, mono: opts.mono }); hearing(); voice.mode = opts.voice; voice.volume = opts.voices;
+  sound.setMix({ ...Object.fromEntries(BUSES.map((k) => [k, opts[`v_${k}`]])), night: opts.night, mono: opts.mono }); hearing(); radio.mode = opts.airing; voice.mode = opts.voice; voice.volume = opts.voices;
   document.documentElement.style.setProperty('--hud', opts.hud); hud.nocross = !opts.cross; hud.nomark = !opts.mark; hud.$('compass').hidden = !opts.compass; meter.hidden = !opts.stats; resize();
   keep();
 }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BATTERY } from '../src/sim/config.js';
 import { cabinAct, running } from '../src/sim/cabin.js';
-import { LEAVES, aimSide, doorsOf, exitDoor, seatsOf } from '../src/sim/seats.js';
+import { havensOf } from '../src/sim/haven.js';
+import { LEAVES, aimSide, board, doorsOf, exitDoor, seatsOf } from '../src/sim/seats.js';
 import { VEHICLES, carTrouble, chargeOf, makeCar, toWorld } from '../src/sim/vehicles.js';
 import { World } from '../src/sim/world.js';
 import { generateZone } from '../src/sim/zone.js';
@@ -33,4 +34,15 @@ test('Пасажир їде разом, водій лишається за ке�
 test('Двигун не глухне, коли водій вийшов; акумулятор сідає й заряджається', () => {
   const [w, p, , v] = yard('niva'); v.att.battery.charge = 0.5; w.enterCar(p, v); assert.ok(chargeOf(v) < 0.5, 'стартер узяв своє'); w.leaveCar(p); assert.ok(running(v)); const c = chargeOf(v), f = v.fuel; run(w, 6); assert.ok(running(v) && chargeOf(v) > c && v.fuel < f); w.drainEvents(); w.enterCar(p, v); assert.ok(w.drainEvents().find((e) => e.type === 'enter').ran, 'вдруге не заводить');
   cabinAct(w, p, { do: 'engine' }); assert.ok(!running(v)); w.leaveCar(p); assert.ok(!running(v), 'заглушив сам: стоїть тихо'); w.enterCar(p, v); cabinAct(w, p, { do: 'engine' }); cabinAct(w, p, { do: 'lights', n: 2 }); const l = chargeOf(v); run(w, 6); assert.ok(chargeOf(v) < l, 'світло садить'); v.att.battery.charge = BATTERY.low / 2; assert.match(carTrouble(v), /Акумулятор сів/); w.leaveCar(p); w.enterCar(p, v); assert.ok(!running(v));
+});
+test('Вихід: зачинені двері спершу відчиняються, на ходу лише стрибок', () => {
+  const [w, p, , v] = yard('raptor2'); w.enterCar(p, v); use(w, p); assert.ok(v.open.doorL && p.vehicle === v.uid && !p.board); use(w, p); assert.ok(p.board.out && p.vehicle === v.uid); run(w, 1.1); assert.equal(p.vehicle, null); assert.equal(p.board, null); run(w, 2); assert.ok(!v.open.doorL, 'зачинилися самі');
+  w.enterCar(p, v); w.setInput(1, { mz: 1, yaw: 0, pitch: 0 }); run(w, 1.5); assert.ok(v.speed > 2); use(w, p); assert.equal(p.vehicle, v.uid, 'на ходу перепитує'); use(w, p); assert.equal(p.vehicle, null, 'стрибнув');
+});
+test('Поки сідає, авто можуть зайняти або зачинити: тоді лишається надворі', () => {
+  const [w, p, q, v] = yard('golf'); v.open = { doorL: true }; board(w, p, v, 'seat', 'doorL'); run(w, 0.3); w.setInput(1, { mz: 1 }); const x = p.x; run(w, 0.2); assert.ok(Math.abs(p.x - x) < 0.05, 'ноги зайняті'); w.enterCar(q, v); run(w, 1); assert.equal(p.vehicle, null); assert.equal(p.board, null);
+  w.leaveCar(q); v.open = { doorL: true }; board(w, p, v, 'seat', 'doorL'); v.open = {}; run(w, 1.2); assert.equal(p.vehicle, null);
+});
+test('Після смерті гравець там, де починав гру', () => {
+  const w = new World({ map, seed: 4 }), S = havensOf(map)[0].start, p = w.addPlayer(1, S); Object.assign(p, { x: 900, z: 8200 }); w.kill(p, 'fall'); w.action(1, { type: 'respawn' }); assert.ok(p.alive); assert.equal(p.x, S.x); assert.equal(p.z, S.z);
 });

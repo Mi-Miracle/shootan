@@ -167,7 +167,7 @@ export class Sound {
   /** Авто відгукується на брелок. */
   chirp(pos, n = 1, loud = false) { for (let i = 0; i < n; i++) this.tone(0.07, 1950, 2250, loud ? 0.3 : 0.16, { type: 'square', pos, range: loud ? 160 : 90, top: 5200, delay: i * (loud ? 0.35 : 0.16) }); this.hiss(0.05, 900, 0.25, { type: 'bandpass', q: 2, pos, range: 25, delay: 0.03 }); }
   /** Склопідіймач. */
-  glide(pos) { this.tone(0.9, 210, 178, 0.035, { type: 'sawtooth', pos, range: 14, top: 900 }); this.hiss(0.9, 1300, 0.05, { type: 'bandpass', q: 2, end: 1000, pos, range: 14 }); this.hiss(0.05, 300, 0.2, { pos, range: 18, delay: 0.9 }); }
+  glide(pos) { this.tone(1.8, 210, 178, 0.035, { type: 'sawtooth', pos, range: 14, top: 900 }); this.hiss(1.8, 1300, 0.05, { type: 'bandpass', q: 2, end: 1000, pos, range: 14 }); this.hiss(0.05, 300, 0.2, { pos, range: 18, delay: 0.9 }); }
   /** Кнопка кодового замка й відповідь: прийнято чи ні. */
   key(pos) { this.tone(0.06, 1480, 1480, 0.05, { type: 'square', top: 3600, pos }); }
   code(ok) { if (ok) [0, 0.09].forEach((d, i) => this.tone(0.09, 1320 + i * 440, 1320 + i * 440, 0.06, { type: 'square', top: 4200, delay: d })); else this.tone(0.32, 210, 190, 0.09, { type: 'square', top: 1400 }); if (ok) this.hiss(0.05, 1300, 0.25, { type: 'bandpass', q: 3, delay: 0.2 }); }

@@ -46,6 +46,7 @@ export class Hud {
       </div>
       <nav class="tabs" id="tabs" hidden><button data-t="inv">Інвентар</button><button data-t="notes">Блокнот</button><button data-t="radio">Рація</button><button data-t="map">Мапа</button><button data-t="">Закрити</button></nav>
       <div class="nap" id="nap"></div>
+      <div class="chat" id="chat"><div id="lines" role="log"></div><input id="saytext" type="search" maxlength="160" placeholder="Написати всім, Enter надсилає" aria-label="Чат" autocomplete="off" hidden></div>
       <div class="dead" id="dead" hidden><h1>Ти загинув</h1><p id="cause"></p><button id="athome" hidden>Повернутися додому</button><button id="again">Почати знову</button></div>`;
     this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
     const names = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
@@ -53,11 +54,13 @@ export class Hud {
     this.$('again').onclick = () => act.respawn(); this.$('athome').onclick = () => act.respawn(true); this.$('tabs').onclick = (e) => { const t = e.target.dataset.t; if (t !== undefined) act.open(t || null); };
     this.trend = { t: 0 };
   }
-  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.notes.show(o === 'notes'); this.rig.show(o === 'radio'); this.shop.show(o === 'trade'); this.cheats.show(o === 'cheat', this.me); this.$('tabs').hidden = !o || o === 'cheat' || o === 'trade'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); this.hud.classList.toggle('trade', o === 'trade'); }
+  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.notes.show(o === 'notes'); this.rig.show(o === 'radio'); this.shop.show(o === 'trade'); this.cheats.show(o === 'cheat', this.me); { const q = this.$('saytext'), on = o === 'chat'; q.hidden = !on; if (on) { q.value = ''; q.focus(); } else q.blur(); } this.$('tabs').hidden = !o || o === 'cheat' || o === 'chat' || o === 'trade'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); this.hud.classList.toggle('trade', o === 'trade'); }
   set(key, val, fn) { if (this.sig[key] !== val) { this.sig[key] = val; fn(val); } }
   say(t) { this.cheats.say(t); const e = this.$('say'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   /** Голос із рації: рядок угорі, що тримається довше за звичайні підказки. */
   radio(t, name) { if (!this.rig.el.hidden) return; const e = this.$('radio'); e.lastChild.innerHTML = '<b></b> <span></span>'; e.lastChild.firstChild.textContent = name ? `${name}.` : ''; e.lastChild.lastChild.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  /** Рядок чату: name немає, коли це новина сервера. */
+  chat(name, text) { const l = document.createElement('div'); if (name) { const b = document.createElement('b'); b.textContent = `${name}: `; l.append(b); } else l.className = 'news'; l.append(text); this.$('lines').append(l); while (this.$('lines').children.length > 7) this.$('lines').firstChild.remove(); setTimeout(() => l.classList.add('old'), 14000); }
   hint() { const e = this.$('hint'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   sick() { this.queasy = 1; }
   /** Після сну очі розплющуються поволі. */

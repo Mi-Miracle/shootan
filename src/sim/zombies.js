@@ -1,3 +1,4 @@
+import { fence } from './haven.js';
 import { dazed } from './rift.js';
 import { ZOMBIE, PLAYER } from './config.js';
 import { fallIll, soil } from './health.js';
@@ -62,10 +63,12 @@ export function rollZombie(world, x, z, place = null) {
   return b;
 }
 /** Після смерті в тіла з'являються кишені й уміст сумок. */
+/** Як часто в кишені є купони. */
+const COINS = { soldier: 0.6 };
 export function fillBody(world, z) {
   const r = world.rng, table = JOBS[z.job].table, add = (o, n) => { for (let i = 0; i < n; i++) { const l = rollLoot(table, r), it = world.make(l.item, l.count, l), s = findSpace(o, it); if (s) putInCargo(o, it, s.x, s.y, s.r); } };
   const vest = z.att.vest, room = (it) => freeSlot(vest, it); if (vest && ITEMS[vest.item].att) { const m = world.make('magpouch'), s = r.chance(0.5) && room(m); if (s) { vest.att[s] = m; if (r.chance(0.6)) putInCargo(m, world.make('magak', 1, { ammo: r.int(3, 30) }), 0, 0, 0); } const q = world.make('radio'), c = r.chance(0.12) && room(q); if (c) vest.att[c] = q; }
-  z.pockets = [6, 3]; z.cargo = []; trophy(world, z); if (KINDS[z.kind].mutant) return; add(z, r.pick([0, 1, 1, 2, 3])); for (const [s, it] of Object.entries(z.att)) if (it?.cargo) add(it, s === 'back' ? r.int(1, 4) : r.chance(0.35) ? 1 : 0);
+  z.pockets = [6, 3]; z.cargo = []; trophy(world, z); if (KINDS[z.kind].mutant) return; if (r.chance(COINS[z.job] ?? 0.4)) { const c = world.make('coupon', r.int(3, z.job === 'soldier' ? 60 : 35)); putInCargo(z, c, 5, 2, 0); } add(z, r.pick([0, 1, 1, 2, 3])); for (const [s, it] of Object.entries(z.att)) if (it?.cargo) add(it, s === 'back' ? r.int(1, 4) : r.chance(0.35) ? 1 : 0);
 }
 /** Орда тримається разом і час від часу йде далі. */
 export const makePack = (world, x, z) => ({ x, z, next: world.time + 0.3 });
@@ -182,7 +185,7 @@ export function stepZombie(world, z, dt) {
   if (!hold?.hold || hold.still) { z.vx += (dx * speed - z.vx) * k; z.vz += (dz * speed - z.vz) * k; }
 
   const ox = z.x, oz = z.z;
-  col.move(z, ZOMBIE.radius, K.low ? 0.6 : ZOMBIE.height, 0.45, PLAYER.gravity, dt);
+  col.move(z, ZOMBIE.radius, K.low ? 0.6 : ZOMBIE.height, 0.45, PLAYER.gravity, dt); fence(world, z);
   if (z.y < -1.2) z.y = -1.2;
   z.pace = Math.hypot(z.x - ox, z.z - oz) / dt;
   if (speed > 0.5 && z.pace < speed * 0.3 && z.dodge < 0 && z.attack <= 0) {

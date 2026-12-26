@@ -1,3 +1,4 @@
+import { havenAt } from './haven.js';
 import { RAD, RIFT } from './config.js';
 import { BEASTS } from './beasts.js';
 import { allItems } from './inventory.js';
@@ -21,7 +22,7 @@ function spot(map, i, j) {
   const big = !!map.zone, cell = RAD.cell[big ? 1 : 0], seed = map.cfg.seed, h = (k) => hash2(i * 11 + k, j * 17 - k, seed + 900 + k * 13), H = map.cfg.size / 2 - 40, x = (i + 0.15 + h(1) * 0.7) * cell, z = (j + 0.15 + h(2) * 0.7) * cell;
   if (Math.abs(x) > H || Math.abs(z) > H || h(3) > RAD.chance[big ? 1 : 0] + ground(map, x, z) * 2.2) return null;
   const r = RAD.spot[0] + h(4) ** 1.6 * (RAD.spot[1] - RAD.spot[0]); if (map.places.some((p) => SAFE.has(p.kind) && Math.hypot(p.x - x, p.z - z) < p.r + r + 12) || map.spawns?.some((s) => Math.hypot(s.x - x, s.z - z) < r + 35)) return null;
-  return { id: `${i},${j}`, x, z, r, level: 0.22 + h(5) * 0.4 };
+  if (havenAt(map, x, z, r + 12)) return null; return { id: `${i},${j}`, x, z, r, level: 0.22 + h(5) * 0.4 };
 }
 /** Плями довкола точки. На острові відсіюємо ті, що у воді. */
 export function spotsNear(map, x, z, d) {
@@ -37,7 +38,7 @@ function ground(map, x, z) {
 }
 /** Сталий фон 0..1: не залежить від заграви й годиться для тварин. */
 export function stainAt(map, x, z) {
-  if (map.places.some((p) => SAFE.has(p.kind) && Math.hypot(p.x - x, p.z - z) < p.r + 20)) return 0;
+  if (havenAt(map, x, z, 10) || map.places.some((p) => SAFE.has(p.kind) && Math.hypot(p.x - x, p.z - z) < p.r + 20)) return 0;
   let v = ground(map, x, z); for (const s of spotsNear(map, x, z, 0)) v = Math.max(v, s.level * clamp(1.25 - Math.hypot(s.x - x, s.z - z) / s.r, 0, 1)); return v;
 }
 /** Фон від мутованих звірів поруч: і живих, і вбитих. */

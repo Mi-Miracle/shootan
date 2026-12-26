@@ -10,6 +10,7 @@ import { FOLIAGE, detailTexture, islandTexture, leafMaterial, makeMaterials } fr
 import { ZONE_PROPS } from './zoneprops.js';
 import { fallen, ruined } from './homeprops.js';
 import './placeprops.js';
+import './market3d.js';
 import { wreckGeo, wreckMats } from './vehicles3d.js';
 
 let DETAIL = null;
@@ -214,7 +215,7 @@ function* details(map, group, lods, note) {
   for (const [k, list] of sets) {
     const [cx, cz, type, level] = k.split('|'), room = level !== '', geo = propGeo(type), im = new THREE.InstancedMesh(geo, type === 'wreck' ? rust : ['pane', 'shards'].includes(type) ? glassSide : propMats, list.length);
     list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); list.forEach((m, i) => { if (m.brk !== undefined) note(m.brk, im, i, m, true, m.after); }); im.castShadow = !room && !quiet.has(type.split(':')[0]); im.receiveShadow = true; if (type === 'pane') im.renderOrder = 1;
-    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier', 'dumpster'].includes(type) || /^(sign|ladder|mural|downpipe):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } groups.get(g).add(im); if (++made % 24 === 0) yield;
+    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier', 'dumpster', 'havensign', 'havenbank'].includes(type) || /^(sign|ladder|mural|downpipe|stall):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } groups.get(g).add(im); if (++made % 24 === 0) yield;
   }
   // Дроти між стовпами провисають
   const pts = []; for (const [a, b] of map.wires) for (const s of [-0.6, 0.6]) { const o = (p) => [p.x - ox + Math.sin(p.rot) * s + Math.cos(p.rot) * 0.1, p.y + 6.93, p.z - oz + Math.cos(p.rot) * s - Math.sin(p.rot) * 0.1], A = o(a), B = o(b); let last = A; for (let i = 1; i <= 10; i++) { const t = i / 10, c = A.map((v, k) => v + (B[k] - v) * t); c[1] -= Math.sin(t * Math.PI) * 0.5; pts.push(...last, ...c); last = c; } }

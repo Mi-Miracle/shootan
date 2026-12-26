@@ -1,3 +1,4 @@
+import { advert } from './trade.js';
 import { RIFTS, riftsNear } from './rift.js';
 import { RADIO } from './config.js';
 import { buildingAt } from './senses.js';
@@ -9,7 +10,7 @@ import { wornStats } from './wear.js';
  */
 export const STATIONS = {
   weather: { f: 1443, name: 'Метеостанція' }, army: { f: 1451, name: 'Військові' }, stalkers: { f: 1458, name: 'Бродяги (Сталкери)' },
-  rescue: { f: 1465, name: 'Рятувальники' }, numbers: { f: 1472, name: 'Числова станція' }, music: { f: 1477, name: 'Музика' },
+  rescue: { f: 1465, name: 'Рятувальники' }, numbers: { f: 1472, name: 'Числова станція' }, music: { f: 1477, name: 'Музика' }, trade: { f: 1446, name: 'Торгова хвиля' },
 };
 const FACTORY = [1443, 1451, 1465, 1440, 1446, 1454, 1469, 1480];
 export const mhz = (f) => `${(f / 10).toFixed(1).replace('.', ',')}`;
@@ -40,6 +41,7 @@ export function broadcast(world, p, id = 'weather') {
     return n ? `У вашому квадраті заражених: ${n < 5 ? 'кілька' : n < 12 ? 'до десятка' : 'багато'}. Будьте на зв'язку` : 'Квадрат чистий. Продовжуємо спостереження';
   }
   if (id === 'stalkers') { if (!places.length) return 'Хтось мовчки дихає в мікрофон'; const [q, d] = world.rng.pick(places.slice(0, 4)); return `${world.rng.pick(['Бачив там людей', 'Кажуть, ще не все винесли', 'Уночі туди не ходи', 'Там можна перечекати'])}: ${q.name}, ${where(q, p, d)}`; }
+  if (id === 'trade') { const a = advert(world, p); return a.d < a.h.r ? a.text : `${a.h.name}, ${where(a.h, p, a.d)}. ${a.text}`; }
   if (id === 'rescue') {
     const well = by(world.map.wells, p)[0], car = by(world.vehicles.filter((v) => !v.starter && v.driver === null), p)[0], l = [];
     const rift = by(riftsNear(world, p.x, p.z, 260), p)[0]; if (rift) l.push(`Обережно, ${RIFTS[rift[0].kind].name.toLowerCase()} ${where(rift[0], p, rift[1])}`); if (well) l.push(`Чиста вода: криниця ${where(well[0], p, well[1])}`); if (car) l.push(`Покинуте авто ${where(car[0], p, car[1])}`); return l.length ? world.rng.pick(l) : 'Тримайтеся, допомога в дорозі';

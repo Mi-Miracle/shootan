@@ -113,3 +113,10 @@ export const hourLength = (h) => (h >= TIME.dawn && h < TIME.dusk ? TIME.day : T
 export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70, zoneChance: 0.3, zoneHours: 24, boxHours: 24 }; // zone…: велика мапа, де лут повертається через стільки ігрових годин
 // Велика мапа: ближні ділянки (у клітинках від гравця), скільки зомбі тримати водночас, на якій частці ділянок ходить орда, з якої відстані звірів прибирати
 export const ZONE_LIFE = { active: 1, zombies: 80, horde: 0.07, herdLost: 460 };
+/** Безпечні зони: охорона стріляє по зомбі за reach метрів, хибить кожен третій раз; push: на скільки метрів углиб межа ще відпихає зомбі. */
+export const HAVEN = { reach: 42, rim: 20, aim: [0.7, 1.5], hit: 0.66, damage: 60, push: 4, posts: 13, scold: 2.5, seen: 230, bank: [10, 7] };
+/**
+ * Торгівля в купонах. sell: яку частку ціни дає торговець, buy: скільки просить; [для новачка, для свого]. trust: на скільки купонів наторгувати, щоб стати своїм.
+ * want: у скільки разів дорожче беруть те, що сьогодні потрібне. Після будь-яких змін продаж має лишатися дешевшим за купівлю (є тест).
+ */
+export const TRADE = { sell: [0.45, 0.55], buy: [1.25, 1.1], odd: 0.3, trust: 20000, want: 1.7, wants: 3, reach: 3.7, grudge: 1, fix: 0.95, fuel: 6, car: 9, heal: 25, wash: 30, purge: 9, meal: 45, back: 40 };

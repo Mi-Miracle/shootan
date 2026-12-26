@@ -207,7 +207,7 @@ const bodyPart = (key, f, min, max, cell) => memo(`${key}|${cell}`, () => {
   for (let i = 0; i < n; i++) { const w = weights(g.attributes.position.getX(i), g.attributes.position.getY(i)); let s = 0; for (const e of w) s += e[1]; w.forEach(([b, v], k) => { I[i * 4 + k] = BONES.indexOf(b); W[i * 4 + k] = v / s; }); }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); return g;
 });
-const parts = (o) => { const cell = o.gore ? 0.0165 : 0.0125, cut = CUTS[o.cut] ? o.cut : 'long', leg = LEGS[o.leg] ? o.leg : 'pants', boot = o.boot === 'high' || o.boot === 'mid' ? o.boot : ''; return [bodyPart(`up${cut}`, upperShape(cut), [-0.5, 0.6, -0.24], [0.5, 1.68, 0.24], cell), bodyPart(`low${leg}${boot}`, lowerShape(leg, boot), [-0.27, 0.05, -0.2], [0.27, 1.06, 0.2], cell)]; };
+const parts = (o) => { const cell = o.gore || o.crowd ? 0.0165 : 0.0125, cut = CUTS[o.cut] ? o.cut : 'long', leg = LEGS[o.leg] ? o.leg : 'pants', boot = o.boot === 'high' || o.boot === 'mid' ? o.boot : ''; return [bodyPart(`up${cut}`, upperShape(cut), [-0.5, 0.6, -0.24], [0.5, 1.68, 0.24], cell), bodyPart(`low${leg}${boot}`, lowerShape(leg, boot), [-0.27, 0.05, -0.2], [0.27, 1.06, 0.2], cell)]; };
 /** Рахує крої наперед, щоб не затинатися посеред гри. */
 export const warmCuts = (looks) => { for (const o of looks) parts(o); };
 function skinned(o) {
@@ -258,9 +258,9 @@ function headGeo(o) {
   const lock = (x, y, z) => noise2(x * 78 + Math.sin(z * 40) * 0.6 + 20, z * 13 + y * 9, 6), brow = (ax, y) => { const by = 0.1185 - Math.max(0, ax - 0.034) * 0.3 + Math.max(0, 0.034 - ax) * 0.02, w = 0.0046 * clamp((ax - 0.01) / 0.006, 0, 1) * clamp((0.054 - ax) / 0.02, 0, 1); return w > 0 ? clamp((w - Math.abs(y - by)) / 0.002, 0, 1) : 0; };
   const f = (x, y, z) => { const d = base(x, y, z), h = o.hair ? edge(x, y, z) : -1; if (o.gore || !o.hair) return h > 0 ? d - Math.min(0.004 + clamp((y - 0.14) / 0.07, 0, 1) * 0.0095, h * 0.6) * (0.72 + strand(x, y, z) * 0.55) : d;
     if (h > 0) return d - Math.min(0.0035 + clamp((y - 0.135) / 0.06, 0, 1) * (o.hat ? 0 : 0.013 + clamp((-z - 0.02) / 0.06, 0, 1) * 0.007), h * 0.75) * (0.55 + lock(x, y, z) * 0.8); // зачесане назад, пасмами
-    const g = beardline(x, y, z); if (g > 0) return d - Math.min(0.0042, g * 0.55) * (0.6 + strand(x * 1.7, y, z * 1.7) * 0.7);
+    const g = o.shave ? 0 : beardline(x, y, z); if (g > 0) return d - Math.min(0.0042, g * 0.55) * (0.6 + strand(x * 1.7, y, z * 1.7) * 0.7);
     return d - brow(Math.abs(x), y) * (z < -0.05 ? 0.0016 : 0); };
-  return mesh(f, [-0.105, -0.055, -0.13], [0.105, 0.245, 0.13], o.gore ? 0.0052 : 0.0028, (x, y, z, c, nx, ny, nz) => {
+  return mesh(f, [-0.105, -0.055, -0.13], [0.105, 0.245, 0.13], o.gore ? 0.0052 : o.crowd ? 0.0038 : 0.0028, (x, y, z, c, nx, ny, nz) => {
     const ax = Math.abs(x), n = noise2(x * 45 + 4, y * 45 + z * 30, 7), lx = ax - EYE[0], ly = y - EYE[1], front = z < -0.045, soft = (dx, dy) => clamp(1 - Math.hypot(dx, dy), 0, 1);
     const cover = o.hair ? edge(x, y, z) : -1; if (cover > 0.004) { c.copy(hair).multiplyScalar(o.gore ? 0.5 + strand(x * 2.1, y, z * 2.1) * 0.95 : 0.42 + lock(x, y, z) * 0.75 + noise2(x * 420, z * 50 + y * 40, 9) * 0.35); return; }
     c.copy(skin).multiplyScalar(0.95 + n * 0.1);
@@ -274,7 +274,7 @@ function headGeo(o) {
     }
     if (cover > -0.004) c.lerp(hair, clamp((cover + 0.004) / 0.009, 0, 1) * 0.85); // край волосся не різкий
     if (o.gore) { const m = noise2(x * 26 + 4, y * 26 + z * 18, o.seed ?? 7); c.lerp(shade, clamp((m - 0.5) * 1.6, 0, 0.5)); c.lerp(BLOOD, clamp((n - 0.62) * 4 + soft(ax / 0.034, (y - 0.018) / 0.045) * 1.6, 0, 0.92) * (z < -0.02 ? 1 : 0.15)); }
-    else if (o.hair) { const g = beardline(x, y, z) + (strand(x * 1.7, y, z * 1.7) - 0.5) * 0.004; if (g > -0.004) c.lerp(hair.clone().multiplyScalar(0.55 + strand(x * 2.6, y * 1.4, z * 2.6) * 0.85), clamp((g + 0.003) / 0.005, 0, 1) * 0.9); }
+    else if (o.hair && !o.shave) { const g = beardline(x, y, z) + (strand(x * 1.7, y, z * 1.7) - 0.5) * 0.004; if (g > -0.004) c.lerp(hair.clone().multiplyScalar(0.55 + strand(x * 2.6, y * 1.4, z * 2.6) * 0.85), clamp((g + 0.003) / 0.005, 0, 1) * 0.9); }
   });
 }
 export const boot = (color, sole, kind = 'mid') => memo(`b${color}${sole}${kind}`, () => {
@@ -285,7 +285,7 @@ export const boot = (color, sole, kind = 'mid') => memo(`b${color}${sole}${kind}
 export const clothMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), 'diffuseColor.rgb *= .86 + .28 * pN(vObj * vec3(420., 420., 420.));', '.0016 * pN(vObj * 70.) + .0006 * pN(vObj * 330.)');
 export const skinMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), 'diffuseColor.rgb *= .9 + .2 * pN(vObj * 300.);', '.00022 * pN(vObj * 420.) + .0002 * pN(vObj * 120.)');
 
-/** Скелет із сіткою. look: { top, cut, pants, hair, skin, gore, seed, shoes, fat } */
+/** Скелет із сіткою. look: { top, cut, pants, hair, skin, gore, seed, shoes, fat, shave: без щетини, crowd: грубша сітка для тих, на кого не дивляться впритул } */
 export class Human {
   constructor(look, key) {
     const L = look; this.root = new THREE.Group(); this.b = {};

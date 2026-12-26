@@ -1,3 +1,4 @@
+import { HAVENS, settle } from './haven.js';
 import { adopt, placeOrchard, sowWild } from './wild.js';
 import { BREAK, WORLD, LOOT } from './config.js';
 import { SAFES, placeStores } from './boxes.js';
@@ -416,7 +417,8 @@ export function generateWorld(cfg = WORLD) {
   bushes.push(...extra); placeStores({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c), { waterpump: 3, seabox: 2, ammobox: 4 }); placeOrchard({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c)); placeStores({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c), {}, SAFES, 91); const soft = new Colliders(terrain), breakables = makeBreakables({ buildings, props, wells, trees, rocks, bushes }, (c) => soft.add(c));
   sowWild({ trees, bushes, buildings, terrain, isRoad }); adopt(breakables, trees, bushes);
   const panes = breakables.filter((o) => o.flat);
-  return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, breakables, panes, soft, lootSpots, carSpots, spawns, ladders: buildings.flatMap((b) => b.ladders) };
+  const { folk, banks } = settle({ buildings, terrain, isRoad, mine: () => true, room: () => true, lane: isRoad, near: (x, z, r) => col.near(x, z, r), add: (c) => col.add(c), prop: (o) => props.push(o) }, HAVENS.isle);
+  return { cfg, terrain, col, folk, banks, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, breakables, panes, soft, lootSpots, carSpots, spawns, ladders: buildings.flatMap((b) => b.ladders) };
 }
 
 export function segDist(x, z, a, b) {

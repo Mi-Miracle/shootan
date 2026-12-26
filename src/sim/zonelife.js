@@ -4,6 +4,7 @@ import { spotsNear, stainAt } from './radiation.js';
 import { ANIMALS, BEAST, LOOT, TIME, ZOMBIE, ZONE_LIFE } from './config.js';
 import { stuff } from './boxes.js';
 import { rollLoot } from './items.js';
+import { havenAt, lootless } from './haven.js';
 import { hash2, makeRng } from './rng.js';
 import { makeCar } from './vehicles.js';
 import { makePack, rollZombie } from './zombies.js';
@@ -47,7 +48,7 @@ export class ZoneLife {
   wake(ch) {
     const w = this.world, put = []; this.active.set(ch.ci, put);
     ch.lootSpots.forEach((s, i) => {
-      const spot = ch.base + i, t = this.taken.get(spot), age = t === undefined ? 0 : Math.floor(t) + 1; if (t !== undefined && w.time - t < LOOT.zoneHours) return;
+      const spot = ch.base + i, t = this.taken.get(spot); if (lootless(this.map, s)) return; const age = t === undefined ? 0 : Math.floor(t) + 1; if (t !== undefined && w.time - t < LOOT.zoneHours) return;
       const r = makeRng(Math.floor(hash2(spot, age, 41) * 2 ** 31)); if (!r.chance(s.chance)) return;
       const l = rollLoot(s.table, r), it = stuff(w, w.make(l.item, l.count, l), s.table); w.placeLoot(it, s.x, w.holds(s) ? s.y : this.map.terrain.height(s.x, s.z) + 0.1, s.z, spot); put.push({ spot, id: it.uid, count: it.count, y: w.loot.get(it.uid).y });
     });
@@ -64,7 +65,7 @@ export class ZoneLife {
     const w = this.world, r = w.rng, T = this.map.terrain;
     for (let i = 0; i < 14; i++) {
       let x, z, y = null; if (pack) { x = pack.x + r.range(-7, 7); z = pack.z + r.range(-7, 7); } else if (ch.spots.length && r.chance(0.55)) { [x, y, z] = r.pick(ch.spots); x += r.range(-0.6, 0.6); z += r.range(-0.6, 0.6); } else if (ch.rooms.length && r.chance(0.8)) { const b = r.pick(ch.rooms).inside, a = r.range(0, 6.28), d = r.range(3, 16); x = (b.minX + b.maxX) / 2 + Math.cos(a) * ((b.maxX - b.minX) / 2 + d); z = (b.minZ + b.maxZ) / 2 + Math.sin(a) * ((b.maxZ - b.minZ) / 2 + d); } else { x = ch.x + r.range(-125, 125); z = ch.z + r.range(-125, 125); }
-      const g = T.height(x, z), Y = y ?? g; if (g < 1.5 || !w.farFromPlayers(x, z, far) || this.map.col.near(x, z, 0.8).some((c) => c.maxY > Y + 0.5 && c.minY < Y + 1.7 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 0.45 : x > c.minX - 0.45 && x < c.maxX + 0.45 && z > c.minZ - 0.45 && z < c.maxZ + 0.45))) continue;
+      const g = T.height(x, z), Y = y ?? g; if (g < 1.5 || havenAt(this.map, x, z, 12) || !w.farFromPlayers(x, z, far) || this.map.col.near(x, z, 0.8).some((c) => c.maxY > Y + 0.5 && c.minY < Y + 1.7 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 0.45 : x > c.minX - 0.45 && x < c.maxX + 0.45 && z > c.minZ - 0.45 && z < c.maxZ + 0.45))) continue;
       const b = rollZombie(w, x, z, ch.place); b.chunk = ch.ci; if (y !== null) b.y = y + 0.05; w.zombies.push(b); return true;
     }
     return false;

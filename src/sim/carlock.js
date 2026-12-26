@@ -1,4 +1,5 @@
 import { ALARM } from './config.js';
+import { hush, stepCabin } from './cabin.js';
 import { allItems, takeItem } from './inventory.js';
 import { VEHICLES, carDistance, carTrouble, toLocal } from './vehicles.js';
 
@@ -60,7 +61,7 @@ export function carAct(world, p, a) {
     case 'lock': {
       if (!own) return say('На цьому авто немає твого замка'); if (v.siren > 0) { v.siren = 0; chirp(1); return say(`${name}: сирену вимкнено`); }
       if (!v.alarm.on && !sits && v.driver !== null) return say('За кермом хтось сидить'); if (!v.alarm.on && v.att[driverDoor(v)] === null) return say('Без дверей водія не замкнути');
-      v.alarm.on = !v.alarm.on; if (v.alarm.on && v.open) v.open = {}; chirp(v.alarm.on ? 1 : 2); say(`${name}: ${v.alarm.on ? 'замкнено, вікна й кришки зачинено' : 'відімкнено'}`); return;
+      v.alarm.on = !v.alarm.on; if (v.alarm.on && v.open) v.open = {}; if (v.alarm.on && !sits) hush(v); chirp(v.alarm.on ? 1 : 2); say(`${name}: ${v.alarm.on ? 'замкнено, вікна й кришки зачинено' : 'відімкнено'}`); return;
     }
     case 'win': { if (v.att.doorL === null && v.att.doorR === null) return say('Немає дверей із вікнами'); if (v.att.battery === null) return say('Склопідіймачам потрібен акумулятор'); const O = (v.open ??= {}); if (O.win) delete O.win; else O.win = true; world.emit({ type: 'window', ...at(v), open: !!O.win }); if (far) chirp(1); return; }
     case 'hood': case 'trunk': if (a.do === 'hood' && !VEHICLES[v.type].hood) return say('Двигун у цього авто під сидінням'); if (Math.abs(v.speed) > 1) return say('Спершу зупинись'); if (!lid(world, v, a.do)) say(a.do === 'hood' ? 'Капота немає' : 'Кришки немає'); else if (far) v.flash = 0.5; return;
@@ -79,7 +80,7 @@ export function carAct(world, p, a) {
 export function stepCars(world, dt) {
   if ((world.alarmIn = (world.alarmIn ?? 0) - dt) > 0) return; const step = 0.25; world.alarmIn += step;
   for (const v of world.vehicles) {
-    if (v.flash > 0) v.flash = Math.max(0, v.flash - step);
+    stepCabin(world, v, step); if (v.flash > 0) v.flash = Math.max(0, v.flash - step);
     if (v.siren > 0) { const was = v.siren; v.siren = v.att.battery === null ? 0 : Math.max(0, was - step); if (Math.floor(was / 3) !== Math.floor(v.siren / 3)) world.noise(v.x, v.z, ALARM.noise); }
     if (v.idle > 0) { const was = v.idle; v.idle = Math.max(0, was - step); v.fuel = Math.max(0, v.fuel - ALARM.burn * step); if (v.driver !== null) v.idle = 0; else if (!v.idle || carTrouble(v)) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } else if (Math.floor(was) !== Math.floor(v.idle)) world.noise(v.x, v.z, 14); v.heat = Math.min(1, (v.heat ?? 0) + step / 60); }
     else if (v.heat > 0) v.heat = v.driver !== null ? Math.min(1, v.heat + step / 90) : Math.max(0, v.heat - step / 240);

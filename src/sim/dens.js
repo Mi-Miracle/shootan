@@ -15,10 +15,12 @@ const smooth = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 *
 /** Насип над землянкою: пласкуватий горб, спереду зрізаний під зруб. */
 export const BURROW = { x: 2.5, back: -2.2, front: 1.9, h: 1.3, run: 3.2 };
 const hump = (x, z) => { const B = BURROW; if (z > B.front) return 0; const d = Math.hypot(Math.max(0, Math.abs(x) - B.x), Math.max(0, B.back - z)); return d > B.run ? 0 : B.h * smooth(1 - d / B.run); };
+/** Землянка стара: насип просів і розповзся, подекуди з-під нього видно накат. */
+const old = (x, z) => { const h = hump(x, z); return h && h * (1 - 0.13 * Math.exp(-((x - 1.1) ** 2 + (z + 0.8) ** 2) / 0.9) - 0.3 * Math.exp(-((x - 3.1) ** 2 + (z - 1.2) ** 2) / 1.4)) + Math.min(1, h) * 0.05 * Math.sin(x * 2.3 + 1) * Math.sin(z * 1.9); };
 const BURROW_DEN = { sink: 1.2, roof: 2.35, void: [-2.3, -2, 2.3, 1.8], open: [[-1.5, 1.5, 0, 4]], turf: hump, w: 11.6, d: 11.4, need: 2.2 };
 const SHAFT = { sink: 3, roof: 2.4, void: [-1.7, -3.1, 1.7, 0.7], open: [[-1, 0.5, 1, 2.5]], w: 6, d: 8, need: 4.4 };
 export const DENS = {
-  dugout: BURROW_DEN, pohrib: BURROW_DEN, drywell: SHAFT, heatwell: SHAFT,
+  dugout: { ...BURROW_DEN, turf: old }, pohrib: BURROW_DEN, drywell: SHAFT, heatwell: SHAFT,
   ruincellar: { sink: 2.6, roof: 2.35, void: [-2.7, -2.7, 2.7, 1.2], open: [[-2.5, 1, -1, 4.5], [1, -2.5, 2.5, -1]], w: 11, d: 12, need: 4 },
 };
 const unturn = (rot, x, z) => [[x, z], [-z, x], [-x, -z], [z, -x]][rot], turn = (rot, x, z) => [[x, z], [z, -x], [-x, -z], [-z, x]][rot];

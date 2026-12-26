@@ -19,6 +19,7 @@ import { ease, edge, grow, kept, skill, sneak } from './skills.js';
 import { FORTS, buildFort, fortSpot, homeOf, paneKey, razeFort, stepBase, useFort, wakeBase } from './base.js';
 import { clearGuests } from './guests.js';
 import { closed, gateway, hang, hold, lockAct, onLock, passes, stepGuard } from './guard.js';
+import { cabinAct } from './cabin.js';
 import { barred, carAct, fitAlarm, jolt, lidAt, stepCars, trip, useLid } from './carlock.js';
 import { makeHappen, stepHappen, wakeHappen } from './happenings.js';
 import { gifts, makeStorm, riftsNear, stepRift, stepStorm } from './rift.js';
@@ -205,10 +206,10 @@ export class World {
       case 'split': this.split(p, a.uid, a.n); break;
       case 'light': {
         const v = this.carOf(p);
-        if (v) { if (v.att.battery) v.lights = !v.lights; } else toggleLight(this, p);
+        if (v) { cabinAct(this, p, { do: 'lights' }); break; } toggleLight(this, p);
         this.emit({ type: 'click', player: id }); break;
       }
-      case 'horn': { const v = this.carOf(p); if (v?.att.battery) { this.noise(v.x, v.z, 60, p); this.emit({ type: 'horn', x: v.x, y: v.y, z: v.z }); } break; }
+      case 'cabin': cabinAct(this, p, a); break;
       case 'interact': this.interact(p); break;
       case 'lock': lockAct(this, p, a); break;
       case 'car': carAct(this, p, a); break;
@@ -938,13 +939,13 @@ export class World {
     if (v.driver !== null) return; if (barred(p, v)) { this.say(p, 'Замкнено'); return trip(this, v, p); } if (v.alarm?.on) v.alarm.on = false;
     if (v.att.seat === null) { this.say(p, 'Немає сидіння водія'); return; }
     const c = p.gear.carry; if (c) { p.gear.carry = null; if (!this.stow(p, c, true, false)) { if (bulky(c)) this.dropNear(p, c); else p.gear.carry = c; } } p.action = null;
-    v.driver = p.id; v.settled = false; p.vehicle = v.uid; p.crouched = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
+    v.driver = p.id; v.cut = false; v.settled = false; p.vehicle = v.uid; p.crouched = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
     this.emit({ type: 'enter', player: p.id, x: v.x, y: v.y, z: v.z }); const t = carTrouble(v); this.say(p, t ?? `${VEHICLES[v.type].name}: ${DRIVES[DRIVE[v.type].drive]} привід`); if (v.idle > 0) v.idle = 0;
   }
   leaveCar(p) {
     const v = this.carOf(p); p.vehicle = null;
     if (!v) return;
-    v.driver = null; v.throttle = 0;
+    v.driver = null; v.throttle = 0; v.horn = false;
     const d = VEHICLES[v.type], side = d.wid / 2 + 0.55;
     for (const [lx, lz] of [[-side, 0], [side, 0], [0, d.len / 2 + 0.6], [0, -d.len / 2 - 0.6]]) {
       const [x, z] = toWorld(v, lx, lz);

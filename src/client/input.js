@@ -1,13 +1,13 @@
 // Клавіші читаємо за фізичним положенням (event.code), тож розкладка не має значення.
 export class Input {
   constructor(el, on) {
-    this.el = el; this.on = on; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.dx = 0; this.dy = 0; this.fire = false; this.ads = false; this.crouch = false; this.sens = 1; this.active = false; this.locked = false; this.dragLook = false; this.zoom = 1;
+    this.el = el; this.on = on; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.dx = 0; this.dy = 0; this.fire = false; this.ads = false; this.crouch = false; this.sens = 1; this.active = false; this.locked = false; this.dragLook = false; this.zoom = 1; this.wheel = false; // wheel: відкрито меню авто, але кермо й педалі слухаються
     addEventListener('keydown', (e) => {
-      if ((['Tab', 'F1', 'AltLeft'].includes(e.code) || (e.code === 'Space' && !e.target.matches?.('input, select, button'))) && on.playing()) e.preventDefault();
+      if ((['Tab', 'F1', 'AltLeft', 'AltRight'].includes(e.code) || (e.code === 'Space' && !e.target.matches?.('input, select, button'))) && on.playing()) e.preventDefault();
       if (e.repeat) return; this.keys.add(e.code); on.key(e.code);
       if (e.code === 'KeyC' && this.active) this.crouch = !this.crouch;
     });
-    addEventListener('keyup', (e) => { this.keys.delete(e.code); on.up?.(e.code); });
+    addEventListener('keyup', (e) => { if (e.code.startsWith('Alt') && on.playing()) e.preventDefault(); this.keys.delete(e.code); on.up?.(e.code); });
     addEventListener('blur', () => { this.keys.clear(); this.fire = this.ads = false; });
     addEventListener('mousemove', (e) => {
       if (!this.active || !(this.locked || this.dragLook)) return;
@@ -27,7 +27,7 @@ export class Input {
   }
   setActive(v) { this.active = v; if (v) this.lock(); else { this.fire = this.ads = false; if (document.pointerLockElement) document.exitPointerLock(); } }
   read() {
-    const k = (c) => this.active && this.keys.has(c), ax = (a, b) => (k(a) ? 1 : 0) - (k(b) ? 1 : 0);
+    const k = (c) => (this.active || this.wheel) && this.keys.has(c), ax = (a, b) => (k(a) ? 1 : 0) - (k(b) ? 1 : 0);
     if (k('Space')) this.crouch = false;
     return { mx: ax('KeyD', 'KeyA'), mz: ax('KeyW', 'KeyS'), yaw: this.yaw, pitch: this.pitch, jump: k('Space'), sprint: k('ShiftLeft') || k('ShiftRight'), crouch: this.crouch, fire: this.active && this.fire, ads: this.active && this.ads };
   }

@@ -9,7 +9,7 @@ import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
  */
 const HIDE = {
   z: new Set(['foe', 'squad', 'pack', 'homeX', 'homeZ', 'timer', 'sense', 'stuck', 'dodge', 'dodgeSide', 'cool', 'growl', 'shift', 'step', 'lost', 'chunk', 'landing', 'grounded', 'speed', 'aware', 'uid2', 'no', 'path', 'ammo', 'pockets']),
-  a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz']), v: new Set(['settled', 'bump']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
+  a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz']), v: new Set(['settled', 'bump', 'hornT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
 };
 const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'alive', 'crouched', 'pace', 'vehicle', 'climb', 'held', 'flashlight', 'grounded', 'vx', 'vz'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */

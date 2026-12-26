@@ -170,7 +170,7 @@ const circles = (v) => { const d = VEHICLES[v.type], r = d.wid / 2 * 0.96, off =
 export function stepCar(world, v, dt) {
   const d = VEHICLES[v.type], D = DRIVE[v.type], p = v.driver === null ? null : world.players.get(v.driver), I = p?.input, T = world.map.terrain;
   if (!p && v.settled) return;
-  const ok = p && !carTrouble(v), gas = ok ? I.mz : 0, hand = !!I?.jump || !p, h = d.h * 0.36;
+  const ok = p && !v.cut && !carTrouble(v), gas = ok ? I.mz : 0, hand = !!I?.jump || !p, h = d.h * 0.36;
   v.throttle = gas; v.locked = hand && !!p;
 
   // Підвіска

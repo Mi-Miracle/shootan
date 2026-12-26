@@ -1,3 +1,4 @@
+import { HOUSEHOLD, HOUSE_LOOT } from './homeware.js';
 import { FOODS, FOOD_LOOT } from './foods.js';
 import { rollBlood } from './health.js';
 import { RADITEMS, RADLOOT } from './radgear.js';
@@ -11,6 +12,7 @@ export const GEAR = {
   shoulder: 'Плече', shoulder2: 'Друге плече', holster: 'Кобура', melee: 'Петля', carry: 'В руках',
 };
 export const ATT = {
+  gas: 'Газовий балон',
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
   engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Сидіння',
   pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
@@ -203,7 +205,7 @@ export const ITEMS = {
   bloodtest: { name: 'Тест на групу крові', kind: 'medical', stack: 3, size: [1, 1], test: true, time: 3 },
   splint: { name: 'Шина', kind: 'medical', stack: 1, size: [1, 3], splint: true, time: 3.5 },
   rawmeat: { name: 'Сире м\'ясо', kind: 'food', stack: 4, size: [1, 1], food: 18, raw: true, cooked: 'meat', dried: 'jerky', time: 2 },
-  ...FOODS,
+  ...HOUSEHOLD, ...FOODS,
   jerky: { name: 'В\'ялене м\'ясо', kind: 'food', stack: 8, size: [1, 1], food: 36, time: 1.6 },
   pemmican: { name: 'Пемікан', kind: 'food', stack: 6, size: [1, 1], food: 62, water: 2, time: 2 },
   haunch: { name: 'Окіст', kind: 'material', stack: 1, size: [3, 2] },
@@ -337,7 +339,7 @@ export const magFor = (item) => Object.keys(ITEMS).find((k) => ITEMS[k].kind ===
 /** Який предмет стоїть у цьому гнізді авто. */
 export const partFor = (slot) => slot.replace(/[1-4LR]$/, '');
 export function fitsAtt(owner, slot, it) {
-  const d = ITEMS[it.item], base = slot.replace(/\d$/, '');
+  const d = ITEMS[it.item], base = slot.replace(/\d$/, ''); if (slot === 'gas') return !!owner.gas && !!d.gas; if (owner.box !== undefined) return slot === 'battery' && slot in owner.att && it.item === 'battery';
   if (owner.fire) { const meat = (!!d.cooked || !!d.burns) && !d.onStick; return d.kind === 'camp' ? d.att === base : base === 'pot' ? !!d.cook || !!d.boils : base === 'grill' ? !!d.cook || meat : base === 'spit' ? meat : base === 'dry' && !!d.dried; }
   if (!owner.type && !owner.item) return false; // тіло: на нього нічого не вдягнеш
   if (owner.type && d.kind === 'box') return !!rackFits(owner.type, slot, d);
@@ -419,7 +421,7 @@ Object.assign(LOOT_TABLES, {
 dress(LOOT_TABLES.clothes, { civ: 60, hunt: 8, work: 10 });
 for (const [t, rows] of Object.entries({ home: [['plasticbox', 1.6, 1, 1], ['cooler', 1.4, 1, 1], ['toolcase', 1, 1, 1], ['chlorine', 3, 2, 8]], shop: [['plasticbox', 2, 1, 1], ['cooler', 2.4, 1, 1], ['roofbox', 0.8, 1, 1]], farm: [['woodchest', 5, 1, 1], ['drumbox', 4, 1, 1], ['plasticbox', 2, 1, 1]], garage: [['toolcase', 5, 1, 1], ['metalchest', 4, 1, 1], ['roofbox', 4, 1, 1], ['drumbox', 3, 1, 1]], military: [['ammocrate', 7, 1, 1], ['toolcase', 2, 1, 1]] })) LOOT_TABLES[t].push(...rows);
 
-for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT)]) LOOT_TABLES[t].push(...rows);
+for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT), ...Object.entries(HOUSE_LOOT)]) LOOT_TABLES[t].push(...rows);
 // Усячина бере сталу частку таблиці, хоч скільки в ній рядків
 const heft = (rows) => rows.reduce((s, r) => s + r[1], 0);
 for (const [t, rows] of Object.entries(SUNDRY_LOOT)) { const q = SUNDRY_SHARE[t], k = heft(LOOT_TABLES[t]) * q / (1 - q) / heft(rows); LOOT_TABLES[t].push(...rows.map(([i, w, a, b]) => [i, w * k, a, b])); }

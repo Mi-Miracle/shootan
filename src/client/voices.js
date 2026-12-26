@@ -1,7 +1,7 @@
 /*
  * Голоси, які рахуються посемплово, без браузера: зв'язки, хрип, шум видиху й рот (форманти), що плавно міняє голосну.
  * Рівне тремтіння звучить як машина, тому тут усе нерівне: кожен поштовх зв'язок має свою силу й довжину.
- * voice(вид, настрій, зерно) → Float32Array на частоті RATE. Грає їх audio.js.
+ * voice(вид, настрій, зерно), вид із хвостом _w: жіночий голос → Float32Array на частоті RATE. Грає їх audio.js.
  */
 export const RATE = 32000;
 // Голосні: частоти перших трьох резонансів
@@ -123,7 +123,7 @@ function pole() {
 }
 export function voice(kind, mood = 'idle', seed = 1) {
   let s = (seed * 2654435761 + kind.length * 7919 + mood.length * 104729) >>> 0; const rnd = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const V0 = VOICES[kind] ?? VOICES.walker, l = shapes(kind, mood), m = l[(seed - 1) % l.length], beast = !!CALLS[kind], V = { ...V0, size: V0.size * (beast ? 1 : 0.9 + rnd() * 0.22), rough: m.rough ?? V0.rough * (0.75 + rnd() * 0.5), breath: m.breath ?? V0.breath * (0.6 + rnd() * 0.9) }, len = m.len[0] + rnd() * (m.len[1] - m.len[0]), n = Math.floor(len * RATE), out = new Float32Array(n), base = V.f * (beast ? 0.93 + rnd() * 0.14 : m.words ? 0.9 + rnd() * 0.2 : 0.74 + rnd() * 0.6), mouth = m.words ? m.mouth.map(() => m.mouth[Math.floor(rnd() * m.mouth.length)]) : m.mouth;
+  const her = kind.endsWith('_w'); if (her) kind = kind.slice(0, -2); const M0 = VOICES[kind] ?? VOICES.walker, V0 = her ? { ...M0, f: M0.f * 1.7, size: M0.size * 1.15 } : M0, l = shapes(kind, mood), m = l[(seed - 1) % l.length], beast = !!CALLS[kind], V = { ...V0, size: V0.size * (beast ? 1 : 0.9 + rnd() * 0.22), rough: m.rough ?? V0.rough * (0.75 + rnd() * 0.5), breath: m.breath ?? V0.breath * (0.6 + rnd() * 0.9) }, len = m.len[0] + rnd() * (m.len[1] - m.len[0]), n = Math.floor(len * RATE), out = new Float32Array(n), base = V.f * (beast ? 0.93 + rnd() * 0.14 : m.words ? 0.9 + rnd() * 0.2 : 0.74 + rnd() * 0.6), mouth = m.words ? m.mouth.map(() => m.mouth[Math.floor(rnd() * m.mouth.length)]) : m.mouth;
   const F = [pole(), pole(), pole(), pole()], B = pole(), W = [0, 0, 0].map(() => ({ v: rnd() - 0.5, to: rnd() - 0.5 })), gain = [1, 1.25, 0.8, 0.35];
   let ph = 0, amp = 1, stretch = 1, breath = 0, last = 0, wet = 0, wetF = 300, dc = 0, prev = 0;
   for (let i = 0; i < n; i++) {

@@ -4,6 +4,7 @@ import { World } from '../src/sim/world.js';
 import { ZoneMap } from '../src/sim/zone.js';
 import { BASE, TICK } from '../src/sim/config.js';
 import { FORTS, buildFort, fortSpot, fortify, homeAt, homeOf, homeState, lit, lodging, openingOf } from '../src/sim/base.js';
+import { ITEMS } from '../src/sim/items.js';
 import { RECIPES } from '../src/sim/recipes.js';
 import { allItems } from '../src/sim/inventory.js';
 
@@ -34,7 +35,7 @@ test('Дім: після смерті можна повернутися, а по
   const [w, p] = fresh(town.x, town.z), b = pick((q) => q.units?.length > 6), u = b.units[2]; assert.ok(stand(w, p, u.rects[0], u.y0 + 0.02)); buildFort(w, p, 'chest'); const h = homeOf(w, p); p.alive = false; w.action(1, { type: 'respawn', home: true }); assert.ok(p.alive); assert.ok(Math.hypot(p.x - h.at.x, p.z - h.at.z) < 0.5 && Math.abs(p.y - h.at.y) < 0.4); run(w, 3); assert.ok(homeAt(w, p.x, p.y, p.z), 'стоїмо вдома'); assert.ok(!w.zombies.some((z) => !z.side && homeAt(w, z.x, z.y, z.z)));
 });
 test('Дім: рецепти, межі й хата в селі', () => {
-  for (const k of Object.keys(FORTS)) assert.ok(Object.values(RECIPES).some((r) => r.fort === k), k);
+  for (const k of Object.keys(FORTS)) assert.ok(Object.values(ITEMS).some((d) => d.place === k) || Object.values(RECIPES).some((r) => r.fort === k), k);
   const [w, p] = fresh(900, 8200); assert.equal(typeof lodging(w, p), 'string'); const big = map.buildings.find((q) => q.inside && !q.units && (q.inside.maxX - q.inside.minX) * (q.inside.maxZ - q.inside.minZ) > BASE.area); if (big) { put(p, big.x, big.y, big.z); assert.equal(typeof lodging(w, p), 'string'); }
   let ok = 0; for (const v of map.places.filter((q) => q.kind === 'village').slice(0, 4)) { w.life.visit(v.x, v.z); for (const b of map.buildings.filter((q) => q.inside && !q.units && !q.home).slice(0, 12)) if (stand(w, p, b.inside, b.y + 0.15)) { ok++; } } assert.ok(ok > 5, `хат: ${ok}`);
 });

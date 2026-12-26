@@ -1,7 +1,8 @@
-import { CABIN } from './config.js';
+import { BATTERY, CABIN } from './config.js';
 import { broadcast } from './radio.js';
 import { hash2 } from './rng.js';
-import { VEHICLES, carTrouble } from './vehicles.js';
+import { agape } from './seats.js';
+import { VEHICLES, carTrouble, chargeOf, live } from './vehicles.js';
 
 /*
  * Усе, що водій робить за кермом: світло, повороти, сигнал, магнітола, двигун. Дія cabin: { do, n }, лише для того, хто сидить за кермом.
@@ -25,7 +26,7 @@ export function onTape(r, tracks, ticks) {
   while (t >= len(l[k])) { t -= len(l[k]); k = (k + 1) % l.length; } return { i: l[k], at: t, k };
 }
 /** На скільки метрів чути магнітолу: крізь зачинені вікна менше. */
-export const radioRange = (v) => { const r = deckOf(v); return r.on && v.att.battery !== null ? (CABIN.near + r.vol * CABIN.loud) * (v.open?.win || v.att.doorL === null || v.att.doorR === null ? 1 : CABIN.shut) : 0; };
+export const radioRange = (v) => { const r = deckOf(v); return r.on && live(v) ? (CABIN.near + r.vol * CABIN.loud) * (v.open?.win || agape(v) ? 1 : CABIN.shut) : 0; };
 /** Чи крутиться двигун. */
 export const running = (v) => v.idle > 0 || (v.driver !== null && !v.cut && !carTrouble(v));
 /** Передача й оберти 0..1: для стрілки тахометра і для звуку. */
@@ -35,12 +36,12 @@ export const odometer = (v) => 21000 + Math.floor((v.color ?? 0) * 260000) + (v.
 
 const at = (v, more) => ({ x: v.x, y: v.y + 0.9, z: v.z, ...more });
 export function cabinAct(world, p, a) {
-  const v = world.carOf(p); if (!v || v.driver !== p.id) return; const say = (t) => world.say(p, t), power = v.att.battery !== null, click = () => world.emit({ type: 'click', player: p.id });
+  const v = world.carOf(p); if (!v || (v.driver !== p.id && !['radio', 'dome'].includes(a.do))) return; const say = (t) => world.say(p, t), power = live(v), click = () => world.emit({ type: 'click', player: p.id });
   if (a.do === 'horn') { if (a.n && power && !v.horn) { v.horn = true; v.hornT = CABIN.horn; world.noise(v.x, v.z, CABIN.hornNoise, p); } else if (!a.n && v.horn) v.horn = false; return; }
   if (a.do === 'engine') {
-    if (v.cut) { const bad = carTrouble(v); if (bad) return say(bad); v.cut = false; world.emit({ type: 'start', ...at(v), kind: v.type }); world.noise(v.x, v.z, 30, p); } else { if (carTrouble(v)) return say(carTrouble(v)); v.cut = true; v.throttle = 0; world.emit({ type: 'stall', ...at(v) }); } return;
+    if (v.cut) { const bad = carTrouble(v); if (bad) return say(bad); v.cut = false; spark(v); world.emit({ type: 'start', ...at(v), kind: v.type }); world.noise(v.x, v.z, 30, p); } else { if (carTrouble(v)) return say(carTrouble(v)); v.cut = true; v.throttle = 0; world.emit({ type: 'stall', ...at(v) }); } return;
   }
-  if (!power) return say('Немає акумулятора: у салоні все мертве');
+  if (!power) return say(v.att.battery ? 'Акумулятор сів: у салоні все мертве' : 'Немає акумулятора: у салоні все мертве');
   switch (a.do) {
     case 'lights': { const n = a.n === undefined ? (!v.lights ? 1 : v.high ? 0 : 2) : a.n | 0; v.lights = n > 0; v.high = n > 1; return click(); }
     case 'blink': if (!['L', 'R', 'H'].includes(a.n)) return; v.blink = v.blink === a.n ? null : a.n; v.blinkT = 0; return click();
@@ -57,9 +58,16 @@ export function cabinAct(world, p, a) {
 /** Знову сів за кермо чи замкнув авто: що скидається. */
 export function hush(v) { v.horn = false; v.blink = v.blink === 'H' ? 'H' : null; if (v.radio) v.radio.on = false; v.lights = v.high = v.dome = false; }
 
+/** Стартер забирає трохи заряду. */
+export const spark = (v) => { if (v.att.battery) v.att.battery.charge = Math.max(0, chargeOf(v) - BATTERY.start); };
+/** Двигун заряджає акумулятор, а світло, музика й сирена без двигуна його садять. */
+function charge(v, step) {
+  const D = BATTERY.drain, was = chargeOf(v), use = (v.radio?.on ? D.radio * v.radio.vol : 0) + (v.lights ? v.high ? D.high : D.lights : 0) + (v.dome ? D.dome : 0) + (v.blink ? D.blink : 0) + (v.siren > 0 ? D.siren : 0) + (v.horn ? D.horn : 0), to = Math.max(0, Math.min(1, was + (running(v) ? BATTERY.gain : -use) * step));
+  if (to !== was) v.att.battery.charge = to;
+}
 /** Чверть секунди життя салону; викликає stepCars. */
 export function stepCabin(world, v, step) {
-  if (v.att.battery === null) { if (v.horn || v.radio?.on || v.blink || v.dome || v.lights) { hush(v); v.blink = null; } }
+  if (v.att.battery) charge(v, step); if (!live(v)) { if (v.horn || v.radio?.on || v.blink || v.dome || v.lights) { hush(v); v.blink = null; } }
   if (v.horn) { v.hornT -= step; if (v.driver === null || !(v.hornT > 0)) v.horn = false; else if (Math.floor(v.hornT) !== Math.floor(v.hornT + step)) world.noise(v.x, v.z, CABIN.hornNoise); }
   if (v.driver !== null) { v.odo = (v.odo ?? 0) + Math.abs(v.speed) * step; if (v.odo > 100) { v.km = Math.round(((v.km ?? 0) + Math.floor(v.odo / 100) / 10) * 10) / 10; v.odo %= 100; } }
   if (v.blink === 'L' || v.blink === 'R') { const s = v.blink === 'L' ? -1 : 1; if (v.driver === null) v.blink = null; else if (v.steer * s > 0.12) v.blinkT = 1; else if (v.blinkT && Math.abs(v.steer) < 0.04) { v.blink = null; v.blinkT = 0; } } // повернув, випростав кермо: вимикається сам

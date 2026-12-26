@@ -1,7 +1,7 @@
 import { WAVES, deckOf, odometer, playlist, running, srcOf } from '../sim/cabin.js';
-import { VEHICLES, carTrouble } from '../sim/vehicles.js';
+import { VEHICLES, carTrouble, chargeOf, live as charged } from '../sim/vehicles.js';
 import { CarRadio } from './carradio.js';
-import { MEDIA, askMedia } from './media.js';
+import { MEDIA, askMedia, warmUp } from './media.js';
 import { ICONS, ico } from './keys-ui.js';
 
 /*
@@ -27,9 +27,10 @@ export class CarUI {
     });
     const h = this.el.querySelector('[data-c=horn]'); h.addEventListener('pointerdown', () => { this.horning = true; cab('horn', 1); }); addEventListener('pointerup', () => { if (this.horning) { this.horning = false; cab('horn', 0); } });
     this.$('c-vol').addEventListener('input', (e) => { act({ type: 'cabin', do: 'radio', what: 'vol', n: +e.target.value }); this.sig = ''; }); this.$('c-vol').addEventListener('change', (e) => e.target.blur());
+    this.el.addEventListener('pointerover', (e) => { const st = e.target.closest('[data-st]')?.dataset.st; if (st !== undefined && this.R?.from === 'net') warmUp(+st); });
     this.el.addEventListener('wheel', (e) => { if (this.v && !e.target.closest('.sts.tape, .sts.net')) { act({ type: 'cabin', do: 'radio', what: 'vol', n: deckOf(this.v).vol - Math.sign(e.deltaY) }); this.sig = ''; } }, { passive: true });
   }
-  show(on) { this.el.hidden = !on; this.sig = ''; if (!on && this.horning) { this.horning = false; this.act({ type: 'cabin', do: 'horn', n: 0 }); } }
+  show(on) { this.el.hidden = !on; if (on && this.v && srcOf(deckOf(this.v)) === 'net') warmUp(deckOf(this.v).net ?? 0); this.sig = ''; if (!on && this.horning) { this.horning = false; this.act({ type: 'cabin', do: 'horn', n: 0 }); } }
   /** Станція або запис за номером у тому джерелі, яке зараз відкрито. */
   pick(n) { const from = this.v ? srcOf(deckOf(this.v)) : 'fm', max = { fm: WAVES, tape: MEDIA.tracks, net: MEDIA.stations }[from].length; if (n < max) this.act({ type: 'cabin', do: 'radio', what: { fm: 'st', tape: 'tape', net: 'net' }[from], n }); }
   step(d) {
@@ -43,12 +44,12 @@ export class CarUI {
     if (!l.length) E.textContent = R.from === 'tape' ? 'Поклади mp3 у теку music, що лежить біля гри. Файли з\'являться тут самі.' : 'Список станцій порожній або немає зв\'язку з грою.';
   }
   update(v, ticks = 0) {
-    if (this.el.hidden) return; this.v = v; askMedia(); const V = VEHICLES[v.type], O = v.open ?? {}, live = v.att.battery !== null, bad = carTrouble(v), run = running(v), R = (this.R = CarRadio.label(v, ticks)), A = v.alarm, sig = JSON.stringify([v.lights, v.high, v.blink, v.dome, O, live, bad, run, R, A?.on, v.siren > 0, v.uid, Math.abs(v.speed) > 1, MEDIA.tracks.length, MEDIA.stations.length]); if (sig === this.sig) return; this.sig = sig;
+    if (this.el.hidden) return; this.v = v; askMedia(); const V = VEHICLES[v.type], O = v.open ?? {}, live = charged(v), bad = carTrouble(v), run = running(v), R = (this.R = CarRadio.label(v, ticks)), A = v.alarm, sig = JSON.stringify([v.lights, v.high, v.blink, v.dome, O, live, bad, run, R, A?.on, v.siren > 0, v.uid, Math.round(chargeOf(v) * 50), Math.abs(v.speed) > 1, MEDIA.tracks.length, MEDIA.stations.length]); if (sig === this.sig) return; this.sig = sig;
     const set = (k, on, off = false, name) => { const e = this.el.querySelector(`[data-c="${k}"]`); e.classList.toggle('on', !!on); e.disabled = !!off; if (e.dataset.c !== 'power') e.setAttribute('aria-pressed', !!on); if (name) (e.querySelector('span') ?? e).textContent = name; };
     set('l0', !v.lights, !live); set('l1', v.lights && !v.high, !live); set('l2', v.lights && v.high, !live); for (const s of ['L', 'R', 'H']) set(`b${s}`, v.blink === s, !live); set('dome', v.dome, !live);
     set('power', R.on, !live, R.on ? 'Вимкнути' : 'Увімкнути'); set('prev', false, !live); set('next', false, !live); this.stations(R); for (const e of this.el.querySelectorAll('[data-st]')) { const on = R.on && +e.dataset.st === R.st; e.disabled = !live; if (on && !e.classList.contains('on')) e.scrollIntoView({ block: 'nearest' }); e.classList.toggle('on', on); } for (const e of this.el.querySelectorAll('[data-src]')) { const on = +e.dataset.src === ['fm', 'tape', 'net'].indexOf(R.from); e.disabled = !live; e.classList.toggle('on', on); e.setAttribute('aria-selected', on); } set('mix', R.mix, !live); this.el.querySelector('[data-c=mix]').hidden = R.from !== 'tape' || MEDIA.tracks.length < 3; this.$('c-vol').disabled = !live; if (+this.$('c-vol').value !== R.vol) this.$('c-vol').value = R.vol; this.$('c-v').textContent = R.vol; this.el.querySelector('.deck').classList.toggle('silent', !R.on);
-    const W = R.on ? [R.freq, R.unit, R.from === 'tape' ? R.time || R.station : R.station, R.song] : ['--,-', 'FM', live ? 'Вимкнено' : 'Немає акумулятора', live ? 'Цифри 1..9 вибирають станцію чи запис' : '']; this.$('c-lcd').innerHTML = '<div><strong></strong><span></span><em></em></div><p></p>'; ['strong', 'span', 'em', 'p'].forEach((q, i) => { this.$('c-lcd').querySelector(q).textContent = W[i]; }); // назви файлів і станцій чужі: лише як текст
+    const W = R.on ? [R.freq, R.unit, R.from === 'tape' ? R.time || R.station : R.station, R.song] : ['--,-', 'FM', live ? 'Вимкнено' : v.att.battery ? 'Акумулятор сів' : 'Немає акумулятора', live ? 'Цифри 1..9 вибирають станцію чи запис' : '']; this.$('c-lcd').innerHTML = '<div><strong></strong><span></span><em></em></div><p></p>'; ['strong', 'span', 'em', 'p'].forEach((q, i) => { this.$('c-lcd').querySelector(q).textContent = W[i]; }); // назви файлів і станцій чужі: лише як текст
     this.$('c-name').textContent = V.name; set('engine', run, !!bad, run ? 'Заглушити' : 'Завести'); set('horn', false, !live); set('win', O.win, !live || (v.att.doorL === null && v.att.doorR === null), O.win ? 'Підняти вікна' : 'Опустити вікна'); const go = Math.abs(v.speed) > 1; set('hood', O.hood, go || !V.hood || v.att.hood === null); set('trunk', O.trunk, go || v.att.trunk === null); set('lock', A?.on, !A || !live, A?.on ? 'Відімкнути' : 'Замкнути'); set('panic', v.siren > 0, !A || !live);
-    this.$('c-note').textContent = bad ?? (A ? `Пробіг ${Math.round(odometer(v))} км` : 'Замок і тривога працюють, коли на авто стоїть сигналізація');
+    this.$('c-note').textContent = `${bad ? `${bad}. ` : ''}${v.att.battery ? `Акумулятор ${Math.round(chargeOf(v) * 100)}%${run ? ', заряджається' : ''}. ` : ''}${bad ? '' : A ? `Пробіг ${Math.round(odometer(v))} км` : 'Замок і тривога працюють, коли на авто стоїть сигналізація'}`;
   }
 }

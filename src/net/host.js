@@ -10,9 +10,9 @@ import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
  */
 const HIDE = {
   z: new Set(['foe', 'squad', 'pack', 'homeX', 'homeZ', 'timer', 'sense', 'stuck', 'dodge', 'dodgeSide', 'cool', 'growl', 'shift', 'step', 'lost', 'chunk', 'landing', 'grounded', 'speed', 'aware', 'uid2', 'no', 'path', 'ammo', 'pockets']),
-  a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz']), v: new Set(['settled', 'bump', 'hornT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
+  a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz']), v: new Set(['shutIn', 'settled', 'bump', 'hornT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
 };
-const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'alive', 'crouched', 'pace', 'vehicle', 'climb', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
+const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'pace', 'vehicle', 'seat', 'sit', 'climb', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */
 const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'thrash', 'landed', 'reel']);
 /** Річ на іншому гравцеві: без вмісту й без частот його рації, їх не підгледіти навіть у самих повідомленнях. */
@@ -64,7 +64,7 @@ export class Host {
     if (m.hi !== PROTO) return no('Версія гри інша, ніж на сервері. Онови сторінку'); if (this.key && m.key !== this.key) return no(m.key ? 'Пароль не підходить' : 'Потрібен пароль');
     const token = String(m.token ?? ''), name = String(m.name ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18) || 'Сталкер'; if (token.length < 16 || token.length > 80) return no('Немає ключа гравця'); if ([...this.clients].filter((q) => q.id !== null).length >= NET.max) return no('Сервер повний');
     let acc = this.accounts.get(token); if (!acc) { let n = 1; const used = new Set([...this.accounts.values()].map((q) => q.id)); while (used.has(`g${n}`)) n++; acc = { id: `g${n}` }; this.accounts.set(token, acc); } acc.name = name;
-    for (const q of [...this.clients]) if (q.id === acc.id) this.leave(q, 'Ти зайшов з іншого вікна'); const w = this.world, p = w.comeBack(acc.id) ?? w.addPlayer(acc.id, this.spawn()); Object.assign(p, { name, queue: [], ack: -1, turns: 0, mute: 0, saw: this.tick }); delete p.cheat; c.id = acc.id;
+    for (const q of [...this.clients]) if (q.id === acc.id) this.leave(q, 'Ти зайшов з іншого вікна'); const w = this.world, p = w.comeBack(acc.id) ?? w.addPlayer(acc.id, this.spawn()); Object.assign(p, { name, she: m.she ? 1 : 0, queue: [], ack: -1, turns: 0, mute: 0, saw: this.tick }); delete p.cheat; c.id = acc.id;
     c.send(JSON.stringify({ welcome: acc.id, name, server: this.name, tick: this.tick })); this.tell(`${name} заходить у Зону`); this.log(`+ ${name} (${this.online()})`);
   }
   /** Перший раз усі починають на дорозі до селища, трохи врозкид. */

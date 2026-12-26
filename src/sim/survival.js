@@ -1,4 +1,5 @@
 import { airy } from './carlock.js';
+import { agape } from './seats.js';
 import { SURVIVAL } from './config.js';
 import { ITEMS } from './items.js';
 import { allItems, containersOf, loaded, worth } from './inventory.js';
@@ -20,9 +21,9 @@ export function stepWeather(world, dt) {
 
 /** Повітря, вітер, одяг, вогонь: скільки градусів відчуває гравець. */
 export function feltTemp(world, p) {
-  const roof = !!buildingAt(world, p.x, p.z), car = p.vehicle !== null, V = car && world.carOf(p), shut = car && V.att.doorL !== null && V.att.doorR !== null, { warm } = wornStats(p);
+  const roof = !!buildingAt(world, p.x, p.z), car = p.vehicle !== null, V = car && world.carOf(p), shut = car && !agape(V), { warm } = wornStats(p);
   let t = 17 - world.nightness() * 11 - (roof || car ? 0 : world.weather.rain * 4) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 : 0) + (car ? (shut ? airy(V) ? 5 : 10 + 9 * (V.heat ?? 0) : 2) : 0) + (p.pace > 5 ? 4 : 0);
-  for (const f of world.fires) if (f.fuel > 0) { const d = Math.hypot(f.x - p.x, f.z - p.z); const R = f.level > 2 ? 6.5 : 5; if (d < R) t += (f.level > 2 ? 32 : 26) * (1 - d / R) + 4; }
+  for (const f of world.fires) if (f.fuel > 0) { const d = Math.hypot(f.x - p.x, f.z - p.z); const R = f.gas ? 3.5 : f.level > 2 ? 6.5 : 5; if (d < R) t += (f.gas ? 12 : f.level > 2 ? 32 : 26) * (1 - d / R) + 4; }
   return t;
 }
 export function stepSurvival(world, p, dt) {

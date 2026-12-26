@@ -79,7 +79,7 @@ export function takeItem(p, item, n, ok = () => true) {
 /** Доливає стак у такі самі стаки. Змінює it.count. */
 export function mergeInto(p, it) {
   const max = maxStack(it); if (max < 2) return;
-  for (const o of [...containersOf(p).flatMap((c) => c.cargo), ...(p.gear.carry ? [p.gear.carry] : [])]) if (o !== it && o.item === it.item && o.count < max && it.count > 0) { const k = Math.min(it.count, max - o.count); o.count += k; it.count -= k; }
+  for (const o of [...containersOf(p).flatMap((c) => c.cargo), ...(p.gear.carry ? [p.gear.carry] : [])]) if (o !== it && o.item === it.item && o.count < max && it.count > 0) { const k = Math.min(it.count, max - o.count); if (it.by !== undefined) o.by = Math.min(o.by ?? Infinity, it.by); o.count += k; it.count -= k; }
 }
 
 /** Шукає предмет у дереві: { it, where }. */

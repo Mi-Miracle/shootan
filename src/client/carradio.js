@@ -1,25 +1,31 @@
 import { WAVES, deckOf, onTape, radioRange, srcOf } from '../sim/cabin.js';
 import { CABIN } from '../sim/config.js';
-import { VEHICLES } from '../sim/vehicles.js';
+import { VEHICLES, live } from '../sim/vehicles.js';
 import { Sound } from './audio.js';
 import { MEDIA, askMedia, titleOf } from './media.js';
-import { TUNE_RATE, onAir, render } from './tunes.js';
+import { SONGS, TUNE_RATE, onAir, render } from './tunes.js';
 
 /*
- * Автомагнітоли й сигнали всіх авто поблизу. Пісню рахуємо порціями між кадрами, доти чути шум налаштування; готові лежать у пам'яті.
+ * Автомагнітоли й сигнали всіх авто поблизу. Пісні рахує tunes.worker.js, і починає він ще тоді, коли гравець лише підходить до авто (warm), тож приймач озивається одразу.
  * Що грає, залежить лише від годинника, тож у всіх гравців те саме. Теку й справжні станції (media.js) грає звичайний <audio>, пропущений крізь той самий кузов.
  */
-const MOST = 3, KEEP = 5, TONES = { niva: [392, 0], zaz: [440, 0], uaz: [330, 0], zhiguli: [415, 0], bus: [349, 0], volga: [330, 415], lanos: [392, 494], golf: [415, 523], van: [349, 440], pickup: [311, 392], raptor: [277, 349], raptor2: [185, 233], raptor3: [294, 370] };
+const MOST = 3, KEEP = 8, NEAR = 25, RETRY = 3000, TONES = { niva: [392, 0], zaz: [440, 0], uaz: [330, 0], zhiguli: [415, 0], bus: [349, 0], volga: [330, 415], lanos: [392, 494], golf: [415, 523], van: [349, 440], pickup: [311, 392], raptor: [277, 349], raptor2: [185, 233], raptor3: [294, 370] };
 const now = () => Date.now() / 1000, mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, DECKS = new Map(); // DECKS: чи справді звучить кожне авто поблизу
 export class CarRadio {
-  constructor(sound) { this.sound = sound; this.decks = new Map(); this.horns = new Map(); this.tapes = new Map(); this.job = null; }
+  constructor(sound) { this.sound = sound; this.decks = new Map(); this.horns = new Map(); this.tapes = new Map(); this.job = null; this.asked = new Set(); this.warmIn = 0; try { this.worker = Object.assign(new Worker(new URL('./tunes.worker.js', import.meta.url), { type: 'module' }), { onmessage: ({ data: { key, pcm } }) => { this.asked.delete(key); this.keep(key, pcm); }, onerror: () => { this.worker = null; this.asked.clear(); } }); } catch { this.worker = null; } }
   /** Готовий запис пісні або null, доки рахується. */
   tape(id, i) {
-    const key = `${id}${i}`, T = this.tapes.get(key); if (T) { this.tapes.delete(key); this.tapes.set(key, T); return T; } if (!this.job) this.job = { key, gen: render(id, i) }; return null;
+    const key = `${id}${i}`, T = this.tapes.get(key); if (T) { this.tapes.delete(key); this.tapes.set(key, T); return T; } if (this.worker) { if (!this.asked.has(key)) { this.asked.add(key); this.worker.postMessage({ key, id, i }); } } else if (!this.job) this.job = { key, gen: render(id, i) }; return null;
   }
+  /** Поруч авто: рахуємо, що зараз грає на кожній хвилі, спершу на вибраній. */
+  warm(world, dt) {
+    if ((this.warmIn -= dt) > 0 || !this.worker) return; this.warmIn = 1; const e = this.sound.ear, v = world.vehicles.find((q) => q.att.battery && Math.hypot(q.x - e.x, q.z - e.z) < NEAR); if (!v) return; askMedia(); const st = WAVES[deckOf(v).st].id;
+    for (const id of Object.keys(SONGS).sort((a, b) => (b === st) - (a === st))) { const a = onAir(id, now()); if (a) this.tape(id, a.i); }
+  }
+  keep(key, pcm) { const buf = this.sound.ctx.createBuffer(1, pcm.length, TUNE_RATE); buf.copyToChannel(pcm, 0); this.tapes.set(key, buf); while (this.tapes.size > KEEP) this.tapes.delete(this.tapes.keys().next().value); }
   cook() {
     if (!this.job) return; const t0 = performance.now(); let s; do s = this.job.gen.next(); while (!s.done && performance.now() - t0 < 5); if (!s.done) return;
-    const buf = this.sound.ctx.createBuffer(1, s.value.length, TUNE_RATE); buf.copyToChannel(s.value, 0); this.tapes.set(this.job.key, buf); this.job = null; while (this.tapes.size > KEEP) this.tapes.delete(this.tapes.keys().next().value);
+    this.keep(this.job.key, s.value); this.job = null;
   }
   /** Гучність, бік і глухість: у салоні чисто, надворі крізь кузов лишаються самі баси. */
   place(o, v, range, inside, vol, open) {
@@ -29,24 +35,28 @@ export class CarRadio {
   /** Запис із теки або потік станції. Файл тримаємо в ногу з рештою: розійшлося більш як на дві секунди, підганяємо. */
   file(o, url, at) {
     if (o.url !== url) { this.unplug(o); const el = new Audio(url), g = this.sound.ctx.createGain(), src = this.sound.ctx.createMediaElementSource(el); g.gain.value = 0.75; src.connect(g).connect(o.f); Object.assign(o, { url, el, g2: g, bad: 0 }); el.preload = 'auto'; const go = () => el.play().catch(() => {}); el.onloadedmetadata = () => { if (at !== null && Number.isFinite(o.want)) el.currentTime = Math.min(o.want, el.duration || 0); go(); }; el.onerror = () => { o.bad = performance.now(); }; go(); }
-    const el = o.el; o.want = at; if (o.bad && performance.now() - o.bad > (at === null ? 12000 : 6000)) { o.url = null; return false; }
-    if (at !== null && el.readyState > 0 && !el.seeking && !o.bad) { if (Math.abs(el.currentTime - at) > 2 && at < (el.duration || 0) - 0.5) el.currentTime = at; if (el.paused && !el.ended) el.play().catch(() => {}); }
+    const el = o.el; o.want = at; if (o.bad && performance.now() - o.bad > RETRY) { o.url = null; return false; }
+    if (el.paused && !el.ended && !o.bad && performance.now() - (o.woke ?? 0) > 1000) { o.woke = performance.now(); el.play().catch(() => {}); } // браузер міг приспати звук, поки вікно було без фокуса
+    if (at === null && el.ended) { o.url = null; return false; }
+    if (at !== null && el.readyState > 0 && !el.seeking && !o.bad) { if (Math.abs(el.currentTime - at) > 2 && at < (el.duration || 0) - 0.5) el.currentTime = at; }
     return !o.bad && !el.paused && el.readyState > 2;
   }
+  /** На скільки секунд запис випередив світ, поки той стояв у меню. */
+  lull(o, r, dt) { const k = `${r.t0},${r.tr},${r.mix}`; if (o.of !== k) { o.of = k; o.lull = 0; } return (o.lull += dt); }
   unplug(o) { if (!o.el) return; const el = o.el; el.onerror = el.onloadedmetadata = null; el.pause(); el.removeAttribute('src'); el.load(); o.g2.disconnect(); o.el = o.url = null; o.bad = 0; }
   chain(bus = 'radio') { const c = this.sound.ctx, g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 900; f.connect(g).connect(p).connect(this.sound.buses[bus].in); return { g, f, p }; }
   stop(o) { const t = this.sound.ctx.currentTime; o.g.gain.setTargetAtTime(0, t, 0.04); for (const s of [o.src, o.air, ...(o.osc ?? [])]) s?.stop(t + 0.3); setTimeout(() => { this.unplug(o); o.p.disconnect(); }, 300); }
-  /** inside: номер авто, у салоні якого вухо. on: чи грає гра. */
-  update(world, inside, on) {
-    const S = this.sound, c = S.ctx; if (!c) return; this.cook(); const e = S.ear, near = [];
+  /** inside: номер авто, у салоні якого вухо. on: чи почато гру: у меню музика грає далі. still: світ стоїть, а запис із теки ні. */
+  update(world, inside, on, dt = 0, still = false) {
+    const S = this.sound, c = S.ctx; if (!c) return; this.cook(); if (on) { this.warm(world, dt); if (c.state === 'suspended') c.resume(); } const e = S.ear, near = [];
     if (on) for (const v of world.vehicles) { const r = radioRange(v), d = Math.hypot(v.x - e.x, v.z - e.z); if (r && (d < r || v.uid === inside)) near.push([v, r, v.uid === inside ? -1 : d / r]); } near.sort((a, b) => a[2] - b[2]); near.length = Math.min(MOST, near.length);
     for (const [uid, o] of this.decks) if (!near.some(([v]) => v.uid === uid)) { this.stop(o); this.decks.delete(uid); }
     for (const [v, range] of near) {
       const r = deckOf(v), from = srcOf(r), id = WAVES[r.st].id, air = from === 'fm' ? onAir(id, now()) : null, key = from !== 'fm' ? from : air ? `${id}${air.i}` : id; let o = this.decks.get(v.uid); if (from !== 'fm') askMedia();
       if (!o) { this.decks.set(v.uid, (o = this.chain())); o.air = c.createBufferSource(); o.air.buffer = S.noise; o.air.loop = true; o.hiss = c.createGain(); o.hiss.gain.value = 0; o.air.connect(o.hiss).connect(o.f); o.air.start(); }
-      if (o.key !== key) { o.src?.stop(c.currentTime + 0.02); o.src = null; o.key = key; if (from === 'fm') this.unplug(o); } const buf = air && !o.src ? this.tape(id, air.i) : null, T = from === 'tape' ? onTape(r, MEDIA.tracks, world.ticks ?? 0) : null;
+      if (o.key !== key) { o.src?.stop(c.currentTime + 0.02); o.src = null; o.key = key; if (from === 'fm') this.unplug(o); } const buf = air && !o.src ? this.tape(id, air.i) : null, T = from === 'tape' ? onTape(r, MEDIA.tracks, (world.ticks ?? 0) + this.lull(o, r, still ? dt : 0)) : null;
       if (buf) { o.src = c.createBufferSource(); o.src.buffer = buf; o.src.connect(o.f); o.src.start(0, Math.min(buf.duration - 0.05, air.at)); }
-      const sounds = from === 'tape' ? !!T && this.file(o, `/music/${T.i}`, T.at) : from === 'net' ? r.net < MEDIA.stations.length && this.file(o, `/radio/${r.net ?? 0}`, null) : !!o.src; if (from === 'tape' && !T) this.unplug(o); DECKS.set(v.uid, { sounds, bad: !!o.bad });
+      const sounds = from === 'tape' ? !!T && this.file(o, `/music/${T.i}`, T.at) : from === 'net' ? (r.net ?? 0) < MEDIA.stations.length && this.file(o, `/radio/${r.net ?? 0}`, null) : !!o.src; if (from === 'tape' && !T) this.unplug(o); DECKS.set(v.uid, { sounds, bad: !!o.bad, lull: o.lull ?? 0 });
       o.hiss.gain.setTargetAtTime(from === 'tape' ? 0 : sounds ? 0.004 : air || from === 'net' ? 0.06 : 0.02, c.currentTime, 0.05);
       this.place(o, v, range, v.uid === inside, 0.05 + 0.5 * (r.vol / 10) ** 1.5, range > (CABIN.near + r.vol * CABIN.loud) * 0.9);
     }
@@ -58,8 +68,8 @@ export class CarRadio {
   }
   /** Що написати на екрані магнітоли. ticks: годинник світу. */
   static label(v, ticks = 0) {
-    const r = deckOf(v), from = srcOf(r), on = r.on && v.att.battery !== null, L = { from, on, vol: r.vol, st: r.st, mix: !!r.mix, unit: 'FM' }, D = DECKS.get(v.uid);
-    if (from === 'tape') { if (on) askMedia(); const T = onTape(r, MEDIA.tracks, ticks), t = T && MEDIA.tracks[T.i]; return { ...L, unit: `з ${MEDIA.tracks.length}`, freq: T ? String(T.i + 1).padStart(2, '0') : '--', station: 'Тека', st: T?.i ?? -1, k: T?.k, song: t ? t.name : 'Порожньо: поклади файли в теку music біля гри', time: t ? `${mmss(T.at)}${t.len ? ` / ${mmss(t.len)}` : ''}` : '', done: t?.len ? Math.round(T.at / t.len * 100) / 100 : 0 }; }
+    const r = deckOf(v), from = srcOf(r), on = r.on && live(v), L = { from, on, vol: r.vol, st: r.st, mix: !!r.mix, unit: 'FM' }, D = DECKS.get(v.uid);
+    if (from === 'tape') { if (on) askMedia(); const T = onTape(r, MEDIA.tracks, ticks + (D?.lull ?? 0)), t = T && MEDIA.tracks[T.i]; return { ...L, unit: `з ${MEDIA.tracks.length}`, freq: T ? String(T.i + 1).padStart(2, '0') : '--', station: 'Тека', st: T?.i ?? -1, k: T?.k, song: t ? t.name : 'Порожньо: поклади файли в теку music біля гри', time: t ? `${mmss(T.at)}${t.len ? ` / ${mmss(t.len)}` : ''}` : '', done: t?.len ? Math.round(T.at / t.len * 100) / 100 : 0 }; }
     if (from === 'net') { if (on) askMedia(); const n = Math.min(r.net ?? 0, Math.max(0, MEDIA.stations.length - 1)), s = MEDIA.stations[n]; return { ...L, unit: 'WEB', freq: s ? String(n + 1).padStart(2, '0') : '--', station: s?.name ?? 'Станцій немає', st: s ? n : -1, song: !s ? 'Додай їх у music/stations.txt' : !on ? '' : D?.bad ? 'Станція не відповідає: перевір інтернет або вибери іншу' : !D?.sounds ? 'Ловлю хвилю...' : titleOf(n) || 'У прямому ефірі' }; }
     const w = WAVES[r.st], a = onAir(w.id, now()); return { ...L, freq: (w.f / 10).toFixed(1).replace('.', ','), station: w.name, song: a ? `${a.song.name}, ${a.song.by}` : 'Новини, погода, попередження' };
   }

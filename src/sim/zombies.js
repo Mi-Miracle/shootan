@@ -1,4 +1,5 @@
 import { fence } from './haven.js';
+import { hash2 } from './rng.js';
 import { fillPerson, stepPerson } from './people.js';
 import { dazed } from './rift.js';
 import { fury } from './storm.js';
@@ -32,18 +33,21 @@ export const KINDS = {
 };
 /* Ким був: таблиця кишень, look у лахмітті (LOOKS у human.js), dress: з яких груп одяг { група: вага } (wear.js), odds: шанс мати річ на цьому місці. */
 export const JOBS = {
-  civ: { name: 'житель', table: 'pockets', looks: [0, 1, 2, 3, 5, 6], dress: { civ: 1 }, clothed: 0.4, odds: { head: 0.22, face: 0.06, hands: 0.08, back: 0.16, vest: 0.01 } },
-  hunter: { name: 'мисливець', table: 'hunter', looks: [4, 7], dress: { hunt: 1 }, clothed: 0.6, odds: { head: 0.45, face: 0.08, hands: 0.2, back: 0.28, vest: 0.2 } },
-  worker: { name: 'робітник', table: 'worker', looks: [9], dress: { work: 1 }, clothed: 0.55, odds: { head: 0.45, face: 0.1, hands: 0.35, back: 0.08, vest: 0.3 } },
-  soldier: { name: 'військовий', table: 'soldier', looks: [8], dress: { mil: 9, tac: 1 }, clothed: 0.6, odds: { head: 0.55, face: 0.25, hands: 0.15, back: 0.18, vest: 0.42 } },
-  medic: { name: 'медик', table: 'medic', looks: [10], dress: { med: 1 }, clothed: 0.5, odds: { face: 0.45, hands: 0.3, back: 0.2 } },
+  civ: { name: 'житель', she: 0.48, her: 'жителька', table: 'pockets', looks: [0, 1, 2, 3, 5, 6], dress: { civ: 1 }, clothed: 0.4, odds: { head: 0.22, face: 0.06, hands: 0.08, back: 0.16, vest: 0.01 } },
+  hunter: { name: 'мисливець', she: 0.15, her: 'мисливиця', table: 'hunter', looks: [4, 7], dress: { hunt: 1 }, clothed: 0.6, odds: { head: 0.45, face: 0.08, hands: 0.2, back: 0.28, vest: 0.2 } },
+  worker: { name: 'робітник', she: 0.25, her: 'робітниця', table: 'worker', looks: [9], dress: { work: 1 }, clothed: 0.55, odds: { head: 0.45, face: 0.1, hands: 0.35, back: 0.08, vest: 0.3 } },
+  soldier: { name: 'військовий', she: 0.12, her: 'військова', table: 'soldier', looks: [8], dress: { mil: 9, tac: 1 }, clothed: 0.6, odds: { head: 0.55, face: 0.25, hands: 0.15, back: 0.18, vest: 0.42 } },
+  medic: { name: 'медик', she: 0.6, her: 'медикиня', table: 'medic', looks: [10], dress: { med: 1 }, clothed: 0.5, odds: { face: 0.45, hands: 0.3, back: 0.2 } },
   bandit: { name: 'бандит' }, loner: { name: 'бродяга' }, order: { name: '«Сторожа»' }, free: { name: '«Вольниця»' }, // лише назви: одяг і кишені в people.js
-  lab: { name: 'науковець', table: 'lab', looks: [11], dress: { med: 1 }, clothed: 0.4, odds: { face: 0.8, hands: 0.4, back: 0.05 } },
+  lab: { name: 'науковець', she: 0.45, her: 'науковиця', table: 'lab', looks: [11], dress: { med: 1 }, clothed: 0.4, odds: { face: 0.8, hands: 0.4, back: 0.05 } },
 };
 const WHO = { // хто трапляється в яких місцях, решта мешканці
   military: { soldier: 0.8 }, army: { soldier: 0.8 }, checkpoint: { soldier: 0.7 }, duga: { soldier: 0.5, worker: 0.2 }, factory: { worker: 0.6, soldier: 0.1 }, rail: { worker: 0.5 }, dump: { worker: 0.5 }, towers: { worker: 0.7 },
   npp: { worker: 0.45, lab: 0.3 }, lab: { lab: 0.55, medic: 0.15 }, city: { medic: 0.13, worker: 0.12, soldier: 0.08 }, town: { medic: 0.12, worker: 0.12, soldier: 0.06 }, village: { hunter: 0.3 }, farm: { hunter: 0.35 }, redforest: { lab: 0.3, hunter: 0.3 }, camp: { hunter: 0.5, soldier: 0.2 },
 }, WILD = { hunter: 0.45, soldier: 0.12 };
+
+/** Ким був або була. */
+export const jobName = (z) => (z.she && JOBS[z.job].her) || JOBS[z.job].name;
 
 export function makeZombie(world, x, z, kind = 'walker') {
   const r = world.rng, K = KINDS[kind], id = world.newId();
@@ -60,7 +64,7 @@ export function rollZombie(world, x, z, place = null) {
   const odds = Object.entries(KINDS).map(([k, K]) => [k, K.often * (k === 'toxic' && ['lab', 'npp', 'redforest'].includes(place) ? 5 : 1)]), sum = odds.reduce((s, q) => s + q[1], 0);
   const b = makeZombie(world, x, z, pick(odds.map(([k, w]) => [k, w / sum])) ?? 'walker'), job = pick(Object.entries(place ? WHO[place] ?? {} : WILD)) ?? 'civ', J = JOBS[job];
   if (r.chance(mutantOdds(place))) { const kind = pickMutant(r, place), M = KINDS[kind]; Object.assign(b, { kind, hp: M.hp, speed: r.range(...M.speed) }); return b; }
-  b.job = job; b.look = r.pick(J.looks); const total = Object.values(J.dress).reduce((q, w) => q + w, 0), group = pick(Object.entries(J.dress).map(([g, w]) => [g, w / total])) ?? Object.keys(J.dress)[0];
+  b.job = job; b.look = r.pick(J.looks); if (b.kind !== 'brute' && hash2(b.id, 41) < (b.kind === 'screamer' ? 0.75 : J.she)) b.she = 1; const total = Object.values(J.dress).reduce((q, w) => q + w, 0), group = pick(Object.entries(J.dress).map(([g, w]) => [g, w / total])) ?? Object.keys(J.dress)[0];
   const on = (slot) => { const l = closet(group, slot), all = l.reduce((q, e) => q + e[1], 0), item = pick(l.map(([n, w]) => [n, w / all])); if (item) b.att[slot] = world.make(item, 1, { cond: r.int(15, 80), mods: rollMods(item, r, 0.7) }); };
   for (const [slot, k] of Object.entries(J.odds)) if (r.chance(k)) on(slot);
   b.clothed = r.chance(J.clothed); if (b.clothed) { on('body'); on('legs'); if (r.chance(0.6)) on('feet'); } // на решті одяг подертий на лахміття

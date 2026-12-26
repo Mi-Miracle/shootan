@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { capsule, ellipsoid, mesh, rbox, smax, smin } from './sdf.js';
 import { P, ball, box, cap, cyl, detailed, lathe, merge, mergeGeometries, MATS, torus } from './parts.js';
 import { clamp, hash2, lerp, noise2 } from '../sim/rng.js';
+import { NARROW, slender, softFace, tress, wideEyes } from './women.js';
 import { GLOVES, RIGID, WEAR, pattern } from './wardrobe.js';
 
 /* Людина зростом ~1,78 м, дивиться в -z, стоїть у розслабленій позі: руки трохи відведені. */
@@ -253,12 +254,13 @@ const beardline = (x, y, z) => {
   return Math.min(top - y, y + 0.03, 0.012 - z, lips, Math.max(bare, -0.001) + 0.0012, ax < 0.004 && y > 0.04 ? 0.0012 : 1);
 };
 function headGeo(o) {
-  const skin = C(o.skin), hair = C(o.hair), lip = skin.clone().lerp(C('#8a3a35'), o.gore ? 0.7 : 0.42), red = skin.clone().lerp(C('#b5523f'), 0.3), shade = skin.clone().multiplyScalar(0.62), deep = skin.clone().multiplyScalar(0.42).lerp(C('#5a2a1e'), 0.35), base = headShape(o.gore);
+  const skin = C(o.skin), hair = C(o.hair), lip = skin.clone().lerp(C(o.she ? '#a82f3c' : '#8a3a35'), o.gore ? 0.7 : o.she ? 0.7 : 0.42), red = skin.clone().lerp(C('#b5523f'), 0.3), shade = skin.clone().multiplyScalar(0.62), deep = skin.clone().multiplyScalar(0.42).lerp(C('#5a2a1e'), 0.35), base = headShape(o.gore);
   const strand = (x, y, z) => noise2(Math.atan2(x, z + 0.02) * 26, y * 22 + z * 14, 4), edge = (x, y, z) => hairline(x, y, z) + (strand(x, y, z) - 0.5) * 0.011;
-  const lock = (x, y, z) => noise2(x * 78 + Math.sin(z * 40) * 0.6 + 20, z * 13 + y * 9, 6), brow = (ax, y) => { const by = 0.1185 - Math.max(0, ax - 0.034) * 0.3 + Math.max(0, 0.034 - ax) * 0.02, w = 0.0046 * clamp((ax - 0.01) / 0.006, 0, 1) * clamp((0.054 - ax) / 0.02, 0, 1); return w > 0 ? clamp((w - Math.abs(y - by)) / 0.002, 0, 1) : 0; };
+  const lock = (x, y, z) => noise2(x * 78 + Math.sin(z * 40) * 0.6 + 20, z * 13 + y * 9, 6), brow = (ax, y) => { const by = 0.1185 - Math.max(0, ax - 0.034) * 0.3 + Math.max(0, 0.034 - ax) * 0.02, w = (o.she ? 0.0031 : 0.0046) * clamp((ax - 0.01) / 0.006, 0, 1) * clamp((0.054 - ax) / 0.02, 0, 1); return w > 0 ? clamp((w - Math.abs(y - by)) / 0.002, 0, 1) : 0; };
   const f = (x, y, z) => { const d = base(x, y, z), h = o.hair ? edge(x, y, z) : -1; if (o.gore || !o.hair) return h > 0 ? d - Math.min(0.004 + clamp((y - 0.14) / 0.07, 0, 1) * 0.0095, h * 0.6) * (0.72 + strand(x, y, z) * 0.55) : d;
+    if (h > 0 && o.she) return d - Math.min(0.0045 + clamp((y - 0.135) / 0.06, 0, 1) * (o.hat ? 0 : 0.0055), h * 0.6) * (0.85 + lock(x, y, z) * 0.28); // гладко зачесане
     if (h > 0) return d - Math.min(0.0035 + clamp((y - 0.135) / 0.06, 0, 1) * (o.hat ? 0 : 0.013 + clamp((-z - 0.02) / 0.06, 0, 1) * 0.007), h * 0.75) * (0.55 + lock(x, y, z) * 0.8); // зачесане назад, пасмами
-    const g = o.shave ? 0 : beardline(x, y, z); if (g > 0) return d - Math.min(0.0042, g * 0.55) * (0.6 + strand(x * 1.7, y, z * 1.7) * 0.7);
+    const g = o.shave || o.she ? 0 : beardline(x, y, z); if (g > 0) return d - Math.min(0.0042, g * 0.55) * (0.6 + strand(x * 1.7, y, z * 1.7) * 0.7);
     return d - brow(Math.abs(x), y) * (z < -0.05 ? 0.0016 : 0); };
   return mesh(f, [-0.105, -0.055, -0.13], [0.105, 0.245, 0.13], o.gore ? 0.0052 : o.crowd ? 0.0038 : 0.0028, (x, y, z, c, nx, ny, nz) => {
     const ax = Math.abs(x), n = noise2(x * 45 + 4, y * 45 + z * 30, 7), lx = ax - EYE[0], ly = y - EYE[1], front = z < -0.045, soft = (dx, dy) => clamp(1 - Math.hypot(dx, dy), 0, 1);
@@ -267,14 +269,14 @@ function headGeo(o) {
     c.lerp(red, soft((ax - 0.043) / 0.03, (y - 0.065) / 0.025) * 0.55 + (z < -0.094 ? 0.3 : 0) + (ax > 0.077 ? 0.45 : 0)); if (!o.gore) c.lerp(deep, pit(base, x, y, z, nx, ny, nz, 0.011) * 0.5); // щоки, кінчик носа, вуха
     if (front) {
       c.lerp(shade, soft(lx / 0.022, (ly - 0.001) / 0.013) * (o.gore ? 1 : 0.45));
-      const slit = lidSlit(lx, ly, o.gore); if (Math.abs(lx) < 0.0135 && slit < 0.0019 && ly > -0.0012) c.multiplyScalar(0.32); // вії
+      const slit = lidSlit(lx, ly, o.gore); if (Math.abs(lx) < 0.0135 && slit < 0.0019 && ly > -0.0012) c.multiplyScalar(o.she ? 0.2 : 0.32); // вії
       const by = 0.1185 + Math.min(0, 0.024 - Math.abs(ax - 0.027)) * 0.18 + (ax - 0.02) * 0.06, bw = 0.0036 * clamp((ax - 0.009) / 0.006, 0, 1) * clamp((0.053 - ax) / 0.018, 0, 1); if (o.hair && bw > 0 && o.gore) c.lerp(hair, clamp((bw - Math.abs(y - by)) / 0.0022 + 0.35, 0, 1) * 0.85); else if (o.hair) c.lerp(hair, brow(ax, y) * (0.7 + noise2(x * 500, y * 160, 3) * 0.3)); // брови
-      if (ax < 0.0215 && z < -0.071) { const up = y > 0.0347 ? 0.0436 - ax * 0.24 - Math.max(0, 0.003 - ax) * 0.5 : 0.0243 - (o.gore ? 0.012 : 0) + ax * ax * 14; if (y > 0.0347 ? y < up : y > up) c.lerp(lip, 0.9); if (Math.abs(y - 0.0347 - ax * 0.012) < 0.0013 && !o.gore) c.multiplyScalar(0.55); }
+      if (ax < 0.0215 && z < -0.071) { const up = y > 0.0347 ? (o.she ? 0.0455 : 0.0436) - ax * 0.24 - Math.max(0, 0.003 - ax) * 0.5 : (o.she ? 0.0222 : 0.0243) - (o.gore ? 0.012 : 0) + ax * ax * 14; if (y > 0.0347 ? y < up : y > up) c.lerp(lip, 0.9); if (Math.abs(y - 0.0347 - ax * 0.012) < 0.0013 && !o.gore) c.multiplyScalar(0.55); }
       if (Math.hypot(ax - 0.0056, (y - 0.055) * 0.8) < 0.0026 && z < -0.09) c.multiplyScalar(0.45);
     }
     if (cover > -0.004) c.lerp(hair, clamp((cover + 0.004) / 0.009, 0, 1) * 0.85); // край волосся не різкий
     if (o.gore) { const m = noise2(x * 26 + 4, y * 26 + z * 18, o.seed ?? 7); c.lerp(shade, clamp((m - 0.5) * 1.6, 0, 0.5)); c.lerp(BLOOD, clamp((n - 0.62) * 4 + soft(ax / 0.034, (y - 0.018) / 0.045) * 1.6, 0, 0.92) * (z < -0.02 ? 1 : 0.15)); }
-    else if (o.hair && !o.shave) { const g = beardline(x, y, z) + (strand(x * 1.7, y, z * 1.7) - 0.5) * 0.004; if (g > -0.004) c.lerp(hair.clone().multiplyScalar(0.55 + strand(x * 2.6, y * 1.4, z * 2.6) * 0.85), clamp((g + 0.003) / 0.005, 0, 1) * 0.9); }
+    else if (o.hair && !o.shave && !o.she) { const g = beardline(x, y, z) + (strand(x * 1.7, y, z * 1.7) - 0.5) * 0.004; if (g > -0.004) c.lerp(hair.clone().multiplyScalar(0.55 + strand(x * 2.6, y * 1.4, z * 2.6) * 0.85), clamp((g + 0.003) / 0.005, 0, 1) * 0.9); }
   });
 }
 export const boot = (color, sole, kind = 'mid') => memo(`b${color}${sole}${kind}`, () => {
@@ -290,12 +292,12 @@ export class Human {
   constructor(look, key) {
     const L = look; this.root = new THREE.Group(); this.b = {};
     for (const [n, [parent, p]] of Object.entries(B)) { const q = new THREE.Bone(), o = parent ? B[parent][1] : [0, 0, 0]; q.position.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); q.name = n; this.b[n] = q; if (parent) this.b[parent].add(q); }
-    this.root.add(this.b.hips); this.hipY = HIP;
-    const thin = memo(`body${key}`, () => skinned(L)); this.body = new THREE.SkinnedMesh(L.fat ? memo(`fat${key}`, () => fatten(thin, L.cut === 'long' || L.cut === 'tee' ? L.skin : null)) : thin, clothMat); this.root.add(this.body); this.root.updateMatrixWorld(true);
+    this.root.add(this.b.hips); this.hipY = HIP; if (L.she && !L.fat) { this.b.armL.position.x += NARROW; this.b.armR.position.x -= NARROW; }
+    const thin = memo(`body${key}`, () => skinned(L)); this.she = !!L.she && !L.fat; this.body = new THREE.SkinnedMesh(this.she ? memo(`she${key}${L.vest ? 'v' : ''}`, () => slender(thin, weights, AXES, L.vest)) : L.fat ? memo(`fat${key}`, () => fatten(thin, L.cut === 'long' || L.cut === 'tee' ? L.skin : null)) : thin, clothMat); this.root.add(this.body); this.root.updateMatrixWorld(true);
     this.body.bind(new THREE.Skeleton(BONES.map((n) => this.b[n]))); this.body.frustumCulled = false; this.body.castShadow = this.body.receiveShadow = true;
     const add = (geo, mat, bone) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; this.b[bone].add(q); return q; };
-    const headKey = (L.head ?? key) + (L.hat && !L.gore ? 'hat' : ''), face = memo(`head${headKey}`, () => headGeo(L)); this.headMesh = add(L.fat ? memo(`jowl${headKey}`, () => fattenHead(face)) : face, skinMat, 'head'); this.eyes = add(memo(`eye${L.gore}`, () => merge(eyeball(L.gore ? '#c9bd8c' : '#cfc8bd', L.gore ? '#8a8a70' : '#4f6670', L.gore))), MATS, 'head');
-    if (!L.gore) { this.lids = add(memo(`lids${L.skin}`, () => merge([-1, 1].map((s) => P('matte', ball(ER * 1.1, 3), C(L.skin).multiplyScalar(0.86).getStyle(), [s * EYE[0], EYE[1], EYE[2]])))), MATS, 'head'); this.lids.visible = false; } // повіки, якими кліпають
+    const headKey = (this.she ? 'w' : '') + (L.head ?? key) + (this.she ? L.hair : '') + (L.hat && !L.gore ? 'hat' : ''), face = memo(`head${headKey}`, () => headGeo(L)); this.headMesh = add(L.fat ? memo(`jowl${headKey}`, () => fattenHead(face)) : this.she ? memo(`soft${headKey}`, () => softFace(face)) : face, skinMat, 'head'); if (this.she) { this.tress = add(memo(`tress${L.tress}${L.hair}${!!L.hat}${!!L.gore}`, () => tress(L.tress ?? 'plait', L.hair, !!L.hat, !!L.gore)), skinMat, 'head'); this.root.scale.set(0.94, 0.955, 0.94); this.b.head.scale.setScalar(1.05); } this.eyes = add(memo(`eye${L.gore}${this.she}`, () => (this.she ? wideEyes : (g) => g)(merge(eyeball(L.gore ? '#c9bd8c' : '#cfc8bd', L.gore ? '#8a8a70' : this.she ? '#5d7350' : '#4f6670', L.gore)))), MATS, 'head');
+    if (!L.gore) { this.lids = add(memo(`lids${L.skin}${this.she}`, () => (this.she ? wideEyes : (g) => g)(merge([-1, 1].map((s) => P('matte', ball(ER * 1.1, 3), C(L.skin).multiplyScalar(0.86).getStyle(), [s * EYE[0], EYE[1], EYE[2]]))))), MATS, 'head'); this.lids.visible = false; } // повіки, якими кліпають
     if (L.gore) add(memo('teeth', () => merge([-2, -1, 0, 1, 2].flatMap((i) => [P('matte', box(0.0052, 0.007, 0.004), '#b3a67c', [i * 0.0062, 0.0345, -0.0785 + Math.abs(i) * 0.0022]), P('matte', box(0.005, 0.006, 0.004), '#a4966c', [i * 0.006, 0.0205, -0.076 + Math.abs(i) * 0.0022])]))), MATS, 'head');
     this.hands = ['L', 'R'].map((s) => { const q = add(L.gore ? handGeo(0.45, s === 'L' ? -1 : 1, '#5b4a3a', 0.0066) : handGeo(0.3, s === 'L' ? -1 : 1, null, 0.0066), skinMat, `hand${s}`); q.rotation.z = s === 'L' ? -0.28 : 0.28; return q; });
     this.shoes = ['L', 'R'].map((s) => add(boot(L.shoes ?? '#2b2622', L.sole ?? '#15130f', L.boot), clothMat, `foot${s}`));
@@ -322,7 +324,7 @@ export function wearMesh(id) {
   const g = new THREE.Group(); for (const [geo, mat] of memo(`w${id}`, () => RIGID[id][1]())) { const q = new THREE.Mesh(geo, mat === 'cloth' ? clothMat : MATS); q.castShadow = true; g.add(q); } if (SNUG.has(id)) { g.scale.set(1.085, 1.15, 1.085); g.position.y = -0.0135; } return g;
 }
 /** Вигляд тіла з того, що вдягнено. base: що під одягом. */
-export const dressed = (base, gear) => { const look = { ...base }; for (const s of ['body', 'legs', 'feet']) Object.assign(look, WEAR[gear[s]?.item]); look.hat = !!gear.head; return look; };
+export const dressed = (base, gear) => { const look = { ...base }; for (const s of ['body', 'legs', 'feet']) Object.assign(look, WEAR[gear[s]?.item]); look.hat = !!gear.head; look.vest = !!gear.vest; return look; };
 export const gloveOf = (it) => (it ? GLOVES[it.item] ?? '#94713f' : null);
 /** Складений одяг для землі й іконок. */
 export const foldedGeo = (id) => memo(`f${id}`, () => {

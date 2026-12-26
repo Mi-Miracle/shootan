@@ -1,7 +1,8 @@
+import { agape } from '../sim/seats.js';
 import { ALARM } from '../sim/config.js';
 import { fobCars, locked } from '../sim/carlock.js';
 import { kin } from '../sim/guard.js';
-import { CLASSES, VEHICLES, carTrouble } from '../sim/vehicles.js';
+import { CLASSES, VEHICLES, carTrouble, chargeOf, live } from '../sim/vehicles.js';
 
 const WHAT = { door: 'Двері', gate: 'Ворота', chest: 'Скриня дому', ward: 'Охоронний пристрій' }, esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 export const ico = (d) => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
@@ -40,9 +41,9 @@ export class KeysUI {
       return true;
     }
     if (!this.fob.hidden) {
-      const list = fobCars(world, me), q = list.find((o) => o.v.uid === this.sel) ?? list[0]; if (!q) return false; this.sel = q.v.uid; const { v, d, ok } = q, V = VEHICLES[v.type], dead = v.att.battery === null, on = ok && !dead, O = v.open ?? {}, mets = d < 20 ? Math.round(d) : Math.round(d / 5) * 5;
-      const sig = JSON.stringify([list.map((o) => [o.v.uid, Math.round(o.d / 5)]), this.sel, mets, on, v.alarm, O, v.siren > 0, v.idle > 0, Math.round(v.fuel), !!carTrouble(v), Math.round((v.heat ?? 0) * 5)]); if (sig === this.sig) return true; this.sig = sig;
-      this.$('f-lcd').innerHTML = `<div><span>${V.name}</span><span>${mets} м</span></div><strong>${dead ? 'Не відповідає' : !ok ? 'Далеко' : v.siren > 0 ? 'Тривога!' : locked(v) ? 'Замкнено' : 'Відімкнено'}</strong><div><span>${ok && !dead ? `${v.idle > 0 ? 'двигун працює' : v.driver !== null ? 'за кермом хтось є' : 'двигун спить'}, ${Math.round(v.fuel)} л` : dead ? 'немає акумулятора' : `брелок бере ${ALARM.range} м`}</span><span>${ok && !dead ? [O.win && 'вікна', O.hood && 'капот', O.trunk && 'багажник'].filter(Boolean).join(', ') : ''}</span></div>`;
+      const list = fobCars(world, me), q = list.find((o) => o.v.uid === this.sel) ?? list[0]; if (!q) return false; this.sel = q.v.uid; const { v, d, ok } = q, V = VEHICLES[v.type], dead = !live(v), on = ok && !dead, O = v.open ?? {}, mets = d < 20 ? Math.round(d) : Math.round(d / 5) * 5;
+      const sig = JSON.stringify([list.map((o) => [o.v.uid, Math.round(o.d / 5)]), this.sel, mets, on, v.alarm, O, v.siren > 0, v.idle > 0, Math.round(v.fuel), !!carTrouble(v), Math.round((v.heat ?? 0) * 5), Math.round(chargeOf(v) * 50)]); if (sig === this.sig) return true; this.sig = sig;
+      this.$('f-lcd').innerHTML = `<div><span>${V.name}</span><span>${mets} м</span></div><strong>${dead ? 'Не відповідає' : !ok ? 'Далеко' : v.siren > 0 ? 'Тривога!' : locked(v) ? 'Замкнено' : 'Відімкнено'}</strong><div><span>${ok && !dead ? `${v.idle > 0 ? 'двигун працює' : v.driver !== null ? 'за кермом хтось є' : 'двигун спить'}, ${Math.round(v.fuel)} л, заряд ${Math.round(chargeOf(v) * 100)}%` : dead ? (v.att.battery ? 'акумулятор сів' : 'немає акумулятора') : `брелок бере ${ALARM.range} м`}</span><span>${ok && !dead ? [agape(v) && 'двері', O.win && 'вікна', O.hood && 'капот', O.trunk && 'багажник'].filter(Boolean).join(', ') : ''}</span></div>`;
       const b = (k, icon, name, lit = false, off = false) => `<button data-f="${k}" class="${lit ? 'on' : ''}" ${on && !off ? '' : 'disabled'}>${ico(ICONS[icon])}<span>${name}</span></button>`;
       this.$('f-keys').innerHTML = b('lock', v.alarm.on ? 'shut' : 'open', v.siren > 0 ? 'Тихо' : v.alarm.on ? 'Відімкнути' : 'Замкнути', v.alarm.on) + b('engine', 'engine', v.idle > 0 ? 'Заглушити' : 'Завести', v.idle > 0, !V.remote) + b('win', 'win', O.win ? 'Підняти вікна' : 'Опустити вікна', O.win) + b('hood', 'hood', 'Капот', O.hood, !V.hood || v.att.hood === null) + b('trunk', 'trunk', 'Багажник', O.trunk, v.att.trunk === null) + b('find', 'find', 'Де авто') + b('panic', 'panic', 'Тривога', v.siren > 0);
       this.$('f-side').innerHTML = `<h3>Мої авто</h3><ul>${list.map((o) => `<li><button data-car="${o.v.uid}" class="${o.v.uid === this.sel ? 'on' : ''}">${VEHICLES[o.v.type].name}<small>${Math.round(o.d)} м</small></button></li>`).join('')}</ul><p>Клас «${CLASSES[V.cls]}». ${V.remote ? 'Заводиться з брелка: салон встигне нагрітися, але пальне йде.' : 'Двигун із брелка заводиться лише в авто класу «Топ».'}</p>`; return true;

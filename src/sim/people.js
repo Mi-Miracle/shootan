@@ -29,6 +29,8 @@ export const OUTFITS = {
   order: [['milcoat', 'milpants', 'boots', 'helmet', 'platevest', 'gloves'], ['milcoat', 'milpants', 'boots', 'beret', 'chestrig'], ['fieldjacket', 'milpants', 'boots', 'sfera', 'platevest', 'mask'], ['gorka', 'gorkapants', 'boots', 'taccap', 'chestrig']],
   free: [['gorka', 'gorkapants', 'hiking', 'shemagh', 'chestrig'], ['fieldjacket', 'cargopants', 'hiking', 'panama', 'policevest'], ['hoodie', 'milpants', 'boots', 'bandana', 'chestrig'], ['raincoat', 'gorkapants', 'boots', 'beanie']],
 };
+/** Яка частка жінок і як їх звуть. */
+const HERS = { bandit: 0.12, loner: 0.3, order: 0.2, free: 0.35 }, SHE_NAMES = { bandit: ['Гадюка', 'Голка', 'Руда', 'Кусачка'], loner: ['Оксана', 'Ластівка', 'Мавка', 'Дарка', 'Калина', 'Сова', 'Рута'], order: ['Сталь', 'Варта', 'Криця', 'Рись'], free: ['Зірка', 'Іскра', 'Веремія', 'Ружа', 'Хуртовина'] };
 const NAMES = {
   bandit: ['Кривий', 'Шило', 'Рудий', 'Цвях', 'Бугай', 'Фікса', 'Чиряк', 'Сивий', 'Косар', 'Штир', 'Хрящ', 'Тумба'], loner: ['Сашко', 'Їжак', 'Береза', 'Пилип', 'Мартин', 'Сойка', 'Чумак', 'Левко', 'Грак', 'Осика', 'Тихий', 'Журба'],
   order: ['Граніт', 'Щит', 'Засув', 'Крук', 'Довбня', 'Мур', 'Статут', 'Кремінець'], free: ['Вітер', 'Джміль', 'Хміль', 'Бурлака', 'Полин', 'Стриж', 'Реп\'ях', 'Гопак'],
@@ -41,7 +43,7 @@ export const SQUADS = [
   { key: 'zaton', side: 'loner', x: 454, z: -3986, n: 4, name: 'Стара заводь' }, { key: 'yantar', side: 'loner', x: -8596, z: -2582, n: 3, name: 'Бурштинове' }, { key: 'lisny', side: 'loner', x: -3350, z: 5650, n: 3, name: 'Лісництво' },
 ];
 export const BOSSES = SQUADS.filter((s) => s.boss).map((s) => ({ ...s.boss, side: s.side, kind: 'boss', x: s.x, z: s.z, place: s.name }));
-const START = { x: -912, z: 10293 }; // біля селища новачків засідок немає
+const START = { x: -896, z: 10299 }; // біля селища новачків засідок немає
 
 /** Загони, що сьогодні стоять чи йдуть цією ділянкою. */
 export function squadsOf(world, ch) {
@@ -57,9 +59,10 @@ const roomy = (w, x, z, r = 0.45) => { const g = w.map.terrain.height(x, z); ret
 export function makePerson(world, side, x, z, squad = null, no = 0, boss = null) {
   const r = world.rng, S = SIDES[side], id = world.newId(), look = boss ? 0 : r.int(0, 3), att = {}; for (const i of OUTFITS[side][look]) att[ITEMS[i].slots[0]] = world.make(i, 1, { cond: r.int(35, 95) });
   let k = r.next() * S.guns.reduce((s, q) => s + q[1], 0); const gun = boss ? { order: 'ak', free: 'akm' }[side] : S.guns.find(([, w]) => (k -= w) < 0)[0], G = ITEMS[gun], l = NAMES[side], from = squad ? (squad.names ??= r.int(0, 99)) : r.int(0, 99), name = boss?.name ?? l[(from + no * 5) % l.length];
-  const z0 = { id, uid: id, kind: 'human', job: S.job, side, look, att, name, x, z, y: world.map.terrain.height(x, z), vx: 0, vy: 0, vz: 0, grounded: true, yaw: r.range(-3, 3), hp: boss ? 220 : r.int(...PEOPLE.hp), state: 'idle', homeX: x, homeZ: z, tx: x, tz: z, speed: r.range(...KINDS.human.speed), timer: r.range(0, 5), sense: r.next() * 0.25, target: null, lost: 0, stuck: 0, dodge: 0, dodgeSide: 1, attack: 0, cool: 0, stun: 0, deadFor: 0, pace: 0, aware: 0,
+  const she = !boss && hash2(id, 43) < HERS[side], her = SHE_NAMES[side];
+  const z0 = { id, uid: id, kind: 'human', ...(she ? { she: 1 } : {}), job: S.job, side, look, att, name: she ? her[(from + no * 3) % her.length] : name, x, z, y: world.map.terrain.height(x, z), vx: 0, vy: 0, vz: 0, grounded: true, yaw: r.range(-3, 3), hp: boss ? 220 : r.int(...PEOPLE.hp), state: 'idle', homeX: x, homeZ: z, tx: x, tz: z, speed: r.range(...KINDS.human.speed), timer: r.range(0, 5), sense: r.next() * 0.25, target: null, lost: 0, stuck: 0, dodge: 0, dodgeSide: 1, attack: 0, cool: 0, stun: 0, deadFor: 0, pace: 0, aware: 0,
     gun, ammo: G.mag, burst: 0, ready: 0, load: 0, bitten: 0, foe: null, squad, no };
-  z0.face = { id: boss?.id ?? `p${id}`, kind: boss ? 'boss' : side === 'loner' ? 'loner' : 'man', side, name, haven: null, man: z0, get x() { return z0.x; }, get y() { return z0.y; }, get z() { return z0.z; }, get yaw() { return z0.yaw; } };
+  z0.face = { id: boss?.id ?? `p${id}`, kind: boss ? 'boss' : side === 'loner' ? 'loner' : 'man', side, name: z0.name, haven: null, man: z0, get x() { return z0.x; }, get y() { return z0.y; }, get z() { return z0.z; }, get yaw() { return z0.yaw; } };
   return z0;
 }
 /** Виводить загін у світ. fallen: ключ → коли кожен із загиблих упав. */

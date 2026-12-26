@@ -6,7 +6,7 @@ import { Man } from './folk3d.js';
 
 /* Друзі онлайн: те саме тіло, що в людей Зони, але в справжніх речах гравця. У руках те, що він тримає; ім'я над головою. */
 const num = (id) => [...String(id)].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7) >>> 0;
-const heldOf = (p) => Object.values(p.gear).find((i) => i && i.uid === p.held) ?? burden(p) ?? null, keyOf = (p) => Object.entries(p.gear).map(([s, i]) => (i ? s + itemKey(i) : '')).join() + p.held;
+const heldOf = (p) => Object.values(p.gear).find((i) => i && i.uid === p.held) ?? burden(p) ?? null, keyOf = (p) => Object.entries(p.gear).map(([s, i]) => (i ? s + itemKey(i) : '')).join() + p.held + p.she;
 function tag(name) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), F = '600 34px Georgia, serif'; g.font = F; c.width = Math.ceil(g.measureText(name).width) + 24; c.height = 48; g.font = F; g.textBaseline = 'middle'; g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,10,8,.8)'; g.fillStyle = '#ece3cc'; g.strokeText(name, 12, 25); g.fillText(name, 12, 25);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false })); s.userData.k = c.width / c.height; return s;
@@ -14,13 +14,18 @@ function tag(name) {
 class Mate extends Man {
   constructor(p) {
     const n = num(p.id), held = heldOf(p), gun = held && GUN[held.item] && ITEMS[held.item].kind === 'weapon' ? held : null;
-    super({ id: n % 1e6, face: { id: p.id, name: p.name }, mate: { p, gun }, look: 0, side: null, get x() { return p.x; }, get y() { return p.y; }, get z() { return p.z; }, get yaw() { return p.yaw; }, get pace() { return p.pace ?? 0; }, get vx() { return p.vx ?? 0; }, get vz() { return p.vz ?? 0; }, att: p.gear, stun: 0, tx: 0, tz: 0, get state() { return p.alive ? 'chase' : 'dead'; }, get load() { return p.act === 'reload' || p.act === 'rounds' ? 1 : 0; }, get vis() { return true; }, deadFor: 0 });
+    super({ id: n % 1e6, face: { id: p.id, name: p.name }, mate: { p, gun }, look: 0, side: null, get x() { return p.x; }, get y() { return p.y; }, get z() { return p.z; }, get yaw() { return p.sit ? p.sit.yaw : p.yaw; }, get pace() { return p.pace ?? 0; }, get vx() { return p.vx ?? 0; }, get vz() { return p.vz ?? 0; }, att: p.gear, stun: 0, tx: 0, tz: 0, get state() { return p.alive ? 'chase' : 'dead'; }, get load() { return p.act === 'reload' || p.act === 'rounds' ? 1 : 0; }, get vis() { return true; }, deadFor: 0 });
     this.p = p; this.full = keyOf(p); this.low3 = 0; this.hot = 0; if (held && !gun) { const m = itemModel(held), two = !!ITEMS[held.item].melee; m.position.set(-0.03, -0.09, 0); m.rotation.set(two ? 0 : -1.4, 0, 0); this.h.b.handR.add(m); this.tool = m; }
     this.name = tag(p.name ?? ''); this.name.position.y = 2.02; this.root.add(this.name);
   }
+  /** Сидить (руки між колін) або лежить на спині. */
+  rest3(s, t) {
+    const b = this.h.b; this.yaw = s.yaw; this.how = s.lie ? 'lie' : 'log'; if (s.lie) { const f = this.f; this.f = { x: s.x - Math.sin(s.yaw) * 0.55, y: s.y + 0.05, z: s.z - Math.cos(s.yaw) * 0.55 }; this.lie(t); this.f = f; this.name.position.y = 1.2; return; }
+    this.root.position.set(s.x, s.fy, s.z); this.root.rotation.set(0, s.yaw, 0); for (const n of ['neck', 'head']) b[n].rotation.x *= 0.5; this.settle(t); b.hips.position.y = s.y - s.fy + 0.02; this.name.position.y = 1.6;
+  }
   update(me, S, dt, t) {
     const { p, z, h } = this, b = h.b; if (!p.alive) z.deadFor += dt; this.hot = Math.max(0, this.hot - dt); if (this.kick > 0.9) this.hot = 1.2; const aim = !!this.gun && (p.ads || this.hot > 0); z.tx = p.x - Math.sin(p.yaw) * 30; z.tz = p.z - Math.cos(p.yaw) * 30; Object.defineProperty(z, 'vis', { value: aim, configurable: true });
-    super.update(me, S, dt, t); const d = Math.hypot(me.x - p.x, me.y - p.y, me.z - p.z), k = 0.17 + d * 0.012; this.name.visible = d < 90 && p.alive; this.name.scale.set(this.name.userData.k * k, k, 1); if (!p.alive) return;
+    super.update(me, S, dt, t); const d = Math.hypot(me.x - p.x, me.y - p.y, me.z - p.z), k = 0.17 + d * 0.012; this.name.visible = d < 90 && p.alive; this.name.scale.set(this.name.userData.k * k, k, 1); if (!p.alive) return; if (this.gun) this.gun.visible = !p.sit; if (p.sit) return this.rest3(p.sit, t); if (this.how) { this.how = undefined; this.root.rotation.set(0, p.yaw, 0); }
     this.low3 += ((p.crouched ? 1 : 0) - this.low3) * Math.min(1, dt * 9); const c = this.low3; b.hips.position.y = h.hipY - c * 0.4; if (c > 0.01) { for (const s of ['L', 'R']) { const f = s === 'L' ? 1 : 0.55; b[`leg${s}`].rotation.x += c * 1.25 * f; b[`shin${s}`].rotation.x -= c * (2.05 - (1 - f) * 0.2); b[`foot${s}`].rotation.x += c * 0.7; } b.spine.rotation.x -= c * 0.2; this.name.position.y = 2.02 - c * 0.4; }
     if (!aim) b.head.rotation.x += p.pitch * 0.6; if (this.gun) { const A = this.ready; this.gun.position.y -= c * 0.4; if (A > 0.01) { this.gun.rotation.x += p.pitch * A; this.gun.position.y += Math.sin(p.pitch) * 0.36 * A; b.chest.rotation.x += p.pitch * 0.3 * A; } this.hold(); }
     else if (this.tool) { b.armR.rotation.x = 0.3; b.foreR.rotation.x = 1.05; } if (p.climb) for (const [s, q] of [['L', 0], ['R', Math.PI]]) { const w = Math.sin(p.y * 5 + q); b[`arm${s}`].rotation.x = 2.3 + w * 0.35; b[`fore${s}`].rotation.x = 0.5 - w * 0.3; b[`leg${s}`].rotation.x = 0.7 - w * 0.5; b[`shin${s}`].rotation.x = -1.1 + w * 0.5; }

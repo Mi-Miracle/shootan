@@ -11,6 +11,7 @@ import { BOX_MODELS } from './boxes3d.js';
 import { CAMP_MODELS } from './campitems.js';
 import { scanTex } from './scanner.js';
 import { RAD_MODELS } from './radgear3d.js';
+import { HOMEWARE } from './homeware3d.js';
 import { FISH } from '../sim/fishing.js';
 import { SUNDRY_LABELS, SUNDRY_MODELS, SUNDRY_POSE } from './sundries3d.js';
 import { clothMat, foldedGeo, skinMat, wearBone, wearMesh } from './human.js';
@@ -76,7 +77,7 @@ const shellRound = (x, y, z, r = 0.0055, l = 0.03, rx = 0) => [P('metal', cyl(r,
 
 // Зброя дивиться в -z, нуль біля спускового гачка. Решта зброї в arms3d.js.
 const MODELS = {
-  ...ARMS, ...ARSENAL, ...RIFT_MODELS, ...RAD_MODELS, ...SUNDRY_MODELS, ...TACKLE_MODELS, ...FOOD_MODELS, ...BENCH_MODELS, ...CAMP_MODELS, ...BOX_MODELS, ...GEAR_MODELS,
+  ...HOMEWARE, ...ARMS, ...ARSENAL, ...RIFT_MODELS, ...RAD_MODELS, ...SUNDRY_MODELS, ...TACKLE_MODELS, ...FOOD_MODELS, ...BENCH_MODELS, ...CAMP_MODELS, ...BOX_MODELS, ...GEAR_MODELS,
   ak: () => [
     pr('metal', [[-0.2, -0.004], [0.115, -0.004], [0.122, 0.01], [0.122, 0.046], [-0.2, 0.046]], 0.033, DARK), pr('metal', [[-0.135, 0.046], [0.112, 0.046], [0.114, 0.062], [0.102, 0.073], [-0.135, 0.073]], 0.031, DARK, 0, 0.007),
     ...ribs(6, (i) => [b('metal', 0.031, 0.0035, 0.007, DARK, [0, 0.0735, -0.11 + i * 0.035])]), b('metal', 0.004, 0.016, 0.075, '#8b8d8c', [0.0165, 0.052, -0.055]), ...mv('bolt', P('metal', cyl(0.0045, 0.0045, 0.03, 10), STEEL, [0.03, 0.052, -0.095], [0, 0, H])), b('metal', 0.003, 0.009, 0.12, STEEL, [0.0185, 0.03, -0.01], [0.06, 0, 0]),
@@ -404,6 +405,7 @@ export class Icons {
     else if (['stick', 'skewraw', 'skewer', 'skewburnt', 'torch'].includes(id)) p.rotation.set(...(id === 'torch' ? [H - 0.15, 0, 0] : [0.25, H, 0])); else if (['magpouch', 'medpouch', 'utilpouch', 'radio'].includes(id)) p.rotation.set(0.12, Math.PI - 0.4, 0); else if (id === 'canteen') p.rotation.set(0.08, Math.PI - 0.3, 0); else if (id === 'map' || id === 'compass') p.rotation.set(1.15, 0.12, 0, 'XYZ');
     else if (id in GEAR_MODELS) p.rotation.set(...(['liners', 'knuckles', 'insoles', 'woolsoles', 'sewkit', 'armorkit', 'fleece', 'membrane', 'filter', 'filterdust', 'filtergas', 'filtercombo', 'filterrag', 'oxycell', 'leadlining', 'helmetcover', 'raincover'].includes(id) ? [0.75, 0.35, 0] : ['flagpatch', 'medpatch'].includes(id) ? [0, PI, 0] : [0.15, PI - 0.4, 0]));
     else if (looseCount(it)) p.rotation.set(0.95, -0.9, 0, 'XYZ');
+    else if (id in HOMEWARE) p.rotation.set(id === 'gasstove' ? 0.6 : 0.3, -0.45, 0);
     else if (id === 'chocolate') p.rotation.set(1.2, -H, 0.0, 'XYZ'); else if (id === 'wheel') p.rotation.set(1.1, 0.2, 0); else if (id === 'door') p.rotation.set(1.25, H, 0, 'XYZ'); else if (id === 'hood' || id === 'trunk') p.rotation.set(0.95, -0.35, 0); else if (id === 'rad') p.rotation.set(0.25, -0.35, 0); else if (id === 'seat') p.rotation.set(0.2, Math.PI - 0.6, 0); else if (id === 'jerrycan') p.rotation.set(0.15, H * 0.75, 0); else { const q = new THREE.Box3().setFromObject(m, true).getSize(new THREE.Vector3()), long = q.z > 1.9 * q.x && q.z > 1.9 * q.y; const flat = q.y < 0.5 * q.x && q.y < 0.5 * q.z; p.rotation.set(...(id in FISH || id === 'friedfish' ? [1.2, -H, 0] : flat && !long ? [0.88, -0.35, 0] : long && w > h ? [0.6, H, 0] : long && h > w ? [H - 0.4, 0.12, 0] : q.x > 1.9 * q.z && q.x > 1.9 * q.y && w > h ? [0.5, -0.12, 0] : q.y > 1.9 * q.x && q.y > 1.9 * q.z && w > h ? [0, 0.3, H, 'ZYX'] : [0.42, -0.5, 0])); } // довге лягає вздовж клітинки
     p.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(p, true), c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3()), k = Math.max(s.x / w, s.y / h, looseCount(it) ? 0.062 : 0) * 0.56;

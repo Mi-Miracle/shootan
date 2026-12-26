@@ -54,6 +54,7 @@ export const KITS = {
   junk: { name: 'Мотлох на деталі', items: [['screwdriver'], ['phone'], ['remote'], ['calculator'], ['handheld'], ['camera'], ['cassetteplayer'], ['receiver'], ['laptop'], ['wallclock'], ['kettle'], ['iron'], ['hairdryer'], ['fan'], ['drill'], ['desklamp'], ['toycar'], ['rubberboot'], ['sewbox']] },
   keeps: { name: 'Речі на згадку', items: [['badge'], ['stamps'], ['silvercoin'], ['motanka'], ['puzzle'], ['cassette'], ['teddy'], ['medal'], ['pocketwatch'], ['oldphoto'], ['pysanka'], ['chessknight'], ['porcelain'], ['ring']] },
   money: { name: 'На базар', items: [['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['laptop'], ['camera'], ['veilgland'], ['medal']] },
+  life: { name: 'Побут удома', items: [['genset'], ['jerrycan'], ['gascyl', 1], ['gasstove'], ['minifridge'], ['charger'], ['battery'], ['pot'], ['pan'], ['rawmeat', 4], ['milk']] },
   tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['motoroil'], ['coolant'], ['watercan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
 };
 
@@ -86,6 +87,7 @@ function repair(w, p) {
   w.say(p, v ? 'Речі й авто полагоджено' : 'Речі полагоджено');
 }
 function go(w, p, x, z) {
+  delete p.sit;
   const H = w.map.cfg.size / 2 - 30; if (!Number.isFinite(x) || !Number.isFinite(z)) return; x = clamp(x, -H, H); z = clamp(z, -H, H);
   if (p.vehicle !== null) w.leaveCar(p); if (w.life) { w.life.visit(x, z); w.life.fresh = true; }
   let at = [x, z]; for (let r = 0; r < 60; r += 2) { const l = [...Array(r ? 12 : 1)].map((_, i) => [x + Math.cos(i * 0.52) * r, z + Math.sin(i * 0.52) * r]).find(([a, b]) => w.map.terrain.height(a, b) > 0.3 && !blocked(w, a, b, 0.6)); if (l) { at = l; break; } }

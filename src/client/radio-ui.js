@@ -3,7 +3,7 @@ import { allItems } from '../sim/inventory.js';
 import { STATIONS, TALK, dial, freqOf, mhz, tune } from '../sim/radio.js';
 
 /** Рація, яка є з собою: спершу ввімкнена. */
-export const myRadio = (me) => { let r = null; for (const i of allItems(me)) if (i.item === 'radio' && (!r || i.on)) r = i; return r; };
+export const myRadio = (me) => { if (me.gear.carry?.item === 'radio') return me.gear.carry; let r = null; for (const i of allItems(me)) if (i.item === 'radio' && (!r || i.on)) r = i; return r; };
 /** Панель рації (K): живлення, канали, частота, пошук, гучність. Клавіші працюють і тут. */
 export class RadioUI {
   constructor(root, act, binds) {

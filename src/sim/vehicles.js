@@ -1,4 +1,4 @@
-import { CRASH, MATTER } from './config.js';
+import { BATTERY, CRASH, MATTER } from './config.js';
 import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash } from './damage.js';
 import { partFor } from './items.js';
 import { hash2 } from './rng.js';
@@ -74,11 +74,16 @@ export const slotsOf = (type) => CAR_SLOTS.filter((s) => !(s === 'rad' && VEHICL
 /** Гніздо кришки спереду: у «Запорожця» там багажник. */
 export const frontLid = (type) => (VEHICLES[type].rear ? 'trunk' : 'hood');
 const NEED = { engine: 'двигуна', carb: 'карбюратора', gen: 'генератора', rad: 'радіатора', battery: 'акумулятора', plug: 'свічки запалювання', seat: 'сидіння водія' };
+/** Заряд акумулятора 0..1; нема акумулятора: 0. Новий без запису повний. */
+export const chargeOf = (v) => (v.att.battery ? v.att.battery.charge ?? 1 : 0);
+/** Чи є струм у салоні. */
+export const live = (v) => chargeOf(v) > 0;
 export const wheelCount = (v) => [1, 2, 3, 4].filter((i) => v.att[`wheel${i}`]).length;
 
 /** Чому не їде, або null. */
 export function carTrouble(v) {
   for (const s in NEED) if (v.att[s] === null) return `Немає ${NEED[s]}`;
+  if (chargeOf(v) < BATTERY.low) return 'Акумулятор сів: постав заряджений або заряди цей';
   if (v.hp <= 0) return 'Двигун розбитий, потрібен набір інструментів';
   if (wheelCount(v) < 4) return `Бракує коліс: ${4 - wheelCount(v)}`;
   if (v.fuel <= 0) return 'Порожній бак';
@@ -137,7 +142,7 @@ export function bareFrame(v) {
 /** Важку деталь треба знімати й ставити інструментами. Повертає, чому не вийде, або null. */
 export function mountTrouble(v, slot, part, putting) {
   const has = (s) => v.att[s];
-  if (v.driver !== null || Math.abs(v.speed) > 0.5) return 'Спершу зупини авто й вийди';
+  if (v.driver !== null || Object.keys(v.riders ?? {}).length || Math.abs(v.speed) > 0.5) return 'Спершу зупини авто й вийди';
   if (putting && v.att[slot]) return 'Спершу зніми стару деталь';
   if (putting && part.on && !has(part.on)) return 'Спершу постав двигун';
   if (!putting && slot === 'engine' && (has('carb') || has('gen'))) return 'Спершу зніми карбюратор і генератор';
@@ -155,6 +160,7 @@ export function makeCar(world, spot, ready) {
   const miss = ready ? [] : ['battery', 'plug', 'wheel1', 'wheel3'].filter(() => world.rng.chance(0.42));
   if (!ready) RARE.forEach(([s, c], i) => { if (hash2(spot.x, spot.z, 40 + i) < c) miss.push(s); });
   for (const s of slotsOf(type)) v.att[s] = miss.includes(s) ? null : world.make(partFor(s));
+  if (v.att.battery && !ready) v.att.battery.charge = Math.round((0.03 + hash2(spot.x, spot.z, 63) * 0.9) * 100) / 100; // покинуте авто: акумулятор міг і сісти
   return v;
 }
 

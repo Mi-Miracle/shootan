@@ -8,6 +8,7 @@ import { SEEKERS } from './relics.js';
 import { buildingAt } from './senses.js';
 import { clamp, hash2 } from './rng.js';
 import { batter } from './wear.js';
+import { aftermath, alarm, openSky, shockwave } from './storm.js';
 
 /*
  * Зсуви: місця, де природа збилася. Усе залежить від зерна світу й номера заграви (storm.n), тож мережі передавати нічого:
@@ -61,16 +62,15 @@ export function gifts(p) {
   const G = { rad: 0, bleed: 1, wind: 1, quiet: 1, fall: 1, thirst: 1, hunger: 1, hurt: 1, speed: 1, seen: 1, jump: 1, ward: 1, heal: 0, blood: 0, cold: 0, sink: 0, items: new Set() }; for (const it of leaks(p)) G.rad += ITEMS[it.item].rad;
   for (const it of finds(p)) { const d = ITEMS[it.item]; G.rad += d.rad * ITEMS[activator(p).item].leak; if (G.items.has(it.item)) continue; G.items.add(it.item); for (const k in d.gift) if (['cold', 'heal', 'blood', 'sink'].includes(k)) G[k] += d.gift[k]; else G[k] *= d.gift[k]; } return G;
 }
-const sheltered = (world, p) => (buildingAt(world, p.x, p.z) || p.y < world.map.terrain.height(p.x, p.z) - 1.5 ? 0 : p.vehicle !== null ? 0.5 : 1);
 
 /** Крок для гравця: доза, зсуви, камертон. Повертає { dh, cause, wind, bleed, thirst, hunger }. */
 export function stepRift(world, p, dt) {
   const S = world.storm; p.rad ??= 0;
-  if ((p.fieldIn = (p.fieldIn ?? 0) - dt) < 0) { p.fieldIn = 0.25; p.gift = gifts(p); p.field = Math.max(fieldAt(world, p.x, p.z), auraAt(world, p.x, p.z)); p.open = sheltered(world, p); listen(world, p); stepMeters(world, p); }
-  const G = p.gift, cover = p.vehicle !== null ? 0.5 : p.open ? 1 : 0.7, sky = S.k * p.open, W = stepRadiation(world, p, dt, cover, sky, G), guard = (1 - W.seal * 0.6) * (1 - W.hot * 0.2) * (1 - W.lead * 0.5);
+  if ((p.fieldIn = (p.fieldIn ?? 0) - dt) < 0) { p.fieldIn = 0.25; p.gift = gifts(p); p.field = Math.max(fieldAt(world, p.x, p.z), auraAt(world, p.x, p.z)); p.open = openSky(world, p); listen(world, p); stepMeters(world, p); }
+  const G = p.gift, cover = p.vehicle !== null ? 0.5 : p.open > 0.5 ? 1 : 0.7, sky = S.k * p.open, W = stepRadiation(world, p, dt, cover, sky, G), guard = (1 - W.seal * 0.6) * (1 - W.hot * 0.2) * (1 - W.lead * 0.5);
   const out = { dh: 0, cause: null, wind: G.wind * W.breath, bleed: G.bleed, thirst: G.thirst, hunger: G.hunger };
   if (p.rad > RIFT.hurtAt) { out.dh -= RIFT.hurt * (p.rad - RIFT.hurtAt) / (100 - RIFT.hurtAt); out.cause = 'rad'; out.wind *= 0.75; if ((p.vomitRad = (p.vomitRad ?? 20) - dt) < 0 && p.rad > 60 && !p.meds.settle) { p.vomitRad = world.rng.range(25, 50); p.food = Math.max(0, p.food - 5); p.water = Math.max(0, p.water - 6); world.emit({ type: 'vomit', player: p.id }); } }
-  if (S.phase === 'peak' && sky > 0.3) { out.dh -= RIFT.skyHurt * sky * guard; out.cause = 'sky'; }
+  if (S.phase === 'peak' && sky > 0.01) { out.dh -= RIFT.skyHurt * sky * guard; out.cause = 'sky'; }
   if (G.cold) p.warmth = clamp(p.warmth - G.cold * dt, 0, G.cold < 0 ? Math.max(p.warmth, 85) : 100); if (G.blood) p.blood = clamp(p.blood + G.blood * dt, 20, 100); if (G.heal > 0 ? p.hp < 100 : p.hp > 25) out.dh += G.heal;
   if (p.vehicle !== null || p.cheat?.fly) { p.rift = null; return out; }
   const a = riftsNear(world, p.x, p.z, 12).find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r && Math.abs(q.y - p.y) < 6); p.zapIn = Math.max(0, (p.zapIn ?? 0) - dt);
@@ -112,10 +112,12 @@ function listen(world, p) {
 
 /** Заграва, розряди від каміння й зомбі в зсувах. */
 export function stepStorm(world, dt) {
-  const S = world.storm; world.ticks = (world.ticks ?? 0) + dt; S.t -= dt;
+  const S = world.storm; world.ticks = (world.ticks ?? 0) + dt; S.t -= dt; if (S.rage > 0) S.rage -= dt;
+  if (S.phase === 'warn' && !S.soon && S.t < 25) { S.soon = true; world.emit({ type: 'storm', phase: 'soon' }); for (const p of world.players.values()) if (p.alive && p.open > 0.4) world.say(p, 'Чверть хвилини до заграви. Просто неба не вижити'); }
+  if (S.phase === 'peak') while ((S.wave ?? 0) < RIFT.waves.length && RIFT.peak - S.t >= RIFT.waves[S.wave ?? 0]) { S.wave = (S.wave ?? 0) + 1; shockwave(world, S.wave); }
   if (S.phase === 'calm' && S.t <= 0) startStorm(world);
-  else if (S.phase === 'warn' && S.t <= 0) { S.phase = 'peak'; S.t = RIFT.peak; world.emit({ type: 'storm', phase: 'peak' }); for (const p of world.players.values()) if (p.alive && p.open) world.say(p, 'Заграва палить шкіру. Під дах, негайно!'); }
-  else if (S.phase === 'peak' && S.t <= 0) { S.phase = 'calm'; S.t = world.rng.range(...RIFT.calm); S.n++; world.riftTaken.clear(); world.spent?.clear(); world.emit({ type: 'storm', phase: 'calm' }); for (const p of world.players.values()) if (p.alive) deed(world, p, 'storm'); for (const p of world.players.values()) world.say(p, 'Заграва згасла. Зсуви вже на нових місцях'); }
+  else if (S.phase === 'warn' && S.t <= 0) { S.phase = 'peak'; S.t = RIFT.peak; S.wave = 0; world.emit({ type: 'storm', phase: 'peak' }); for (const p of world.players.values()) if (p.alive && p.open > 0.02) world.say(p, p.open > 0.4 ? 'Заграва палить шкіру. Під дах, негайно!' : 'Небо дістає крізь вибите вікно. Відійди від нього'); }
+  else if (S.phase === 'peak' && S.t <= 0) { S.phase = 'calm'; S.t = world.rng.range(...RIFT.calm); S.n++; world.riftTaken.clear(); world.spent?.clear(); world.emit({ type: 'storm', phase: 'calm' }); for (const p of world.players.values()) if (p.alive) deed(world, p, 'storm'); for (const p of world.players.values()) world.say(p, 'Заграва згасла. Зсуви вже на нових місцях, а зомбі люті'); aftermath(world); }
   const to = S.phase === 'peak' ? 1 : S.phase === 'warn' ? 0.35 * (1 - S.t / RIFT.warn) : 0; S.k += clamp(to - S.k, -dt * 0.12, dt * 0.2);
   if ((world.riftIn = (world.riftIn ?? 0) - dt) > 0) return; world.riftIn = 0.2; world.spent ??= new Map();
   for (const p of world.players.values()) for (const a of riftsNear(world, p.x, p.z, 90)) if (!charged(world, a)) {
@@ -127,7 +129,7 @@ export function stepStorm(world, dt) {
     if (!s) world.spent.set(a.id, world.ticks + 2); world.emit({ type: 'zap', id: a.id, x: q.x, y: q.y + (z ? 1 : 0.1), z: q.z, from: a }); world.noise(a.x, a.z, 30); if (z) world.hurtZombie(z, 70, { id: null, kills: 0, x: a.x, z: a.z }, 0, 0, false);
   }
 }
-export function startStorm(world) { const S = world.storm; S.phase = 'warn'; S.t = RIFT.warn; world.emit({ type: 'storm', phase: 'warn' }); for (const p of world.players.values()) world.say(p, 'Небо міняє колір: іде заграва. Є трохи більше хвилини, шукай дах'); }
+export function startStorm(world) { const S = world.storm; S.phase = 'warn'; S.t = RIFT.warn; S.soon = false; alarm(world); world.emit({ type: 'storm', phase: 'warn' }); for (const p of world.players.values()) world.say(p, 'Небо міняє колір: іде заграва. Є півтори хвилини, шукай дах або підвал'); }
 /** Під загравою зомбі завмирають і дивляться вгору. */
 export const dazed = (world, z) => world.storm.phase === 'peak' && world.storm.k > 0.6 && z.state !== 'dead';
 export const radWord = (v) => (v < 15 ? 'сліди' : v < 45 ? 'помітна доза' : v < 70 ? 'променева хвороба' : 'смертельна доза');

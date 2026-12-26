@@ -1,6 +1,7 @@
 import { fence } from './haven.js';
 import { fillPerson, stepPerson } from './people.js';
 import { dazed } from './rift.js';
+import { fury } from './storm.js';
 import { ZOMBIE, PLAYER } from './config.js';
 import { fallIll, soil } from './health.js';
 import { findSpace, putInCargo } from './inventory.js';
@@ -108,7 +109,7 @@ export function stepZombie(world, z, dt) {
   // Зір наповнює настороженість поступово, а помічає лише коли вона повна. Слух керує станом search у senses.js
   z.sense -= dt;
   if (z.sense < 0) {
-    const tick = 0.2; z.sense = tick; const chase = z.state === 'chase', k = sees(world, z, near, nd, ZOMBIE.sight * (K.see ?? 1) * (chase ? ZOMBIE.chaseSight : 1), chase, K.low ? 0.5 : 1.55);
+    const tick = 0.2; z.sense = tick; const chase = z.state === 'chase', k = sees(world, z, near, nd, ZOMBIE.sight * (K.see ?? 1) * fury(world) * (chase ? ZOMBIE.chaseSight : 1), chase, K.low ? 0.5 : 1.55);
     if (chase) { if (k > 0) { z.target = near.id; z.lost = 0; z.tx = near.x; z.tz = near.z; } }
     else if (k > 0) {
       z.aware += (0.3 + k * 3.2) * tick;
@@ -127,7 +128,7 @@ export function stepZombie(world, z, dt) {
     else {
       if (z.lost < 1.2) { z.tx = p.x; z.tz = p.z; } // ще секунду «відчуває», куди побіг гравець
       if (z.lost > ZOMBIE.loseAfter) { z.state = 'search'; z.timer = 9; z.aware = 0.55; }
-      gx = z.tx; gz = z.tz; speed = z.speed;
+      gx = z.tx; gz = z.tz; speed = z.speed * (fury(world) > 1 ? 1.1 : 1);
       const car = p.vehicle === null ? null : world.carOf(p), d = car ? carDistance(car, z.x, z.z) + 0.75 : Math.hypot(p.x - z.x, p.z - z.z), up = p.y - z.y, reach = up < (K.low ? 0.6 : ZOMBIE.reachUp) && up > -1.6;
       const seek = car && d < 5 && z.id % 5 && Math.abs(car.speed) < 1.5 ? toDriverDoor(car, z.x, z.z) : null; if (seek) { gx = seek[0]; gz = seek[1]; } // більшість пробирається до дверей водія, решта б'є, куди дійшла
       if (K.scream && (z.screamIn -= dt) < 0 && z.lost < 1 && d < 45) { z.screamIn = 20; z.stun = 1.3; z.growl = 4; world.emit({ type: 'scream', id: z.id, x: z.x, y: z.y, z: z.z }); makeNoise(world, z.x, z.z, K.scream); } // кличе решту

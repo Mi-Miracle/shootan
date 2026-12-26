@@ -178,7 +178,8 @@ function handle(e) {
     case 'geiger': if (mine) sound.alarm3(); break;
     case 'probe': if (mine) { sound.hiss(0.03, 3400, 0.12, { type: 'bandpass', q: 3 }); [0.25, 0.4, 0.55].forEach((d, i) => sound.tone(0.07, 880 + i * 220, 880 + i * 220, 0.07, { type: 'square', top: 4200, delay: d })); } break;
     case 'quills': for (let i = 0; i < 3; i++) sound.hiss(0.12, 2600, 0.3, { type: 'bandpass', q: 2.5, end: 5200, pos: e, range: 40, delay: i * 0.045 }); break;
-    case 'storm': if (e.phase === 'warn') sound.siren(); break;
+    case 'storm': if (e.phase === 'warn' || e.phase === 'soon') sound.siren(); if (e.phase === 'peak') { sound.surge(0.5); sky.flash = 0.6; } break;
+    case 'wave': sky.flash = 1; sound.surge(1, me.open < 0.4); shake = Math.min(1.4, shake + (me.open > 0.4 ? 1.4 : 0.55)); if (me.open > 0.4) hud.sick(); break;
     case 'cast': sound.swing(); sound.splash(e, 0.6); break;
     case 'nibble': sound.splash(e, 1); fx.matter({ ...e, y: 0.03 }, 'water', 8, 0.8); break;
     case 'thrash': sound.splash(e, 0.7 + Math.min(1, e.kg / 6)); fx.matter({ ...e, y: 0.05 }, 'water', 8 + Math.min(18, e.kg * 3), 1.1); break;
@@ -288,7 +289,7 @@ function frame(now) {
     }
     sound.engine(!!car && !carTrouble(car) && mode === 'play' && me.alive, car?.speed, car?.throttle, car?.type);
     const base = 72 * Math.PI / 360, fov = lerp(72, Math.atan(Math.tan(base) / zoom) * 360 / Math.PI, vm.ads) + (car ? Math.min(8, Math.abs(car.speed) * 0.3) : me.pace > 5 ? 4 : 0); camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 12)); input.zoom = lerp(1, 1 / zoom, vm.ads);
-    sky.under = lerp(sky.under, down, Math.min(1, dt * 2.5)); sky.update(w.hour, p, t, w.weather.rain, w.storm.k);
+    sky.under = lerp(sky.under, down, Math.min(1, dt * 2.5)); sky.flash = Math.max(0, (sky.flash ?? 0) - dt * 0.9); sky.update(w.hour, p, t, w.weather.rain, w.storm.k);
     if (me.climb) { if (Math.floor(me.y / 0.31) !== rungAt) { rungAt = Math.floor(me.y / 0.31); if (mode === 'play') sound.rung(me.pace > 2 ? 1 : 0.6); } }
     else if (mode === 'play' && me.grounded && me.pace > 0.5) { walked += me.pace * dt; if (walked > (me.pace > 5 ? 2.5 : 1.75)) { walked = 0; sound.step(surface(me), me.crouched ? 0.35 : me.pace > 5 ? 1.3 : 0.8); } }
     if (me.alive && me.hp < 30 && mode === 'play' && (beat -= dt) < 0) { beat = 0.6 + me.hp / 45; sound.heart(); }

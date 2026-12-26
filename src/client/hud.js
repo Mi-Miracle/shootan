@@ -11,6 +11,7 @@ import { InventoryUI } from './inventory-ui.js';
 import { CheatMenu } from './cheatmenu.js';
 import { MapView } from './mapview.js';
 import { NotebookUI } from './notebook-ui.js';
+import { KeysUI } from './keys-ui.js';
 import { RadioUI, myRadio } from './radio-ui.js';
 import { TradeUI } from './trade-ui.js';
 import { havenBy } from '../sim/haven.js';
@@ -30,6 +31,8 @@ const ILL = { filter: ['', 'M4 6h16v3H4zM5.500 10.200h13V17a2 2 0 0 1-2 2h-9a2 2
 const clock = (h) => `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 export const lived = (h) => { const d = Math.floor(h / 24), r = Math.floor(h % 24); return `${d ? `${d} дн. ` : ''}${r} год.`; };
 
+/** Куди до найближчого укриття: стрілка відносно погляду й відстань. */
+const way = (me) => { const D = me.den; if (!D) return ''; const a = Math.atan2(D.x - me.x, -(D.z - me.z)) + me.yaw, k = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; return `. Укриття ${'↑↗→↘↓↙←↖'[k]} ${Math.max(5, Math.round(Math.hypot(D.x - me.x, D.z - me.z) / 5) * 5)} м`; };
 export class Hud {
   constructor(root, icons, map, act) {
     this.icons = icons; this.root = root;
@@ -48,13 +51,13 @@ export class Hud {
       <div class="nap" id="nap"></div>
       <div class="chat" id="chat"><div id="lines" role="log"></div><input id="saytext" type="search" maxlength="160" placeholder="Написати всім, Enter надсилає" aria-label="Чат" autocomplete="off" hidden></div>
       <div class="dead" id="dead" hidden><h1>Ти загинув</h1><p id="cause"></p><button id="athome" hidden>Повернутися додому</button><button id="again">Почати знову</button></div>`;
-    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
+    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do); this.keys = new KeysUI(root, act.do); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
     const names = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
     this.$('tape').innerHTML = [...Array(17)].map((_, i) => `<span class="${i % 2 ? 'm' : ''}">${names[i % 8]}</span>`).join('');
     this.$('again').onclick = () => act.respawn(); this.$('athome').onclick = () => act.respawn(true); this.$('tabs').onclick = (e) => { const t = e.target.dataset.t; if (t !== undefined) act.open(t || null); };
     this.trend = { t: 0 };
   }
-  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.notes.show(o === 'notes'); this.rig.show(o === 'radio'); this.shop.show(o === 'trade'); this.cheats.show(o === 'cheat', this.me); { const q = this.$('saytext'), on = o === 'chat'; q.hidden = !on; if (on) { q.value = ''; q.focus(); } else q.blur(); } this.$('tabs').hidden = !o || o === 'cheat' || o === 'chat' || o === 'trade'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); this.hud.classList.toggle('trade', o === 'trade'); }
+  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.notes.show(o === 'notes'); this.rig.show(o === 'radio'); this.keys.show(o); this.shop.show(o === 'trade'); this.cheats.show(o === 'cheat', this.me); { const q = this.$('saytext'), on = o === 'chat'; q.hidden = !on; if (on) { q.value = ''; q.focus(); } else q.blur(); } this.$('tabs').hidden = !o || o === 'cheat' || o === 'chat' || o === 'trade' || o === 'lock' || o === 'fob'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); this.hud.classList.toggle('trade', o === 'trade'); }
   set(key, val, fn) { if (this.sig[key] !== val) { this.sig[key] = val; fn(val); } }
   say(t) { this.cheats.say(t); const e = this.$('say'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   /** Голос із рації: рядок угорі, що тримається довше за звичайні підказки. */
@@ -77,7 +80,7 @@ export class Hud {
     const see = Math.round(Math.min(1, me.exposure ?? 0) * 20) * 5, loud = Math.round(Math.min(1, Math.sqrt((me.loud ?? 0) / 60)) * 20) * 5, look = me.watched >= 2 ? 'hunt' : me.watched > 0 ? 'spot' : '';
     this.set('ey', see, (v) => { const e = this.$('eye'); e.lastChild.style.width = `${v}%`; e.style.opacity = 0.45 + v / 180; }); this.set('ea', loud, (v) => { const e = this.$('ear'); e.lastChild.style.width = `${v}%`; e.style.opacity = 0.45 + v / 180; }); this.set('lk', look, (v) => { this.$('eye').className = v; });
     const S = world.storm, M = meterOf(me), told = M ? reading(me, M) : [], F = filtersOf(me), left = F.length ? Math.max(...F.map(filterLeft)) : null; this.set('vz', VISOR[me.gear.face?.item] ?? '', (v) => { this.$('visor').className = `visor ${v}`; }); this.set('nap', Math.round((this.nap = Math.max(me.action?.type === 'sleep' ? Math.min(1, me.action.t / me.action.dur * 1.05) : 0, (this.nap ?? 0) - dt * 0.35)) * 50), (v) => { this.$('nap').style.opacity = v / 50; });
-    const ills = [me.warmth < 45 && ['cold', me.warmth < 25], me.wet > 0.3 && ['wet', me.wet > 0.75], me.broken && ['broken', true], me.tie > 0 && ['tie', me.tie < 30], ...(M || me.rad > 45 ? [['rad', me.rad > 45 || told.some((q) => q[1]), M ? told.map((q) => q[0]).join(', ').replace(/^./, (c) => c.toUpperCase()) : 'Нудить, у роті смак металу']] : []), left !== null && left < 0.25 && ['filter', true, left <= 0 ? 'Фільтр забитий: зміни' : `Фільтра лишилося ${Math.ceil(left * 100)}%`], S.phase !== 'calm' && ['storm', true, S.phase === 'warn' ? `Заграва за ${Math.ceil(S.t / 5) * 5} с` : me.open ? 'Заграва! Шукай дах' : 'Заграва: перечекай тут'], ...Object.entries(me.ills).filter(([, l]) => l > 5).map(([k, l]) => [ILLS[k].fever || k === 'cold' ? 'heat' : 'sick', l >= 35, `${illName(k, l)}, ${stage(l)}`])].filter(Boolean);
+    const ills = [me.warmth < 45 && ['cold', me.warmth < 25], me.wet > 0.3 && ['wet', me.wet > 0.75], me.broken && ['broken', true], me.tie > 0 && ['tie', me.tie < 30], ...(M || me.rad > 45 ? [['rad', me.rad > 45 || told.some((q) => q[1]), M ? told.map((q) => q[0]).join(', ').replace(/^./, (c) => c.toUpperCase()) : 'Нудить, у роті смак металу']] : []), left !== null && left < 0.25 && ['filter', true, left <= 0 ? 'Фільтр забитий: зміни' : `Фільтра лишилося ${Math.ceil(left * 100)}%`], S.phase !== 'calm' && ['storm', true, S.phase === 'warn' ? `Заграва за ${Math.ceil(S.t / 5) * 5} с${way(me)}` : me.open ? `Заграва! Шукай дах${way(me)}` : 'Заграва: перечекай тут'], ...Object.entries(me.ills).filter(([, l]) => l > 5).map(([k, l]) => [ILLS[k].fever || k === 'cold' ? 'heat' : 'sick', l >= 35, `${illName(k, l)}, ${stage(l)}`])].filter(Boolean);
     this.set('il', JSON.stringify(ills), () => { this.$('ills').innerHTML = ills.map(([k, bad, name]) => `<div class="${bad ? 'bad' : ''}"><svg viewBox="0 0 24 24"><path d="${ILL[k][1]}"/></svg><span>${name ?? ILL[k][0]}</span></div>`).join(''); });
     this.set('hv', me.haven ?? '', (v) => { const e = this.$('haven'); e.hidden = !v; if (v) e.lastChild.textContent = havenBy(world.map, v)?.name ?? ''; });
     this.set('ck', clock(world.hour), (v) => { this.$('clock').textContent = v; });

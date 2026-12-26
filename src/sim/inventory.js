@@ -62,11 +62,12 @@ export const countItem = (p, item) => { let n = 0; for (const it of allItems(p))
 export const hasItem = (p, uid) => { for (const it of allItems(p)) if (it.uid === uid) return it; return null; };
 
 /** Забирає до n штук: спершу з рук, потім із сумок. Повертає, скільки забрали. */
-export function takeItem(p, item, n) {
+/** ok: котра саме з однакових речей годиться. */
+export function takeItem(p, item, n, ok = () => true) {
   let got = 0; const c = p.gear.carry;
-  if (c?.item === item) { got = Math.min(n, c.count); c.count -= got; if (!c.count) p.gear.carry = null; }
+  if (c?.item === item && ok(c)) { got = Math.min(n, c.count); c.count -= got; if (!c.count) p.gear.carry = null; }
   for (const c of containersOf(p)) for (const it of [...c.cargo].reverse()) {
-    if (it.item !== item || got >= n) continue;
+    if (it.item !== item || got >= n || !ok(it)) continue;
     const k = Math.min(n - got, it.count); it.count -= k; got += k;
     if (!it.count) c.cargo.splice(c.cargo.indexOf(it), 1);
   }

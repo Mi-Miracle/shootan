@@ -1,6 +1,7 @@
 import { deed } from './journal.js';
 import { homeAt } from './base.js';
-import { BASE, HUNT, SLEEP, hourLength } from './config.js';
+import { BASE, HUNT, SKILL, SLEEP, hourLength } from './config.js';
+import { grow } from './skills.js';
 import { ITEMS } from './items.js';
 import { buildingAt } from './senses.js';
 import { clamp } from './rng.js';
@@ -15,7 +16,7 @@ export function setSnare(world, p, f) {
 export function stepSnare(world, l, step) { const it = l.it; if (!(it.set > 0) || !world.farFromPlayers(l.x, l.z, HUNT.away) || (it.set -= step) > 0) return; it.set = 0; if (world.rng.chance(HUNT.luck)) it.caught = true; else it.sprung = true; }
 /** Знімає здобич із сильця: воно або лишається, або рветься. Повертає true, якщо річ оброблено. */
 export function emptySnare(world, p, f) {
-  const { it } = f; if (it.item !== 'snare') return false; const had = it.caught, was = it.set > 0; delete it.set; delete it.caught; if (it.sprung) { delete it.sprung; world.say(p, 'Сильце зрушене, але порожнє'); return false; } if (!had) { if (was) world.say(p, 'Сильце знято'); return false; }
+  const { it } = f; if (it.item !== 'snare') return false; const had = it.caught, was = it.set > 0; delete it.set; delete it.caught; if (it.sprung) { delete it.sprung; world.say(p, 'Сильце зрушене, але порожнє'); return false; } if (had) grow(world, p, 'hunt', SKILL.xp.fish); if (!had) { if (was) world.say(p, 'Сильце знято'); return false; }
   world.giveOrDrop(p, world.make('rawmeat', 2)); world.giveOrDrop(p, world.make('hide')); world.say(p, 'У сильці заєць: м\'ясо і шкурка твої'); world.emit({ type: 'gut', x: f.where.loot?.x ?? p.x, y: p.y, z: f.where.loot?.z ?? p.z }); if (!world.rng.chance(HUNT.wear)) return false;
   world.detach(p, f); world.say(p, 'У сильці був заєць. Дріт порвався'); return true;
 }

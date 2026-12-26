@@ -1,5 +1,6 @@
 import { RIFT, ZONE_LIFE } from './config.js';
 import { freeSpot } from './animals.js';
+import { cabinSky } from './carlock.js';
 import { havenAt } from './haven.js';
 import { ITEMS } from './items.js';
 import { pickMutant } from './mutants.js';
@@ -17,9 +18,9 @@ import { KINDS, makeZombie } from './zombies.js';
  * Дах рятує, але крізь вибиті вікна поруч небо дістає: відійди від вікна або забий його дошками.
  */
 
-/** Скільки неба падає на гравця: 1 просто неба, 0.5 в авто, 0 під дахом, трохи біля вибитого вікна. */
+/** Скільки неба падає на гравця: 1 просто неба, в авто менше, коли зачинено (cabinSky), 0 під дахом, трохи біля вибитого вікна. */
 export function openSky(world, p) {
-  if (p.y < world.map.terrain.height(p.x, p.z) - 1.5) return 0; const b = buildingAt(world, p.x, p.z); if (!b) return p.vehicle !== null ? 0.5 : 1;
+  if (p.y < world.map.terrain.height(p.x, p.z) - 1.5) return 0; const b = buildingAt(world, p.x, p.z); if (!b) { const v = p.vehicle === null ? null : world.carOf(p); return v ? cabinSky(v) : p.vehicle !== null ? 0.5 : 1; }
   let leak = 0; for (const q of b.panes ?? []) { if (q.whole && !world.broken.has(q.brk) || world.boarded?.(q)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < RIFT.leak[0] && Math.abs(q.y - p.y - 1) < 1.6) leak = Math.max(leak, RIFT.leak[1] * (1 - d / RIFT.leak[0])); } return leak;
 }
 

@@ -1,5 +1,6 @@
 import { deed } from './journal.js';
-import { FISHING } from './config.js';
+import { FISHING, SKILL } from './config.js';
+import { ease, grow } from './skills.js';
 import { ITEMS } from './items.js';
 import { allItems, findSpace, putInCargo, takeItem } from './inventory.js';
 import { clamp } from './rng.js';
@@ -52,7 +53,7 @@ export function cast(world, p, near) {
   const R = ITEMS[rod.item], lure = !!ITEMS[rod.att.hook.item].lure, dx = near.x - p.x, dz = near.z - p.z, d0 = Math.hypot(dx, dz) || 1, dir = [dx / d0, dz / d0]; let dist = d0; while (d0 < 3 && dist < R.throw * 0.6 && depthAt(world, p.x + dir[0] * (dist + 0.5), p.z + dir[1] * (dist + 0.5)) > 0.25) dist += 0.5;
   const bait = lure ? 'lure' : Object.keys(BAIT).find((k) => ITEMS[k] && takeItem(p, k, 1)); world.tidy(p); p.cool = 0.5;
   const a = p.action = { type: 'fish', t: 0, dur: 150, from: { x: p.x, z: p.z }, dir, dist, at: { x: 0, z: 0 }, bait: lure ? 'lure' : BAIT[bait] ?? null, float: !!rod.att.float, spin: lure }; move(a); a.depth = depthAt(world, a.at.x, a.at.z);
-  a.bite = world.rng.range(...FISHING.bite) * (a.bait ? FISHING.bait : 1) * (world.weather.rain > 0.15 ? 0.75 : 1); a.label = lure ? 'Веду блешню: тримай ЛКМ і підмотуй' : bait ? `Рибалю: наживка ${ITEMS[bait].name.toLowerCase()}` : 'Рибалю на порожній гачок'; world.emit({ type: 'cast', player: p.id, x: a.at.x, y: 0, z: a.at.z });
+  a.bite = world.rng.range(...FISHING.bite) * (a.bait ? FISHING.bait : 1) * ease(p, 'hunt', 'bite') * (world.weather.rain > 0.15 ? 0.75 : 1); a.label = lure ? 'Веду блешню: тримай ЛКМ і підмотуй' : bait ? `Рибалю: наживка ${ITEMS[bait].name.toLowerCase()}` : 'Рибалю на порожній гачок'; world.emit({ type: 'cast', player: p.id, x: a.at.x, y: 0, z: a.at.z });
 }
 const lose = (world, p, rod, s, text) => { rod.att[s] = null; if (text) world.say(p, text); };
 const end = (world, p) => { p.action = null; p.cool = 0.6; };
@@ -92,7 +93,7 @@ function land(world, p, rod, f) {
   const F = FISHING, l = rod.att.line, H = ITEMS[rod.att.hook.item], at = p.action.at, name = ITEMS[f.id].name; end(world, p); l.cond = Math.max(0, (l.cond ?? 100) - F.wear - f.kg * F.wearKg / ITEMS[l.item].hold); rod.cond = Math.max(1, (rod.cond ?? 100) - F.rodCatch);
   const it = world.make(f.id); if (ITEMS[f.id].stack === 1) it.kg = f.kg; const net = [...world.loot.values()].map((q) => q.it.item === 'keepnet' && Math.hypot(q.x - p.x, q.z - p.z) < F.net && q.it).find((n) => n && findSpace(n, it));
   if (net) { const s = findSpace(net, it); putInCargo(net, it, s.x, s.y, s.r); } else world.giveOrDrop(p, it);
-  const best = (p.catches ??= {})[f.id], rec = !best || f.kg > best.kg; p.catches[f.id] = { n: (best?.n ?? 0) + 1, kg: Math.max(best?.kg ?? 0, f.kg) }; deed(world, p, 'fish');
+  const best = (p.catches ??= {})[f.id], rec = !best || f.kg > best.kg; p.catches[f.id] = { n: (best?.n ?? 0) + 1, kg: Math.max(best?.kg ?? 0, f.kg) }; deed(world, p, 'fish'); grow(world, p, 'hunt', SKILL.xp.fish);
   world.say(p, `${name}, ${kgText(f.kg)}${best && rec ? ': твій рекорд!' : net ? ': у садку' : ''}`); if (l.cond <= 0) lose(world, p, rod, 'line', 'Волосінь зовсім перетерлася'); if (world.rng.chance(H.frail * (0.5 + f.kg / 4))) lose(world, p, rod, 'hook', `${H.name}: зламано`);
   world.tidy(p); world.emit({ type: 'landed', player: p.id, x: at.x, y: 0, z: at.z, kg: f.kg }); world.emit({ type: 'pickup', player: p.id });
 }

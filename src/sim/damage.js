@@ -1,4 +1,5 @@
 import { BREAK, CRASH, MATTER, MAUL } from './config.js';
+import { shielded } from './guard.js';
 import { VEHICLES, frontLid, toLocal, toWorld } from './vehicles.js';
 
 /* Руйнування: матеріали, крихкі речі у світі, вм'ятини, скло й деталі автомобілів. */
@@ -14,7 +15,7 @@ export const breakForce = (world, c) => { if (c.brk === undefined) return Infini
 /** Ламає річ. dx, dz: куди летять уламки, power: швидкість удару. */
 export function smash(world, id, dx = 0, dz = 0, power = 4, by = null) {
   if (world.replica || world.broken.has(id)) return false;
-  const o = world.map.breakables[id], B = BREAK[o.kind]; world.broken.add(id); world.brokenHp.delete(id); for (const c of o.cols) c.gone = true;
+  const o = world.map.breakables[id], B = BREAK[o.kind]; if (shielded(world, o, by)) return false; world.broken.add(id); world.brokenHp.delete(id); for (const c of o.cols) c.gone = true;
   world.emit({ type: 'break', id, kind: o.kind, mat: B.mat, x: o.x, y: o.y, z: o.z, dx, dz, power }); world.noise(o.x, o.z, B.noise, by); world.spill?.(id);
   for (const l of world.loot.values()) if (!l.fly && o.cols.some((c) => !c.cyl && l.x > c.minX - 0.1 && l.x < c.maxX + 0.1 && l.z > c.minZ - 0.1 && l.z < c.maxZ + 0.1 && Math.abs(l.y - c.maxY) < 0.2)) Object.assign(l, { vx: 0, vy: 0, vz: 0, grounded: false, fly: true }); // речі, що лежали зверху, падають
   if (B.mat === 'wood' && !B.tender && o.kind !== 'tree' && world.rng.chance(Math.min(1, o.vol * 14))) world.placeLoot(world.make('wood', o.vol > 0.5 ? 3 : 1), o.x + 0.3, o.y + 0.3, o.z);
@@ -24,7 +25,7 @@ export function smash(world, id, dx = 0, dz = 0, power = 4, by = null) {
 
 /** Удар зброєю чи кулею. Слабкий для цього матеріалу не лишає й сліду: бетон кулаком не зламати. */
 export function wound(world, id, dmg, dx, dz, by) {
-  const o = world.map.breakables[id], M = MATTER[o.mat], hit = dmg - M.guard; if (hit <= 0 || BREAK[o.kind].tender || world.broken.has(id)) return false;
+  const o = world.map.breakables[id], M = MATTER[o.mat], hit = dmg - M.guard; if (hit <= 0 || BREAK[o.kind].tender || world.broken.has(id) || shielded(world, o, by)) return false;
   const left = (world.brokenHp.get(id) ?? M.hp * o.vol) - hit; if (left <= 0) smash(world, id, dx, dz, 5, by); else world.brokenHp.set(id, left); return true;
 }
 

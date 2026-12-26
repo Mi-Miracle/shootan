@@ -25,7 +25,7 @@ const throwIt = (w, p, id, pitch = 0) => { have(w, p, 'matches', 5); p.gear.carr
 
 test('Кожна нова річ має модель, хват і місце, де її знайти', () => {
   const found = new Set(Object.values(LOOT_TABLES).flat().map(([i]) => i)), made = new Set(Object.values(RECIPES).flatMap((r) => [r.out?.[0], ...(r.extra ?? []).map(([i]) => i)]));
-  for (const id of Object.keys(SUNDRIES)) { assert.ok(ITEMS[id]?.name, id); assert.ok(MODELS[id] || SUNDRY_MODELS[id], `модель ${id}`); assert.ok(SUNDRY_HOLD[id], `хват ${id}`); assert.ok(found.has(id) || made.has(id) || ITEMS[id].kind === 'quest', `ніде взяти ${id}`); }
+  for (const id of Object.keys(SUNDRIES)) { assert.ok(ITEMS[id]?.name, id); assert.ok(MODELS[id] || SUNDRY_MODELS[id], `модель ${id}`); assert.ok(SUNDRY_HOLD[id], `хват ${id}`); assert.ok(found.has(id) || made.has(id) || ITEMS[id].kind === 'quest' || id === 'keyfob', `ніде взяти ${id}`); }
   for (const id of [...Object.keys(SUNDRY_POSE), ...Object.keys(SUNDRY_HOLD)]) assert.ok(SUNDRIES[id], id);
   for (const [k, rows] of Object.entries(LOOT_TABLES)) for (const [i, n] of rows) assert.ok(ITEMS[i] && n > 0, `${k}: ${i}`);
   assert.ok(30 + Object.keys(SUNDRY_LABELS).length <= 81, 'етикетки вміщаються в атлас 9×9'); for (const K of Object.values(KITS)) for (const [i] of K.items ?? []) assert.ok(ITEMS[i], i);

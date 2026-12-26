@@ -60,7 +60,7 @@ export class Effects {
     for (const l of this.tr) if (l.visible) { const u = l.userData; if (u.at >= u.d) { l.visible = false; continue; } u.at += dt * 420; const head = Math.min(u.at, u.d), tail = Math.max(0, u.at - 9); if (tail >= u.d) { l.visible = false; continue; } l.position.lerpVectors(u.from, u.to, (head + tail) / 2 / u.d); l.lookAt(u.to); l.scale.z = Math.max(0.05, head - tail); }
     this.p.forEach((q, i) => {
       if (q.life <= 0) { if (!q.off) { q.off = true; this.mesh.setMatrixAt(i, this.m.makeScale(0, 0, 0)); } return; }
-      q.off = false; q.life -= dt; q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const g = this.map.terrain.height(q.x, q.z) + 0.01;
+      q.off = false; q.life -= dt; q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const g = this.map.terrain.floor(q.x, q.z, q.y) + 0.01;
       if (q.y < g) { q.y = g; q.vy = q.vy < -1 ? -q.vy * q.b : 0; const k = q.b ? 0.6 : 0; q.vx *= k; q.vz *= k; q.w *= k; }
       q.a += q.w * dt; const k = Math.min(1, q.life * 4); this.m.compose(this.pv.set(q.x, q.y, q.z), this.q.setFromEuler(this.e.set(q.a, q.a * 0.7 + i, 0)), this.sv.set(q.sx * k, q.sy * k, q.sz * k)); this.mesh.setMatrixAt(i, this.m);
     });

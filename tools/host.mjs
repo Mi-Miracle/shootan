@@ -13,6 +13,7 @@ import { createGzip } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { Host } from '../src/net/host.js';
 import { NET } from '../src/net/wire.js';
+import { media } from './media.mjs';
 import { openWindow } from './play.mjs';
 import { TICK } from '../src/sim/config.js';
 import { ZoneMap } from '../src/sim/zone.js';
@@ -20,14 +21,16 @@ import { ZoneMap } from '../src/sim/zone.js';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
-export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 'server'), dist = join(root, 'dist'), port, password, log = console.log } = {}) {
+export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 'server'), dist = join(root, 'dist'), port, password, music, log = console.log } = {}) {
   mkdirSync(dir, { recursive: true }); const conf = join(dir, 'config.json'), file = join(dir, 'world.json'), had = read(conf), cfg = { port: NET.port, password: '', name: 'Шутан', ...had }; if (!had && !existsSync(conf)) writeFileSync(conf, JSON.stringify(cfg, null, 2)); if (port !== undefined) cfg.port = port; if (password !== undefined) cfg.password = password;
   if (!existsSync(join(dist, 'index.html'))) throw new Error('Гру ще не зібрано: спершу npm run build');
   log('Складаю світ...'); let saved = read(file); if (!saved && existsSync(file)) { copyFileSync(file, `${file}.bad`); saved = read(`${file}.old`); log('Збереження пошкоджене. Беру попереднє, пошкоджене лежить поруч: world.json.bad'); }
   const host = new Host({ map: new ZoneMap(), saved, key: cfg.password, name: cfg.name, log: (s) => log(`${new Date().toLocaleTimeString('uk')}  ${s}`) });
   const save = () => { try { const tmp = `${file}.tmp`; writeFileSync(tmp, JSON.stringify(host.save())); if (existsSync(file)) copyFileSync(file, `${file}.old`); renameSync(tmp, file); } catch (e) { log(`Не вдалося зберегти світ: ${e.message}`); } };
 
+  const M = media(music);
   const http = createServer((q, r) => {
+    if (M.handle(q, r)) return;
     const path = decodeURIComponent((q.url ?? '/').split('?')[0].replace(/%(?![0-9a-f]{2})/gi, '%25')); if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405); r.end(); return; }
     if (path === '/net.json') { r.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' }); r.end(JSON.stringify({ online: true, name: cfg.name, players: host.online(), locked: !!cfg.password })); return; }
     const f = normalize(join(dist, path === '/' ? 'index.html' : path)); if (!f.startsWith(dist + sep) || !existsSync(f) || !statSync(f).isFile()) { r.writeHead(404); r.end('Немає такого файлу'); return; }
@@ -38,14 +41,14 @@ export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 's
   ws.on('connection', (s, q) => {
     try { if (q.headers.origin && new URL(q.headers.origin).host !== q.headers.host) { s.close(); return; } } catch { s.close(); return; } // чужі сторінки сюди не під'єднуються
     s.alive = true; let bad = 0; const c = host.connect((m) => { if (s.readyState === 1) { if (s.bufferedAmount > 4e6) s.terminate(); else s.send(m); } }, () => s.close());
-    s.on('message', (d, bin) => { if (bin) return; try { host.receive(c, String(d)); } catch (e) { log(`Помилка від гравця: ${e.message}`); if (++bad > 20) s.close(); } }); s.on('pong', () => { s.alive = true; }); s.on('close', () => host.leave(c)); s.on('error', () => {});
+    s.on('message', (d, bin) => { try { if (bin) host.hear(c, d); else host.receive(c, String(d)); } catch (e) { log(`Помилка від гравця: ${e.message}`); if (++bad > 20) s.close(); } }); s.on('pong', () => { s.alive = true; }); s.on('close', () => host.leave(c)); s.on('error', () => {});
   });
   await new Promise((ok, no) => { http.once('error', no); http.listen(cfg.port, ok); });
 
   // Світ іде рівно 60 кроків за секунду; якщо комп'ютер не встигає, відстає, а не наздоганяє ривком
   let last = performance.now(), acc = 0, errs = 0; const beat = setInterval(() => { const now = performance.now(); acc = Math.min(0.2, acc + (now - last) / 1000); last = now; while (acc >= TICK) { acc -= TICK; try { host.step(); } catch (e) { if (errs++ < 5) log(`Помилка світу: ${e.stack}`); } } }, 1000 / 120);
   const keep = setInterval(() => { if (host.online()) save(); }, 60000), ping = setInterval(() => { for (const s of ws.clients) { if (!s.alive) { s.terminate(); continue; } s.alive = false; s.ping(); } }, 15000);
-  const stop = async () => { clearInterval(beat); clearInterval(keep); clearInterval(ping); for (const c of [...host.clients]) host.leave(c, 'Сервер зупинено'); save(); for (const s of ws.clients) s.terminate(); await new Promise((ok) => http.close(ok)); }; return { host, cfg, port: http.address().port, save, stop };
+  const stop = async () => { clearInterval(beat); clearInterval(keep); clearInterval(ping); M.stop(); for (const c of [...host.clients]) host.leave(c, 'Сервер зупинено'); save(); for (const s of ws.clients) s.terminate(); await new Promise((ok) => http.close(ok)); }; return { host, cfg, port: http.address().port, save, stop };
 }
 const lan = () => Object.values(networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')).map((a) => a.address);
 /** Тимчасова адреса для друзів через інтернет, якщо на комп'ютері є cloudflared. */

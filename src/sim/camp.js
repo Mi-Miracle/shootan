@@ -1,4 +1,5 @@
-import { CAMP } from './config.js';
+import { CAMP, SKILL } from './config.js';
+import { edge, grow } from './skills.js';
 import { boilDown, boilTime, wordFor } from './cooking.js';
 import { ITEMS } from './items.js';
 import { swallow } from './radiation.js';
@@ -97,7 +98,7 @@ export function nourish(world, p, d) {
 }
 /** Ковток із фляги чи казана або порція юшки. false: нема чого. */
 export function sip(world, p, it) {
-  if (it.soup) { const S = it.soup; p.food = Math.min(100, p.food + S.food); p.water = Math.min(100, p.water + (S.water ?? 10)); nourish(world, p, { warms: 15, ...S }); if (--it.soup.left <= 0) delete it.soup; return true; }
+  if (it.soup) { const S = it.soup; p.food = Math.min(100, p.food + S.food * edge(p, 'cook', 'dish')); grow(world, p, 'cook', SKILL.xp.meal); p.water = Math.min(100, p.water + (S.water ?? 10)); nourish(world, p, { warms: 15, ...S }); if (--it.soup.left <= 0) delete it.soup; return true; }
   if (!(it.water > 0)) return false;
   it.water -= 1; p.water = Math.min(100, p.water + CAMP.sip); if (it.hot > world.time) p.warmth = Math.min(100, p.warmth + CAMP.hotSip); if (it.dirty && !p.badWater && world.rng.chance(CAMP.dirty)) p.badWater = world.rng.range(25, 60); if (!it.water) it.dirty = false; return true;
 }

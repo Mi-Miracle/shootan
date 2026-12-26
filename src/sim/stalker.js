@@ -1,3 +1,4 @@
+import { DENS, denHash, denKind } from './dens.js';
 import { hash2 } from './rng.js';
 
 /*
@@ -68,4 +69,30 @@ export function placeRefuges(kit, roads, skip) {
       for (const more of [1.4, 3, 5]) { const off = r.w + W * Math.abs(nx) + D * Math.abs(nz) + more, x = a[0] + nx * off, z = a[1] + nz * off; if (skip(x, z)) break; if (kit.add(type, x, z, rot, size, { kind: h * 1e4 % 1 > 0.5 ? 1 : 0, c: Math.floor(h * 1e5 % 4), roadside: true }, { h: 2.6, gap: 1.2 })) break; }
     }
   }
+}
+
+/* Де є дах із цілими вікнами чи без вікон завжди, хоч що випаде зернові: відносно цих будівель рахуємо, де укриття бракує. Хати не рахуємо: у половини вибите вікно. */
+const SAFE = /^(panel|hall|shop|store|garage|pool|firehouse|station|works|turbines|church|hangar|cellar|bunker|ship|culture|barn)$/;
+/** Сховки (dens.js): землянки, погреби, підвали руїн, сухі колодязі. Від доріг не далі за cfg.near метрів, від будь-якої суші не далі за cfg.wild. Стоять лише на ділянках, де більше нічого з кімнатами нема, щоб номери речей у старих збереженнях не зсунулися. */
+export function placeShelters(kit, roads, terrain, cfg, skip) {
+  const { near, wild, size, chunk } = cfg, G = 600, grid = new Map(), cell = (v) => Math.floor(v / G), key = (x, z) => `${cell(x)}|${cell(z)}`, own = (x, z) => `${Math.floor((x + size / 2) / chunk)}|${Math.floor((z + size / 2) / chunk)}`;
+  const busy = new Set(), know = (x, z) => { const k = key(x, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x, z]); }; for (const s of kit.structs) { if (SAFE.test(s.type)) know(s.x, s.z); if (SAFE.test(s.type) || /^(house|bighouse|ruin|shed|barracks|unfinished)$/.test(s.type)) busy.add(own(s.x, s.z)); }
+  const far = (x, z) => { let d = Infinity; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const o of grid.get(`${cell(x) + i}|${cell(z) + j}`) ?? []) d = Math.min(d, Math.hypot(o[0] - x, o[1] - z)); return d; };
+  const bits = new Map(), H = (x, z) => { const i = Math.floor(x / 512), j = Math.floor(z / 512), k = `${i}|${j}`; let F = bits.get(k); if (!F) bits.set(k, F = terrain.feats(i * 512, j * 512, i * 512 + 512, j * 512 + 512)); return terrain.at(x, z, F); };
+  const W = 12, D = 12, edge = (v) => { const m = ((v + size / 2) % chunk + chunk) % chunk; return Math.min(m, chunk - m); };
+  /** Чи земля тут рівна: перепад на всій площі й під стінами. Повертає найнижчу точку або null. */
+  const level = (x, z, w, d) => { let lo = Infinity, hi = -Infinity; for (const [i, j] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { const y = H(x + i * w * 0.5, z + j * d * 0.5); lo = Math.min(lo, y); hi = Math.max(hi, y); if (lo < 2.2 || hi - lo > 1.1) return null; } for (const [i, j] of [[0, 0], [3, 3], [-3, 3], [3, -3], [-3, -3]]) { const y = H(x + i, z + j); if (y > hi + 0.25 || y < lo - 0.25) return null; } return lo; };
+  const put = (x, z, rot, roadside = false) => {
+    x = Math.round(x * 2) / 2; z = Math.round(z * 2) / 2; if (Math.max(Math.abs(x), Math.abs(z)) > size / 2 - 40 || busy.has(own(x, z)) || skip(x, z) || Math.min(edge(x), edge(z)) < 9) return false; const lo = level(x, z, W, D); if (lo === null) return false;
+    const type = denKind(denHash(x, z), lo > 4.4, roadside), { w, d, need } = DENS[type]; if (lo < need || !kit.add(type, x, z, rot, [w, d], { roadside }, { h: 3.4, gap: 2 })) return false; know(x, z); return true;
+  };
+  for (const r of roads) if (!r.street && r.kind !== 'rail') {
+    const at = (i) => { const a = r.pts[i], b = r.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, first = hash2(a[0], a[1], 46) > 0.5 ? 1 : -1; for (const side of [first, -first]) { const nx = -(b[1] - a[1]) / l * side, nz = (b[0] - a[0]) / l * side, wide = Math.abs(nz) > Math.abs(nx), rot = wide ? (nz > 0 ? 2 : 0) : nx > 0 ? 3 : 1; for (const more of [2, 6, 12]) { const off = r.w + (wide ? D : W) / 2 + more; if (put(a[0] + nx * off, a[1] + nz * off, rot, true)) return true; } } return false; };
+    let from = null; for (let i = 1; i < r.pts.length - 1; i++) {
+      const a = r.pts[i]; if (from === null) { if (far(...a) > near) from = i; else continue; } const go = Math.hypot(a[0] - r.pts[from][0], a[1] - r.pts[from][1]); if (go < near * 0.86 && i < r.pts.length - 2) continue;
+      let k = i; while (k > from && !at(k)) k--; if (k > from) { from = null; i = k; } else if (go > near * 1.5) from = i; // тут не стати ніде: річка, схил
+    }
+  }
+  const drop = (x, z, r) => { for (let i = 0; i < 26; i++) { const a = i * 2.4, d = r * Math.sqrt(i / 26); if (put(x + Math.cos(a) * d, z + Math.sin(a) * d, Math.floor(hash2(x, z, 48) * 4))) return true; } return false; };
+  for (const [step, over, r] of [[wild * 1.6, wild * 0.7, 150], [wild * 0.4, wild, wild * 0.6]]) for (let j = 0, z = -size / 2 + step / 2; z < size / 2; z += step * 0.866, j++) for (let x = -size / 2 + (j % 2 ? step : step / 2); x < size / 2; x += step) if (far(x, z) > over && H(x, z) > 2) drop(x, z, r);
 }

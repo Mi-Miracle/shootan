@@ -7,13 +7,15 @@ import { wornStats } from './wear.js';
 
 /*
  * Рація: { on, ch: канал 0..7, mem: частота кожного каналу в десятих МГц, vol: 1..3 }.
- * Канал лише пам'ятає частоту. Станції мовлять на своїх частотах: три записано з заводу, решту треба знайти настроюванням або пошуком.
+ * Канал лише пам'ятає частоту. Станції мовлять на своїх частотах: чотири записано з заводу, решту треба знайти настроюванням або пошуком.
+ * Перший канал порожній: на ньому перемовляються гравці. Чути одне одного можна на будь-якій спільній частоті (src/net/voice.js).
  */
 export const STATIONS = {
   weather: { f: 1443, name: 'Метеостанція' }, army: { f: 1451, name: 'Військові' }, stalkers: { f: 1458, name: 'Бродяги (Сталкери)' },
-  rescue: { f: 1465, name: 'Рятувальники' }, numbers: { f: 1472, name: 'Числова станція' }, music: { f: 1477, name: 'Музика' }, trade: { f: 1446, name: 'Торгова хвиля' },
+  rescue: { f: 1465, name: 'Рятувальники' }, numbers: { f: 1472, name: 'Числова станція' }, trade: { f: 1446, name: 'Торгова хвиля' },
 };
-const FACTORY = [1443, 1451, 1465, 1440, 1446, 1454, 1469, 1480];
+export const TALK = 1440;
+const FACTORY = [TALK, 1443, 1451, 1465, 1446, 1454, 1469, 1480];
 export const mhz = (f) => `${(f / 10).toFixed(1).replace('.', ',')}`;
 /** Рація з усіма полями: стара або щойно знайдена їх ще не має. */
 export function tune(r) { r.mem ??= [...FACTORY]; r.ch ??= 0; r.vol ??= 2; return r; }
@@ -52,7 +54,7 @@ export function broadcast(world, p, id = 'weather') {
     const q = by(world.map.places.filter((o) => ['military', 'army', 'checkpoint', 'duga', 'lab', 'camp'].includes(o.kind)), p).find(([o, d]) => d > o.r); if (!q) return 'Нуль, нуль, нуль. Кінець передачі';
     const a = Math.round((Math.atan2(q[0].x - p.x, -(q[0].z - p.z)) / Math.PI * 180 + 360) % 360); return `Увага. Азимут ${String(a).padStart(3, '0').split('').join('-')}. Дистанція ${String(Math.round(q[1] / 100)).padStart(2, '0').split('').join('-')}. Повторюю`;
   }
-  return '♪ ♪ ♪';
+  return 'Шипіння';
 }
 /** Погано чути: частина слів губиться в шумі. */
 export const garble = (rng, text, k) => (k > 0.7 ? text : text.split(' ').map((s) => (rng.next() < 0.75 - k * 0.8 ? '…' : s)).join(' ').replace(/(… ?)+/g, '… ').trim());
@@ -62,10 +64,10 @@ export function stepRadio(world, p, dt, r) {
   if (!r) { p.radioIn = 4; p.air = null; return; }
   const f = freqOf(r), s = signal(world, p, f), quiet = !!wornStats(p).hear; p.air = { f, id: s.id, k: s.k, vol: r.vol, quiet };
   if ((p.radioIn = (p.radioIn ?? 4) - dt) > 0) return; const loud = quiet ? 0 : [2, 6, 12][r.vol - 1];
-  if (!s.id) { p.radioIn = 6; if (loud > 2) world.noise(p.x, p.z, loud * 0.6, p); return; }
+  if (!s.id) { p.radioIn = 6; return; } // порожній ефір шумодав глушить: рацію можна тримати ввімкненою
   p.radioIn = world.rng.range(...RADIO.pause); const text = garble(world.rng, broadcast(world, p, s.id), s.k);
   world.emit({ type: 'radio', player: p.id, id: s.id, f, name: s.k > 0.7 ? STATIONS[s.id].name : '', text, k: s.k, vol: r.vol }); if (loud) world.noise(p.x, p.z, loud, p);
-  if (s.id !== 'music') { p.log = [{ t: world.time, f, text, name: s.k > 0.7 ? STATIONS[s.id].name : '' }, ...(p.log ?? []).filter((q) => q.text !== text)].slice(0, RADIO.log); }
+  p.log = [{ t: world.time, f, text, name: s.k > 0.7 ? STATIONS[s.id].name : '' }, ...(p.log ?? []).filter((q) => q.text !== text)].slice(0, RADIO.log);
 }
 
 /** Ручки рації. do: power, ch (n: на скільки каналів), to (n: номер каналу), freq (n: поділок), scan (n: напрямок), vol. */

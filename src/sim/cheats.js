@@ -28,6 +28,7 @@ export const FLAGS = {
 export const KITS = {
   combat: { name: 'Штурмовик', wear: ['opscore', 'warmask', 'ubacs', 'tacgloves', 'combatpants', 'assaultboots', 'carrier', 'raidpack'], mods: ['nvg', 'headset', 'ceramic', 'ceramic', 'magpouch', 'magpouch', 'magpouch', 'medpouch', 'kneepads', 'elbowpads', 'radio'], items: [['ak'], ['reddot'], ['silencer'], ['magak'], ['magak'], ['magak'], ['ammo545', 60], ['bandage', 4], ['medkit']] },
   base: { name: 'Власний дім', items: [['toolbox'], ['hammer'], ['board', 40], ['nails', 60], ['scrap', 16], ['wire', 8], ['bulb', 4], ['gen'], ['plug'], ['jerrycan', 2]] },
+  guard: { name: 'Замки й сигналізація', items: [['screwdriver'], ['codelock', 1], ['codelock', 1], ['codelock', 1], ['caralarm', 1], ['circuit', 6], ['wire', 6], ['cells', 8], ['scrap', 8]] },
   medic: { name: 'Медик', items: [['medkit'], ['bandage', 5], ['tourniquet'], ['suture'], ['pills', 4], ['painkillers', 4], ['charcoal', 3], ['bloodbag'], ['ivset'], ['bloodtest']] },
   camp: { name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 18], ['tripod'], ['spit'], ['grill'], ['rack'], ['logseat'], ['canopy'], ['hide', 2], ['rope', 2], ['rawmeat', 3]] },
   craft: { name: 'Майстер', items: [['toolbox'], ['hammer'], ['sewkit'], ['knife'], ['axe'], ['scrap', 8], ['wire', 6], ['nails', 40], ['cloth', 20], ['tanned', 8], ['rope', 4], ['board', 4], ['powder', 8], ['glue', 3], ['tin', 4], ['fat', 4], ['stick', 5]] },
@@ -53,7 +54,7 @@ export const KITS = {
   junk: { name: 'Мотлох на деталі', items: [['screwdriver'], ['phone'], ['remote'], ['calculator'], ['handheld'], ['camera'], ['cassetteplayer'], ['receiver'], ['laptop'], ['wallclock'], ['kettle'], ['iron'], ['hairdryer'], ['fan'], ['drill'], ['desklamp'], ['toycar'], ['rubberboot'], ['sewbox']] },
   keeps: { name: 'Речі на згадку', items: [['badge'], ['stamps'], ['silvercoin'], ['motanka'], ['puzzle'], ['cassette'], ['teddy'], ['medal'], ['pocketwatch'], ['oldphoto'], ['pysanka'], ['chessknight'], ['porcelain'], ['ring']] },
   money: { name: 'На базар', items: [['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['laptop'], ['camera'], ['veilgland'], ['medal']] },
-  tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
+  tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['motoroil'], ['coolant'], ['watercan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
 };
 
 const near = (p, r, i = 0) => { const a = p.yaw + i; return [p.x - Math.sin(a) * r, p.z - Math.cos(a) * r]; };

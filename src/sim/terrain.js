@@ -40,6 +40,9 @@ export class Terrain {
     return d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
   }
 
+  /** Під землею острова нічого не розкопано. */
+  floor(x, z) { return this.height(x, z); }
+
   slope(x, z) {
     const e = 2;
     return Math.hypot(this.height(x + e, z) - this.height(x - e, z), this.height(x, z + e) - this.height(x, z - e)) / (2 * e);

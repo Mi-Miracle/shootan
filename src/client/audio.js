@@ -133,7 +133,20 @@ export class Sound {
     const e = this.eng, t = c.currentTime, s = Math.abs(speed), gear = Math.min(3, Math.floor(s / 6.5)), rpm = on ? 0.28 + (s - gear * 6.5) / 6.5 * 0.55 + gear * 0.06 + Math.abs(gas) * 0.12 : 0.15, base = { niva: 62, volga: 54, bus: 48, zhiguli: 60, lanos: 72, pickup: 46, van: 50, zaz: 66, golf: 70, uaz: 49, raptor: 41, raptor2: 38, raptor3: 52 }[type] * (0.6 + rpm * 1.5);
     e.a.frequency.setTargetAtTime(base, t, 0.08); e.b.frequency.setTargetAtTime(base * 0.502, t, 0.08); e.f.frequency.setTargetAtTime(170 + rpm * 520 + Math.abs(gas) * 260, t, 0.08); e.g.gain.setTargetAtTime(on ? 0.075 + Math.abs(gas) * 0.055 : 0, t, on ? 0.12 : 0.25);
   }
-  starter() { for (let i = 0; i < 4; i++) this.tone(0.13, 95, 70, 0.22, { type: 'sawtooth', delay: i * 0.14 }); }
+  starter(pos) { for (let i = 0; i < 4; i++) this.tone(0.13, 95, 70, 0.22, { type: 'sawtooth', delay: i * 0.14, pos, range: 60 }); }
+  /** Двигун на холостих: один такт, main.js повторює. */
+  idle(pos, type) { const f = { raptor: 44, raptor2: 40, raptor3: 56 }[type] ?? 60; this.tone(0.17, f, f * 0.94, 0.2, { type: 'sawtooth', pos, range: 45, top: 320 }); this.hiss(0.15, 190, 0.1, { type: 'bandpass', end: 140, pos, range: 30 }); }
+  /** Сирена сигналізації, півтакту: два тони, далі виття вгору. */
+  wail(pos, n) { const k = Math.floor(n / 24) % 3, i = n % 4, f = k === 0 ? (i < 2 ? 1180 : 860) : k === 1 ? 760 + (n % 8) * 95 : (i % 2 ? 1420 : 1420); if (k === 2 && i % 2) return; this.tone(0.14, f, k === 1 ? f + 90 : f, 0.16, { type: 'square', pos, range: 220, top: 3400 }); }
+  /** Авто відгукується на брелок. */
+  chirp(pos, n = 1, loud = false) { for (let i = 0; i < n; i++) this.tone(0.07, 1950, 2250, loud ? 0.3 : 0.16, { type: 'square', pos, range: loud ? 160 : 90, top: 5200, delay: i * (loud ? 0.35 : 0.16) }); this.hiss(0.05, 900, 0.25, { type: 'bandpass', q: 2, pos, range: 25, delay: 0.03 }); }
+  /** Склопідіймач. */
+  glide(pos) { this.tone(0.9, 210, 178, 0.035, { type: 'sawtooth', pos, range: 14, top: 900 }); this.hiss(0.9, 1300, 0.05, { type: 'bandpass', q: 2, end: 1000, pos, range: 14 }); this.hiss(0.05, 300, 0.2, { pos, range: 18, delay: 0.9 }); }
+  /** Кнопка кодового замка й відповідь: прийнято чи ні. */
+  key(pos) { this.tone(0.06, 1480, 1480, 0.05, { type: 'square', top: 3600, pos }); }
+  code(ok) { if (ok) [0, 0.09].forEach((d, i) => this.tone(0.09, 1320 + i * 440, 1320 + i * 440, 0.06, { type: 'square', top: 4200, delay: d })); else this.tone(0.32, 210, 190, 0.09, { type: 'square', top: 1400 }); if (ok) this.hiss(0.05, 1300, 0.25, { type: 'bandpass', q: 3, delay: 0.2 }); }
+  /** Охоронний пристрій не пускає: тріск поля. */
+  buzz(pos, loud = false) { this.tone(loud ? 1.2 : 0.35, 118, 104, loud ? 0.3 : 0.16, { type: 'sawtooth', trem: 47, pos, range: loud ? 70 : 25, top: 1500 }); this.hiss(0.2, 3600, 0.1, { type: 'bandpass', q: 1.5, end: 1800, pos, range: 20 }); }
   crash(pos, k) { const v = Math.min(0.9, 0.25 + k * 0.05); this.hiss(0.35, 2600, v, { end: 200, pos }); this.tone(0.25, 110, 45, v, { type: 'square', pos }); this.hiss(0.6, 5200, v * 0.35, { type: 'highpass', delay: 0.05, pos }); }
   /** Звук руйнування за матеріалом. */
   break(pos, mat, k = 1) {
@@ -145,7 +158,6 @@ export class Sound {
   }
   thud(pos) { this.tone(0.4, 75, 32, 0.8, { pos, range: 110 }); this.hiss(0.7, 900, 0.45, { end: 160, pos, range: 110 }); }
   pop(pos) { this.hiss(0.05, 2400, 0.8, { end: 300, pos }); this.hiss(1.3, 5200, 0.14, { type: 'highpass', end: 2500, delay: 0.04, pos }); }
-  horn(pos) { for (const f of [370, 466]) this.tone(0.65, f, f, 0.32, { type: 'square', pos, range: 120 }); }
   /** Дверцята, шухляда або віко: дерево рипить, залізо брязкає. */
   open(pos, mat = 'wood', big = false) {
     if (mat === 'metal' || mat === 'steel') { this.hiss(0.035, 2600, 0.25, { type: 'bandpass', q: 3, pos, range: 30 }); this.tone(0.25, big ? 90 : 240, big ? 70 : 190, 0.12, { type: 'triangle', pos, range: 30 }); this.hiss(big ? 0.9 : 0.22, big ? 420 : 900, 0.16, { type: 'bandpass', q: 3, end: big ? 260 : 1300, pos, range: 30 }); } else { for (let i = 0; i < 5; i++) this.tone(0.07, 320 + i * 38 + Math.random() * 30, 300 + i * 45, 0.035, { type: 'sawtooth', delay: i * 0.055, pos, range: 25 }); this.hiss(0.12, 500, 0.16, { end: 200, delay: 0.3, pos, range: 25 }); }
@@ -160,7 +172,6 @@ export class Sound {
   /** Передача рації: клацання тангенти й голос крізь вузьку смугу. id: станція, k: чистота. */
   transmit(id, k = 1, vol = 2) {
     if (!this.ctx) return; const v = [0.4, 0.75, 1.1][vol - 1]; this.click(0, 0.16 * v);
-    if (id === 'music') return this.song(0.09 * v * k);
     if (id === 'numbers') for (let i = 0; i < 5; i++) this.tone(0.16, [660, 660, 880, 660, 550][i], [660, 660, 880, 660, 550][i], 0.09 * v * k, { delay: 0.25 + i * 0.24 });
     const d = this.speak('man', 'talk', { weather: 1, army: 2, stalkers: 3, rescue: 4, numbers: 5 }[id] ?? 0, 0.55 * v * k, { band: 1350, delay: id === 'numbers' ? 1.6 : 0.25 }) ?? 2; this.hiss(d + 0.4, 2100, 0.05 * v * (1.6 - k), { type: 'bandpass', q: 0.8, end: 1700 }); this.click(d + (id === 'numbers' ? 1.8 : 0.45), 0.16 * v);
   }
@@ -170,7 +181,7 @@ export class Sound {
     for (const [k, l] of S) { const f = 392 * 2 ** (k / 12), d = l * 0.42; for (const [q, w] of [[1, 1], [2.003, 0.35], [1.497, 0.18]]) this.tone(d * 1.25, f * q, f * q * 0.998, v * w, { type: 'triangle', delay: t, pos, range: 60 }); this.hiss(d, f * 2, v * 0.1, { type: 'bandpass', q: 3, delay: t, pos, range: 60 }); t += d; }
   }
   /** Тихе шипіння ввімкненої рації. a: p.air або null. */
-  air(a) { if (!this.ctx) return; const g = this.radioHum ??= Object.assign(this.loop(1900, 0), {}); g.f.type = 'bandpass'; g.g.gain.setTargetAtTime(a ? [0.004, 0.009, 0.016][a.vol - 1] * (1.35 - a.k) * (a.quiet ? 0.7 : 1) : 0, this.ctx.currentTime, 0.1); }
+  air(a) { if (!this.ctx) return; const g = this.radioHum ??= Object.assign(this.loop(1900, 0), {}); g.f.type = 'bandpass'; g.g.gain.setTargetAtTime(a ? [0.004, 0.009, 0.016][a.vol - 1] * (a.id ? 1.35 - a.k : 0.12) * (a.quiet ? 0.7 : 1) : 0, this.ctx.currentTime, 0.1); }
   ring(pos) { for (let i = 0; i < 9; i++) for (const f of [2050, 2710]) this.tone(0.09, f, f * 0.995, 0.5, { delay: i * 0.055, pos, range: 95, top: 6000 }); }
   wind() { for (let i = 0; i < 7; i++) this.click(i * 0.075, 0.07 + (i % 2) * 0.04); }
   flick() { this.hiss(0.05, 5200, 0.18, { type: 'highpass' }); this.click(0.02, 0.1); }

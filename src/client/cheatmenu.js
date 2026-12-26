@@ -1,7 +1,7 @@
 import { FLAGS, KITS } from '../sim/cheats.js';
 import { ITEMS } from '../sim/items.js';
 import { SPECIES } from '../sim/animals.js';
-import { VEHICLES } from '../sim/vehicles.js';
+import { CLASSES, VEHICLES } from '../sim/vehicles.js';
 import { SIDES } from '../sim/people.js';
 import { KINDS as EVENTS } from '../sim/happenings.js';
 import { KINDS } from '../sim/zombies.js';
@@ -25,7 +25,7 @@ export class CheatMenu {
         <div class="make"><select id="c-z" aria-label="Вид зомбі"><option value="">Будь-який зомбі</option>${opt(Object.fromEntries(Object.entries(KINDS).filter(([, K]) => !K.human)))}</select><button data-make="zombie">Один</button><button data-make="zombie" data-n="8">Вісім</button></div>
         <div class="make"><select id="c-s" aria-label="Чий загін">${opt(SIDES)}</select><button data-make="squad" data-n="3">Загін поруч</button></div>
         <div class="make"><select id="c-a" aria-label="Тварина">${opt(SPECIES)}</select><button data-make="animal">Створити</button></div>
-        <div class="make"><select id="c-v" aria-label="Авто">${opt(VEHICLES)}</select><button data-make="car">Створити</button></div>
+        <div class="make"><select id="c-v" aria-label="Авто">${CLASSES.map((c, i) => `<optgroup label="Клас «${c}»">${opt(Object.fromEntries(Object.entries(VEHICLES).filter(([, d]) => d.cls === i)))}</optgroup>`).join('')}</select><button data-make="car">Створити</button></div>
         <div class="make"><select id="c-e" aria-label="Подія">${opt(EVENTS)}</select><button data-make="happen">Подія поруч</button></div>
         <div class="row"><button data-do="home">Зайняти цей дім</button><button data-do="clear">Прибрати зомбі та хижаків поруч</button></div>
         <h3>Час і погода</h3><div class="row">${[['Світанок', 5.5], ['День', 13], ['Вечір', 19.5], ['Ніч', 0]].map(([n, h]) => `<button data-h="${h}">${n}</button>`).join('')}</div><div class="row"><button data-rain="0">Ясно</button><button data-rain="0.5">Дощ</button><button data-rain="1">Злива</button><button data-do="storm">Заграва</button><button data-do="grow">Дозріти врожай</button></div>

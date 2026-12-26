@@ -10,6 +10,7 @@ import { digStash, finishDig, readNote } from './stash.js';
 import { hurtAnimal, SPECIES, spawnAnimals, stepAnimal } from './animals.js';
 import { combos, inHands, isCloth, nearItems } from './combine.js';
 import { batter, firmness, guardOf, struck, wornList, wornStats } from './wear.js';
+import { finishPour, startPour } from './fluids.js';
 import { FIRE_LEVELS, FUEL, fireSlots, holdsWater, makeFire, maxFuel, modSlots, nourish, pour, sip, stepFires, stepHands } from './camp.js';
 import { burnOf, modeOf, stepGadgets, tweak } from './gadgets.js';
 import { sideOf, stepRadio, tune } from './radio.js';
@@ -18,6 +19,9 @@ import { METERS, freshRad, meterOf, swallow, vigour } from './radiation.js';
 import { ease, edge, grow, kept, skill, sneak } from './skills.js';
 import { FORTS, buildFort, fortSpot, homeOf, paneKey, razeFort, stepBase, useFort, wakeBase } from './base.js';
 import { clearGuests } from './guests.js';
+import { closed, gateway, hang, hold, lockAct, onLock, passes, stepGuard } from './guard.js';
+import { cabinAct } from './cabin.js';
+import { barred, carAct, fitAlarm, jolt, lidAt, stepCars, trip, useLid } from './carlock.js';
 import { makeHappen, stepHappen, wakeHappen } from './happenings.js';
 import { gifts, makeStorm, riftsNear, stepRift, stepStorm } from './rift.js';
 import { benchesAt, craftTime } from './benches.js';
@@ -43,6 +47,7 @@ import { ZoneLife } from './zonelife.js';
 import { burst, stepClouds, stepHaze, stoneHits } from './mutants.js';
 import { KINDS, fillBody, makePack, rollZombie, separateZombies, stepZombie } from './zombies.js';
 
+const COOKED = new Set(Object.values(ITEMS).map((d) => d.cooked).filter(Boolean)); // смажене й варене власноруч
 const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, ads: false };
 
 /**
@@ -202,11 +207,14 @@ export class World {
       case 'split': this.split(p, a.uid, a.n); break;
       case 'light': {
         const v = this.carOf(p);
-        if (v) { if (v.att.battery) v.lights = !v.lights; } else toggleLight(this, p);
+        if (v) { cabinAct(this, p, { do: 'lights' }); break; } toggleLight(this, p);
         this.emit({ type: 'click', player: id }); break;
       }
-      case 'horn': { const v = this.carOf(p); if (v?.att.battery) { this.noise(v.x, v.z, 60, p); this.emit({ type: 'horn', x: v.x, y: v.y, z: v.z }); } break; }
+      case 'cabin': cabinAct(this, p, a); break;
       case 'interact': this.interact(p); break;
+      case 'lock': lockAct(this, p, a); break;
+      case 'car': carAct(this, p, a); break;
+      case 'fluid': startPour(this, p, a.uid, a.what, a.it); break;
       case 'loot': this.lootBody(p, a.uid); break;
       case 'butcher': this.butcher(p, a.id); break;
       case 'craft': this.craft(p, a.id); break;
@@ -455,6 +463,8 @@ export class World {
     }
     if (it.item === 'chlorine') return this.purify(p);
     if (it.item === 'stashnote') return readNote(this, p, f);
+    if (it.item === 'keyfob') { this.emit({ type: 'fob', player: p.id, uid: it.car }); return; }
+    if (it.item === 'codelock') { hang(this, p); return; }
     if (it.item === 'map') { this.emit({ type: 'map', player: p.id }); return; }
     if (it.item === 'compass') { this.say(p, `Дивишся ${sideOf(-Math.sin(p.yaw), -Math.cos(p.yaw))}`); return; }
     if (d.kind === 'light') return this.lightTorch(p, it);
@@ -476,6 +486,7 @@ export class World {
     if (!mine && !d.vol) { this.takeItem(p, f); if (!hasItem(p, uid)) return; }
     if (d.kind === 'medical') { const bad = medTrouble(this, p, it, has); if (bad) { this.say(p, bad); return; } }
     if (d.kind === 'service' && !this.nearbyCars(p).length) { this.say(p, 'Підійди до автомобіля'); return; }
+    if (d.fluid) return startPour(this, p, this.nearbyCars(p)[0].uid, d.fluid, uid);
     p.action = { type: 'use', uid, item: it.item, target: gun, t: 0, dur: d.time * (d.kind === 'medical' ? deft(p, 'medic') * ease(p, 'heal', 'medic') : 1), ...(d.kind === 'book' ? { label: 'Читаю' } : d.kind === 'keep' ? { label: 'Розглядаю' } : {}) };
     this.emit({ type: 'use', player: p.id, kind: d.kind });
   }
@@ -573,6 +584,7 @@ export class World {
     const a = p.action; p.action = null;
     if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id);
     if (a.type === 'dig') return finishDig(this, p, a.id);
+    if (a.type === 'fluid') return finishPour(this, p, a);
     if (a.type === 'wrench') { grow(this, p, 'repair', SKILL.xp.wrench); return this.finishWrench(p, a); }
     if (a.type === 'skin') return this.finishSkin(p, a.id);
     if (a.type === 'forage') return a.wild ? this.finishWild(p, a) : this.finishForage(p, a.id);
@@ -593,11 +605,11 @@ export class World {
     if (d.kind === 'keep') { this.say(p, d.say); if (!p.trove?.[it.item]) { (p.trove ??= {})[it.item] = true; deed(this, p, 'keep'); } return; }
     if (d.gauge) { this.say(p, gaugeWord(p)); return; }
     if (d.kind === 'service') {
-      const v = this.nearbyCars(p)[0]; if (!v) return;
+      const v = this.nearbyCars(p)[0]; if (!v) return; if (d.alarm) { if (!fitAlarm(this, p, v)) return; if (!--it.count) this.detach(p, this.locate(p, it.uid)); this.tidy(p); return; }
       if (d.fuel) v.fuel = Math.min(VEHICLES[v.type].tank, v.fuel + d.fuel); else { v.hp = Math.min(100, v.hp + d.repair * edge(p, 'repair', 'care')); mend(v); grow(this, p, 'repair', SKILL.xp.service); }
       this.say(p, d.fuel ? `У баку ${Math.round(v.fuel)} л` : `Стан автомобіля: ${Math.round(v.hp)}%`);
     }
-    p.food = clamp(p.food + (d.food ?? 0) * (knows(p, 'cook') ? 1.15 : 1), 0, 100);
+    p.food = clamp(p.food + (d.food ?? 0) * (knows(p, 'cook') ? 1.15 : 1) * (d.food > 0 ? edge(p, 'cook', 'dish') : 1), 0, 100); if (COOKED.has(it.item)) grow(this, p, 'cook', SKILL.xp.meal);
     p.water = clamp(p.water + (d.water ?? 0), 0, 100);
     p.hp = clamp(p.hp + (d.heal ?? 0), 0, 100);
     if (d.kind === 'medical') { const bad = medTrouble(this, p, it, has); if (bad) { this.say(p, bad); return; } }
@@ -613,10 +625,12 @@ export class World {
 
   // ---------- взаємодія ----------
   /** Відчинені шафи, скрині й контейнери на відстані руки. */
-  nearbyBoxes(p) { return p.vehicle !== null || !this.boxes.size ? [] : [...this.boxes.values()].filter((b) => Math.abs(b.x - p.x) < 3 && Math.abs(b.z - p.z) < 3 && Math.abs(b.y - p.y) < 1.7 && Math.hypot(b.x - p.x, b.z - p.z) < BOXES.reach + (b.pockets[0] > 7 ? 0.6 : 0)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); }
+  /** Чи лежить річ на чужій приватній території або в замкненій скрині. */
+  foreign(p, o) { if (!this.homes.length) return false; if (o.box?.startsWith?.('home:')) { const f = this.forts.find((q) => q.kind === 'chest' && `home:${q.home}` === o.box); return !!f && !passes(this, p, f); } return !!closed(this, p, o.x, o.y, o.z); }
+  nearbyBoxes(p) { return p.vehicle !== null || !this.boxes.size ? [] : [...this.boxes.values()].filter((b) => !this.foreign(p, b) && Math.abs(b.x - p.x) < 3 && Math.abs(b.z - p.z) < 3 && Math.abs(b.y - p.y) < 1.7 && Math.hypot(b.x - p.x, b.z - p.z) < BOXES.reach + (b.pockets[0] > 7 ? 0.6 : 0)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); }
   /** Авто, яке механік бачить зі свого місця: у крамницю машину не заведеш. */
   nearbyFixable(p) { return this.vehicles.filter((v) => Math.hypot(v.x - p.x, v.z - p.z) < 16 && Math.abs(v.speed ?? 0) < 0.5).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null; }
-  nearbyCars(p) { return this.vehicles.filter((v) => p.vehicle === v.uid || (Math.abs(p.y - v.y) < 2 && carDistance(v, p.x, p.z) < 1.9)).sort((a, b) => carDistance(a, p.x, p.z) - carDistance(b, p.x, p.z)); }
+  nearbyCars(p) { return this.vehicles.filter((v) => p.vehicle === v.uid || (Math.abs(p.y - v.y) < 2 && carDistance(v, p.x, p.z) < 1.9 && !barred(p, v) && !this.foreign(p, v))).sort((a, b) => carDistance(a, p.x, p.z) - carDistance(b, p.x, p.z)); }
 
   /** На що дивиться гравець. Клієнт бере це для підказки. */
   /** Чи нічого не затуляє точку на речі. Сама річ не рахується: упритул точка буває всередині неї. */
@@ -638,6 +652,7 @@ export class World {
     for (const z of this.zombies) if (z.side && Math.abs(z.x - p.x) < 4 && Math.abs(z.z - p.z) < 4 && Math.abs(z.y - p.y) < 2 && talkable(z, p)) test('folk', z.face, z.x, clamp(eye, z.y + 0.6, z.y + 1.6), z.z, 3.6);
     for (const b of this.map.banks ?? []) if (Math.abs(b.x - p.x) < 4 && Math.abs(b.z - p.z) < 4) test('bank', b, b.x, b.y + 0.7, b.z, 2.6);
     for (const f of this.forts) if (Math.abs(f.x - p.x) < 5 && Math.abs(f.z - p.z) < 5 && Math.abs(f.y - p.y) < 3.2 && f.kind !== 'boards') { const [fx, fz] = f.w ? [clamp(p.x + dx * 1.2, f.x - Math.abs(Math.cos(f.rot)) * f.w / 2, f.x + Math.abs(Math.cos(f.rot)) * f.w / 2), clamp(p.z + dz * 1.2, f.z - Math.abs(Math.sin(f.rot)) * f.w / 2, f.z + Math.abs(Math.sin(f.rot)) * f.w / 2)] : [f.x, f.z]; test('fort', f, fx, f.w ? clamp(eye, f.y + 0.3, f.y + 2) : f.kind === 'bulb' ? f.y - 0.3 : f.y + 0.4, fz, BASE.take); }
+    if (best?.kind === 'fort' && onLock(this, p, best.ref, eye, dx, dy, dz)) best = { kind: 'lock', ref: best.ref };
     if (!best) for (const f of this.forts) if (f.kind === 'boards' && Math.abs(f.x - p.x) < 3 && Math.abs(f.z - p.z) < 3) test('fort', f, f.x, clamp(eye, f.y, f.y + f.h), f.z, 2.2);
     for (const b of this.nearbyBoxes(p)) if (b.kind === 'evcrate') test('crate', b, b.x, b.y + 0.4, b.z, 3);
     if (best) return best;
@@ -653,7 +668,7 @@ export class World {
     if (best) return best;
     if (!p.climb) for (const l of this.map.ladders) if (Math.abs(l.x - p.x) < 2.5 && Math.abs(l.z - p.z) < 2.5 && this.onLadder(p, l, 1.7)) test('ladder', l, l.x, clamp(eye, l.y0 + 0.4, l.y1), l.z, 2.8);
     if (best) return best;
-    for (const v of this.vehicles) { const t = rayCar(v, p.x, eye, p.z, dx, dy, dz); if (t !== null && t < 2.6) return { kind: 'car', ref: v }; }
+    for (const v of this.vehicles) { const t = rayCar(v, p.x, eye, p.z, dx, dy, dz); if (t !== null && t < 2.6) return { kind: 'car', ref: v, part: v.att.seat === null ? null : lidAt(v, p.x, p.z) }; }
     const far = ITEMS[p.gear.carry?.item]?.test ? ITEMS[p.gear.carry.item].throw : 0; if (dy < (far ? -0.09 : -0.25) && eye < 3 + far * 0.4) { const t = eye / -dy, x = p.x + dx * t, z = p.z + dz * t; if (t < Math.max(3.4, far) && this.map.terrain.height(x, z) < -0.1) return { kind: 'pond', ref: { x, z } }; }
     for (const c of [...this.map.soft.near(p.x, p.z, 1.6), ...this.map.col.near(p.x, p.z, 1.6)]) { // кущ, з якого ламають палиці, і каміння під ногами
       const o = c.brk !== undefined && !c.gone && this.map.breakables[c.brk]; if (!o || !FORAGE[o.kind]) continue;
@@ -666,19 +681,22 @@ export class World {
     }
     if (best) return best;
     for (const c of this.map.col.near(p.x, p.z, 2)) { const o = c.brk !== undefined && !c.gone && this.map.breakables[c.brk]; if (o && !o.ruin && SLEEP.beds.includes(o.kind)) test('bed', o, o.x, o.y + 0.5, o.z, 2.6); }
+    if (!best) { const f = gateway(this, p); if (f) return { kind: 'ward', ref: f }; } // межа чужої території: набрати код
     return best;
   }
 
   interact(p) {
     if (p.action?.type === 'fish') return reel(this, p); const f = this.findInteract(p);
     if (!f || p.action) return;
+    if (f.kind === 'ward' || f.kind === 'lock') return this.emit({ type: 'keypad', player: p.id, id: f.ref.id });
+    if (!['folk', 'fort', 'exit', 'crate'].includes(f.kind) && this.homes.length && Number.isFinite(f.ref?.x) && closed(this, p, f.ref.x, f.ref.y ?? p.y, f.ref.z)) { this.say(p, 'Це чужа приватна територія'); return; }
     if (f.kind === 'folk') { const r = f.ref; if (!TRADERS[r.kind] && !givesWork(r)) chat(this, p, r); else { if (TRADERS[r.kind]) counterOf(this, r); this.emit({ type: 'shop', player: p.id, id: f.ref.id }); } return; }
     if (f.kind === 'bank') return this.openBank(p, f.ref);
     if (f.kind === 'crate') return this.emit({ type: 'open', player: p.id, uid: f.ref.uid, mat: 'metal', big: false, x: f.ref.x, y: f.ref.y + 0.5, z: f.ref.z });
     if (f.kind === 'fort') return useFort(this, p, f.ref);
     if (f.kind === 'bed') return lieDown(this, p);
     if (f.kind === 'exit') return this.leaveCar(p);
-    if (f.kind === 'car') return this.enterCar(p, f.ref);
+    if (f.kind === 'car') return f.part ? useLid(this, p, f.ref, f.part) : this.enterCar(p, f.ref);
     if (f.kind === 'ladder') return this.grabLadder(p, f.ref);
     if (f.kind === 'well') return this.drinkAt(p, false);
     if (f.kind === 'tap') return this.useTap(p, f.ref);
@@ -692,10 +710,10 @@ export class World {
     if (f.kind === 'fire') return this.useFire(p, f.ref);
     if (f.kind === 'stash') return digStash(this, p, f.ref);
     if (f.kind === 'plot') return tend(this, p, f.ref);
-    if (f.kind === 'wild') { p.action = { type: 'forage', wild: f.ref, t: 0, dur: FORAGE.wild, label: `Збираю: ${ITEMS[f.ref.item].name.toLowerCase()}` }; this.emit({ type: 'rustle', x: f.ref.x, y: f.ref.y + 0.2, z: f.ref.z, kind: 'bush' }); return; }
+    if (f.kind === 'wild') { p.action = { type: 'forage', wild: f.ref, t: 0, dur: FORAGE.wild * ease(p, 'gather', 'pluck'), label: `Збираю: ${ITEMS[f.ref.item].name.toLowerCase()}` }; this.emit({ type: 'rustle', x: f.ref.x, y: f.ref.y + 0.2, z: f.ref.z, kind: 'bush' }); return; }
     if (FORAGE[f.kind]) {
       if (this.pickedOf(f.ref.id) >= FORAGE[f.kind].max) { this.say(p, isFruit(f.kind) ? 'Плоди вже зібрано, нові виростуть згодом' : f.kind === 'bush' ? 'З цього куща вже все обламано' : 'Дрібного каміння тут більше немає'); return; }
-      p.action = { type: 'forage', id: f.ref.id, high: isFruit(f.kind), t: 0, dur: FORAGE[f.kind].time, label: isFruit(f.kind) ? 'Збираю плоди' : f.kind === 'bush' ? 'Ламаю палицю' : 'Збираю каміння' }; this.emit({ type: 'rustle', x: f.ref.x, y: f.ref.y + 0.6, z: f.ref.z, kind: f.kind }); return;
+      p.action = { type: 'forage', id: f.ref.id, high: isFruit(f.kind), t: 0, dur: FORAGE[f.kind].time * ease(p, 'gather', 'pluck'), label: isFruit(f.kind) ? 'Збираю плоди' : f.kind === 'bush' ? 'Ламаю палицю' : 'Збираю каміння' }; this.emit({ type: 'rustle', x: f.ref.x, y: f.ref.y + 0.6, z: f.ref.z, kind: f.kind }); return;
     }
     if (f.kind === 'pump') {
       const v = this.vehicles.filter((c) => carDistance(c, f.ref.x, f.ref.z) < 6).sort((a, b) => carDistance(a, f.ref.x, f.ref.z) - carDistance(b, f.ref.x, f.ref.z))[0];
@@ -707,7 +725,7 @@ export class World {
   }
 
   /** Чи забите вікно дошками. */
-  boarded(q) { return this.sealed.size > 0 && this.sealed.has(paneKey(q)); }
+  boarded(q) { return !!q.nailed || this.sealed.size > 0 && this.sealed.has(paneKey(q)); }
   // ---------- вода й сховища ----------
   /** Набирає посудину або п'є з рук. Брудну воду знезаражує таблетка, якщо вона є. */
   drinkAt(p, dirty) {
@@ -735,12 +753,12 @@ export class World {
   startOpen(p, o) {
     if (p.action || (!this.boxes.get(o.id)?.mine && forbidsLoot(this, p, o))) return; const K = STORES[o.kind], seen = this.boxes.has(o.id);
     const pick = K.tool && !seen && has(p, 'lockpick'); if (K.tool && !seen && !pick && !has(p, K.tool)) { this.say(p, `${K.name} замкнено: потрібна ${ITEMS[K.tool].name.toLowerCase()} або відмички`); return; }
-    if (pick) { p.action = { type: 'open', id: o.id, pick: true, t: 0, dur: PICKS.time * deft(p, 'locks'), label: 'Підбираю відмичку' }; this.emit({ type: 'click', player: p.id }); return; }
-    p.action = { type: 'open', id: o.id, t: 0, dur: seen ? 0.2 : o.ruin ? K.time * 0.6 : K.time, label: K.tool && !seen ? 'Ламаю замок' : `Відчиняю: ${K.name.toLowerCase()}` }; if (K.time > 1 && !seen) this.emit({ type: 'rustle', x: o.x, y: o.y + 0.6, z: o.z });
+    if (pick) { p.action = { type: 'open', id: o.id, pick: true, t: 0, dur: PICKS.time * deft(p, 'locks') * ease(p, 'locks', 'pick'), label: 'Підбираю відмичку' }; this.emit({ type: 'click', player: p.id }); return; }
+    p.action = { type: 'open', id: o.id, t: 0, dur: seen ? 0.2 : (o.ruin ? K.time * 0.6 : K.time) * (K.tool ? ease(p, 'locks', 'pick') : 1), label: K.tool && !seen ? 'Ламаю замок' : `Відчиняю: ${K.name.toLowerCase()}` }; if (K.time > 1 && !seen) this.emit({ type: 'rustle', x: o.x, y: o.y + 0.6, z: o.z });
   }
   finishOpen(p, id, pick) {
-    if (pick && !this.boxes.has(id)) { if (!has(p, 'lockpick')) return; if (this.rng.chance(PICKS.snap * (knows(p, 'locks') ? 0.33 : 1))) { takeItem(p, 'lockpick', 1); this.tidy(p); this.say(p, 'Відмичка зламалася'); this.emit({ type: 'snap', x: p.x, y: p.y + 1, z: p.z }); return; } deed(this, p, 'pick2'); }
-    const o = this.map.breakables[id]; if (!o || this.broken.has(id) || Math.hypot(o.x - p.x, o.z - p.z) > 4) return; const K = STORES[o.kind], b = openStore(this, o);
+    if (pick && !this.boxes.has(id)) { if (!has(p, 'lockpick')) return; if (this.rng.chance(PICKS.snap * (knows(p, 'locks') ? 0.33 : 1) * ease(p, 'locks', 'snap'))) { grow(this, p, 'locks', SKILL.xp.fail); takeItem(p, 'lockpick', 1); this.tidy(p); this.say(p, 'Відмичка зламалася'); this.emit({ type: 'snap', x: p.x, y: p.y + 1, z: p.z }); return; } deed(this, p, 'pick2'); grow(this, p, 'locks', SKILL.xp.pick); }
+    const o = this.map.breakables[id]; if (!o || this.broken.has(id) || Math.hypot(o.x - p.x, o.z - p.z) > 4) return; const K = STORES[o.kind]; if (K.tool && !pick && !this.boxes.has(id)) grow(this, p, 'locks', SKILL.xp.fail); const b = openStore(this, o);
     this.emit({ type: 'open', player: p.id, uid: b.uid, mat: K.mat, big: K.time > 1, x: o.x, y: o.y + 0.7, z: o.z }); this.noise(o.x, o.z, pick ? PICKS.noise : K.tool ? 22 : K.mat === 'metal' ? 9 : 6, p);
   }
   spill(id) { const o = this.map.breakables[id]; if (o) spill(this, o); }
@@ -749,12 +767,14 @@ export class World {
   nearbyFires(p) { return p.vehicle !== null ? [] : this.fires.filter((f) => Math.abs(f.y - p.y) < 1.5 && Math.hypot(f.x - p.x, f.z - p.z) < 3); }
   /** Скільки вже взято з цього куща чи каменя. */
   pickedOf(id) { const q = this.picked.get(id); return !q || (this.time - q.t) * TIME.secondsPerHour > FORAGE.regrow ? 0 : q.n; }
-  finishWild(p, { wild: w }) { if (this.pickedOf(w.key) || Math.hypot(w.x - p.x, w.z - p.z) > 4) return; const n = HARVEST[w.item]; this.picked.set(w.key, { n, t: this.time }); deed(this, p, 'pick'); this.giveOrDrop(p, this.make(w.item, Math.max(1, n + this.rng.int(-1, 1)))); this.tidy(p); this.emit({ type: 'pickup', player: p.id }); }
+  finishWild(p, { wild: w }) { if (this.pickedOf(w.key) || Math.hypot(w.x - p.x, w.z - p.z) > 4) return; const n = HARVEST[w.item]; this.picked.set(w.key, { n, t: this.time }); deed(this, p, 'pick'); this.giveOrDrop(p, this.make(w.item, Math.max(1, n + this.rng.int(-1, 1)) + this.bonus(p))); grow(this, p, 'gather', SKILL.xp.pluck * 1.5); this.tidy(p); this.emit({ type: 'pickup', player: p.id }); }
   /** Чи на цьому місці вже нема чого брати: так це знає й картинка. */
   bare(key) { const n = this.pickedOf(key); return typeof key === 'string' ? n > 0 : n >= (FORAGE[this.map.breakables[key]?.kind]?.max ?? Infinity); }
+  /** Вправний збирач часом бере на одне більше. */
+  bonus(p) { return this.rng.chance(SKILL.gain.yield * skill(p, 'gather')) ? 1 : 0; }
   finishForage(p, id) {
     const o = this.map.breakables[id], F = o && FORAGE[o.kind], n = this.pickedOf(id); if (!F || this.broken.has(id) || n >= F.max || Math.hypot(o.x - p.x, o.z - p.z) > 4) return;
-    this.picked.set(id, { n: n + F.n, t: this.time }); if (isFruit(o.kind)) deed(this, p, 'pick'); this.giveOrDrop(p, this.make(F.item, F.n)); this.noise(o.x, o.z, 9, p); this.emit({ type: 'forage', id, kind: o.kind, x: o.x, y: o.y + 0.7, z: o.z }); this.tidy(p); this.emit({ type: 'pickup', player: p.id });
+    this.picked.set(id, { n: n + F.n, t: this.time }); if (isFruit(o.kind)) deed(this, p, 'pick'); this.giveOrDrop(p, this.make(F.item, F.n + this.bonus(p))); grow(this, p, 'gather', SKILL.xp.pluck); this.noise(o.x, o.z, 9, p); this.emit({ type: 'forage', id, kind: o.kind, x: o.x, y: o.y + 0.7, z: o.z }); this.tidy(p); this.emit({ type: 'pickup', player: p.id });
   }
   /** Що піде під воду: те, що в руках, а коли пити не хочеться, то будь-яка порожня посудина. */
   /** Кидає таблетку в брудну воду: у вказану посудину або в першу-ліпшу з собою. */
@@ -841,6 +861,7 @@ export class World {
   join(p) {
     if (p.action || p.vehicle !== null) return;
     const f = this.findInteract(p), c = burden(p);
+    if (f?.kind === 'car' && c && (c.item === 'water' || holdsWater(c)) && !c.soup) return startPour(this, p, f.ref.uid, 'water', c.uid);
     if (f?.kind === 'car' && c) return this.useItem(p, c.uid);
     if (f?.kind !== 'loot') return;
     const { it } = f.ref; if (combos(this, p, it).length) this.combine(p, it.uid); else this.put(p, it.uid, { kind: 'gear', slot: 'carry' });
@@ -857,7 +878,7 @@ export class World {
   finishCraft(p, id, uid) {
     const rag = RECIPES[id].cloth && this.locate(p, uid ?? clothOf(p)?.uid); if ((rag && !isCloth(rag.it)) || !canCraft(p, id, nearItems(this, p), rag)) return;
     const R = RECIPES[id], at = R.frame && this.frameSpot(p); if (R.frame && !at) { this.say(p, 'Тут замало місця'); return; } if (rag) this.detach(p, rag); if (R.fort && !buildFort(this, p, R.fort)) return;
-    for (const [i, n] of Object.entries(R.need)) this.spend(p, i, n); deed(this, p, R.cat === 'strip' ? 'strip' : 'craft'); if (R.cat !== 'food') grow(this, p, 'repair', Math.min(9, R.time * SKILL.xp.craft));
+    for (const [i, n] of Object.entries(R.need)) this.spend(p, i, n); deed(this, p, R.cat === 'strip' ? 'strip' : 'craft'); grow(this, p, R.cat === 'food' ? 'cook' : 'repair', Math.min(9, R.time * SKILL.xp.craft));
     if (R.out) { const it = this.make(...R.out, { dye: ITEMS[R.out[0]].panel && ['raw', 0], ammo: ITEMS[R.out[0]].mag ? 0 : undefined }), I = ITEMS[it.item]; if ((I.onStick || I.kind === 'light') && !p.gear.carry && p.vehicle === null) { this.hold(p, null); p.gear.carry = it; } else this.giveOrDrop(p, it); if (it.count && !hasItem(p, it.uid)) this.say(p, `${ITEMS[it.item].name}: на землі, руки зайняті`); }
     for (const [i, n] of R.extra ?? []) this.giveOrDrop(p, this.make(i, n)); if (R.back) this.giveOrDrop(p, this.make(R.back)); if (R.plot) { const s = bedSpot(this, p); if (s) digBed(this, p, s); }
     if (at) this.vehicles.push(makeCar(this, { ...at, type: R.frame, frame: true, yaw: p.yaw + Math.PI / 2 }, false));
@@ -872,12 +893,12 @@ export class World {
     const a = this.carcass(p, id); if (!a || p.action || p.vehicle !== null) return; if (a.side) { this.say(p, 'Це людина. Обшукати можна, різати ні'); return; }
     if (!Object.keys(ITEMS).some((t) => ITEMS[t].sharp && has(p, t))) { this.say(p, 'Потрібне щось гостре: ніж, сокира, мачете'); return; }
     const S = SPECIES[a.type], n = S ? Object.values(S.give).reduce((q, k) => q + k, 0) : 7;
-    p.action = { type: 'skin', id, t: 0, dur: (2 + n * 0.25) * deft(p, 'hunt'), label: `Розбираю: ${S?.name ?? KINDS[a.kind].name}` }; this.emit({ type: 'use', player: p.id, kind: 'service' });
+    p.action = { type: 'skin', id, t: 0, dur: (2 + n * 0.25) * deft(p, 'hunt') * ease(p, 'hunt', 'skin'), label: `Розбираю: ${S?.name ?? KINDS[a.kind].name}` }; this.emit({ type: 'use', player: p.id, kind: 'service' });
   }
   finishSkin(p, id) {
     const a = this.carcass(p, id); if (!a) return;
     const S = SPECIES[a.type], big = a.kind === 'brute' ? 2 : 1, list = S ? this.animals : this.zombies, lay = (it) => this.placeLoot(it, a.x + this.rng.range(-0.8, 0.8), a.y + 0.4, a.z + this.rng.range(-0.8, 0.8)); let left = 0;
-    list.splice(list.indexOf(a), 1); if (S?.give.rawmeat && knows(p, 'hunt')) { const it = this.make('rawmeat'); if (!this.stow(p, it, false)) lay(it); }
+    list.splice(list.indexOf(a), 1); grow(this, p, 'hunt', S ? SKILL.xp.skin : SKILL.xp.skin / 3); if (S?.give.rawmeat && this.rng.chance(SKILL.gain.trophy * skill(p, 'hunt'))) { const it = this.make('rawmeat'); if (!this.stow(p, it, false)) lay(it); } if (S?.give.rawmeat && knows(p, 'hunt')) { const it = this.make('rawmeat'); if (!this.stow(p, it, false)) lay(it); }
     for (const [i, n] of Object.entries(S?.give ?? { rotmeat: 3 * big, rotorgan: 1, bone: 2 * big, fat: big })) for (let k = n, m = ITEMS[i].stack ?? 1; k > 0; k -= m) { const it = this.make(i, Math.min(m, k)); if (!this.stow(p, it, false)) { lay(it); left++; } }
     if (!S) { for (const it of [...Object.values(a.att), ...a.cargo]) if (it) lay(it); if (!p.gear.hands) { soil(p, 30); this.say(p, 'Без рукавиць: гниль потрапила в подряпини, потрібен антисептик'); } }
     if (left) this.say(p, 'Не все влізло: решта лежить поруч'); this.tidy(p); this.emit({ type: 'gut', x: a.x, y: a.y, z: a.z }); this.emit({ type: 'pickup', player: p.id });
@@ -920,16 +941,16 @@ export class World {
   hurtAnimal(a, dmg, p, dx, dz) { hurtAnimal(this, a, dmg, p, dx, dz); }
 
   enterCar(p, v) {
-    if (v.driver !== null) return;
+    if (v.driver !== null) return; if (barred(p, v)) { this.say(p, 'Замкнено'); return trip(this, v, p); } if (v.alarm?.on) v.alarm.on = false;
     if (v.att.seat === null) { this.say(p, 'Немає сидіння водія'); return; }
     const c = p.gear.carry; if (c) { p.gear.carry = null; if (!this.stow(p, c, true, false)) { if (bulky(c)) this.dropNear(p, c); else p.gear.carry = c; } } p.action = null;
-    v.driver = p.id; v.settled = false; p.vehicle = v.uid; p.crouched = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
-    this.emit({ type: 'enter', player: p.id, x: v.x, y: v.y, z: v.z }); const t = carTrouble(v); this.say(p, t ?? `${VEHICLES[v.type].name}: ${DRIVES[DRIVE[v.type].drive]} привід`);
+    v.driver = p.id; v.cut = false; v.settled = false; p.vehicle = v.uid; p.crouched = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
+    this.emit({ type: 'enter', player: p.id, x: v.x, y: v.y, z: v.z }); const t = carTrouble(v); this.say(p, t ?? `${VEHICLES[v.type].name}: ${DRIVES[DRIVE[v.type].drive]} привід`); if (v.idle > 0) v.idle = 0;
   }
   leaveCar(p) {
     const v = this.carOf(p); p.vehicle = null;
     if (!v) return;
-    v.driver = null; v.throttle = 0;
+    v.driver = null; v.throttle = 0; v.horn = false;
     const d = VEHICLES[v.type], side = d.wid / 2 + 0.55;
     for (const [lx, lz] of [[-side, 0], [side, 0], [0, d.len / 2 + 0.6], [0, -d.len / 2 - 0.6]]) {
       const [x, z] = toWorld(v, lx, lz);
@@ -947,7 +968,7 @@ export class World {
   /** Речі на відстані руки, для списку «Поруч». */
   nearbyLoot(p) {
     const out = [];
-    for (const l of this.loot.values()) if (l.fuse === undefined && Math.abs(l.x - p.x) < 3 && Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z) < PLAYER.reach && this.map.col.clear(p.x, p.y + 1, p.z, l.x, l.y + 0.15, l.z)) out.push(l);
+    for (const l of this.loot.values()) if (l.fuse === undefined && Math.abs(l.x - p.x) < 3 && Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z) < PLAYER.reach && this.map.col.clear(p.x, p.y + 1, p.z, l.x, l.y + 0.15, l.z) && !this.foreign(p, l)) out.push(l);
     return out;
   }
 
@@ -972,7 +993,7 @@ export class World {
     p.stamina = clamp(p.stamina + (fast ? -c.climbTire : c.staminaRegen * 0.5) * dt, 0, 100); p.x += (x - p.x) * k; p.z += (z - p.z) * k; p.vx = p.vy = p.vz = 0; p.y += v * dt; p.pace = Math.abs(v); p.grounded = true; p.landing = 0;
     const was = p.rung ?? 0; p.rung = Math.floor(p.y / 0.62); if (p.rung !== was) this.emit({ type: 'rung', player: p.id, x, y: p.y, z });
     if (v > 0 && p.y >= l.y1) { p.climb = null; p.climbWait = 0.5; p.x = l.x - l.nx * l.over; p.z = l.z - l.nz * l.over; p.y = l.y1 + 0.02; }
-    else if (v < 0 && p.y <= Math.max(l.y0, this.map.terrain.height(p.x, p.z))) { p.y = Math.max(l.y0, this.map.terrain.height(p.x, p.z)); p.climb = null; p.climbWait = 0.5; }
+    else if (v < 0 && p.y <= Math.max(l.y0, this.map.terrain.floor(p.x, p.z, p.y))) { p.y = Math.max(l.y0, this.map.terrain.floor(p.x, p.z, p.y)); p.climb = null; p.climbWait = 0.5; }
   }
 
   /** Верх невисокої перешкоди попереду, на яку можна залізти, або 0. */
@@ -1015,7 +1036,9 @@ export class World {
     p.input = { ...p.input, fire }; return sprint;
   }
   /** Один крок руху: авто, яке він веде, і він сам. */
-  advance(p, I, dt) { const v = p.vehicle === null ? null : this.carOf(p); if (v?.driver === p.id) stepCar(this, v, dt); return this.movePlayer(p, I, dt); }
+  advance(p, I, dt) { const v = p.vehicle === null ? null : this.carOf(p); if (v?.driver === p.id) this.drive(v, dt); return this.movePlayer(p, I, dt); }
+  /** Крок авто: водій не заїде на чужу приватну територію. */
+  drive(v, dt) { const { x, z } = v; stepCar(this, v, dt); if (v.driver !== null && this.homes.length) { const p = this.players.get(v.driver); if (p) hold(this, p, v, x, z); } }
 
   stepPlayer(p, dt) {
     const c = PLAYER;
@@ -1027,7 +1050,7 @@ export class World {
   /** Сам рух, без решти життя: його ж повторює екран гравця онлайн. Повертає, чи біжить. */
   movePlayer(p, I, dt) {
     const c = PLAYER; let sprint = false; p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54);
-    const v = p.vehicle === null ? null : this.carOf(p);
+    const v = p.vehicle === null ? null : this.carOf(p), fromX = p.x, fromZ = p.z;
     if (v) {
       p.x = v.x; p.y = v.y; p.z = v.z; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; if (Math.abs(v.speed) > 0.5) deed(this, p, 'drive', Math.abs(v.speed) * dt); p.stamina = Math.min(100, p.stamina + c.staminaRegen * dt);
     } else if (p.cheat?.fly) { p.vehicle = null; stepFly(this, p, dt); }
@@ -1046,12 +1069,12 @@ export class World {
       const load = burden(p) && bulky(p.gear.carry);
       sprint = I.sprint && moving && mz > 0.3 && !p.crouched && !p.winded && (!I.ads || this.weaponOf(p).melee) && !wading && p.action?.type !== 'use' && !load;
       let speed = wading ? c.swim : p.crouched ? c.crouch : sprint ? c.sprint : c.walk;
-      if ((I.ads && !this.weaponOf(p).melee) || p.action) speed *= 0.62; else if (load) speed *= HANDS.slow;
+      if ((I.ads && !this.weaponOf(p).melee) || p.action) speed *= 0.62; else if (load) speed *= 1 - (1 - HANDS.slow) * ease(p, 'force', 'load');
       if (p.cheat?.fast) speed *= 3; speed *= (1 - wornStats(p).slow) * (p.gift?.speed ?? 1); if (p.hp < 25 && !numb(p)) speed *= 0.85;
       if (p.broken) { speed *= limp(p); if (!p.meds.morphine) sprint = false; }
       if (sprint && p.action?.type === 'rounds') p.action = null; // побіг: набивати ніколи
-      const steep = p.grounded ? this.map.terrain.height(p.x, p.z) >= p.y - 0.05 ? this.map.terrain.slope(p.x, p.z) : 0 : 0; if (steep > 0.5) speed *= Math.max(0.35, 1.5 - steep); // круті схили сповільнюють
-      p.stamina = clamp(p.stamina + (sprint ? (p.meds.rush ? 0 : -c.staminaDrain) : (moving ? 0.7 : 1) * c.staminaRegen * (p.wind ?? 1)) * dt, 0, 100);
+      const steep = p.grounded ? this.map.terrain.floor(p.x, p.z, p.y) >= p.y - 0.05 ? this.map.terrain.slope(p.x, p.z) : 0 : 0; if (steep > 0.5) speed *= Math.max(0.35, 1.5 - steep); // круті схили сповільнюють
+      p.stamina = clamp(p.stamina + (sprint ? (p.meds.rush ? 0 : -c.staminaDrain * ease(p, 'endure', 'drain')) : (moving ? 0.7 : 1) * c.staminaRegen * (p.wind ?? 1) * edge(p, 'endure', 'wind')) * dt, 0, 100);
 
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = (mx * cos - mz * sin) * speed, wz = (-mx * sin - mz * cos) * speed;
@@ -1073,7 +1096,7 @@ export class World {
       if (p.landing > 4) this.noise(p.x, p.z, SENSES.land * this.quietness(p), p);
       if (p.landing > 9.5) { this.hurt(p, (p.landing - 9.5) * 11 * (p.gift?.fall ?? 1) * (p.meds.spring ? 0.4 : 1), 'fall'); if (p.alive && this.rng.chance((p.landing - 9) * 0.3 * (p.gift?.fall ?? 1))) { p.broken = true; this.say(p, 'Зламано ногу, потрібна шина'); } }
     }
-    return sprint;
+    if (!v && this.homes.length) hold(this, p, p, fromX, fromZ); return sprint;
   }
 
   /** Решта життя: чуття, хвороби, голод, справи, зброя. */
@@ -1085,8 +1108,9 @@ export class World {
     if ((p.benchIn = (p.benchIn ?? 0) - dt) < 0) { p.benchIn = 0.3; p.benches = benchesAt(this, p); }
     stepSurvival(this, p, dt); stepDirty(this, p, dt); stepHands(this, p, dt); let radio = null; for (const i of allItems(p)) if (i.on && i.item === 'radio') radio = i; stepRadio(this, p, dt, radio);
     const ill = stepHealth(this, p, dt), rift = stepRift(this, p, dt), haze = stepHaze(this, p, dt, wornStats(p).air), effort = sprint ? 1.8 : 1; if (!p.alive) return; p.wind = ill.wind * rift.wind;
-    p.food = Math.max(0, p.food - c.foodPerSec * effort * ill.hunger * rift.hunger * dt);
-    p.water = Math.max(0, p.water - c.waterPerSec * effort * ill.thirst * rift.thirst * dt);
+    const thrift = ease(p, 'endure', 'thrift'); if (sprint) grow(this, p, 'endure', SKILL.xp.run * dt); { const v = p.vehicle === null ? null : this.carOf(p), s = v ? Math.abs(v.speed) : 0; if (s > 4) grow(this, p, 'drive', SKILL.xp.road * s * dt); }
+    p.food = Math.max(0, p.food - c.foodPerSec * effort * thrift * ill.hunger * rift.hunger * dt);
+    p.water = Math.max(0, p.water - c.waterPerSec * effort * thrift * ill.thirst * rift.thirst * dt);
     let dh = ill.dh + rift.dh + haze, cause = rift.cause ?? (haze ? (p.haze ? 'acid' : 'psy') : ill.cause ?? 'starve');
     if (!p.food) dh -= c.starvePerSec;
     if (!p.water) { dh -= c.starvePerSec; cause = 'thirst'; }
@@ -1120,7 +1144,7 @@ export class World {
       const free = p.cheat?.ammo; if (!free) { s.ammo--; s.cond = Math.max(0, (s.cond ?? 100) - (def.auto ? 0.09 : 0.25) * (def.wear ?? 1)); }
       const mz = s.att?.muzzle, life = mz && ITEMS[mz.item].life; if (life && !free && (mz.left = (mz.left ?? life) - 1) <= 0) { s.att.muzzle = null; this.say(p, `${ITEMS[mz.item].name}: розвалився`); this.emit({ type: 'click', player: p.id }); }
       if (!free && s.cond < 75 && this.rng.chance(((75 - s.cond) / 75) ** 2 * 0.07 * (def.tough ?? 1) * ease(p, 'aim', 'jam'))) s.jam = true;
-    } else if (p.stamina < (hard ? def.tire * HEAVY.tire : 6)) return; else p.stamina -= def.tire * (hard ? HEAVY.tire : 1);
+    } else if (p.stamina < (hard ? def.tire * HEAVY.tire : 6)) return; else p.stamina -= def.tire * (hard ? HEAVY.tire : 1) * ease(p, 'force', 'tire');
     p.cool = def.rate * (hard ? HEAVY.rate : 1);
     if (def.melee) { p.strike = { t: p.cool * (def.wind ?? 0.28), hard, def: hard ? { ...def, damage: def.damage * HEAVY.damage, range: def.range + HEAVY.reach, noise: def.noise * 1.4, hard } : def, item: s && def.name !== FISTS.name ? s.item : 'fists', uid: s?.uid }; this.emit({ type: 'windup', player: p.id, item: p.strike.item, hard, long: p.cool }); return; } // удар влучає після замаху
 
@@ -1144,7 +1168,7 @@ export class World {
   /** Мить, коли зброя ближнього бою долітає до цілі. */
   strike(p, def, item, uid) {
     const eye = p.y + (p.crouched ? PLAYER.crouchEye : PLAYER.eye), cp = Math.cos(p.pitch); this.through = [];
-    const h = this.trace(p, p.x, eye, p.z, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp, def);
+    const h = this.trace(p, p.x, eye, p.z, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp, { ...def, damage: def.damage * edge(p, 'force', 'blow') }); if (h.kind === 'flesh') grow(this, p, 'force', SKILL.xp.blow);
     this.emit({ type: 'melee', player: p.id, item, x: p.x, y: eye, z: p.z, hits: [h, ...this.through] }); this.noise(p.x, p.z, def.noise, p);
     const it = h.kind && uid && hasItem(p, uid); if (!it) return; it.cond = Math.max(0, (it.cond ?? 100) - 0.35 * (def.wear ?? 1)); // лезо тупиться, держак тріскає
     if (!it.cond && def.brittle) { this.detach(p, this.locate(p, uid)); this.tidy(p); this.say(p, `${ITEMS[it.item].name}: зламалося`); this.emit({ type: 'snap', x: p.x, y: p.y + 1, z: p.z }); }
@@ -1194,7 +1218,7 @@ export class World {
       // Удар у спину тому, хто не помітив, вбиває одразу
       const sneak = def.melee && def.name !== FISTS.name && victim.state !== 'chase' && victim.aware < 0.6 && -Math.sin(victim.yaw) * dx - Math.cos(victim.yaw) * dz > 0.3; if (sneak) { dmg = 999; this.say(p, 'Тихе вбивство'); }
       this.hurtZombie(victim, dmg, p, dx, dz, def.hard ? HEAVY.stun : def.melee ? 1 : 0, head);
-    } else if (car && t < max) { if (def.name !== FISTS.name) kind = hitCar(this, car, x + dx * (t + 0.01), y + dy * (t + 0.01), z + dz * (t + 0.01), def, p); }
+    } else if (car && t < max) { if (def.name !== FISTS.name) kind = hitCar(this, car, x + dx * (t + 0.01), y + dy * (t + 0.01), z + dz * (t + 0.01), def, p); jolt(this, car, p); }
     else if (wall?.col?.brk !== undefined && !(wall.col.tree && def.melee)) {
       const c = wall.col, left = def.melee ? 0 : MATTER[matterOf(c)].pierce * power; wound(this, c.brk, def.damage * power * (def.chop && kind === 'wood' ? 1.6 : 1), dx, dz, p);
       if (left > 0.2) { // тонке дерево куля пробиває й летить далі слабшою
@@ -1228,7 +1252,7 @@ export class World {
   // ---------- лут і зомбі ----------
   placeLoot(it, x, y, z, spot = -1) {
     if (spot < 0) {
-      let g = this.map.terrain.height(x, z);
+      let g = this.map.terrain.floor(x, z, y);
       for (const c of this.map.col.near(x, z, 0.1)) if (!c.cyl && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && c.maxY <= y + 0.05) g = Math.max(g, c.maxY);
       y = g;
     }
@@ -1261,9 +1285,9 @@ export class World {
   step(dt = TICK) {
     this.time += dt / hourLength(this.hour);
     this.life?.step(dt);
-    for (const v of this.vehicles) if (v.driver !== null && this.players.get(v.driver)?.queue) continue; else if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) stepCar(this, v, dt);
+    for (const v of this.vehicles) if (v.driver !== null && this.players.get(v.driver)?.queue) continue; else if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) this.drive(v, dt);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
-    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt);
+    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepCars(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
     const live = this.zombies.filter((z) => z.state !== 'dead');
     separateZombies(live);
@@ -1273,6 +1297,7 @@ export class World {
       const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 0.01;
       if (d < 0.75) { z.x = p.x + dx / d * 0.75; z.z = p.z + dz / d * 0.75; }
     }
+    if (this.homes.length) stepGuard(this, dt);
     this.zombies = this.zombies.filter((z) => z.state !== 'dead' || z.deadFor < ZOMBIE.corpseTime);
     for (let i = this.respawns.length - 1; i >= 0; i--) if ((this.respawns[i] -= dt) < 0 && this.spawnZombie()) this.respawns.splice(i, 1);
     if (!this.life && (this.lootTimer -= dt) < 0) {

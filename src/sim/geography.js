@@ -109,8 +109,17 @@ export class ZoneTerrain {
     this.size = cfg.size; this.half = cfg.size / 2; this.seed = cfg.seed; this.chunk = cfg.chunk; this.cell = 4; this.cells = cfg.chunk / 4; this.n = cfg.size / cfg.chunk; this.tiles = new Map();
     this.roads = roads; this.flats = places.filter((p) => p.flat || ['village', 'farm', 'checkpoint'].includes(p.kind)).map((p) => (p.flat ? { x: p.x, z: p.z, w: p.flat[0], d: p.flat[1], y: p.flat[2], m: 130 } : { x: p.x, z: p.z, w: p.r, d: p.r, y: null, m: 90 }));
     this.all = this.feats(-this.half, -this.half, this.half, this.half);
-    this.last = null; this.lastKey = -1;
+    this.last = null; this.lastKey = -1; this.dens = new Map();
     for (const p of places) p.y = this.at(p.x, p.z);
+  }
+  /** Розкопане під землею (denOf із dens.js): за ділянками. Викликати, коли план Зони готовий. */
+  dig(list) { for (const d of list) { const k = this.keyOf(d.s.x, d.s.z); if (!this.dens.has(k)) this.dens.set(k, []); this.dens.get(k).push(d); } }
+  keyOf(x, z) { return Math.floor((z + this.half) / this.chunk) * this.n + Math.floor((x + this.half) / this.chunk); }
+  /** Сховок, на землі якого лежить точка, або null. */
+  denAt(x, z) { const l = this.dens.get(this.keyOf(x, z)); if (l) for (const d of l) { const A = d.area; if (x > A.minX && x < A.maxX && z > A.minZ && z < A.maxZ) return d; } return null; }
+  /** Земля під тим, хто на висоті y: у сховку це його дно, деінде те саме, що height. */
+  floor(x, z, y) {
+    const d = this.dens.size ? this.denAt(x, z) : null, on = (o, m) => x > o.minX - m && x < o.maxX + m && z > o.minZ - m && z < o.maxZ + m; if (d) { for (const o of d.open) if (on(o, 0)) return d.y - 1; if (y < d.roof && on(d.void, 0)) return d.y - 1; if (y < d.roof + 1 && y < d.y + d.sink - 0.05) for (const o of d.open) if (on(o, 0.3)) return d.y - 1; } return this.height(x, z);
   }
   /** Що впливає на рельєф у прямокутнику. */
   feats(x0, z0, x1, z1) {
@@ -152,8 +161,9 @@ export class ZoneTerrain {
     }
     this.lastKey = key; return (this.last = t);
   }
-  /** Висота, на якій стоять ноги: земля або настил мосту. bare: лише земля. */
-  height(x, z, bare = false) {
+  /** Висота, на якій стоять ноги: земля з насипами сховків або настил мосту. bare: лише земля. */
+  height(x, z, bare = false) { const y = this.plain(x, z, bare), t = !bare && this.dens.size ? this.denAt(x, z)?.turf : null; return t ? y + t(x, z) : y; }
+  plain(x, z, bare) {
     const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.size - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), H = this.tile(cx, cz);
     if (H.decks && !bare) for (const b of H.decks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return b.y;
     const gx = (X - cx * this.chunk) / 4, gz = (Z - cz * this.chunk) / 4, ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, n = this.cells + 1, i = iz * n + ix, b = H[i + 1], c = H[i + n];

@@ -1,6 +1,7 @@
 import { CHB2, DUGA, NPP, PRIPYAT, TOWERS, TOWN, YANIV, BRIDGES, ZONE_PLACES } from './geography.js';
+import { SHELTER } from './config.js';
 import { hash2, makeRng } from './rng.js';
-import { placeRefuges, placeStalker } from './stalker.js';
+import { placeRefuges, placeShelters, placeStalker } from './stalker.js';
 
 /*
  * План усіх поселень Зони: де стоїть кожна будівля, паркан, стовп і машина. Самі стіни складаються пізніше,
@@ -8,7 +9,7 @@ import { placeRefuges, placeStalker } from './stalker.js';
  */
 const SIZE = { house: [8, 6], bighouse: [11, 7], shop: [10, 8], barn: [9, 14], shed: [3.6, 3.6], garage: [6.4, 8], barracks: [15, 7], hangar: [12, 18], ruin: [8, 6] };
 
-export function makePlan(cfg, roads) {
+export function makePlan(cfg, roads, terrain) {
   const rng = makeRng(cfg.seed + 1), S = [], fences = [], props = [], wires = [], wells = [], pumps = [], cars = [], wrecks = [], streets = [], pads = [], grid = new Map(), key = (x, z) => `${Math.floor(x / 64)}|${Math.floor(z / 64)}`;
   // Дороги за клітинками, щоб нічого не поставити на проїзній частині
   const rg = new Map(), roadIn = (a, b, w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8)); for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n, k = key(x, z); if (!rg.has(k)) rg.set(k, []); rg.get(k).push([x, z, w]); } };
@@ -137,5 +138,6 @@ export function makePlan(cfg, roads) {
     const [a, b] = [r.pts[i], r.pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, h = hash2(a[0], a[1], 77), side = h * 97 % 1 > 0.5 ? 1 : -1, x = a[0] + nx * side * (r.w + 1.6), z = a[1] + nz * side * (r.w + 1.6); if (BRIDGES.some((q) => Math.abs(q.x0 - x) < 420 && Math.abs(q.z0 - z) < 420)) continue;
     if (h < 0.012) wreck(x, z, Math.abs(nx) > Math.abs(nz) ? 0 : 1); else if (h < 0.02) prop('radsign', x, z, Math.atan2(b[0] - a[0], b[1] - a[1]), 0.08, 2); else if (h < 0.0235 && r.kind === 'asphalt') add('busstop', a[0] + nx * side * 8, a[1] + nz * side * 8, Math.abs(nx) > Math.abs(nz) ? (nx * side > 0 ? 3 : 1) : nz * side > 0 ? 2 : 0, [5.6, 3]); else if (h < 0.027) car(rng.pick(['zhiguli', 'volga', 'bus', 'lanos', 'niva', 'zaz', 'van', 'golf', 'uaz']), x, z, Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])), { frame: h > 0.026 });
   }
+  placeShelters({ add, structs: S }, roads, terrain, { ...SHELTER, size: cfg.size, chunk: cfg.chunk }, (x, z) => BRIDGES.some((q) => Math.abs(q.x0 - x) < 420 && Math.abs(q.z0 - z) < 60)); // останнє: решта мапи стоїть, де стояла
   return { structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, onRoad, taken };
 }

@@ -20,7 +20,7 @@ export function needs(me, id, near) {
 export function recipeButton(world, me, id) {
   const R = RECIPES[id], near = nearItems(world, me), l = needs(me, id, near); return `<button data-craft="${id}" ${canCraft(me, id, near) ? '' : 'disabled'}><b>${R.name}</b><span>${l.map((q) => `<i class="${q.ok ? 'ok' : ''}">${q.name}${q.n ? ` ${q.have}/${q.n}` : ''}</i>`).join(', ')}</span></button>`;
 }
-const PIC = { fire: 'wood', brushfire: 'stick', raft: 'board', bed: 'carrot', homechest: 'woodchest', homedoor: 'hammer', homegate: 'scrap', homeboards: 'board', homegen: 'gen', homebulb: 'bulb' }, pic = (id) => RECIPES[id].out?.[0] ?? PIC[id] ?? Object.keys(RECIPES[id].need)[0] ?? 'cloth';
+const PIC = { fire: 'wood', brushfire: 'stick', raft: 'board', bed: 'carrot', homechest: 'woodchest', homedoor: 'hammer', homegate: 'scrap', homeboards: 'board', homegen: 'gen', homebulb: 'bulb', homeward: 'circuit' }, pic = (id) => RECIPES[id].out?.[0] ?? PIC[id] ?? Object.keys(RECIPES[id].need)[0] ?? 'cloth';
 const clock = (h) => `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 
 /** Блокнот: ліворуч перелік рецептів за розділами, праворуч сторінка вибраного. Останній розділ: записи з рації. */

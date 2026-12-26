@@ -15,6 +15,7 @@ export const RECIPES = {
   homegate: { cat: 'home', name: 'Ворота', need: { board: 8, scrap: 5, nails: 10 }, tool: 'hammer', fort: 'gate', time: 10, about: 'Для широкого проїзду: у паркані, гаражі чи стодолі. Авто проходить' },
   homegen: { cat: 'home', name: 'Генератор', need: { gen: 1, plug: 1, scrap: 6, wire: 2 }, tool: 'toolbox', fort: 'gen', time: 12, about: 'Дає світло лампам дому. Пальне з каністри, бак на сорок літрів' },
   homebulb: { cat: 'home', name: 'Лампа на стелю', need: { bulb: 1, wire: 1 }, fort: 'bulb', time: 3, about: 'Висне над тобою й світить, поки працює генератор' },
+  homeward: { cat: 'home', name: 'Охоронний пристрій', need: { circuit: 3, wire: 3, cells: 4, scrap: 4 }, tool: 'screw', fort: 'ward', time: 12, about: 'Робить дім і шість метрів довкола приватними: чужий не зайде, не відчинить і нічого не візьме, зомбі й звірі теж лишаться за межею. Друзів пускає код' },
   // Вогонь і табір
   fire: { cat: 'fire', name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, відлякує звірів. Далі його можна обкласти камінням, поставити рожен або скласти піч' },
   brushfire: { cat: 'fire', name: 'Багаття з палиць', need: { stick: 4, matches: 1 }, place: true, time: 3, about: 'Те саме вогнище, коли дров немає' },

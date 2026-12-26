@@ -1,6 +1,7 @@
-import { TICK } from '../sim/config.js';
+import { TICK, VOICE } from '../sim/config.js';
 import { World } from '../sim/world.js';
 import { havensOf } from '../sim/haven.js';
+import { BYTES, DOWN, MARK, RADIO, UP, loudness, numOf, routes, unfold } from './voice.js';
 import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
 
 /*
@@ -9,9 +10,9 @@ import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
  */
 const HIDE = {
   z: new Set(['foe', 'squad', 'pack', 'homeX', 'homeZ', 'timer', 'sense', 'stuck', 'dodge', 'dodgeSide', 'cool', 'growl', 'shift', 'step', 'lost', 'chunk', 'landing', 'grounded', 'speed', 'aware', 'uid2', 'no', 'path', 'ammo', 'pockets']),
-  a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz']), v: new Set(['settled', 'bump']),
+  a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz']), v: new Set(['settled', 'bump', 'hornT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
 };
-const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'alive', 'crouched', 'pace', 'vehicle', 'climb', 'held', 'flashlight', 'grounded', 'vx', 'vz'];
+const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'alive', 'crouched', 'pace', 'vehicle', 'climb', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */
 const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'thrash', 'landed', 'reel']);
 const round = (v, k) => (Number.isFinite(v) ? Math.round(v * k) / k : null), text = (v, k) => (typeof v === 'number' ? `${round(v, k)}` : v === undefined ? undefined : JSON.stringify(v));
@@ -48,6 +49,13 @@ export class Host {
     if (m.now && this.fair(m.now)) this.world.action(c.id, m.now); // поява після смерті: руху ще нема
     if (typeof m.chat === 'string' && Date.now() - c.chatAt > 400) { c.chatAt = Date.now(); const s = m.chat.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 160); if (s) { for (const q of this.clients) q.ev.push({ type: 'chat', name: p.name, text: s, own: q === c }); this.log(`${p.name}: ${s}`); } }
   }
+  /** Шматок голосу від гравця: роздає тим, хто його чує. Шум чують і зомбі. */
+  hear(c, d) {
+    if (c.id === null || d.length !== UP + BYTES || d[0] !== MARK) return; const w = this.world, p = w.players.get(c.id), now = Date.now() / 1000; if (!p?.alive || p.asleep > w.ticks) return; c.talk = Math.min(20, (c.talk ?? 20) + (now - (c.talkAt ?? now)) * 28); c.talkAt = now; if (c.talk < 1) return; c.talk--; // не більше, ніж говорить жива людина
+    const radio = !!(d[1] & RADIO), out = routes(w, p, radio), a = numOf(c.id); p.voice = radio ? 2 : 1; p.voiceEnd = w.ticks + 0.35;
+    for (const o of out) { const q = [...this.clients].find((k) => k.id === o.p.id); if (!q) continue; const m = new Uint8Array(DOWN + BYTES), v = numOf(o.via.id); m.set([MARK, o.how, d[2], d[3], a & 255, a >> 8, Math.round(o.k * 255), v & 255, v >> 8, 0]); m.set(d.subarray(UP), DOWN); q.send(m); }
+    if ((p.voiceNoise ?? -9) > w.ticks) return; p.voiceNoise = w.ticks + 0.5; const l = loudness(unfold(d, UP)); if (l > 0.05) w.noise(p.x, p.z, VOICE.noise[0] + l * (VOICE.noise[1] - VOICE.noise[0]), p); for (const o of out) if (o.how === RADIO) w.noise(o.p.x, o.p.z, o.p.air?.quiet ? 0 : [2, 6, 12][(o.p.air?.vol ?? 2) - 1], o.p);
+  }
   fair(a) { return a && typeof a === 'object' && typeof a.type === 'string' && a.type !== 'cheat'; }
   enter(c, m) {
     const no = (why) => { c.send(JSON.stringify({ no: why })); this.clients.delete(c); setTimeout(() => c.close(), 200); }; if (c.id !== null) return;
@@ -66,7 +74,7 @@ export class Host {
   // ---------- світ ----------
   /** Один крок світу. Поки нікого немає, час стоїть. */
   step() {
-    const w = this.world; if (!w.players.size) { w.drainEvents(); return; } w.step(TICK); this.tick++; for (const e of w.drainEvents()) this.route(e);
+    const w = this.world; if (!w.players.size) { w.drainEvents(); return; } w.step(TICK); this.tick++; for (const p of w.players.values()) if (p.voice && p.voiceEnd < w.ticks) p.voice = 0; for (const e of w.drainEvents()) this.route(e);
     if (this.tick % NET.every === 0) { this.remember(); for (const c of this.clients) if (c.id !== null) c.send(this.shot(c)); if (this.tick % 600 === 0) this.track.sweep(this.tick); }
   }
   route(e) {
@@ -101,7 +109,7 @@ export class Host {
     for (const key of c.known.keys()) if (!now.has(key)) { c.known.delete(key); (x[key[0]] ??= []).push(key.slice(1)); } // зникло або далеко
     // Речі, яких уже немає у світі, прибираємо одразу, а не за чергою
     for (const [kind, has] of [['l', (i) => w.loot.has(+i)], ['b', (i) => w.boxes.has(+i) || w.boxes.has(i)]]) for (const key of c.known.keys()) if (key[0] === kind && !has(key.slice(1))) { c.known.delete(key); (x[kind] ??= []).push(key.slice(1)); }
-    const me = this.track.see(`me${p.id}`, Object.entries(p).filter(([k]) => !['input', 'queue', 'gear', 'turns', 'mute', 'ack', 'saw', 'cheat'].includes(k)).concat(Object.entries(p.gear).map(([s, it]) => [`gear.${s}`, it])), t, 1e4), mine = this.track.diff(me, 0, c.meAt ?? -1); c.meAt = t;
+    const me = this.track.see(`me${p.id}`, Object.entries(p).filter(([k]) => !['input', 'queue', 'gear', 'turns', 'mute', 'ack', 'saw', 'cheat', 'voice', 'voiceEnd', 'voiceNoise'].includes(k)).concat(Object.entries(p.gear).map(([s, it]) => [`gear.${s}`, it])), t, 1e4), mine = this.track.diff(me, 0, c.meAt ?? -1); c.meAt = t;
     const W = []; for (const [k, every] of Object.entries(WHOLE)) { if (w[k] === undefined || (c.whole.has(k) && n % every)) continue; const s = JSON.stringify(k === 'time' ? round(w[k], 1e4) : wrap(w[k])); if (c.whole.get(k) !== s) { c.whole.set(k, s); W.push(`"${k}":${s}`); } }
     const b = []; if (c.broken.size !== w.broken.size) for (const id of w.broken) if (!c.broken.has(id)) { c.broken.add(id); b.push(id); }
     const out = [`"t":${t}`, `"k":${round(w.ticks ?? 0, 1e3)}`, `"ack":${p.ack ?? -1}`]; if (mine) out.push(`"me":${mine}`); if (Object.keys(e).length) out.push(`"e":{${Object.entries(e).map(([k, l]) => `"${k}":[${l.join()}]`).join()}}`); if (Object.keys(x).length) out.push(`"x":${JSON.stringify(x)}`); if (W.length) out.push(`"w":{${W.join()}}`); if (b.length) out.push(`"b":${JSON.stringify(b)}`);

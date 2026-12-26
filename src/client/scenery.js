@@ -10,6 +10,7 @@ import { FOLIAGE, detailTexture, leafMaterial, makeMaterials } from './textures.
 import { ZONE_PROPS } from './zoneprops.js';
 import { fallen, ruined } from './homeprops.js';
 import './placeprops.js';
+import './dens3d.js';
 import { PIT, mound } from '../sim/village.js';
 import './village3d.js';
 import { wreckGeo, wreckMats } from './vehicles3d.js';
@@ -166,7 +167,7 @@ function* plants(map, group, lods, note, cardsOf = null) {
 
 const H4 = Math.PI / 4, GEOS = {}; let GLASSY = null, RUSTY = null, WIRE = null;
 const glassMats = () => GLASSY ??= propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; });
-const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|truck|buswreck|btr|bigpipe|seabox)/;
+const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox)/;
 const quiet = new Set(['rebar', 'logseat', 'radio', 'helm', 'guitar', 'capsule', 'cement', 'papers', 'books', 'rubble', 'debris', 'boards', 'bottles', 'toys', 'gasmasks', 'carpet', 'poster', 'board', 'noticeboard', 'ivy', 'mural', 'picture', 'doorfall', 'mattress', 'rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox', 'winframe']);
 const D = '#6d4c30', D2 = '#5a3d26';
 const EXTRA = {
@@ -190,7 +191,7 @@ function* details(map, group, lods, note) {
     const I = b.slim && b.inside, room = (x, z) => !!I && x > I.minX && x < I.maxX && z > I.minZ && z < I.maxZ;
     for (const p of b.props) if (!p.far) put(p.type, p.x, p.y, p.z, p.rot, one, p.brk, false, !TALL.test(p.type) && room(p.x, p.z) && p.y < b.y + b.h - 0.9);
     for (const l of b.leaves) put('doorleaf', l.x, l.y, l.z, l.rot, V(l.w, l.h, 1), l.brk, false, !!l.inner);
-    for (const p of b.panes) { if (p.whole) put('pane', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk); put('shards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk, p.whole); if (b.slim) put('winframe', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); } // друге видно, коли шибку вибито
+    for (const p of b.panes) { if (p.whole) put('pane', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk); put('shards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk, p.whole); if (p.nailed) put('winboards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); if (b.slim) put('winframe', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); } // друге видно, коли шибку вибито
     if (b.fence) {
       const f = b.fence, L = Math.hypot(f.x1 - f.x0, f.z1 - f.z0), a = -Math.atan2(f.z1 - f.z0, f.x1 - f.x0), wood = f.mat === 'wood', step = wood ? PICKET : PANEL, n = Math.round(L / step), at = (t) => { const x = f.x0 + (f.x1 - f.x0) * t, z = f.z0 + (f.z1 - f.z0) * t; return [x, map.terrain.height(x, z), z]; };
       for (let i = 0; i <= n; i++) { const [x, y, z] = at(i / n), h = hash2(x, z, 4), part = f.parts[Math.min(f.parts.length - 1, Math.floor(i / (wood ? SECTION : 1)))]; if (!wood) { put('cpost', x, y, z, a, one, part.brk); continue; } if (h > 0.07) put('picket', x, y - 0.05, z, a + (h - 0.5) * 0.12, V(1, 0.94 + h * 0.1, 1), part.brk); if (i % 12 === 0) put('post', x, y, z, a); }
@@ -262,7 +263,7 @@ export class Grass {
     if (this.last && Math.hypot(x - this.last[0], z - this.last[1]) < 5) return;
     this.last = [x, z];
     const { step: st, R, terrain, map: M } = this, a = this.mesh.instanceMatrix.array, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
-    const houses = M.buildings.filter((b) => b.inside && Math.hypot(b.x - x, b.z - z) < R + Math.max(14, b.w ?? 0, b.d ?? 0)).flatMap((b) => (b.apron ? [b.apron, ...(b.mound ? [] : [b.inside])] : [b.inside])), hills = M.buildings.filter((b) => b.mound && Math.hypot(b.x - x, b.z - z) < R + 20);
+    const houses = M.buildings.filter((b) => b.inside && Math.hypot(b.x - x, b.z - z) < R + Math.max(14, b.w ?? 0, b.d ?? 0)).flatMap((b) => (b.den ? terrain.denAt(b.x, b.z)?.open ?? [] : b.apron ? [b.apron, ...(b.mound ? [] : [b.inside])] : [b.inside])), hills = M.buildings.filter((b) => b.mound && Math.hypot(b.x - x, b.z - z) < R + 20);
     let n = 0; const max = this.max * this.density, k = Math.ceil(R / st), cx = Math.round(x / st), cz = Math.round(z / st);
     for (let i = -k; i <= k && n < max; i++) for (let j = -k; j <= k && n < max; j++) {
       const gx = cx + i, gz = cz + j, h = hash2(gx, gz, 1), d = Math.hypot(i, j) * st;

@@ -15,6 +15,7 @@ import { shadeCanvas } from './textures.js';
  */
 const SIZE = 256, SPAN = 1500, STEP = 18, TUFTS = 16000;
 
+const clampTo = (v) => Math.max(-0.9, Math.min(0.9, v));
 /** Колір землі в точці (лінійний RGB). */
 const G1 = new THREE.Color();
 export function groundColor(x, z, h, sl, out, o) {
@@ -102,14 +103,24 @@ export function buildZone(map, scene, renderer, sky) {
     float ck = texture2D(detail, vW.xz * .0625).r, c2 = texture2D(detail, vW.zx * .25).r; vec3 asph = vec3(.088, .086, .08) * (.86 + .28 * c2), dirt = vec3(.2, .145, .085) * (.8 + .4 * ck);
     asph = mix(asph, vec3(.02), smoothstep(.016, .0, abs(ck - .5)) * .6); vec2 sl = abs(fract(vW.xz * .5) - .5); vec3 slab = vec3(.2, .195, .18) * (.72 + .34 * c2 + .3 * (fract(sin(dot(floor(vW.xz * .5), vec2(12.9, 78.2))) * 43758.5) - .5)); slab = mix(slab, vec3(.07, .085, .035), smoothstep(.45, .485, max(sl.x, sl.y)) * smoothstep(120., 30., length(vViewPosition))); asph = mix(asph, slab, step(.5, rd.a)); asph = mix(asph, vec3(.09, .12, .045), smoothstep(.66, .84, ck * .7 + c2 * .3) * .5); float hard = step(.5, rd.g);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .14, .09), rim * .6); diffuseColor.rgb = mix(diffuseColor.rgb, mix(dirt, asph, hard), onR); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .15, .14) * (.6 + .8 * c2), smoothstep(.42, .56, rd.b));`;
+  /** Земля над сховком: дрібна сітка з насипом і дірками входів замість великих клітинок. */
+  const dug = (ch, d) => {
+    const k = 8, nx = (d.i1 - d.i0) * k + 1, nz = (d.j1 - d.j0) * k + 1, pos = new Float32Array(nx * nz * 3), nor = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), idx = [], F = (x, z) => d.turf?.(x, z) ?? 0;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = ch.x0 + d.i0 * 4 + i * 4 / k, z = ch.z0 + d.j0 * 4 + j * 4 / k, t = F(x, z), lump = Math.min(1, t) * (noise2(x * 1.3, z * 1.3, 17) - 0.5) * 0.1, h = T.height(x, z, true) + t + lump, e = 0.3, a = (T.height(x + 4, z, true) - T.height(x - 4, z, true)) / 8 + clampTo((F(x + e, z) - F(x - e, z)) / (2 * e)), b = (T.height(x, z + 4, true) - T.height(x, z - 4, true)) / 8 + clampTo((F(x, z + e) - F(x, z - e)) / (2 * e)), l = Math.hypot(a, 1, b), o = (j * nx + i) * 3;
+      pos.set([x - ch.x, h, z - ch.z], o); nor.set([-a / l, 1 / l, -b / l], o); groundColor(x, z, h, Math.hypot(a, b) * 0.6, col, o); const cx = x + 2 / k, cz = z + 2 / k; if (i < nx - 1 && j < nz - 1 && !d.open.some((r) => cx > r.minX && cx < r.maxX && cz > r.minZ && cz < r.maxZ)) { const q = j * nx + i; idx.push(q, q + nx, q + 1, q + 1, q + nx, q + nx + 1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); return g;
+  };
   const ground = (ch) => {
+    const dens = (T.dens.get(ch.ci) ?? []).map(({ area: A, open, turf }) => ({ open, turf, i0: Math.floor((A.minX - ch.x0) / 4), i1: Math.ceil((A.maxX - ch.x0) / 4), j0: Math.floor((A.minZ - ch.z0) / 4), j1: Math.ceil((A.maxZ - ch.z0) / 4) }));
     const n = 65, E = n + 2, pos = new Float32Array(E * E * 3), nor = new Float32Array(E * E * 3), col = new Float32Array(E * E * 3), idx = []; // крайній ряд опущено, щоб між ділянками не світилися щілини
     for (let j = 0; j < E; j++) for (let i = 0; i < E; i++) {
       const I = Math.min(n - 1, Math.max(0, i - 1)), J = Math.min(n - 1, Math.max(0, j - 1)), x = ch.x0 + I * 4, z = ch.z0 + J * 4, h = T.height(x, z, true), a = (T.height(x + 4, z, true) - T.height(x - 4, z, true)) / 8, b = (T.height(x, z + 4, true) - T.height(x, z - 4, true)) / 8, l = Math.hypot(a, 1, b), k = (j * E + i) * 3, skirt = i !== I + 1 || j !== J + 1;
-      pos.set([I * 4 - 128, h - (skirt ? 7 : 0), J * 4 - 128], k); nor.set([-a / l, 1 / l, -b / l], k); groundColor(x, z, h, Math.hypot(a, b), col, k); if (i < E - 1 && j < E - 1) { const q = j * E + i; idx.push(q, q + E, q + 1, q + 1, q + E, q + E + 1); }
+      pos.set([I * 4 - 128, h - (skirt ? 7 : 0), J * 4 - 128], k); nor.set([-a / l, 1 / l, -b / l], k); groundColor(x, z, h, Math.hypot(a, b), col, k); if (i < E - 1 && j < E - 1 && !dens.some((d) => i > 0 && j > 0 && i < E - 2 && j < E - 2 && i - 1 >= d.i0 && i - 1 < d.i1 && j - 1 >= d.j0 && j - 1 < d.j1)) { const q = j * E + i; idx.push(q, q + E, q + 1, q + 1, q + E, q + E + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
-    const road = roadMap(ch), m = groundMaterial(null, { uniforms: { uRoad: { value: road } }, head: ' uniform sampler2D uRoad;', paint: PAINT }); m.customProgramCacheKey = () => 'zoneground'; const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.road = road; return mesh;
+    const whole = dens.length ? mergeGeometries([g, ...dens.map((d) => dug(ch, d))]) : g, road = roadMap(ch), m = groundMaterial(null, { uniforms: { uRoad: { value: road } }, head: ' uniform sampler2D uRoad;', paint: PAINT }); m.customProgramCacheKey = () => 'zoneground'; const mesh = new THREE.Mesh(whole, m); mesh.receiveShadow = true; mesh.road = road; return mesh;
   };
   // Рейки зі шпалами: єдине, що зверху на землі
   const RAIL = {}; const rails = (ch, group) => {

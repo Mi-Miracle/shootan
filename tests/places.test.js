@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DENS } from '../src/sim/dens.js';
 import { World } from '../src/sim/world.js';
 import { STEP, generateZone } from '../src/sim/zone.js';
 import { Builder, generateWorld } from '../src/sim/worldgen.js';
@@ -44,7 +45,8 @@ test('Недобуд, корабель, бункер, кран: усередин
   const c = S.find((q) => q.type === 'crane'), b = built(c), B = new Builder('x', c.x, b.y, c.z, c.rot); atFoot(w, p, b.ladders[0]); climb(w, p, b.ladders[0]); assert.ok(go(w, p, ...B.rotXZ(1.6, 0)) && go(w, p, ...B.rotXZ(26, 0), 20)); assert.ok(p.y - b.y > c.opt.h - 0.2);
 });
 test('Схованки вздовж доріг: часті, сухі, на верх можна застрибнути, зомбі не дістає', () => {
-  const R = S.filter((s) => s.opt.roadside), km = map.roads.filter((r) => !r.street && r.kind !== 'rail').reduce((a, r) => a + r.pts.slice(1).reduce((q, c, i) => q + Math.hypot(c[0] - r.pts[i][0], c[1] - r.pts[i][1]), 0), 0) / 1000; assert.ok(R.length / km > 4.5, `${R.length} на ${km | 0} км`);
+  // Підземні сховки (dens.js) не рахуємо: у них ховаються всередині, це перевіряє shelter.test.js
+  const R = S.filter((s) => s.opt.roadside && !DENS[s.type]), km = map.roads.filter((r) => !r.street && r.kind !== 'rail').reduce((a, r) => a + r.pts.slice(1).reduce((q, c, i) => q + Math.hypot(c[0] - r.pts[i][0], c[1] - r.pts[i][1]), 0), 0) / 1000; assert.ok(R.length / km > 4.5, `${R.length} на ${km | 0} км`);
   const kinds = new Set(R.map((s) => s.type)); assert.ok(kinds.size >= 9); for (const s of R) assert.ok(T.height(s.x, s.z) > 1.8);
   for (const t of kinds) { // сходинки не вищі за стрибок з перелізанням
     const s = R.find((q) => q.type === t), b = built(s), g = T.height(s.x, s.z), H = b.boxes.filter((o) => !o.ghost && Math.min(o.maxX - o.minX, o.maxZ - o.minZ) > 0.3).map((o) => ({ ...o, top: o.maxY - g })), ok = new Set(H.filter((o) => o.top < 1.52)); for (let i = 0; i < 9; i++) for (const o of H) if ([...ok].some((q) => q.top > 0.5 && o.top - q.top < 1.5 && o.minX - q.maxX < 0.7 && q.minX - o.maxX < 0.7 && o.minZ - q.maxZ < 0.7 && q.minZ - o.maxZ < 0.7)) ok.add(o);

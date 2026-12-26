@@ -1,12 +1,13 @@
 // Паперова мапа: розгортається за згинами, коліщатко наближає, миша тягне, подвійний клік ставить позначку.
 // Без компаса видно лише приблизне місце, обведене олівцем.
+import { DENS } from '../sim/dens.js';
 import { POND, RIVERS, redness, woods } from '../sim/geography.js';
 import { havensOf } from '../sim/haven.js';
 import { ready } from '../sim/tasks.js';
 import { hash2 } from '../sim/rng.js';
 
 const FOLDS = 6, EDGE = 20, N = 1600, LET = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩ';
-const BIG = { panel: '#6b665c', hall: '#7a5b3f', store: '#3f5d7a', culture: '#7a3f35', reactor: '#4a4c50', sarcophagus: '#4a4038', turbines: '#4a4c50', works: '#5c5147', pool: '#3f6d7a', church: '#8a6a2a', duga: '#333', cooling: '#55534c', wheel: '#b3861c', wagon: '#5b3a2c' };
+const BIG = { panel: '#6b665c', hall: '#7a5b3f', store: '#3f5d7a', culture: '#7a3f35', reactor: '#4a4c50', sarcophagus: '#4a4038', turbines: '#4a4c50', works: '#5c5147', pool: '#3f6d7a', church: '#8a6a2a', duga: '#333', cooling: '#55534c', wheel: '#b3861c', wagon: '#5b3a2c', dugout: '#3d7a3a', pohrib: '#3d7a3a', ruincellar: '#7a4a35', drywell: '#3d6a7a', heatwell: '#3d6a7a' };
 export class MapView {
   constructor(root, map) {
     this.S = map.cfg.size; this.H = this.S / 2; this.Q = 1000; this.K = N / this.S; this.key = 'shutan-marks-zone';
@@ -51,7 +52,7 @@ export class MapView {
     const line = (pts) => { g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); g.stroke(); }, seen = (x, z, r) => X(x) > -r * s && X(x) < W + r * s && Y(z) > -r * s && Y(z) < Ht + r * s; g.lineCap = g.lineJoin = 'round';
     g.strokeStyle = '#8fa9ad'; for (const r of RIVERS) { g.lineWidth = Math.max(1.4, r.w * 2 * s); line(r.line ?? r.pts); } g.lineWidth = POND.w * 2 * s; line([POND.a, POND.b]);
     for (const [out, col] of [[2.4, '#6b5a40'], [0, null]]) for (const r of this.map.roads) { if (r.street && this.z < 3) continue; if (r.kind === 'rail') { if (out) { g.lineWidth = Math.max(1, 2.4 * s); g.strokeStyle = '#3c3830'; line(r.pts); } continue; } const w = Math.max(r.street ? 0.8 : r.kind === 'asphalt' ? 2.2 : 1.1, r.w * 2 * s); g.lineWidth = w + (r.street && this.z < 8 ? 0 : out); g.strokeStyle = col ?? (r.kind === 'dirt' ? '#d8c79a' : r.street ? '#efe6c8' : '#e6c27a'); line(r.pts); }
-    if (this.z > 2.5) for (const b of this.map.plan.structs) { if (!seen(b.x, b.z, 260) || b.type === 'bridge') continue; if (b.type === 'pylon') { if (this.z > 6) { g.fillStyle = '#555'; g.fillRect(X(b.x) - 1.5, Y(b.z) - 1.5, 3, 3); } continue; } if (b.w < 7 && this.z < 14) continue; g.fillStyle = BIG[b.type] ?? '#5a3a2c'; const w = Math.max(1.6, b.w * s), d = Math.max(1.6, b.d * s); if (['cooling', 'stack', 'wheel'].includes(b.type)) { g.beginPath(); g.arc(X(b.x), Y(b.z), w / 2, 0, 7); g.fill(); } else g.fillRect(X(b.x) - w / 2, Y(b.z) - d / 2, w, d); }
+    if (this.z > 2.5) for (const b of this.map.plan.structs) { if (!seen(b.x, b.z, 260) || b.type === 'bridge') continue; if (b.type === 'pylon') { if (this.z > 6) { g.fillStyle = '#555'; g.fillRect(X(b.x) - 1.5, Y(b.z) - 1.5, 3, 3); } continue; } if ((b.w < 7 && this.z < 14 && !DENS[b.type]) || (DENS[b.type] && this.z < 5)) continue; g.fillStyle = BIG[b.type] ?? '#5a3a2c'; const w = Math.max(1.6, b.w * s), d = Math.max(1.6, b.d * s); if (['cooling', 'stack', 'wheel'].includes(b.type)) { g.beginPath(); g.arc(X(b.x), Y(b.z), w / 2, 0, 7); g.fill(); } else g.fillRect(X(b.x) - w / 2, Y(b.z) - d / 2, w, d); }
   }
   /** exact: є компас, тож місце й напрямок точні. */
   draw(me, car, exact = true) {
@@ -67,6 +68,7 @@ export class MapView {
     for (const t of me.tasks ?? []) if (t.at && !ready(me, t)) { const x = X(t.at.x), y = Y(t.at.z); g.strokeStyle = '#8a5a12'; g.fillStyle = 'rgba(200,140,40,.18)'; g.lineWidth = 2; g.setLineDash([6, 4]); g.beginPath(); g.arc(x, y, Math.max(11, t.at.r * s), 0, 7); g.fill(); g.stroke(); g.setLineDash([]); g.save(); g.font = '700 18px Georgia, serif'; g.lineWidth = 4; g.strokeStyle = '#f3ecd6'; g.fillStyle = '#8a5a12'; g.strokeText('!', x, y); g.fillText('!', x, y); g.restore(); } // куди послали
     for (const q of this.mates ?? []) { const x = X(q.x), y = Y(q.z); dot(q.x, q.z, 6, q.alive ? '#2f7d4a' : '#777'); g.save(); g.font = '600 14px Georgia, serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#f3ecd6'; g.fillStyle = '#1f4f30'; g.strokeText(q.name, x, y - 14); g.fillText(q.name, x, y - 14); g.restore(); } // друзі онлайн
     if (this.home) { const x = X(this.home.x), y = Y(this.home.z); g.fillStyle = '#2c5a7a'; g.strokeStyle = '#f3ecd6'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 12); g.lineTo(x + 11, y - 2); g.lineTo(x + 7, y - 2); g.lineTo(x + 7, y + 8); g.lineTo(x - 7, y + 8); g.lineTo(x - 7, y - 2); g.lineTo(x - 11, y - 2); g.closePath(); g.stroke(); g.fill(); } // власний дім
+    if (me.den) { const x = X(me.den.x), y = Y(me.den.z); g.fillStyle = '#2f6b2c'; g.strokeStyle = '#f3ecd6'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 11, y + 7); g.quadraticCurveTo(x, y - 17, x + 11, y + 7); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#f3ecd6'; g.fillRect(x - 2.5, y, 5, 7); } // найближче укриття під час заграви
     for (const e of this.events ?? []) { const x = X(e.x + (hash2(e.id, 5, 1) - 0.5) * 60), y = Y(e.z + (hash2(e.id, 6, 1) - 0.5) * 60); g.strokeStyle = '#7a2c52'; g.fillStyle = 'rgba(150,50,100,.16)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, Math.max(11, 55 * s), 0, 7); g.fill(); g.stroke(); g.save(); g.font = '700 17px Georgia, serif'; g.lineWidth = 4; g.strokeStyle = '#f3ecd6'; g.fillStyle = '#7a2c52'; g.strokeText('?', x, y); g.fillText('?', x, y); g.restore(); } // події, про які чув
     for (const s of me.stashes ?? []) { const x = X(s.x), y = Y(s.z); for (const [c, w] of [['#f3ecd6', 7], ['#a3271c', 3.5]]) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 6); g.moveTo(x + 6, y - 8); g.lineTo(x - 7, y + 7); g.stroke(); } }
     for (const m of this.marks) { const x = X(m[0]), y = Y(m[1]); g.fillStyle = '#b3261e'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x - 14, y - 16, x - 8, y - 28, x, y - 28); g.bezierCurveTo(x + 8, y - 28, x + 14, y - 16, x, y); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 18, 3.5, 0, 7); g.fill(); }

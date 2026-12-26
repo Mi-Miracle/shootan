@@ -1,3 +1,4 @@
+import { homeOf } from '../sim/base.js';
 import { knownTo } from '../sim/happenings.js';
 import { ITEMS } from '../sim/items.js';
 import { allItems, countItem, hasItem } from '../sim/inventory.js';
@@ -45,11 +46,11 @@ export class Hud {
       </div>
       <nav class="tabs" id="tabs" hidden><button data-t="inv">Інвентар</button><button data-t="notes">Блокнот</button><button data-t="radio">Рація</button><button data-t="map">Мапа</button><button data-t="">Закрити</button></nav>
       <div class="nap" id="nap"></div>
-      <div class="dead" id="dead" hidden><h1>Ти загинув</h1><p id="cause"></p><button id="again">Почати знову</button></div>`;
+      <div class="dead" id="dead" hidden><h1>Ти загинув</h1><p id="cause"></p><button id="athome" hidden>Повернутися додому</button><button id="again">Почати знову</button></div>`;
     this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
     const names = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
     this.$('tape').innerHTML = [...Array(17)].map((_, i) => `<span class="${i % 2 ? 'm' : ''}">${names[i % 8]}</span>`).join('');
-    this.$('again').onclick = () => act.respawn(); this.$('tabs').onclick = (e) => { const t = e.target.dataset.t; if (t !== undefined) act.open(t || null); };
+    this.$('again').onclick = () => act.respawn(); this.$('athome').onclick = () => act.respawn(true); this.$('tabs').onclick = (e) => { const t = e.target.dataset.t; if (t !== undefined) act.open(t || null); };
     this.trend = { t: 0 };
   }
   open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.notes.show(o === 'notes'); this.rig.show(o === 'radio'); this.shop.show(o === 'trade'); this.cheats.show(o === 'cheat', this.me); this.$('tabs').hidden = !o || o === 'cheat' || o === 'trade'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); this.hud.classList.toggle('trade', o === 'trade'); }
@@ -83,12 +84,12 @@ export class Hud {
     this.set('bar', bar, (v) => { this.$('bar').innerHTML = v; });
     this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; });
     if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.set('ds', Math.round(Math.abs(car.speed) * 3.6 * 1.4), (v) => { this.$('d-s').textContent = v; }); this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad || (car.driver !== null && footing(world, car)) || `${D.name}: пальне ${Math.round(car.fuel)} л, стан ${Math.round(car.hp)}%`, (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
-    this.me = me; this.cheats.step(); this.inv.update(world, me, t); this.notes.update(world, me); this.rig.update(world, me); this.shop.update(world, me); if (!this.mapv.el.hidden) { this.mapv.events = knownTo(world, me); this.mapv.draw(me, lastCar, gps); }
+    this.me = me; this.cheats.step(); this.inv.update(world, me, t); this.notes.update(world, me); this.rig.update(world, me); this.shop.update(world, me); if (!this.mapv.el.hidden) { this.mapv.events = knownTo(world, me); this.mapv.home = homeOf(world, me); this.mapv.draw(me, lastCar, gps); }
     this.set('pr', prompt, (v) => { this.$('prompt').innerHTML = v; }); this.set('sc', scope, (v) => { const l = this.$('lens'); l.hidden = !v; l.className = `lens ${v === true ? '' : v || ''}`; });
     const c = this.$('cross'); c.style.opacity = ads || !me.alive || car ? 0 : 0.8; c.style.setProperty('--s', `${spread}px`);
     const a = me.action, A = this.$('act'), meat = !a && me.roasting && me.gear.carry; this.set('ac', !!a || !!meat, (v) => A.classList.toggle('on', v)); if (a) { A.firstChild.textContent = a.label ?? (a.type === 'reload' ? 'Перезарядка' : a.type === 'unjam' ? 'Усуваю заклин' : a.type === 'check' ? 'Дивлюся, скільки набоїв' : ITEMS[a.item]?.name ?? ''); A.querySelector('i').style.width = `${(a.bar ?? (a.type === 'fish' ? 0 : a.t / a.dur)) * 100}%`; this.set('tens', a.bar > 0.8 ? 2 : a.hard ? 1 : 0, (v) => { A.classList.toggle('taut', v === 2); A.classList.toggle('pulls', v === 1); }); } else if (meat) { const raw = meat.item === 'skewraw'; A.firstChild.textContent = raw ? 'Смажиться' : 'Готово. Забирай, бо згорить'; A.querySelector('i').style.width = `${Math.min(1, (meat.heat ?? 0) / (raw ? CAMP.stick : CAMP.stickBurn)) * 100}%`; }
     this.flash = Math.max(0, (this.flash ?? 0) - dt * 1.6); this.$('blood').style.opacity = Math.min(1, this.flash * 0.8 + Math.max(0, 1 - me.hp / 40) * 0.55);
     this.queasy = Math.max(0, (this.queasy ?? 0) - dt * 0.6); const psy = me.alive ? me.psy ?? 0 : 0; this.set('fv', `${Math.round(Math.max(this.queasy, me.fever ? 0.35 + Math.sin(t * 1.3) * 0.15 : 0, (me.haze ?? 0) * 0.5) * 20)},${Math.round(psy * (8 + Math.sin(t * 2.3) * 2.5))}`, (k) => { const [v, q] = k.split(',').map(Number); document.querySelector('#view').style.filter = v || q ? `blur(${(v * 0.09 + q * 0.07).toFixed(2)}px) saturate(${Math.max(0.2, 1 - v * 0.02 - q * 0.05).toFixed(2)}) hue-rotate(${q * 4}deg) contrast(${1 + q * 0.05})` : ''; }); // жар, нудота, дим і шепіт у голові
-    this.set('dead', me.alive, (v) => { this.$('dead').hidden = v; if (!v) this.$('cause').textContent = `${CAUSE[me.cause] ?? ''}. Прожито ${lived((me.diedAt ?? world.time) - me.bornAt)}, убито зомбі: ${me.kills}`; });
+    this.set('dead', me.alive, (v) => { this.$('dead').hidden = v; this.$('athome').hidden = !homeOf(world, me); if (!v) this.$('cause').textContent = `${CAUSE[me.cause] ?? ''}. Прожито ${lived((me.diedAt ?? world.time) - me.bornAt)}, убито зомбі: ${me.kills}`; });
   }
 }

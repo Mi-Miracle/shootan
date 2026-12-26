@@ -5,9 +5,16 @@
  */
 import { SUNDRY_RECIPES } from './sundries.js';
 
-export const CATS = { fire: 'Вогонь, табір, столи', food: 'Їжа', garden: 'Город', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто', strip: 'Розбирання мотлоху' };
+export const CATS = { fire: 'Вогонь, табір, столи', home: 'Дім', food: 'Їжа', garden: 'Город', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто', strip: 'Розбирання мотлоху' };
 export const RECIPES = {
   ...SUNDRY_RECIPES,
+  // Дім: ставиться просто на місці (base.js)
+  homechest: { cat: 'home', name: 'Скриня дому', need: { board: 6, nails: 8 }, tool: 'hammer', fort: 'chest', time: 7, about: 'З неї починається дім. Постав у хаті, квартирі чи кімнаті багатоповерхівки: зомбі там більше не з\'являться, а після смерті можна повернутися' },
+  homeboards: { cat: 'home', name: 'Забити вікно', need: { board: 3, nails: 6 }, tool: 'hammer', fort: 'boards', time: 4, about: 'Стань перед вікном. Ні погляд, ні заграва крізь дошки не дістануть' },
+  homedoor: { cat: 'home', name: 'Двері на завісах', need: { board: 6, nails: 6, scrap: 1 }, tool: 'hammer', fort: 'door', time: 7, about: 'Стань навпроти прорізу. Зачинені двері зомбі не відчинить' },
+  homegate: { cat: 'home', name: 'Ворота', need: { board: 8, scrap: 5, nails: 10 }, tool: 'hammer', fort: 'gate', time: 10, about: 'Для широкого проїзду: у паркані, гаражі чи стодолі. Авто проходить' },
+  homegen: { cat: 'home', name: 'Генератор', need: { gen: 1, plug: 1, scrap: 6, wire: 2 }, tool: 'toolbox', fort: 'gen', time: 12, about: 'Дає світло лампам дому. Пальне з каністри, бак на сорок літрів' },
+  homebulb: { cat: 'home', name: 'Лампа на стелю', need: { bulb: 1, wire: 1 }, fort: 'bulb', time: 3, about: 'Висне над тобою й світить, поки працює генератор' },
   // Вогонь і табір
   fire: { cat: 'fire', name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, відлякує звірів. Далі його можна обкласти камінням, поставити рожен або скласти піч' },
   brushfire: { cat: 'fire', name: 'Багаття з палиць', need: { stick: 4, matches: 1 }, place: true, time: 3, about: 'Те саме вогнище, коли дров немає' },

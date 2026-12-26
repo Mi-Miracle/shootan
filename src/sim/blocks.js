@@ -48,10 +48,13 @@ function base(b, w, d, floor = 'concrete') {
 const spot = (b, x, y, z) => { const [wx, wz] = b.rotXZ(x, z); b.b.spots.push([wx, b.b.y + y, wz]); };
 const parapet = (b, w, d, y, mat, h = 0.7) => { for (const s of [-1, 1]) { b.box(0, y, s * (d / 2), w + 0.3, h, 0.25, mat); b.box(s * (w / 2), y, 0, 0.25, h, d - 0.25, mat); } };
 
+/** Помешкання, яке гравець може зайняти (base.js): прямокутники [x0, z0, x1, z1] від підлоги y. */
+function unit(b, name, y, rects) { (b.b.units ??= []).push({ name, y0: b.b.y + y, y1: b.b.y + y + FLOOR, rects: rects.map(([x0, z0, x1, z1]) => { const [ax, az] = b.rotXZ(x0, z0), [bx, bz] = b.rotXZ(x1, z1); return { minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) }; }) }); }
 /** Квартира: передпокій, вітальня з балконом, коридор, ванна, кухня, прохідна кімната й спальня. u: відстань від осі під'їзду в бік k. */
 function flat(b, rng, s, k, y, paper) {
   const zf = 6, back = zf - STAIR.deep, X = (u) => s + k * u, H = FLOOR - 0.2, wear = rng.pick([0.2, 0.4, 0.55, 0.8]), far = k > 0 ? 'e' : 'w', near = k > 0 ? 'w' : 'e', leaf = (at, w = 0.85) => ({ ...D(at, w), leaf: rng.chance(0.5) });
   const alongX = (z, a, c, holes, mat = paper) => facade(b, 'x', z, Math.min(X(a), X(c)), Math.max(X(a), X(c)), y, H, holes.map((o) => ({ ...o, at: X(o.at) })), mat, 0.12), alongZ = (u, a, c, holes, mat = paper) => facade(b, 'z', X(u), a, c, y, H, holes, mat, 0.12);
+  const no = (b.b.units ??= []).length + 1; unit(b, `Квартира ${no}`, y, [[X(0.08), -5.9, X(7.41), 1.82], [X(1.35), 1.82, X(7.41), 5.9]]);
   inner(b, () => {
     alongZ(2.85, back, zf - 0.12, [leaf(3.2)]); alongX(back, 1.35, 7.41, [D(2.3, 0.9)]); alongZ(1.95, -1.05, back, [leaf(0.3, 0.75)], 'tileW'); alongX(-1.05, 0.08, 3.35, [leaf(2.62)]); alongZ(3.35, -zf + 0.12, back, [leaf(0.5)]); alongX(-1.7, 3.35, 7.41, [leaf(4.35)]);
   });
@@ -124,7 +127,7 @@ export function hall(b, rng, { floors = 3, bays = 7, mat = 'plasterY', use = 'of
       for (const i of all) for (const k of [-1, 1]) {
         if (k > 0 && st.includes(i)) { new Room(b, rng, X(i) + 0.2, C + 0.2, X(i) + 2.8, zf - 0.4).mess(1); continue; }
         const z0 = k > 0 ? C + 0.08 : -zf + 0.14, z1 = k > 0 ? zf - 0.14 : -C - 0.08, room = new Room(b, rng, X(i) - 2.92, z0, X(i) + 2.92, z1, { table: T, wear: rng.pick([0.25, 0.45, 0.7]), doors: [[X(i) + k * 1.9, k * C, 0.95]] }); FURNISH[rng.pick(kinds)](room);
-        if (rng.chance(0.12)) spot(b, X(i) + k * 1.9, 0.1, k * (C + 0.9));
+        unit(b, `Кімната ${(b.b.units?.length ?? 0) + 1}`, 0.1, [[X(i) - 2.92, z0, X(i) + 2.92, z1]]); if (rng.chance(0.12)) spot(b, X(i) + k * 1.9, 0.1, k * (C + 0.9));
       }
       new Room(b, rng, -w / 2 + 0.5, -C + 0.2, w / 2 - 0.5, C - 0.2).mess(Math.ceil(bays * 0.8), ['papers', 'rubble', 'debris', 'boards', 'papers', use === 'school' || use === 'kinder' ? 'books' : 'bottles', 'fallen:chair:0']);
     });

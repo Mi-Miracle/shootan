@@ -1,5 +1,6 @@
 import { deed } from './journal.js';
-import { HUNT, SLEEP, hourLength } from './config.js';
+import { homeAt } from './base.js';
+import { BASE, HUNT, SLEEP, hourLength } from './config.js';
 import { ITEMS } from './items.js';
 import { buildingAt } from './senses.js';
 import { clamp } from './rng.js';
@@ -22,7 +23,7 @@ export function emptySnare(world, p, f) {
 /** Чому зараз не заснути, або null. */
 export function awake(world, p) {
   if (p.vehicle === null && !p.grounded) return 'Спершу стань на рівне'; if (p.bleeding) return 'Спершу спини кров'; if (world.storm.phase !== 'calm') return 'Під загравою не заснеш';
-  if (p.watched || !world.farFromZombies(p, SLEEP.quiet)) return 'Поруч зомбі: засинати небезпечно'; if (p.food < 12 || p.water < 12) return 'Сон не йде: поїж і попий'; if (p.felt < 5 || p.warmth < 30) return 'Надто холодно. Розпали вогонь або зайди під дах'; return null;
+  if (p.watched || !world.farFromZombies(p, homeAt(world, p.x, p.y, p.z) ? BASE.calm * 0.6 : SLEEP.quiet)) return 'Поруч зомбі: засинати небезпечно'; if (p.food < 12 || p.water < 12) return 'Сон не йде: поїж і попий'; if (p.felt < 5 || p.warmth < 30) return 'Надто холодно. Розпали вогонь або зайди під дах'; return null;
 }
 export function lieDown(world, p, uid) { const bad = p.action ? null : awake(world, p); if (p.action) return; if (bad) { world.say(p, bad); return; } p.action = { type: 'sleep', uid, t: 0, dur: SLEEP.fall, label: 'Засинаю' }; }
 /** Скільки годин проспить: уночі до ранку, вдень дрімає, а голод будить раніше. */

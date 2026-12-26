@@ -1,5 +1,6 @@
 import { ALARM } from './config.js';
 import { hush, stepCabin } from './cabin.js';
+import { stepFluids } from './fluids.js';
 import { allItems, takeItem } from './inventory.js';
 import { VEHICLES, carDistance, carTrouble, toLocal } from './vehicles.js';
 
@@ -82,8 +83,8 @@ export function stepCars(world, dt) {
   for (const v of world.vehicles) {
     stepCabin(world, v, step); if (v.flash > 0) v.flash = Math.max(0, v.flash - step);
     if (v.siren > 0) { const was = v.siren; v.siren = v.att.battery === null ? 0 : Math.max(0, was - step); if (Math.floor(was / 3) !== Math.floor(v.siren / 3)) world.noise(v.x, v.z, ALARM.noise); }
-    if (v.idle > 0) { const was = v.idle; v.idle = Math.max(0, was - step); v.fuel = Math.max(0, v.fuel - ALARM.burn * step); if (v.driver !== null) v.idle = 0; else if (!v.idle || carTrouble(v)) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } else if (Math.floor(was) !== Math.floor(v.idle)) world.noise(v.x, v.z, 14); v.heat = Math.min(1, (v.heat ?? 0) + step / 60); }
-    else if (v.heat > 0) v.heat = v.driver !== null ? Math.min(1, v.heat + step / 90) : Math.max(0, v.heat - step / 240);
+    if (v.idle > 0) { const was = v.idle; v.idle = Math.max(0, was - step); v.fuel = Math.max(0, v.fuel - ALARM.burn * step); if (v.driver !== null) v.idle = 0; else if (!v.idle || carTrouble(v)) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } else if (Math.floor(was) !== Math.floor(v.idle)) world.noise(v.x, v.z, 14); }
+    stepFluids(world, v, step);
     if (v.open && Math.abs(v.speed) > ALARM.shut) for (const s of ['hood', 'trunk']) if (v.open[s]) lid(world, v, s);
   }
 }

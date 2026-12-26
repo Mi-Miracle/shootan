@@ -54,7 +54,7 @@ export const KITS = {
   junk: { name: 'Мотлох на деталі', items: [['screwdriver'], ['phone'], ['remote'], ['calculator'], ['handheld'], ['camera'], ['cassetteplayer'], ['receiver'], ['laptop'], ['wallclock'], ['kettle'], ['iron'], ['hairdryer'], ['fan'], ['drill'], ['desklamp'], ['toycar'], ['rubberboot'], ['sewbox']] },
   keeps: { name: 'Речі на згадку', items: [['badge'], ['stamps'], ['silvercoin'], ['motanka'], ['puzzle'], ['cassette'], ['teddy'], ['medal'], ['pocketwatch'], ['oldphoto'], ['pysanka'], ['chessknight'], ['porcelain'], ['ring']] },
   money: { name: 'На базар', items: [['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['laptop'], ['camera'], ['veilgland'], ['medal']] },
-  tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
+  tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['motoroil'], ['coolant'], ['watercan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
 };
 
 const near = (p, r, i = 0) => { const a = p.yaw + i; return [p.x - Math.sin(a) * r, p.z - Math.cos(a) * r]; };

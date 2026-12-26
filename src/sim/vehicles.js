@@ -72,6 +72,7 @@ export function carTrouble(v) {
   if (v.hp <= 0) return 'Двигун розбитий, потрібен набір інструментів';
   if (wheelCount(v) < 4) return `Бракує коліс: ${4 - wheelCount(v)}`;
   if (v.fuel <= 0) return 'Порожній бак';
+  if (v.boiled) return 'Двигун закипів: дай охолонути й долий води';
   return null;
 }
 
@@ -134,9 +135,11 @@ export function mountTrouble(v, slot, part, putting) {
   return null;
 }
 
+/** Чи має двигун радіатор: без нього охолоджує повітря. */
+export const cooled = (type) => slotsOf(type).includes('rad');
 export function makeCar(world, spot, ready) {
   const type = spot.type, v = { uid: world.newId(), type, x: spot.x, z: spot.z, y: world.map.terrain.height(spot.x, spot.z), yaw: spot.yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, susp: [0, 0, 0, 0], slip: 0, speed: 0, steer: 0, spin: 0,
-    hp: ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [], wear: freshWear() };
+    hp: ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [], wear: freshWear(), water: ready ? 0.95 : 0.05 + hash2(spot.x, spot.z, 61) * 0.8, oil: ready ? 0.9 : 0.1 + hash2(spot.x, spot.z, 62) * 0.8 };
   for (const s of racksOf(type)) v.att[s] = null;
   if (spot.frame) { bareFrame(v); return v; }
   const miss = ready ? [] : ['battery', 'plug', 'wheel1', 'wheel3'].filter(() => world.rng.chance(0.42));

@@ -8,7 +8,7 @@ export class Input {
       if (e.code === 'KeyC' && this.active) this.crouch = !this.crouch;
     });
     addEventListener('keyup', (e) => { if (e.code.startsWith('Alt') && on.playing()) e.preventDefault(); this.keys.delete(e.code); on.up?.(e.code); });
-    addEventListener('blur', () => { this.keys.clear(); this.fire = this.ads = false; });
+    addEventListener('blur', () => { this.keys.clear(); this.fire = this.ads = false; on.blur?.(); });
     addEventListener('mousemove', (e) => {
       if (!this.active || !(this.locked || this.dragLook)) return;
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // стрибки курсора в деяких браузерах

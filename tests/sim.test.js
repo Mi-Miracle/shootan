@@ -17,7 +17,7 @@ import { ANIMALS, FORAGE, GADGET, RADIO, ZOMBIE } from '../src/sim/config.js';
 import { DRIVE, VEHICLES, carTrouble, makeCar, slotsOf, stepCar, toWorld } from '../src/sim/vehicles.js';
 import { racksOf } from '../src/sim/racks.js';
 import { fireSlots, makeFire, sip } from '../src/sim/camp.js';
-import { STATIONS, broadcast, freqOf, signal } from '../src/sim/radio.js';
+import { STATIONS, TALK, broadcast, freqOf, signal } from '../src/sim/radio.js';
 import { appable, exeOf } from '../tools/play.mjs';
 import { KITS } from '../src/sim/cheats.js';
 import { MODULES, WEARABLES, batter, wornStats } from '../src/sim/wear.js';
@@ -494,7 +494,7 @@ test('підсумки на розгрузці тримають лише сво�
   const [w, p] = camp(); const v = (p.gear.vest = w.make('chestrig')), put = (it, slot) => { p.gear.carry = it; w.action('p', { type: 'put', uid: it.uid, to: { kind: 'att', owner: v.uid, slot } }); };
   const a = w.make('magpouch'), r = w.make('radio'); put(a, 'pouch1'); assert.equal(v.att.pouch1, a); put(r, 'clip'); assert.equal(v.att.clip, r); assert.ok(containersOf(p).includes(a));
   const m = w.make('magak'), b = w.make('bandage'); w.stow(p, m); assert.ok(a.cargo.includes(m), 'магазин лягає в підсумок'); p.gear.carry = b; w.action('p', { type: 'put', uid: b.uid, to: { kind: 'cargo', owner: a.uid, x: 1, y: 0, r: 0 } }); assert.ok(!a.cargo.includes(b));
-  w.events = []; const say = w.emit; const heard = []; w.emit = (e) => { if (e.type === 'radio') heard.push(e.text); say.call(w, e); }; run(w, 5); assert.equal(heard.length, 0, 'вимкнена мовчить'); w.action('p', { type: 'use', uid: r.uid }); run(w, 5); assert.ok(heard.length === 1 && heard[0].length > 10, `${heard}`); assert.ok(broadcast(w, p));
+  w.events = []; const say = w.emit; const heard = []; w.emit = (e) => { if (e.type === 'radio') heard.push(e.text); say.call(w, e); }; run(w, 5); assert.equal(heard.length, 0, 'вимкнена мовчить'); w.action('p', { type: 'use', uid: r.uid }); w.action('p', { type: 'gadget', uid: r.uid, do: 'ch', n: 1 }); run(w, 5); assert.ok(heard.length === 1 && heard[0].length > 10, `${heard}`); assert.ok(broadcast(w, p));
   const data = JSON.parse(JSON.stringify(w.save())), w2 = new World({ map, seed: 9 }); assert.ok(w2.load(data)); const q = w2.players.get('p'); assert.equal(q.gear.vest.att.pouch1.cargo[0].item, 'magak'); assert.equal(q.gear.vest.att.clip.item, 'radio'); assert.equal(w2.fires.length, 1);
 });
 test('перевірка магазина каже приблизно, а не число', () => {
@@ -526,8 +526,8 @@ test('вогнище зі старого збереження: моди стаю
 });
 test('рація: вмикач, канали, частоти, пошук, станції', () => {
   const [w, p] = camp(), r = w.make('radio'); p.gear.carry = r; const heard = [], emit = w.emit; w.emit = (e) => { if (e.type === 'radio') heard.push(e); emit.call(w, e); }; const turn = (what, n) => w.action('p', { type: 'gadget', uid: r.uid, do: what, n });
-  turn('power'); assert.ok(r.on); assert.equal(freqOf(r), STATIONS.weather.f); run(w, 4); assert.equal(heard[0].id, 'weather'); turn('ch', 1); assert.equal(r.ch, 1); run(w, 4); assert.equal(heard[1].id, 'army');
-  turn('freq', 4); assert.equal(freqOf(r), STATIONS.army.f + 4); heard.length = 0; run(w, 8); assert.equal(heard.length, 0, 'між станціями лише шум'); turn('scan', 1); assert.equal(freqOf(r), STATIONS.stalkers.f); turn('ch', -1); assert.equal(freqOf(r), STATIONS.weather.f, 'канал пам\'ятає свою частоту'); turn('ch', -1); assert.equal(r.ch, 7);
+  turn('power'); assert.ok(r.on); assert.equal(freqOf(r), TALK, 'перший канал для розмов'); run(w, 4); assert.equal(heard.length, 0); turn('ch', 1); assert.equal(freqOf(r), STATIONS.weather.f); run(w, 4); assert.equal(heard[0].id, 'weather'); turn('ch', 1); assert.equal(r.ch, 2); run(w, 4); assert.equal(heard[1].id, 'army');
+  turn('freq', 4); assert.equal(freqOf(r), STATIONS.army.f + 4); heard.length = 0; run(w, 8); assert.equal(heard.length, 0, 'між станціями лише шум'); turn('scan', 1); assert.equal(freqOf(r), STATIONS.stalkers.f); turn('ch', -1); assert.equal(freqOf(r), STATIONS.weather.f, 'канал пам\'ятає свою частоту'); turn('ch', -2); assert.equal(r.ch, 7);
   turn('freq', -9999); assert.ok(freqOf(r) >= RADIO.min); turn('freq', NaN); turn('нічого'); assert.ok(p.log.length >= 2); turn('power'); run(w, 0.2); assert.equal(p.air, null); assert.ok(signal(w, p, STATIONS.army.f + 1).k < signal(w, p, STATIONS.army.f).k); for (const id of Object.keys(STATIONS)) assert.ok(broadcast(w, p, id).length > 3, id);
 });
 test('дрібні речі: будильник дзвонить, фальшфеєр горить на землі, запальничка замість сірників, лампу доливають', () => {

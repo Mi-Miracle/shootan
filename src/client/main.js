@@ -42,6 +42,8 @@ import { ZombieView } from './zombies3d.js';
 import { FolkView } from './folk3d.js';
 import { deckOf, running } from '../sim/cabin.js';
 import { CarRadio } from './carradio.js';
+import { Voice } from './voice.js';
+import { mhz } from '../sim/radio.js';
 import { barred, fobCars } from '../sim/carlock.js';
 import { kin } from '../sim/guard.js';
 import { myRadio } from './radio-ui.js';
@@ -51,7 +53,7 @@ import { TRADERS, vendorNear } from '../sim/trade.js';
 const canvas = document.querySelector('#view'), ui = document.querySelector('#ui');
 const load = document.createElement('div'); load.className = 'load'; ui.append(load);
 
-const opts = { quality: 'mid', sens: 1, volume: 0.7 };
+const opts = { quality: 'mid', sens: 1, volume: 0.7, voice: 'hold', voices: 1 };
 try { Object.assign(opts, JSON.parse(localStorage.getItem('shutan-opts'))); } catch { /* типові */ }
 
 load.textContent = 'Створюю Зону…'; await new Promise((r) => setTimeout(r, 40));
@@ -61,7 +63,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, 7000); camera.rotation.order = 'YXZ'; scene.add(camera);
 const env = makeEnv(renderer); scene.environment = env;
 let reelIn = 0;
-const sky = new Sky(scene), scenery = buildZone(map, scene, renderer, sky), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), rifts = new Rifts3D(scene, map), events = new HappenView(scene), base = new BaseView(scene), mates = new MateView(scene), folk = new FolkView(scene, map), vm = new ViewModel(env), sound = new Sound(), radio = new CarRadio(sound);
+const sky = new Sky(scene), scenery = buildZone(map, scene, renderer, sky), zombies = new ZombieView(scene), cars = new CarView(scene), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), rifts = new Rifts3D(scene, map), events = new HappenView(scene), base = new BaseView(scene), mates = new MateView(scene), folk = new FolkView(scene, map), vm = new ViewModel(env), sound = new Sound(), radio = new CarRadio(sound), voice = new Voice(sound, (t) => hud.say(t));
 const amp = new THREE.AmbientLight('#dfe8d8', 0); scene.add(amp); let seeing = 0; const NV = [[0.95, 0], [1.9, 0.6], [2.6, 0.95], [3, 1.35]], BEAM_AT = { gun: [0.12, -0.12, -0.3], head: [0.02, 0.12, 0], hand: [0.2, -0.22, -0.2], pocket: [-0.18, -0.25, 0] }; // підсилювач світла приладу нічного бачення
 const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.position.set(0.15, -0.15, 0); torch.target.position.set(0, -0.05, -5); camera.add(torch, torch.target);
 
@@ -71,8 +73,9 @@ const hud = new Hud(layer, new Icons(), map, { do: (a) => { conn.act(a); if (a.t
 const QUIET = Object.fromEntries(['frost', 'static', 'hush', 'lift', 'burn', 'press', 'acid', 'echo'].map((k) => [k, 0])), BEEPS = { beeper: 1450, seeker: 1900, oracle: 2350 }; // тиша зсувів; висота писку детекторів
 const HOLD = 0.35; let grab = null; // E на речі чи тілі: коротко або з затримкою { kind, ref, t }
 let third = false, lastCar = null, carYaw = null, idleLook = 0;
+const TALKS = { KeyY: 'near', Backquote: 'radio' }; // клавіші голосу
 const input = new Input(canvas, {
-  playing: () => mode === 'play', up: (c) => { if (c === 'KeyE') useKey(false); if (c === 'KeyH' && conn.me.vehicle !== null) conn.act({ type: 'cabin', do: 'horn', n: 0 }); },
+  playing: () => mode === 'play', blur: () => voice.release(), up: (c) => { if (TALKS[c]) voice.key(TALKS[c], false); if (c === 'KeyE') useKey(false); if (c === 'KeyH' && conn.me.vehicle !== null) conn.act({ type: 'cabin', do: 'horn', n: 0 }); },
   unlock: () => { if (mode === 'play' && !open && conn.me.alive) setMode('menu'); },
   wheel: (d) => { // лише зброя зі швидких комірок
     const me = conn.me, l = me.hotbar.map((u, i) => [u, i]).filter(([u]) => u && ITEMS[hasItem(me, u)?.item]?.kind === 'weapon'); if (!l.length || me.vehicle !== null) return;
@@ -83,6 +86,7 @@ const input = new Input(canvas, {
     if (c === 'Escape') { if (open) setOpen(null); else setMode('menu'); return; }
     if (!conn.me.alive) return;
     if (open === 'chat') { if (c === 'Enter' || c === 'NumpadEnter') { const s = hud.$('saytext').value.trim(); if (s) conn.chat(s); setOpen(null); } return; } if ((c === 'Enter' || c === 'NumpadEnter') && conn.online && !open) { setOpen('chat'); return; }
+    if (TALKS[c] && !document.activeElement?.matches?.('input[type=search], input[type=text]')) { if (conn.online) voice.key(TALKS[c], true, conn.me); else if (TALKS[c] === 'radio') hud.say('Говорити в рацію можна у грі з друзями: host.bat'); return; }
     if (c === 'F1' && conn.online) { hud.say('На сервері чит-меню немає'); return; } if (c === 'F1') { setOpen(open === 'cheat' ? null : 'cheat'); return; } if (open === 'cheat') return; if (open === 'trade' && c === 'KeyE') { setOpen(null); return; } if (open === 'lock' || open === 'fob') { if (open === 'lock' && hud.keys.key(c)) return; if (['KeyE', 'Tab'].includes(c)) setOpen(null); return; } // у чит-меню друкують назву речі
     if (c.startsWith('Alt') && (!open || open === 'car')) { if (conn.me.vehicle !== null) { setOpen(open ? null : 'car'); sound.click(0, 0.12); } else hud.say('Меню авто відкривається за кермом'); return; } if (open === 'car' && hud.car.key(c)) return;
     if (document.activeElement?.matches?.('input[type=search]') && c !== 'Tab') return; // і в блокноті теж
@@ -130,7 +134,7 @@ let server = null; serverHere().then((s) => { server = s; if (s && !started) dra
 function netMenu(why = '') {
   const $ = (s) => menu.querySelector(s), go = $('.go'); if (started) { go.innerHTML = '<button id="cont">Продовжити</button><button id="quit" class="alt">Вийти з сервера</button>'; $('#cont').onclick = () => begin(false); $('#quit').onclick = () => location.reload(); return; }
   go.className = 'net'; go.innerHTML = `<input id="who" maxlength="18" placeholder="Твоє ім\'я" aria-label="Твоє ім\'я">${server.locked ? '<input id="pass" type="password" placeholder="Пароль сервера" aria-label="Пароль сервера">' : ''}<button id="join">Зайти на сервер</button><p class="oops" role="status"></p>`; go.insertAdjacentHTML('beforebegin', '<p id="srv"></p>'); $('#srv').textContent = `Спільна гра «${server.name}», зараз у Зоні: ${server.players}`; $('#who').value = myName(); $('.oops').textContent = why; const btn = $('#join');
-  btn.onclick = async () => { const name = $('#who').value.trim(); if (!name) { $('.oops').textContent = 'Напиши своє ім\'я'; $('#who').focus(); return; } btn.disabled = true; $('.oops').textContent = 'Заходжу...'; sound.start(); try { conn = await joinServer(map, name, $('#pass')?.value ?? ''); debris.clear(); scenery.build(9e9); begin(true); } catch (e) { btn.disabled = false; $('.oops').textContent = e.message; } };
+  btn.onclick = async () => { const name = $('#who').value.trim(); if (!name) { $('.oops').textContent = 'Напиши своє ім\'я'; $('#who').focus(); return; } btn.disabled = true; $('.oops').textContent = 'Заходжу...'; sound.start(); try { if (opts.voice !== 'off') voice.open(); conn = await joinServer(map, name, $('#pass')?.value ?? ''); voice.send = conn.speak; conn.onVoice = (b) => voice.receive(b); debris.clear(); scenery.build(9e9); begin(true); } catch (e) { btn.disabled = false; $('.oops').textContent = e.message; } };
   go.onkeydown = (e) => { if (e.key === 'Enter') btn.click(); };
 }
 function drawMenu(why) {
@@ -138,11 +142,12 @@ function drawMenu(why) {
   menu.innerHTML = `<h1>Шутан</h1><p>Чорнобильська зона після зараження, 24 км від краю до краю. Шукай їжу, воду та зброю, тримайся тихо і доживи до ранку.</p>
     <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}<button id="new" class="${can ? 'alt' : ''}">Нова гра</button></div>
     <div class="opts"><label for="q">Графіка</label><select id="q"><option value="low">Низька</option><option value="mid">Середня</option><option value="high">Висока</option></select>
-    <label for="se">Чутливість миші</label><input id="se" type="range" min="0.2" max="3" step="0.05"><label for="vo">Гучність</label><input id="vo" type="range" min="0" max="1" step="0.05"></div>
-    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['B', 'глянути, скільки набоїв'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти в сумку, обшукати, сісти в авто, зламати палицю з куща'], ['E тримати', 'взяти в руки, розібрати тіло ножем, облаштувати вогнище, відкрити кран'], ['1–8', 'швидкі комірки'], ...(server ? [['Enter', 'чат']] : []), ['Q', 'поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар'], ['J', 'блокнот: рецепти й записи'], ['K', 'рація'], ['E', 'замок на дверях: панель коду'], ['ЛКМ', 'із брелком у руках: пульт авто'], ['P, [ ]', 'рація: живлення, канал'], ['Z', 'режим вогню'], ['M', 'паперова мапа, якщо вона є'], ['F', 'ліхтарик, фари'], ['N', 'нічне бачення, якщо є на шоломі'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['Alt', 'меню авто: світло, радіо, двигун, вікна'], ['H', 'сигнал авто, поки тримаєш'], ['F1', 'чит-меню для тестів'], ['F11', 'на весь екран'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
+    <label for="se">Чутливість миші</label><input id="se" type="range" min="0.2" max="3" step="0.05"><label for="vo">Гучність</label><input id="vo" type="range" min="0" max="1" step="0.05">${server ? '<label for="vc">Мій голос</label><select id="vc"><option value="hold">Тримати Y</option><option value="open">Коли говорю</option><option value="off">Вимкнено</option></select><label for="vv">Голоси друзів</label><input id="vv" type="range" min="0" max="2" step="0.1">' : ''}</div>
+    <div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['B', 'глянути, скільки набоїв'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти в сумку, обшукати, сісти в авто, зламати палицю з куща'], ['E тримати', 'взяти в руки, розібрати тіло ножем, облаштувати вогнище, відкрити кран'], ['1–8', 'швидкі комірки'], ...(server ? [['Enter', 'чат'], ['Y тримати', 'говорити: чують ті, хто поруч'], ['~ тримати', 'говорити в рацію на своїй частоті']] : []), ['Q', 'поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар'], ['J', 'блокнот: рецепти й записи'], ['K', 'рація'], ['E', 'замок на дверях: панель коду'], ['ЛКМ', 'із брелком у руках: пульт авто'], ['P, [ ]', 'рація: живлення, канал'], ['Z', 'режим вогню'], ['M', 'паперова мапа, якщо вона є'], ['F', 'ліхтарик, фари'], ['N', 'нічне бачення, якщо є на шоломі'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['Alt', 'меню авто: світло, радіо, двигун, вікна'], ['H', 'сигнал авто, поки тримаєш'], ['F1', 'чит-меню для тестів'], ['F11', 'на весь екран'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div>`;
   if (server) netMenu(why); else menu.querySelector('.go').insertAdjacentHTML('afterend', '<p class="oops">Щоб грати з друзями, запусти host.bat у теці гри</p>');
   const $ = (s) => menu.querySelector(s); $('#q').value = opts.quality; $('#se').value = opts.sens; $('#vo').value = opts.volume;
   $('#q').onchange = (e) => { opts.quality = e.target.value; apply(); }; $('#se').oninput = (e) => { opts.sens = +e.target.value; apply(); }; $('#vo').oninput = (e) => { opts.volume = +e.target.value; apply(); };
+  if (server) { $('#vc').value = opts.voice; $('#vv').value = opts.voices; $('#vc').onchange = (e) => { opts.voice = e.target.value; apply(); if (opts.voice !== 'off') voice.open(); }; $('#vv').oninput = (e) => { opts.voices = +e.target.value; apply(); }; }
   if (server) return; if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true); debris.clear(); } begin(!started); };
   let sure = !can; $('#new').onclick = (e) => { if (!sure) { sure = true; e.target.textContent = 'Стерти прогрес і почати'; return; } conn.reset(false); debris.clear(); begin(true); };
 }
@@ -153,7 +158,7 @@ function setMode(m) {
 function setOpen(o) { if (o === 'radio' && !myRadio(conn.me)) o = open; if (o === 'map' && !has(conn.me, 'map')) o = open; open = o; hud.open(o); input.wheel = o === 'car'; input.setActive(!o && conn.me.alive); }
 function apply() {
   const q = { low: [0.75, 0, 0.35], mid: [1, 60, 0.75], high: [Math.min(2, devicePixelRatio), 90, 1] }[opts.quality] ?? [1, 60, 0.75];
-  renderer.setPixelRatio(q[0]); post.level = { low: 0, mid: 1, high: 2 }[opts.quality] ?? 1; sky.sun.castShadow = q[1] > 0; if (q[1]) sky.setShadowRange(q[1]); scenery.grass.density = q[2]; scenery.grass.last = null; scenery.setReach({ low: 0.6, mid: 1, high: 1.5 }[opts.quality] ?? 1); zombies.range = { low: 110, mid: 150, high: 165 }[opts.quality] ?? 150; input.sens = opts.sens; sound.setVolume(opts.volume); resize();
+  renderer.setPixelRatio(q[0]); post.level = { low: 0, mid: 1, high: 2 }[opts.quality] ?? 1; sky.sun.castShadow = q[1] > 0; if (q[1]) sky.setShadowRange(q[1]); scenery.grass.density = q[2]; scenery.grass.last = null; scenery.setReach({ low: 0.6, mid: 1, high: 1.5 }[opts.quality] ?? 1); zombies.range = { low: 110, mid: 150, high: 165 }[opts.quality] ?? 150; input.sens = opts.sens; sound.setVolume(opts.volume); voice.mode = opts.voice; voice.volume = opts.voices; resize();
   try { localStorage.setItem('shutan-opts', JSON.stringify(opts)); } catch { /* сховище недоступне */ }
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -264,6 +269,7 @@ function handle(e) {
     case 'thump': if (e.car) { sound.bang(e); fx.matter(e, 'metal', 6); if (me.vehicle !== null && Math.hypot(e.x - me.x, e.z - me.z) < 4) shake = Math.min(1, shake + 0.22); break; } sound.hit(e); fx.burst({ ...e, kind: 'flesh' }, 8); break;
     case 'open': sound.open(e, e.mat, e.big); if (mine && !open) peek(e.uid); break;
     case 'tap': sound.tap(e, e.kind); if (e.kind !== 'dry') fx.matter(e, 'water', 10, 1.2); break;
+    case 'boil': sound.hiss(3.2, 3800, 0.45, { type: 'highpass', pos: e, range: 45 }); sound.hiss(2, 700, 0.35, { type: 'bandpass', end: 250, pos: e, range: 40 }); for (let i = 0; i < 14; i++) fx.smoke(e.x + (Math.random() - 0.5), e.y + Math.random() * 0.4, e.z + (Math.random() - 0.5), '#e4e8e8', 0.6, 2.2, 1.8, 0.5); break;
     case 'carnews': { const D = Math.hypot(e.x - me.x, e.z - me.z), v = w0().vehicles.find((q) => q.uid === e.uid); if (D > e.range) break; sound.speak('man', 'talk', { weather: 1, army: 2, stalkers: 3, rescue: 4 }[e.id] ?? 0, 0.25 + (v ? deckOf(v).vol : 4) * 0.09, { pos: me.vehicle === e.uid ? undefined : e, range: e.range, band: 1350, delay: 0.2 }); if (D < Math.max(6, e.range * 0.5)) hud.radio(e.text, 'Вісті Зони'); break; }
     case 'enter': sound.door(e); if (me.vehicle !== null) { const v = w0().carOf(me); if (v && !carTrouble(v)) sound.starter(); } break;
     case 'death': setOpen(null); input.setActive(false); conn.save(); break;
@@ -297,6 +303,7 @@ function surface(me) {
 let carTick = 0;
 function hearCars(w, cam, dt) {
   if ((carTick -= dt) > 0) return; carTick += 0.13; if (carTick < 0) carTick = 0; const n = Math.floor(t / 0.13);
+  for (const v of w.vehicles) if ((v.heat > 1.3 || (v.boiled && v.heat > 0.95)) && Math.hypot(v.x - cam.x, v.z - cam.z) < 90 && Math.random() < dt * (v.boiled ? 20 : 9)) { const D = VEHICLES[v.type], l = (D.len / 2 - 0.7) * (D.rear ? 1 : -1), side = (Math.random() - 0.5) * 0.9, sn = Math.sin(v.yaw), cs = Math.cos(v.yaw); fx.smoke(v.x + sn * l + cs * side, v.y + 0.95, v.z + cs * l - sn * side, '#e4e8e8', 0.4, 1.6, 1.6, 0.42); } // пара з-під капота
   for (const v of w.vehicles) { if (!(v.siren > 0) && !(v.idle > 0)) continue; const d = Math.hypot(v.x - cam.x, v.z - cam.z), p = { x: v.x, y: v.y + 0.7, z: v.z }; if (v.siren > 0 && d < 220) sound.wail(p, n); if (v.idle > 0 && v.driver === null && d < 45) { sound.idle(p, v.type); if (Math.random() < 0.3) { const V = VEHICLES[v.type]; fx.smoke(v.x + Math.sin(v.yaw) * V.len / 2 + Math.cos(v.yaw) * 0.4, v.y + 0.3, v.z + Math.cos(v.yaw) * V.len / 2 - Math.sin(v.yaw) * 0.4, '#9a9a98', 0.12, 1.1, 0.4, 0.2); } } }
 }
 function loop(now) {
@@ -350,6 +357,7 @@ function frame(now) {
     if (me.alive && me.hp < 30 && mode === 'play' && (beat -= dt) < 0) { beat = 0.6 + me.hp / 45; sound.heart(); }
   }
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  if (conn.online) { const l = voice.update(w, me, conn.who); hud.voice(voice.on, l, me.air ? mhz(me.air.f) : ''); }
   radio.update(w, car && !third ? car.uid : null, started && go);
   sound.whisper(started && mode === 'play' && me.alive ? me.psy ?? 0 : 0, dt); sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; sound.wall ??= (q) => { const e = sound.ear, m = conn.me; return !w0().map.col.clear(q.x, (q.y ?? m.y) + 1.4, q.z, e.x, m.y + 1.6, e.z); }; const roof = !!buildingAt(w, p.x, p.z); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? Math.min(1, Math.max(0, car.slip - 2) / 6) : 0);
   sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), nv = started && me.alive && me.nv ? worn.nv || 0 : 0; sound.keen = !!worn.hear; sound.mask(started && mode === 'play' && me.alive && ['gasmask', 'hosemask', 'panomask', 'rebreather'].includes(me.gear.face?.item) ? 1.6 - worn.breath : 0, dt, me.pace ?? 0);

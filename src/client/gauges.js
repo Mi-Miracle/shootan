@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { kmh, odometer, revs, running, topSpeed } from '../sim/cabin.js';
+import { levelOf } from '../sim/fluids.js';
 import { VEHICLES } from '../sim/vehicles.js';
 import { locked } from '../sim/carlock.js';
 import { CarRadio } from './carradio.js';
@@ -44,11 +45,11 @@ const LAMPS = {
 };
 /** Що світиться на щитку: { назва: true }. */
 export function lampsOf(v, blinkOn, park) {
-  const power = v.att.battery !== null, run = running(v), O = v.open ?? {}, D = VEHICLES[v.type]; if (!power) return {}; const oil = v.hp < 25 || (!run && v.driver !== null);
+  const power = v.att.battery !== null, run = running(v), O = v.open ?? {}, D = VEHICLES[v.type]; if (!power) return {}; const oil = levelOf(v, 'oil') < 0.18 || (!run && v.driver !== null);
   return { left: blinkOn && (v.blink === 'L' || v.blink === 'H'), right: blinkOn && (v.blink === 'R' || v.blink === 'H'), high: !!v.lights && !!v.high, low: !!v.lights && !v.high, battery: !run, engine: v.hp < 45 || ['engine', 'carb', 'plug'].some((s) => v.att[s] === null), oil, fuel: v.fuel < D.tank * 0.14, brake: !!park, door: v.att.doorL === null || v.att.doorR === null || !!O.hood || !!O.trunk, hot: warmth(v) > 0.86, tyre: [1, 2, 3, 4].some((i) => !v.att[`wheel${i}`] || v.att[`wheel${i}`].flat), lock: locked(v) };
 }
 /** Стрілка температури: гріється від роботи, вище звичайного лазить у побитого авто. */
-export const warmth = (v) => (v.att.battery === null ? 0 : 0.08 + (v.heat ?? 0) * 0.44 + (running(v) ? Math.max(0, 60 - v.hp) / 60 * 0.42 : 0) + (v.att.rad === null ? 0.3 : 0));
+export const warmth = (v) => (v.att.battery === null ? 0 : 0.08 + (v.heat ?? 0) * 0.44 + Math.max(0, (v.heat ?? 0) - 1) * 0.2);
 const icons = {}; const iconOf = (n) => (icons[n] ??= new Path2D(LAMPS[n][0]));
 function lamp(g, n, x, y, s, on) { g.save(); g.translate(x - s / 2, y - s / 2); g.scale(s / 24, s / 24); g.fillStyle = on ? LAMPS[n][1] : '#2a2c2d'; if (on) { g.shadowColor = LAMPS[n][1]; g.shadowBlur = 9; } g.fill(iconOf(n)); g.restore(); }
 
@@ -77,8 +78,10 @@ export function drawDeck(g, type, q) {
   const c = g.canvas, T = TRIMS[type]; g.fillStyle = q.power ? '#07110c' : '#0b0c0c'; g.fillRect(0, 0, c.width, c.height); if (!q.power) return; const r = q.radio;
   if (T.era !== 'new') { const ink = T.era === 'old' ? '#f0a23a' : '#79e0a4'; if (!r.on) { txt(g, q.clock, 128, 33, 38, ink); return; } txt(g, r.freq, 10, 33, 40, ink, 'left', 600); g.font = `500 21px ${FONT}`; txt(g, clip(g, r.station, 140), 246, 21, 21, ink, 'right'); for (let i = 0; i < 10; i++) { g.fillStyle = i < r.vol ? ink : '#23301f'; g.fillRect(126 + i * 12, 54 - 4 - i * 1.3, 8, 4 + i * 1.3); } return; }
   const gl = T.glow; g.fillStyle = '#0a0d11'; g.fillRect(0, 0, 512, 288); txt(g, q.clock, 22, 28, 27, '#eef2f4', 'left'); txt(g, `${q.out > 0 ? '+' : ''}${q.out}°`, 490, 28, 25, '#aab4bb', 'right'); g.fillStyle = '#1b2229'; g.fillRect(20, 52, 472, 2);
-  txt(g, r.on ? r.freq : 'Радіо вимкнено', 24, 98, r.on ? 58 : 30, r.on ? '#ffffff' : '#6d7780', 'left', 600); if (r.on) { txt(g, 'FM', 152, 111, 20, gl, 'left'); txt(g, r.station, 24, 146, 25, gl, 'left'); g.font = `500 20px ${FONT}`; txt(g, clip(g, r.song, 262), 24, 174, 20, '#aab4bb', 'left'); }
-  for (let i = 0; i < 6; i++) { g.fillStyle = r.on && r.st === i ? gl : '#1b2229'; g.fillRect(24 + i * 45, 204, 39, 32); txt(g, i + 1, 43 + i * 45, 221, 19, r.on && r.st === i ? '#0a0d11' : '#8b949b'); } for (let i = 0; i < 10; i++) { g.fillStyle = r.on && i < r.vol ? gl : '#1b2229'; g.fillRect(24 + i * 26.700, 256, 22, 8); }
+  txt(g, r.on ? r.freq : 'Радіо вимкнено', 24, 98, r.on ? 58 : 30, r.on ? '#ffffff' : '#6d7780', 'left', 600); if (r.on) { txt(g, r.unit, r.from === 'fm' ? 152 : 100, 111, 20, gl, 'left'); txt(g, r.station, 24, 146, 25, gl, 'left'); g.font = `500 20px ${FONT}`; txt(g, clip(g, r.song, 262), 24, 174, 20, '#aab4bb', 'left'); }
+  if (r.from !== 'fm') { if (r.on && r.from === 'tape') { g.fillStyle = '#1b2229'; g.fillRect(24, 226, 264, 6); g.fillStyle = gl; g.fillRect(24, 226, 264 * r.done, 6); txt(g, r.time, 24, 208, 19, '#8b949b', 'left'); if (r.mix) txt(g, 'упереміш', 288, 208, 17, gl, 'right'); } else if (r.on) txt(g, 'Інтернет-радіо', 24, 216, 19, '#8b949b', 'left'); }
+  else for (let i = 0; i < 6; i++) { g.fillStyle = r.on && r.st === i ? gl : '#1b2229'; g.fillRect(24 + i * 45, 204, 39, 32); txt(g, i + 1, 43 + i * 45, 221, 19, r.on && r.st === i ? '#0a0d11' : '#8b949b'); } 
+  for (let i = 0; i < 10; i++) { g.fillStyle = r.on && i < r.vol ? gl : '#1b2229'; g.fillRect(24 + i * 26.700, 256, 22, 8); }
   // схема авто: відчинене й погане світиться
   const x = 404, y = 164, bad = '#ff4030', ok = '#59636b', on = (k) => (k ? bad : ok); g.lineWidth = 4; g.lineJoin = 'round'; const line = (col, ...p) => { g.strokeStyle = col; g.beginPath(); p.forEach(([a, b], i) => (i ? g.lineTo(x + a, y + b) : g.moveTo(x + a, y + b))); g.stroke(); };
   line(ok, [-34, -24], [-28, -44], [28, -44], [34, -24]); line(on(q.parts.hood), [-34, -46], [-30, -88], [30, -88], [34, -46]); line(on(q.parts.trunk), [-34, 34], [-34, 84], [34, 84], [34, 34], [-34, 34]); line(on(q.parts.doorL), [-38, -22], [-38, 30]); line(on(q.parts.doorR), [38, -22], [38, 30]); q.parts.wheels.forEach((w, i) => { g.fillStyle = w ? bad : '#8b949b'; g.fillRect(x + (i % 2 ? 42 : -52), y + (i < 2 ? -76 : 46), 10, 28); }); g.fillStyle = q.lights ? '#ffe9a8' : '#2a3138'; g.fillRect(x - 28, y - 100, 14, 6); g.fillRect(x + 14, y - 100, 14, 6);
@@ -94,12 +97,12 @@ export class Gauges {
   constructor() { this.c = canvas(W, HH); this.g = this.c.getContext('2d'); this.tex = texture(this.c); this.mat = screenMat(this.tex); this.decks = {}; this.next = 0; this.s = this.r = this.f = this.t = 0; this.sig = this.dsig = ''; this.uid = null; }
   deck(type) { const n = TRIMS[type].era === 'new' ? 'big' : 'small'; return (this.decks[n] ??= (() => { const c = canvas(n === 'big' ? 512 : 256, n === 'big' ? 288 : 64), t = texture(c); return { g: c.getContext('2d'), t, mat: screenMat(t) }; })()); }
   /** hour: година доби, out: температура надворі, night 0..1. */
-  update(v, hour, out, night, dt, now = performance.now()) {
+  update(v, hour, out, night, dt, ticks = 0, now = performance.now()) {
     const D = VEHICLES[v.type], power = v.att.battery !== null, R = revs(v), run = running(v), k = (s) => Math.min(1, dt * s); if (this.uid !== v.uid) { this.uid = v.uid; this.s = this.r = this.f = this.t = 0; this.sig = this.dsig = ''; }
     this.s += (kmh(v) - this.s) * k(9); this.r += (R.rpm + (run ? Math.sin(now * 0.021) * 0.004 : 0) - this.r) * k(8); this.f += ((power ? v.fuel / D.tank : 0) - this.f) * k(2.2); this.t += (warmth(v) - this.t) * k(1.2);
     const E = this.deck(v.type), lit = !!v.lights, nw = TRIMS[v.type].era === 'new'; this.mat.emissiveIntensity = !power ? 0 : nw ? 0.55 + night * 0.25 : lit ? 0.3 + night * 0.45 : 0.1; E.mat.emissiveIntensity = power ? 0.6 + night * 0.2 : 0; if (now < this.next) return; this.next = now + 50;
     const clock = `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor(hour % 1 * 60)).padStart(2, '0')}`, q = { speed: this.s, rpm: this.r, gear: R.gear, fuel: this.f, temp: this.t, lamps: lampsOf(v, Math.floor(now / 380) % 2 === 0, v.locked), km: odometer(v), clock, liters: Math.round(v.fuel), power };
     const sig = JSON.stringify([v.type, q.speed.toFixed(1), q.rpm.toFixed(3), q.gear, q.fuel.toFixed(3), q.temp.toFixed(3), q.lamps, Math.floor(q.km), clock, q.liters, power]); if (sig !== this.sig) { this.sig = sig; drawCluster(this.g, v.type, faceOf(v.type), q); this.tex.needsUpdate = true; }
-    const O = v.open ?? {}, d = { power, clock, out, radio: CarRadio.label(v), lights: lit, parts: { hood: O.hood || v.att.hood === null, trunk: O.trunk || v.att.trunk === null, doorL: v.att.doorL === null, doorR: v.att.doorR === null, wheels: [1, 2, 3, 4].map((i) => !v.att[`wheel${i}`] || !!v.att[`wheel${i}`].flat) } }, ds = v.type + JSON.stringify(d); if (ds !== this.dsig) { this.dsig = ds; drawDeck(E.g, v.type, d); E.t.needsUpdate = true; }
+    const O = v.open ?? {}, d = { power, clock, out, radio: CarRadio.label(v, ticks), lights: lit, parts: { hood: O.hood || v.att.hood === null, trunk: O.trunk || v.att.trunk === null, doorL: v.att.doorL === null, doorR: v.att.doorR === null, wheels: [1, 2, 3, 4].map((i) => !v.att[`wheel${i}`] || !!v.att[`wheel${i}`].flat) } }, ds = v.type + JSON.stringify(d); if (ds !== this.dsig) { this.dsig = ds; drawDeck(E.g, v.type, d); E.t.needsUpdate = true; }
   }
 }

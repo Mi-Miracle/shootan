@@ -172,7 +172,6 @@ export class Sound {
   /** Передача рації: клацання тангенти й голос крізь вузьку смугу. id: станція, k: чистота. */
   transmit(id, k = 1, vol = 2) {
     if (!this.ctx) return; const v = [0.4, 0.75, 1.1][vol - 1]; this.click(0, 0.16 * v);
-    if (id === 'music') return this.song(0.09 * v * k);
     if (id === 'numbers') for (let i = 0; i < 5; i++) this.tone(0.16, [660, 660, 880, 660, 550][i], [660, 660, 880, 660, 550][i], 0.09 * v * k, { delay: 0.25 + i * 0.24 });
     const d = this.speak('man', 'talk', { weather: 1, army: 2, stalkers: 3, rescue: 4, numbers: 5 }[id] ?? 0, 0.55 * v * k, { band: 1350, delay: id === 'numbers' ? 1.6 : 0.25 }) ?? 2; this.hiss(d + 0.4, 2100, 0.05 * v * (1.6 - k), { type: 'bandpass', q: 0.8, end: 1700 }); this.click(d + (id === 'numbers' ? 1.8 : 0.45), 0.16 * v);
   }
@@ -182,7 +181,7 @@ export class Sound {
     for (const [k, l] of S) { const f = 392 * 2 ** (k / 12), d = l * 0.42; for (const [q, w] of [[1, 1], [2.003, 0.35], [1.497, 0.18]]) this.tone(d * 1.25, f * q, f * q * 0.998, v * w, { type: 'triangle', delay: t, pos, range: 60 }); this.hiss(d, f * 2, v * 0.1, { type: 'bandpass', q: 3, delay: t, pos, range: 60 }); t += d; }
   }
   /** Тихе шипіння ввімкненої рації. a: p.air або null. */
-  air(a) { if (!this.ctx) return; const g = this.radioHum ??= Object.assign(this.loop(1900, 0), {}); g.f.type = 'bandpass'; g.g.gain.setTargetAtTime(a ? [0.004, 0.009, 0.016][a.vol - 1] * (1.35 - a.k) * (a.quiet ? 0.7 : 1) : 0, this.ctx.currentTime, 0.1); }
+  air(a) { if (!this.ctx) return; const g = this.radioHum ??= Object.assign(this.loop(1900, 0), {}); g.f.type = 'bandpass'; g.g.gain.setTargetAtTime(a ? [0.004, 0.009, 0.016][a.vol - 1] * (a.id ? 1.35 - a.k : 0.12) * (a.quiet ? 0.7 : 1) : 0, this.ctx.currentTime, 0.1); }
   ring(pos) { for (let i = 0; i < 9; i++) for (const f of [2050, 2710]) this.tone(0.09, f, f * 0.995, 0.5, { delay: i * 0.055, pos, range: 95, top: 6000 }); }
   wind() { for (let i = 0; i < 7; i++) this.click(i * 0.075, 0.07 + (i % 2) * 0.04); }
   flick() { this.hiss(0.05, 5200, 0.18, { type: 'highpass' }); this.click(0.02, 0.1); }

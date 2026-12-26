@@ -10,6 +10,7 @@ import { digStash, finishDig, readNote } from './stash.js';
 import { hurtAnimal, SPECIES, spawnAnimals, stepAnimal } from './animals.js';
 import { combos, inHands, isCloth, nearItems } from './combine.js';
 import { batter, firmness, guardOf, struck, wornList, wornStats } from './wear.js';
+import { finishPour, startPour } from './fluids.js';
 import { FIRE_LEVELS, FUEL, fireSlots, holdsWater, makeFire, maxFuel, modSlots, nourish, pour, sip, stepFires, stepHands } from './camp.js';
 import { burnOf, modeOf, stepGadgets, tweak } from './gadgets.js';
 import { sideOf, stepRadio, tune } from './radio.js';
@@ -213,6 +214,7 @@ export class World {
       case 'interact': this.interact(p); break;
       case 'lock': lockAct(this, p, a); break;
       case 'car': carAct(this, p, a); break;
+      case 'fluid': startPour(this, p, a.uid, a.what, a.it); break;
       case 'loot': this.lootBody(p, a.uid); break;
       case 'butcher': this.butcher(p, a.id); break;
       case 'craft': this.craft(p, a.id); break;
@@ -484,6 +486,7 @@ export class World {
     if (!mine && !d.vol) { this.takeItem(p, f); if (!hasItem(p, uid)) return; }
     if (d.kind === 'medical') { const bad = medTrouble(this, p, it, has); if (bad) { this.say(p, bad); return; } }
     if (d.kind === 'service' && !this.nearbyCars(p).length) { this.say(p, 'Підійди до автомобіля'); return; }
+    if (d.fluid) return startPour(this, p, this.nearbyCars(p)[0].uid, d.fluid, uid);
     p.action = { type: 'use', uid, item: it.item, target: gun, t: 0, dur: d.time * (d.kind === 'medical' ? deft(p, 'medic') * ease(p, 'heal', 'medic') : 1), ...(d.kind === 'book' ? { label: 'Читаю' } : d.kind === 'keep' ? { label: 'Розглядаю' } : {}) };
     this.emit({ type: 'use', player: p.id, kind: d.kind });
   }
@@ -581,6 +584,7 @@ export class World {
     const a = p.action; p.action = null;
     if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id);
     if (a.type === 'dig') return finishDig(this, p, a.id);
+    if (a.type === 'fluid') return finishPour(this, p, a);
     if (a.type === 'wrench') { grow(this, p, 'repair', SKILL.xp.wrench); return this.finishWrench(p, a); }
     if (a.type === 'skin') return this.finishSkin(p, a.id);
     if (a.type === 'forage') return a.wild ? this.finishWild(p, a) : this.finishForage(p, a.id);
@@ -857,6 +861,7 @@ export class World {
   join(p) {
     if (p.action || p.vehicle !== null) return;
     const f = this.findInteract(p), c = burden(p);
+    if (f?.kind === 'car' && c && (c.item === 'water' || holdsWater(c)) && !c.soup) return startPour(this, p, f.ref.uid, 'water', c.uid);
     if (f?.kind === 'car' && c) return this.useItem(p, c.uid);
     if (f?.kind !== 'loot') return;
     const { it } = f.ref; if (combos(this, p, it).length) this.combine(p, it.uid); else this.put(p, it.uid, { kind: 'gear', slot: 'carry' });

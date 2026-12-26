@@ -1,0 +1,13 @@
+# Радіостанції автомагнітоли. Оновлюється разом із грою: свої додавай у music/stations.txt
+Українське радіо | https://radio.ukr.radio/ur1-mp3
+Промінь | https://radio.ukr.radio/ur2-mp3
+Хіт FM | https://online.hitfm.ua/HitFM
+Радіо Рокс | https://online.radioroks.ua/RadioROKS
+Kiss FM | https://online.kissfm.ua/KissFM
+Радіо Байрактар | https://online.radiobayraktar.ua/RadioBayraktar
+Наше радіо | https://online.nasheradio.ua/NasheRadio
+Радіо Релакс | https://online.radiorelax.ua/RadioRelax
+Радіо Джаз | https://online.radiojazz.ua/RadioJazz
+Радіо НВ | https://online-radio.nv.ua/radionv.mp3
+Рокс: українські | https://online.radioroks.ua/RadioROKS_Ukr
+Lounge FM | https://cast.mediaonline.net.ua/loungefm320

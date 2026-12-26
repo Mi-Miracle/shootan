@@ -118,7 +118,7 @@ export class InventoryUI {
   /** Тіло зомбі поруч: одяг, сумки з умістом, кишені. */
   body(z) {
     const worn = Object.entries(z.att).filter(([, a]) => a), cell = ([s, a]) => `<div class="att" data-att="${s}" data-owner="${z.uid}" data-uid="${a.uid}">${this.fitImg(a)}${this.badge(a)}<span>${GEAR[s]}</span></div>`;
-    return `<div class="box"><h3>Тіло: ${KINDS[z.kind].name}<b>${JOBS[z.job].name}</b></h3>${worn.length ? `<div class="atts">${worn.map(cell).join('')}</div>` : ''}<h4>Кишені</h4>${this.grid(z)}${worn.filter(([, a]) => a.cargo?.length || Object.values(a.att ?? {}).some(Boolean)).map(([, a]) => `<h4>${ITEMS[a.item].name}</h4>${this.wear(a, 'body')}`).join('')}<div class="do"><button data-all="${z.uid}">Забрати все</button><button data-cut="${z.id}">Розібрати ножем</button></div></div>`;
+    return `<div class="box"><h3>Тіло: ${z.name ?? KINDS[z.kind].name}<b>${JOBS[z.job].name}</b></h3>${worn.length ? `<div class="atts">${worn.map(cell).join('')}</div>` : ''}<h4>Кишені</h4>${this.grid(z)}${worn.filter(([, a]) => a.cargo?.length || Object.values(a.att ?? {}).some(Boolean)).map(([, a]) => `<h4>${ITEMS[a.item].name}</h4>${this.wear(a, 'body')}`).join('')}<div class="do"><button data-all="${z.uid}">Забрати все</button><button data-cut="${z.id}">Розібрати ножем</button></div></div>`;
   }
   slot(s) { const it = this.me.gear[s]; return `<div class="gs${it ? '' : ' empty'}${it && this.me.held === it.uid ? ' held' : ''}" data-gear="${s}"${it ? ` data-uid="${it.uid}"` : ''}>${it ? this.fitImg(it) + this.hot(it) + this.badge(it) + `<small>${this.note(it)}</small>` : `<span>${GEAR[s]}</span>`}</div>`; }
 

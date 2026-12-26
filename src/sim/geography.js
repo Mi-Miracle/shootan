@@ -79,6 +79,8 @@ const LINES = [
   R('asphalt', 3, [[-7600, 3750], [-8300, 3200], [-9000, 2920], [-9510, 2900]]),
   R('rail', 1.5, [[-12300, -7600], [-9000, -7510], [-7400, -7480], [-6600, -7480], [-5600, -7680], [-3900, -7760], [-2500, -7780], [-1600, -7900], [-1194, -8240], [-1194, -8530], [-1194, -8910], [-1194, -9350], [-700, -9850], [2000, -10200], [7000, -10350], [12300, -10500]]),
 ];
+/** Ями під підвалами: рельєф у квадраті 2r × 2r опущено на deep. Середина й r мають бути кратні 4 (крок сітки), зверху яму закриває насип споруди. */
+export const PITS = [{ x: -988, z: 10272, r: 8, deep: 3 }];
 /* Мости: прямокутник настилу, y: верх. Стоять уздовж осей. */
 export const BRIDGES = [
   { x0: 5690, x1: 6070, z0: 4194, z1: 4206, y: 7, axis: 'x' }, { x0: -306, x1: -294, z0: 9985, z1: 10090, y: 6, axis: 'z' },
@@ -145,6 +147,7 @@ export class ZoneTerrain {
     if (!t) {
       const x0 = cx * this.chunk - this.half, z0 = cz * this.chunk - this.half, n = this.cells + 1, F = this.feats(x0, z0, x0 + this.chunk, z0 + this.chunk); t = new Float32Array(n * n);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) t[j * n + i] = this.at(x0 + i * 4, z0 + j * 4, F);
+      for (const p of PITS) for (let j = Math.max(0, (p.z - p.r - z0) / 4); j <= Math.min(n - 1, (p.z + p.r - z0) / 4); j++) for (let i = Math.max(0, (p.x - p.r - x0) / 4); i <= Math.min(n - 1, (p.x + p.r - x0) / 4); i++) t[j * n + i] -= p.deep;
       t.decks = F.decks.length ? F.decks : null; this.tiles.set(key, t); if (this.tiles.size > 220) for (const k of [...this.tiles.keys()].slice(0, 60)) this.tiles.delete(k);
     }
     this.lastKey = key; return (this.last = t);

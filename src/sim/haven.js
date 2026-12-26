@@ -4,78 +4,40 @@ import { KINDS } from './zombies.js';
 import { hash2, makeRng } from './rng.js';
 
 /*
- * Безпечні зони: круг біля крамниці, де не стріляють, куди не заходять зомбі та хижаки й де стоять торговці.
- * folk: хто де стоїть. in: усередині споруди (місце й куди дивиться, у її власних координатах); at: приблизне місце на майдані від середини зони,
- * точне шукає settle() під час складання мапи. Усе залежить лише від мапи, тож у збереженні про це нічого немає.
- * Прилавки й люди стають останніми, після номерів крихких речей: давні збереження не зсуваються.
+ * Безпечна зона: де не стріляють, куди не заходять зомбі та хижаки й де живуть торговці. Поки одна: селище новачків біля Кордону.
+ * folk: ім'я й справа людини за id. Де саме вона сидить чи стоїть, каже споруда (person() у village.js), тож кожен у своїй хаті чи підвалі.
+ * watch: пости охорони від середини зони. Усе залежить лише від мапи, у збереженні про це нічого немає.
  */
-export const HAVENS = {
-  isle: [
-    { id: 'roadside', name: 'Ярмарок на заправці', x: 124, z: 62, r: 36, folk: [
-      { id: 'zoya', kind: 'general', name: 'Зоя Крамарка', in: { type: 'shop', at: [4.3, -0.6], face: [-1, 0] } }, { id: 'tolik', kind: 'mech', name: 'Толік Ключ', in: { type: 'garage', at: [0.7, 0.4], face: [0, 1] } },
-      { id: 'barsuk', kind: 'arms', name: 'Дід Барсук', at: [12, 12] }, { id: 'lida', kind: 'medic', name: 'Фельдшерка Ліда', at: [12, -10] },
-    ], guards: 3, bank: [4, 14] },
-    { id: 'homestead', name: 'Хутірський торг', x: -235, z: -150, r: 38, folk: [
-      { id: 'stepan', kind: 'bar', name: 'Степан Господар', at: [-3, 5] }, { id: 'orest', kind: 'sci', name: 'Доцент Орест', at: [8, 6] },
-    ], guards: 3, bank: [2, -14] },
-  ],
-  zone: [
-    { id: 'outpost', name: 'Ринок «Застава»', x: -978, z: 10265, r: 55, folk: [
-      { id: 'pavuk', kind: 'general', name: 'Павук', in: { type: 'bunker', at: [5.85, 1.2], face: [-1, 0] } }, { id: 'nina', kind: 'medic', name: 'Лікарка Ніна', at: [-6, 6] }, { id: 'hvynt', kind: 'mech', name: 'Гвинт', at: [10, 10] },
-    ], guards: 4, bank: [0, 14] },
-    { id: 'sprout', name: 'Вільний торг «Паросток»', x: 2705, z: 1925, r: 55, folk: [
-      { id: 'mlynar', kind: 'bar', name: 'Мельник', in: { type: 'bunker', at: [5.85, 1.2], face: [-1, 0] } }, { id: 'porokh', kind: 'arms', name: 'Порох', at: [-12, -6] }, { id: 'domkrat', kind: 'mech', name: 'Домкрат', at: [12, -8] }, { id: 'myla', kind: 'general', name: 'Мила', at: [0, -14] },
-    ], guards: 4, bank: [-8, 4] },
-    { id: 'depot', name: 'Комора зброяра', x: -2683, z: 1425, r: 46, folk: [
-      { id: 'zatvor', kind: 'arms', name: 'Прапорщик Затвор', in: { type: 'bunker', at: [5.85, 1.2], face: [-1, 0] } }, { id: 'yod', kind: 'medic', name: 'Йод', at: [-8, 10] },
-    ], guards: 4, bank: [4, 12] },
-    { id: 'amber', name: 'Польова станція', x: -8540, z: -2560, r: 46, folk: [
-      { id: 'halyna', kind: 'sci', name: 'Професорка Галина', at: [-8, 14] }, { id: 'pavlo', kind: 'medic', name: 'Санітар Павло', at: [2, 14] },
-    ], guards: 4, bank: [10, 14] },
-    { id: 'backwater', name: 'Причал «Стара заводь»', x: 525, z: -4000, r: 48, folk: [
-      { id: 'boroda', kind: 'bar', name: 'Борода', in: { type: 'ship', at: [9.85, 0], face: [-1, 0] } }, { id: 'nestor', kind: 'general', name: 'Нестор Рибалка', at: [-12, 6] },
-    ], guards: 4, bank: [-12, -8] },
-  ],
-};
-export const havensOf = (map) => (map.zone ? HAVENS.zone : HAVENS.isle);
+export const HAVENS = [
+  { id: 'novice', name: 'Селище новачків', x: -912, z: 10293, r: 95, start: { x: -690, z: 10307, yaw: Math.PI / 2 }, folk: [
+    { id: 'pavuk', kind: 'general', name: 'Павук' }, { id: 'nina', kind: 'medic', name: 'Лікарка Ніна' }, { id: 'porokh', kind: 'arms', name: 'Порох' }, { id: 'hvynt', kind: 'mech', name: 'Гвинт' }, { id: 'mlynar', kind: 'bar', name: 'Мельник' }, { id: 'orest', kind: 'sci', name: 'Доцент Орест' }, { id: 'hnat', kind: 'elder', name: 'Дід Гнат' },
+    { id: 'sirnyk', kind: 'novice', name: 'Сірник' }, { id: 'zhuk', kind: 'novice', name: 'Жук' }, { id: 'lom', kind: 'novice', name: 'Лом' }, { id: 'kulko', kind: 'novice', name: 'Кулько' }, { id: 'sonya', kind: 'novice', name: 'Соня' }, { id: 'tysha', kind: 'novice', name: 'Тиша' },
+  ], watch: [[-86, 5], [84, 5], [-60, 34], [30, 34], [-52, -34], [14, -38]] },
+];
+export const havensOf = (map) => (map.zone ? HAVENS : []);
 /** Зона, у якій лежить точка; m: ще стільки метрів за її межею. */
 export function havenAt(map, x, z, m = 0) { for (const h of havensOf(map)) if (Math.abs(h.x - x) < h.r + m && Math.hypot(h.x - x, h.z - z) < h.r + m) return h; return null; }
 export const havenBy = (map, id) => havensOf(map).find((h) => h.id === id) ?? null;
 
 // ---------- розставляння ----------
-const TURN = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // куди дивиться прилавок, повернутий на k чвертей
-const turn = (k, x, z) => [[x, z], [z, -x], [-x, -z], [-z, x]][k];
-export const STALL = { w: 2.6, d: 2.4, counter: [2.4, 0.98, 0.6], front: 0.5, shelf: [2.4, 1.7, 0.36], back: -1.25, stand: -0.42 };
-const BANK = [1.5, 1.15, 0.7];
-
 /**
- * Ставить торговців, охорону, прилавки, сховок і межові стовпчики.
- * A: { buildings, terrain, isRoad, near(x, z, r), add(колайдер), prop(річ), mine(x, z): чи наша це ділянка, room(x, z): чи не надто близько до її краю, lane(x, z): проїзна дорога }. Повертає { folk, banks }.
+ * Збирає мешканців зі споруд і ставить охорону.
+ * A: { buildings, terrain, isRoad, near(x, z, r), add(колайдер), mine(x, z): чи наша це ділянка, room(x, z): чи не надто близько до її краю, lane(x, z): проїзна дорога }. Повертає { folk, banks }.
  */
 export function settle(A, havens) {
   const folk = [], banks = [], T = A.terrain;
   const flat = (x, z, r) => { const y = T.height(x, z); return y > 1.3 && [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs(T.height(x + a, z + b) - y) < 0.12 + r * 0.16); };
-  const free = (x, z, r, road = false) => A.room(x, z) && flat(x, z, r) && !A.lane(x, z) && (road || !A.isRoad(x, z)) && !A.buildings.some((b) => b.inside && x > b.inside.minX - r && x < b.inside.maxX + r && z > b.inside.minZ - r && z < b.inside.maxZ + r) && !A.near(x, z, r).some((c) => c.maxY > T.height(x, z) + 0.12 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r));
-  const seek = (h, [dx, dz], r) => { const X = h.x + dx, Z = h.z + dz; for (const road of [false, true]) for (let l = 0; l < h.r * 0.8; l += 1.5) for (let i = 0, n = l ? Math.max(6, Math.round(l * 1.6)) : 1; i < n; i++) { const a = i / n * 6.283 + l, x = X + Math.cos(a) * l, z = Z + Math.sin(a) * l; if (Math.hypot(x - h.x, z - h.z) < h.r - 5 && free(x, z, r, road)) return [x, z]; } return null; };
-  const block = (x, y, z, k, [ox, oz], [w, hh, d], mat = 'wood') => { const [a, b] = turn(k, ox, oz), W = k % 2 ? d : w, D = k % 2 ? w : d; A.add({ minX: x + a - W / 2, maxX: x + a + W / 2, minZ: z + b - D / 2, maxZ: z + b + D / 2, minY: y - 0.5, maxY: y + hh, mat }); };
-  const stand = (h, o, x, y, z, yaw) => { const f = { ...o, haven: h.id, x, y, z, yaw }; delete f.in; delete f.at; folk.push(f); const c = { cyl: true, x, z, r: 0.3, minY: y - 0.2, maxY: y + 1.75, mat: 'wood', folk: f.id }; A.add(c); };
-  const facing = (h, x, z) => { const dx = h.x - x, dz = h.z - z; return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 0 : 2; };
-  for (const h of havens) {
-    for (const o of h.folk) {
-      if (o.in) {
-        const b = A.buildings.find((q) => q.type === o.in.type && Math.hypot(q.x - h.x, q.z - h.z) < h.r); if (!b) continue; const [a, c] = turn(b.rot, ...o.in.at), [fx, fz] = turn(b.rot, ...o.in.face);
-        stand(h, { ...o, indoors: true }, b.x + a, b.y + (o.in.type === 'ship' ? 0.3 : 0.1), b.z + c, Math.atan2(-fx, -fz)); continue;
-      }
-      if (!A.mine(h.x + o.at[0], h.z + o.at[1])) continue; const q = seek(h, o.at, 1.9); if (!q) continue; const [x, z] = q, k = facing(h, x, z), y = T.height(x, z), [sx, sz] = turn(k, 0, STALL.stand);
-      A.prop({ type: `stall:${o.kind}`, x, y, z, rot: k * Math.PI / 2 }); block(x, y, z, k, [0, STALL.front], STALL.counter); block(x, y, z, k, [0, STALL.back], STALL.shelf); stand(h, o, x + sx, y, z + sz, Math.atan2(-TURN[k][0], -TURN[k][1]));
-    }
-    if (A.mine(h.x + h.bank[0], h.z + h.bank[1])) { const q = seek(h, h.bank, 1.1); if (q) { const [x, z] = q, k = facing(h, x, z), y = T.height(x, z); A.prop({ type: 'havenbank', x, y, z, rot: k * Math.PI / 2 }); block(x, y, z, k, [0, 0], BANK, 'metal'); banks.push({ haven: h.id, x, y, z }); } }
-    for (let i = 0; i < h.guards; i++) { // охорона на краю, обличчям назовні
-      const a = (i + 0.5) / h.guards * 6.283, at = [Math.cos(a) * h.r * 0.74, Math.sin(a) * h.r * 0.74]; if (!A.mine(h.x + at[0], h.z + at[1])) continue; const q = seek(h, at, 0.6); if (!q) continue;
-      stand(h, { id: `${h.id}-g${i}`, kind: 'guard', name: 'Охоронець' }, q[0], T.height(...q), q[1], Math.atan2(-(q[0] - h.x), -(q[1] - h.z)));
-    }
-    const n = Math.round(h.r * 6.283 / HAVEN.posts); for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = h.x + Math.cos(a) * h.r, z = h.z + Math.sin(a) * h.r; if (A.mine(x, z) && T.height(x, z) > 0.6 && !A.lane(x, z) && !A.near(x, z, 0.3).some((c) => c.maxY > T.height(x, z) + 0.2 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 0.3 : x > c.minX - 0.3 && x < c.maxX + 0.3 && z > c.minZ - 0.3 && z < c.maxZ + 0.3))) A.prop({ type: i % 4 ? 'havenpost' : 'havensign', x, y: T.height(x, z), z, rot: Math.atan2(x - h.x, z - h.z) }); }
+  const free = (x, z, r) => A.room(x, z) && flat(x, z, r) && !A.lane(x, z) && !A.buildings.some((b) => b.inside && x > b.inside.minX - r && x < b.inside.maxX + r && z > b.inside.minZ - r && z < b.inside.maxZ + r) && !A.near(x, z, r).some((c) => c.maxY > T.height(x, z) + 0.12 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r));
+  const seek = (X, Z, r) => { for (let l = 0; l < 26; l += 1.5) for (let i = 0, n = l ? Math.max(6, Math.round(l * 1.6)) : 1; i < n; i++) { const a = i / n * 6.283 + l, x = X + Math.cos(a) * l, z = Z + Math.sin(a) * l; if (free(x, z, r)) return [x, z]; } return null; };
+  const stand = (f) => { folk.push(f); if (f.pose !== 'lie') A.add({ cyl: true, x: f.x, z: f.z, r: 0.3, minY: f.y - 0.2, maxY: f.y + (f.pose === 'stand' ? 1.75 : 1.3), mat: 'wood', folk: f.id }); };
+  for (const b of A.buildings) {
+    if (!b.folk && !b.bank) continue; const h = havens.find((q) => Math.hypot(q.x - b.x, q.z - b.z) < q.r); if (!h) continue;
+    for (const o of b.folk ?? []) { const who = h.folk.find((q) => q.id === o.id); if (who) stand({ ...who, ...o, haven: h.id, indoors: !!b.inside }); }
+    if (b.bank) banks.push({ haven: h.id, ...b.bank });
   }
+  for (const h of havens) h.watch.forEach(([dx, dz], i) => { // охорона обличчям назовні
+    if (!A.mine(h.x + dx, h.z + dz)) return; const q = seek(h.x + dx, h.z + dz, 0.6); if (q) stand({ id: `${h.id}-g${i}`, kind: 'guard', name: 'Охоронець', pose: 'stand', haven: h.id, x: q[0], y: T.height(...q), z: q[1], yaw: Math.atan2(-(q[0] - h.x), -(q[1] - h.z)) });
+  });
   return { folk, banks };
 }
 
@@ -106,7 +68,7 @@ export function stepFolk(world, dt) {
   for (const f of L) {
     if (f.kind !== 'guard' || world.farFromPlayers(f.x, f.z, HAVEN.seen)) continue; const S = world.watch.get(f.id) ?? { cool: 0.5 }; world.watch.set(f.id, S);
     const h = havenBy(world.map, f.haven), near = (b) => b.state !== 'dead' && Math.hypot(b.x - h.x, b.z - h.z) < h.r + HAVEN.rim;
-    if (!foes.has(h)) foes.set(h, [...world.zombies.filter(near), ...world.animals.filter((a) => SPECIES[a.type].hunter && near(a))]);
+    if (!foes.has(h)) foes.set(h, [...world.zombies.filter((z) => near(z) && (!z.side || z.side === 'bandit')), ...world.animals.filter((a) => SPECIES[a.type].hunter && near(a))]);
     let foe = null, best = HAVEN.reach; for (const b of foes.get(h)) { const d = Math.hypot(b.x - f.x, b.z - f.z); if (b.state !== 'dead' && d < best && world.map.col.clear(f.x - Math.sin(f.yaw) * 0.1, f.y + 1.9, f.z, b.x, b.y + 1, b.z)) { best = d; foe = b; } }
     if (!foe) { S.foe = null; S.cool = Math.max(S.cool - step, 0.4); continue; } S.foe = foe.id; S.x = foe.x; S.z = foe.z; if ((S.cool -= step) > 0) continue; S.cool = world.rng.range(...HAVEN.aim);
     const dx = (foe.x - f.x) / best, dz = (foe.z - f.z) / best, hit = world.rng.chance(HAVEN.hit), y = f.y + 1.4, who = { id: null, kills: 0, x: f.x, z: f.z };

@@ -7,6 +7,7 @@ import { mend } from './damage.js';
 import { clamp } from './rng.js';
 import { KEEPSAKES } from './sundries.js';
 import { VEHICLES } from './vehicles.js';
+import { folkBy, talkable } from './people.js';
 import { countItem, inside, takeItem } from './inventory.js';
 
 /*
@@ -61,20 +62,22 @@ export function value(it) {
 // ---------- торговці ----------
 /** Хто чим торгує. buys: що бере за повну ціну; sure: що є завжди; pool: з чого щодня набирає n речей; cash: скільки купонів має зранку. */
 const TRADERS = {
-  general: { name: 'Крамниця', text: 'Бере все, але своє цінує більше', any: true, buys: ['food', 'drink', 'tool', 'junk', 'keep', 'book', 'light', 'camp', 'cookware', 'optic', 'box', 'material'], cash: 4500, n: 16, fix: ['wear'],
-    sure: [['water', 4], ['stew', 4], ['bandage', 6], ['matches', 20], ['cells', 8], ['rope', 2]],
-    pool: ['bread', 'chocolate', 'canfish', 'noodles', 'cookies', 'map', 'compass', 'lighter', 'penlight', 'torchlight', 'canteen', 'thermos', 'radio', 'backpack', 'schoolbag', 'sportbag', 'huntpack', 'duffel', 'raincoat', 'sweater', 'jacket', 'workjacket', 'hiking', 'cargopants', 'leathergloves', 'woolgloves', 'ushanka', 'tinpot', 'pot', 'snare', 'screwdriver', 'handsaw', 'lockpick', 'tape', 'nails', 'cloth', 'woodchest', 'plasticbox', 'binocs', 'fishhook', 'rod', 'seedcarrot', 'seedtomato', 'bookcraft', 'bookgarden', 'sewkit', 'axe', 'shovel', 'jerrycan', 'soap'] },
-  arms: { name: 'Зброяр', text: 'Зброя, набої, магазини, броня', buys: ['weapon', 'att', 'mag', 'ammo', 'throw', 'care', 'optic', 'armor'], cash: 9000, n: 15, fix: ['weapon'],
-    sure: [['ammo9', 60], ['ammo545', 60], ['ammo12', 24], ['ammo762', 20], ['magak', 2], ['cleankit', 1], ['pistol', 1]],
-    pool: ['tt', 'cobalt', 'glock', 'uzi', 'mp5', 'ppsh', 'aksu', 'ak', 'akm', 'sks', 'svd', 'rifle', 'shotgun', 'pump', 'saiga', 'crossbow', 'ammo25', 'ammo39', 'ammo939', 'bolt', 'magpm', 'magmp5', 'bigmag', 'magakm', 'magsvd', 'magsaiga', 'magtt', 'magglock', 'reddot', 'scope', 'holo', 'silencer', 'brake', 'grip', 'stock', 'gunlight', 'laser', 'gunoil', 'gunkit', 'whetstone', 'grenade', 'smokecan', 'chestrig', 'policevest', 'platevest', 'helmet', 'kevlar', 'softplate', 'steelplate', 'magpouch', 'tacgloves', 'machete', 'knife', 'armorkit'] },
-  medic: { name: 'Медпункт', text: 'Ліки й перев\'язка. Лікує на місці', buys: ['medical', 'herb'], cash: 3500, n: 11, heal: true, sure: [['bandage', 10], ['iodine', 1], ['charcoal', 4], ['painkillers', 6], ['pills', 4], ['splint', 1]],
-    pool: ['suture', 'medkit', 'tourniquet', 'morphine', 'adrenaline', 'saline', 'bloodkit', 'bloodtest', 'spirit', 'ointment', 'sponge', 'plaster', 'syrup', 'vitamins', 'salts', 'glucose', 'heatpack', 'iodide', 'sorbent', 'settler', 'chlorine', 'gauze', 'respirator', 'medpouch', 'medpack', 'bookmedic', 'thermometer', 'soap', 'iodar'] },
-  mech: { name: 'Механік', text: 'Запчастини, пальне, ремонт авто', buys: ['part', 'service', 'tool', 'junk', 'metal'], cash: 5000, n: 11, car: true, sure: [['jerrycan', 2], ['toolbox', 1], ['wheel', 2], ['plug', 2], ['battery', 1]],
-    pool: ['carb', 'gen', 'rad', 'door', 'hood', 'trunk', 'seat', 'engine', 'wheel', 'wire', 'scrap', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'pliers', 'handsaw', 'screwdriver', 'multitool', 'wrench', 'crowbar', 'hammer', 'roofbox', 'metalchest', 'drumbox', 'workpants', 'workboots', 'hardhat', 'bookauto', 'cells', 'searchlight'] },
-  sci: { name: 'Науковець', text: 'Знахідки, трофеї мутантів, прилади', buys: ['find', 'trophy', 'gadget', 'book', 'medical'], cash: 14000, n: 11, wash: true, sure: [['dosimeter', 1], ['filter', 3], ['iodide', 4], ['tossbolt', 12], ['dosstrip', 5]],
-    pool: ['tuner', 'beeper', 'seeker', 'oracle', 'radiometer', 'spectro', 'bloodmeter', 'gasmask', 'panomask', 'respirator', 'filterdust', 'filtergas', 'filtercombo', 'liquidcoat', 'liquidpants', 'ecosuit', 'ecopants', 'hazmat', 'sealgloves', 'sealboots', 'chemhood', 'decon', 'sorbent', 'flush', 'marrow', 'wardpen', 'seekerbelt', 'tacbelt', 'spark1', 'spark2', 'leadcase', 'leadlining', 'nvg1', 'cells', 'lens', 'circuit'] },
-  bar: { name: 'Бар', text: 'Гаряча їжа, напої, чутки', buys: ['food', 'drink', 'cookware', 'keep', 'seed'], cash: 3500, n: 12, meal: true, sure: [['water', 6], ['bread', 4], ['stew', 4], ['meat', 3], ['kvass', 2]],
-    pool: ['cola', 'compote', 'energy', 'tonic', 'juice', 'mineral', 'sausage', 'lard', 'cheese', 'dumplings', 'pancakes', 'pie', 'pickles', 'jarmeat', 'jarfish', 'friedfillet', 'bakedpotato', 'honey', 'coffee', 'tealeaf', 'sugar', 'salt', 'flour', 'buckwheat', 'chocolate', 'jerky', 'ration', 'mre', 'thermos', 'seedcabbage', 'seedcucumber', 'seedpumpkin', 'bookcook', 'harmonica', 'pepperdram'] },
+  general: { name: 'Крамниця в підвалі', text: 'Усього потроху, для початку вистачить. Бере все', any: true, buys: ['food', 'drink', 'tool', 'junk', 'keep', 'book', 'light', 'camp', 'cookware', 'optic', 'box', 'material'], cash: 5000, n: 18, fix: ['wear'],
+    sure: [['water', 4], ['stew', 4], ['bandage', 6], ['matches', 20], ['cells', 6], ['ammo9', 30], ['ammo12', 10], ['pistol', 1], ['magpm', 1], ['tossbolt', 8], ['rope', 1]],
+    pool: ['bread', 'chocolate', 'canfish', 'noodles', 'cookies', 'map', 'compass', 'lighter', 'penlight', 'canteen', 'radio', 'schoolbag', 'sportbag', 'backpack', 'raincoat', 'sweater', 'jacket', 'workjacket', 'hiking', 'cargopants', 'leathergloves', 'woolgloves', 'ushanka', 'gasmask', 'tinpot', 'snare', 'screwdriver', 'lockpick', 'tape', 'nails', 'cloth', 'plasticbox', 'fishhook', 'rod', 'sewkit', 'axe', 'shovel', 'jerrycan', 'soap', 'iodine', 'charcoal', 'painkillers', 'dosstrip', 'filter', 'sawnoff', 'ammo25', 'knife', 'cleankit'] },
+  arms: { name: 'Зброяр', text: 'Просте й надійне. Серйозного тут не буває', buys: ['weapon', 'att', 'mag', 'ammo', 'throw', 'care', 'optic', 'armor'], cash: 6000, n: 12, fix: ['weapon'],
+    sure: [['ammo9', 60], ['ammo12', 24], ['ammo545', 30], ['magpm', 2], ['cleankit', 1], ['pistol', 1]],
+    pool: ['tt', 'sawnoff', 'shotgun', 'borz', 'mosincut', 'aksu', 'crossbow', 'ammo25', 'ammo39', 'ammo762', 'bolt', 'magtt', 'magborz', 'magak', 'brake', 'grip', 'gunlight', 'bottlesil', 'gunoil', 'whetstone', 'petard', 'chestrig', 'policevest', 'softplate', 'magpouch', 'machete', 'knife', 'bat'] },
+  medic: { name: 'Медпункт', text: 'Ліки й перев\'язка. Лікує на місці', buys: ['medical', 'herb'], cash: 3000, n: 9, heal: true, sure: [['bandage', 10], ['iodine', 1], ['charcoal', 4], ['painkillers', 6], ['pills', 2], ['splint', 1]],
+    pool: ['suture', 'tourniquet', 'saline', 'bloodkit', 'bloodtest', 'spirit', 'ointment', 'sponge', 'plaster', 'syrup', 'vitamins', 'salts', 'glucose', 'heatpack', 'iodide', 'settler', 'chlorine', 'gauze', 'respirator', 'medpouch', 'bookmedic', 'thermometer', 'soap'] },
+  mech: { name: 'Механік', text: 'Запчастини, пальне, ремонт авто', buys: ['part', 'service', 'tool', 'junk', 'metal'], cash: 4000, n: 10, car: true, sure: [['jerrycan', 1], ['toolbox', 1], ['wheel', 2], ['plug', 2], ['battery', 1]],
+    pool: ['carb', 'gen', 'rad', 'door', 'hood', 'trunk', 'seat', 'wheel', 'wire', 'scrap', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'pliers', 'handsaw', 'screwdriver', 'wrench', 'crowbar', 'hammer', 'roofbox', 'drumbox', 'workpants', 'workboots', 'hardhat', 'bookauto', 'cells'] },
+  sci: { name: 'Науковець', text: 'Знахідки, трофеї мутантів, прилади', buys: ['find', 'trophy', 'gadget', 'book', 'medical'], cash: 9000, n: 8, wash: true, sure: [['dosimeter', 1], ['filter', 2], ['iodide', 3], ['tossbolt', 12], ['dosstrip', 5]],
+    pool: ['tuner', 'beeper', 'gasmask', 'respirator', 'filterdust', 'liquidcoat', 'liquidpants', 'sealgloves', 'sealboots', 'sorbent', 'flush', 'tacbelt', 'spark1', 'leadcase', 'cells', 'lens', 'circuit', 'bookgarden'] },
+  bar: { name: 'Шинок', text: 'Гаряча їжа, напої, чутки', buys: ['food', 'drink', 'cookware', 'keep', 'seed'], cash: 2500, n: 10, meal: true, sure: [['water', 6], ['bread', 4], ['stew', 4], ['meat', 2], ['kvass', 2]],
+    pool: ['cola', 'compote', 'energy', 'juice', 'mineral', 'sausage', 'lard', 'cheese', 'dumplings', 'pancakes', 'pie', 'pickles', 'jarmeat', 'jarfish', 'friedfillet', 'bakedpotato', 'honey', 'coffee', 'tealeaf', 'sugar', 'salt', 'flour', 'buckwheat', 'chocolate', 'jerky', 'seedcabbage', 'seedcucumber', 'seedpumpkin', 'seedcarrot', 'bookcook', 'harmonica'] },
+  loner: { name: 'Обмін', text: 'Що в рюкзаку, те й на обмін', any: true, buys: ['food', 'drink', 'medical', 'ammo'], cash: 320, n: 5, sure: [['ammo12', 4], ['bandage', 1]],
+    pool: ['bread', 'stew', 'jerky', 'matches', 'water', 'charcoal', 'painkillers', 'ammo9', 'ammo39', 'ammo545', 'tossbolt', 'cells', 'map', 'compass', 'rope', 'knife', 'dosstrip', 'filterrag', 'lighter', 'snare', 'iodide', 'hide', 'stashnote'] },
 };
 export { TRADERS };
 const HERBS = new Set(['chlorine', 'ivset', 'mint', 'chamomile', 'fireweed', 'rosehip', 'bearmarrow']), METAL = new Set(['scrap', 'wire', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'cells', 'rope', 'plastic', 'bulb', 'tape']), TROPHY = new Set(['veilgland', 'springtendon', 'thirdeye', 'bilesac', 'floatbone', 'lancet', 'twinfang', 'glowantler', 'bearmarrow', 'quill', 'rotorgan', 'glowfin', 'glowfillet', 'glowcap', 'filter', 'filterdust', 'filtergas', 'filtercombo', 'leadcase']);
@@ -87,7 +90,7 @@ export function wantsKind(kind, id) {
 const WANTS = {
   general: ['canteen', 'thermos', 'backpack', 'jacket', 'cloth', 'wood', 'hide', 'meat', 'laptop', 'camera', 'wallclock', 'honey', 'tanned', 'pocketwatch', 'binocs', 'fish', 'cells', 'sewbox'], arms: ['ak', 'mp5', 'shotgun', 'pistol', 'aksu', 'ammo762', 'ammo545', 'reddot', 'scope', 'grenade', 'steelplate', 'helmet', 'gunoil', 'sks', 'tt', 'silencer'],
   medic: ['bandage', 'medkit', 'morphine', 'adrenaline', 'suture', 'spirit', 'saline', 'chamomile', 'rosehip', 'pills', 'iodine', 'bloodbag', 'ointment'], mech: ['battery', 'wheel', 'carb', 'gen', 'rad', 'scrap', 'wire', 'motor', 'circuit', 'drill', 'toolbox', 'fan', 'rubber'],
-  sci: ['veilgland', 'springtendon', 'thirdeye', 'bilesac', 'floatbone', 'lancet', 'twinfang', 'glowantler', 'quill', 'rotorgan', 'frostbead', 'stormseed', 'emberheart', 'glowfin', 'mirrorchip', 'greenbile'], bar: ['meat', 'fish', 'pike', 'carp', 'honey', 'porcini', 'potato', 'cabbage', 'jam', 'wheat', 'apple', 'haunch', 'coffee', 'liver', 'lard', 'pumpkin'],
+  sci: ['veilgland', 'springtendon', 'thirdeye', 'bilesac', 'floatbone', 'lancet', 'twinfang', 'glowantler', 'quill', 'rotorgan', 'frostbead', 'stormseed', 'emberheart', 'glowfin', 'mirrorchip', 'greenbile'], loner: ['bandage', 'water', 'stew', 'cells', 'matches', 'ammo12', 'ammo39', 'bread', 'charcoal'], bar: ['meat', 'fish', 'pike', 'carp', 'honey', 'porcini', 'potato', 'cabbage', 'jam', 'wheat', 'apple', 'haunch', 'coffee', 'liver', 'lard', 'pumpkin'],
 };
 export { WANTS };
 export const wantsOf = (world, f) => { const r = dayRng(world, f.id, 3), l = [...WANTS[f.kind]], out = []; while (out.length < TRADE.wants) out.push(l.splice(r.int(0, l.length - 1), 1)[0]); return out; };
@@ -108,7 +111,7 @@ const fresh = (world, id, n, r) => { const d = ITEMS[id], it = world.make(id, n,
 export function counterOf(world, f) {
   const day = Math.floor(world.time / 24), old = world.trade.get(f.id); if (old?.day === day) return old; const T = TRADERS[f.kind], r = dayRng(world, f.id), stock = [], put = (id, n) => { const m = ITEMS[id].stack ?? 1; for (let left = n; left > 0; left -= m) stock.push(fresh(world, id, Math.min(m, left), r)); };
   for (const [id, n] of T.sure) put(id, n); const l = T.pool.filter((id) => !T.sure.some(([i]) => i === id)); for (let i = 0; i < T.n && l.length; i++) { const id = l.splice(r.int(0, l.length - 1), 1)[0], m = ITEMS[id].stack ?? 1; put(id, m > 1 ? Math.max(1, Math.round(m * r.range(0.3, 1))) : 1); }
-  const s = { day, cash: Math.round(T.cash * r.range(0.85, 1.2)), stock, back: [] }; world.trade.set(f.id, s); return s;
+  for (const [k, q] of world.trade) if (q.day < day) world.trade.delete(k); const s = { day, cash: Math.round(T.cash * r.range(0.85, 1.2)), stock, back: [] }; world.trade.set(f.id, s); return s;
 }
 
 // ---------- що можна здати ----------
@@ -119,7 +122,7 @@ export function* goods(world, p) {
   for (const v of world.nearbyCars(p)) yield* bag(v, { car: true });
 }
 const full = (it) => [...inside(it)].some((q) => q.cargo?.length) || !!it.soup;
-export const vendorNear = (world, p, id) => { const f = world.map.folk?.find((q) => q.id === id && q.kind !== 'guard'); return f && p.vehicle === null && Math.hypot(f.x - p.x, f.z - p.z) < TRADE.reach && Math.abs(f.y - p.y) < 2 ? f : null; };
+export const vendorNear = (world, p, id) => { const f = folkBy(world, id); return f && f.kind !== 'guard' && !(f.man && !talkable(f.man, p)) && p.vehicle === null && Math.hypot(f.x - p.x, f.z - p.z) < TRADE.reach && Math.abs(f.y - p.y) < 2 ? f : null; };
 export const grudgeOf = (world, p, f) => { const t = p.grudge?.[f.haven]; return t !== undefined && world.time - t < TRADE.grudge; };
 
 /** Рахує кошик, нічого не міняючи: { sell, buy, give (дістане гравець), take (платить), trouble }. */
@@ -167,11 +170,16 @@ function serve(world, p, f, a, no) {
 }
 
 // ---------- розмови ----------
-const LINES = { guard: ['Зброю в кобуру, і проблем не буде', 'Зомбі сюди не пускаємо. Бандитів теж', 'Крамниця там, де ліхтар. Не барися', 'Заганяєш до нас мерців, то прибираємо ми', 'Ніч перечекай тут, надворі неспокійно'] };
-export const chat = (world, p, f) => { world.say(p, `${f.name}: ${world.rng.pick(LINES[f.kind] ?? LINES.guard)}`); };
+const LINES = {
+  novice: ['Павук сидить у підвалі, під насипом. Гукни його, як щось треба', 'Мій перший тиждень тут. А здається, що рік', 'Не лізь у мерехтіння. Кинь болт, тоді йди', 'Дід Гнат каже, що за залізницею знову вештаються бандити', 'Сідай до вогню, ноги відпочинуть', 'Хочеш грошей, то питай роботу: у кожного тут щось болить', 'Заграву перечікуй під дахом, а краще в підвалі'],
+  tysha: ['Ніна каже, житиму', 'Тихіше... Голова гуде'], sonya: ['Дай доспати. Я з нічної варти'],
+  order: ['Тримайся дороги й не роби дурниць', 'Зона має бути закрита. Крапка', '«Вольниця» тобі не друзі, запам\'ятай', 'Полковник Кремінь у Військових коморах. Шукаєш діла, то до нього'],
+  free: ['Зона нічия, то й ми нічиї', 'Стороною проходив? То сідай, не бійся', 'Отаман Вихор на «Паростку» роботу дає всім', '«Сторожа» хоче паркан. А ми хочемо жити'],
+  guard: ['Зброю в кобуру, і проблем не буде', 'Зомбі сюди не пускаємо. Бандитів теж', 'Крамниця в підвалі, сходи з боку дороги', 'Заганяєш до нас мерців, то прибираємо ми', 'Ніч перечекай тут, надворі неспокійно'] };
+export const chat = (world, p, f) => { world.say(p, `${f.name}: ${world.rng.pick(LINES[f.id] ?? LINES[f.side] ?? LINES[f.kind] ?? LINES.guard)}`); };
 /** Оголошення торгової хвилі: куди йти й що сьогодні беруть дорожче. */
 export function advert(world, p) {
-  const H = havensOf(world.map).map((h) => [h, Math.hypot(h.x - p.x, h.z - p.z)]).sort((a, b) => a[1] - b[1]), [h, d] = world.rng.chance(0.65) ? H[0] : world.rng.pick(H), f = world.rng.pick(h.folk);
+  const H = havensOf(world.map).map((h) => [h, Math.hypot(h.x - p.x, h.z - p.z)]).sort((a, b) => a[1] - b[1]); if (!H.length) return null; const [h, d] = H[0], f = world.rng.pick(h.folk.filter((q) => TRADERS[q.kind]));
   return { h, d, text: `${f.name}, ${TRADERS[f.kind].name.toLowerCase()}, сьогодні дорого бере: ${wantsOf(world, f).map((i) => ITEMS[i].name.toLowerCase()).join(', ')}` };
 }
 export const forbidsLoot = (world, p, o) => !!havenAt(world.map, o.x, o.z) && forbids(world, p, 'Це торговцеве. Тут не крадуть');

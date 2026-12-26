@@ -8,6 +8,7 @@ export const RATE = 32000;
 const O = [480, 820, 2350], A = [720, 1180, 2500], U = [330, 690, 2250], E = [540, 1620, 2450], X = [500, 1320, 2400], M = [270, 900, 2150];
 /* f: висота, size: розмір рота (менше число, більша голова), rough: нерівність, breath: видих, wet: булькання, gain */
 export const VOICES = {
+  human: { f: 124, size: 1, rough: 0.28, breath: 0.35, wet: 0, gain: 0.85 },
   walker: { f: 84, size: 0.96, rough: 0.55, breath: 0.35, wet: 0.12, gain: 1 },
   runner: { f: 118, size: 1.04, rough: 0.7, breath: 0.5, wet: 0.05, gain: 1 },
   crawler: { f: 72, size: 0.98, rough: 0.75, breath: 0.75, wet: 0.3, gain: 0.85 },

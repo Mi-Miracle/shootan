@@ -4,12 +4,14 @@ import { hash2 } from './rng.js';
  * Місця за мотивами Зони зі «Сталкера» і схованки вздовж доріг. kit: інструменти з makePlan() (zoneplan.js),
  * координати в кожному плані відносні до середини місця. Самі споруди: landmarks.js і blocks.js.
  */
-const SIZES = { bunker: [27, 20], lab: [33, 20], crane: [7, 7], watertower: [4, 4], tank: [11, 11], unfinished: [32, 16], ship: [54, 14], containers: [13, 10], camp: [10, 10], heli: [10, 22], slabs: [7, 5], fbs: [6, 4], truck: [3, 9.4], buswreck: [3.6, 11.4], btr: [4.4, 7.4], box20: [3, 8.4], bigpipe: [7, 5], crash: [5.4, 6.4], roadblock: [8, 3.4], shedroof: [25, 9], hangar: [12, 18], barracks: [15, 7], watchtower: [3, 3], shop: [10, 8] };
+const SIZES = { bunker: [27, 20], cellar: [25, 25], lab: [33, 20], crane: [7, 7], watertower: [4, 4], tank: [11, 11], unfinished: [32, 16], ship: [54, 14], containers: [13, 10], camp: [10, 10], heli: [10, 22], slabs: [7, 5], fbs: [6, 4], truck: [3, 9.4], buswreck: [3.6, 11.4], btr: [4.4, 7.4], box20: [3, 8.4], bigpipe: [7, 5], crash: [5.4, 6.4], roadblock: [8, 3.4], shedroof: [25, 9], hangar: [12, 18], barracks: [15, 7], watchtower: [3, 3], shop: [10, 8] };
 
+/* Хто живе в якій хаті селища: [північний бік, південний], рахуючи від заходу. null: порожня чи зруйнована. */
+const CORDON = [['medic', null], ['bar', 'arms'], [null, 'sci'], [null, 'elder'], ['ruin', null], [null, 'ruin']];
 const PLANS = {
   cordon(k) { // село новачків і бункер торговця
-    k.street('dirt', 2.6, [[-135, 0], [135, 0]]); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) if (i !== 3 || s > 0) k.put(k.rng.pick(['house', 'house', 'bighouse', 'ruin']), -62 + i * 25, s * 14, s < 0 ? 0 : 2, { mat: 'wood' });
-    k.put('camp', 14, -14); k.put('shed', -20, 38, 2); k.put('barn', 45, 42, 2, { mat: 'wood' }); k.put('bunker', -88, -50, 0, { kind: 'trader' }); k.put('watertower', 92, -44); k.put('watchtower', 112, 16); k.put('roadblock', 124, -9, 1); k.put('fbs', 100, 20); k.put('truck', -100, 9, 1, { kind: 0 }); k.put('slabs', 70, -40, 0); k.put('hangar', -60, 62, 1); k.car('niva', -92, -28, 0.4); k.wreck(92, 8, 1); k.well(38, -28); k.poles(-120, 6, 120, 6); k.sign(128, 8, 'КОРДОН'); k.litter(0, 0, 110, 80, 18, ['barrel', 'junk', 'woodpile', 'bin', 'hayroll']);
+    k.street('dirt', 2.6, [[-135, 0], [135, 0]]); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) if (i !== 3 || s > 0) { const any = k.rng.pick(['house', 'house', 'bighouse', 'ruin']), who = CORDON[i][s < 0 ? 0 : 1]; k.put(who === 'bar' ? 'bighouse' : who === 'ruin' ? 'ruin' : 'house', -62 + i * 25, s * 14, s < 0 ? 0 : 2, { mat: 'wood', ...(who && who !== 'ruin' && { home: who }) }, any ? 4 : 0); }
+    k.put('camp', 14, -14, 0, { folk: true }); k.put('garage', -20, 38, 2, { mat: 'brick', home: 'mech' }); k.put('barn', 45, 42, 2, { mat: 'wood' }); k.put('cellar', -88, -28); k.put('watertower', 92, -44); k.put('watchtower', 112, 16); k.put('roadblock', 124, -9, 1); k.put('fbs', 100, 20); k.put('truck', -100, 9, 1, { kind: 0 }); k.put('slabs', 70, -40, 0); k.put('hangar', -60, 62, 1); k.car('niva', -64, -34, 0.4); k.wreck(92, 8, 1); k.well(38, -28); k.poles(-120, 6, 120, 6); k.sign(128, 8, 'КОРДОН'); k.litter(0, 0, 110, 80, 18, ['barrel', 'junk', 'woodpile', 'bin', 'hayroll']);
   },
   atp(k) { // автопарк
     k.pad(0, 6, 170, 110); k.ring(105, 78, [['w', 10, 12]]); k.street('asphalt', 3, [[-130, 10], [70, 10]]); k.works(20, -48, 0); k.hall(-65, -48, 0, 'office', 2, 6, 'plasterY'); k.put('shedroof', 60, 50, 2); k.put('shedroof', 28, 50, 2); k.garages(-85, 58, 9, 2);

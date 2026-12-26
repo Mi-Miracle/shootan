@@ -10,6 +10,8 @@ import { spotsNear, stainAt } from './radiation.js';
 import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
 import { RIFTS, nestsNear, startStorm } from './rift.js';
 import { KINDS, rollZombie } from './zombies.js';
+import { SIDES, muster } from './people.js';
+import { goalText, ready } from './tasks.js';
 
 /*
  * Чит-меню для тестів. Працює, лише коли world.cheats === true: це вмикає LocalConnection.
@@ -103,6 +105,10 @@ export function cheat(w, p, a) {
     case 'spot': { let s = null; for (const d of [200, 500, 1500, 4000]) { s = spotsNear(w.map, p.x, p.z, d).filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > q.r + 12).sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0]; if (s) break; } if (!s) { w.say(p, 'Поблизу немає гарячих плям'); break; } go(w, p, s.x + s.r + 6, s.z); p.yaw = Math.atan2(p.x - s.x, p.z - s.z); w.say(p, `Попереду гаряча пляма, фон ${Math.round(stainAt(w.map, s.x, s.z) * 100)}%`); break; }
     case 'haven': { const l = havensOf(w.map), h = l[(p.havenNo = ((p.havenNo ?? -1) + 1) % l.length)]; go(w, p, h.x, h.z); w.say(p, `${h.name}: ти тут`); break; }
     case 'trust': p.trust = (p.trust ?? 0) >= TRADE.trust ? 0 : TRADE.trust; p.grudge = {}; w.trade.clear(); w.say(p, p.trust ? 'Торговці вважають тебе своїм. Товар оновлено' : 'Для торговців ти знову чужий. Товар оновлено'); break;
+    case 'goal': { const l = (p.tasks ?? []).filter((t) => t.at && !ready(p, t)), t = l[(p.goalNo = ((p.goalNo ?? -1) + 1) % (l.length || 1))]; if (!t) { w.say(p, 'Немає завдання з місцем на мапі'); break; } go(w, p, t.at.x + Math.min(60, t.at.r * 0.7), t.at.z); w.say(p, goalText(t)); break; }
+    case 'done': for (const t of p.tasks ?? []) { t.got = t.n; if (t.kind === 'hunt') t.from = (p.deeds[t.key] ?? 0) - t.n; if (t.kind === 'bring' && t.item) give(w, p, t.item, t.n); if (t.kindOf) give(w, p, Object.keys(ITEMS).find((i) => ITEMS[i].kind === t.kindOf)); if (t.kind === 'fetch') { const it = w.make('parcel'); it.task = t.id; t.put = it.uid; pack(w, p, it); } } w.say(p, p.tasks?.length ? 'Лишилося віддати завдання' : 'Завдань немає'); break;
+    case 'rep': { const v = (p.rep?.order ?? 0) > 0 ? -60 : 60; p.rep = { loner: v, order: v, free: v }; for (const z of w.zombies) z.squad?.foes.clear(); w.say(p, v > 0 ? 'Для всіх угруповань ти свій' : 'Усі угруповання вважають тебе ворогом'); break; }
+    case 'squad': if (SIDES[a.kind]) { const s = spot(w, p, 22, 1); if (s) muster(w, { key: `cheat${w.newId()}`, side: a.kind, kind: 'camp', x: s[0], z: s[1], n: clamp(a.n ?? 3, 1, 8) }, 0); } break;
     case 'dose': p.rad = clamp((p.rad ?? 0) + 20, 0, 100); p.dust = clamp((p.dust ?? 0) + 30, 0, 100); p.inner = clamp((p.inner ?? 0) + 25, 0, 100); w.say(p, 'Доза +20, пил +30, всередині +25'); break;
     case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;
     case 'animal': if (SPECIES[a.kind]) { const s = spot(w, p, 14, 0.8); if (s) w.animals.push(Object.assign(makeAnimal(w, a.kind, ...s), { herd: w.newId() })); } break;

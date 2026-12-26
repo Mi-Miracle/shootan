@@ -61,7 +61,7 @@ function stepPot(world, f, c, dt) {
 function dryOut(it, dt) { it.heat = (it.heat ?? 0) + dt; const d = ITEMS[it.item]; if (!d.dried || it.heat < CAMP.dry) return false; it.item = d.dried; it.heat = 0; return true; }
 export function stepFires(world, dt) {
   for (const f of world.fires) {
-    const have = fireSlots(f); for (const [s, it] of Object.entries(f.att)) if (it && !have.includes(s)) { f.att[s] = null; world.placeLoot(it, f.x + world.rng.range(-0.8, 0.8), f.y + 0.5, f.z + world.rng.range(-0.8, 0.8)); } // модуль зняли: що на ньому було, лягає поруч
+    if (f.keep) f.fuel = maxFuel(f); const have = fireSlots(f); for (const [s, it] of Object.entries(f.att)) if (it && !have.includes(s)) { f.att[s] = null; world.placeLoot(it, f.x + world.rng.range(-0.8, 0.8), f.y + 0.5, f.z + world.rng.range(-0.8, 0.8)); } // модуль зняли: що на ньому було, лягає поруч
     const was = f.fuel; f.fuel -= dt * burnRate(world, f); if (was > 0 && f.fuel <= 0) world.emit({ type: 'fireout', x: f.x, y: f.y, z: f.z });
     if (f.fuel <= 0) { f.fuel = Math.max(f.fuel, -999); continue; }
     const k = dt * cookRate(f), sizzle = () => world.emit({ type: 'sizzle', x: f.x, y: f.y, z: f.z });

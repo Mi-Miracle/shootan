@@ -48,7 +48,7 @@ export class Sky {
           #include <colorspace_fragment>
         }`,
     }));
-    this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
+    this.under = 0; this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
   }
   setShadowRange(r) { this.range = r; const c = this.sun.shadow.camera; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); c.updateProjectionMatrix(); }
 
@@ -63,6 +63,7 @@ export class Sky {
     this.day = smoothstep(-0.12, 0.2, el); this.env = lerp(0.07, 0.5, this.day); this.scene.environmentIntensity = this.env;
     if (rain > 0) { const g = lerp(0.05, 0.44, this.day), c = new THREE.Color(g * 0.95, g, g * 1.05); this.top.lerp(c.clone().multiplyScalar(0.8), rain * 0.9); this.horizon.lerp(c, rain * 0.85); this.sun.intensity *= 1 - rain * 0.72; this.hemi.intensity *= 1 - rain * 0.12; }
     this.u.storm.value = storm; if (storm > 0) { const f = 0.9 + 0.1 * Math.sin(t * 5.3); this.horizon.lerp(C('#6b7a3c'), storm * 0.6); this.top.lerp(C('#2a1a3d'), storm * 0.8); this.sun.color.lerp(C('#c9e07a'), storm); this.sun.intensity = lerp(this.sun.intensity, 1.5 * f, storm); this.hemi.color.lerp(C('#9ad08c'), storm * 0.8); this.hemi.intensity = lerp(this.hemi.intensity, 1.7 * f, storm); }
+    if (this.under > 0.01) { const u = this.under; this.hemi.intensity *= 1 - u * 0.8; this.env *= 1 - u * 0.72; this.scene.environmentIntensity = this.env; this.sun.intensity *= 1 - u * 0.9; } // у підвалі небо не світить
     this.scene.fog.density = this.haze * (1 + rain * 1.63);
     this.scene.fog.color.copy(this.horizon);
     this.u.sunDir.value.copy(dir); this.u.sunCol.value.copy(this.sun.color); this.u.night.value = 1 - smoothstep(-0.16, 0.04, el); this.u.t.value = t;

@@ -22,6 +22,7 @@ export const knows = (p, k) => !!p.know?.[k];
 export const deft = (p, k) => (knows(p, k) ? { craft: 0.75, medic: 0.67, hunt: 0.6, auto: 0.66, locks: 0.6 }[k] : 1);
 
 export const SUNDRIES = {
+  parcel: { name: 'Чужий пакунок', kind: 'quest', size: [2, 2] }, // річ із завдання, tasks.js
   coupon: { name: 'Купони', kind: 'money', size: [1, 1], stack: 500 }, // гроші безпечних зон, див. trade.js
   // ---------- їжа й напої ----------
   sausage: eat('Копчена ковбаса', 38, -2, { stack: 2, size: [2, 1] }), lard: eat('Сало', 44, -4, { stack: 2, warms: 6 }), cheese: eat('Плавлений сир', 22, 0, { stack: 4 }), pate: eat('Паштет', 26, 2, { leaves: 'tin' }),

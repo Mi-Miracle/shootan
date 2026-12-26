@@ -36,12 +36,12 @@ export function broadcast(world, p, id = 'weather') {
   if (id === 'weather' && S.t < 300) return 'Прилади сходять з розуму: найближчим часом буде заграва';
   if (id === 'weather') return `${w.to > w.rain + 0.1 ? 'Дощ сильнішає' : w.rain > 0.1 ? `Дощ ущухне десь за ${Math.max(1, Math.round(w.next / 60))} год` : w.next < 150 ? `За ${Math.max(1, Math.round(w.next / 60))} год може задощити` : 'Найближчим часом сухо'}. Повітря ${Math.round(17 - world.nightness() * 11 - w.rain * 4)}°${(w.mud ?? 0) > 0.35 ? '. Ґрунтові дороги розкисли' : (w.film ?? 0) > 0.3 ? '. Асфальт слизький' : ''}`;
   if (id === 'army') {
-    const live = world.zombies.filter((z) => z.state !== 'dead'), horde = by(live.filter((z) => z.pack), p).find(([, d]) => d < 450);
+    const live = world.zombies.filter((z) => z.state !== 'dead' && !z.side), horde = by(live.filter((z) => z.pack), p).find(([, d]) => d < 450);
     if (horde) return `Усім постам: орда ${where(horde[0], p, horde[1])}. Не наближатися`; const n = live.filter((z) => Math.hypot(z.x - p.x, z.z - p.z) < 150).length;
     return n ? `У вашому квадраті заражених: ${n < 5 ? 'кілька' : n < 12 ? 'до десятка' : 'багато'}. Будьте на зв'язку` : 'Квадрат чистий. Продовжуємо спостереження';
   }
   if (id === 'stalkers') { if (!places.length) return 'Хтось мовчки дихає в мікрофон'; const [q, d] = world.rng.pick(places.slice(0, 4)); return `${world.rng.pick(['Бачив там людей', 'Кажуть, ще не все винесли', 'Уночі туди не ходи', 'Там можна перечекати'])}: ${q.name}, ${where(q, p, d)}`; }
-  if (id === 'trade') { const a = advert(world, p); return a.d < a.h.r ? a.text : `${a.h.name}, ${where(a.h, p, a.d)}. ${a.text}`; }
+  if (id === 'trade') { const a = advert(world, p); if (!a) return 'Сьогодні торгу немає'; return a.d < a.h.r ? a.text : `${a.h.name}, ${where(a.h, p, a.d)}. ${a.text}`; }
   if (id === 'rescue') {
     const well = by(world.map.wells, p)[0], car = by(world.vehicles.filter((v) => !v.starter && v.driver === null), p)[0], l = [];
     const rift = by(riftsNear(world, p.x, p.z, 260), p)[0]; if (rift) l.push(`Обережно, ${RIFTS[rift[0].kind].name.toLowerCase()} ${where(rift[0], p, rift[1])}`); if (well) l.push(`Чиста вода: криниця ${where(well[0], p, well[1])}`); if (car) l.push(`Покинуте авто ${where(car[0], p, car[1])}`); return l.length ? world.rng.pick(l) : 'Тримайтеся, допомога в дорозі';

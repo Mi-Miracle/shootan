@@ -1,5 +1,6 @@
 import { adopt, placeOrchard, sowWild } from './wild.js';
 import './landmarks.js';
+import { home } from './village.js';
 import { HAVENS, settle } from './haven.js';
 import { placeStores } from './boxes.js';
 import { LOOT } from './config.js';
@@ -69,7 +70,7 @@ export class ZoneMap {
     // Будівлі
     for (const s of bin.structs) {
       const r = makeRng(Math.floor(hash2(s.x * 3, s.z * 3, 11) * 2 ** 31)), b = new Builder(s.type, s.x, T.height(s.x, s.z, true), s.z, s.rot);
-      if (s.type === 'canopy') { gasStation(b, ch); } else if (ZONE_BLOCKS[s.type]) ZONE_BLOCKS[s.type](b, r, s.opt); else TEMPLATES[s.type](b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS));
+      if (s.type === 'canopy') { gasStation(b, ch); } else if (ZONE_BLOCKS[s.type]) ZONE_BLOCKS[s.type](b, r, s.opt); else if (s.opt.home) home(b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS), s.opt.home); else TEMPLATES[s.type](b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS));
       for (const p of b.b.props) if (LANDMARK.test(p.type)) p.far = true;
       for (const [px, pz, pr, ph, from = -1] of b.b.posts ?? []) { const [wx, wz] = b.rotXZ(px, pz); ch.cols.push({ cyl: true, x: wx, z: wz, r: pr, minY: b.b.y + from, maxY: b.b.y + ph, mat: 'metal' }); }
       ch.buildings.push(b.b);
@@ -101,7 +102,7 @@ export class ZoneMap {
     ch.breakables = makeBreakables(ch, (c) => ch.softs.push(c), ch.base); sowWild(here); adopt(ch.breakables, ch.trees, ch.bushes, ch.base); ch.panes = ch.breakables.filter((o) => o.flat); ch.rooms = ch.buildings.filter((b) => b.inside); ch.ladders = ch.buildings.flatMap((b) => b.ladders);
     ch.lootSpots = []; for (const b of ch.buildings) for (const l of b.loot) ch.lootSpots.push({ ...l, chance: LOOT.zoneChance }); ch.spots = ch.rooms.flatMap((b) => b.spots ?? []);
     const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1, camp: 2, factory: 6, lab: 7, army: 8 }[P.kind] ?? 1 : bin.roads.length ? 1.2 : 0.4; ch.place = P?.kind ?? null;
-    const reach = HAVENS.zone.filter((h) => Math.abs(h.x - O.x) < 128 + h.r && Math.abs(h.z - O.z) < 128 + h.r), mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256, room = (x, z) => Math.abs(x - O.x) < 125 && Math.abs(z - O.z) < 125, lane = (x, z) => bin.roads.some((r) => segDistance(x, z, r.a, r.b) < r.w / 2 + 1); ch.folk = []; ch.banks = [];
+    const reach = HAVENS.filter((h) => Math.abs(h.x - O.x) < 128 + h.r && Math.abs(h.z - O.z) < 128 + h.r), mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256, room = (x, z) => Math.abs(x - O.x) < 125 && Math.abs(z - O.z) < 125, lane = (x, z) => bin.roads.some((r) => segDistance(x, z, r.a, r.b) < r.w / 2 + 1); ch.folk = []; ch.banks = [];
     if (reach.length) Object.assign(ch, settle({ buildings: ch.buildings, terrain: T, isRoad: here.isRoad, mine, room, lane, near: (x, z, r) => ch.cols.filter((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : c.minX < x + r && c.maxX > x - r && c.minZ < z + r && c.maxZ > z - r)), add: (c) => ch.cols.push(c), prop: (o) => ch.props.push(o) }, reach)); // останнє: номери вже роздано
     return ch;
   }

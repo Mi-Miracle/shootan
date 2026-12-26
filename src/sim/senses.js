@@ -1,3 +1,4 @@
+import { hearPerson } from './people.js';
 import { SENSES } from './config.js';
 import { clamp } from './rng.js';
 import { wornStats } from './wear.js';
@@ -44,7 +45,7 @@ export function makeNoise(world, x, z, r, who = null) {
   };
   for (const b of world.zombies) {
     if (b.state === 'dead' || b.state === 'chase') continue;
-    const k = heard(b); if (!k) continue;
+    const k = heard(b); if (!k) continue; if (b.side) { hearPerson(world, b, x, z, k, who); continue; }
     // Що тихіше чутно, то гірше зрозуміло, звідки
     const err = (1 - k) * 9, a = world.rng.range(0, TAU);
     b.state = 'search'; b.tx = x + Math.cos(a) * err; b.tz = z + Math.sin(a) * err; b.timer = 7 + k * 9; b.aware = Math.max(b.aware, 0.2 + k * 0.3);

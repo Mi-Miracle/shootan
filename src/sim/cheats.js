@@ -1,3 +1,4 @@
+import { SKILLS, level, needFor } from './skills.js';
 import { KINDS as HAPPENINGS, happen } from './happenings.js';
 import { TRADE } from './config.js';
 import { havensOf } from './haven.js';
@@ -101,6 +102,7 @@ export function cheat(w, p, a) {
     case 'kit': kit(w, p, a.id); break;
     case 'fix': repair(w, p); break;
     case 'grow': for (const b of w.beds) { b.wet = 1; for (const q of b.plots) if (q) q.k = Math.min(1, q.k + 0.5); } w.picked.clear(); w.say(p, 'Грядки підросли, кущі й дерева знову повні'); break;
+    case 'skills': { const top = Object.keys(SKILLS).every((k) => level(p, k) >= 10); p.skills = Object.fromEntries(Object.keys(SKILLS).map((k) => [k, top ? 0 : needFor(10)])); w.say(p, top ? 'Навички скинуто' : 'Усі навички на десятому рівні'); break; }
     case 'happen': { const e = happen(w, p, a.kind || null); w.say(p, e ? `Подія: ${HAPPENINGS[e.kind].name}, ${Math.round(Math.hypot(e.x - p.x, e.z - p.z))} м` : 'Поруч немає вільного місця'); break; }
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }

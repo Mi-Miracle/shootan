@@ -64,6 +64,8 @@ export const RAD = { gamma: 0.7, settle: 1.15, dustDose: 0.34, dustFade: 0.02, r
 export const BEAST = { keen: 3, rage: 1.3, rageAt: 0.45, plate: 0.35, quillFar: 17, quillEvery: [2.2, 3.6], quillSpeed: 19, quill: [5, 9], odds: [0.7, 0.05], isle: 3 };
 // Випадкові події (happenings.js). first, every: секунд до першої й між подіями; far, close: за скільки метрів від гравця; haven, home: не ближче до безпечних зон і домів; hours: ігрових годин до прибирання; relic: шанс артефакту в супутнику; thanks: повага бродяг за порятунок
 export const HAPPEN = { first: [260, 460], every: [420, 840], far: [150, 300], close: [95, 130], haven: 190, home: 170, hours: 11, relic: 0.35, thanks: 12 };
+// Навички (skills.js). base, curve: досвід на рівень l це base × l^curve; keep: частка після смерті; gain: найбільший вплив на десятому рівні; xp: скільки дає одна справа; sneakBy: як близько має бути ворог
+export const SKILL = { base: 28, curve: 1.9, keep: 0.65, sneakBy: 24, gain: { spread: 0.4, kick: 0.35, reload: 0.3, jam: 0.5, wrench: 0.4, care: 0.5, craft: 0.25, medic: 0.4, last: 0.5, mend: 12, seen: 0.3, step: 0.4, stab: 1 }, xp: { hit: 5, head: 11, wrench: 12, care: 9, service: 22, craft: 0.7, med: 11, sneak: 0.9, stab: 16 } };
 export const HUNT = { snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
 // Риболовля. bite: секунд до клювання, bait і float: множники від наживки й поплавця; calm, run: скільки секунд риба йде спокійно й скільки рветься; reel: метрів за секунду; breath: скільки сил у риби;
 // slack: скільки можна не підмотувати; snap: скільки волосіні забирає обрив, wear, wearKg: знос за кожну рибу; net: до якої відстані риба сама йде в садок; trap: секунд, поки верша наловить

@@ -37,7 +37,7 @@ export function gadgetState(it) {
   if (METERS[it.item]) return it.on ? METERS[it.item].map ? 'увімкнено, екран показує плями' : 'увімкнено, клацає' : 'вимкнено';
   if (it.item === 'alarm') return it.ring > 0 ? 'дзвонить' : it.wait > 0 ? `задзвонить за ${clockOf(it.wait)}` : 'не заведено';
   if (it.item === 'lamp') return `${it.lit ? 'горить' : 'не горить'}, жиру ${Math.round((it.left ?? GADGET.lamp) / GADGET.lamp * 100)}%`;
-  if (it.item === 'lighter') return `спалахів: ${it.left ?? ITEMS.lighter.sparks}`;
+  if (ITEMS[it.item].sparks) return `спалахів: ${it.left ?? ITEMS[it.item].sparks}`;
   return '';
 }
 export function tweak(world, p, it, what, n) {

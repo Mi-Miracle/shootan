@@ -18,7 +18,7 @@ export const FIRE_LEVELS = [null,
 ];
 /** Які гнізда дає модуль. n: номер бічного місця. */
 const GIVES = { tripod: () => ['pot'], spit: () => ['spit1', 'spit2', 'spit3'], grill: () => ['grill1', 'grill2'], rack: (n) => [1, 2, 3].map((i) => `dry${i + (n - 1) * 3}`) };
-export const FUEL = { wood: 90, stick: 60, fat: 45 };
+export const FUEL = { wood: 90, stick: 60, fat: 45, paper: 25 };
 export const makeFire = (world, x, y, z, fuel = CAMP.start) => { const id = world.newId(); return { id, uid: id, fire: true, x, y, z, fuel, level: 1, att: {} }; };
 /** Гнізда під модулі: на печі решітка не потрібна, там плита. */
 export const modSlots = (f) => ['fover', ...(f.level < 3 ? ['fgrate'] : []), 'fside1', 'fside2', 'froof'];
@@ -99,12 +99,13 @@ export function nourish(world, p, d) {
 export function sip(world, p, it) {
   if (it.soup) { const S = it.soup; p.food = Math.min(100, p.food + S.food); p.water = Math.min(100, p.water + (S.water ?? 10)); nourish(world, p, { warms: 15, ...S }); if (--it.soup.left <= 0) delete it.soup; return true; }
   if (!(it.water > 0)) return false;
-  it.water -= 1; p.water = Math.min(100, p.water + CAMP.sip); if (it.dirty && !p.badWater && world.rng.chance(CAMP.dirty)) p.badWater = world.rng.range(25, 60); if (!it.water) it.dirty = false; return true;
+  it.water -= 1; p.water = Math.min(100, p.water + CAMP.sip); if (it.hot > world.time) p.warmth = Math.min(100, p.warmth + CAMP.hotSip); if (it.dirty && !p.badWater && world.rng.chance(CAMP.dirty)) p.badWater = world.rng.range(25, 60); if (!it.water) it.dirty = false; return true;
 }
 /** Переливає воду з пляшки чи фляги в посуд. */
-export function pour(from, to) {
+export function pour(from, to, now = 0) {
   const room = holdsWater(to) - (to.water ?? 0); if (room <= 0 || to.soup) return 0;
   const k = from.item === 'water' ? Math.min(room, 2) : Math.min(room, from.water ?? 0); if (!k) return 0;
+  if (ITEMS[to.item].keeps) to.hot = from.boil > 0 ? now + CAMP.keeps : to.water > 0 ? to.hot : 0;
   if (from.item === 'water') from.item = 'bottle'; else { from.water -= k; if (from.dirty) to.dirty = true; if (!from.water) from.dirty = false; }
   to.water = (to.water ?? 0) + k; to.boil = 0; return k;
 }

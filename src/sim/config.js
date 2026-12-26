@@ -39,10 +39,14 @@ export const LOADING = { mag: [0.35, 0.32, 0], break: [0.7, 0.6, 0.5], drum: [0.
 export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3 };
 // Вогнище й кухня, секунд: start: скільки горить нове, max: найбільше пального, roast на рожні, fry у сухому посуді, burn: коли згорить, stick на палиці в руках (і stickReach м до вогню),
 // rest: здоров'я за секунду на колоді біля вогню; dry: м'ясо й шкура на сушарці; boil: вода чиста, soup: юшка готова; rich: наскільки юшка ситніша; sip: ковток води; dirty: шанс холери з брудного ковтка
-export const CAMP = { start: 240, max: 600, roast: 25, fry: 18, burn: 60, stick: 13, stickBurn: 32, stickReach: 2.1, boil: 20, soup: 35, rich: 1.25, sip: 22, dirty: 0.35, torch: 180, rest: 0.3, dry: 75 };
+export const CAMP = { keeps: 10, hotSip: 14, start: 240, max: 600, roast: 25, fry: 18, burn: 60, stick: 13, stickBurn: 32, stickReach: 2.1, boil: 20, soup: 35, rich: 1.25, sip: 22, dirty: 0.35, torch: 180, rest: 0.3, dry: 75 };
 // Рація: межі частот у десятих МГц, пауза між передачами, скільки почутого пам'ятає блокнот
 export const RADIO = { min: 1440, max: 1480, pause: [25, 45], log: 30 };
 // Дрібні речі, секунд: на скільки заводять будильник, скільки він дзвонить і як далеко (м), мелодія на гармошці й скільки сил вона дає біля вогню, фальшфеєр і як далеко його видно, лампа на повному жирі; throwUp: з якою силою кидають річ
+// Що кидають: fuse секунд до спрацювання, r метрів, dmg шкода в центрі, noise як далеко чутно; burn: скільки горить пляшка, dmg і self за секунду зомбі й гравцеві; last: скільки тримається дим
+export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 } };
+// Відмички: time секунд на замок, snap шанс зламати (замок лишається замкненим), noise як далеко чутно
+export const PICKS = { time: 9, snap: 0.42, noise: 4 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
 // Зсуви й радіація. cell: сторона клітини, у якій може бути гніздо (острів, Зона), chance: як часто; reveal: з якої відстані камертон виводить знахідку, hear: звідки він гуде;
 // dose: набирання за секунду в найгарячішому місці, fade: сама минає, hurtAt: з якої позначки болить; warn, peak: скільки триває заграва, calm: перерва між ними, skyDose і skyHurt просто неба
@@ -82,7 +86,7 @@ export const MATTER = {
  * noise: як далеко чути; soft: [радіус, висота] для речей, крізь які можна пройти. Дерева, каміння й бетонні секції рахують об'єм за розміром.
  */
 // Сховища. empty: шанс, що порожньо, stuffed: чи є щось у знайденій переносній скрині, spill: чи висиплеться щось із розбитої, яку не відчиняли
-export const BOXES = { empty: 0.3, stuffed: 0.6, spill: 0.5, reach: 2.2, mat: { toolchest: 'metal', dumpster: 'metal', seabox: 'metal', drum: 'rubber', waterpump: 'metal' } };
+export const BOXES = { empty: 0.3, stuffed: 0.6, spill: 0.5, reach: 2.2, mat: { toolchest: 'metal', dumpster: 'metal', seabox: 'metal', safe: 'metal', drum: 'rubber', waterpump: 'metal' } };
 // Крани в будинках: частка сухих і тих, де вода іржава й брудна; sip: скільки води за раз
 export const TAP = { dry: 0.15, dirty: 0.35, sip: 20 };
 export const BREAK = {

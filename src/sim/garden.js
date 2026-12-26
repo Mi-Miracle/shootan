@@ -1,3 +1,4 @@
+import { knows } from './sundries.js';
 import { deed } from './journal.js';
 import { GARDEN } from './config.js';
 import { ITEMS } from './items.js';
@@ -50,6 +51,6 @@ export function finishTend(world, p, { bed: id, i, do: what }) {
   if (what === 'sow') { const it = a.it; if (it.count > 1) it.count--; else world.detach(p, world.locate(p, it.uid)); bed.plots[i] = { crop: ITEMS[it.item].seed, k: 0.02 }; }
   else if (what === 'feed') { const c = p.gear.carry; if (--c.count <= 0) p.gear.carry = null; for (const o of bed.plots) if (o) o.fed = true; world.say(p, 'Грядку удобрено: виросте швидше'); }
   else if (what === 'water') { const j = jugOf(p); if (j.item === 'water') j.item = 'bottle'; else if (--j.water <= 0) { j.water = 0; j.dirty = false; } bed.wet = Math.min(1, bed.wet + GARDEN.jug); }
-  else { const C = CROPS[q.crop], n = r.int(...C.n) + (q.fed ? 1 : 0); bed.plots[i] = null; for (let left = n; left > 0;) { const k = Math.min(left, ITEMS[q.crop].stack ?? 1); world.giveOrDrop(p, world.make(q.crop, k)); left -= k; } if (C.seed && r.chance(0.85)) world.giveOrDrop(p, world.make(C.seed, r.int(1, 3))); deed(world, p, 'reap'); world.say(p, `Урожай: ${C.name}, ${n} шт.`); world.emit({ type: 'pickup', player: p.id }); }
+  else { const C = CROPS[q.crop], n = r.int(...C.n) + (q.fed ? 1 : 0) + (knows(p, 'garden') ? 1 : 0); bed.plots[i] = null; for (let left = n; left > 0;) { const k = Math.min(left, ITEMS[q.crop].stack ?? 1); world.giveOrDrop(p, world.make(q.crop, k)); left -= k; } if (C.seed && r.chance(0.85)) world.giveOrDrop(p, world.make(C.seed, r.int(1, 3))); deed(world, p, 'reap'); world.say(p, `Урожай: ${C.name}, ${n} шт.`); world.emit({ type: 'pickup', player: p.id }); }
   world.tidy(p);
 }

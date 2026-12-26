@@ -101,8 +101,8 @@ export function panel(b, rng, { floors = 5, sections = 3, mat = 'panel', slogan 
   for (let i = 0; i < sections * 2; i++) b.prop(rng.pick(['rubble', 'boards', 'debris', 'rubble']), rng.range(-w / 2, w / 2), rng.pick([zf + 1.4, -zf - 0.9]), rng.int(0, 3), null, 0);
 }
 const USE = {
-  school: ['home', ['classroom', 'classroom', 'classroom', 'classroom', 'library', 'office', 'gym']], kinder: ['home', ['cotroom', 'cotroom', 'playroom', 'playroom', 'canteen']], hospital: ['medical', ['ward', 'ward', 'ward', 'surgery', 'office', 'lab']],
-  hotel: ['home', ['hotel', 'hotel', 'hotel', 'hotel', 'office']], office: ['home', ['office', 'office', 'office', 'office', 'control', 'canteen']], barracks: ['military', ['dorm', 'dorm', 'dorm', 'armory', 'canteen', 'office']], lab: ['military', ['lab', 'lab', 'control', 'office', 'surgery', 'armory']],
+  school: ['school', ['classroom', 'classroom', 'classroom', 'classroom', 'library', 'office', 'gym']], kinder: ['school', ['cotroom', 'cotroom', 'playroom', 'playroom', 'canteen']], hospital: ['medical', ['ward', 'ward', 'ward', 'surgery', 'office', 'lab']],
+  hotel: ['home', ['hotel', 'hotel', 'hotel', 'hotel', 'office']], office: ['office', ['office', 'office', 'office', 'office', 'control', 'canteen']], barracks: ['military', ['dorm', 'dorm', 'dorm', 'armory', 'canteen', 'office']], lab: ['military', ['lab', 'lab', 'control', 'office', 'surgery', 'armory']],
 };
 /** Громадська будівля: коридор посередині, кімнати обабіч. use: ключ з USE. */
 export function hall(b, rng, { floors = 3, bays = 7, mat = 'plasterY', use = 'office' }) {

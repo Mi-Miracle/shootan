@@ -162,6 +162,9 @@ function handle(e) {
     case 'leap': sound.growl(e, true, 'leaper', e.id); sound.hiss(0.3, 700, 0.3, { type: 'bandpass', end: 1500, pos: e, range: 30 }); break;
     case 'hurl': sound.hiss(0.5, 240, 0.5, { type: 'bandpass', end: 1300, pos: e, range: 45 }); sound.stone(e, 0.8); break;
     case 'pop': sound.hiss(0.5, 900, 1, { end: 90, pos: e, range: 80 }); sound.tone(0.35, 120, 36, 0.6, { pos: e, range: 80 }); fx.burst({ ...e, kind: 'flesh' }, 40); if (Math.hypot(e.x - me.x, e.z - me.z) < 8) shake = 1; break;
+    case 'boom': { const big = e.kind === 'grenade', d = Math.hypot(e.x - me.x, e.z - me.z); sound.boom(e, big); fx.blast(e, big); if (d < (big ? 26 : 7)) shake = Math.min(1, shake + (big ? 1.3 - d / 26 : 0.35)); break; }
+    case 'whoosh': sound.hiss(0.9, 500, 0.7, { end: 1800, pos: e, range: 45 }); sound.hiss(2.2, 900, 0.22, { type: 'bandpass', end: 400, pos: e, range: 30 }); fx.flare(e, 0.35); break;
+    case 'fizz': sound.hiss(3.5, 4200, 0.2, { type: 'highpass', pos: e, range: 22 }); break;
     case 'flare': sound.flare(e); fx.burst({ ...e, y: e.y + 0.3, kind: 'metal' }, 18); if (Math.hypot(e.x - me.x, e.z - me.z) < 6) shake = Math.min(1, shake + 0.4); break;
     case 'sizzle': sound.sizzle(e); fx.matter({ ...e, y: e.y + 0.05 }, 'water', 4, 0.5); break;
     case 'fold': sound.fold(e.from); if (mine) { shake = 1; hud.sick(); } break;
@@ -252,7 +255,7 @@ function frame(now) {
     me = conn.me;
   }
   const w = conn.world, p = conn.position(), car = me.vehicle === null ? null : w.carOf(me); if (car) lastCar = car; else carYaw = null; if (lastCar && !w.vehicles.includes(lastCar)) lastCar = null;
-  const st = w.weaponOf(me), zoom = me.held !== null && st.mag ? Math.max(1.32, st.zoom * (st.zoom > 1 ? 1.15 : 1.32)) : 1, scoped = vm.scope && vm.ads > 0.82 && me.held !== null;
+  const st = w.weaponOf(me), view = me.held === null && !car && me.gear.carry ? ITEMS[me.gear.carry.item].view ?? 0 : 0, zoom = view || (me.held !== null && st.mag ? Math.max(1.32, st.zoom * (st.zoom > 1 ? 1.15 : 1.32)) : 1), scoped = vm.scope && vm.ads > 0.82 && (me.held !== null || view > 0) && (view > 4 ? 'twin' : view ? 'glass' : true);
   scenery.sync(w); cars.update(w, camera.position, dt, car ? p : null, car?.uid, !third);
   if (mode === 'menu' && !started) {
     // Титульний краєвид: село на острові або парк із колесом у Прип'яті

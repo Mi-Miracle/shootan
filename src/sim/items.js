@@ -3,6 +3,7 @@ import { rollBlood } from './health.js';
 import { RADITEMS, RADLOOT } from './radgear.js';
 import { rackFits } from './racks.js';
 import { RELICS } from './relics.js';
+import { PLACES, SUNDRIES, SUNDRY_LOOT, SUNDRY_SHARE } from './sundries.js';
 import { MODULES, WEARABLES, WEARCARE, dress } from './wear.js';
 // size: [ширина, висота] у клітинках. slots: куди можна вдягнути. cargo: власна сітка.
 export const GEAR = {
@@ -150,7 +151,7 @@ export const ITEMS = {
   fishtrap: { name: 'Верша', kind: 'gadget', size: [4, 2], hp: 40 },
   snare: { name: 'Сильце', kind: 'gadget', stack: 3, size: [1, 1] },
   leadcase: { name: 'Свинцевий футляр', kind: 'module', att: 'pouch', size: [2, 2], cargo: [2, 2], only: ['find'], shield: true },
-  ...RELICS, ...RADITEMS,
+  ...RELICS, ...RADITEMS, ...SUNDRIES,
   alarm: { name: 'Будильник', kind: 'gadget', size: [1, 1] },
   harmonica: { name: 'Губна гармошка', kind: 'gadget', size: [2, 1] },
   // Модулі вогнища: стають у гнізда f.att (camp.js)
@@ -419,6 +420,10 @@ dress(LOOT_TABLES.clothes, { civ: 60, hunt: 8, work: 10 });
 for (const [t, rows] of Object.entries({ home: [['plasticbox', 1.6, 1, 1], ['cooler', 1.4, 1, 1], ['toolcase', 1, 1, 1], ['chlorine', 3, 2, 8]], shop: [['plasticbox', 2, 1, 1], ['cooler', 2.4, 1, 1], ['roofbox', 0.8, 1, 1]], farm: [['woodchest', 5, 1, 1], ['drumbox', 4, 1, 1], ['plasticbox', 2, 1, 1]], garage: [['toolcase', 5, 1, 1], ['metalchest', 4, 1, 1], ['roofbox', 4, 1, 1], ['drumbox', 3, 1, 1]], military: [['ammocrate', 7, 1, 1], ['toolcase', 2, 1, 1]] })) LOOT_TABLES[t].push(...rows);
 
 for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT)]) LOOT_TABLES[t].push(...rows);
+// Усячина бере сталу частку таблиці, хоч скільки в ній рядків
+const heft = (rows) => rows.reduce((s, r) => s + r[1], 0);
+for (const [t, rows] of Object.entries(SUNDRY_LOOT)) { const q = SUNDRY_SHARE[t], k = heft(LOOT_TABLES[t]) * q / (1 - q) / heft(rows); LOOT_TABLES[t].push(...rows.map(([i, w, a, b]) => [i, w * k, a, b])); }
+for (const [t, { civ, rows }] of Object.entries(PLACES)) dress(LOOT_TABLES[t] = [...rows], { civ });
 
 const DONORS = ['zaz', 'zhiguli', 'volga', 'niva', 'lanos']; // з яких авто знято двері й капоти, що лежать на острові
 /** Перше вільне гніздо для речі. */

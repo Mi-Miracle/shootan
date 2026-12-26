@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { P, ball, box, cyl, lathe, torus } from './parts.js';
+import { ball, box, cyl, lathe, P, tint, torus } from './parts.js';
 import { L, b, pr, ribs, tube, wrap } from './items3d.js';
 import { rod } from './arms3d.js';
 
@@ -19,7 +19,7 @@ function limb(len, r, color = BARK, dy = 0, seed = 1) {
 }
 const stickBody = (seed = 1) => [...limb(1.0, 0.013, BARK, 0, seed), rod('wood', [0, 0, -0.12], [0.03, 0.035, -0.19], 0.005, BARK2, 0.0035), rod('wood', [0, 0, 0.14], [-0.028, 0.03, 0.08], 0.005, BARK2, 0.0035)];
 /** М'ясо на палиці: три шматки біля дальнього кінця. */
-const onStick = (a, c) => [...limb(1.0, 0.0115, BARK, 0, 4), P('wood', cyl(0, 0.0075, 0.05, 8), PALE, [0, 0, -0.52], [-H, 0, 0]), ...[0, 1, 2].flatMap((i) => { const z = -0.43 + i * 0.062; return [P('matte', ball(0.034, 3), i % 2 ? a : c, [0.002 * i, 0.003, z], [0.3 * i, 0.2, i], [1.05, 0.88, 0.82]), P('matte', ball(0.019, 2), i % 2 ? c : a, [0.018, 0.012, z + 0.008], [0, i, 0], [1, 0.8, 1.1])]; })];
+const onStick = (a, c, o = '#d9c79a') => [...limb(1.0, 0.0115, BARK, 0, 4), P('wood', cyl(0, 0.0075, 0.05, 8), PALE, [0, 0, -0.52], [-H, 0, 0]), ...ribs(4, (i) => { const z = -0.455 + i * 0.056; return [tint(P('matte', box(0.056, 0.05, 0.034, 0.011), i % 2 ? a : c, [0.002 * (i % 2), 0.002, z], [0.12, 0.1 * (i - 1.5), i * 0.9]), (x, y, w, k) => k.multiplyScalar(0.82 + 0.3 * Math.sin(x * 160 + w * 90 + i) ** 2)), P('matte', box(0.05, 0.008, 0.03, 0.003), '#d9b79a', [0, 0.012, z], [0.12, 0.1 * (i - 1.5), i * 0.9 + 0.2]), ...(i < 3 ? [P('matte', cyl(0.023, 0.025, 0.006, 20), o, [0, 0.001, z + 0.027], [H + 0.15, 0, 0]), P('matte', torus(0.018, 0.0012, 20), '#b8a070', [0, 0.001, z + 0.0305], [0.15, 0, 0])] : [])]; })];
 /** Підсумок: спинка на стропах, кишені з клапанами. Перед дивиться в -z. */
 const pouch = (c, k, n, h, band) => [P('matte', box(0.15, h, 0.045, 0.012), c, [0, h / 2, 0]), ...ribs(n, (i, t) => { const w = 0.146 / n, x = n > 1 ? (t - 0.5) * (0.146 - w) : 0; return [P('matte', box(w * 0.93, h * 0.96, 0.05, 0.011), k, [x, h * 0.49, -0.01]), P('matte', box(w * 0.98, h * 0.42, 0.058, 0.012), c, [x, h * 0.82, -0.01]), P('metal', cyl(0.0055, 0.0055, 0.005, 12), '#23241f', [x, h * 0.68, -0.0405], [H, 0, 0]), b('matte', 0.016, h * 0.3, 0.004, band, [x, h * 0.74, -0.0395])]; }), ...[-0.045, 0.045].map((x) => b('matte', 0.024, h * 0.9, 0.006, band, [x, h * 0.5, 0.025]))];
 const vessel = (r, h, c, inner) => [P('metal', lathe([[0, 0], [r * 0.9, 0], [r, 0.012], [r, h], [r + 0.004, h + 0.003], [r + 0.002, h + 0.006], [r - 0.004, h], [r - 0.005, 0.014], [0, 0.008]], 30), c), P('matte', cyl(r - 0.006, r - 0.006, 0.002, 26), inner, [0, 0.0095, 0])];
@@ -52,7 +52,7 @@ export const CAMP_MODELS = {
   tinpot: () => [...vessel(0.068, 0.1, TIN, '#5b4f40'), P('metal', cyl(0.0695, 0.0695, 0.006, 28, 1, true), '#8a8c88', [0, 0.052, 0]), P('metal', torus(0.07, 0.0018, 26, Math.PI), '#6f7270', [0, 0.092, 0]), ...ribs(6, (i) => [b('matte', 0.0015, 0.04, 0.02, '#3a332b', [Math.cos(i * 1.05) * 0.0685, 0.022, Math.sin(i * 1.05) * 0.0685], [0, -i * 1.05, 0])])],
 
   // їжа
-  charred: () => [P('matte', ball(0.05, 3), '#1d1714', [0, 0.02, 0], [0, 0.4, 0], [1.3, 0.42, 0.85]), ...ribs(5, (i) => [P('matte', ball(0.012, 1), i % 2 ? '#3a2d24' : '#0f0c0b', [Math.sin(i * 2.4) * 0.04, 0.034, Math.cos(i * 1.7) * 0.024])])],
+  charred: () => [tint(P('matte', ball(0.05, 5), '#2a211c', [0, 0.021, 0], [0, 0.4, 0], [1.3, 0.42, 0.85]), (x, y, z, k) => { const n = Math.sin(x * 130 + Math.sin(z * 90) * 2) * Math.sin(z * 150 + x * 40); k.multiplyScalar(0.5 + Math.max(0, n) * 1.3); }), ...ribs(16, (i) => [P('matte', ball(0.007 + (i % 3) * 0.002, 0), ['#171210', '#3a2d24', '#4c4540'][i % 3], [Math.sin(i * 2.4) * 0.056 * Math.sqrt(i / 16), 0.038 - i * 0.0011, Math.cos(i * 2.4) * 0.036 * Math.sqrt(i / 16)], [i, i * 2, 0], [1.3, 0.6, 1])])],
   skewraw: () => onStick('#8e2c28', '#a8423a'), skewer: () => onStick('#5a3219', '#7d4d28'), skewburnt: () => onStick('#17120f', '#241b16'),
 
   // саморобки з каменю. Ніж лежить вістрям у -z, сокира стоїть уздовж y

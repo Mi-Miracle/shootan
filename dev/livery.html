@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>Аерографія</title><body style="margin:0;background:#555"><script type="module">
+import { drawLivery } from '/src/client/livery.js';
+const q = new URLSearchParams(location.search); for (const a of q.get('art').split(',')) { const t = performance.now(), c = drawLivery((w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), q.get('type') ?? 'raptor2', a); c.style = 'width:1024px;display:block;margin-bottom:6px'; document.body.append(c); console.log('LOG', a, Math.round(performance.now() - t)); } window.done = true;
+</script>

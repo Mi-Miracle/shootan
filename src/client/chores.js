@@ -24,7 +24,7 @@ export const CHORES = {
 };
 /** Яка справа йде: назва з CHORES, 'skin' (ніж у руці), 'dig' (лопата), 'pour' (ллє з посудини) або null. */
 export function choreOf(a) {
-  if (!a) return null; if (a.type === 'tend') return { water: 'pour', reap: 'pick' }[a.do] ?? 'sow'; if (a.type === 'forage') return a.high ? 'high' : 'pick'; if (a.type === 'open') return a.pick ? 'craft' : a.dur > 0.4 ? 'open' : null; if (a.type === 'dig' || (a.type === 'craft' && RECIPES[a.id]?.tool === 'dig')) return 'dig'; return { fluid: 'pour', cap: 'twist', cells: 'wrench', craft: 'craft', skin: 'skin', build: 'place', wrench: 'wrench' }[a.type] ?? null;
+  if (!a) return null; if (a.type === 'tend') return { water: 'pour', reap: 'pick' }[a.do] ?? 'sow'; if (a.type === 'forage') return a.high ? 'high' : 'pick'; if (a.type === 'open') return a.pick ? 'craft' : a.dur > 0.4 ? 'open' : null; if (a.type === 'dig' || (a.type === 'craft' && RECIPES[a.id]?.tool === 'dig')) return 'dig'; return { fluid: 'pour', cap: 'twist', cells: 'wrench', paint: 'wrench', craft: 'craft', skin: 'skin', build: 'place', wrench: 'wrench' }[a.type] ?? null;
 }
 /** Що при цьому видно в руці: ніж, пляшка або нічого. */
 export function choreItem(me, chore) { return chore === 'skin' ? [me.gear.carry, ...allItems(me)].filter((i) => i && ITEMS[i.item].grip === 'knife' && isTool('knife', i))[0] ?? null : chore === 'dig' ? [me.gear.carry, ...allItems(me)].filter((i) => i && isTool('dig', i)).sort((a, b) => (b.item === 'shovel') - (a.item === 'shovel'))[0] ?? null : chore === 'pour' ? (me.action?.type === 'fluid' ? [me.gear.carry, ...allItems(me)].find((i) => i?.uid === me.action.uid) ?? { item: me.action.item, uid: me.action.uid } : jugOf(me)) : null; }

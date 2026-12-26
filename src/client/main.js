@@ -103,7 +103,7 @@ const input = new Input(canvas, {
     if (!conn.me.alive) return;
     if (open === 'chat') { if (c === 'Enter' || c === 'NumpadEnter') { const s = hud.$('saytext').value.trim(); if (s) conn.chat(s); setOpen(null); } return; } if ((c === 'Enter' || c === 'NumpadEnter') && conn.online && !open) { setOpen('chat'); return; }
     if (TALKS[c] && !document.activeElement?.matches?.('input[type=search], input[type=text]')) { if (conn.online) voice.key(TALKS[c], true, conn.me); else if (TALKS[c] === 'radio') hud.say('Говорити в рацію можна у грі з друзями: host.bat'); return; }
-    if (c === 'F1' && conn.online) { hud.say('На сервері чит-меню немає'); return; } if (c === 'F1') { setOpen(open === 'cheat' ? null : 'cheat'); return; } if (open === 'cheat') return; if (open === 'trade' && c === 'KeyE') { setOpen(null); return; } if (open === 'lock' || open === 'fob') { if (open === 'lock' && hud.keys.key(c)) return; if (['KeyE', 'Tab'].includes(c)) setOpen(null); return; } // у чит-меню друкують назву речі
+    if (c === 'F1' && conn.online) { hud.say('На сервері чит-меню немає'); return; } if (c === 'F1') { setOpen(open === 'cheat' ? null : 'cheat'); return; } if (open === 'cheat') return; if (open === 'trade' && c === 'KeyE') { setOpen(null); return; } if (open === 'paint') { if (['KeyE', 'Tab'].includes(c)) setOpen(null); return; } if (open === 'lock' || open === 'fob') { if (open === 'lock' && hud.keys.key(c)) return; if (['KeyE', 'Tab'].includes(c)) setOpen(null); return; } // у чит-меню друкують назву речі
     if (c.startsWith('Alt') && (!open || open === 'car')) { if (conn.me.vehicle !== null) { setOpen(open ? null : 'car'); sound.click(0, 0.12); } else hud.say('Меню авто відкривається за кермом'); return; } if (open === 'car' && hud.car.key(c)) return;
     if (open === 'radio') hud.rig.type(c); if (document.activeElement?.matches?.('input[type=search]') && c !== 'Tab') return; // і в блокноті теж
     if (c === 'Tab' || c === 'KeyI') setOpen(open === 'inv' ? null : 'inv'); else if (c === 'KeyJ') { setOpen(open === 'notes' ? null : 'notes'); sound.paper(); return; } else if (c === 'KeyK') { if (open !== 'radio' && !myRadio(conn.me)) hud.say('Рації немає. Трапляється у військових, у крамницях і в бродяг'); else setOpen(open === 'radio' ? null : 'radio'); return; } else if (hud.rig.key(c, conn.me)) return; else if (c === 'KeyM') { if (open === 'map') setOpen(null); else openMap(); }
@@ -117,6 +117,12 @@ voice.onMode = (m) => { opts.voice = m; keep(); };
 /** Мапа паперова: розгортається, лише коли вона є з собою. */
 let down = 0; // наскільки камера під землею
 function openMap() { if (has(conn.me, 'map')) { setOpen('map'); sound.paper(); } else hud.say('Мапи немає. Шукай паперову в будинках, крамницях і на заправках'); }
+/** Приміряння фарби: камера кружляє довкола авто, воно стоїть праворуч від вікна вибору. */
+function posing(w) {
+  const v = open === 'paint' ? w.vehicles.find((q) => q.uid === hud.paint.uid) : null; if (!v) { if (camera.view?.enabled) camera.clearViewOffset(); return; }
+  const { yaw, lift } = hud.paint, D = VEHICLES[v.type], y = v.y + D.h * 0.55, cy = Math.cos(lift), dx = Math.sin(yaw) * cy, dy = Math.sin(lift), dz = Math.cos(yaw) * cy, far = D.len * 1.12, hit = w.map.col.raycast(v.x, y + 0.6, v.z, dx, dy, dz, far), l = Math.max(2.6, hit ? hit.t - 0.3 : far);
+  camera.position.set(v.x + dx * l, y + dy * l, v.z + dz * l); camera.position.y = Math.max(camera.position.y, w.map.terrain.height(camera.position.x, camera.position.z) + 0.3); camera.lookAt(v.x, y, v.z); camera.fov = 52; camera.setViewOffset(innerWidth, innerHeight, -Math.min(200, innerWidth * 0.13), 0, innerWidth, innerHeight);
+}
 /** Пульт брелка: ЛКМ, коли він у руках. */
 function useFob(uid = null) { const me = conn.me, w = conn.world; if (!fobCars(w, me).length) { hud.say('Ключа-брелока немає. Його дає замок із сигналізацією, поставлений на авто'); return; } if (uid !== null) hud.keys.sel = uid; setOpen('fob'); sound.click(0, 0.12); }
 /** E: коротко кладе в інвентар (тіло: обшук, вогнище: підкинути чи смажити), довго бере в руки (тіло: розбирає ножем, вогнище: відкриває його вікно). true, якщо чекаємо на відпускання. */
@@ -278,6 +284,7 @@ function handle(e) {
     case 'keypad': if (mine) { const f = w0().forts.find((q) => q.id === e.id); if (f) { hud.keys.aim(w0(), me, f); setOpen('lock'); sound.key(); } } break;
     case 'locked': if (mine) { sound.code(e.ok); if (e.ok && open === 'lock') setOpen(null); } break;
     case 'fob': if (mine) useFob(e.uid); break;
+    case 'paintbox': if (mine) { const v = w0().vehicles.find((q) => q.uid === e.uid); if (v) { hud.paint.aim(v, Math.atan2(me.x - v.x, me.z - v.z)); setOpen('paint'); sound.click(0, 0.12); } } break;
     case 'rig': if (mine && !open) { setOpen('radio'); sound.click(0, 0.12); } break;
     case 'buzz': sound.buzz(e, e.loud); if (Math.hypot(e.x - me.x, e.z - me.z) < 3) shake = Math.min(1, shake + 0.12); break;
     case 'chirp': sound.chirp(e, e.n, e.loud); break;
@@ -374,7 +381,7 @@ function frame(now) {
   }
   const w = conn.world, p = conn.position(), car = me.vehicle === null ? null : w.carOf(me); if (car) lastCar = car; else carYaw = null; if (lastCar && !w.vehicles.includes(lastCar)) lastCar = null;
   const st = w.weaponOf(me), view = me.held === null && !car && me.gear.carry ? ITEMS[me.gear.carry.item].view ?? 0 : 0, zoom = view || (me.held !== null && st.mag ? Math.max(1.32, st.zoom * (st.zoom > 1 ? 1.15 : 1.32)) : 1), scoped = vm.scope && vm.ads > 0.82 && (me.held !== null || view > 0) && (view > 4 ? 'twin' : view ? 'glass' : true);
-  scenery.sync(w); cars.update(w, camera.position, dt, car ? p : null, car?.uid, !third, me.id);
+  scenery.sync(w); cars.trial = open === 'paint' ? hud.paint.trial : null; cars.update(w, camera.position, dt, car ? p : null, car?.uid, !third, me.id);
   if (mode === 'menu' && !started) {
     // Титульний краєвид: село на острові або парк із колесом у Прип'яті
     const v = VIEW, a = t * 0.03 + 2.2, R = 75, x = v.x + Math.cos(a) * R, z = v.z + Math.sin(a) * R; map.focus([v], 2);
@@ -404,6 +411,7 @@ function frame(now) {
     else if (mode === 'play' && me.grounded && me.pace > 0.5) { walked += me.pace * dt; if (walked > (me.pace > 5 ? 2.5 : 1.75)) { walked = 0; sound.step(surface(me), me.crouched ? 0.35 : me.pace > 5 ? 1.3 : 0.8); } }
     if (me.alive && me.hp < 30 && mode === 'play' && (beat -= dt) < 0) { beat = 0.6 + me.hp / 45; sound.heart(); }
   }
+  posing(w);
   camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   if (conn.online) { const l = voice.update(w, me, conn.who); hud.voice(voice.on, l, me.air ? mhz(me.air.f) : '', voice.mode === 'open' && voice.state === 'ready'); }
   radio.update(w, car && !third ? car.uid : null, started, dt, !go);
@@ -418,7 +426,7 @@ function frame(now) {
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 
   if (frames % shadowEvery === 0) renderer.shadowMap.needsUpdate = true; renderer.info.reset(); post.render(scene, camera, sky);
-  if (started && me.alive && !car) {
+  if (started && me.alive && !car && open !== 'paint') {
     const chore = choreOf(me.action); vm.set(me.climb ? null : chore ? choreItem(me, chore) : me.action?.type === 'use' ? hasItem(me, me.action.uid) : me.action?.type === 'rounds' ? hasItem(me, me.action.uid) : me.gear.carry ?? w.heldItem(me), me.gear); vm.update(go ? dt : 0, me, { dx, dy, ads: input.ads && input.active, cam: camera }, sky, camera.aspect);
     extra.tip = vm.tip ? vm.toWorld(vm.tip, camera) : null; { const A = me.action, r = A?.type === 'fish' && A.reeling ? A.fight ? 9 + A.fight.pull * 8 : 7 : 0; if (r && (reelIn -= dt * r) < 0) { reelIn = 1; sound.hiss(0.014, 2300 + (A.fight?.pull ?? 0) * 1500, 0.07, { type: 'bandpass', q: 4 }); } }
     renderer.clearDepth(); renderer.render(vm.scene, vm.cam);
@@ -426,7 +434,7 @@ function frame(now) {
   if (opts.stats && frames % 15 === 0) { const R = renderer.info.render; meter.textContent = `${Math.round(fps)} к/с${opts.stats > 1 ? `, кадр ${(1000 / fps).toFixed(1)} мс, ${renderer.domElement.width}×${renderer.domElement.height}\nтрикутників ${Math.round(R.triangles / 1000)} тис., викликів ${R.calls}${lod.waiting ? `\nспрощую моделей: ${lod.waiting}` : ''}` : ''}`; }
   if (mode === 'play') {
     if ((open === 'lock' || open === 'fob') && !hud.keys.update(w, me)) setOpen(null);
-    if (open === 'car' && !car) setOpen(null);
+    if (open === 'car' && !car) setOpen(null); if (open === 'paint' && !hud.paint.update(w, me, dt)) setOpen(null);
     if (open === 'trade' && !vendorNear(w, me, hud.shop.with)) setOpen(null); // відійшов від прилавка
     const f = me.alive && !open && !car && !me.climb ? w.findInteract(me) : null, name = (l) => `${ITEMS[l.it.item].name}${l.it.item === 'fishtrap' ? l.it.catch ? ': щось є' : l.it.set > 0 ? ': чекає' : '' : l.it.item === 'snare' ? l.it.caught ? ': є здобич' : l.it.sprung ? ': порожнє' : l.it.set > 0 ? ': чекає' : '' : ''}${l.it.count > 1 ? ` (${l.it.count})` : ''}`;
     const mix = f?.kind === 'loot' ? combos(w, me, f.ref.it)[0] : null;

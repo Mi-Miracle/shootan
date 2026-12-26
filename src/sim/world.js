@@ -10,6 +10,7 @@ import { digStash, finishDig, readNote } from './stash.js';
 import { hurtAnimal, SPECIES, spawnAnimals, stepAnimal } from './animals.js';
 import { combos, inHands, isCloth, nearItems } from './combine.js';
 import { batter, firmness, guardOf, struck, wornList, wornStats } from './wear.js';
+import { finishPaint, openPaint, startPaint } from './paints.js';
 import { aimPort, finishCap, finishCells, finishLid, shutLid, startLid, stepPour, usePort, usePump } from './fluids.js';
 import { FIRE_LEVELS, FUEL, fireSlots, holdsWater, makeFire, maxFuel, modSlots, nourish, pour, sip, stepFires, stepHands } from './camp.js';
 import { burnOf, modeOf, stepGadgets, tweak } from './gadgets.js';
@@ -218,6 +219,7 @@ export class World {
       case 'interact': this.interact(p); break;
       case 'lock': lockAct(this, p, a); break;
       case 'car': carAct(this, p, a); break;
+      case 'paint': startPaint(this, p, a); break;
       case 'cap': { const v = this.nearbyCars(p).find((q) => q.uid === a.uid && q.driver === null); if (v && ['water', 'oil', 'fuel'].includes(a.what)) usePort(this, p, v, a.what, 'cap'); break; }
       case 'loot': this.lootBody(p, a.uid); break;
       case 'butcher': this.butcher(p, a.id); break;
@@ -469,6 +471,7 @@ export class World {
     if (it.item === 'chlorine') return this.purify(p);
     if (it.item === 'stashnote') return readNote(this, p, f);
     if (it.item === 'keyfob') { this.emit({ type: 'fob', player: p.id, uid: it.car }); return; }
+    if (it.item === 'airbrush') return openPaint(this, p);
     if (it.item === 'codelock') { hang(this, p); return; }
     if (it.item === 'map') { this.emit({ type: 'map', player: p.id }); return; }
     if (it.item === 'compass') { this.say(p, `Дивишся ${sideOf(-Math.sin(p.yaw), -Math.cos(p.yaw))}`); return; }
@@ -591,7 +594,7 @@ export class World {
     const a = p.action; p.action = null;
     if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id);
     if (a.type === 'dig') return finishDig(this, p, a.id);
-    if (a.type === 'cap') return finishCap(this, p, a); if (a.type === 'cells') return finishCells(this, p, a); if (a.type === 'lid') return finishLid(this, p, a);
+    if (a.type === 'cap') return finishCap(this, p, a); if (a.type === 'cells') return finishCells(this, p, a); if (a.type === 'paint') return finishPaint(this, p, a); if (a.type === 'lid') return finishLid(this, p, a);
     if (a.type === 'wrench') { grow(this, p, 'repair', SKILL.xp.wrench); return this.finishWrench(p, a); }
     if (a.type === 'skin') return this.finishSkin(p, a.id);
     if (a.type === 'forage') return a.wild ? this.finishWild(p, a) : this.finishForage(p, a.id);

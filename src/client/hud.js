@@ -13,6 +13,7 @@ import { MapView } from './mapview.js';
 import { NotebookUI } from './notebook-ui.js';
 import { KeysUI } from './keys-ui.js';
 import { CarUI } from './car-ui.js';
+import { PaintUI } from './paint-ui.js';
 import { kmh } from '../sim/cabin.js';
 import { RadioUI, myRadio } from './radio-ui.js';
 import { TradeUI } from './trade-ui.js';
@@ -53,13 +54,13 @@ export class Hud {
       <div class="nap" id="nap"></div>
       <div class="chat" id="chat"><div id="lines" role="log"></div><div id="voice"></div><input id="saytext" type="search" maxlength="160" placeholder="Написати всім, Enter надсилає" aria-label="Чат" autocomplete="off" hidden></div>
       <div class="dead" id="dead" hidden><h1>Ти загинув</h1><p id="cause"></p><button id="athome" hidden>Повернутися додому</button><button id="again">Почати знову</button></div>`;
-    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do, act.binds); this.keys = new KeysUI(root, act.do); this.car = new CarUI(root, act.do); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
+    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do, act.binds); this.keys = new KeysUI(root, act.do); this.car = new CarUI(root, act.do); this.paint = new PaintUI(root, act.do); this.paint.done = () => act.open(null); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
     const names = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
     this.$('tape').innerHTML = [...Array(17)].map((_, i) => `<span class="${i % 2 ? 'm' : ''}">${names[i % 8]}</span>`).join('');
     this.$('again').onclick = () => act.respawn(); this.$('athome').onclick = () => act.respawn(true); this.$('tabs').onclick = (e) => { const t = e.target.dataset.t; if (t !== undefined) act.open(t || null); };
     this.trend = { t: 0 };
   }
-  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.notes.show(o === 'notes'); this.rig.show(o === 'radio'); this.keys.show(o); this.car.show(o === 'car'); this.shop.show(o === 'trade'); this.cheats.show(o === 'cheat', this.me); { const q = this.$('saytext'), on = o === 'chat'; q.hidden = !on; if (on) { q.value = ''; q.focus(); } else q.blur(); } this.$('tabs').hidden = !o || o === 'cheat' || o === 'chat' || o === 'trade' || o === 'lock' || o === 'fob' || o === 'car'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); this.hud.classList.toggle('trade', o === 'trade'); this.hud.classList.toggle('wheel', o === 'car'); }
+  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.notes.show(o === 'notes'); this.rig.show(o === 'radio'); this.keys.show(o); this.car.show(o === 'car'); this.paint.show(o === 'paint'); this.shop.show(o === 'trade'); this.cheats.show(o === 'cheat', this.me); { const q = this.$('saytext'), on = o === 'chat'; q.hidden = !on; if (on) { q.value = ''; q.focus(); } else q.blur(); } this.$('tabs').hidden = !o || o === 'cheat' || o === 'chat' || o === 'trade' || o === 'lock' || o === 'fob' || o === 'car' || o === 'paint'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); this.hud.classList.toggle('trade', o === 'trade'); this.hud.classList.toggle('wheel', o === 'car'); }
   set(key, val, fn) { if (this.sig[key] !== val) { this.sig[key] = val; fn(val); } }
   say(t) { this.cheats.say(t); const e = this.$('say'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   /** Голос із рації: рядок угорі, що тримається довше за звичайні підказки. */

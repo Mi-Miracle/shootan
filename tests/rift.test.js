@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { safeSpot } from '../src/sim/shelter.js';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { ZoneMap } from '../src/sim/zone.js';
@@ -64,7 +65,7 @@ test('Радіація: набирається у гнізді, маска зм�
 });
 test('Заграва: попередження, шкода просто неба, дах рятує, зомбі завмирають', () => {
   const [w, p] = fresh(); startStorm(w); assert.ok(said(w, /заграва/)); w.storm.t = 0.1; run(w, 6); assert.equal(w.storm.phase, 'peak'); assert.ok(dazed(w, { state: 'chase' })); const open = p.hp; run(w, 3); assert.ok(p.hp < open - 2, `${open} ${p.hp}`);
-  const b = w.map.buildings.find((q) => q.inside), i = b.inside; stand(p, (i.minX + i.maxX) / 2, w.map.terrain.height((i.minX + i.maxX) / 2, (i.minZ + i.maxZ) / 2) + 0.3, (i.minZ + i.maxZ) / 2); run(w, 0.5); p.hp = 80; p.rad = 0; run(w, 3); assert.ok(p.hp >= 79.9, `під дахом ${p.hp}`);
+  const at = w.map.buildings.filter((q) => q.inside).map((q) => safeSpot(w, q)).find(Boolean); stand(p, ...at); run(w, 0.5); p.hp = 80; p.rad = 0; run(w, 3); assert.ok(p.hp >= 79.9, `під дахом ${p.hp}`);
   const n = w.storm.n; run(w, RIFT.peak); assert.equal(w.storm.phase, 'calm'); assert.equal(w.storm.n, n + 1); const s = w.save(), [u] = fresh(); assert.ok(u.load(JSON.parse(JSON.stringify(s)))); assert.equal(u.storm.n, n + 1);
 });
 test('Сильце: ловить зайця, лише коли гравець далеко', () => {

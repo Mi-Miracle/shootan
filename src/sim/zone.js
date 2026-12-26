@@ -9,6 +9,7 @@ import { ZONE_BLOCKS } from './blocks.js';
 import { Colliders } from './physics.js';
 import { fbm, hash2, makeRng } from './rng.js';
 import { Builder, ROOFS, TEMPLATES, WALLS, fenceBuilding, makeBreakables, wreck } from './worldgen.js';
+import { FEET } from './stalker.js';
 import { nailUp } from './shelter.js';
 import { makePlan } from './zoneplan.js';
 
@@ -70,7 +71,7 @@ export class ZoneMap {
 
     // Будівлі
     for (const s of bin.structs) {
-      const r = makeRng(Math.floor(hash2(s.x * 3, s.z * 3, 11) * 2 ** 31)), b = new Builder(s.type, s.x, T.height(s.x, s.z, true), s.z, s.rot);
+      const r = makeRng(Math.floor(hash2(s.x * 3, s.z * 3, 11) * 2 ** 31)), b = new Builder(s.type, s.x, s.type === 'dugout' ? Math.max(...FEET.map(([i, j]) => T.height(s.x + i, s.z + j))) - 0.04 : T.height(s.x, s.z, true), s.z, s.rot);
       if (s.type === 'canopy') { gasStation(b, ch); } else if (ZONE_BLOCKS[s.type]) ZONE_BLOCKS[s.type](b, r, s.opt); else if (s.opt.home) home(b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS), s.opt.home); else TEMPLATES[s.type](b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS));
       for (const p of b.b.props) if (LANDMARK.test(p.type)) p.far = true;
       for (const [px, pz, pr, ph, from = -1] of b.b.posts ?? []) { const [wx, wz] = b.rotXZ(px, pz); ch.cols.push({ cyl: true, x: wx, z: wz, r: pr, minY: b.b.y + from, maxY: b.b.y + ph, mat: 'metal' }); }

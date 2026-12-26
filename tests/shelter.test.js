@@ -22,7 +22,7 @@ test('Укриття: у землянці, підвалі, багатопове�
   const kinds = {}; for (const s of S) (kinds[s.type] ??= []).push(s); const pick = (t, n) => { const l = kinds[t] ?? []; return Array.from({ length: Math.min(n, l.length) }, (_, i) => l[Math.floor(i * l.length / Math.min(n, l.length))]); };
   for (const [t, n] of [['dugout', 14], ['panel', 3], ['garage', 3], ['shop', 2], ['store', 1], ['cellar', 1], ['bunker', 1], ['works', 1], ['barn', 3], ['ruin', 3]]) for (const s of pick(t, n)) {
     const ci = map.index(s.x, s.z), ch = map.load(ci), b = ch.buildings.find((q) => q.type === t && Math.hypot(q.x - s.x, q.z - s.z) < 1), at = safeSpot(bare, b); assert.equal(!!at, t !== 'ruin', `${t} ${s.x.toFixed()} ${s.z.toFixed()}`);
-    if (t === 'dugout') { assert.equal(b.panes.length, 0); const d = b.doors[0]; for (const k of [0.6, 1.6, 2.6]) { const x = d.ox + (d.ox - d.ix) * k, z = d.oz + (d.oz - d.iz) * k, y = map.terrain.height(x, z); assert.ok(Math.abs(y - b.y) < 1.3, `поріг ${s.x.toFixed()} ${s.z.toFixed()}: ${(y - b.y).toFixed(2)}`); } }
+    if (t === 'dugout') { assert.equal(b.panes.length, 0); const d = b.doors[0]; for (const k of [0.6, 1.6, 2.6]) { const x = d.ox + (d.ox - d.ix) * k, z = d.oz + (d.oz - d.iz) * k, y = map.terrain.height(x, z); assert.ok(Math.abs(y - b.y) < 0.6, `поріг ${s.x.toFixed()} ${s.z.toFixed()}: ${(y - b.y).toFixed(2)}`); } }
     map.drop(ci);
   }
 });

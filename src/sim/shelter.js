@@ -11,7 +11,7 @@ import { buildingAt } from './senses.js';
 
 /** У частини хат вибиті вікна давно забиті дошками: ставить позначку q.nailed і повертає перешкоди. Викликати, коли вже відомо, які шибки цілі. */
 export function nailUp(buildings) {
-  const out = []; for (const b of buildings) if (/^(house|bighouse|shed|shop|barracks)$/.test(b.type) && hash2(b.x, b.z, 52) < 0.6) for (const q of b.panes) if (!q.whole) {
+  const out = []; for (const b of buildings) if (!b.home && /^(house|bighouse|shed|shop|barracks)$/.test(b.type) && hash2(b.x, b.z, 52) < 0.6) for (const q of b.panes) if (!q.whole) {
     q.nailed = true; const X = Math.abs(Math.cos(q.rot)) * q.w / 2 + Math.abs(Math.sin(q.rot)) * 0.09, Z = Math.abs(Math.sin(q.rot)) * q.w / 2 + Math.abs(Math.cos(q.rot)) * 0.09; out.push({ minX: q.x - X, maxX: q.x + X, minZ: q.z - Z, maxZ: q.z + Z, minY: q.y - q.h / 2, maxY: q.y + q.h / 2, mat: 'wood' });
   } return out;
 }

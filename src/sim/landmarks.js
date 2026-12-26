@@ -72,7 +72,7 @@ export const LANDMARKS = {
     const w = 5.4, d = 4.4, H = 2.35, m0 = kind ? 'wood' : 'concrete', at = -w / 2 + 1.5; inside(b, w, d); size(b, w, d, H); b.b.paper = 'paintG'; b.box(0, -1.9, 0, w + 0.4, 2, d + 0.4, m0); b.box(0, H, 0, w + 0.4, 0.35, d + 0.4, m0);
     facade(b, 'x', d / 2, -w / 2, w / 2, 0.1, H - 0.1, [D(at, 1.15, 2)], m0, 0.35); facade(b, 'x', -d / 2, -w / 2, w / 2, 0.1, H - 0.1, [], m0, 0.35); for (const s of [-1, 1]) b.box(s * w / 2, 0.1, 0, 0.35, H - 0.1, d, m0); b.door(at, d / 2, 0, 1);
     b.prop(`berm:${w}:${d}:${H + 0.35}`, 0, 0, 0, null, 0); for (let i = 0; i < 7; i++) { const y = i * 0.41, m = (7 - i) * 0.6; hid(b, 0, y, -d / 2 - m / 2 - 0.2, w + m * 2, 0.41, m, 'sand'); for (const s of [-1, 1]) hid(b, s * (w / 2 + m / 2 + 0.2), y, -0.2, m, 0.41, d, 'sand'); }
-    for (const s of [-1, 1]) b.box(at + s * 0.85, 0, d / 2 + 0.85, 0.25, 2.3, 1.5, m0); b.box(at, 2.3, d / 2 + 0.85, 2.05, 0.18, 1.7, m0); b.prop('sign:УКРИТТЯ', at, d / 2 + 1.74, 0, null, 2.5);
+    for (const s of [-1, 1]) b.box(at + s * 0.85, 0, d / 2 + 0.85, 0.25, 2.3, 1.5, m0); b.box(at, 2.3, d / 2 + 0.85, 2.05, 0.18, 1.7, m0); b.box(at, -1.6, d / 2 + 0.85, 1.5, 1.62, 1.75, m0); b.prop('sign:УКРИТТЯ', at, d / 2 + 1.74, 0, null, 2.5);
     const R = new Room(b, rng, -w / 2 + 0.25, -d / 2 + 0.25, w / 2 - 0.25, d / 2 - 0.25, { wear: 0.15, table: kind ? 'farm' : 'military', doors: [[at, d / 2 - 0.3, 1]] }); R.put('cot', 'n', 0.5, { loot: 0.3 }); R.put('cot', 'e', 0.7, { loot: 0.3 }); if (rng.chance(0.6)) R.put('table', 'w', 0.2, { loot: 0.4 }); if (rng.chance(0.4)) barrel(b, w / 2 - 0.6, d / 2 - 0.65); R.wall('poster', 'n', 0.25, 1.45); R.mess(2, ['bottles', 'debris', 'papers']);
   },
   /** Корабель на мілині: у трюмі бар, на палубу драбина, вище рубка. */

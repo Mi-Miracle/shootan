@@ -58,8 +58,8 @@ test('Проба крові бачить те, чого не бачить доз
   p.dust = 60; w.weather.rain = 1; p.open = 1; const d0 = p.dust; for (let i = 0; i < 200; i++) { w.weather.rain = 1; w.zombies = []; w.step(TICK); } assert.ok(p.dust < d0, 'дощ змиває');
 });
 test('Мутовані звірі: сліпий чує, двоголов кусає двічі, голкопес метає голки, горбань лютує', () => {
-  const [w, p] = fresh(), far = w.map.places.find((q) => q.kind === 'village') ?? w.map.places[0]; stand(w, p, far.x, far.z); assert.deepEqual(Object.keys(HERDS).sort(), Object.keys(BEASTS).sort());
-  const near = (t, d) => { w.animals = []; clean(p); p.bleeding = 0; p.alive = true; const a = makeAnimal(w, t, p.x, p.z - d) ?? w.animals.at(-1); if (!w.animals.includes(a)) w.animals.push(a); a.yaw = Math.PI; return a; };
+  const [w, p] = fresh(), far = { x: p.x, z: p.z }; stand(w, p, far.x, far.z); assert.deepEqual(Object.keys(HERDS).sort(), Object.keys(BEASTS).sort());
+  const near = (t, d) => { stand(w, p, far.x, far.z); w.animals = []; clean(p); p.bleeding = 0; p.alive = true; const a = makeAnimal(w, t, p.x, p.z - d) ?? w.animals.at(-1); if (!w.animals.includes(a)) w.animals.push(a); a.yaw = Math.PI; return a; };
   let a = near('blindboar', 14); w.setInput(1, { crouch: true, yaw: 0, pitch: 0 }); run(w, 2); assert.notEqual(a.state, 'attack', 'тихого не чує');
   a = near('blindboar', 14); w.setInput(1, { mx: 0, mz: 1, sprint: true, yaw: 0, pitch: 0 }); let heard = false; run(w, 2, () => { heard ||= a.state === 'attack'; }); assert.ok(heard, 'на біг мчить'); w.setInput(1, { yaw: 0, pitch: 0 });
   a = near('blindboar', 6); const hp = a.hp; hurtAnimal(w, a, 40, p, -Math.sin(a.yaw) * -1, -Math.cos(a.yaw) * -1); const front = hp - a.hp; a = near('blindboar', 6); hurtAnimal(w, a, 40, p, -Math.cos(a.yaw), Math.sin(a.yaw)); assert.ok(BEASTS.blindboar.hp - a.hp > front * 2, `лоб ${front}`);

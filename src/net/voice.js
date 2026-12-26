@@ -23,10 +23,11 @@ export function unfold(bytes, at) { const o = new Float32Array(FRAME), v = bytes
 /** Увімкнена рація з речей: { f, vol, quiet } або null. */
 export function radioOn(p) { let r = null; for (const i of allItems(p)) if (i.item === 'radio' && i.on) r = i; return r && { f: freqOf(r), vol: r.vol, quiet: !!wornStats(p).hear }; }
 const deep = (world, p) => p.y < world.map.terrain.height(p.x, p.z) - 1.5;
+/** Рації чують одна одну лише на тій самій частоті: сусідня не підслухає. */
 /** Наскільки чисто одну рацію чути в другій: 0..1. Частота та сама, відстань у межах, земля й заграва глушать. */
 export function reach(world, a, fa, b, fb) {
-  const off = Math.abs(fa - fb), d = Math.hypot(a.x - b.x, a.z - b.z); if (off > 1 || d > VOICE.radio[1]) return 0;
-  const k = (off ? 0.4 : 1) * Math.min(1, (VOICE.radio[1] - d) / (VOICE.radio[1] - VOICE.radio[0])) * (deep(world, a) ? 0.45 : 1) * (deep(world, b) ? 0.45 : 1) * (world.storm?.phase === 'peak' ? 0.3 : 1) * (1 - (world.weather?.rain ?? 0) * 0.1); return k < 0.08 ? 0 : k;
+  const d = Math.hypot(a.x - b.x, a.z - b.z); if (Math.abs(fa - fb) > 0.01 || d > VOICE.radio[1]) return 0;
+  const k = Math.min(1, (VOICE.radio[1] - d) / (VOICE.radio[1] - VOICE.radio[0])) * (deep(world, a) ? 0.45 : 1) * (deep(world, b) ? 0.45 : 1) * (world.storm?.phase === 'peak' ? 0.3 : 1) * (1 - (world.weather?.rain ?? 0) * 0.1); return k < 0.08 ? 0 : k;
 }
 /** Кому й як іде голос гравця a: [{ p, how, k, via }]. Поруч чути просто так; далі рацією; а чужу рацію без гарнітури чує й той, хто стоїть біля її власника. */
 export function routes(world, a, talk) {

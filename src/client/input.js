@@ -1,13 +1,13 @@
 // Клавіші читаємо за фізичним положенням (event.code), тож розкладка не має значення.
 export class Input {
-  constructor(el, on) {
-    this.el = el; this.on = on; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.dx = 0; this.dy = 0; this.fire = false; this.ads = false; this.crouch = false; this.sens = 1; this.active = false; this.locked = false; this.dragLook = false; this.zoom = 1; this.wheel = false; // wheel: відкрито меню авто, але кермо й педалі слухаються
+  constructor(el, on, binds) {
+    this.binds = binds; this.el = el; this.on = on; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.dx = 0; this.dy = 0; this.fire = false; this.ads = false; this.crouch = false; this.sens = 1; this.active = false; this.locked = false; this.dragLook = false; this.zoom = 1; this.wheel = false; // wheel: відкрито меню авто, але кермо й педалі слухаються
     addEventListener('keydown', (e) => {
       if ((['Tab', 'F1', 'AltLeft', 'AltRight'].includes(e.code) || (e.code === 'Space' && !e.target.matches?.('input, select, button'))) && on.playing()) e.preventDefault();
-      if (e.repeat) return; this.keys.add(e.code); on.key(e.code);
-      if (e.code === 'KeyC' && this.active) this.crouch = !this.crouch;
+      if (e.repeat) return; const c = binds.logic(e.code); if (!c) return; if (['Tab', 'F1', 'AltLeft', 'Space'].includes(c) && on.playing() && !e.target.matches?.('input, select, button')) e.preventDefault(); this.keys.add(c); on.key(c);
+      if (c === 'KeyC' && this.active) this.crouch = !this.crouch;
     });
-    addEventListener('keyup', (e) => { if (e.code.startsWith('Alt') && on.playing()) e.preventDefault(); this.keys.delete(e.code); on.up?.(e.code); });
+    addEventListener('keyup', (e) => { if (e.code.startsWith('Alt') && on.playing()) e.preventDefault(); const c = binds.logic(e.code); if (c) { this.keys.delete(c); on.up?.(c); } });
     addEventListener('blur', () => { this.keys.clear(); this.fire = this.ads = false; on.blur?.(); });
     addEventListener('mousemove', (e) => {
       if (!this.active || !(this.locked || this.dragLook)) return;
@@ -15,6 +15,9 @@ export class Input {
       const k = 0.0021 * this.sens * this.zoom;
       this.yaw -= e.movementX * k; this.pitch = Math.max(-1.54, Math.min(1.54, this.pitch - e.movementY * k)); this.dx += e.movementX; this.dy += e.movementY;
     });
+    // коліщатко й бокові кнопки миші теж можуть бути клавішами
+    const side = (e) => (e.button === 1 || e.button > 2 ? binds.back.get(`Mouse${e.button}`) : null);
+    addEventListener('mousedown', (e) => { const c = side(e); if (!c || !on.playing()) return; e.preventDefault(); this.keys.add(c); on.key(c); }); addEventListener('mouseup', (e) => { const c = side(e); if (!c) return; if (on.playing()) e.preventDefault(); this.keys.delete(c); on.up?.(c); });
     el.addEventListener('mousedown', (e) => { if (!this.active) return; if (!this.locked) { this.lock(); if (!this.dragLook) return; } if (e.button === 0) this.fire = true; if (e.button === 2) this.ads = true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false; if (e.button === 2) this.ads = false; });
     addEventListener('contextmenu', (e) => e.preventDefault());

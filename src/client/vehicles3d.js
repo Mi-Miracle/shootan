@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ITEMS } from '../sim/items.js';
-import { VEHICLES, travel } from '../sim/vehicles.js';
+import { PORTS, VEHICLES, travel } from '../sim/vehicles.js';
 import { MATS, detailed, P, ball, box, cap, carPaint, cyl, lathe, merge, profile, torus } from './parts.js';
 import { bead, clamp, grid, mix, oval, rect, round, shell, skin, sweep, trace, wall } from './carbody.js';
 import { SPEC, carColor } from './carspecs.js';
@@ -53,7 +53,7 @@ function build(type) {
   const V = VEHICLES[type], S = { ...SPEC[type], belt: VEHICLES[type].belt }, B = shell(S, V), { c, L, U, hw, ax, r, A } = B, w = V.wid, out = [], glass = [], SIDES = [-1, 1];
   const LID = S.F < 0 && V.rear ? 'trunk' : 'hood', BACK = V.rear ? 'hood' : 'trunk'; // що відкривається спереду й ззаду
   const GRIT = S.wheel === 'offroad' || S.wheel === 'beadlock' || S.wheel === 'race';
-  let zone = 'body'; const add = (...l) => { for (const g of l) { g.userData.part = zone; out.push(g); } }, to = (part, ...l) => { for (const g of l) { g.userData.part = part; out.push(g); } };
+  const ports = {}; let zone = 'body'; const add = (...l) => { for (const g of l) { g.userData.part = zone; out.push(g); } }, to = (part, ...l) => { for (const g of l) { g.userData.part = part; out.push(g); } };
   const gwAt = (y, z) => S.bowG * (c.gw(y) / hw) ** 2, zf = (y) => c.front(y) + gwAt(y), zr = (y) => c.rear(y) - gwAt(y) * 0.6, yRoof = S.gw.at(-1)[0], y0 = S.front[0][0], roofY = Math.max(...S.roof.map((q) => q[1])) + S.crownR; // y0: де кабіна виростає з кузова
   const wt = c.front(yRoof), rt = c.rear(yRoof), ws = c.front(S.belt), rb = c.rear(S.belt), hr = c.front(c.top(ws)) - 0.045, open = !!V.hood, base = open ? hr : S.F + 0.24, CR = S.chrome ? CH : DK;
   const cabEdge = S.bed ? S.bed[0] : S.R;
@@ -127,7 +127,7 @@ function build(type) {
   function liningOf(s, z) { const x = s * (hw - 0.03 - 0.17), g = new THREE.CylinderGeometry(A + 0.01, A + 0.01, 0.34, 26, 1, true, 0, Math.PI), q = P('matte', g, '#171716', [x, r, z], [0, 0, H]), n = q.attributes.normal, p = q.attributes.position; for (let i = 0; i < n.count; i += 3) { const a = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, ...a); } for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, (r - p.getY(i)) / A, (z - p.getZ(i)) / A); return q; }
 
   // ---------- капот і моторний відсік ----------
-  const motor = (z0, z1, top) => { for (const [n, l] of Object.entries(engine(z0, z1, S.sill, top, !V.rear))) if (n === 'bay') zone = 'inner', add(...l); else to(n, ...l); };
+  const motor = (z0, z1, top) => { const y = top - 0.3; ports.oil = [0.05, y + 0.195, (z0 + z1) / 2 + 0.25]; if (!V.rear) ports.water = [0.18, y + 0.247, neckZ(z0, z1)]; for (const [n, l] of Object.entries(engine(z0, z1, S.sill, top, !V.rear))) if (n === 'bay') zone = 'inner', add(...l); else to(n, ...l); };
   if (open) {
     const line = bowed(lidLine(-0.0035)), rim = trace(L.top, line, { closed: true, step: 0.08 }), lid = c.top(S.F + 0.3) - 0.05, wide = hw - 0.12 - 0.47;
     to(LID, skin(L.top, line), wall(rim, 0, -0.02, '#fff', 'paint'), skin(L.top, line, [], { color: '#4d4e4a', m: 'matte', off: -0.016, flip: true, tol: 0.006 }), ...[-0.35, 0, 0.35].map((x) => bead(trace(L.top, [[x * 0.8, hf + 0.14], [x * 1.1, hr - 0.12]], { off: -0.03 }), 0.05, 0.014, '#5a5b57')));
@@ -253,7 +253,7 @@ function build(type) {
   const flapB = r * 0.46, flapH = S.sill + 0.06 - flapB; // бризковик висить від днища (планка) майже до землі, хоч який високий поріг
   for (const s of SIDES) for (const z of [-ax, ax]) add(b('matte', S.width + 0.03, flapH, 0.012, '#141414', [s * tr / 2, flapB + flapH / 2, z + A + 0.035 + flapH * 0.05], [-0.1, 0, 0]), b('metal', S.width + 0.05, 0.022, 0.03, '#2b2a28', [s * tr / 2, S.sill + 0.03, z + A + 0.03]), b('metal', 0.05, 0.035, 0.9, '#33302b', [s * (tr / 2 - 0.22), r + 0.05, z]), P('metal', cyl(0.028, 0.028, 0.3, 10), '#54504a', [s * (tr / 2 - 0.27), r + 0.14, z + 0.06], [0.2, 0, s * 0.25]));
   add(...SIDES.map((s) => b('metal', 0.07, 0.07, S.R - S.F - 0.5, '#2a2825', [s * 0.36, S.sill - 0.03, 0])), P('metal', cyl(0.05, 0.05, S.R - S.F - 1.4, 12), '#3a3632', [0.05, r, 0.1], [H, 0, 0]), ...[-ax, ax].map((z) => P('metal', ball(0.13), '#35312c', [0.05, r, z])), b('metal', 0.32, 0.24, 0.6, '#2d2b28', [0, S.sill, -ax + 0.75], undefined, 0.05), b('metal', 0.5, 0.16, 0.6, '#3b3731', [-0.3, S.sill - 0.02, ax - 0.85], undefined, 0.04), P('metal', cyl(0.03, 0.03, 2.2, 10), RU, [hw - 0.42, S.sill - 0.05, 0.1], [H, 0, 0]), P('metal', cyl(0.075, 0.075, 0.55, 14), RU, [hw - 0.42, S.sill - 0.05, 0.6], [H, 0, 0]));
-  zone = 'body'; { const fy = S.bed ? 1.0 : c.top(ax) - 0.2, fz = Math.min(ax + A + 0.13, S.R - S.rc - 0.1), q = L.side(1)(fz, fy); add(bead(trace(L.side(1), oval(fz, fy, 0.13, 0.13, 20), { closed: true, step: 9 }), 0.005, 0.001, '#070707', 'matte', { closed: true, segs: 2 })); if (S.chrome || type === 'niva') add(P('metal', cyl(0.045, 0.045, 0.02, 20), CH, [q[0] + 0.004, fy, fz], [0, 0, H])); }
+  zone = 'body';
 
   // ---------- двірники, антена, речі на даху ----------
   { const [xa, ya] = [c.gw(S.belt) - 0.2, S.belt + 0.05]; for (const x of S.F + 0.3 > ws ? [-0.42, 0.2] : [-xa + 0.12, 0.02]) add(bead(trace(U.front, [[x, ya - 0.01], [x + 0.5, ya + 0.035]], { off: 0.012 }), 0.012, 0.01, '#101111'), bead(trace(U.front, [[x + 0.12, ya - 0.03], [x + 0.26, ya + 0.012]], { off: 0.02 }), 0.012, 0.008, '#1b1c1d')); const q = U.top(-0.4, wt + 0.18); add(P('metal', cyl(0.002, 0.004, 0.5, 6), DK, [-0.4, q[1] + 0.22, wt + 0.3], [0.5, 0, 0])); }
@@ -286,7 +286,9 @@ function build(type) {
   for (const g of out) if (!g.boundingBox) g.computeBoundingBox();
   const names = [...new Set(out.map((g) => g.userData.part))], part = Object.fromEntries(names.map((n) => [n, merge(out.filter((g) => g.userData.part === n))])), panes = Object.fromEntries(['front', 'rear', 'left', 'right', 'leftD', 'rightD'].filter((n) => glass.some((g) => g.userData.part === n)).map((n) => [n, merge(glass.filter((g) => g.userData.part === n))]));
   const rim = wheelGeo(type);
-  return (cache[type] = { whole: () => merge(out.filter((g) => ['body', 'inner', 'doorL', 'doorR', 'seat', BACK].includes(g.userData.part))), part, panes, lampL: lampOf(-1), lampR: lampOf(1), tailL: tailOf(-1), tailR: tailOf(1), lid: LID, back: BACK, bed: !!S.bed, hatch: !S.trunk && !S.bed, lidded: open, hinge: [0, c.top(hr) + 0.01, hr], rim, rimAt: FIT.rimAt, screens: [FIT.cluster, FIT.deck], wheel: merge(wheelOf(S.wheel, r, S.width)), lampAt: [LP.x, LP.y, L.front(LP.x, LP.y)[2]],
+  const lean = {}; { const tilt = (map, a, q) => { const [p0, p1, p2] = [map(a, q), map(a + 0.04, q), map(a, q + 0.04)].map((k) => new THREE.Vector3(k[0], k[1], k[2])), n = p1.sub(p0).cross(p2.sub(p0)).normalize(); return n; }, turn = (n, out) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n.dot(out) < 0 ? n.negate() : n); const z = (V.rear ? -1 : 1) * Math.min(ax + A + 0.15, (V.rear ? -S.F : S.R) - S.bow - S.rc - 0.13), y = c.top(z) - (S.rail ? 0.36 : 0.21); ports.fuel = [L.side(1)(z, y)[0], y, z]; lean.fuel = turn(tilt(L.side(1), z, y), new THREE.Vector3(1, 0, 0)); if (!open) { ports.water = [0.3, 1.12, L.front(0.3, 1.12)[2]]; ports.oil = [-0.3, 1.12, L.front(-0.3, 1.12)[2]]; for (const [k, x] of [['water', 0.3], ['oil', -0.3]]) lean[k] = turn(tilt(L.front, x, 1.12), new THREE.Vector3(0, 0, -1)); } }
+  if (import.meta.env?.DEV) for (const k of Object.keys(ports)) if (Math.hypot(...ports[k].map((q, i) => q - (PORTS[type][k]?.[i] ?? 9))) > 0.02) console.warn('LOG', type, k, 'PORTS не збігається з моделлю:', ports[k].map((q) => +q.toFixed(3)));
+  return (cache[type] = { ports, lean, whole: () => merge(out.filter((g) => ['body', 'inner', 'doorL', 'doorR', 'seat', BACK].includes(g.userData.part))), part, panes, lampL: lampOf(-1), lampR: lampOf(1), tailL: tailOf(-1), tailR: tailOf(1), lid: LID, back: BACK, bed: !!S.bed, hatch: !S.trunk && !S.bed, lidded: open, hinge: [0, c.top(hr) + 0.01, hr], rim, rimAt: FIT.rimAt, screens: [FIT.cluster, FIT.deck], wheel: merge(wheelOf(S.wheel, r, S.width)), lampAt: [LP.x, LP.y, L.front(LP.x, LP.y)[2]],
     bars: Object.fromEntries((RACKS[type] ?? []).filter(([, name]) => name.startsWith('Дах') && !S.rack).map(([slot, , , y, z]) => [slot, merge([-0.17, 0.17].flatMap((d) => { const k = c.gw(yRoof) - 0.06; return [b('metal', 2 * k + 0.06, 0.025, 0.04, DK, [0, y - 0.014, z + d]), ...SIDES.map((q) => b('metal', 0.05, y - roofY + 0.05, 0.05, DK, [q * k, (y + roofY) / 2 - 0.03, z + d]))]; }))])) });
 }
 const RU = '#5d3a26';
@@ -332,17 +334,19 @@ function carve(out, name, at, cut) {
   }
 }
 
+/** Де горловина радіатора: трохи глибше за передок, щоб її було видно стоячи перед авто. */
+const neckZ = (z0, z1) => z0 + clamp(((z1 - z0) / 2 - 0.22) * 0.55, 0.17, 0.27);
 /** Мотор під капотом: блок, кришка клапанів, фільтр, радіатор, патрубки, дроти. */
 function engine(z0, z1, sill, hood, water) {
   const z = (z0 + z1) / 2 + 0.08, y = hood - 0.3, AL = '#8f9088', IR = '#3c3a36', RB = '#141414';
   return { bay: [b('matte', 0.94, 0.03, z1 - z0, '#262522', [0, sill + 0.06, (z0 + z1) / 2]), ...(water ? [b('matte', 0.14, 0.16, 0.16, '#cfd3cb', [-0.62, hood - 0.1, z1 - 0.2], undefined, 0.02), P('matte', cyl(0.02, 0.02, 0.02, 12), '#2b5fa0', [-0.62, hood - 0.01, z1 - 0.2]), P('metal', cyl(0.055, 0.055, 0.12, 18), '#1d1e1f', [-0.4, y + 0.14, z1 - 0.07], [H, 0, 0])] : [])],
-  engine: [b('metal', 0.3, 0.3, 0.52, IR, [0, y - 0.04, z], undefined, 0.02), b('metal', 0.22, 0.075, 0.5, AL, [0.02, y + 0.145, z], undefined, 0.02), ...Array.from({ length: 7 }, (_, i) => b('metal', 0.2, 0.01, 0.012, '#6f7069', [0.02, y + 0.186, z - 0.2 + i * 0.066])), P('metal', cyl(0.026, 0.026, 0.025, 14), RB, [0.05, y + 0.195, z + 0.17]),
+  engine: [b('metal', 0.3, 0.3, 0.52, IR, [0, y - 0.04, z], undefined, 0.02), b('metal', 0.22, 0.075, 0.5, AL, [0.02, y + 0.145, z], undefined, 0.02), ...Array.from({ length: 7 }, (_, i) => b('metal', 0.2, 0.01, 0.012, '#6f7069', [0.02, y + 0.186, z - 0.2 + i * 0.066])),
     ...[-0.18, -0.06, 0.06, 0.18].flatMap((k) => [P('matte', cap(0.007, 0.14), '#7a1d16', [0.17, y + 0.12, z + k], [0, 0, 0.7]), P('metal', cyl(0.028, 0.028, 0.16, 12), '#5a4032', [0.19, y - 0.02, z + k], [0, 0, 0.9])]), P('metal', cyl(0.035, 0.035, 0.5, 12), '#4d382c', [0.27, y - 0.07, z], [H, 0, 0]),
     ...[0, 1, 2, 3].map((i) => b('matte', 0.05, 0.16, 0.008, '#b8932c', [Math.sin(i * H) * 0.09, y + 0.02 + Math.cos(i * H) * 0.09, z - 0.3], [0, 0.4, -i * H])), P('metal', cyl(0.035, 0.035, 0.06, 14), IR, [0, y + 0.02, z - 0.29], [H, 0, 0]),
     ...(water ? [] : [P('metal', cyl(0.17, 0.19, 0.14, 26), '#5d6062', [0, y + 0.04, z - 0.33], [H, 0, 0]), ...[-1, 1].flatMap((s) => Array.from({ length: 6 }, (_, i) => b('metal', 0.16, 0.012, 0.36, AL, [s * 0.2, y - 0.02 + i * 0.026, z], [0, 0, s * 0.5]))) ])],
   carb: [P('matte', cyl(0.13, 0.13, 0.07, 26), '#22282c', [-0.24, y + 0.18, z + 0.02]), P('metal', cyl(0.135, 0.135, 0.008, 26), '#b06a24', [-0.24, y + 0.218, z + 0.02]), P('metal', cyl(0.012, 0.012, 0.03, 8), CH, [-0.24, y + 0.23, z + 0.02]), b('metal', 0.12, 0.1, 0.12, AL, [-0.22, y + 0.08, z + 0.02], undefined, 0.02)],
   gen: [P('matte', torus(0.085, 0.009, 24), RB, [0.1, y - 0.02, z - 0.28], [0, 0, 0], [1.4, 1.2, 1]), P('metal', cyl(0.05, 0.05, 0.13, 16), AL, [0.24, y + 0.0, z - 0.2], [H, 0, 0]), P('metal', cyl(0.036, 0.036, 0.02, 16), DK, [0.24, y, z - 0.275], [H, 0, 0]), ...(water ? [P('matte', cap(0.006, 0.6), '#a02a1e', [0.4, y + 0.14, z + 0.06], [H, 0, 0.1]), P('matte', cap(0.006, 0.55), RB, [0.43, y + 0.13, z + 0.04], [H, 0, -0.05])] : [])],
-  ...(water ? { rad: [b('metal', 0.62, 0.34, 0.045, '#23262a', [0, y + 0.0, z0 + 0.045], undefined, 0.01), ...Array.from({ length: 12 }, (_, i) => b('metal', 0.58, 0.006, 0.05, '#4a4f55', [0, y - 0.14 + i * 0.025, z0 + 0.047])), b('metal', 0.64, 0.045, 0.06, '#6d6e66', [0, y + 0.18, z0 + 0.045], undefined, 0.012), P('metal', cyl(0.024, 0.024, 0.03, 14), CH, [0.18, y + 0.21, z0 + 0.045]),
+  ...(water ? { rad: [b('metal', 0.62, 0.34, 0.045, '#23262a', [0, y + 0.0, z0 + 0.045], undefined, 0.01), ...Array.from({ length: 12 }, (_, i) => b('metal', 0.58, 0.006, 0.05, '#4a4f55', [0, y - 0.14 + i * 0.025, z0 + 0.047])), b('metal', 0.64, 0.045, 0.06, '#6d6e66', [0, y + 0.18, z0 + 0.045], undefined, 0.012), b('metal', 0.13, 0.075, neckZ(z0, z1) - z0, '#6d6e66', [0.18, y + 0.195, (neckZ(z0, z1) + z0) / 2 + 0.06], undefined, 0.018),
     P('matte', torus(0.1, 0.022, 16, 1.8), RB, [0.14, y + 0.11, z0 + 0.15], [0, H, 0.2]), P('matte', torus(0.12, 0.02, 16, 2.2), RB, [-0.2, y + 0.02, z0 + 0.15], [0, H, 0])] } : {}) };
 }
 
@@ -371,6 +375,21 @@ function dented(base, D, old) {
   if (old) g.attributes.aWear.needsUpdate = true; else g.setAttribute('aWear', new THREE.BufferAttribute(w, 1)); g.computeBoundingSphere(); return g;
 }
 
+/** Горловини: дірка з комірцем і кришка поруч. flap: пофарбований лючок на борту, що відкидається. Вісь угору, нуль на поверхні. */
+const NECKS = {}, neckGeo = (what, flap) => (NECKS[what + flap] ??= (() => {
+  const r = what === 'water' ? 0.024 : 0.028, c = { water: CH, oil: '#141414', fuel: '#1a1b1c' }[what], ring = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2)), low = flap ? -0.012 : 0;
+  const hole = [P('metal', lathe([[r * 0.8, -0.03], [r * 0.8, 0.012], [r, 0.012], [r, -0.03]].map(([x, y]) => [x, y + low + 0.004]), 28), '#8d8f8c'), P('matte', new THREE.CircleGeometry(r * 0.82, 24), '#030303', [0, low + 0.006, 0], [-H, 0, 0]), ...(flap ? [P('matte', new THREE.CircleGeometry(0.066, 36), '#1a1b1b', [0, 0.0025, 0], [-H, 0, 0]), P('matte', torus(0.067, 0.003, 40), '#070707', [0, 0.002, 0], [H, 0, 0])] : [])];
+  const lid = [P(what === 'water' ? 'metal' : 'matte', cyl(r * 1.12, r * 1.2, 0.02, 28), c, [0, 0.022, 0]), ...ring(what === 'water' ? 2 : 10, (a) => b(what === 'water' ? 'metal' : 'matte', what === 'water' ? 0.02 : 0.005, 0.018, 0.012, c, [Math.cos(a) * r * 1.2, 0.022, Math.sin(a) * r * 1.2], [0, -a, 0], 0.002)), ...(what === 'oil' ? [P('matte', new THREE.CircleGeometry(r * 0.5, 20), '#d9a02a', [0, 0.0325, 0], [-H, 0, 0])] : [])];
+  return { hole: merge(hole), lid: merge(lid), flap: flap && merge([P('paint', cyl(0.066, 0.066, 0.005, 40), '#fff', [0, 0.005, 0]), P('matte', cyl(0.063, 0.063, 0.002, 36), '#2b2c2c', [0, 0.0015, 0])]) };
+})());
+/** Кришки за v.cap: лючок відкидається, кришка лягає поруч. bay: чи видно моторний відсік. */
+export function showCaps(m, v, bay, dt = 9) {
+  for (const [what, c] of Object.entries(m.caps)) {
+    const on = what === 'fuel' || c.flap ? true : bay && v.att[what === 'water' ? 'rad' : 'engine'] !== null; c.g.visible = on; if (!on) continue; c.k += clamp((v.cap?.[what] ? 1 : 0) - c.k, -dt * 2.4, dt * 2.4); const e = c.k * c.k * (3 - 2 * c.k);
+    if (c.flap) { c.flap.rotation.z = -e * 1.95; c.lid.visible = c.k < 0.5 && c.k > 0.02; } else { c.lid.position.set(e * 0.075, Math.sin(e * Math.PI) * 0.05 - e * 0.008, 0); c.lid.rotation.y = e * 4; }
+  }
+}
+
 const G_HATCH = new Set(Object.keys(SPEC).filter((t) => !SPEC[t].trunk && !SPEC[t].bed));
 const OFF = ['bumperF', 'bumperR', 'hood', 'trunk', 'mirrorL', 'mirrorR'], PANELS = ['hood', 'trunk', 'doorL', 'doorR'], UNDER = ['engine', 'carb', 'gen', 'rad', 'battery'];
 export function carModel(v) {
@@ -388,7 +407,8 @@ export function carModel(v) {
   const screens = G.screens.map((q, i) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.h), idleMats(v.type)[i]); o.position.set(...q.p); o.rotation.x = q.tilt; body.add(o); return o; });
   const holes = new THREE.InstancedMesh(holeGeo, MATS, 24); holes.count = 0; holes.frustumCulled = false; body.add(holes);
   const wheels = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => { const g = new THREE.Group(), q = new THREE.Mesh(G.wheel, MATS); q.castShadow = true; g.position.set(x * V.track / 2, V.wheelR, z * V.base / 2); g.add(q); root.add(g); return g; });
-  return { root, body, part, panes, web, screens, lamps, tail, rim, wheels, holes, skin, paint, lampAt: G.lampAt, floor: SPEC[v.type].sill + 0.07, lid: G.lid, back: G.back, bed: G.bed, swing: { hood: 0, trunk: 0, win: 0 }, travel: travel(v.type), dyes: {}, gone: {}, marks: new Map(), sig: '', bumps: '[]' };
+  const caps = {}; for (const [what, at] of Object.entries(PORTS[v.type])) { const flap = what === 'fuel' || !V.hood, N = neckGeo(what, flap), g = new THREE.Group(), c = caps[what] = { g, k: v.cap?.[what] ? 1 : 0 }; g.position.set(...at); if (G.lean[what]) g.quaternion.copy(G.lean[what]); g.add(new THREE.Mesh(N.hole, MATS), c.lid = new THREE.Mesh(N.lid, MATS)); if (flap) { c.flap = new THREE.Group(); const q = new THREE.Mesh(N.flap, M); c.flap.position.x = -0.07; q.position.x = 0.07; c.flap.add(q); g.add(c.flap); } body.add(g); }
+  return { root, body, caps, part, panes, web, screens, lamps, tail, rim, wheels, holes, skin, paint, lampAt: G.lampAt, floor: SPEC[v.type].sill + 0.07, lid: G.lid, back: G.back, bed: G.bed, swing: { hood: 0, trunk: 0, win: 0 }, travel: travel(v.type), dyes: {}, gone: {}, marks: new Map(), sig: '', bumps: '[]' };
 }
 const ray = new THREE.Raycaster(), QT = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1);
 /** Приводить модель до стану v.wear. Важке робить лише тоді, коли з'явилися нові пошкодження. */
@@ -433,6 +453,7 @@ export class CarView {
       if (!m) { m = carModel(v); m.type = v.type; m.raw = !!v.raw; this.map.set(v.uid, m); this.scene.add(m.root); }
       const d = Math.hypot(v.x - cam.x, v.z - cam.z); m.root.visible = d < 260; if (!m.root.visible) continue;
       const V = VEHICLES[v.type], mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; for (const o of m.screens) o.visible = d < 55 && !v.raw; if (m.part.ambient) m.part.ambient.visible = d < 30 && v.driver !== null && v.att.battery !== null; { const live = mine && !v.raw, I = idleMats(v.type); if (live) this.gauges.update(v, world.hour, Math.round(17 - world.nightness() * 11 - world.weather.rain * 4), world.nightness(), dt, world.ticks); m.screens[0].material = live ? this.gauges.mat : I[0]; m.screens[1].material = live ? this.gauges.deck(v.type).mat : I[1]; } if (v.dome && (mine || d < near)) { near = mine ? -1 : d; glow = m; } if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const A = m.swing, O = v.open ?? {}; for (const k of ['hood', 'trunk', 'win']) A[k] += clamp((O[k] ? 1 : 0) - A[k], -dt * (k === 'win' ? 1.1 : 2.2), dt * (k === 'win' ? 1.1 : 1.8)); const bay = d < 40 && !(v.att.hood && !W.off.hood && A.hood < 0.02); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk && A.trunk < 0.02) : bay); // здалеку салону не видно, а мотор лише без капота
+      for (const c of Object.values(m.caps)) c.g.visible = false; if (d < 45) showCaps(m, v, bay, dt);
       m.root.position.set(P0.x, P0.y, P0.z); m.root.rotation.set(v.pitch, v.yaw, v.roll);
       m.body.position.y = (v.driver !== null || v.idle > 0) && v.fuel > 0 ? Math.sin(performance.now() * 0.09) * 0.0016 : 0; // дрижання двигуна
       for (const [n, q] of Object.entries(m.panes)) q.visible = !m.gone[n] && !v.raw && (!(mine && inside) || !!W.glass[n.replace('D', '')] || (n === 'front' && W.web.length > 0)); // з місця водія видно лише тріщини й уламки

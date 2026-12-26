@@ -163,6 +163,10 @@ export class Sound {
     if (mat === 'metal' || mat === 'steel') { this.hiss(0.035, 2600, 0.25, { type: 'bandpass', q: 3, pos, range: 30 }); this.tone(0.25, big ? 90 : 240, big ? 70 : 190, 0.12, { type: 'triangle', pos, range: 30 }); this.hiss(big ? 0.9 : 0.22, big ? 420 : 900, 0.16, { type: 'bandpass', q: 3, end: big ? 260 : 1300, pos, range: 30 }); } else { for (let i = 0; i < 5; i++) this.tone(0.07, 320 + i * 38 + Math.random() * 30, 300 + i * 45, 0.035, { type: 'sawtooth', delay: i * 0.055, pos, range: 25 }); this.hiss(0.12, 500, 0.16, { end: 200, delay: 0.3, pos, range: 25 }); }
   }
   /** Кран чи колонка: тече або лише гуде в сухих трубах. */
+  /** Кришка: скрегіт різьби. */
+  screw() { for (let i = 0; i < 3; i++) this.hiss(0.17, 1500 + i * 160, 0.12, { type: 'bandpass', q: 5, end: 2300, delay: 0.12 + i * 0.36 }); }
+  /** Один ковток каністри: мастило гусне нижче, пальне хлюпає дзвінкіше. */
+  glug(pos, what) { const f = { water: 230, oil: 130, fuel: 270 }[what] ?? 220; this.tone(0.14, f, f * 1.7, 0.13, { pos, range: 22 }); this.tone(0.1, f * 1.3, f * 2, 0.07, { delay: 0.2, pos, range: 22 }); this.hiss(0.5, what === 'oil' ? 700 : 1700, 0.07, { type: 'bandpass', q: 0.9, end: what === 'oil' ? 500 : 2200, pos, range: 22 }); }
   tap(pos, kind) {
     if (kind === 'dry') { this.tone(0.7, 95, 60, 0.13, { type: 'sawtooth', pos, range: 25 }); this.hiss(0.6, 500, 0.1, { type: 'bandpass', q: 4, end: 180, pos, range: 25 }); return; }
     this.hiss(1.7, 1700, 0.2, { type: 'bandpass', q: 0.8, end: 2300, delay: 0.1, pos, range: 25 }); for (let i = 0; i < 9; i++) this.tone(0.05, 500 + Math.random() * 700, 900 + Math.random() * 500, 0.03, { delay: 0.2 + i * 0.17, pos, range: 25 });

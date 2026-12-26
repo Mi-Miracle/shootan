@@ -4,7 +4,7 @@ import { RELICS } from '../sim/relics.js';
 import { RADITEMS } from '../sim/radgear.js';
 import * as THREE from 'three';
 import { MATS, P, lathe, merge } from './parts.js';
-import { GUN, OPTIC_LINE, itemKey, itemModel, magMouth } from './items3d.js';
+import { GUN, LID_AT, OPTIC_LINE, itemKey, itemModel, magMouth } from './items3d.js';
 import { SUNDRY_HOLD } from './sundries3d.js';
 import { CHORES, choreOf } from './chores.js';
 import { SKIN, WEAR, clothMat, gloveOf, handGeo, skinMat } from './human.js';
@@ -75,6 +75,7 @@ export class ViewModel {
     for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.18, 5, 1, true), fm); c.rotation.set(-Math.PI / 2, i * 1.05, 0); c.position.z = -0.08; this.muzzle.add(c); }
     this.pivot.add(this.muzzle);
     this.round = new THREE.Group(); this.pivot.add(this.round); const slug = (x) => [P('matte', new THREE.CylinderGeometry(0.0094, 0.0094, 0.05, 14), '#a0281e', [x, 0, -0.012], [H, 0, 0]), P('metal', new THREE.CylinderGeometry(0.0102, 0.0102, 0.014, 14), '#b98d44', [x, 0, 0.018], [H, 0, 0])], shell = merge([...slug(-0.0125), ...slug(0.0125)]), solo = merge(slug(0)), one = merge([P('metal', new THREE.CylinderGeometry(0.0056, 0.0056, 0.034, 10), '#b98d44', [0, 0, 0.006], [H, 0, 0]), P('metal', new THREE.CylinderGeometry(0.0014, 0.005, 0.018, 10), '#a5663a', [0, 0, -0.02], [-H, 0, 0])]); this.rounds = { shell: new THREE.Mesh(shell, MATS), solo: new THREE.Mesh(solo, MATS), one: new THREE.Mesh(one, MATS) }; this.round.add(...Object.values(this.rounds));
+    this.jet = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.009, 1, 10), new THREE.MeshStandardMaterial({ roughness: 0.12, transparent: true, opacity: 0.8 })); this.jet.visible = false; this.pivot.add(this.jet);
     this.cord = [-1, 1].map(() => { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 6), new THREE.MeshStandardMaterial({ color: '#d8d0b8' })); this.pivot.add(q); q.visible = false; return q; });
     this.dot = new THREE.Mesh(new THREE.CircleGeometry(0.00115, 16), new THREE.MeshBasicMaterial({ color: '#ff2a1a', toneMapped: false, depthWrite: false })); this.scene.add(this.dot); this.lens = new THREE.Vector3();
     for (const c of [0.2, 0.3, 0.45, 0.6, 0.7, 0.85, 0.95, 1, 1.4]) for (const q of [-1, 1]) handGeo(c, q); // наперед, щоб гра не смикалась посеред бою
@@ -241,8 +242,12 @@ export class ViewModel {
   }
   /** Точка сцени рук, перенесена у світ: там, де її видно на екрані. */
   toWorld(p, cam, far = 1.4) { const q = p.clone().applyMatrix4(this.cam.matrixWorldInverse).applyMatrix4(this.cam.projectionMatrix); q.z = 0.5; q.unproject(cam).sub(cam.position).normalize(); return q.multiplyScalar(far).add(cam.position); }
+  /** Струмінь із шийки до горловини. */
+  pour(what, from, to, t) {
+    const J = this.jet; J.visible = true; J.material.color.set({ water: '#bcd6dc', oil: '#a8741c', fuel: '#d9c98a' }[what]); J.position.copy(from).add(to).multiplyScalar(0.5); const d = to.clone().sub(from), l = d.length(), k = 1 + Math.sin(t * 23) * 0.12; J.scale.set(k, l, k); J.quaternion.setFromUnitVectors(AY, d.divideScalar(-l));
+  }
   update(dt, me, look, light, aspect) {
-    if (this.lid) { const [m, g, r] = this.lid; m.geometry = g; r.visible = false; this.lid = null; } if (this.topping) { for (const o of this.topping.children) o.visible = true; this.topping = null; }
+    this.jet.visible = false; if (this.lid) { const [m, g, r] = this.lid; m.geometry = g; r.visible = false; this.lid = null; } if (this.topping) { for (const o of this.topping.children) o.visible = true; this.topping = null; }
     const G = GUN[this.kind], use = me.action?.type === 'use', wantAds = (G || this.view) && look.ads && !me.action ? 1 : 0;
     this.ads += (wantAds - this.ads) * Math.min(1, dt * 12); this.kick = lerp(this.kick, 0, Math.min(1, dt * 10)); this.swing = Math.min(1, this.swing + dt / (this.long || (this.def?.rate ?? 0.45))); this.draw = Math.min(1, this.draw + dt * 3.4); this.fl -= dt;
     this.sway[0] = lerp(this.sway[0], clamp(look.dx * 0.02, -1, 1), Math.min(1, dt * 9)); this.sway[1] = lerp(this.sway[1], clamp(look.dy * 0.02, -1, 1), Math.min(1, dt * 9));
@@ -272,8 +277,14 @@ export class ViewModel {
         if (mesh) { const M = this.unlid(mesh, this.it.item, this.it.ammo / this.def.cap, this.def.ammo); for (const o of g.children) if (o !== mesh) o.visible = false; this.topping = g; const at = PA.set(...M.at).applyEuler(g.rotation).add(g.position), p = this.gun.position, c = at.applyQuaternion(this.gun.quaternion).add(p).clone(), Q = QA.setFromAxisAngle(AX, 0.95 * e); for (const o of [this.gun, R, h.L && L]) if (o) { o.position.sub(c).applyQuaternion(Q).add(c); o.quaternion.premultiply(Q); } P0.position.lerp(PA.set(0.01 - c.x, -0.035 - c.y, -0.25 - c.z), e); }
       }
       if (choreOf(me.action) === 'pour') { // нахиляє посудину над грядкою
-        const e = track(me.action.t / me.action.dur, [[0, 0], [0.3, 1], [0.78, 1], [1, 0]]), two = !!h.L, c = (two ? this.gun : R).position.clone(), ax = two ? PA.set(1, 0, 0) : PA.set(0, 1, 0).applyQuaternion(R.quaternion); // пляшку вертає передпліччя, казан хилять обома руками
+        const F = me.action, e = F.type === 'fluid' ? Math.min(1, F.t / 0.7, Math.max(0, (F.dur - F.t) / 0.4)) : track(F.t / F.dur, [[0, 0], [0.3, 1], [0.78, 1], [1, 0]]), two = !!h.L, c = (two ? this.gun : R).position.clone(), ax = two ? PA.set(1, 0, 0) : PA.set(0, 1, 0).applyQuaternion(R.quaternion); // пляшку вертає передпліччя, казан хилять обома руками
         for (const [o, k] of two ? [[this.gun, -1.25], [R, -0.3], [L, -0.3]] : [[this.gun, 1.95], [R, 1.95]]) { QA.setFromAxisAngle(ax, k * e); if (!two || o !== this.gun) o.position.sub(c).applyQuaternion(QA).add(c); else o.position.y += 0.03 * e; if (!two && o === this.gun) o.position.sub(c).applyQuaternion(QA).add(c); o.quaternion.premultiply(QA); } P0.position.y += e * 0.07 + Math.sin(me.action.t * 7) * 0.004 * e; P0.position.x -= e * 0.06 * (h.L ? 0 : 1); P0.position.z -= e * 0.08;
+        const at = F.type === 'fluid' && LID_AT[this.it?.item], m = this.gun.children[0]; if (at && m) { // шийка над самою горловиною, струмінь падає туди, куди дивиться приціл
+          m.updateMatrix(); this.gun.updateMatrix(); PA.set(...at).applyMatrix4(m.matrix).applyMatrix4(this.gun.matrix); P0.position.lerp(Z0.set(0.03, 0.085 + Math.sin(F.t * 7) * 0.003, -0.62).sub(PA), e); if (e > 0.9) this.pour(F.what, PA, Z0.set(0, 0, -0.95).sub(P0.position), F.t);
+        }
+      }
+      if (me.action?.type === 'lid' && LID_AT[this.it?.item]) { // ліва рука крутить кришку, права тримає каністру
+        const A = me.action, e = track(A.t / A.dur, [[0, 0], [0.22, 1], [0.82, 1], [1, 0]]), m = this.gun.children[0], a = Math.sin(A.t * 11) * 0.5; if (m) { P0.position.y += e * 0.16; P0.position.x -= e * 0.1; P0.position.z -= e * 0.06; m.updateMatrix(); this.gun.updateMatrix(); L.visible = true; this.curl(L, 0.72); PA.set(...LID_AT[this.it.item]).applyMatrix4(m.matrix).applyMatrix4(this.gun.matrix); orient(L, -1, [-0.62 + a * 0.12, 0.05, 0.75], [0.35 + a * 0.4, -0.92, 0.1]); Z0.set(0, -0.098, 0).applyQuaternion(L.quaternion); L.position.copy(PA).sub(Z0); L.position.y += 0.035 + (1 - e) * -0.35; L.position.x -= (1 - e) * 0.2; }
       }
       if (choreOf(me.action) === 'dig') { const A = me.action, e = track(A.t / A.dur, [[0, 0], [0.08, 1], [0.94, 1], [1, 0]]), c = (A.t / 0.8) % 1, j = track(c, [[0, 0], [0.3, 1], [0.6, 0.6], [1, 0]]), at = R.position.clone(), Q = QA.setFromAxisAngle(AX, -1.75 * e); for (const o of [this.gun, R]) { o.position.sub(at).applyQuaternion(Q).add(at); } this.gun.quaternion.premultiply(Q); P0.position.y += e * (0.06 - j * 0.09); P0.position.z -= e * j * 0.1; P0.rotation.z += e * Math.sin(c * 6.283) * 0.05; }
       if (this.def.onStick) { this.dip = lerp(this.dip ?? 0, me.roasting && !use ? 1 : 0, Math.min(1, dt * 4)); P0.rotation.x -= this.dip * 0.2; P0.position.y -= this.dip * 0.03; if (this.dip > 0.05) P0.rotation.z += Math.sin(this.bob * 0.6) * 0.06 * this.dip; }

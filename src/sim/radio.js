@@ -8,6 +8,7 @@ import { wornStats } from './wear.js';
 /*
  * Рація: { on, ch: канал 0..7, mem: частота кожного каналу в десятих МГц, vol: 1..3 }.
  * Канал лише пам'ятає частоту. Станції мовлять на своїх частотах: чотири записано з заводу, решту треба знайти настроюванням або пошуком.
+ * Частоту можна набрати й руками, з точністю до 5 кГц (дія set): така розмова нікому не потрапить на пошук.
  * Перший канал порожній: на ньому перемовляються гравці. Чути одне одного можна на будь-якій спільній частоті (src/net/voice.js).
  */
 export const STATIONS = {
@@ -16,15 +17,18 @@ export const STATIONS = {
 };
 export const TALK = 1440;
 const FACTORY = [TALK, 1443, 1451, 1465, 1446, 1454, 1469, 1480];
-export const mhz = (f) => `${(f / 10).toFixed(1).replace('.', ',')}`;
+export const mhz = (f) => (f / 10).toFixed(3).replace(/0{1,2}$/, '').replace('.', ',');
+/** Набране руками «145,375» → частота в десятих МГц або null. */
+export function dial(text) { const f = Number(String(text).trim().replace(',', '.')) * 10; return Number.isFinite(f) && f >= RADIO.min - 1e-6 && f <= RADIO.max + 1e-6 ? snap(f) : null; }
+const snap = (f) => Math.round(Math.round(f / RADIO.step) * RADIO.step * 100) / 100;
 /** Рація з усіма полями: стара або щойно знайдена їх ще не має. */
 export function tune(r) { r.mem ??= [...FACTORY]; r.ch ??= 0; r.vol ??= 2; return r; }
 export const freqOf = (r) => tune(r).mem[r.ch];
 /** Що чути на частоті: { id, k }, k: чистота 0..1. На сусідній поділці станцію чути крізь шум. */
 export function signal(world, p, f) {
-  const hit = Object.entries(STATIONS).map(([id, s]) => [id, Math.abs(s.f - f)]).sort((a, b) => a[1] - b[1])[0]; if (hit[1] > 1) return { id: null, k: 0 };
+  const hit = Object.entries(STATIONS).map(([id, s]) => [id, Math.abs(s.f - f)]).sort((a, b) => a[1] - b[1])[0]; if (hit[1] > 1.001) return { id: null, k: 0 };
   const deep = p.y < world.map.terrain.height(p.x, p.z) - 1.5; // бункер: сюди майже не доходить
-  return { id: hit[0], k: (hit[1] ? 0.45 : 1) * (deep ? 0.3 : buildingAt(world, p.x, p.z) ? 0.9 : 1) * (1 - world.weather.rain * 0.12) };
+  return { id: hit[0], k: (hit[1] > 0.3 ? 0.45 : 1) * (deep ? 0.3 : buildingAt(world, p.x, p.z) ? 0.9 : 1) * (1 - world.weather.rain * 0.12) };
 }
 
 const SIDES = ['на північ', 'на північний схід', 'на схід', 'на південний схід', 'на південь', 'на південний захід', 'на захід', 'на північний захід'];
@@ -72,11 +76,11 @@ export function stepRadio(world, p, dt, r) {
 
 /** Ручки рації. do: power, ch (n: на скільки каналів), to (n: номер каналу), freq (n: поділок), scan (n: напрямок), vol. */
 export function turnRadio(world, p, r, what, n = 1) {
-  tune(r); const click = () => world.emit({ type: 'click', player: p.id }); n = Math.sign(n) * Math.min(100, Math.abs(Math.round(n) || 0));
+  tune(r); const click = () => world.emit({ type: 'click', player: p.id }); if (what === 'set') { if (typeof n !== 'number' || !(n >= RADIO.min && n <= RADIO.max)) return; r.mem[r.ch] = snap(n); p.radioIn = 1.6; return click(); } n = Math.sign(n) * Math.min(100, Math.abs(Math.round(n) || 0));
   if (what === 'power') { r.on = !r.on; p.radioIn = 2; click(); world.say(p, r.on ? `Рацію ввімкнено: канал ${r.ch + 1}, ${mhz(freqOf(r))} МГц` : 'Рацію вимкнено'); return; }
   if (what === 'vol') { r.vol = r.vol % 3 + 1; click(); return; }
   if (what === 'to') r.ch = Math.max(0, Math.min(7, n)); else if (what === 'ch') r.ch = (r.ch + n + 80) % 8;
-  else if (what === 'freq') r.mem[r.ch] = Math.max(RADIO.min, Math.min(RADIO.max, r.mem[r.ch] + n));
+  else if (what === 'freq') r.mem[r.ch] = Math.max(RADIO.min, Math.min(RADIO.max, snap(r.mem[r.ch] + n)));
   else if (what === 'scan') { // до наступної станції по колу
     const l = Object.values(STATIONS).map((s) => s.f).sort((a, b) => a - b), f = freqOf(r); r.mem[r.ch] = n < 0 ? l.filter((q) => q < f).at(-1) ?? l.at(-1) : l.find((q) => q > f) ?? l[0]; if (!r.on) r.on = true;
   } else return;

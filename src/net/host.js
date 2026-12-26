@@ -15,6 +15,8 @@ const HIDE = {
 const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'alive', 'crouched', 'pace', 'vehicle', 'climb', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */
 const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'thrash', 'landed', 'reel']);
+/** Річ на іншому гравцеві: без вмісту й без частот його рації, їх не підгледіти навіть у самих повідомленнях. */
+const bare = (it) => ({ ...it, cargo: undefined, mem: undefined, ch: undefined, att: it.att && Object.fromEntries(Object.entries(it.att).map(([s, a]) => [s, a && bare(a)])) });
 const round = (v, k) => (Number.isFinite(v) ? Math.round(v * k) / k : null), text = (v, k) => (typeof v === 'number' ? `${round(v, k)}` : v === undefined ? undefined : JSON.stringify(v));
 
 class Track {
@@ -91,7 +93,7 @@ export class Host {
 
   // ---------- знімок ----------
   view(kind, o) {
-    if (kind === 'p') return [...LOOKS.map((k) => [k, o[k]]), ['act', o.action?.type], ['ads', !!o.input?.ads], ...Object.entries(o.gear).map(([s, it]) => [`gear.${s}`, it && { ...it, cargo: undefined }])];
+    if (kind === 'p') return [...LOOKS.map((k) => [k, o[k]]), ['act', o.action?.type], ['ads', !!o.input?.ads], ...Object.entries(o.gear).map(([s, it]) => [`gear.${s}`, it && bare(it)])];
     if (kind === 'z') return Object.entries(o).filter(([k]) => !HIDE.z.has(k) && (k !== 'cargo' || o.state === 'dead') && (o.side || (k !== 'tx' && k !== 'tz' && k !== 'vx' && k !== 'vz'))).map(([k, v]) => (k === 'face' ? [k, v && { id: v.id, name: v.name }] : k === 'attack' || k === 'load' || k === 'stun' ? [k, Math.round(Math.max(0, v) * 20) / 20] : k === 'deadFor' ? [k, Math.min(6, Math.round(v * 5) / 5)] : [k, v]));
     const H = HIDE[kind]; return Object.entries(o).filter(([k]) => !H?.has(k));
   }

@@ -41,7 +41,7 @@ export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3 };
 // rest: здоров'я за секунду на колоді біля вогню; dry: м'ясо й шкура на сушарці; boil: вода чиста, soup: юшка готова; rich: наскільки юшка ситніша; sip: ковток води; dirty: шанс холери з брудного ковтка
 export const CAMP = { keeps: 10, hotSip: 14, start: 240, max: 600, roast: 25, fry: 18, burn: 60, stick: 13, stickBurn: 32, stickReach: 2.1, boil: 20, soup: 35, rich: 1.25, sip: 22, dirty: 0.35, torch: 180, rest: 0.3, dry: 75 };
 // Рація: межі частот у десятих МГц, пауза між передачами, скільки почутого пам'ятає блокнот
-export const RADIO = { min: 1440, max: 1480, pause: [25, 45], log: 30 };
+export const RADIO = { min: 1360, max: 1740, step: 0.05, pause: [25, 45], log: 30 };
 // Дрібні речі, секунд: на скільки заводять будильник, скільки він дзвонить і як далеко (м), мелодія на гармошці й скільки сил вона дає біля вогню, фальшфеєр і як далеко його видно, лампа на повному жирі; throwUp: з якою силою кидають річ
 // Що кидають: fuse секунд до спрацювання, r метрів, dmg шкода в центрі, noise як далеко чутно; burn: скільки горить пляшка, dmg і self за секунду зомбі й гравцеві; last: скільки тримається дим
 export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 } };
@@ -77,9 +77,9 @@ export const GUARD = { ring: 6, room: 0.1, near: 5, tell: 60, tries: 3, wait: 30
 export const ALARM = { range: 120, near: 4, siren: 25, noise: 95, find: 30, time: 9, idle: 300, burn: 0.004, warm: 0.12, sky: [0.4, 0.65], shut: 6 };
 // Салон авто. horn: скільки секунд тримається сигнал, hornNoise: на скільки метрів його чують зомбі; near + гучність × loud: на скільки метрів чути магнітолу, shut: частка крізь зачинені вікна, lure: частка цієї відстані для зомбі, every: як часто вони її чують; news: секунд між вістями
 /** Вода й мастило в авто: water, oil літрів у середнього авто; oilLife, waterLife: на скільки секунд їзди на повному газі вистачає; low, dry: з якої частки гріється й зношується; hot, boil, cool: межі нагріву; calm, rise: як швидко холоне й перегрівається. */
-export const FLUID = { water: 7, oil: 4, unit: 0.5, bottle: 0.5, time: 5, oilLife: 5400, waterLife: 7200, leak: 4, low: 0.35, dry: 0.12, wear: 0.5, hot: 1.3, boil: 1.65, cool: 0.9, calm: 80, rise: 110, harm: 6 };
+export const FLUID = { water: 7, oil: 4, unit: 0.5, bottle: 0.5, rate: { water: 1.5, oil: 1, fuel: 3 }, tilt: 0.7, cap: 1.3, lid: 0.9, reach: 2.7, aim: 0.17, spill: 6, splash: 0.03, oilLife: 5400, waterLife: 7200, leak: 4, low: 0.35, dry: 0.12, wear: 0.5, hot: 1.3, boil: 1.65, cool: 0.9, calm: 80, rise: 110, harm: 6 };
 /** Голос онлайн: near і over: на скільки метрів чути живий голос і чужу рацію; radio: доки рацію чути чисто і де вона замовкає; noise: як далеко голос чують зомбі (тихо, криком); gate: поріг для розмови без клавіші; lag: запас проти ривків мережі, с. */
-export const VOICE = { near: 48, over: 16, radio: [4500, 11000], noise: [5, 34], gate: 0.09, lag: 0.1 };
+export const VOICE = { near: 48, over: 16, radio: [4500, 11000], noise: [5, 34], gate: 0.09, lag: 0.1, tap: 260 };
 export const CABIN = { horn: 8, hornNoise: 110, near: 8, loud: 12, shut: 0.55, lure: 0.6, every: 1.5, news: 13, track: 200 };
 export const HUNT = { snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
 // Риболовля. bite: секунд до клювання, bait і float: множники від наживки й поплавця; calm, run: скільки секунд риба йде спокійно й скільки рветься; reel: метрів за секунду; breath: скільки сил у риби;

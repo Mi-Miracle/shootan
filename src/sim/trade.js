@@ -52,7 +52,7 @@ export function price(id) {
   }
 }
 /** Скільки лишилося в речі, з якої витрачають потроху: 0..1. */
-const rest = (it, d) => { const all = d.uses ?? d.life ?? d.sparks; return all && it.left !== undefined ? clamp(it.left / all, 0.05, 1) : 1; };
+const rest = (it, d) => { const all = d.uses ?? d.life ?? d.sparks ?? d.litres; return all && it.left !== undefined ? clamp(it.left / all, 0.05, 1) : 1; };
 const state = (it) => (it.cond === undefined ? 1 : 0.25 + 0.75 * clamp(it.cond, 0, 100) / 100);
 /** Повна ціна речі разом із модулями, набоями й тим, що всередині. */
 export function value(it) {

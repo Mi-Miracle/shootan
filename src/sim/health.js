@@ -24,16 +24,30 @@ export const ILLS = {
   poison: { name: 'Отруєння', about: 'Минає само, вугілля прискорює. Пий більше, щоб не зневоднитись', sickly: true, better: 0.2, cure: 'coal', fast: 1.6, hurt: 0.2, hurtAt: 75, wind: 0.8, cause: 'ill' },
   cholera: { name: 'Холера', about: 'Від брудної води. Антибіотики, багато пити, регідрон', sickly: true, thirst: 4, worse: 0.12, cure: 'abx', better: 0.5, hurt: 0.3, hurtAt: 60, wind: 0.7, cause: 'ill' },
   wound: { name: 'Зараження рани', about: 'На початку вистачить антисептика, далі лише антибіотики', fever: true, worse: 0.16, cure: 'abx', better: 0.5, hurt: 0.9, hurtAt: 35, wind: 0.75, cause: 'sepsis' },
+  sky: { name: 'Опік загравою', about: 'Нудить і йде кров. Минає само під дахом, пігулки від нудоти помагають. Пий, їж і відлежись', sickly: true, better: 0.6, cure: 'settle', fast: 1.1, bleeds: 0.12, wind: 0.7 },
+  drunk: { name: 'Хміль', about: 'Веде з боку в бік і мажеш. Перебереш, то знудить. Минає само', sickly: true, sickAt: 60, better: 0.22, wind: 0.85, stages: ['напідпитку', 'добряче напідпитку', 'перебрав'] },
   reaction: { name: 'Несумісна кров', about: 'Минає за хвилину. Адреналін рятує одразу', sickly: true, better: 1.2, cure: 'rush', fast: 12, hurt: 1.8, hurtAt: 0, wind: 0.6, cause: 'blood' },
 };
 export const MEDS = { syrup: 'Мікстура тамує кашель', abx: 'Антибіотики діють', pain: 'Знеболено', morphine: 'Морфін діє', rush: 'Адреналін діє', vitamins: 'Вітаміни діють', pep: 'Бадьорість: сили відновлюються швидше', coal: 'Вугілля діє', shield: 'Йодар виводить радіацію', veil: 'Тебе майже не видно', spring: 'Ноги пружинять', calm: 'Думки захищені', stone: 'Шкіра мов кора', block: 'Йодид: пил не засвоюється', bind: 'Сорбент виводить радіацію зсередини', marrow: 'Кровотворення підсилено', settle: 'Нудоти нема', ward: 'Доза вдвічі менша' };
-export const stage = (level) => (level < 35 ? 'легка форма' : level < 70 ? 'середня' : 'важка');
+export const stage = (level, k) => (ILLS[k]?.stages ?? ['легка форма', 'середня', 'важка'])[level < 35 ? 0 : level < 70 ? 1 : 2];
 export const illName = (k, level) => (k === 'wound' && level >= 80 ? 'Сепсис' : ILLS[k].name);
-export const freshHealth = (rng) => ({ ills: {}, meds: {}, germs: 0, tie: 0, blood: 100, bleeding: 0, bloodType: rollBlood(rng), bloodKnown: false, vomitIn: 12, coughIn: 6, healthIn: 1, fever: false });
+export const freshHealth = (rng) => ({ ills: {}, meds: {}, germs: 0, tie: 0, blood: 100, bleeding: 0, bloodType: rollBlood(rng), bloodKnown: false, vomitIn: 12, glut: 0, coughIn: 6, healthIn: 1, fever: false });
 
 export function fallIll(world, p, k, level) {
-  const was = p.ills[k] ?? 0; p.ills[k] = Math.min(100, Math.max(was, level)); if (!was) world.say(p, `${ILLS[k].name}: ${ILLS[k].about.split('. ')[0].toLowerCase()}`);
+  const was = p.ills[k] ?? 0; p.ills[k] = Math.min(100, Math.max(was, level)); if (was) return; world.say(p, `${ILLS[k].name}: ${ILLS[k].about.split('. ')[0].toLowerCase()}`); if (ILLS[k].sickly) p.vomitIn = Math.min(p.vomitIn, world.rng.range(...HEALTH.first));
 }
+/** Блює: втрачає їжу й воду, спиняє справу, чутно довкола. blood: скільки крові виходить із цим. */
+export function retch(world, p, { food = 6, water = 8, blood = 0 } = {}) {
+  p.food = Math.max(0, p.food - food); p.water = Math.max(0, p.water - water); p.blood = Math.max(1, p.blood - blood); p.stamina = Math.min(p.stamina, 45); if (p.action?.type === 'use') p.action = null; world.noise(p.x, p.z, 9, p);
+  world.emit({ type: 'vomit', player: p.id, x: p.x, y: p.y, z: p.z, dx: -Math.sin(p.yaw), dz: -Math.cos(p.yaw), blood: blood > 0, car: p.vehicle !== null });
+}
+/** Випиті n води. Усе понад повний шлунок стоїть у горлі (p.glut) і врешті виходить назад. */
+export function quaff(world, p, n) {
+  const over = p.water + n - 100; p.water = clamp(p.water + n, 0, 100); if (over <= 0) return; const was = p.glut ?? 0; p.glut = was + over;
+  if (p.glut >= HEALTH.glut) { p.glut = 0; world.say(p, 'Забагато води за раз'); retch(world, p, { food: 8, water: 28 }); } else if (was < HEALTH.glut * 0.4 && p.glut >= HEALTH.glut * 0.4) world.say(p, 'Вода вже стоїть у горлі');
+}
+/** Випив міцного: хміль додається до вже випитого. */
+export function tipple(world, p, n) { const was = p.ills.drunk ?? 0; fallIll(world, p, 'drunk', was + n); if (was < ILLS.drunk.sickAt && p.ills.drunk >= ILLS.drunk.sickAt) { p.vomitIn = world.rng.range(...HEALTH.first); world.say(p, 'Перебрав. Зараз знудить'); } }
 /** Рана від зубів чи пазурів брудна: згодом може загноїтися. */
 export const soil = (p, n) => { p.germs = Math.min(100, p.germs + n); };
 /** Джгут спиняє кров, поки не ослаб. */
@@ -56,7 +70,7 @@ export function stepHealth(world, p, dt) {
     if (!p.ills.wound && p.germs >= C.germsFrom && r.chance(p.germs * C.infect * guard)) { fallIll(world, p, 'wound', 10); p.germs = 0; }
     if (!p.ills.cold && !p.ills.lungs && (p.warmth < 30 || (p.wet > 0.7 && p.warmth < 60)) && r.chance(C.chill * guard)) fallIll(world, p, 'cold', 12);
   }
-  let cough = false, sickly = false;
+  let cough = false, sickly = false; p.glut = Math.max(0, (p.glut ?? 0) - C.digest * dt);
   for (const k of Object.keys(p.ills)) {
     const I = ILLS[k], cure = I.cure && p.meds[I.cure]; let v = p.ills[k];
     if (k === 'cold') { v += (p.warmth < 45 || p.wet > 0.6 ? 0.22 : p.meds.syrup ? -0.55 : p.meds.vitamins ? -0.4 : -0.12) * dt; if (v >= 100) { delete p.ills.cold; fallIll(world, p, 'lungs', 20); continue; } }
@@ -65,12 +79,13 @@ export function stepHealth(world, p, dt) {
     p.ills[k] = v = Math.min(100, v);
     if (I.hurt && v >= I.hurtAt) { out.dh -= I.hurt * v / 100; out.cause = I.cause; }
     if (I.fever && v > 25 && !p.meds.pain) p.fever = true;
-    if (I.cough && v > 15 && !p.meds.syrup) cough = true; if (I.sickly) sickly = true;
+    if (I.cough && v > 15 && !p.meds.syrup) cough = true; if (I.sickly && v >= (I.sickAt ?? 0)) sickly = true;
+    if (I.bleeds) p.blood = Math.max(1, p.blood - I.bleeds * v / 100 * dt);
     if (I.thirst) out.thirst *= 1 + (I.thirst - 1) * v / 100; out.wind *= 1 - (1 - I.wind) * Math.min(1, v / 50);
   }
   if (Object.keys(p.ills).length) out.hunger = 1.4; if (p.fever) out.thirst *= 1.5;
   if (cough && (p.coughIn -= dt) < 0) { p.coughIn = r.range(9, 20); world.noise(p.x, p.z, 9, p); world.emit({ type: 'cough', player: p.id }); }
-  if (sickly && (p.vomitIn -= dt) < 0) { p.vomitIn = r.range(22, 45); p.food = Math.max(0, p.food - 6); p.water = Math.max(0, p.water - 8); if (p.action?.type === 'use') p.action = null; world.noise(p.x, p.z, 7, p); world.emit({ type: 'vomit', player: p.id }); }
+  if (sickly && !p.meds.settle && (p.vomitIn -= dt) < 0) { const s = p.ills.sky ?? 0; p.vomitIn = s ? r.range(...C.skyRetch) : r.range(22, 45); retch(world, p, { water: s ? 4 : 8, blood: s ? 3 + s * 0.02 : 0 }); if (p.ills.drunk) p.ills.drunk = Math.max(1, p.ills.drunk - 6); }
   return out;
 }
 
@@ -118,5 +133,5 @@ export function treat(world, p, it) {
 }
 export const spoiled = (world, it) => world.time - (it.made ?? world.time) > HEALTH.bagHours;
 /** Вода просто з річки: таблетка робить її чистою. */
-export function drinkRaw(world, p, pure) { p.water = Math.min(100, p.water + 20); if (!pure && world.rng.chance(HEALTH.dirtyWater * (p.meds.vitamins ? 0.5 : 1))) p.badWater = world.rng.range(25, 60); }
+export function drinkRaw(world, p, pure) { quaff(world, p, 20); if (!pure && world.rng.chance(HEALTH.dirtyWater * (p.meds.vitamins ? 0.5 : 1))) p.badWater = world.rng.range(25, 60); }
 export function stepDirty(world, p, dt) { if (p.badWater && (p.badWater -= dt) <= 0) { p.badWater = 0; if (!p.ills.cholera) fallIll(world, p, 'cholera', 25); } }

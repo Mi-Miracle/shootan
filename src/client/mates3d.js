@@ -42,13 +42,14 @@ class Mate extends Man {
     this.want = p.emote?.k === 'dance' && !p.sit && !p.prone ? 'dance' : null; super.update(me, S, dt, t); const d = Math.hypot(me.x - p.x, me.y - p.y, me.z - p.z), k = 0.17 + d * 0.012; this.name.visible = d < 90 && p.alive; this.name.scale.set(this.name.userData.k * k, k, 1); if (!p.alive) return; if (this.gun) this.gun.visible = !p.sit; if (p.sit) return this.rest3(p.sit, t); if (this.how) { this.how = undefined; this.root.rotation.set(0, p.yaw, 0); }
     const c = this.low3; this.name.position.set(0, 2.02 - c * 0.4, 0);
     if (p.prone) { this.how = 'prone'; return this.flat(p, dt); } { const q = p.lean ?? 0; b.spine.rotation.z = -q * 0.2; b.chest.rotation.z = -q * 0.14; b.head.rotation.z = q * 0.16; }
-    if (this.gun) this.gun.visible = !p.emote; if (p.emote) { this.et = (this.et ?? 0) + dt; return gesture(b, p.emote.k, this.et); } this.et = 0;
+    if (this.gun) this.gun.visible = !p.emote; if (p.emote) { this.et = (this.et ?? 0) + dt; return gesture(b, p.emote.k, this.et); } this.et = 0; if (this.sick > 0) { this.sick -= dt; const k = Math.min(1, this.sick * 3, (1.6 - this.sick) * 4), w = Math.sin((1.6 - this.sick) * 7.5) * 0.12; b.spine.rotation.x -= (0.45 + w) * k; b.chest.rotation.x -= 0.4 * k; b.head.rotation.x -= 0.25 * k; }
     if (!aim) b.head.rotation.x += p.pitch * 0.6; if (this.gun) { const A = this.ready; if (A > 0.01) { this.gun.rotation.x += p.pitch * A; this.gun.position.y += Math.sin(p.pitch) * 0.36 * A; b.chest.rotation.x += p.pitch * 0.3 * A; } this.hold(); }
     else if (this.tool) { b.armR.rotation.x = 0.3; b.foreR.rotation.x = 1.05; } if (p.climb) for (const [s, q] of [['L', 0], ['R', Math.PI]]) { const w = Math.sin(p.y * 5 + q); b[`arm${s}`].rotation.x = 2.3 + w * 0.35; b[`fore${s}`].rotation.x = 0.5 - w * 0.3; b[`leg${s}`].rotation.x = 0.7 - w * 0.5; b[`shin${s}`].rotation.x = -1.1 + w * 0.5; }
   }
 }
 export class MateView {
   constructor(scene) { this.scene = scene; this.map = new Map(); this.next = 0; }
+  retch(id) { const m = this.map.get(id); if (m) m.sick = 1.6; }
   shot(id) { const m = this.map.get(id); if (m) m.kick = 1; }
   update(world, self, cam, dt, t) {
     const seen = new Set(); for (const p of world.players.values()) {

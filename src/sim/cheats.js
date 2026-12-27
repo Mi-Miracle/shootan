@@ -11,7 +11,7 @@ import { allItems } from './inventory.js';
 import { setWeather, strike } from './weather.js';
 import { SEASONS, airAt, turnTo } from './season.js';
 import { ITEMS, fitsAtt, partFor } from './items.js';
-import { freshHealth } from './health.js';
+import { fallIll, freshHealth, tipple } from './health.js';
 import { freshWear } from './damage.js';
 import { spotsNear, stainAt } from './radiation.js';
 import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
@@ -133,6 +133,8 @@ export function cheat(w, p, a) {
     case 'war': { // загін ворогів найближчого табору виходить на нього просто зараз
       if (!w.war) break; const s = SQUADS.filter((q) => !q.boss && w.camps[q.key]).sort((x, y) => Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z))[0], side = SIDES[w.camps[s.key]].foes.find((k) => k !== 'loner') ?? 'bandit'; const g = dispatch(w, side, s.key, { x: s.x + 150, z: s.z + 60 }); go(w, p, s.x + 95, s.z - 70); w.say(p, `${s.name}: ${SIDES[side].name}, ${g.n} людей, ідуть на штурм`); break; }
     case 'union': if (p.union) { p.union.done += 4; w.say(p, `Звання: ${RANKS[p.union.side][rankOf(p)]}`); } else { p.union = { side: 'order', since: w.time, paid: Math.floor(w.time / 24) - 1, done: 0 }; p.rep = { ...p.rep, order: 60, free: -60 }; w.say(p, 'Тепер ти у «Сторожі»'); } break;
+    case 'booze': tipple(w, p, 35); break;
+    case 'scorch': fallIll(w, p, 'sky', (p.ills.sky ?? 0) + 35); break;
     case 'dose': p.rad = clamp((p.rad ?? 0) + 20, 0, 100); p.dust = clamp((p.dust ?? 0) + 30, 0, 100); p.inner = clamp((p.inner ?? 0) + 25, 0, 100); w.say(p, 'Доза +20, пил +30, всередині +25'); break;
     case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;
     case 'animal': if (SPECIES[a.kind]) { const s = spot(w, p, 14, 0.8); if (s) w.animals.push(Object.assign(makeAnimal(w, a.kind, ...s), { herd: w.newId() })); } break;

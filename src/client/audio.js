@@ -120,7 +120,11 @@ export class Sound {
   coins() { [0, 0.05, 0.11, 0.19].forEach((d, i) => this.tone(0.09, 2500 + i * 340, 2300 + i * 300, 0.06, { type: 'triangle', delay: d, top: 7000 })); this.hiss(0.12, 3000, 0.1, { type: 'bandpass', q: 0.8, delay: 0.02 }); }
   click(delay = 0, v = 0.16) { this.hiss(0.035, 2600, v, { type: 'bandpass', q: 3, delay }); }
   reload(dur) { this.click(0.1); this.click(dur * 0.35); this.click(dur * 0.7, 0.2); this.click(dur * 0.92, 0.24); }
-  vomit() { this.tone(0.5, 170, 80, 0.3, { type: 'sawtooth', trem: 23 }); this.hiss(0.5, 900, 0.22, { type: 'bandpass', q: 1.2, end: 350, delay: 0.12 }); this.hiss(0.35, 1500, 0.14, { end: 400, delay: 0.5 }); }
+  /** Три поштовхи (як у spew.js), тоді плескіт об землю. */
+  vomit(pos, she) {
+    const f = she ? 1.6 : 1, at = { pos, range: 32 };
+    [0, 0.42, 0.84].forEach((d, i) => { const v = 1 - i * 0.25; this.tone(0.36, 165 * f, 78 * f, 0.34 * v, { type: 'sawtooth', trem: 23, delay: d, ...at }); this.hiss(0.34, 950, 0.26 * v, { type: 'bandpass', q: 1.2, end: 340, delay: d + 0.05, ...at }); this.hiss(0.26, 1700, 0.17 * v, { end: 420, delay: d + 0.38, ...at }); });
+  }
   swing(hard) { this.hiss(hard ? 0.34 : 0.2, hard ? 300 : 500, hard ? 0.24 : 0.16, { type: 'bandpass', end: 1500, q: 1.4 }); }
   hit(pos) { this.hiss(0.12, 900, 0.4, { end: 180, pos }); this.tone(0.1, 130, 60, 0.35, { pos }); }
   step(surface, loud) { const [f, v] = { wood: [420, 0.2], water: [1200, 0.18], grass: [1500, 0.075], road: [800, 0.1], snow: [2300, 0.13] }[surface]; this.hiss(surface === 'water' ? 0.25 : 0.09, f * (0.85 + Math.random() * 0.3), v * loud, { type: surface === 'grass' || surface === 'snow' ? 'bandpass' : 'lowpass', end: f * 0.5 }); if (surface === 'wood') this.tone(0.07, 110, 70, 0.14 * loud); }

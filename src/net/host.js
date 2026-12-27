@@ -16,7 +16,7 @@ const HIDE = {
 };
 const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'prone', 'lean', 'pace', 'vehicle', 'seat', 'board', 'sit', 'ride', 'climb', 'emote', 'team', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */
-const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'thrash', 'landed', 'reel']);
+const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'thrash', 'landed', 'reel', 'vomit']);
 /** Річ на іншому гравцеві: без вмісту й без частот його рації, їх не підгледіти навіть у самих повідомленнях. */
 const bare = (it) => ({ ...it, cargo: undefined, mem: undefined, ch: undefined, att: it.att && Object.fromEntries(Object.entries(it.att).map(([s, a]) => [s, a && bare(a)])) });
 const round = (v, k) => (Number.isFinite(v) ? Math.round(v * k) / k : null), text = (v, k) => (typeof v === 'number' ? `${round(v, k)}` : v === undefined ? undefined : JSON.stringify(v));

@@ -14,6 +14,8 @@ import { buildingAt } from '../sim/senses.js';
 import { lerp } from '../sim/rng.js';
 import { BUSES, Sound } from './audio.js';
 import { LocalConnection } from './connection.js';
+import { SLOTS, about, free, list as slotList, marksKey, wipe } from './saves.js';
+import { SEASONS } from '../sim/season.js';
 import { lod, setLevel, steady } from './lod.js';
 import { RideView } from './rides3d.js';
 import { trapWord } from '../sim/traps.js';
@@ -133,7 +135,7 @@ function openMap() { if (has(conn.me, 'map')) { setOpen('map'); sound.paper(); }
 let boarded = false;
 function ride(v, dt, s) {
   const me = conn.me, B = boarding(me, v), m = cars.get(v.uid); boarded = true; m.root.updateMatrixWorld(true); camera.position.copy(m.body.localToWorld(new THREE.Vector3(...B.eye)));
-  const dip = Math.sin(Math.PI * B.k), to = v.yaw + B.turn, off = Math.atan2(Math.sin(to - input.yaw), Math.cos(to - input.yaw)), k = Math.min(1, dt * 7); input.yaw += off * k; input.pitch += (-0.06 - dip * 0.42 - input.pitch) * k; camera.rotation.set(input.pitch + (Math.random() - 0.5) * s, input.yaw, dip * 0.13 * B.side);
+  const dip = Math.sin(Math.PI * B.k), to = v.yaw + B.turn, off = Math.atan2(Math.sin(to - input.yaw), Math.cos(to - input.yaw)), k = Math.min(1, dt * 7); input.yaw += off * k; input.pitch += (-0.06 - dip * 0.42 - input.pitch) * k; camera.rotation.set(input.pitch + (Math.random() - 0.5) * s, input.yaw, dip * 0.13 * B.side); if (me.emote?.k === 'nod') camera.rotation.x -= Math.max(0, Math.sin(t * 8)) * 0.07; else if (me.emote?.k === 'nope') camera.rotation.y += Math.sin(t * 8) * 0.09;
 }
 /** Приміряння фарби: камера кружляє довкола авто, воно стоїть праворуч від вікна вибору. */
 function posing(w) {
@@ -186,17 +188,29 @@ function netMenu(why = '') {
 function drawMenu(why) {
   const can = started || LocalConnection.hasSave(), names = (k) => k.replace(/WASD/, 'W A S D').split(' ').map((n) => { const bare = n.replace(/,$/, ''), q = KEYS.find((c) => nameOf(c) === bare); return q ? n.replace(bare, binds.name(q)) : n; }).join(' ').replace(/^(\S) (\S) (\S) (\S)$/, '$1$2$3$4'), key = (k, t) => `<span><kbd>${names(k)}</kbd>${t}</span>`;
   menu.classList.toggle('front', !started); menu.innerHTML = `<h1>Шутан</h1><p>Чорнобильська зона після зараження, 24 км від краю до краю. Шукай їжу, воду та зброю, тримайся тихо і доживи до ранку.</p>
-    <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}<button id="new" class="${can ? 'alt' : ''}">Нова гра</button></div>
+    <div class="go">${can ? '<button id="cont">Продовжити</button>' : ''}${started ? '<button id="leave" class="alt">Вийти в меню</button>' : `<button id="new" class="${can ? 'alt' : ''}">Нова гра</button>`}</div>
     <div class="bindbar"><button id="tune">Налаштування</button></div><details class="keybox" ${started ? 'open' : ''}><summary>Клавіші</summary><div class="keys">${[['WASD', 'рух'], ['Shift', 'біг'], ['C', 'присісти, тихіше'], ['L', 'лягти'], ['O', 'жести, гурт, дуель'], ['Alt + A, D', 'визирнути з-за рогу (або кома й крапка)'], ['Пробіл', 'стрибок, перелізти, відпустити драбину'], ['ЛКМ', 'удар, постріл'], ['ПКМ', 'приціл'], ['R', 'змінити чи набити магазин, заклин'], ['B', 'глянути, скільки набоїв'], ['U', 'розрядити зброю чи магазин'], ['E', 'взяти в сумку, обшукати, сісти в авто, зламати палицю з куща'], ['E тримати', 'взяти в руки, розібрати тіло ножем, облаштувати вогнище, відкрити кран'], ['1–8', 'швидкі комірки'], ...(server ? [['Enter', 'чат'], ['Y тримати', 'говорити: чують ті, хто поруч'], ['Y коротко', 'мікрофон слухає весь час, увімкнути чи вимкнути'], ['~ тримати', 'говорити в рацію на своїй частоті']] : []), ['Q', 'поєднати з тим, що в руках'], ['X', 'прибрати з рук'], ['T', 'кинути камінь'], ['Tab', 'інвентар'], ['J', 'блокнот: рецепти й записи'], ['K', 'рація'], ['E', 'замок на дверях: панель коду'], ['ЛКМ', 'із брелком чи рацією в руках: їхня панель'], ['P, [ ]', 'рація: живлення, канал'], ['Z', 'режим вогню'], ['M', 'паперова мапа, якщо вона є'], ['F', 'ліхтарик, фари'], ['N', 'нічне бачення, якщо є на шоломі'], ['G', 'викинути з рук'], ['V', 'камера в авто'], ['Alt', 'меню авто: світло, радіо, двигун, вікна'], ['H', 'сигнал авто, поки тримаєш'], ['F1', 'чит-меню для тестів'], ['F11', 'на весь екран'], ['Esc', 'пауза']].map((a) => key(...a)).join('')}</div></details>`;
   if (server) netMenu(why); else menu.querySelector('.bindbar').insertAdjacentHTML('afterend', '<p class="oops">Щоб грати з друзями, запусти host.bat у теці гри</p>');
   const $ = (s) => menu.querySelector(s); if (!started) whoBar(); $('#tune').onclick = () => openSettings();
-  if (server) return; if (can) $('#cont').onclick = () => { if (!started) { conn.reset(true, +(opts.she ?? 0)); debris.clear(); } begin(!started); };
-  const she = () => +(opts.she ?? 0); let sure = !can; $('#new').onclick = (e) => { if (!sure) { sure = true; e.target.textContent = 'Стерти прогрес і почати'; return; } conn.reset(false, she()); debris.clear(); begin(true); };
+  if (server) return; if (started) { $('#cont').onclick = () => begin(false); $('#leave').onclick = () => { conn.save(); location.reload(); }; return; } slotBar();
 }
-/** Хто грає: чоловік чи жінка. Діє і для нової гри, і для збереженої. */
+/** Збережені ігри: продовжити останню, обрати іншу, стерти (двома натисками), почати нову зі своєю назвою й порою року. */
+function slotBar() {
+  const all = slotList(), last = all[0], $ = (s) => menu.querySelector(s), go = $('.go'), play = (s, she) => { if (!conn.open(s, she)) return say('Це збереження не читається, тож гра його не чіпає. Почни нову або зітри його'); hud.mapv.use(marksKey(s.n)); debris.clear(); begin(true); }; if (last?.she !== undefined) { opts.she = last.she; menu.querySelector('.whobar')?.redraw(); }
+  const say = (t) => { let p = $('#slotsay'); if (!p) { p = el('p', 'oops'); p.id = 'slotsay'; p.setAttribute('role', 'status'); go.after(p); } p.textContent = t; };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }, button = (text, fn, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
+  if (last) { $('#cont').onclick = () => play(last, +(opts.she ?? 0)); const l = el('ul', 'slots'); l.setAttribute('aria-label', 'Збережені ігри'); for (const s of all) { const li = el('li'), d = el('div'); d.append(el('strong', '', s.name), el('span', '', about(s))); let sure = false; li.append(d); if (s !== last) li.append(button('Грати', () => play(s))); li.append(button('Стерти', (e) => { if (!sure) { sure = true; e.target.textContent = 'Стерти назавжди'; return; } wipe(s.n); drawMenu(); menu.querySelector('#new')?.focus(); }, 'rub')); l.append(li); } go.after(l); }
+  const open = () => {
+    if (!free()) return say(`Усі ${SLOTS} місць зайнято. Зітри гру, яка вже не потрібна`);
+    if ($('.fresh')) return; const f = el('form', 'fresh'), name = el('input'), bar = el('div', 'whobar'); let season = 'summer'; name.maxLength = 24; name.placeholder = `Гра ${free()}`; name.setAttribute('aria-label', 'Назва гри'); bar.setAttribute('role', 'radiogroup'); bar.setAttribute('aria-label', 'Пора року на початку');
+    for (const [k, v] of Object.entries(SEASONS)) { const b = button(v.name[0].toUpperCase() + v.name.slice(1), () => { season = k; for (const q of bar.children) q.setAttribute('aria-checked', String(q === b)); }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(k === season)); bar.append(b); }
+    const ok = el('button', '', 'Почати'); f.append(name, bar, ok); f.onsubmit = (e) => { e.preventDefault(); if (!conn.fresh(name.value.trim(), +(opts.she ?? 0), season)) return; hud.mapv.use(marksKey(conn.slot)); hud.mapv.marks = []; debris.clear(); begin(true); }; go.after(f); name.focus();
+  }; $('#new').onclick = open;
+}
+/** Хто грає: чоловік чи жінка. Діє і для нової гри, і для останньої збереженої. */
 function whoBar() {
-  const box = document.createElement('div'); box.className = 'whobar'; box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Персонаж'); box.innerHTML = '<button role="radio" data-she="0">Чоловік</button><button role="radio" data-she="1">Жінка</button>'; menu.querySelector('.go').before(box);
-  const draw = () => { for (const b of box.children) b.setAttribute('aria-checked', String(+b.dataset.she === +(opts.she ?? 0))); }; draw(); box.onclick = (e) => { const s = e.target.dataset?.she; if (s === undefined) return; opts.she = +s; keep(); draw(); };
+  const box = document.createElement('div'); box.className = 'whobar'; box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Персонаж'); box.innerHTML = '<button role="radio" data-she="0">Чоловік</button><button role="radio" data-she="1">Жінка</button>'; menu.querySelector('.go, .net').before(box);
+  const draw = () => { for (const b of box.children) b.setAttribute('aria-checked', String(+b.dataset.she === +(opts.she ?? 0))); }; draw(); box.redraw = draw; box.onclick = (e) => { const s = e.target.dataset?.she; if (s === undefined) return; opts.she = +s; keep(); draw(); };
 }
 /** Екран налаштувань поверх меню. */
 let tuning = false, waiting = null;
@@ -210,7 +224,8 @@ function bindMenu(host) {
   bindMenu.take = (code) => { const k = waiting; waiting = null; if (code === 'Escape') { draw(); say(hint); return; } const r = binds.set(k, code), of = (q) => ACTIONS.flatMap(([, l]) => l).find(([c]) => c === q)[1]; if (r === false) { draw(); say(`${nameOf(code)} зайнято самою грою, обери іншу`); return; } done(r ? `Клавіші поміняно місцями: «${of(r)}» тепер ${binds.name(r)}` : `«${of(k)}»: ${binds.name(k)}`); };
 }
 for (const [type, code] of [['keydown', (e) => e.code], ['mousedown', (e) => (e.button === 1 || e.button > 2 ? `Mouse${e.button}` : null)]]) addEventListener(type, (e) => { const c = waiting && mode === 'menu' && code(e); if (!c) { if (tuning && type === 'keydown' && e.code === 'Escape') { e.preventDefault(); closeSettings(); } return; } e.preventDefault(); e.stopImmediatePropagation(); bindMenu.take(c); }, true);
-function begin(turn) { started = true; if (turn) { face(); hud.sig = {}; } sound.start(); setMode('play'); if (turn) { hud.hint(); carYaw = null; } conn.save(); }
+let fullUp = false;
+function begin(turn) { started = true; if (turn) { face(); hud.sig = {}; } sound.start(); setMode('play'); if (turn) { hud.hint(); carYaw = null; } if (!conn.online && !conn.slot) conn.fresh(''); conn.save(); fullUp = false; }
 function setMode(m) {
   mode = m; waiting = null; if (tuning) closeSettings(); menu.hidden = m !== 'menu'; hud.hud.hidden = m === 'menu'; if (m === 'menu') { open = null; hud.open(null); sound.engine(false); sound.road(0, true, 0, 0, false); hud.$('dead').hidden = true; hud.sig = {}; input.setActive(false); if (started) conn.save(); drawMenu(); } else input.setActive(conn.me.alive);
 }
@@ -478,6 +493,7 @@ function frame(now) {
   }
   if (opts.stats && frames % 15 === 0) { const R = renderer.info.render; meter.textContent = `${Math.round(fps)} к/с${opts.stats > 1 ? `, кадр ${(1000 / fps).toFixed(1)} мс, ${renderer.domElement.width}×${renderer.domElement.height}\nтрикутників ${Math.round(R.triangles / 1000)} тис., викликів ${R.calls}${lod.waiting ? `\nспрощую моделей: ${lod.waiting}` : ''}` : ''}`; }
   if (mode === 'play') {
+    if (conn.full && !fullUp) { fullUp = true; hud.say('Браузер не дає зберегти гру: сховище повне або вимкнене. Зітри зайву гру в меню'); }
     if (open === 'mates') { hud.mates.done = () => setOpen(null); hud.mates.update(w, me); }
     if ((open === 'lock' || open === 'fob') && !hud.keys.update(w, me)) setOpen(null);
     if (open === 'car' && !car) setOpen(null); if (open === 'paint' && !hud.paint.update(w, me, dt)) setOpen(null);

@@ -21,6 +21,8 @@ export class MapView {
     this.cv.addEventListener('dblclick', (e) => { const p = this.world(e); if (this.warp?.(...p)) return; const i = this.marks.findIndex((m) => Math.hypot(m[0] - p[0], m[1] - p[1]) < 14 / this.s); if (i >= 0) this.marks.splice(i, 1); else if (Math.abs(p[0]) < this.H && Math.abs(p[1]) < this.H) this.marks.push(p.map(Math.round)); this.save(); });
     root.querySelector('#m-c').onclick = () => { const R = this.sure === false ? 260 : 1; this.c = [Math.round(this.me.x / R) * R, Math.round(this.me.z / R) * R]; this.z = Math.max(this.z, 14); this.scale(); this.clamp(); }; root.querySelector('#m-x').onclick = () => { this.marks = []; this.save(); };
   }
+  /** У кожної збереженої гри свої позначки. */
+  use(key) { this.key = key; try { this.marks = JSON.parse(localStorage.getItem(key)) ?? []; } catch { this.marks = []; } }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.marks)); } catch { /* недоступно */ } }
   show(v) { this.el.hidden = !v; if (v) { this.fit(); this.z = 1; this.scale(); this.c = [-Math.max(0, Math.min(138, (this.W - this.T) / 2)) / this.s, 0]; this.fresh = true; } else { this.leaves.innerHTML = ''; this.el.classList.remove('folding'); } }
   fit() { this.W = this.cv.width = Math.max(1, this.sheet.clientWidth - EDGE * 2); this.T = this.cv.height = Math.max(1, this.sheet.clientHeight - EDGE * 2); }

@@ -11,9 +11,10 @@ export const ACTIONS = [
 export const KEYS = ACTIONS.flatMap(([, l]) => l.map(([k]) => k)), FIXED = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'F1', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`)];
 const NAMES = { Backquote: '~', BracketLeft: '[', BracketRight: ']', Minus: '−', Equal: '=', Space: 'Пробіл', ShiftLeft: 'Shift', ShiftRight: 'Правий Shift', ControlLeft: 'Ctrl', ControlRight: 'Правий Ctrl', AltLeft: 'Alt', AltRight: 'Правий Alt', CapsLock: 'Caps', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Mouse1: 'Коліщатко', Mouse3: 'Миша 4', Mouse4: 'Миша 5' };
 export const nameOf = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+const SPARE = ['Semicolon', 'Quote', 'Slash', 'Backslash', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'Delete'];
 const SAME = { ShiftRight: 'ShiftLeft', AltRight: 'AltLeft' }; // праві двійники, доки їх не віддали під іншу справу
 export class Bindings {
-  constructor(own = {}) { this.own = {}; for (const k of KEYS) if (typeof own?.[k] === 'string' && own[k] !== k && !FIXED.includes(own[k])) this.own[k] = own[k]; this.turn(); }
+  constructor(own = {}) { this.own = {}; for (const k of KEYS) if (typeof own?.[k] === 'string' && own[k] !== k && !FIXED.includes(own[k])) this.own[k] = own[k]; for (const k of KEYS) if (!this.own[k] && Object.values(this.own).includes(k)) this.own[k] = SPARE.find((c) => !Object.values(this.own).includes(c)) ?? k; this.turn(); } // нова справа гри не відбирає клавішу, яку гравець уже комусь віддав
   turn() { this.back = new Map(KEYS.map((k) => [this.real(k), k])); }
   real(k) { return this.own[k] ?? k; }
   /** Звична клавіша за натиснутою: null, якщо цю клавішу тепер ніщо не слухає. */

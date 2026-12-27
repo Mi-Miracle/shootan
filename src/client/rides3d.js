@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { PLACES, RIDES } from '../sim/rides.js';
+import { TOW } from '../sim/config.js';
+import { VEHICLES } from '../sim/vehicles.js';
 import { MATS, P, ball, box, cap, cyl, lathe, merge, torus } from './parts.js';
 import { Driver } from './driver.js';
 
@@ -9,11 +11,12 @@ import { Driver } from './driver.js';
  */
 const H = Math.PI / 2, S2 = [-1, 1], ST = '#8b9092', DK = '#1c1d1f', RU = '#232324', CH = '#c3c7c8', V = (...a) => new THREE.Vector3(...a);
 const RIG = {
+  trailer: { },
   bicycle: { wheel: 0.34, front: [0, 0.34, -0.56], back: [0, 0.34, 0.5], axis: 0.32, crank: [0, 0.29, 0.03], grip: [0.27, 0.72, 0.13], bend: -0.42 },
   moto: { wheel: 0.33, front: [0, 0.33, -0.78], back: [0, 0.33, 0.62], axis: 0.42, grip: [0.36, 0.74, 0.17], bend: -0.24, pegs: [[0.24, 0.27, 0.02], [0.24, 0.32, 0.42]], lamp: [0, 0.55, 0.0] },
   rowboat: { floor: 0.09, oar: [0.68, 0.5, -0.32] }, motorboat: { floor: 0.1, helm: [0.32, 0.74, -0.24] },
 };
-const PAINT = { bicycle: ['#7d2b26', '#2c4a5e', '#3f5a3a', '#8a6a2a', '#5a5f63'], moto: ['#5b1f1c', '#23303a', '#36412c', '#3a3a3c', '#6d4a1f'], rowboat: ['#5f7a80', '#6d6a4e', '#7a4a38', '#4d6350', '#80806f'], motorboat: ['#c9ccc4', '#a9b9bd', '#c2b89c', '#9aa79a', '#b7b7b7'] };
+const PAINT = { trailer: ['#3f5a3a', '#4a5058', '#6d4a1f', '#2c4a5e', '#5b1f1c'], bicycle: ['#7d2b26', '#2c4a5e', '#3f5a3a', '#8a6a2a', '#5a5f63'], moto: ['#5b1f1c', '#23303a', '#36412c', '#3a3a3c', '#6d4a1f'], rowboat: ['#5f7a80', '#6d6a4e', '#7a4a38', '#4d6350', '#80806f'], motorboat: ['#c9ccc4', '#a9b9bd', '#c2b89c', '#9aa79a', '#b7b7b7'] };
 /** Трубка між двома точками. */
 function tube(m, a, b, r, c, r2 = r) { const A = V(...a), B = V(...b), d = B.clone().sub(A), g = cyl(r2, r, d.length(), 10), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()); g.applyQuaternion(q); const o = A.add(B).multiplyScalar(0.5); return P(m, g, c, [o.x, o.y, o.z]); }
 const bent = (m, pts, r, c, n = 24) => P(m, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => V(...p)), false, 'catmullrom', 0.3), n, r, 8), c);
@@ -43,6 +46,12 @@ const MAKE = {
       ...fender(0.375, 0.15, -0.1, 2.2, c, [0, 0.33, 0.62]), P('glow', box(0.1, 0.05, 0.03, 0.012), '#7a1713', [0, 0.6, 0.97]), P('metal', box(0.16, 0.1, 0.006, 0.002), '#d8d8d0', [0, 0.47, 1.0]), ...S2.flatMap((s) => [P('matte', box(0.13, 0.25, 0.34, 0.035), '#4a3a28', [s * 0.235, 0.56, 0.66]), P('matte', box(0.14, 0.09, 0.35, 0.03), '#54432f', [s * 0.237, 0.66, 0.66]), ...[-0.09, 0.09].map((z) => P('metal', box(0.012, 0.05, 0.025, 0.004), CH, [s * 0.308, 0.6, 0.66 + z]))]), tube('metal', [0.1, 0.28, 0.2], [0.17, 0.06, 0.3], 0.01, ST), P('metal', box(0.02, 0.05, 0.44, 0.008), ST, [0.105, 0.32, 0.36])];
     const front = [...S2.flatMap((s) => [tube('metal', [s * 0.085, 0, 0], [s * 0.085, 0.36, 0], 0.021, '#9aa0a1'), tube('metal', [s * 0.085, 0.3, 0], [s * 0.085, 0.64, 0], 0.015, CH), bent('metal', [[0, 0.66, 0.02], [s * 0.1, 0.7, 0.02], [s * 0.2, 0.75, 0.05], [s * 0.38, 0.74, 0.18]], 0.012, CH), P('matte', cyl(0.018, 0.018, 0.12, 12), DK, [s * 0.345, 0.742, 0.158], [H, 0, s * (H - 0.62)]), tube('metal', [s * 0.24, 0.735, 0.03], [s * 0.36, 0.72, 0.1], 0.006, CH), tube('metal', [s * 0.22, 0.75, 0.06], [s * 0.27, 0.94, 0.03], 0.005, CH), P('metal', cyl(0.045, 0.045, 0.012, 20), DK, [s * 0.27, 0.95, 0.03], [H, 0, 0]), P('glow', ball(0.022, 2), '#a8641a', [s * 0.16, 0.56, -0.06])]), P('metal', box(0.24, 0.03, 0.07, 0.012), ST, [0, 0.42, 0]), P('metal', box(0.24, 0.028, 0.08, 0.012), CH, [0, 0.64, 0]), P('metal', lathe([[0, 0], [0.05, 0.01], [0.08, 0.06], [0.088, 0.12], [0.08, 0.13]], 26), DK, [0, 0.55, 0.05], [-H, 0, 0]), P('metal', torus(0.084, 0.008, 28), CH, [0, 0.55, -0.075]), P('metal', cyl(0.042, 0.046, 0.05, 22), DK, [0, 0.7, -0.02], [0.75, 0, 0]), P('matte', cyl(0.037, 0.037, 0.002, 22), '#e6e3d4', [0, 0.719, -0.002], [0.75, 0, 0])];
     return { body, front, wheels: [wheel(0.33, 0.085, 28, 0.06), wheel(0.33, 0.1, 28, 0.075)], guard: fender(0.375, 0.12, 0.5, 2.3, c, [0, 0, 0]), lens: P('glow', cyl(0.078, 0.078, 0.004, 26), '#ffffff', [0, 0.55, -0.078], [H, 0, 0]) };
+  },
+  trailer(c) {
+    const W = '#8a6b48', bed = 0.52, body = [P('metal', box(1.36, 0.07, 0.07, 0.01), DK, [0, 0.4, -0.95]), P('metal', box(1.36, 0.07, 0.07, 0.01), DK, [0, 0.4, 0.95]), ...S2.flatMap((s) => [P('metal', box(0.07, 0.08, 2.0, 0.01), DK, [s * 0.6, 0.4, 0]), tube('metal', [s * 0.58, 0.4, -0.95], [0, 0.42, -1.78], 0.03, DK), P('wood', box(0.035, 0.36, 2.04, 0.006), W, [s * 0.66, bed + 0.2, 0]), P('wood', box(0.04, 0.03, 2.06, 0.006), '#6d5338', [s * 0.66, bed + 0.39, 0]), ...[-0.9, 0, 0.9].map((z) => P('paint', box(0.03, 0.42, 0.06, 0.006), c, [s * 0.69, bed + 0.18, z])), P('metal', box(0.05, 0.05, 0.62, 0.01), ST, [s * 0.62, 0.35, 0.05]),
+      ...fender(0.38, 0.2, 0.25, 2.89, c, [s * 0.79, 0.31, 0.05]), P('glow', box(0.13, 0.07, 0.03, 0.012), '#7a1713', [s * 0.52, 0.42, 1.0])]), P('metal', cyl(0.03, 0.03, 1.5, 12), ST, [0, 0.31, 0.05], [0, 0, H]), ...Array.from({ length: 6 }, (_, i) => P('wood', box(1.3, 0.03, 0.325, 0.005), i % 2 ? W : '#7d6040', [0, bed, -0.84 + i * 0.336])), ...[-1.02, 1.02].flatMap((z) => [P('wood', box(1.34, 0.36, 0.035, 0.006), W, [0, bed + 0.2, z]), P('paint', box(1.34, 0.05, 0.012, 0.004), c, [0, bed + 0.3, z + Math.sign(z) * 0.02])]),
+      P('metal', box(0.09, 0.08, 0.26, 0.02), ST, [0, 0.45, -1.84]), P('metal', ball(0.055, 2), DK, [0, 0.45, -1.95]), tube('metal', [0.09, 0.62, -1.5], [0.09, 0.06, -1.5], 0.018, ST), P('metal', box(0.12, 0.015, 0.12, 0.004), ST, [0.09, 0.05, -1.5]), P('metal', box(0.3, 0.11, 0.006, 0.002), '#d8d8d0', [0, 0.42, 1.0])];
+    return { body, wheels: [wheel(0.31, 0.15, 10, 0.09)] };
   },
   rowboat(c) {
     const W = '#8a6b48', body = [...hull(3.7, 0.7, 0.52, 0.26, c, W, 0.08), ...[-0.95, 0.1, 1.2].map((z) => P('wood', box({ '-0.95': 0.84, 0.1: 1.24, 1.2: 1.16 }[z], 0.035, 0.24, 0.008), W, [0, 0.31, z])), ...[-0.95, 0.1, 1.2].flatMap((z) => S2.map((s) => P('wood', box(0.04, 0.2, 0.2, 0.006), '#6d5338', [s * 0.3, 0.2, z]))), ...S2.flatMap((s) => [P('metal', cyl(0.012, 0.012, 0.1, 10), DK, [s * 0.69, 0.49, -0.32]), P('metal', torus(0.032, 0.007, 14), DK, [s * 0.69, 0.55, -0.32], [H, 0, 0])]), P('metal', torus(0.035, 0.008, 14), ST, [0, 0.46, -1.78]), ...coil([0.05, 0.14, -1.05])];
@@ -77,6 +86,7 @@ function build(kind, tone) {
     const rake = new THREE.Group(); rake.position.set(...R.front); rake.rotation.x = R.axis; tilt.add(rake); o.front = new THREE.Group(); rake.add(o.front); mesh('f', () => made().front, o.front); mesh('g', () => made().guard, o.front); o.wheels.push(mesh('w0', () => made().wheels[0], o.front), mesh('w1', () => made().wheels[1], tilt, ...R.back)); if (R.crank) o.crank = mesh('c', () => made().pedal, tilt, ...R.crank);
     if (R.lamp) { o.lens = mesh('l', () => [made().lens], o.front); o.lens.material = new THREE.MeshBasicMaterial({ color: '#5c5a50', toneMapped: false }); o.lens.castShadow = false; }
   }
+  if (kind === 'trailer') { o.pair = S2.map((s) => mesh('w', () => made().wheels[0], tilt, s * 0.79, 0.31, 0.05)); for (const q of o.pair) q.scale.set(1.15, 1, 1); }
   if (R.oar) o.oars = S2.map((s, i) => { const g = new THREE.Group(); g.position.set(s * R.oar[0], R.oar[1] + 0.05, R.oar[2]); tilt.add(g); mesh(`o${i}`, () => made().oars[i], g); return g; });
   if (kind === 'motorboat') { o.engine = new THREE.Group(); o.engine.position.set(0, 0, 2.32); tilt.add(o.engine); mesh('e', () => made().engine, o.engine); o.screw = mesh('s', () => made().screw, o.engine, 0, -0.08, 0.36); }
   return o;
@@ -109,7 +119,7 @@ export class RideView {
   get(uid) { return this.items.get(uid); }
   /** Точка очей на засобі, у світі. */
   eye(o, seat, out) { const [x, y, z] = PLACES[o.kind][seat]; o.root.updateMatrixWorld(true); return o.tilt.localToWorld(out.set(x, RIDES[o.kind].eye + y, z - 0.16)); }
-  update(w, cam, dt, t, me, at, third) {
+  update(w, cam, dt, t, me, at, third, cars = null) {
     const seen = new Set(), men = new Set(); let lit = null; for (const r of w.rides) {
       const far = Math.hypot(r.x - cam.x, r.z - cam.z); if (far > (RIDES[r.kind].boat ? 420 : 260)) continue; seen.add(r.uid); let o = this.items.get(r.uid); if (!o) { o = build(r.kind, r.tone ?? 0); this.items.set(r.uid, o); this.scene.add(o.root); }
       const K = RIDES[r.kind], crew = Object.entries(r.crew ?? {}).map(([s, id]) => [+s, id === me.id ? me : w.players.get(id)]).filter(([s, q]) => q?.ride?.uid === r.uid), pilot = crew.find(([s]) => s === 0)?.[1], S = pilot ? pilot.ride : { v: 0, lean: 0, steer: 0, pedal: 0, yaw: r.yaw, x: r.x, y: r.y, z: r.z, pitch: 0 };
@@ -117,6 +127,11 @@ export class RideView {
       o.root.position.set(x, y, z); o.root.rotation.y = o.yaw; const T = this.map.terrain, ln = pilot ? S.lean ?? 0 : K.boat ? 0 : 0.17; o.lean = (o.lean ?? 0) + (ln - (o.lean ?? 0)) * Math.min(1, dt * 9);
       if (K.boat) { const wet = T.height(r.x, r.z) < -0.2, p = r.uid * 1.7; o.root.position.y += wet ? Math.sin(t * 0.9 + p) * 0.025 : 0.2; o.tilt.rotation.set(wet ? Math.sin(t * 0.8 + p) * 0.014 + Math.max(0, S.v) * (r.kind === 'motorboat' ? 0.011 : 0.003) : 0, 0, wet ? Math.sin(t * 1.1 + p) * 0.02 + o.lean : 0.14); }
       else { const e = 0.6, sn = Math.sin(o.yaw), cs = Math.cos(o.yaw), pt = Math.atan2(T.height(x - sn * e, z - cs * e) - T.height(x + sn * e, z + cs * e), 2 * e); o.pitch = (o.pitch ?? pt) + (pt - (o.pitch ?? pt)) * Math.min(1, dt * 10); o.tilt.rotation.set(Math.abs(y - T.height(x, z)) < 0.4 ? o.pitch : 0, 0, o.lean); }
+      if (o.pair) { // тягнеться точно за тим, кого видно: інакше онлайн дишло відставало б
+        const V = r.hitch && cars?.get(r.hitch), q = r.puller && (r.puller === me.id ? me : w.players.get(r.puller)); let hx = null, hz; if (V?.root.visible) { const v = w.vehicles.find((c) => c.uid === r.hitch), d = v && VEHICLES[v.type]; if (d) { W3.set(0, 0, d.len / 2 + 0.04).applyMatrix4(V.root.matrixWorld); hx = W3.x; hz = W3.z; } } else if (q) { const P0 = q === me ? at : q; hx = P0.x + Math.sin(q.yaw) * 0.3; hz = P0.z + Math.cos(q.yaw) * 0.3; }
+        const L = TOW.shaft, back = r.puller && !r.hitch, ry = Math.atan2(Math.sin(r.yaw - o.yaw), Math.cos(r.yaw - o.yaw)); if (hx !== null) { o.root.position.x = hx + Math.sin(o.yaw + ry * k) * L; o.root.position.z = hz + Math.cos(o.yaw + ry * k) * L; } o.lean = 0; const X = o.root.position.x, Z = o.root.position.z, e = 0.7, sn = Math.sin(o.yaw), cs = Math.cos(o.yaw), h = (a, b) => T.height(X + a, Z + b); o.root.position.y = Math.max(r.y, h(0, 0));
+        const nose = r.hitch ? 0 : back ? 0.12 : 0; o.tilt.rotation.set(Math.atan2(h(-sn * e, -cs * e) - h(sn * e, cs * e), 2 * e) + nose, 0, Math.atan2(h(cs * e, -sn * e) - h(-cs * e, sn * e), 2 * e)); for (const m of o.pair) m.rotation.x -= (r.v ?? 0) * dt / 0.31;
+      }
       const go = (S.v ?? 0) * dt; if (o.front) { o.turn += ((pilot ? -S.steer * 0.55 / (1 + Math.abs(S.v) * 0.16) : 0.35) - o.turn) * Math.min(1, dt * 8); o.front.rotation.y = o.turn; for (const q of o.wheels) q.rotation.x -= go / RIG[r.kind].wheel; if (o.crank && S.pedal) o.crank.rotation.x -= Math.max(go, dt * 0.8) / RIG[r.kind].wheel * 0.42; }
       if (o.oars) { if (S.pedal || Math.abs(S.steer) > 0.2) { const was = o.stroke; o.stroke += dt * (2.6 + Math.abs(S.v) * 0.6); if (Math.floor((was + 0.6) / 6.283) !== Math.floor((o.stroke + 0.6) / 6.283)) o.dip = true; } const f = Math.sin(o.stroke), wet = Math.cos(o.stroke) > 0; o.oars.forEach((g, i) => { const s = i ? 1 : -1; g.rotation.set(0, s * (pilot ? f * 0.5 : 1.35), pilot ? s * (wet ? -0.27 : -0.08) : s * -0.02, 'YXZ'); }); }
       if (o.engine) { o.engine.rotation.y = (S.steer ?? 0) * 0.45; o.screw.rotation.z += dt * (r.on ? 9 + Math.abs(S.v) * 5 : 0); }

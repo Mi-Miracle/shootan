@@ -1,5 +1,6 @@
 import { agape } from '../sim/seats.js';
 import { ALARM } from '../sim/config.js';
+import { hasWinch } from '../sim/tow.js';
 import { fobCars, locked } from '../sim/carlock.js';
 import { kin } from '../sim/guard.js';
 import { CLASSES, VEHICLES, carTrouble, chargeOf, live } from '../sim/vehicles.js';
@@ -19,7 +20,7 @@ export class KeysUI {
       <div class="kpad fob" id="fob" hidden><div class="case"><i class="loop"></i><div class="disp" id="f-lcd" role="status"></div><div class="nums" id="f-keys"></div></div><aside id="f-side"></aside></div>`);
     this.pad = root.querySelector('#kpad'); this.fob = root.querySelector('#fob'); this.$ = (id) => root.querySelector(`#${id}`);
     this.pad.addEventListener('click', (e) => { const D = e.target.closest('[data-k],[data-lock],[data-kick]')?.dataset; if (!D) return; if (D.k !== undefined) this.press(D.k); else if (D.kick) this.act({ type: 'lock', id: this.id, do: 'kick', who: +D.kick }); else if (D.lock === 'set') { this.setting = true; this.code = ''; } else this.act({ type: 'lock', id: this.id, do: D.lock }); this.sig = ''; });
-    this.fob.addEventListener('click', (e) => { const D = e.target.closest('[data-car],[data-f]')?.dataset; if (!D) return; if (D.car) this.sel = +D.car; else if (this.sel !== null) this.act({ type: 'car', do: D.f, uid: this.sel }); this.sig = ''; });
+    this.fob.addEventListener('click', (e) => { const D = e.target.closest('[data-car],[data-f]')?.dataset; if (!D) return; if (D.car) this.sel = +D.car; else if (this.sel !== null) this.act(/^reel/.test(D.f) ? { type: 'car', do: 'reel', n: D.f === 'reelin' ? -1 : 1, uid: this.sel } : { type: 'car', do: D.f, uid: this.sel }); this.sig = ''; });
   }
   show(o) { this.pad.hidden = o !== 'lock'; this.fob.hidden = o !== 'fob'; this.code = ''; this.sig = ''; }
   /** Перед відкриттям: який замок. */
@@ -48,10 +49,10 @@ export class KeysUI {
     }
     if (!this.fob.hidden) {
       const list = fobCars(world, me), q = list.find((o) => o.v.uid === this.sel) ?? list[0]; if (!q) return false; this.sel = q.v.uid; const { v, d, ok } = q, V = VEHICLES[v.type], dead = !live(v), on = ok && !dead, O = v.open ?? {}, mets = d < 20 ? Math.round(d) : Math.round(d / 5) * 5;
-      const sig = JSON.stringify([list.map((o) => [o.v.uid, Math.round(o.d / 5)]), this.sel, mets, on, v.alarm, O, v.siren > 0, v.idle > 0, Math.round(v.fuel), !!carTrouble(v), Math.round((v.heat ?? 0) * 5), Math.round(chargeOf(v) * 50)]); if (sig === this.sig) return true; this.sig = sig;
+      const sig = JSON.stringify([list.map((o) => [o.v.uid, Math.round(o.d / 5)]), this.sel, mets, on, v.alarm, O, v.siren > 0, v.idle > 0, v.winch?.run, !!v.winch, Math.round(v.fuel), !!carTrouble(v), Math.round((v.heat ?? 0) * 5), Math.round(chargeOf(v) * 50)]); if (sig === this.sig) return true; this.sig = sig;
       this.$('f-lcd').innerHTML = `<div><span>${V.name}</span><span>${mets} м</span></div><strong>${dead ? 'Не відповідає' : !ok ? 'Далеко' : v.siren > 0 ? 'Тривога!' : locked(v) ? 'Замкнено' : 'Відімкнено'}</strong><div><span>${ok && !dead ? `${v.idle > 0 ? 'двигун працює' : v.driver !== null ? 'за кермом хтось є' : 'двигун спить'}, ${Math.round(v.fuel)} л, заряд ${Math.round(chargeOf(v) * 100)}%` : dead ? (v.att.battery ? 'акумулятор сів' : 'немає акумулятора') : `брелок бере ${ALARM.range} м`}</span><span>${ok && !dead ? [agape(v) && 'двері', O.win && 'вікна', O.hood && 'капот', O.trunk && 'багажник'].filter(Boolean).join(', ') : ''}</span></div>`;
       const b = (k, icon, name, lit = false, off = false) => `<button data-f="${k}" class="${lit ? 'on' : ''}" ${on && !off ? '' : 'disabled'}>${ico(ICONS[icon])}<span>${name}</span></button>`;
-      this.$('f-keys').innerHTML = b('lock', v.alarm.on ? 'shut' : 'open', v.siren > 0 ? 'Тихо' : v.alarm.on ? 'Відімкнути' : 'Замкнути', v.alarm.on) + b('engine', 'engine', v.idle > 0 ? 'Заглушити' : 'Завести', v.idle > 0, !V.remote) + b('win', 'win', O.win ? 'Підняти вікна' : 'Опустити вікна', O.win) + b('hood', 'hood', 'Капот', O.hood, !V.hood || v.att.hood === null) + b('trunk', 'trunk', 'Багажник', O.trunk, v.att.trunk === null) + b('find', 'find', 'Де авто') + b('panic', 'panic', 'Тривога', v.siren > 0);
+      this.$('f-keys').innerHTML = b('lock', v.alarm.on ? 'shut' : 'open', v.siren > 0 ? 'Тихо' : v.alarm.on ? 'Відімкнути' : 'Замкнути', v.alarm.on) + b('engine', 'engine', v.idle > 0 ? 'Заглушити' : 'Завести', v.idle > 0, !V.remote) + b('win', 'win', O.win ? 'Підняти вікна' : 'Опустити вікна', O.win) + b('hood', 'hood', 'Капот', O.hood, !V.hood || v.att.hood === null) + b('trunk', 'trunk', 'Багажник', O.trunk, v.att.trunk === null) + b('find', 'find', 'Де авто') + b('panic', 'panic', 'Тривога', v.siren > 0) + (hasWinch(v) ? b('reelin', 'engine', v.winch?.run < 0 ? 'Стоп' : 'Лебідка: тягнути', v.winch?.run < 0, !v.winch) + b('reelout', 'engine', v.winch?.run > 0 ? 'Стоп' : 'Лебідка: попустити', v.winch?.run > 0, !v.winch) : '');
       this.$('f-side').innerHTML = `<h3>Мої авто</h3><ul>${list.map((o) => `<li><button data-car="${o.v.uid}" class="${o.v.uid === this.sel ? 'on' : ''}">${VEHICLES[o.v.type].name}<small>${Math.round(o.d)} м</small></button></li>`).join('')}</ul><p>Клас «${CLASSES[V.cls]}». ${V.remote ? 'Заводиться з брелка: салон встигне нагрітися, але пальне йде.' : 'Двигун із брелка заводиться лише в авто класу «Топ».'}</p>`; return true;
     } return true;
   }

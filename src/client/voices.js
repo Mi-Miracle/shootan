@@ -26,11 +26,13 @@ export const VOICES = {
   moose: { f: 128, size: 0.74, rough: 0.2, breath: 0.2, wet: 0, gain: 1.05 },
   horse: { f: 420, size: 0.8, rough: 0.2, breath: 0.35, wet: 0, gain: 1 },
   cow: { f: 118, size: 0.72, rough: 0.12, breath: 0.12, wet: 0, gain: 1.05 },
+  goat: { f: 300, size: 1.2, rough: 0.35, breath: 0.15, wet: 0, gain: 0.85 },
   chicken: { f: 520, size: 1.7, rough: 0.25, breath: 0.2, wet: 0, gain: 0.7 },
   hare: { f: 980, size: 1.6, rough: 0.35, breath: 0.4, wet: 0, gain: 0.6 },
   twinwolf: { f: 232, size: 0.9, rough: 0.45, breath: 0.3, wet: 0.15, gain: 1 },
   blindboar: { f: 60, size: 0.74, rough: 0.95, breath: 0.85, wet: 0.45, gain: 1.05 },
   glowdeer: { f: 178, size: 1.0, rough: 0.12, breath: 0.7, wet: 0, gain: 0.9 },
+  rat: { f: 1650, size: 1.9, rough: 0.35, breath: 0.4, wet: 0.05, gain: 0.5 },
   ratwolf: { f: 760, size: 1.5, rough: 0.6, breath: 0.45, wet: 0.1, gain: 0.75 },
   humpbear: { f: 44, size: 0.6, rough: 0.85, breath: 0.7, wet: 0.4, gain: 1.2 },
   shellback: { f: 92, size: 0.7, rough: 0.9, breath: 0.9, wet: 0.6, gain: 1.15 },
@@ -103,6 +105,10 @@ const CALLS = {
     idle: [{ len: [1.6, 2.5], pitch: [[0, 0.85], [0.3, 1.2], [0.7, 1.3], [1, 0.8]], loud: [[0, 0], [0.12, 0.45], [0.5, 1], [0.8, 0.85], [1, 0]], mouth: [M, U, O, O, U], push: 1.5 }, { len: [0.7, 1.1], pitch: [[0, 0.8], [0.5, 0.95], [1, 0.75]], loud: SWELL, mouth: [M, U, M], push: 1 }],
     scared: [{ len: [0.9, 1.4], pitch: [[0, 1.2], [0.4, 2.1], [1, 1.3]], loud: SWELL, mouth: [U, A, O], push: 2.4, rough: 0.3 }], death: DYING(1.8),
   },
+  goat: {
+    idle: [{ len: [0.7, 1.15], pitch: [[0, 0.95], [0.12, 1.15], [0.2, 1], [0.3, 1.16], [0.4, 0.99], [0.5, 1.14], [0.6, 0.97], [0.7, 1.1], [0.8, 0.94], [1, 0.84]], loud: [[0, 0], [0.08, 1], [0.2, 0.55], [0.3, 1], [0.4, 0.55], [0.5, 0.95], [0.6, 0.5], [0.7, 0.85], [0.85, 0.4], [1, 0]], mouth: [M, E, E, A, E], push: 1.7 }],
+    scared: [{ len: [0.5, 0.8], pitch: [[0, 1.2], [0.2, 1.6], [0.35, 1.35], [0.5, 1.6], [0.7, 1.3], [1, 1]], loud: SWELL, mouth: [E, A, E], push: 2.4, rough: 0.4 }], death: DYING(1.6),
+  },
   chicken: {
     idle: [{ len: [0.13, 0.18], pitch: [[0, 0.8], [0.4, 1.1], [1, 0.7]], loud: HIT, mouth: [O, U], push: 1.2 }, { len: [0.5, 0.7], pitch: [[0, 0.8], [0.3, 0.75], [0.5, 1.5], [1, 1.1]], loud: [[0, 0], [0.1, 0.5], [0.3, 0.2], [0.5, 1], [1, 0]], mouth: [O, U, A, E], push: 1.6 }],
     scared: [{ len: [0.2, 0.35], pitch: [[0, 1.3], [0.3, 2.1], [1, 1.2]], loud: HIT, mouth: [A, E], push: 2.4, rough: 0.5 }], death: DYING(1.6),
@@ -111,7 +117,7 @@ const CALLS = {
 };
 /* Мутовані звірі кричать як їхні предки, але своїм голосом. Двоголов виє у два горла: дрижання дає друге. */
 const twice = (l, trem) => l.map((q) => ({ ...q, trem: q.trem ?? trem }));
-Object.assign(CALLS, { twinwolf: { ...CALLS.wolf, idle: twice(CALLS.wolf.idle.map((q) => ({ ...q, trem: undefined })), [7.5, 0.09]), angry: twice(CALLS.wolf.angry, [13, 0.12]) }, blindboar: CALLS.boar, glowdeer: { ...CALLS.deer, idle: twice(CALLS.deer.idle, [3.2, 0.05]) }, ratwolf: { idle: CALLS.fox.scared, angry: CALLS.dog.angry.slice(1), scared: CALLS.dog.scared, death: DYING(1.4) }, humpbear: CALLS.bear, shellback: { ...CALLS.bear, idle: twice(CALLS.bear.idle ?? CALLS.bear.angry, [17, 0.2]), angry: twice(CALLS.bear.angry, [21, 0.24]) }, quilldog: CALLS.dog });
+Object.assign(CALLS, { rat: { idle: CALLS.hare.scared.map((q) => ({ ...q, len: [0.2, 0.28] })), angry: CALLS.hare.scared.map((q) => ({ ...q, len: [0.2, 0.34], rough: 0.5 })), scared: CALLS.hare.scared.map((q) => ({ ...q, len: [0.2, 0.3] })), death: DYING(1.6) }, twinwolf: { ...CALLS.wolf, idle: twice(CALLS.wolf.idle.map((q) => ({ ...q, trem: undefined })), [7.5, 0.09]), angry: twice(CALLS.wolf.angry, [13, 0.12]) }, blindboar: CALLS.boar, glowdeer: { ...CALLS.deer, idle: twice(CALLS.deer.idle, [3.2, 0.05]) }, ratwolf: { idle: CALLS.fox.scared, angry: CALLS.dog.angry.slice(1), scared: CALLS.dog.scared, death: DYING(1.4) }, humpbear: CALLS.bear, shellback: { ...CALLS.bear, idle: twice(CALLS.bear.idle ?? CALLS.bear.angry, [17, 0.2]), angry: twice(CALLS.bear.angry, [21, 0.24]) }, quilldog: CALLS.dog });
 export const CRIES = Object.keys(CALLS);
 /** Форми голосу на цей настрій: чим більше варіантів, тим менше повторів. */
 const shapes = (kind, mood) => CALLS[kind]?.[mood] ?? (CALLS[kind] ? CALLS[kind].idle ?? CALLS[kind].scared : MOODS[mood] ?? MOODS.idle);

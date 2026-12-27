@@ -48,7 +48,7 @@ export class ZoneLife {
     const near = (ci) => at.some((p) => Math.abs(this.map.cell(p.x) - ci % this.map.n) <= ZONE_LIFE.active && Math.abs(this.map.cell(p.z) - Math.floor(ci / this.map.n)) <= ZONE_LIFE.active);
     for (const ci of this.active.keys()) if (!near(ci)) this.sleep(ci);
     let one = this.fresh ? 99 : 1; for (const ch of this.map.chunks.values()) if (!this.active.has(ch.ci) && near(ch.ci) && one-- > 0) this.wake(ch); this.fresh = false;
-    w.zombies = w.zombies.filter((z) => !w.farFromPlayers(z.x, z.z, 460)); 
+    w.zombies = w.zombies.filter((z) => z.body || !w.farFromPlayers(z.x, z.z, 460)); 
     this.slain = this.slain.filter(([ci, t]) => { if (w.time - t < BACK) return true; const ch = this.active.has(ci) && this.map.chunks.get(ci); return !!ch && w.zombies.length < cap && !this.zombie(ch, 70); }); // вбитий вертається на свою ділянку, але не на очах
     if (this.herdIn < 0) { for (const [k, l] of this.fallen) { const q = l.filter(([, t]) => w.time - t < PEOPLE.back); if (q.length) this.fallen.set(k, q); else this.fallen.delete(k); } this.herdIn = 4; this.sweep(); this.refill(); this.herds(); }
   }

@@ -1,3 +1,4 @@
+import { ARMORY_GRIPS, ARMORY_LOADS } from './armory-moves.js';
 import * as THREE from 'three';
 
 /*
@@ -19,7 +20,7 @@ export const GRIPS = {
   knife: { r: 0.0125, R: -0.062 }, shiv: { r: 0.0135, R: -0.055 }, machete: { r: 0.0148, R: -0.12 }, hammer: { r: 0.0168, R: -0.155 }, pan: { r: 0.0135, R: -0.115 },
   bat: { r: 0.0145, R: -0.15, L: -0.245 }, nailbat: { r: 0.0175, R: -0.15, L: -0.245 }, axe: { r: 0.0155, R: -0.09, L: -0.235 }, sawclub: { r: 0.0175, R: -0.13, L: -0.245 }, crowbar: { r: 0.0108, R: -0.1, L: -0.215 }, shovel: { r: 0.0155, R: -0.02, L: -0.33 }, sledge: { r: 0.0165, R: -0.12, L: -0.32 },
   fork: { r: 0.0155, R: -0.42, L: -0.02 }, spear: { r: 0.0152, R: -0.45, L: -0.06 }, flint: { r: 0.0135, R: -0.06 }, stoneaxe: { r: 0.0155, R: -0.12, L: -0.26 },
-  wrench: { r: 0.0125, R: -0.12 }, pipe: { r: 0.0172, R: -0.13, L: -0.24 }, cleaver: { r: 0.0145, R: -0.075 }, sickle: { r: 0.0145, R: -0.1 }, baton: { r: 0.0158, R: -0.1 }, kukri: { r: 0.0148, R: -0.07 }, saber: { r: 0.0142, R: -0.07 }, boneknife: { r: 0.013, R: -0.05 }, club: { r: 0.018, R: -0.15, L: -0.26 },
+  ...ARMORY_GRIPS, wrench: { r: 0.0125, R: -0.12 }, pipe: { r: 0.0172, R: -0.13, L: -0.24 }, cleaver: { r: 0.0145, R: -0.075 }, sickle: { r: 0.0145, R: -0.1 }, baton: { r: 0.0158, R: -0.1 }, kukri: { r: 0.0148, R: -0.07 }, saber: { r: 0.0142, R: -0.07 }, boneknife: { r: 0.013, R: -0.05 }, club: { r: 0.018, R: -0.15, L: -0.26 },
 };
 const k = (t, p, d, e, how = 'io') => ({ t, p: V(p), q: face(d, e), how });
 function face(d, e) { const y = V(d).normalize(), z = V(e).negate(); z.addScaledVector(y, -z.dot(y)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z)); }
@@ -65,6 +66,7 @@ export const punch = (t) => (t >= 1 ? 0 : t < 0.12 ? -0.25 * smooth(t / 0.12) : 
 /* Магазин: at: де його тримає ліва кисть, r: товщина в кулаку. rack: рукоятка затвора, hand: котра рука, way: хід назад. */
 const AK = { mag: { at: [0, -0.115, -0.137], r: 0.017 }, rack: { at: [0.043, 0.052, -0.095], hand: 'R', way: 0.085 } }, PM = { mag: { at: [0, -0.125, 0.05], r: 0.013 }, rack: { at: [0, 0.03, 0.036], hand: 'L', way: 0.032, r: 0.014, lock: true } };
 export const LOADS = {
+  ...ARMORY_LOADS,
   ak: AK, aksu: AK, svd: { mag: { at: [0, -0.06, -0.09], r: 0.02 }, rack: { at: [0.042, 0.055, -0.115], hand: 'R', way: 0.085 } }, mp5: { mag: { at: [0, -0.13, -0.127], r: 0.013 }, rack: { at: [-0.045, 0.074, -0.335], hand: 'L', way: 0.06 } },
   ppsh: { mag: { at: [0, -0.1, -0.13], r: 0.034 }, rack: { at: [0.045, 0.05, -0.095], hand: 'R', way: 0.075 } }, borz: { mag: { at: [0, -0.13, -0.105], r: 0.012 }, rack: { at: [0.045, 0.05, -0.075], hand: 'R', way: 0.06 } }, pistol: PM, tt: PM,
   rifle: { knob: [0.066, 0.025, 0.03], axis: 0.044, way: 0.088, port: [0, 0.08, -0.03] }, pump: { way: 0.075, port: [0, -0.012, -0.08] },

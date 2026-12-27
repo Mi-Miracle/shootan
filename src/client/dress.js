@@ -14,7 +14,7 @@ export function palette(b) {
   const sheet = [[1, 1, 1], [1.5, 0.62, 0.46], [0.9, 0.96, 1.05], [0.6, 0.72, 0.9]][Math.floor(h(5) * 4)].map((v) => v / 1.5), P = { wood: px(wood), planks: px(h(6) > 0.5 ? [0.62, 0.53, 0.42] : wood, 1.1), plasterW: px([1, 1, 1], k), plasterY: px([1, 0.96 + h(7) * 0.04, 0.8 + h(7) * 0.2], k), plasterB: px([0.8 + h(7) * 0.2, 1, 0.94], k), brick: px([1, 0.92 + h(8) * 0.08, 0.86 + h(8) * 0.14], 0.8 + h(9) * 0.2), roofR: px([1, 0.86 + h(10) * 0.14, 0.8 + h(10) * 0.2], 0.72 + h(11) * 0.28), roofB: px([1, 1, 0.97], 0.75 + h(11) * 0.25), roofG: px(sheet), metal: px([1, 1, 1], 0.82 + h(11) * 0.18) };
   P.board = px(trim); return P;
 }
-const PLAIN = [255, 255, 255], DEN = /^(cellar|bunker|den|dugout|pohrib|ruincellar|drywell|heatwell|lab)/;
+const PLAIN = [255, 255, 255], DEN = /^(cellar|bunker|den|dugout|pohrib|ruincellar|drywell|heatwell|tunnel|lab)/;
 
 export function dress(b, to, tints) {
   const [c, s] = TURN[b.rot], W = (p) => [b.x + p[0] * c + p[2] * s, b.y + p[1], b.z + p[2] * c - p[0] * s], h = (k) => hash2(Math.round(b.x * 3) + k, Math.round(b.z * 3), 91);

@@ -13,6 +13,10 @@ import { fallen, ruined } from './homeprops.js';
 import './placeprops.js';
 import './dens3d.js';
 import './labs3d.js';
+import './tunnels3d.js';
+import './sunk3d.js';
+import './railway3d.js';
+import './yard3d.js';
 import { PIT, mound } from '../sim/village.js';
 import './village3d.js';
 import './fittings3d.js';
@@ -160,7 +164,7 @@ function* plants(map, group, lods, note, cardsOf = null) {
 
 const H4 = Math.PI / 4, GEOS = {}; let GLASSY = null, RUSTY = null, WIRE = null;
 const glassMats = () => GLASSY ??= propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; });
-const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox|labhut|nppump|npplid|nppcrane|howler)/;
+const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox|labhut|haltshed|haltsign|tunhut|nppump|npplid|nppcrane|howler)/;
 const quiet = new Set(['rebar', 'logseat', 'radio', 'helm', 'guitar', 'capsule', 'cement', 'papers', 'books', 'rubble', 'debris', 'boards', 'bottles', 'toys', 'gasmasks', 'carpet', 'poster', 'board', 'noticeboard', 'ivy', 'mural', 'picture', 'doorfall', 'mattress', 'rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox', 'winframe']);
 const D = '#6d4c30', D2 = '#5a3d26';
 const EXTRA = {
@@ -306,10 +310,10 @@ export function lodStep(lods, cam, reach) {
 }
 /** Перекладає речі видимих ділянок за рівнями деталей. Викликати, коли матриці ділянки вже пораховано. */
 export function crowdStep(lods, cam) { for (const l of lods) if (l.on === 0 && l.crowds) for (const c of l.crowds) c.step(cam); }
-export function makeWater(scene, time, size = 4000) {
-  const disc = new THREE.RingGeometry(0.01, 1, 40, 9), P0 = disc.attributes.position, rings = [0, 3, 8, 20, 60, 200, 700, 2200, 5500, size / 2]; for (let i = 0; i < P0.count; i++) { const a = (i % 41) / 40 * Math.PI * 2, r = rings[Math.floor(i / 41)]; P0.setXYZ(i, Math.cos(a) * r, Math.sin(a) * r, 0); } // дрібніше біля ока: на величезному трикутнику глибина рахується неточно, і вода заливає човен
-  const at = { value: new THREE.Vector2() }, water = new THREE.Mesh(disc, new THREE.MeshPhongMaterial({ color: '#3a5f68', transparent: true, opacity: 0.86, shininess: 90, specular: '#8fa6ad' })); water.at = at.value;
-  water.material.onBeforeCompile = (s) => {
+/** Вода з брижами. at: де стоїть кільце, щоб хвилі не їхали за гравцем. */
+export function waterMaterial(time, at = null) {
+  const m = new THREE.MeshPhongMaterial({ color: '#3a5f68', transparent: true, opacity: 0.86, shininess: 90, specular: '#8fa6ad' }); if (!at) at = { value: new THREE.Vector2() };
+  m.onBeforeCompile = (s) => {
     s.uniforms.uT = time; s.uniforms.uAt = at;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform vec2 uAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = vec2(position.x, -position.y) + uAt;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform float uT;')
@@ -317,6 +321,11 @@ export function makeWater(scene, time, size = 4000) {
         vec2 w = vec2(cos(vP.x*.9+uT*1.1)+cos(vP.y*.7+vP.x*.5-uT*.9)+.6*cos(vP.x*2.3-vP.y*1.9+uT*1.7), cos(vP.y*.8-uT)+cos(vP.x*.6-vP.y*.6+uT*1.2)+.6*cos(vP.y*2.7+vP.x*1.4-uT*1.5));
         normal = normalize(normal + (viewMatrix * vec4(w.x, 0., w.y, 0.)).xyz * .055);`);
   };
+  return m;
+}
+export function makeWater(scene, time, size = 4000) {
+  const disc = new THREE.RingGeometry(0.01, 1, 40, 9), P0 = disc.attributes.position, rings = [0, 3, 8, 20, 60, 200, 700, 2200, 5500, size / 2]; for (let i = 0; i < P0.count; i++) { const a = (i % 41) / 40 * Math.PI * 2, r = rings[Math.floor(i / 41)]; P0.setXYZ(i, Math.cos(a) * r, Math.sin(a) * r, 0); } // дрібніше біля ока: на величезному трикутнику глибина рахується неточно, і вода заливає човен
+  const at = { value: new THREE.Vector2() }, water = new THREE.Mesh(disc, waterMaterial(time, at)); water.material.side = THREE.DoubleSide; water.at = at.value;
   water.rotation.x = -Math.PI / 2; scene.add(water); return water;
 }
 export const finish = (it) => { for (let r = it.next(); ; r = it.next()) if (r.done) return r.value; };

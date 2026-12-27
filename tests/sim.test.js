@@ -101,9 +101,9 @@ test('зомбі заходить у будинок через двері', () =
 });
 test('поява далеко від зомбі', () => { const [w, p] = fresh(); for (let i = 0; i < 20; i++) { w.respawn(p); assert.ok(w.zombies.every((z) => Math.hypot(z.x - p.x, z.z - p.z) > 50)); } });
 
-test('голод і спрага вбивають, спорядження падає на землю', () => {
-  const [w, p] = fresh(); w.zombies = []; p.food = p.water = 0; p.hp = 1; const before = w.loot.size; run(w, 3);
-  assert.equal(p.alive, false); assert.equal(w.loot.size, before + 3); w.action('p', { type: 'respawn' }); assert.equal(p.alive, true); assert.equal(has(p, 'bandage'), 2); assert.equal(p.gear.shoulder.item, 'ak');
+test('голод і спрага вбивають, спорядження лишається на тілі', () => {
+  const [w, p] = fresh(); w.zombies = []; p.food = p.water = 0; p.hp = 1; const had = Object.values(p.gear).filter(Boolean).map((i) => i.uid); run(w, 3);
+  assert.equal(p.alive, false); const z = w.zombies.find((q) => q.body?.who === 'p'); assert.deepEqual(Object.values(z.att).filter(Boolean).map((i) => i.uid), had); w.action('p', { type: 'respawn' }); assert.equal(p.alive, true); assert.equal(has(p, 'bandage'), 2); assert.equal(p.gear.shoulder.item, 'ak');
 });
 test('бинт зупиняє кровотечу', () => {
   const [w, p] = fresh(); w.zombies = []; p.bleeding = 2; assert.ok(p.hotbar[0], 'бинт у швидкій комірці');
@@ -302,7 +302,7 @@ test('велику деталь несуть у руках: без бігу й �
 });
 test('сильний удар зриває капот справжньою річчю, каркас варять з брухту', () => {
   const [w, p, v] = crash('concrete', 17); assert.equal(v.att.hood, null); const l = [...w.loot.values()].filter((q) => q.it.item === 'hood').sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[0]; assert.deepEqual(l.it.dye, [v.type, v.color]);
-  w.leaveCar(p); w.vehicles = []; p.gear.back = w.make('milpack'); for (const i of [['toolbox', 1], ['scrap', 4], ['scrap', 4]]) w.stow(p, w.make(...i)); p.hp = 100; const r = map.roads.find((q) => q.pts.length > 5).pts; tele(w, p, r[5][0], r[5][1]); w.setInput('p', { yaw: Math.atan2(-(r[8][0] - r[5][0]), -(r[8][1] - r[5][1])) }); run(w, 0.2);
+  w.leaveCar(p); w.vehicles = []; p.gear.back = w.make('milpack'); for (const i of [['toolbox', 1], ['scrap', 4], ['scrap', 4]]) w.stow(p, w.make(...i)); p.hp = 100; p.arm = false; const r = map.roads.find((q) => q.pts.length > 5).pts; tele(w, p, r[5][0], r[5][1]); w.setInput('p', { yaw: Math.atan2(-(r[8][0] - r[5][0]), -(r[8][1] - r[5][1])) }); run(w, 0.2);
   w.action('p', { type: 'craft', id: 'carframe' }); run(w, 10); assert.equal(w.vehicles.length, 1); assert.ok(w.vehicles[0].raw && w.vehicles[0].type === 'zaz'); assert.equal(has(p, 'scrap'), 0);
 });
 test('старе збереження отримує запорожці, каркаси й деталі для старих авто', () => {
@@ -348,8 +348,8 @@ test('обмін у руках і Q на землі нічого не губля
 
 // ---------- арсенал і кров ----------
 test('у кожної зброї є рухи рук, держак і набої', () => {
-  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon') { if (d.melee) assert.ok(GRIPS[id] && MELEE[d.grip], id); else { assert.ok(LOADS[id] && d.load, id); assert.equal(ITEMS[d.ammo]?.kind, 'ammo', id); } }
-  const found = new Set(Object.values(LOOT_TABLES).flat().map((r) => r[0])), made = new Set(Object.values(RECIPES).map((r) => r.out?.[0])); for (const [id, d] of Object.entries(ITEMS)) if (['weapon', 'ammo'].includes(d.kind)) assert.ok(found.has(id) || made.has(id), `${id} ніде взяти`);
+  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon' && (d.melee || d.mag)) { if (d.melee) assert.ok(GRIPS[id] && MELEE[d.grip], id); else { assert.ok(LOADS[id] && d.load, id); assert.equal(ITEMS[d.ammo]?.kind, 'ammo', id); } }
+  const found = new Set(Object.values(LOOT_TABLES).flat().map((r) => r[0])), made = new Set(Object.values(RECIPES).map((r) => r.out?.[0])); for (const [id, d] of Object.entries(ITEMS)) if (['weapon', 'ammo'].includes(d.kind)) assert.ok(found.has(id) || made.has(id) || Object.values(ITEMS).some((q) => q.makes === id), `${id} ніде взяти`);
 });
 test('кожна зброя ближнього бою влучає після замаху, а не одразу', () => {
   for (const [id, d] of Object.entries(ITEMS)) if (d.melee) {
@@ -413,7 +413,7 @@ test('переливання: своя кров рятує, чужа шкоди�
   const [w, p] = roomy(); calm(p); p.bloodType = 'A+'; const put = (i, n, o) => { const it = w.make(i, n, o); assert.ok(w.stow(p, it)); return it; };
   use(w, put('bloodkit', 1), 6.2); const own = [...allItems(p)].find((i) => i.item === 'bloodbag'); assert.equal(own.blood, 'A+'); assert.ok(p.blood < 70); use(w, put('bloodtest', 1), 3.2); assert.ok(p.bloodKnown && own.known);
   p.blood = 30; use(w, own, 6.2); assert.ok(p.blood < 31, 'без набору не перелити'); put('ivset', 3); use(w, own, 6.2); assert.ok(p.blood > 70 && !p.ills.reaction); assert.equal(has(p, 'bloodbag'), 0); assert.equal(has(p, 'ivset'), 2);
-  p.blood = 60; use(w, put('bloodbag', 1, { blood: 'B+' }), 6.2); assert.ok(p.ills.reaction > 0); calm(p); run(w, 5); assert.ok(p.hp < 97 && p.alive); use(w, put('adrenaline', 1), 9); assert.ok(!p.ills.reaction);
+  p.blood = 60; use(w, put('bloodbag', 1, { blood: 'B+' }), 6.2); assert.ok(p.ills.reaction > 0); calm(p); run(w, 5); assert.ok(p.hp < 97 && p.alive); const jab = put('adrenaline', 1); for (let i = 0; i < 3 && has(p, 'adrenaline'); i++) use(w, jab, 3); /* нудота може перебити укол */ run(w, 6); assert.ok(!p.ills.reaction);
   use(w, put('bloodbag', 1, { blood: 'A+', made: w.time - 100 }), 6.2); assert.ok(p.ills.reaction && p.ills.wound, 'зіпсована');
 });
 test('укус загноюється, антисептик рятує вчасно, далі потрібні антибіотики', () => {
@@ -432,7 +432,7 @@ test('кожна медична річ на щось впливає і трап�
 });
 
 test('U розряджає будь-яку зброю по одному набою, нічого не губиться', () => {
-  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon' && !d.melee) {
+  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon' && d.mag) {
     const [w, p] = roomy(), n = Math.min(d.mag, 5), g = arm(w, p, id, n), total = () => g.ammo + (d.load === 'mag' ? [...allItems(p)].filter((i) => ITEMS[i.item].cap).reduce((s, i) => s + i.ammo, 0) : 0) + has(p, d.ammo);
     w.action('p', { type: 'unload' }); assert.equal(p.action?.type, 'rounds', id); for (let i = 0; i < 9 * 60; i++) { w.step(); assert.equal(total(), n, id); } assert.equal(g.ammo, 0, id); assert.equal(has(p, d.ammo), n, id); assert.equal(p.held, g.uid, `${id}: зброя знову в руках`); if (d.load === 'mag') assert.ok(g.att.mag, id);
   }

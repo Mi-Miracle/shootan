@@ -37,6 +37,12 @@ export const HEALTH = { germsOpen: 0.12, germsClean: 0.03, germsFrom: 20, infect
   first: [4, 8], skyRetch: [11, 20], glut: 45, digest: 0.4 }; // first: за скільки секунд після початку хвороби знудить уперше, skyRetch: як часто після заграви; glut: скільки води понад повний шлунок виходить назад, digest: як швидко вона вкладається
 // Набої по одному, секунд: [підготувати, на кожен набій, закрити]. mag: магазин у руках, решта за видом зброї (load)
 export const LOADING = { mag: [0.35, 0.32, 0], break: [0.7, 0.6, 0.5], drum: [0.6, 0.36, 0.45], shells: [0.4, 0.5, 0.5], bolt: [0.75, 0.42, 0.6], string: [0.3, 1, 0.3] };
+// Переломи (wounds.js). from, per, max: від якої шкоди удар ламає, шанс за кожну одиницю понад це й стеля; by: наскільки легко ламає кожна причина; arm: частка рук; high: швидкість падіння, з якої ламають і руку; knit: секунд у шині; shake, weak: у скільки разів гірше слухається зламана рука й рука в шині
+export const LIMB = { from: 13, per: 0.022, max: 0.5, arm: 0.5, high: 12, knit: 420, shake: 2.3, weak: 1.3, limp: 0.82, by: { zombie: 1, bullet: 0.35, player: 0.45, crash: 1.1, blast: 1, beast: 1.1, fall: 0, bleed: 0, trap: 0, sky: 0, zap: 0, flames: 0, bolt: 0, quill: 0, acid: 0, storm: 0, psy: 0 } };
+// Тяжко поранений: time секунд до смерті, bleed: у скільки разів швидше з незав'язаною раною, hit: скільки секунд забирає одиниця шкоди, over: настільки сильніший за життя удар вбиває одразу; raise: секунд, щоб підняти; hp: здоров'я після цього без бинта й з бинтом; self: після власних ліків; heal: які ліки підіймають; crawl: швидкість; haul: частка швидкості того, хто тягне
+export const DOWN = { time: 100, bleed: 1.5, hit: 1.1, over: 55, raise: 6, hp: [14, 38], self: 30, heal: 30, crawl: 0.42, haul: 0.45, call: 120 };
+// Тіло загиблого: шанс, що встане, через скільки ігрових годин, його міцність; keep і empty: ігрових годин лежить із речами й порожнє; marks: скільки місць пам'ятає мапа
+export const BODY = { rise: 0.55, after: [1.6, 4.5], hp: 120, keep: 96, empty: 3, marks: 3 };
 export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3 };
 // Вогнище й кухня, секунд: start: скільки горить нове, max: найбільше пального, roast на рожні, fry у сухому посуді, burn: коли згорить, stick на палиці в руках (і stickReach м до вогню),
 // rest: здоров'я за секунду на колоді біля вогню; dry: м'ясо й шкура на сушарці; boil: вода чиста, soup: юшка готова; rich: наскільки юшка ситніша; sip: ковток води; dirty: шанс холери з брудного ковтка
@@ -45,7 +51,7 @@ export const CAMP = { keeps: 10, hotSip: 14, start: 240, max: 600, roast: 25, fr
 export const RADIO = { min: 1360, max: 1740, step: 0.05, pause: [25, 45], log: 30 };
 // Дрібні речі, секунд: на скільки заводять будильник, скільки він дзвонить і як далеко (м), мелодія на гармошці й скільки сил вона дає біля вогню, фальшфеєр і як далеко його видно, лампа на повному жирі; throwUp: з якою силою кидають річ
 // Що кидають: fuse секунд до спрацювання, r метрів, dmg шкода в центрі, noise як далеко чутно; burn: скільки горить пляшка, dmg і self за секунду зомбі й гравцеві; last: скільки тримається дим
-export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 }, mine: { r: 6.5, dmg: 260, noise: 140 } };
+export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 }, gren40: { fuse: 7, r: 6, dmg: 190, noise: 130 }, mine: { r: 6.5, dmg: 260, noise: 140 } };
 // Відмички: time секунд на замок, snap шанс зламати (замок лишається замкненим), noise як далеко чутно
 export const PICKS = { time: 9, snap: 0.42, noise: 4 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
@@ -117,7 +123,7 @@ export const BOXES = { empty: 0.3, stuffed: 0.6, spill: 0.5, reach: 2.2, mat: { 
 export const TAP = { dry: 0.15, dirty: 0.35, sip: 20 };
 export const BREAK = {
   labdoor: { mat: 'metal', vol: 60, noise: 50 }, labcode: { mat: 'metal', vol: 90, noise: 50 }, labpower: { mat: 'metal', vol: 60, noise: 40 },
-  chest: { mat: 'wood', vol: 0.09, noise: 22 }, nightstand: { mat: 'wood', vol: 0.03, noise: 16 }, ammobox: { mat: 'wood', vol: 0.07, noise: 22 }, toolchest: { mat: 'metal', vol: 0.03, noise: 28 }, drum: { mat: 'rubber', vol: 0.03, noise: 20 }, dumpster: { mat: 'metal', vol: 0.12, noise: 34 }, seabox: { mat: 'metal', vol: 3, noise: 60 }, waterpump: { mat: 'metal', vol: 0.06, noise: 30 },
+  chest: { mat: 'wood', vol: 0.09, noise: 22 }, nightstand: { mat: 'wood', vol: 0.03, noise: 16 }, ammobox: { mat: 'wood', vol: 0.07, noise: 22 }, toolchest: { mat: 'metal', vol: 0.03, noise: 28 }, drum: { mat: 'rubber', vol: 0.03, noise: 20 }, dumpster: { mat: 'metal', vol: 0.12, noise: 34 }, seabox: { mat: 'metal', vol: 3, noise: 60 }, rainbarrel: { mat: 'metal', vol: 0.02, noise: 26 }, waterpump: { mat: 'metal', vol: 0.06, noise: 30 },
   pane: { mat: 'glass', vol: 0.01, noise: 24 }, door: { mat: 'wood', vol: 0.11, noise: 26 },
   fence: { mat: 'wood', vol: 0.03, noise: 22 }, wall: { mat: 'concrete', vol: 1, noise: 60 }, pole: { mat: 'wood', vol: 0.6, noise: 45 }, tree: { mat: 'wood', vol: 0.75, noise: 45 }, bush: { mat: 'wood', vol: 0.012, noise: 8, tender: true, soft: [0.5, 0.8] }, rock: { mat: 'concrete', vol: 2.7, noise: 50, soft: [0.8, 0.7] }, well: { mat: 'concrete', vol: 0.6, noise: 50 },
   crate: { mat: 'wood', vol: 0.05, noise: 22 }, table: { mat: 'wood', vol: 0.05, noise: 18 }, chair: { mat: 'wood', vol: 0.012, noise: 14, soft: [0.24, 0.9] }, shelf: { mat: 'wood', vol: 0.07, noise: 20 }, bed: { mat: 'wood', vol: 0.1, noise: 18 }, wardrobe: { mat: 'wood', vol: 0.14, noise: 24 }, sofa: { mat: 'wood', vol: 0.12, noise: 16 }, workbench: { mat: 'wood', vol: 0.12, noise: 20 }, counter: { mat: 'wood', vol: 0.2, noise: 22 }, bench: { mat: 'wood', vol: 0.04, noise: 18, soft: [0.5, 0.75] }, woodpile: { mat: 'wood', vol: 0.8, noise: 24 }, junk: { mat: 'wood', vol: 0.015, noise: 12, soft: [0.5, 0.25] }, boat: { mat: 'wood', vol: 0.3, noise: 24, soft: [0.8, 0.6] }, tower: { mat: 'wood', vol: 1.3, noise: 60 },
@@ -150,7 +156,9 @@ export const ZONE_LIFE = { active: 1, zombies: 80, horde: 0.07, herdLost: 460 };
 /** Пастки (traps.js), секунд: set, wire скільки ставити, own, off знімати свою й чужу, wait коли насторожиться, fuse запал розтяжки, rest пауза сигналки, free розтиснути капкан, hold скільки він тримає зомбі; bite, maim, beast шкода гравцеві, зомбі, звірові, bone шанс перелому; cans, heard, seen, scan метрів; wary частка людей Зони, що помічають пастку. */
 export const TRAP = { set: 3.4, wire: 4.2, own: 2, off: 5.5, wait: 2.5, fuse: 0.65, rest: 5, free: 4.5, hold: 9, bite: 24, maim: 60, beast: 85, bone: 0.35, cans: 34, heard: 170, seen: 400, scan: 7.5, wary: 0.5 };
 /** Легкий транспорт (rides.js). bikes, boats: шанс на ділянці з хатами чи берегом; moto, motor: яка частка з двигуном; fall: від якої швидкості удару вилітаєш із сідла, hurt: шкода за кожен м/с понад це. */
-export const RIDE = { bikes: 0.34, moto: 0.36, boats: 0.9, motor: 0.3, fall: 6.5, hurt: 4.2 };
+/** Буксирування (tow.js). rope: довжина троса, cable: троса лебідки, height: бампер у радіусах колеса, reel: м/с намотування, hold і pull: найбільше прискорення від троса й лебідки, strain: секунд до перегріву, drain: частка заряду за секунду без двигуна, free: як швидко витягує з багна, shaft: від дишла до осі причепа, reach: звідки чіпляється, fold: найбільший злам, empty і thing: вага порожнього причепа й однієї речі, cart: хода з причепом. */
+export const TOW = { rope: 4.6, cable: 26, height: 1.45, reel: 0.75, hold: 30, pull: 13, strain: 5, drain: 0.0035, noise: 34, free: 0.7, shaft: 1.95, reach: 2.4, fold: 1.2, empty: 260, thing: 14, cart: 0.62 };
+export const RIDE = { trailer: 0.24,  bikes: 0.34, moto: 0.36, boats: 0.9, motor: 0.3, fall: 6.5, hurt: 4.2 };
 /**
  * Люди Зони. sight: наскільки далеко бачать гравця вдень, shout: на яку відстань загін чує своїх, damage: частка шкоди набою, що дістається гравцеві, aim: скільки секунд ціляться до першого пострілу,
  * lose: за скільки секунд гублять слід, enemy: нижче цього ставлення угруповання стріляє, *Rep: як міняють ставлення поранення, вбивство й убивство їхнього ворога,
@@ -181,4 +189,13 @@ export const WAR = { groups: { loner: 34, bandit: 24, order: 20, free: 20 }, siz
 
 /* Підземні лабораторії й ЧАЕС (labplan.js, labs.js). back: ігрових годин, за скільки споруду знову заселено; power: скільки тримається струм; hum, doorNoise: на скільки метрів чути генератор і двері;
    red: яскравість аварійного світла без струму. */
+/** Пірнання (dive.js). hold: на скільки секунд стане подиху; back: як швидко вертається; rise: м/с угору; drown: шкода за секунду без повітря. */
+export const DIVE = { hold: 42, back: 30, rise: 1.5, drown: 11, chill: 5 };
+/** Колектор під Прип'яттю (tunnels.js). drain: за скільки ігрових годин насоси відкачують воду (і за скільки вона вертається). */
+export const TUNNEL = { drain: 45 / TIME.secondsPerHour };
 export const LABS = { back: 60, power: 600 / TIME.secondsPerHour, hum: 60, doorNoise: 14, red: 0.35 };
+
+// Залізниця угруповань: show/hide де екіпаж стає живим, hop на якій швидкості ще можна залізти, stay ігрових годин на зупинці, back через скільки годин приганяють нову машину, hit шкода за метр на секунду
+export const RAILWAY = { show: 330, hide: 400, speed: { drezyna: 11, train: 9 }, pull: 0.7, brake: 1.7, coast: 0.5, hop: 1.2, stay: 0.11, back: 8, hit: 13, toot: 0.03, hp: { drezyna: 160, train: 420 } };
+// Господарство в таборах: lay яєць від курки за ігрову годину, eggs найбільше на курку, milk і bees за годину, breed через скільки годин прибуває голова, trust з якого ставлення беруть своє, theft і kill скільки коштує чуже
+export const YARD = { show: 150, lay: 0.05, eggs: 1.5, milk: 0.1, bees: 0.05, honey: 3, breed: 14, trust: 15, theft: 4, kill: 14, hand: 4, sting: 7, time: { egg: 2.2, milk: 4.5, honey: 5 } };

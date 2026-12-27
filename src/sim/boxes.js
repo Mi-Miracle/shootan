@@ -18,9 +18,9 @@ export const STORES = {
   chest: S('Скриня', [8, 5], ['clothes', 'farm', 'home'], [2, 5], 1), ammobox: S('Армійський ящик', [8, 4], ['military'], [1, 4], 1.2), toolchest: S('Інструментальна шафа', [6, 6], ['garage'], [2, 4], 0.8, 'metal'), drum: S('Пластикова діжка', [5, 5], ['farm', 'trash'], [0, 3], 0.8), dumpster: S('Сміттєвий контейнер', [9, 6], ['trash', 'trash', 'home'], [1, 5], 1, 'metal'), seabox: S('Залізний контейнер', [10, 8], [], [3, 7], 2.2, 'metal', { empty: 0.1 }),
 };
 /** Де є вода. clean: завжди чиста; решта з іржавих труб, і подекуди вже суха. */
-export const TAPS = { sink: 'Кран', kitchen: 'Кран', bath: 'Кран', waterpump: 'Водяна колонка' };
+export const TAPS = { sink: 'Кран', kitchen: 'Кран', bath: 'Кран', waterpump: 'Водяна колонка', rainbarrel: 'Бочка з дощівкою' };
 /** Що тече з крана: 'clean', 'dirty' або null, коли труби сухі. Для того самого крана завжди однаково. */
-export const tapWater = (o) => { if (o.kind === 'waterpump') return 'clean'; const h = hash2(o.id % 65536, Math.floor(o.id / 65536), 41); return h < TAP.dry ? null : h < TAP.dry + TAP.dirty ? 'dirty' : 'clean'; };
+export const tapWater = (o) => { if (o.kind === 'waterpump') return 'clean'; if (o.kind === 'rainbarrel') return 'dirty'; const h = hash2(o.id % 65536, Math.floor(o.id / 65536), 41); return h < TAP.dry ? null : h < TAP.dry + TAP.dirty ? 'dirty' : 'clean'; };
 
 /** Які речі тут водяться: за найближчим місцем луту. */
 function setting(world, o) {

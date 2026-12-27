@@ -5,7 +5,7 @@ import { hash2 } from '../sim/rng.js';
  * Тут лише розкладка, без three: fittings(b) → [{ type, x, y, z, rot, s }]; моделі у fittings3d.js. Нічого з цього не має колізій, тому виступає недалеко або висить угорі.
  * Місце мусить бути вільне: під річчю суцільна стіна, поруч немає вікна, дверей, балкона, драбини чи іншої речі (це перевіряє tests/fittings.test.js).
  */
-const TURN = [[1, 0], [0, 1], [-1, 0], [0, -1]], HOME = ['house', 'bighouse'], PLANT = ['works', 'turbines', 'reactor', 'hangar', 'garage', 'firehouse'], PUBLIC = ['hall', 'culture', 'store', 'pool', 'station', 'shop', 'firehouse', 'barracks'], SKIP = /^(cellar|bunker|den|dugout|pohrib|ruincellar|drywell|heatwell|lab|ruin|unfinished|sarcophagus|church|containers|ship)/;
+const TURN = [[1, 0], [0, 1], [-1, 0], [0, -1]], HOME = ['house', 'bighouse'], PLANT = ['works', 'turbines', 'reactor', 'hangar', 'garage', 'firehouse'], PUBLIC = ['hall', 'culture', 'store', 'pool', 'station', 'shop', 'firehouse', 'barracks'], SKIP = /^(cellar|bunker|den|dugout|pohrib|ruincellar|drywell|heatwell|tunnel|lab|ruin|unfinished|sarcophagus|church|containers|ship)/;
 const TOOLS = ['scythe', 'trough', 'bowsaw', 'garlic', 'wallladder', 'lifebelt'];
 
 /** Чотири боки споруди: суцільні ділянки стіни, вікна й усе, що заважає. u іде вздовж стіни, коли дивитися на неї знадвору, зліва направо. */

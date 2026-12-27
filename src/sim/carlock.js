@@ -1,3 +1,4 @@
+import { runWinch } from './tow.js';
 import { ALARM } from './config.js';
 import { hush, spark, stepCabin } from './cabin.js';
 import { agape, inside, stepDoors } from './seats.js';
@@ -68,6 +69,7 @@ export function carAct(world, p, a) {
       v.alarm.on = !v.alarm.on; if (v.alarm.on && v.open) v.open = {}; const ran = v.alarm.on && !sits && v.idle > 0; if (ran) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } if (v.alarm.on && !sits) hush(v); chirp(v.alarm.on ? 1 : 2); say(`${name}: ${v.alarm.on ? `замкнено${ran ? ', двигун заглушено' : ', вікна й двері зачинено'}` : 'відімкнено'}`); return;
     }
     case 'win': { if (v.att.doorL === null && v.att.doorR === null) return say('Немає дверей із вікнами'); if (!live(v)) return say('Склопідіймачам потрібен заряджений акумулятор'); const O = (v.open ??= {}); if (O.win) delete O.win; else O.win = true; world.emit({ type: 'window', ...at(v), open: !!O.win }); if (far) chirp(1); return; }
+    case 'reel': return runWinch(world, p, v, a.n === 1 ? 1 : a.n === -1 ? -1 : 0);
     case 'hood': case 'trunk': if (a.do === 'hood' && !VEHICLES[v.type].hood) return say('Двигун у цього авто під сидінням'); if (Math.abs(v.speed) > 1) return say('Спершу зупинись'); if (!lid(world, v, a.do)) say(a.do === 'hood' ? 'Капота немає' : 'Кришки немає'); else if (far) v.flash = 0.5; return;
     case 'find': if (!own) return; v.flash = 3; world.emit({ type: 'chirp', ...at(v), n: 3, loud: true }); world.noise(v.x, v.z, ALARM.find, p); return say(`${name}: ${Math.round(d)} м`);
     case 'panic': if (!own) return; if (v.siren > 0) { v.siren = 0; chirp(1); } else trip(world, v, p); return;

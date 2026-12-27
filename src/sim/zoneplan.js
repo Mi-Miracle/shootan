@@ -4,6 +4,10 @@ import { hash2, makeRng } from './rng.js';
 import { VEHICLES } from './vehicles.js';
 import { HAVENS } from './haven.js';
 import { placeMines } from './trapdata.js';
+import { placeSunk } from './sunk.js';
+import { placeTunnels } from './tunnels.js';
+import { placeYards } from './yard.js';
+import { placeHalts } from './halts.js';
 import { placeLabs } from './labplan.js';
 import { placeRefuges, placeShelters, placeStalker } from './stalker.js';
 
@@ -152,5 +156,6 @@ export function makePlan(cfg, roads, terrain) {
   placeLabs({ add, onRoad }, ZONE_PLACES, terrain, cfg, taken); // останнє
   for (const [x, z] of HOWLERS) prop('howler', x, z, 0.3, 0.32, 12);
   const mines = placeMines({ props, onRoad, taken }, ZONE_PLACES, terrain, HAVENS); // мінні поля біля військових місць
+  placeTunnels({ add }, cfg); placeSunk({ add, onRoad, taken }, terrain, cfg); placeHalts({ add, taken }, { zone: true, roads, terrain }); placeYards({ add, onRoad, taken }, terrain); // останнє
   return { mines, structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, rings, onRoad, taken };
 }

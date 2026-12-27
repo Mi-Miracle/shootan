@@ -119,10 +119,10 @@ export class ZoneTerrain {
   dig(list) { for (const d of list) { const k = this.keyOf(d.s.x, d.s.z); if (!this.dens.has(k)) this.dens.set(k, []); this.dens.get(k).push(d); } }
   keyOf(x, z) { return Math.floor((z + this.half) / this.chunk) * this.n + Math.floor((x + this.half) / this.chunk); }
   /** Сховок, на землі якого лежить точка, або null. */
-  denAt(x, z) { const l = this.dens.get(this.keyOf(x, z)); if (l) for (const d of l) { const A = d.area; if (x > A.minX && x < A.maxX && z > A.minZ && z < A.maxZ) return d; } return null; }
+  denAt(x, z) { const l = this.dens.get(this.keyOf(x, z)); if (l) for (const d of l) { const A = d.area; if (x >= A.minX && x < A.maxX && z > A.minZ && z < A.maxZ) return d; } return null; }
   /** Земля під тим, хто на висоті y: у сховку це його дно, деінде те саме, що height. */
   floor(x, z, y) {
-    const d = this.dens.size ? this.denAt(x, z) : null, on = (o, m) => x > o.minX - m && x < o.maxX + m && z > o.minZ - m && z < o.maxZ + m; if (d) { for (const o of d.open) if (on(o, 0)) return d.y - 1; if (y < d.roof && on(d.void, 0)) return d.y - 1; if (y < d.roof + 1 && y < d.y + d.sink - 0.05) for (const o of d.open) if (on(o, 0.3)) return d.y - 1; } return this.height(x, z);
+    const d = this.dens.size ? this.denAt(x, z) : null, on = (o, m) => x >= o.minX - m && x < o.maxX + m && z > o.minZ - m && z < o.maxZ + m; if (d) { for (const o of d.open) if (on(o, 0)) return d.y - 1; if (y < d.roof && on(d.void, 0)) return d.y - 1; if (y < d.roof + 1 && y < d.y + d.sink - 0.05) for (const o of d.open) if (on(o, 0.3)) return d.y - 1; } return this.height(x, z);
   }
   /** Що впливає на рельєф у прямокутнику. */
   feats(x0, z0, x1, z1) {

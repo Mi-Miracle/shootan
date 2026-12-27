@@ -71,6 +71,7 @@ export class Sky {
     if (this.deep > 0.01) { const u = 1 - this.deep * (this.lit ? 0.72 : 0.93); this.hemi.intensity *= u; this.env *= u; this.scene.environmentIntensity = this.env; this.sun.intensity *= 1 - this.deep; } // лабораторія: сама темрява
     this.scene.fog.density = this.haze * (1 + rain * 1.63) + (fog ** 1.5 * 0.034 + flakes * (0.005 + (weather.wind ?? 0) * 0.021)) * (1 - (this.deep ?? 0));
     this.scene.fog.color.copy(this.horizon); if (this.deep > 0.01) this.scene.fog.color.multiplyScalar(1 - this.deep * 0.97);
+    if (this.wet > 0.01) { const k = this.wet, g = (this.deep > 0.3 ? 0.012 : 0.03 + 0.3 * this.day), c = new THREE.Color(g * 0.28, g * 0.62, g * 0.6); this.horizon.lerp(c, k); this.top.lerp(c, k); this.scene.fog.color.lerp(c, k); this.scene.fog.density = lerp(this.scene.fog.density, this.clear ? 0.075 : 0.2, k); this.sun.intensity *= 1 - k * 0.7; this.hemi.color.lerp(C('#5fa39a'), k); this.hemi.intensity *= 1 - k * 0.35; } // під водою
     this.u.sunDir.value.copy(dir); this.u.sunCol.value.copy(this.sun.color); this.u.night.value = 1 - smoothstep(-0.16, 0.04, el); this.u.t.value = t;
     // Вночі світить місяць з протилежного боку
     const L = el > -0.05 ? dir.clone().setY(Math.max(dir.y, 0.14)) : new THREE.Vector3(-dir.x, Math.max(0.35, -dir.y), -dir.z);

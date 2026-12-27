@@ -3,12 +3,24 @@
  * dig: лопата чи копачка;
  * with: чим можна зробити, додаючи до речі в руках; cloth: іде зайва річ із тканини; fire: потрібен вогонь поруч; place: лягає на землю, frame: каркас авто.
  */
+import { DIVERECIPES } from './divegear.js';
 import { TRAPRECIPES } from './trapdata.js';
 import { SUNDRY_RECIPES } from './sundries.js';
+import { ARMORY_RECIPES } from './armory.js';
 
 export const CATS = { fire: 'Вогонь, табір, столи', home: 'Дім', food: 'Їжа', garden: 'Город', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто', strip: 'Розбирання мотлоху' };
 export const RECIPES = {
-  ...SUNDRY_RECIPES, ...TRAPRECIPES,
+  scraphelm: { cat: 'wear', name: 'Шолом із відра', need: { scrap: 4, wire: 1, cloth: 1 }, tool: 'hammer', out: ['scraphelm', 1], time: 7, about: 'Дзвенить, зате тримає удар. Стає й ліхтар' },
+  scrapvest: { cat: 'wear', name: 'Жилет зі швелера', need: { scrap: 9, rope: 1, wire: 2 }, tool: 'toolbox', out: ['scrapvest', 1], time: 13, about: 'Важкий саморобний бронежилет' },
+  tyrevest: { cat: 'wear', name: 'Обладунок із шин', need: { rubber: 6, wire: 3 }, tool: 'knife', out: ['tyrevest', 1], time: 10, about: 'Зубам зомбі не по зубах' },
+  tyrepads: { cat: 'wear', name: 'Щитки з покришки', need: { rubber: 2, wire: 1 }, tool: 'knife', out: ['tyrepads', 1], time: 4, about: 'Стають у гніздо для колін' },
+  scrapplate: { cat: 'wear', name: 'Плита зі сковорідки', need: { pan: 1, wire: 1, cloth: 1 }, tool: 'pliers', out: ['scrapplate', 1], time: 4, about: 'Грубенька плита в бронежилет' },
+  hidearmor: { cat: 'wear', name: 'Шкіряний обладунок', need: { tanned: 5, thread: 2, scrap: 2 }, tool: 'knife', bench: 'sew', out: ['hidearmor', 1], time: 16, about: 'Варена шкіра в кілька шарів' },
+  hidepants: { cat: 'wear', name: 'Шкіряні поножі', need: { tanned: 3, thread: 2 }, tool: 'knife', bench: 'sew', out: ['hidepants', 1], time: 11, about: 'Ікла ковзають по шкірі' },
+  furcoat: { cat: 'wear', name: 'Кожух', need: { hide: 5, thread: 2 }, tool: 'knife', bench: 'sew', out: ['furcoat', 1], time: 15, about: 'Найтепліше, що можна пошити самому' },
+  furboots: { cat: 'wear', name: 'Унти', need: { hide: 2, tanned: 1, thread: 1 }, tool: 'knife', out: ['furboots', 1], time: 9, about: 'Теплі й тихі' },
+  wolfhat: { cat: 'wear', name: 'Шапка з вовчої голови', need: { hide: 2, thread: 1 }, tool: 'knife', out: ['wolfhat', 1], time: 7, about: 'Гріє і трохи ховає в кущах' },
+  ...SUNDRY_RECIPES, ...TRAPRECIPES, ...ARMORY_RECIPES, ...DIVERECIPES,
   // Дім: ставиться просто на місці (base.js)
   homechest: { cat: 'home', name: 'Скриня дому', need: { board: 6, nails: 8 }, tool: 'hammer', fort: 'chest', time: 7, about: 'З неї починається дім. Постав у хаті, квартирі чи кімнаті багатоповерхівки: зомбі там більше не з\'являться, а після смерті можна повернутися' },
   homeboards: { cat: 'home', name: 'Забити вікно', need: { board: 3, nails: 6 }, tool: 'hammer', fort: 'boards', time: 4, about: 'Стань перед вікном. Ні погляд, ні заграва крізь дошки не дістануть' },
@@ -50,6 +62,7 @@ export const RECIPES = {
   threshing: { cat: 'garden', name: 'Змолоти борошно', need: { wheat: 4, stone: 1 }, out: ['flour', 2], time: 5, about: 'Колоски між двома каменями' },
   bread: { cat: 'food', name: 'Замісити тісто', need: { flour: 2, water: 1 }, back: 'bottle', out: ['dough', 2], time: 4, about: 'Спечи над вогнем: вийде хліб. Пляшка лишиться' },
   hardtack: { cat: 'food', name: 'Насушити сухарів', need: { bread: 1, salt: 1 }, fire: true, out: ['hardtack', 3], time: 5, about: 'Не псуються, та від них хочеться пити' },
+  omelette: { cat: 'food', name: 'Яєчня з салом', need: { egg: 3, fat: 1 }, fire: true, with: 'pan', out: ['omelette', 1], time: 4, about: 'Три яйця на гарячій пательні' },
   pancakes: { cat: 'food', name: 'Деруни', need: { potato: 3, onion: 1, fat: 1 }, fire: true, with: 'pan', out: ['pancakes', 2], time: 6, about: 'Картопля, цибуля й гарячий жир' },
   dumplings: { cat: 'food', name: 'Вареники з картоплею', need: { dough: 1, potato: 2, salt: 1 }, fire: true, bench: 'cook', out: ['dumplings', 3], time: 9, about: 'Ситні й домашні' },
   pie: { cat: 'food', name: 'Пиріг з ягодами', need: { dough: 2, raspberry: 6, sugar: 2 }, fire: true, bench: 'cook', out: ['pie', 1], time: 10, about: 'Мало що так піднімає дух' },
@@ -147,12 +160,12 @@ export const RECIPES = {
   rags: { cat: 'med', name: 'Бинти з одягу', cloth: true, need: {}, with: 'knife', out: ['bandage', 2], time: 2.5, about: 'Рве зайву річ із тканини' },
   strips: { cat: 'mat', name: 'Клапті з одягу', cloth: true, need: {}, with: 'knife', out: ['cloth', 4], time: 2.5, about: 'Зайва річ із тканини стає клаптями' },
   tourniquet: { cat: 'med', name: 'Джгут', need: { hide: 1 }, tool: 'knife', out: ['tourniquet', 1], time: 2.5, about: 'Миттю спиняє кров на дві з половиною хвилини' },
-  splint: { cat: 'med', name: 'Шина', need: { wood: 1, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
-  bonesplint: { cat: 'med', name: 'Шина з кісток', need: { bone: 2, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
+  splint: { cat: 'med', name: 'Шина', need: { wood: 1, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Тримає зламану руку чи ногу, поки кістка зростеться' },
+  bonesplint: { cat: 'med', name: 'Шина з кісток', need: { bone: 2, bandage: 1 }, out: ['splint', 1], time: 2.5, about: 'Тримає зламану руку чи ногу, поки кістка зростеться' },
   catgut: { cat: 'med', name: 'Хірургічна нитка', need: { guts: 1, iodine: 1 }, tool: 'knife', out: ['suture', 1], time: 5, about: 'З вичищених кишок. Зашиває рани' },
   clothband: { cat: 'med', name: 'Бинт із клаптів', need: { cloth: 2 }, out: ['bandage', 1], time: 2, about: 'Скрутити чисті клапті' },
   coal: { cat: 'med', name: 'Активоване вугілля', need: { wood: 1 }, fire: true, out: ['charcoal', 3], time: 5, about: 'Перепалити поліно. Допомагає від отруєння' },
-  boardsplint: { cat: 'med', name: 'Шина з дошки', need: { board: 1, cloth: 2 }, out: ['splint', 1], time: 2.5, about: 'Лікує зламану ногу' },
+  boardsplint: { cat: 'med', name: 'Шина з дошки', need: { board: 1, cloth: 2 }, out: ['splint', 1], time: 2.5, about: 'Тримає зламану руку чи ногу, поки кістка зростеться' },
   clothtie: { cat: 'med', name: 'Джгут із клаптів', need: { cloth: 2, stick: 1 }, out: ['tourniquet', 1], time: 2.5, about: 'Миттю спиняє кров на дві з половиною хвилини' },
   medkit: { cat: 'med', name: 'Польова аптечка', need: { bandage: 3, iodine: 1, painkillers: 1, cloth: 2 }, out: ['medkit', 1], time: 5, about: 'Усе потрібне в одній сумці' },
 
@@ -262,6 +275,8 @@ export const RECIPES = {
 
   // Авто
   carframe: { cat: 'car', name: 'Каркас «Січовика»', need: { scrap: 8 }, tool: 'toolbox', frame: 'zaz', time: 9, about: 'Голий кузов на рівному місці перед тобою. Далі постав на нього двигун, двері, колеса та інше' },
+  towrope: { cat: 'car', name: 'Буксирний трос', need: { rope: 3, scrap: 1 }, out: ['towrope', 1], time: 5, about: 'Візьми в руки, зачепи за бампер одного авто, тоді другого' },
+  trailer: { cat: 'car', name: 'Причіп', need: { wheel: 2, scrap: 6, board: 6, nails: 16 }, tool: 'toolbox', ride: 'trailer', time: 14, about: 'Вісімдесят клітинок на колесах: чіпляється до будь-якого авто або котиться руками' },
   cardoor: { cat: 'car', name: 'Двері авто', need: { scrap: 3 }, tool: 'toolbox', out: ['door', 1], time: 5, about: 'Підходять з будь-якого боку' },
   carhood: { cat: 'car', name: 'Капот', need: { scrap: 3 }, tool: 'toolbox', out: ['hood', 1], time: 5, about: 'Закриває двигун' },
   cartrunk: { cat: 'car', name: 'Кришка багажника', need: { scrap: 3 }, tool: 'toolbox', out: ['trunk', 1], time: 5, about: 'Для будь-якого авто' },

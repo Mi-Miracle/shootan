@@ -30,5 +30,5 @@ export function strike(world, close = false) {
   if (near) { tree = world.map.trees.filter((t) => t.brk !== undefined && !world.broken.has(t.brk) && Math.hypot(t.x - p.x, t.z - p.z) > 14 && Math.hypot(t.x - x, t.z - z) < 45).sort((m, n) => n.s - m.s)[0]; if (tree) { x = tree.x; z = tree.z; } }
   const y = world.map.terrain.height(x, z); world.emit({ type: 'bolt', x, y, z, far: true, k: r.range(0.6, 1) }); if (!near) return { x, z };
   if (tree) { smash(world, tree.brk, Math.cos(a), Math.sin(a), 6); (world.blazes ??= []).push({ id: world.newId(), x, y: y + 0.05, z, r: 1.3, t: BOLT.burn, tick: 0 }); } world.noise(x, z, BOLT.noise);
-  for (const q of ps) { const e = Math.hypot(q.x - x, q.z - z); if (e < BOLT.r && !buildingAt(world, q.x, q.z) && q.vehicle === null) world.hurt(q, BOLT.damage * (1 - e / BOLT.r), 'bolt'); } return { x, z, tree };
+  for (const q of ps) { const e = Math.hypot(q.x - x, q.z - z); if (e < BOLT.r && !buildingAt(world, q.x, q.z, q.y) && q.vehicle === null) world.hurt(q, BOLT.damage * (1 - e / BOLT.r), 'bolt'); } return { x, z, tree };
 }

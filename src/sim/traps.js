@@ -1,3 +1,4 @@
+import { railFront } from './railway.js';
 import { TRAP, BLAST } from './config.js';
 import { ITEMS } from './items.js';
 import { hash2 } from './rng.js';
@@ -42,7 +43,7 @@ export function spring(world, l, who = null) {
   if (item === 'cantrap') { l.wait = TRAP.rest; world.emit({ type: 'cans', x, y: y + 0.3, z }); world.noise(x, z, TRAP.cans, who?.gear ? who : null); if (by?.alive && by !== who && Math.hypot(by.x - x, by.z - z) < TRAP.heard) world.say(by, 'Дзвенять бляшанки: хтось зачепив сигналку'); return; }
   if (item === 'flaretrap') { world.loot.delete(l.id); const f = world.make('flare'); f.lit = true; world.placeLoot(f, x, y + 0.2, z); world.emit({ type: 'fizz', x, y, z }); world.noise(x, z, 40, null); if (by?.alive && by !== who && Math.hypot(by.x - x, by.z - z) < TRAP.seen) world.say(by, 'Спалахнула твоя світлова сигналка'); return; }
   delete l.it.armed; delete l.it.own; world.emit({ type: 'snap', x, y: y + 0.1, z }); world.noise(x, z, 16, null); if (!who) return; // капкан
-  if (who.gear) { world.hurt(who, TRAP.bite, 'trap', true); if (!who.alive) return; who.snag = 1; who.action = { type: 'unsnag', t: 0, dur: TRAP.free, label: 'Розтискаю капкан' }; if (world.rng.chance(TRAP.bone)) { who.broken = true; world.say(who, 'Капкан! Ногу зламано'); } else world.say(who, 'Капкан! Розтискаєш дуги'); }
+  if (who.gear) { world.hurt(who, TRAP.bite, 'trap', true); if (!who.alive) return; who.snag = 1; who.action = { type: 'unsnag', t: 0, dur: TRAP.free, label: 'Розтискаю капкан' }; if (world.rng.chance(TRAP.bone)) { who.broken = true; if (who.knit) delete who.knit.leg; world.say(who, 'Капкан! Ногу зламано'); } else world.say(who, 'Капкан! Розтискаєш дуги'); }
   else if (who.dead !== undefined || who.type) hurtAnimal(world, who, TRAP.beast, by ?? { id: null, kills: 0, x, z }, 0, 0); else { world.hurtZombie(who, TRAP.maim, by ?? { id: null, kills: 0, x, z }, 0, 0, 0); who.stun = Math.max(who.stun ?? 0, TRAP.hold); }
 }
 export function stepTraps(world, dt) {
@@ -55,6 +56,7 @@ export function stepTraps(world, dt) {
       if (!who) for (const z of world.zombies) if (z.state !== 'dead' && Math.abs(z.x - l.x) < 3 && hits(l, z, false) && (z.side ? !wild && hash2(z.id, l.id, 3) > TRAP.wary : !wild || z.state === 'chase')) { who = z; break; }
       if (!who && !wild) for (const a of world.animals) if (a.state !== 'dead' && Math.abs(a.x - l.x) < 3 && hits(l, a, false)) { who = a; break; }
       if (!who) for (const v of world.vehicles) if (Math.abs(v.speed) > 0.6 && Math.hypot(v.x - l.x, v.z - l.z) < (TRAPS[l.it.item].wire ? 2 : 1.5) && Math.abs(v.y - l.y) < 1) { who = v; if (l.it.item === 'landmine') for (const i of [1, 2, 3, 4]) if (v.att[`wheel${i}`] && world.rng.chance(0.5)) v.att[`wheel${i}`].flat = true; break; }
+      if (!who && l.it.item === 'landmine') for (const t of world.trains ?? []) if (Math.abs(t.v) > 1 && Math.abs(t.x - l.x) < 40 && Math.abs(t.z - l.z) < 40) { const [x, z] = railFront(world, t); if (Math.hypot(x - l.x, z - l.z) < 1.8) { who = { att: 1, wear: 1 }; break; } }
       if (who) spring(world, l, who.att && who.wear ? null : who);
     }
   }

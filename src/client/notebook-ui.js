@@ -61,7 +61,7 @@ export class NotebookUI {
   deeds(world, me) {
     const D = me.deeds ?? {}, num = (k) => { const [, , per] = DEEDS[k], v = D[k] ?? 0; return per ? (v / per).toFixed(1).replace('.', ',') : k === 'sleep' ? v.toFixed(1).replace('.', ',') : v; }, days = Math.floor((world.time - me.bornAt) / 24), hours = Math.floor((world.time - me.bornAt) % 24), line = (a, b) => `<li><span>${a}</span><b>${b}</b></li>`, fish = Object.entries(me.catches ?? {}).sort((a, b) => b[1].kg - a[1].kg);
     return `<h3>За це життя</h3><ul class="tally">${line('Прожито', `${days ? `${days} дн. ` : ''}${hours} год`)}${Object.entries(DEEDS).filter(([k]) => (D[k] ?? 0) > 0).map(([k, [n, unit]]) => line(n, `${num(k)} ${unit}`)).join('')}</ul>
-      <h3>Коди дверей</h3>${me.codes?.length ? `<ol>${me.codes.map((k) => `<li><b>${LAB_SITES[k].name}</b><p>${codeOf(k)}</p></li>`).join('')}</ol>` : '<p>Під «Агросвітом», Бурштиновим, Тінистим яром і «Сатурном» є лабораторії. Коди лежать там у службових записках.</p>'}
+      <h3>Коди дверей</h3>${me.codes?.length ? `<ol>${me.codes.map((k) => `<li><b>${LAB_SITES[k].name}</b><p>${codeOf(k)}</p></li>`).join('')}</ol>` : '<p>Під «Агросвітом», Бурштиновим, Тінистим яром і «Сатурном» є лабораторії, а під Прип\'яттю колектор. Коди лежать там у службових записках.</p>'}
       <h3>Схованки за записками</h3>${me.stashes?.length ? `<ol>${me.stashes.map((s) => `<li><b>${STASHES[s.kind].name}</b><p>«${STASHES[s.kind].text}» ${s.where}.</p></li>`).join('')}</ol>` : '<p>Записки трапляються в кишенях мертвих. Прочитай, і місце з\'явиться на мапі.</p>'}
       ${fish.length ? `<h3>Найбільша риба</h3><ul class="tally">${fish.map(([k, c]) => line(`${ITEMS[k].name}, спіймано ${c.n}`, kgText(c.kg))).join('')}</ul>` : ''}`;
   }

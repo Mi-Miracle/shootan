@@ -61,7 +61,7 @@ export function stepRadiation(world, p, dt, cover, sky, G) {
   p.dust ??= 0; p.inner ??= 0; const W = wornStats(p), M = p.meds, wet = p.open === 1 ? world.weather.rain : 0, run = p.pace > 5 ? 1.5 : 1, car = p.vehicle !== null;
   const roof = car ? 0.3 : p.open > 0.5 ? 1 : 0.35, dusty = p.field * roof + sky * 0.5, air = dusty * (1 - wet * 0.6);
   stepFilters(world, p, dt, air); p.air0 = air;
-  const settle = dusty * RAD.settle * (1 - W.seal) * run; let off = RAD.dustFade; if (wet) off += wet * RAD.rain; if (!car && !p.ride && p.y < 0.05 && world.map.terrain.height(p.x, p.z) < -0.2) off += RAD.wade * (p.field > 0.1 ? 0.2 : 1);
+  const settle = dusty * RAD.settle * (1 - W.seal) * run; let off = RAD.dustFade; if (wet) off += wet * RAD.rain; if (!car && !p.ride && (p.swim || p.y < 0.05 && world.map.terrain.height(p.x, p.z) < -0.2)) off += RAD.wade * (p.field > 0.1 ? 0.2 : 1);
   p.dust = clamp(p.dust + (settle - off) * dt, 0, 100);
   const breath = air * RAD.breath * (1 - W.hot) * run * (M.block ? 0.2 : 1); p.inner = clamp(p.inner + (breath - RAD.innerFade - (M.bind ? RAD.bind : 0)) * dt, 0, 100);
   const outer = p.field * cover * RAD.gamma * (1 - W.lead), skin = p.dust / 100 * RAD.dustDose * (1 - W.lead * 0.6), deep = p.inner / 100 * RAD.innerDose, storm = sky * RIFT.skyDose * (1 - W.lead) * (1 - W.seal * 0.55) * (1 - W.hot * 0.25);

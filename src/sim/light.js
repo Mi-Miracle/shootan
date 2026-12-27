@@ -10,7 +10,7 @@ const charge = (it) => it.charge ?? 100;
 const spare = (world, p, it) => { if (!takeItem(p, 'cells', 1)) return false; it.charge = 100; world.say(p, `${ITEMS[it.item].name}: нові батарейки`); return true; };
 /** Усі ліхтарі при гравцеві: на зброї в руках, на голові, у руках, у кишенях. */
 export function lamps(world, p) {
-  const gun = world.heldItem(p)?.att?.under, head = wornList(p).flatMap(([, g]) => [g, ...Object.values(g.att ?? {})]).filter((a) => a && ITEMS[a.item].beam), out = [];
+  const own = world.heldItem(p)?.att, gun = own?.side && ITEMS[own.side.item].beam ? own.side : own?.under, head = wornList(p).flatMap(([, g]) => [g, ...Object.values(g.att ?? {})]).filter((a) => a && ITEMS[a.item].beam), out = [];
   if (gun && ITEMS[gun.item].beam) out.push([gun, 'gun']); for (const a of head) out.push([a, 'head']); if (p.gear.carry && ITEMS[p.gear.carry.item].beam) out.push([p.gear.carry, 'hand']);
   for (const it of allItems(p)) if (ITEMS[it.item].kind === 'gadget' && ITEMS[it.item].beam && it !== p.gear.carry) out.push([it, 'pocket']); return out;
 }

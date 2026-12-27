@@ -21,7 +21,7 @@ export class CheatMenu {
     root.insertAdjacentHTML('beforeend', `<div class="cheat" id="cheat" hidden>
       <section class="c-l"><h2>Чит-меню</h2>
         <h3>Гравець</h3><div class="flags">${Object.entries(FLAGS).map(([k, [n, about]]) => `<label title="${esc(about)}"><input type="checkbox" data-flag="${k}"><span>${n}</span></label>`).join('')}</div>
-        <div class="row"><button data-do="heal">Вилікувати</button><button data-do="dose">Опромінити</button><button data-do="scorch">Опік загравою</button><button data-do="booze">Хміль</button><button data-do="hurt">Поранити</button><button data-do="fix">Полагодити речі й авто</button><button data-do="skills">Навички: усі або нічого</button></div>
+        <div class="row"><button data-do="heal">Вилікувати</button><button data-do="dose">Опромінити</button><button data-do="scorch">Опік загравою</button><button data-do="booze">Хміль</button><button data-do="down">Тяжко поранити</button><button data-do="bone">Зламати ногу, тоді руку</button><button data-do="hurt">Поранити</button><button data-do="fix">Полагодити речі й авто</button><button data-do="skills">Навички: усі або нічого</button></div>
         <h3>Набори</h3><div class="row">${Object.entries(KITS).map(([k, K]) => `<button data-kit="${k}">${K.name}</button>`).join('')}</div>
         <h3>Створити поруч</h3>
         <div class="make"><select id="ch-z" aria-label="Вид зомбі"><option value="">Будь-який зомбі</option>${opt(Object.fromEntries(Object.entries(KINDS).filter(([, K]) => !K.human)))}</select><button data-make="zombie">Один</button><button data-make="zombie" data-n="8">Вісім</button></div>

@@ -1,4 +1,5 @@
-import { HEALTH } from './config.js';
+import { LIMB, HEALTH } from './config.js';
+import { hurtBones, setBones } from './wounds.js';
 import { ITEMS } from './items.js';
 import { clamp } from './rng.js';
 import { probe, scrub, stripColour, swallow } from './radiation.js';
@@ -53,7 +54,7 @@ export const soil = (p, n) => { p.germs = Math.min(100, p.germs + n); };
 /** Джгут спиняє кров, поки не ослаб. */
 export const flowing = (p) => (p.tie > 0 ? 0 : p.bleeding);
 /** Наскільки зламана нога сповільнює: знеболювальне дає йти. */
-export const limp = (p) => (!p.broken ? 1 : p.meds.morphine ? 0.95 : p.meds.pain ? 0.7 : 0.42);
+export const limp = (p) => (!p.broken ? (p.knit?.leg ? LIMB.limp : 1) : p.meds.morphine ? 0.95 : p.meds.pain ? 0.7 : 0.42);
 export const numb = (p) => !!(p.meds.morphine || p.meds.pain);
 
 /** Крок хвороб і ліків. Повертає { dh, cause, hunger, thirst, wind }: шкода, від чого, множники голоду, спраги й відновлення сил. */
@@ -97,6 +98,7 @@ export function medTrouble(world, p, it, has) {
   if (d.needs && !has(p, d.needs)) return `Потрібно: ${ITEMS[d.needs].name}`;
   if (d.draw && p.blood < HEALTH.drawFrom) return 'Замало власної крові, щоб її здавати';
   if ((d.tie || d.patch) && !p.bleeding) return 'Кров не йде';
+  if (d.splint && !d.heal && !hurtBones(p)) return 'Кістки цілі';
   if (d.warms && p.warmth > 92) return 'Тобі й так тепло';
   if (d.test && p.bloodKnown && !world.unknownBag(p)) return `Твоя група вже відома: ${bloodName(p.bloodType)}`;
   if (d.scrub && (p.dust ?? 0) < 3) return 'Пилу на тобі немає';
@@ -118,7 +120,7 @@ export function treat(world, p, it) {
   if (d.stopBleed) { p.bleeding = 0; p.tie = 0; p.germs *= 0.7; }
   if (d.clean) { p.germs = 0; if (p.ills.wound) { if (p.ills.wound < 35) { delete p.ills.wound; world.say(p, 'Рану очищено'); } else world.say(p, 'Запущено: потрібні антибіотики'); } }
   if (d.tie) p.tie = d.tie;
-  if (d.splint && p.broken) { p.broken = false; world.say(p, 'Нога знову слухається'); }
+  if (d.splint) setBones(world, p);
   for (const [k, t] of Object.entries(d.med ?? {})) p.meds[k] = Math.min(t * 3, (p.meds[k] ?? 0) + t);
   if (d.med?.rush) { p.stamina = 100; p.winded = false; }
   if (d.raw && !d.toxic && world.rng.chance(d.dose ? 0.1 : ['potato', 'porcini', 'chanterelle', 'birchbolete', 'dough'].includes(it.item) ? 0.25 : 0.6)) fallIll(world, p, 'poison', 60); if (d.rotten && !p.ills.cholera) fallIll(world, p, 'cholera', 30);

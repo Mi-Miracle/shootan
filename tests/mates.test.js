@@ -4,6 +4,7 @@ import { ZoneMap } from '../src/sim/zone.js';
 import { World } from '../src/sim/world.js';
 import { ITEMS } from '../src/sim/items.js';
 import { Host } from '../src/net/host.js';
+import { PROTO } from '../src/net/wire.js';
 import { progress, taskAct } from '../src/sim/tasks.js';
 import { deed } from '../src/sim/journal.js';
 import { may, stepMates } from '../src/sim/mates.js';
@@ -20,7 +21,7 @@ test('Без згоди куля гравця не ранить, на дуелі
 });
 test('Утік із дуелі чи вийшов із гри: програв', () => { for (const how of ['run', 'leave']) { const [w, a, b] = pair(); w.action('a', { type: 'mate', do: 'duel', id: 'b' }); w.action('b', { type: 'mate', do: 'yes', id: 'a' }); if (how === 'run') { b.z -= 90; stepMates(w, b); } else w.leave('b'); assert.equal(a.won, 1); assert.ok(!a.duel); } });
 test('Сервер, де нападають: свого гурту й безпечної зони це не стосується', () => {
-  const [w, a, b] = pair('on'); assert.ok(may(w, a, b)); b.haven = 'x'; assert.ok(!may(w, a, b)); b.haven = null; w.action('a', { type: 'mate', do: 'team', id: 'b' }); w.action('b', { type: 'mate', do: 'yes', id: 'a' }); assert.equal(a.team, b.team); assert.ok(!may(w, a, b)); w.action('b', { type: 'mate', do: 'leave' }); assert.ok(!a.team && !b.team); for (let i = 0; i < 40 && b.alive; i++) shoot(w, a); assert.ok(!b.alive); assert.equal(b.cause, 'player');
+  const [w, a, b] = pair('on'); assert.ok(may(w, a, b)); b.haven = 'x'; assert.ok(!may(w, a, b)); b.haven = null; w.action('a', { type: 'mate', do: 'team', id: 'b' }); w.action('b', { type: 'mate', do: 'yes', id: 'a' }); assert.equal(a.team, b.team); assert.ok(!may(w, a, b)); w.action('b', { type: 'mate', do: 'leave' }); assert.ok(!a.team && !b.team); for (let i = 0; i < 40 && b.alive && !(b.down > 0); i++) shoot(w, a); assert.ok(b.down > 0, 'спершу падає пораненим'); w.action('b', { type: 'yield' }); assert.ok(!b.alive); assert.equal(b.cause, 'player');
   const [v, c, d] = pair('off'); assert.ok(!may(v, c, d)); v.action('a', { type: 'mate', do: 'duel', id: 'b' }); assert.ok(!d.asks?.length);
 });
 test('Спільне завдання: рахується разом, платять обом', () => {
@@ -29,6 +30,6 @@ test('Спільне завдання: рахується разом, платя
   w.life.visit(-690, 10900); const f = w.map.plan.folk?.find?.(() => true) ?? null; if (f) { a.tasks[0].by = b.tasks[0].by = f.id; Object.assign(a, { x: f.x, y: f.y, z: f.z + 1 }); taskAct(w, a, { do: 'finish', with: f.id, id: t.id }); assert.equal(a.tasks.length + b.tasks.length, 0); }
 });
 test('Жест і гурт видно іншому через сервер, правило теж', () => {
-  const H = new Host({ map, pvp: 'on' }), got = [[], []], cs = got.map((l) => H.connect((s) => l.push(JSON.parse(s)))); cs.forEach((c, i) => H.receive(c, JSON.stringify({ hi: 7, name: `П${i}`, token: `t${i}`.padEnd(20, 'x') }))); for (let i = 0; i < 12; i++) H.step(); H.receive(cs[0], JSON.stringify({ i: [0, [[0, 0, 0, 0, 0]]], a: [[0, { type: 'emote', k: 'wave' }]] })); H.receive(cs[0], JSON.stringify({ i: [1, [[0, 0, 0, 0, 0]]], a: [[1, { type: 'emote', k: '__proto__' }]] })); for (let i = 0; i < 12; i++) H.step();
+  const H = new Host({ map, pvp: 'on' }), got = [[], []], cs = got.map((l) => H.connect((s) => l.push(JSON.parse(s)))); cs.forEach((c, i) => H.receive(c, JSON.stringify({ hi: PROTO, name: `П${i}`, token: `t${i}`.padEnd(20, 'x') }))); for (let i = 0; i < 12; i++) H.step(); H.receive(cs[0], JSON.stringify({ i: [0, [[0, 0, 0, 0, 0]]], a: [[0, { type: 'emote', k: 'wave' }]] })); H.receive(cs[0], JSON.stringify({ i: [1, [[0, 0, 0, 0, 0]]], a: [[1, { type: 'emote', k: '__proto__' }]] })); for (let i = 0; i < 12; i++) H.step();
   const all = got[1].flatMap((m) => m.e?.p ?? []); assert.ok(all.some(([, s]) => s.emote?.k === 'wave')); assert.ok(got[1].some((m) => m.w?.rules?.pvp === 'on'));
 });

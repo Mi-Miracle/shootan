@@ -112,13 +112,14 @@ export function fillPerson(world, z) {
 // ---------- бій ----------
 /** Де зараз ворог: гравець, людина, зомбі чи звір. */
 export function mark(world, z) {
-  if (z.target !== null) { const p = world.players.get(z.target); if (p?.alive && !p.haven) return { x: p.x, y: p.y, z: p.z, eye: p.prone ? 0.32 : p.crouched ? 0.85 : 1.45, pace: p.pace ?? 0, low: p.crouched, p }; z.target = null; z.lost = 99; return null; }
+  if (z.target !== null) { const p = world.players.get(z.target); if (p?.alive && !(p.down > 0) && !p.haven) return { x: p.x, y: p.y, z: p.z, eye: p.prone ? 0.32 : p.crouched ? 0.85 : 1.45, pace: p.pace ?? 0, low: p.crouched, p }; z.target = null; z.lost = 99; return null; }
   if (z.foe && z.foe.state !== 'dead') return { x: z.foe.x, y: z.foe.y, z: z.foe.z, eye: 1, pace: z.foe.pace ?? 0, b: z.foe }; z.foe = null; return null;
 }
 function lookAround(world, z) {
   const chase = z.state === 'chase'; let best = null, bd = Infinity;
   for (const p of world.players.values()) {
-    if (!p.alive || !foeOf(z, p)) continue; const d = Math.hypot(p.x - z.x, p.z - z.z), k = sees(world, z, p, d, PEOPLE.sight * (chase ? 1.5 : 1), chase && z.target === p.id);
+    if (!p.alive || p.down > 0 || !foeOf(z, p)) continue; // лежачого не добивають
+    const d = Math.hypot(p.x - z.x, p.z - z.z), k = sees(world, z, p, d, PEOPLE.sight * (chase ? 1.5 : 1), chase && z.target === p.id);
     if (k <= 0) { if (z.target !== p.id) z.aware = Math.max(0, z.aware - 0.03); continue; } if (z.target === p.id) { z.lost = 0; z.tx = p.x; z.tz = p.z; z.vis = true; return; }
     z.aware += (0.25 + k * 2.6) * 0.25; if (z.aware >= 1) { z.vis = true; engage(world, z, p); return; } if (z.aware > 0.35 && !chase) { z.state = 'alert'; z.timer = 2.5; z.tx = p.x; z.tz = p.z; }
   }

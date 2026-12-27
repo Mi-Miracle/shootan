@@ -74,6 +74,7 @@ export function rollZombie(world, x, z, place = null) {
 /** Як часто в кишені є купони. */
 const COINS = { soldier: 0.6 };
 export function fillBody(world, z) {
+  if (z.body) { z.cargo ??= []; return; } // встав із мертвих: усе своє вже на ньому
   if (z.side) return fillPerson(world, z);
   const r = world.rng, table = JOBS[z.job].table, add = (o, n) => { for (let i = 0; i < n; i++) { const l = rollLoot(table, r), it = world.make(l.item, l.count, l), s = findSpace(o, it); if (s) putInCargo(o, it, s.x, s.y, s.r); } };
   const vest = z.att.vest, room = (it) => freeSlot(vest, it); if (vest && ITEMS[vest.item].att) { const m = world.make('magpouch'), s = r.chance(0.5) && room(m); if (s) { vest.att[s] = m; if (r.chance(0.6)) putInCargo(m, world.make('magak', 1, { ammo: r.int(3, 30) }), 0, 0, 0); } const q = world.make('radio'), c = r.chance(0.12) && room(q); if (c) vest.att[c] = q; }
@@ -96,12 +97,12 @@ export function stepZombie(world, z, dt) {
   const col = world.map.col, rng = world.rng, K = KINDS[z.kind];
   if (z.state === 'dead') { // тіло летить від удару і ковзає
     if (z.deadFor < 3) { const k = z.grounded ? Math.exp(-dt * 5) : 1; z.vx *= k; z.vz *= k; col.move(z, 0.3, 0.5, 0.3, PLAYER.gravity, dt); }
-    z.deadFor += dt; return;
+    z.deadFor += dt; if (z.body) z.deadFor = Math.min(z.deadFor, 60); return;
   }
 
   let near = null, nd = Infinity;
   for (const p of world.players.values()) {
-    const d = Math.hypot(p.x - z.x, p.z - z.z);
+    const d = Math.hypot(p.x - z.x, p.z - z.z) + (p.down > 0 ? 14 : 0); // лежачий цікавить менше, ніж той, хто на ногах
     if (p.alive && d < nd) { near = p; nd = d; }
   }
   if (!near || nd > ZOMBIE.activeRange) { z.pace = 0; return; }

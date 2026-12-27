@@ -1,4 +1,5 @@
 import { RIDES, dismount, makeRide, mount } from './rides.js';
+import { breakLimb } from './wounds.js';
 import { SKILLS, level, needFor } from './skills.js';
 import { buildFort, fortify } from './base.js';
 import { KINDS as HAPPENINGS, happen } from './happenings.js';
@@ -85,7 +86,7 @@ function kit(w, p, id) {
   for (const [i, n] of K.items) pack(w, p, full(w, i, n ?? 1)); w.tidy(p); w.say(p, `Набір «${K.name}» видано`);
 }
 function heal(w, p) {
-  const { bloodType, bloodKnown } = p; Object.assign(p, freshHealth(w.rng), { bloodType, bloodKnown, hp: 100, blood: 100, food: 100, water: 100, stamina: 100, winded: false, warmth: 90, wet: 0, broken: false, badWater: 0, rad: 0, dust: 0, inner: 0 });
+  const { bloodType, bloodKnown } = p; Object.assign(p, freshHealth(w.rng), { bloodType, bloodKnown, hp: 100, blood: 100, food: 100, water: 100, stamina: 100, winded: false, warmth: 90, wet: 0, broken: false, arm: false, knit: null, down: 0, badWater: 0, rad: 0, dust: 0, inner: 0 });
 }
 function repair(w, p) {
   const fix = (it) => { if (!it) return; if (it.cond !== undefined) { it.cond = 100; it.jam = false; } for (const a of Object.values(it.att ?? {})) fix(a); };
@@ -133,6 +134,7 @@ export function cheat(w, p, a) {
     case 'war': { // загін ворогів найближчого табору виходить на нього просто зараз
       if (!w.war) break; const s = SQUADS.filter((q) => !q.boss && w.camps[q.key]).sort((x, y) => Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z))[0], side = SIDES[w.camps[s.key]].foes.find((k) => k !== 'loner') ?? 'bandit'; const g = dispatch(w, side, s.key, { x: s.x + 150, z: s.z + 60 }); go(w, p, s.x + 95, s.z - 70); w.say(p, `${s.name}: ${SIDES[side].name}, ${g.n} людей, ідуть на штурм`); break; }
     case 'union': if (p.union) { p.union.done += 4; w.say(p, `Звання: ${RANKS[p.union.side][rankOf(p)]}`); } else { p.union = { side: 'order', since: w.time, paid: Math.floor(w.time / 24) - 1, done: 0 }; p.rep = { ...p.rep, order: 60, free: -60 }; w.say(p, 'Тепер ти у «Сторожі»'); } break;
+    case 'down': p.cheat.god = false; w.hurt(p, p.hp + 5, 'zombie'); break; case 'bone': breakLimb(w, p, p.broken ? 'arm' : 'leg'); break;
     case 'booze': tipple(w, p, 35); break;
     case 'scorch': fallIll(w, p, 'sky', (p.ills.sky ?? 0) + 35); break;
     case 'dose': p.rad = clamp((p.rad ?? 0) + 20, 0, 100); p.dust = clamp((p.dust ?? 0) + 30, 0, 100); p.inner = clamp((p.inner ?? 0) + 25, 0, 100); w.say(p, 'Доза +20, пил +30, всередині +25'); break;

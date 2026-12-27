@@ -101,9 +101,9 @@ test('зомбі заходить у будинок через двері', () =
 });
 test('поява далеко від зомбі', () => { const [w, p] = fresh(); for (let i = 0; i < 20; i++) { w.respawn(p); assert.ok(w.zombies.every((z) => Math.hypot(z.x - p.x, z.z - p.z) > 50)); } });
 
-test('голод і спрага вбивають, спорядження падає на землю', () => {
-  const [w, p] = fresh(); w.zombies = []; p.food = p.water = 0; p.hp = 1; const before = w.loot.size; run(w, 3);
-  assert.equal(p.alive, false); assert.equal(w.loot.size, before + 3); w.action('p', { type: 'respawn' }); assert.equal(p.alive, true); assert.equal(has(p, 'bandage'), 2); assert.equal(p.gear.shoulder.item, 'ak');
+test('голод і спрага вбивають, спорядження лишається на тілі', () => {
+  const [w, p] = fresh(); w.zombies = []; p.food = p.water = 0; p.hp = 1; const had = Object.values(p.gear).filter(Boolean).map((i) => i.uid); run(w, 3);
+  assert.equal(p.alive, false); const z = w.zombies.find((q) => q.body?.who === 'p'); assert.deepEqual(Object.values(z.att).filter(Boolean).map((i) => i.uid), had); w.action('p', { type: 'respawn' }); assert.equal(p.alive, true); assert.equal(has(p, 'bandage'), 2); assert.equal(p.gear.shoulder.item, 'ak');
 });
 test('бинт зупиняє кровотечу', () => {
   const [w, p] = fresh(); w.zombies = []; p.bleeding = 2; assert.ok(p.hotbar[0], 'бинт у швидкій комірці');
@@ -302,7 +302,7 @@ test('велику деталь несуть у руках: без бігу й �
 });
 test('сильний удар зриває капот справжньою річчю, каркас варять з брухту', () => {
   const [w, p, v] = crash('concrete', 17); assert.equal(v.att.hood, null); const l = [...w.loot.values()].filter((q) => q.it.item === 'hood').sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[0]; assert.deepEqual(l.it.dye, [v.type, v.color]);
-  w.leaveCar(p); w.vehicles = []; p.gear.back = w.make('milpack'); for (const i of [['toolbox', 1], ['scrap', 4], ['scrap', 4]]) w.stow(p, w.make(...i)); p.hp = 100; const r = map.roads.find((q) => q.pts.length > 5).pts; tele(w, p, r[5][0], r[5][1]); w.setInput('p', { yaw: Math.atan2(-(r[8][0] - r[5][0]), -(r[8][1] - r[5][1])) }); run(w, 0.2);
+  w.leaveCar(p); w.vehicles = []; p.gear.back = w.make('milpack'); for (const i of [['toolbox', 1], ['scrap', 4], ['scrap', 4]]) w.stow(p, w.make(...i)); p.hp = 100; p.arm = false; const r = map.roads.find((q) => q.pts.length > 5).pts; tele(w, p, r[5][0], r[5][1]); w.setInput('p', { yaw: Math.atan2(-(r[8][0] - r[5][0]), -(r[8][1] - r[5][1])) }); run(w, 0.2);
   w.action('p', { type: 'craft', id: 'carframe' }); run(w, 10); assert.equal(w.vehicles.length, 1); assert.ok(w.vehicles[0].raw && w.vehicles[0].type === 'zaz'); assert.equal(has(p, 'scrap'), 0);
 });
 test('старе збереження отримує запорожці, каркаси й деталі для старих авто', () => {

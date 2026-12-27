@@ -6,7 +6,7 @@ import { SAFE, auraAt, stainAt, stepMeters, stepRadiation } from './radiation.js
 import { ITEMS } from './items.js';
 import { fallIll, retch } from './health.js';
 import { containersOf } from './inventory.js';
-import { SEEKERS } from './relics.js';
+import { harm, SEEKERS } from './relics.js';
 import { buildingAt } from './senses.js';
 import { clamp, hash2 } from './rng.js';
 import { batter } from './wear.js';
@@ -62,14 +62,15 @@ export const finds = (p) => activator(p)?.cargo?.filter(isFind) ?? [];
 export const leaks = (p) => { const on = activator(p); return [...(p.gear.carry ? [p.gear.carry] : []), ...containersOf(p).filter((c) => c !== on && !ITEMS[c.item].shield).flatMap((c) => c.cargo)].filter(isFind); };
 /** Підсумок дії знахідок: однакові не додаються. */
 export function gifts(p) {
-  const G = { rad: 0, bleed: 1, wind: 1, quiet: 1, fall: 1, thirst: 1, hunger: 1, hurt: 1, speed: 1, seen: 1, jump: 1, ward: 1, heal: 0, blood: 0, cold: 0, sink: 0, items: new Set() }; for (const it of leaks(p)) G.rad += ITEMS[it.item].rad;
-  for (const it of finds(p)) { const d = ITEMS[it.item]; G.rad += d.rad * ITEMS[activator(p).item].leak; if (G.items.has(it.item)) continue; G.items.add(it.item); for (const k in d.gift) if (['cold', 'heal', 'blood', 'sink'].includes(k)) G[k] += d.gift[k]; else G[k] *= d.gift[k]; } return G;
+  const G = { rad: 0, bleed: 1, wind: 1, quiet: 1, fall: 1, thirst: 1, hunger: 1, hurt: 1, speed: 1, seen: 1, jump: 1, ward: 1, heal: 0, blood: 0, cold: 0, sink: 0, items: new Set(), bare: 0 }, add = (o) => { for (const k in o) if (['cold', 'heal', 'blood', 'sink'].includes(k)) G[k] += o[k]; else G[k] *= o[k]; }, seen = new Set();
+  for (const it of leaks(p)) { const d = ITEMS[it.item]; G.bare++; G.rad += d.raw ?? 0; if (d.curse && !seen.has(it.item)) { seen.add(it.item); add(d.curse); } } // гола знахідка: промені або прокляття
+  for (const it of finds(p)) { const d = ITEMS[it.item]; G.rad += d.rad * ITEMS[activator(p).item].leak; if (G.items.has(it.item)) continue; G.items.add(it.item); add(d.gift); } return G;
 }
 
 /** Крок для гравця: доза, зсуви, камертон. Повертає { dh, cause, wind, bleed, thirst, hunger }. */
 export function stepRift(world, p, dt) {
   const S = world.storm; p.rad ??= 0; if (p.mercy > 0) p.mercy -= dt;
-  if ((p.fieldIn = (p.fieldIn ?? 0) - dt) < 0) { p.fieldIn = 0.25; p.gift = gifts(p); p.field = Math.max(fieldAt(world, p.x, p.z), auraAt(world, p.x, p.z), glowAt(world, p.x, p.y + 1, p.z)); p.open = openSky(world, p); listen(world, p); stepMeters(world, p); }
+  if ((p.fieldIn = (p.fieldIn ?? 0) - dt) < 0) { p.fieldIn = 0.25; p.gift = gifts(p); if (!!p.gift.bare !== !!p.leaky) { p.leaky = !!p.gift.bare; if (p.leaky) { const it = leaks(p)[0]; world.say(p, `${ITEMS[it.item].name} без контейнера шкодить: ${harm(it.item)}`); } } p.field = Math.max(fieldAt(world, p.x, p.z), auraAt(world, p.x, p.z), glowAt(world, p.x, p.y + 1, p.z)); p.open = openSky(world, p); listen(world, p); stepMeters(world, p); }
   const G = p.gift, cover = p.vehicle !== null ? 0.5 : p.open > 0.5 ? 1 : 0.7, sky = S.k * p.open, W = stepRadiation(world, p, dt, cover, sky, G), guard = (1 - W.seal * 0.6) * (1 - W.hot * 0.2) * (1 - W.lead * 0.5);
   const out = { dh: 0, cause: null, wind: G.wind * W.breath, bleed: G.bleed, thirst: G.thirst, hunger: G.hunger };
   if (p.rad > RIFT.hurtAt) { out.dh -= RIFT.hurt * (p.rad - RIFT.hurtAt) / (100 - RIFT.hurtAt); out.cause = 'rad'; out.wind *= 0.75; if ((p.vomitRad = (p.vomitRad ?? 20) - dt) < 0 && p.rad > 60 && !p.meds.settle) { p.vomitRad = world.rng.range(25, 50); retch(world, p, { food: 5, water: 6, blood: p.rad > 80 ? 2 : 0 }); } }

@@ -137,7 +137,7 @@ export function fitOut(K) {
   for (const s of SIDES) add(b('matte', 0.4, 0.012, 0.44, '#1b1c1c', [s * Math.abs(sx), floor + 0.012, dz + 0.1], [0, 0, 0], 0.005), ...[-3, -2, -1, 0, 1, 2, 3].map((i) => b('matte', 0.35, 0.006, 0.012, '#2c2e2e', [s * Math.abs(sx), floor + 0.019, dz + 0.1 + i * 0.055], [0, 0, 0], 0.002)));
 
   // ---------- двері зсередини ----------
-  const top = (z) => Math.min(S.belt, c.top(z)) - 0.012, low = (z) => { let y = S.sill + 0.1; for (const k of [-V.base / 2, V.base / 2]) { const f = arch ** 2 - (z - k) ** 2; if (f > 0) y = Math.max(y, V.wheelR + Math.sqrt(f) + 0.02); } return y; };
+  const top = (z) => Math.min(S.belt, c.top(z)) - 0.012, low = (z) => { let y = S.sill + 0.1; for (const k of [-V.base / 2, V.base / 2]) { const f = arch ** 2 - (z - k) ** 2; if (f > 0) y = Math.max(y, V.wheelR + (S.lift ?? 0) + Math.sqrt(f) + 0.02); } return y; };
   S.doors.forEach(([z0, z1], n) => { for (const s of SIDES) {
     const put = (...l) => to(`${n ? 'rear' : 'door'}${s < 0 ? 'L' : 'R'}`, ...l), M = L.side(s), za = z0 + 0.035, zb = z1 - 0.03, x = (z, y, d) => M(z, y)[0] - s * d, ay = Math.max(seatY + 0.13, S.belt - 0.27), zm = mix(za, zb, 0.55), al = Math.min(0.42, (zb - za) * 0.5); if (zb - za < 0.3) continue;
     put(lining(M, s, za, zb, low, top, 0.062, T.door), b('matte', 0.055, 0.05, al, T.side, [x(zm, ay, 0.085), ay, zm], [0, 0, 0], 0.02), b(old ? 'metal' : 'matte', 0.012, 0.022, 0.11, old ? CH : T.trim[1], [x(za + 0.2, ay + 0.1, 0.075), ay + 0.1, za + 0.17], [0, 0, 0], 0.005), b(tm === 'paint' ? 'metal' : tm, 0.007, 0.03, zb - za - 0.14, tc, [x(zm, ay + 0.06, 0.066), ay + 0.055, (za + zb) / 2], [0, 0, 0], 0.003));

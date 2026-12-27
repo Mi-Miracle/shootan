@@ -1,5 +1,5 @@
 import { ITEMS } from './items.js';
-import { ease } from './skills.js';
+import { can, ease } from './skills.js';
 import { deft } from './sundries.js';
 
 /*
@@ -18,4 +18,4 @@ export function benchesAt(world, p) {
   for (const c of world.map.col.near(p.x, p.z, BENCH.reach)) { const o = c.brk !== undefined && !c.gone && world.map.breakables[c.brk], b = o && !o.ruin && FIXED[o.kind]; if (b && Math.abs(o.y - p.y) < 1.5) S.add(b); } return [...S].sort();
 }
 /** Скільки секунд робитиметься. */
-export const craftTime = (p, R) => R.time * (p.benches?.some((b) => BENCHES[b].cats.includes(R.cat)) ? BENCH.speed : 1) * deft(p, 'craft') * ease(p, 'repair', 'craft');
+export const craftTime = (p, R) => R.time * (can(p, 'anywhere') || p.benches?.some((b) => BENCHES[b].cats.includes(R.cat)) ? BENCH.speed : 1) * deft(p, 'craft') * ease(p, 'repair', 'craft');

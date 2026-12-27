@@ -74,9 +74,13 @@ export const BEAST = { keen: 3, rage: 1.3, rageAt: 0.45, plate: 0.35, shell: 0.2
 // Випадкові події (happenings.js). first, every: секунд до першої й між подіями; far, close: за скільки метрів від гравця; haven, home: не ближче до безпечних зон і домів; hours: ігрових годин до прибирання; relic: шанс артефакту в супутнику; thanks: повага бродяг за порятунок
 export const HAPPEN = { first: [260, 460], every: [420, 840], far: [150, 300], close: [95, 130], haven: 190, home: 170, hours: 11, relic: 0.35, thanks: 12 };
 // Навички (skills.js). base, curve: досвід на рівень l це base × l^curve; keep: частка після смерті; gain: найбільший вплив на десятому рівні; xp: скільки дає одна справа; sneakBy: як близько має бути ворог
-export const SKILL = { base: 28, curve: 1.9, keep: 0.65, sneakBy: 24, gain: { spread: 0.4, kick: 0.35, reload: 0.3, jam: 0.5, wrench: 0.4, care: 0.5, craft: 0.25, medic: 0.4, last: 0.5, mend: 12, seen: 0.3, step: 0.4, stab: 1,
-  drain: 0.35, wind: 0.4, thrift: 0.2, blow: 0.35, tire: 0.35, load: 0.5, fuel: 0.25, crash: 0.4, skin: 0.4, trophy: 0.5, bite: 0.35, pluck: 0.4, yield: 0.5, pick: 0.4, snap: 0.5, dish: 0.3 }, xp: { hit: 5, head: 11, wrench: 12, care: 9, service: 22, craft: 0.7, med: 11, sneak: 0.9, stab: 16, run: 0.16, blow: 4, road: 0.012, skin: 14, fish: 12, pluck: 3, reap: 6, pick: 16, fail: 4, meal: 5 } };
+export const SKILL = { base: 16, curve: 1.8, keep: 0.65, sneakBy: 24, gain: { spread: 0.65, kick: 0.6, reload: 0.5, jam: 0.8, wrench: 0.6, care: 1, craft: 0.5, medic: 0.6, last: 1, mend: 30, seen: 0.5, step: 0.65, stab: 2,
+  drain: 0.55, wind: 1, thrift: 0.4, blow: 1, tire: 0.6, load: 0.85, fuel: 0.45, crash: 0.65, skin: 0.65, trophy: 0.8, bite: 0.6, pluck: 0.6, yield: 0.8, pick: 0.65, snap: 0.75, dish: 0.6 },
+  // вміння: skull і hip множники, spare шанс заощадити, regen здоров'я за секунду, second [сили, перерва], stagger секунд, thick частка удару, full годин без голоду
+  perk: { skull: 1.33, hip: 0.5, spare: 0.5, regen: 2, blood: 3, second: [50, 90], stagger: 1.5, thick: 0.75, tasty: [30, 8], full: 600 }, xp: { hit: 5, head: 11, wrench: 12, care: 9, service: 22, craft: 0.7, med: 11, sneak: 0.9, stab: 16, run: 0.16, blow: 4, road: 0.012, skin: 14, fish: 12, pluck: 3, reap: 6, pick: 16, fail: 4, meal: 5 } };
 // Власний дім (base.js). area: найбільша будівля, м²; yard: на скільки метрів навколо хати можна будувати; reach: як далеко сягає погляд; door, gate: найширший проріз; most: речей на дім; chest: сітка скрині; tank, burn: пальне генератора, літрів і літрів за ігрову годину; calm: не ближче цього з'являються зомбі; back: гніздо звуків
+/** Двері будівель: частка зачинених спершу, як далеко дістати, як голосно, раз на скільки секунд грюкає зомбі й скільки шкодить стулці. */
+export const DOORS = { shut: 0.5, reach: 2.3, noise: 7, knock: 0.95, claw: [22, 38] };
 export const BASE = { area: 420, yard: 24, reach: 2.8, door: 1.75, gate: 5.6, most: 90, chest: [10, 9], tank: 40, burn: 0.9, calm: 9, take: 2.6 };
 // Охоронний пристрій і кодові замки (guard.js). ring: на скільки метрів навколо хати територія; room: те саме для квартири; near: коли господар дізнається про чужого, tell: не частіше ніж раз на стільки секунд; tries, wait: спроб і секунд блокування; noise: як голосно кричить замок
 export const GUARD = { ring: 6, room: 0.1, near: 5, tell: 60, tries: 3, wait: 30, noise: 30 };
@@ -180,7 +184,7 @@ export const HAVEN = { reach: 52, rim: 20, aim: [0.7, 1.5], hit: 0.66, damage: 6
 export const TRADE = { fob: 180, gas: 60, sell: [0.45, 0.55], buy: [1.25, 1.1], odd: 0.3, trust: 20000, want: 1.7, wants: 3, reach: 3.7, grudge: 1, fix: 0.95, fuel: 6, car: 9, heal: 25, wash: 30, purge: 9, meal: 45, back: 40 };
 
 // Посадка в авто й вихід (seats.js), секунди. time: сісти чи встати; shut: двері зачиняться за сидячим; wait: скільки вони чекають відчинені зсередини; leap: за скільки повторити E, щоб вистрибнути на ходу.
-export const SEATS = { time: 0.95, leap: 2 };
+export const SEATS = { time: 0.95, jump: 0.5, coast: 14 }; // jump: стрибок на ходу, coast: скільки секунд покинуте на ходу авто ще котиться
 
 /**
  * Життя Зони (war.js) і тактика (tactics.js). groups: скільки загонів якої сторони ходить мапою; pace: м/с на марші; show, hide: з якої відстані до гравця загін стає живими людьми і коли знову згортається;

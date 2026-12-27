@@ -155,7 +155,12 @@ export function buildZone(map, scene, renderer, sky) {
   const sync = (w) => {
     if (w !== world) { picks.reset(); world = w; for (const ci of [...patches.keys()]) drop(ci); work = null; seenBroken = 0; }
     if (seenBroken !== w.broken.size) { let i = 0; for (const id of w.broken) if (i++ >= seenBroken) patches.get(Math.floor(id / 16384))?.flip(id, true, w.broken); seenBroken = w.broken.size; }
-    picks.update(w);
+    picks.update(w); doors(w);
+  };
+  // Двері, яких хтось торкався: стулка плавно йде до свого місця
+  let doorAt = 0; const doors = (w) => {
+    const now = performance.now(), dt = Math.min(0.1, (now - doorAt) / 1000); doorAt = now;
+    for (const [id, open] of w.doors) { const p = patches.get(Math.floor(id / 16384)); if (!p) continue; const A = (p.doorK ??= new Map()), was = A.get(id), o = map.breakables[id]; if (!o?.leaf || was === open || w.broken.has(id)) continue; const from = was ?? 1 - open, k = open > from ? Math.min(1, from + dt * 2.6) : Math.max(0, from - dt * 3.2); A.set(id, k); p.swing(o, k * k * (3 - 2 * k)); }
   };
   const look = (id) => patches.get(Math.floor(id / 16384))?.look(id) ?? [];
   const update = (cam) => {

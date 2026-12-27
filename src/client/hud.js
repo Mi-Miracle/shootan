@@ -3,7 +3,7 @@ import { homeOf } from '../sim/base.js';
 import { knownTo } from '../sim/happenings.js';
 import { ITEMS } from '../sim/items.js';
 import { allItems, countItem, hasItem } from '../sim/inventory.js';
-import { footing, VEHICLES, carTrouble } from '../sim/vehicles.js';
+import { footing, VEHICLES, carTrouble, gearsOf, manual } from '../sim/vehicles.js';
 import { has } from '../sim/survival.js';
 import { ILLS, illName, stage } from '../sim/health.js';
 import { filterLeft, filtersOf, meterOf, reading } from '../sim/radiation.js';
@@ -17,7 +17,7 @@ import { KeysUI } from './keys-ui.js';
 import { MatesUI } from './mates-ui.js';
 import { CarUI } from './car-ui.js';
 import { PaintUI } from './paint-ui.js';
-import { kmh } from '../sim/cabin.js';
+import { kmh, revs } from '../sim/cabin.js';
 import { RadioUI, myRadio } from './radio-ui.js';
 import { TradeUI } from './trade-ui.js';
 import { havenBy } from '../sim/haven.js';
@@ -51,7 +51,7 @@ export class Hud {
         <div class="act" id="act"><span></span><div><i></i></div></div>
         <div class="stats">${Object.entries(SHAPES).map(([k, d]) => `<div class="st" id="s-${k}"><u></u><svg viewBox="0 0 24 24"><defs><clipPath id="c-${k}"><rect x="0" y="0" width="24" height="24"/></clipPath></defs><path class="bg" d="${d}"/><path class="fg" d="${d}" clip-path="url(#c-${k})"/></svg></div>`).join('')}</div>
         <div class="ills" id="ills"></div><div class="sense" id="sense"><div id="eye"><svg viewBox="0 0 24 24"><path d="${EYE}"/></svg><i></i></div><div id="ear"><svg viewBox="0 0 24 24"><path d="${EAR}"/></svg><i></i></div></div><div class="stam"><i id="stam"></i></div><div class="stam lung" id="lung"><i></i></div><div class="bar" id="bar"></div>
-        <div class="dash" id="dash" hidden><div class="spd"><b id="d-s">0</b>км/год</div><div class="meter"><i id="d-f"></i></div><p id="d-t"></p><p class="k"><kbd>E</kbd><span id="d-out">двері, тримати: вийти</span> <span class="drv"><kbd>R</kbd>двигун</span> <kbd>Alt</kbd>меню авто <kbd>V</kbd>камера <span class="drv"><kbd>F</kbd>фари <kbd>H</kbd>сигнал <kbd>Пробіл</kbd>ручник</span><span class="psg"><kbd>1</kbd><kbd>2</kbd>зброя у вікно</span></p></div>
+        <div class="dash" id="dash" hidden><div class="spd"><b id="d-s">0</b>км/год</div><b id="d-g" class="gear drv" title="Передача"></b><div class="meter"><i id="d-f"></i></div><p id="d-t"></p><p class="k"><kbd>E</kbd><span id="d-out">двері, тримати: вийти</span> <span class="drv"><kbd>R</kbd>двигун <kbd>Shift</kbd><kbd>Ctrl</kbd>передачі</span> <kbd>Alt</kbd>меню авто <kbd>V</kbd>камера <span class="drv"><kbd>F</kbd>фари <kbd>H</kbd>сигнал <kbd>Пробіл</kbd>ручник</span><span class="psg"><kbd>1</kbd><kbd>2</kbd>зброя у вікно</span></p></div>
       </div>
       <nav class="tabs" id="tabs" hidden><button data-t="inv">Інвентар</button><button data-t="notes">Блокнот</button><button data-t="radio">Рація</button><button data-t="map">Мапа</button><button data-t="">Закрити</button></nav>
       <div class="nap" id="nap"></div>
@@ -105,7 +105,7 @@ export class Hud {
     const gps = has(me, 'compass'), chart = has(me, 'map'), rig = !!myRadio(me); this.set('rg', rig, (v) => { this.$('tabs').querySelector('[data-t="radio"]').disabled = !v; }); this.set('gp', gps, (v) => { this.$('compass').hidden = !v; }); this.set('mp', chart, (v) => { this.$('tabs').querySelector('[data-t="map"]').disabled = !v; });
     this.set('bar', bar, (v) => { this.$('bar').innerHTML = v; });
     this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; }); if (car) this.set('dout', doorOpen(car, exitDoor(car, me.seat ?? 'seat')), (v) => { this.$('d-out').textContent = v ? 'зачинити двері, тримати: вийти' : 'двері, тримати: вийти'; });
-    if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.car.update(car, world.ticks); this.$('dash').classList.toggle('in', !!this.inside); this.$('dash').classList.toggle('pass', car.driver !== me.id); this.set('ds', Math.round(kmh(car)), (v) => { this.$('d-s').textContent = v; }); this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad || (car.cut && car.driver !== null && 'Двигун заглушено. R: завести') || (car.driver !== null && footing(world, car)) || (this.inside ? '' : `${D.name}: ${D.electric ? `заряд ${Math.round(car.fuel / D.tank * 100)}%` : `пальне ${Math.round(car.fuel)} л`}, стан ${Math.round(car.hp)}%`), (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
+    if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.car.update(car, world.ticks); this.$('dash').classList.toggle('in', !!this.inside); this.$('dash').classList.toggle('pass', car.driver !== me.id); this.set('ds', Math.round(kmh(car)), (v) => { this.$('d-s').textContent = v; }); { const R = revs(car); this.set('dg', !R.gear ? 'N' : R.gear < 0 ? 'R' : D.electric ? 'D' : `${R.gear}${manual(car) && R.gear < gearsOf(car.type) && R.rpm > 0.78 ? '+' : manual(car) && R.gear > 1 && R.rpm < 0.24 ? '-' : ''}`, (v) => { const e = this.$('d-g'); e.textContent = v.replace('+', '▲').replace('-', '▼'); e.classList.toggle('hot', v.endsWith('+')); }); } this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad || (car.cut && car.driver !== null && 'Двигун заглушено. R: завести') || (car.driver !== null && footing(world, car)) || (this.inside ? '' : `${D.name}: ${D.electric ? `заряд ${Math.round(car.fuel / D.tank * 100)}%` : `пальне ${Math.round(car.fuel)} л`}, стан ${Math.round(car.hp)}%`), (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
     this.me = me; this.cheats.step(); this.inv.update(world, me, t); this.notes.update(world, me); this.rig.update(world, me); this.shop.update(world, me); if (!this.mapv.el.hidden) { this.mapv.events = knownTo(world, me); this.mapv.home = homeOf(world, me); this.mapv.camps = world.camps; this.mapv.draw(me, lastCar, gps); }
     this.set('pr', prompt, (v) => { this.$('prompt').innerHTML = v; }); this.set('sc', scope, (v) => { const l = this.$('lens'); l.hidden = !v; l.className = `lens ${v === true ? '' : v || ''}`; });
     const a = me.action, A = this.$('act'), meat = !a && me.roasting && me.gear.carry; this.set('ac', !!a || !!meat, (v) => A.classList.toggle('on', v)); if (a) { A.firstChild.textContent = a.label ?? (a.type === 'reload' ? 'Перезарядка' : a.type === 'unjam' ? 'Усуваю заклин' : a.type === 'check' ? 'Дивлюся, скільки набоїв' : ITEMS[a.item]?.name ?? ''); A.querySelector('i').style.width = `${(a.bar ?? (a.type === 'fish' ? 0 : a.t / a.dur)) * 100}%`; this.set('tens', a.bar > 0.8 ? 2 : a.hard ? 1 : 0, (v) => { A.classList.toggle('taut', v === 2); A.classList.toggle('pulls', v === 1); }); } else if (meat) { const raw = meat.item === 'skewraw'; A.firstChild.textContent = raw ? 'Смажиться' : 'Готово. Забирай, бо згорить'; A.querySelector('i').style.width = `${Math.min(1, (meat.heat ?? 0) / (raw ? CAMP.stick : CAMP.stickBurn)) * 100}%`; }

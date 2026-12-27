@@ -16,6 +16,6 @@ function clock(p, v, dt) {
 export const settle = (id) => clocks.delete(id);
 /** { eye: [x, y, z], turn: куди дивиться тіло відносно авто, k, at: де стоїть, S: очі на сидінні, side: -1 лівий борт }. dt = 0: лише глянути. */
 export function boarding(p, v, dt = 0) {
-  const c = clock(p, v, dt), q = sat(c.t / SEATS.time), k = c.out ? 1 - q : q, u = ease(k), { S, at, side } = c, V = VEHICLES[v.type], M = [side * (V.wid / 2 - 0.12), Math.min(S[1] + 0.02, V.h - 0.22), (exitAt(v, c.seat) + S[2]) / 2], O = [at[0], at[1] + 1.65, at[2]];
+  const c = clock(p, v, dt), q = sat(c.t / (p.board?.fast ? SEATS.jump : SEATS.time)), k = c.out ? 1 - q : q, u = ease(k), { S, at, side } = c, V = VEHICLES[v.type], M = [side * (V.wid / 2 - 0.12), Math.min(S[1] + 0.02, V.h - 0.22), (exitAt(v, c.seat) + S[2]) / 2], O = [at[0], at[1] + 1.65, at[2]];
   return { eye: O.map((o, i) => { const m = 2 * M[i] - (o + S[i]) / 2; return o * (1 - u) ** 2 + 2 * m * u * (1 - u) + S[i] * u * u; }), turn: (c.out ? -1.15 : 0.95) * side * (1 - ease(sat(k * 1.15))), k, at, S, side, out: c.out };
 }

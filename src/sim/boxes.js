@@ -71,7 +71,7 @@ const WATER = { house: 0.035, bighouse: 0.05, panel: 0.05, shop: 0.06 };
 export function placeStores({ buildings, props, terrain, isRoad }, near, add, least = {}, table = AROUND, salt = 57) { // least: скільки щонайменше має бути на всій мапі
   const spots = [];
   for (const b of buildings) {
-    const A = table[b.type], I = b.inside; if (!A || !I || b.home) continue; const r = makeRng(Math.floor(hash2(b.x * 3, b.z * 3, salt) * 2 ** 31)), doors = [...(b.doors ?? []).map((d) => [d.ox ?? d.x, d.oz ?? d.z, d.ix ?? d.x, d.iz ?? d.z]), ...(b.leaves ?? []).map((l) => [l.x, l.z, l.x, l.z])];
+    const A = table[b.type], I = b.inside; if (!A || !I || b.home) continue; const r = makeRng(Math.floor(hash2(b.x * 3, b.z * 3, salt) * 2 ** 31)), doors = [...(b.doors ?? []).map((d) => [d.ox ?? d.x, d.oz ?? d.z, d.ix ?? d.x, d.iz ?? d.z]), ...(b.leaves ?? []).filter((l) => !l.late).map((l) => [l.x, l.z, l.x, l.z])];
     const put = (type, out) => {
       const [w, h, d] = SIZES[type], gap = out ? (type === 'waterpump' ? r.range(2.5, 5) : 0.3) : 0.14;
       for (let i = 0; i < 26; i++) {

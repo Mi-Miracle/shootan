@@ -1,3 +1,4 @@
+import { settleDoors } from '../sim/doors.js';
 import { TICK, hourLength } from '../sim/config.js';
 import { World } from '../sim/world.js';
 import { settleFort } from '../sim/base.js';
@@ -33,6 +34,7 @@ export class Replica {
     this.since = 0; if (first || Math.abs(m.t - NET.delay - this.clock) > 40) this.clock = m.t - NET.delay; this.tick = m.t; w.ticks = m.k; if (m.who) this.who = m.who;
     if (m.w) for (const [k, v] of Object.entries(m.w)) w[k] = unwrap(v);
     if (m.b) for (const id of m.b) { w.broken.add(id); const o = this.map.breakables[id]; if (o) for (const c of o.cols) c.gone = true; }
+    if (m.w?.doors) settleDoors(w, [...w.doors.keys()].map((id) => this.map.breakables[id]).filter(Boolean));
     if (m.x) for (const [kind, l] of Object.entries(m.x)) for (const id of l) this.drop(kind, id);
     if (m.e) for (const [kind, l] of Object.entries(m.e)) for (const [id, set, gone] of l) this.merge(kind, id, set, gone, m.t);
     if (m.x || m.e) this.lists(new Set([...Object.keys(m.x ?? {}), ...Object.keys(m.e ?? {})])); this.own(m, first); if (m.ev) this.events.push(...m.ev);

@@ -18,7 +18,7 @@ test('Рамка лягає кутами на кути монітора', () => 
   const q = [[100, 50], [420, 80], [400, 300], [90, 240]], m = warp(640, 360, q), at = (x, y) => { const w = m[3] * x + m[7] * y + m[15]; return [(m[0] * x + m[4] * y + m[12]) / w, (m[1] * x + m[5] * y + m[13]) / w]; };
   [[0, 0], [640, 0], [640, 360], [0, 360]].forEach(([x, y], i) => at(x, y).forEach((v, k) => assert.ok(Math.abs(v - q[i][k]) < 1e-6)));
 });
-test('Магнітола грає ролик: лише справжній номер, назовні не чути', () => {
+test('Магнітола грає ролик: лише справжній номер, а коли всі вийшли, вона грає далі', () => {
   const w = new World({ map: generateZone(), seed: 2 }), p = w.addPlayer(1), v = makeCar(w, { type: 'raptor', x: 900, z: 8200, yaw: 0 }, true); w.vehicles = [v]; w.enterCar(p, v, 'pass', true); const put = (id) => cabinAct(w, p, { do: 'radio', what: 'tube', id });
-  put('<script>'); put(5); put(null); assert.ok(!v.radio?.vid); put(ID); assert.deepEqual([v.radio.src, v.radio.vid, v.radio.on], [3, ID, true]); assert.equal(radioRange(v), 0); cabinAct(w, p, { do: 'radio', what: 'src', n: 0 }); assert.ok(radioRange(v) > 0); assert.equal(deckOf(v).vid, ID, 'пам\'ятає ролик');
+  put('<script>'); put(5); put(null); assert.ok(!v.radio?.vid); put(ID); assert.deepEqual([v.radio.src, v.radio.vid, v.radio.on], [3, ID, true]); assert.ok(radioRange(v) > 0); w.leaveCar(p); for (let i = 0; i < 60; i++) w.step(0.05); assert.ok(v.radio.on && v.radio.src === 3, 'вийшли: не вимкнулась'); w.enterCar(p, v, 'pass', true); cabinAct(w, p, { do: 'radio', what: 'src', n: 0 }); assert.ok(radioRange(v) > 0); assert.equal(deckOf(v).vid, ID, 'пам\'ятає ролик');
 });

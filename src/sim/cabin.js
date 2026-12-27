@@ -3,12 +3,13 @@ import { broadcast } from './radio.js';
 import { patrol } from './paints.js';
 import { hash2 } from './rng.js';
 import { agape } from './seats.js';
-import { VEHICLES, carTrouble, chargeOf, live, rpmOf } from './vehicles.js';
+import { VEHICLES, carTrouble, chargeOf, gearsOf, live, manual, pickGear, rpmOf } from './vehicles.js';
 
 /*
  * Усе, що водій робить за кермом: світло, повороти, сигнал, магнітола, двигун. Дія cabin: { do, n }, лише для того, хто сидить за кермом.
  * v.lights ближнє, v.high дальнє, v.blink: 'L' | 'R' | 'H' (аварійка), v.dome світло в салоні, v.horn сигнал натиснуто, v.cut двигун заглушено, v.km пробіг за гру.
  * v.beacon: блимавки поліцейського авто, 1 лише світло, 2 разом із сиреною (вигляд police у paints.js).
+ * v.man: ручна коробка (do: 'gearbox', так каже налаштування водія), v.sel вибрана передача, Shift вища й Ctrl нижча (do: 'shift', n: 1 або -1).
  * v.radio: { on, src: звідки грає, st: номер станції Зони, vol: 1..10, tr: з якого запису теки, t0: коли його ввімкнено (world.ticks), mix: зерно мішанки, net: номер справжньої станції }.
  * Музику складає src/client/tunes.js, теку й потоки роздає tools/media.mjs, тут лише хто й на скільки метрів її чує.
  */
@@ -28,7 +29,7 @@ export function onTape(r, tracks, ticks) {
   while (t >= len(l[k])) { t -= len(l[k]); k = (k + 1) % l.length; } return { i: l[k], at: t, k };
 }
 /** На скільки метрів чути магнітолу: крізь зачинені вікна менше. */
-export const radioRange = (v) => { const r = deckOf(v); return r.on && live(v) && srcOf(r) !== 'tube' ? (CABIN.near + r.vol * CABIN.loud) * (v.open?.win || agape(v) ? 1 : CABIN.shut) : 0; };
+export const radioRange = (v) => { const r = deckOf(v); return r.on && live(v) ? (CABIN.near + r.vol * CABIN.loud) * (v.open?.win || agape(v) ? 1 : CABIN.shut) : 0; };
 /** Чи крутиться двигун. */
 export const running = (v) => v.idle > 0 || (v.driver !== null && !v.cut && !carTrouble(v));
 /** Передача й оберти 0..1: для стрілки тахометра і для звуку. */
@@ -43,6 +44,8 @@ export function cabinAct(world, p, a) {
   if (a.do === 'engine') {
     if (v.cut) { const bad = carTrouble(v); if (bad) return say(bad); v.cut = false; spark(v); world.emit({ type: 'start', ...at(v), kind: v.type }); world.noise(v.x, v.z, 30, p); } else { if (carTrouble(v)) return say(carTrouble(v)); v.cut = true; v.throttle = 0; world.emit({ type: 'stall', ...at(v) }); } return;
   }
+  if (a.do === 'gearbox') { v.man = !!a.n; v.sel = v.gear > 0 ? v.gear : 1; return; }
+  if (a.do === 'shift') { if (!manual(v)) return gearsOf(v.type) > 1 ? undefined : say('У цього авто одна передача'); const no = pickGear(v, a.n > 0 ? 1 : -1); if (no) return say(no); world.emit({ type: 'gear', player: p.id, n: v.sel }); return; }
   if (!power) return say(v.att.battery ? 'Акумулятор сів: у салоні все мертве' : 'Немає акумулятора: у салоні все мертве');
   switch (a.do) {
     case 'lights': { const n = a.n === undefined ? (!v.lights ? 1 : v.high ? 0 : 2) : a.n | 0; v.lights = n > 0; v.high = n > 1; return click(); }
@@ -53,7 +56,7 @@ export function cabinAct(world, p, a) {
       const r = (v.radio ??= deckOf(v)), n = Number.isFinite(a.n) ? Math.round(a.n) : 0;
       if (a.what === 'power') { r.on = !r.on; r.t0 = world.ticks ?? 0; } else if (a.what === 'vol') r.vol = Math.max(1, Math.min(10, n)); else if (a.what === 'st') { r.st = Math.max(0, Math.min(WAVES.length - 1, n)); r.src = 0; r.on = true; }
       else if (a.what === 'src') { r.src = Math.max(0, Math.min(SOURCES.length - 1, n)); r.t0 = world.ticks ?? 0; r.on = true; } else if (a.what === 'tape') { r.src = 1; r.tr = Math.max(0, Math.min(1999, n)); r.t0 = world.ticks ?? 0; r.on = true; } else if (a.what === 'net') { r.src = 2; r.net = Math.max(0, Math.min(499, n)); r.on = true; }
-      else if (a.what === 'tube') { if (typeof a.id !== 'string' || !/^[\w-]{11}$/.test(a.id)) return; r.src = 3; r.vid = a.id; r.t0 = world.ticks ?? 0; r.on = true; } // ролик: лише номер, чутно тільки в салоні
+      else if (a.what === 'tube') { if (typeof a.id !== 'string' || !/^[\w-]{11}$/.test(a.id)) return; r.src = 3; r.vid = a.id; r.t0 = world.ticks ?? 0; r.on = true; } // ролик: лише номер
       else if (a.what === 'mix') { r.mix = r.mix ? 0 : 1 + Math.floor((world.ticks ?? 0) * 60) % 9973; r.tr = Math.max(0, Math.min(1999, n)); r.t0 = world.ticks ?? 0; } else if (a.what === 'step') { r.st = (r.st + (n < 0 ? -1 : 1) + WAVES.length) % WAVES.length; r.on = true; } else return;
       if (a.what !== 'vol') v.newsT = 1.5; return click();
     }

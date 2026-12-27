@@ -44,6 +44,7 @@ export const TABS = [
     { k: 'invert', name: 'Перевернути миш угору-вниз', type: 'flag', def: false },
     { k: 'raw', name: 'Миша без прискорення Windows', type: 'flag', def: false },
     { k: 'aimkey', name: 'Підняти зброю', type: 'pick', def: 'hold', opts: [['hold', 'Поки тримаю ПКМ'], ['tap', 'Натиснув ПКМ: підняв чи опустив']] },
+    { k: 'gearbox', name: 'Коробка передач в авто', type: 'pick', def: 'hand', opts: [['hand', 'Ручна: Shift вище, Ctrl нижче'], ['auto', 'Автомат']], tip: 'Задню вмикає S, коли авто стоїть, а першу W' },
     { k: 'runkey', name: 'Біг', type: 'pick', def: 'hold', opts: [['hold', 'Поки тримаю'], ['tap', 'Натиснув: біжу, доки не спинюся']] },
   ]],
   ['game', 'Екран і гра', [

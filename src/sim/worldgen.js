@@ -1,3 +1,4 @@
+import { doorCols } from './doors.js';
 import { adopt, placeOrchard, sowWild } from './wild.js';
 import { BREAK, WORLD, LOOT } from './config.js';
 import { SAFES, placeStores } from './boxes.js';
@@ -415,6 +416,7 @@ export function generateWorld(cfg = WORLD) {
   for (let i = 0; i < 9; i++) { const s = spawns[Math.floor(i / 9 * spawns.length)], l = Math.hypot(s.x, s.z), k = (l + 3) / l; props.push({ type: 'boat', x: s.x * k, y: terrain.height(s.x * k, s.z * k) - 0.05, z: s.z * k, rot: Math.atan2(s.x, s.z) + rng.range(-0.5, 0.5) }); }
   bushes.push(...extra); placeStores({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c), { waterpump: 3, seabox: 2, ammobox: 4 }); placeOrchard({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c)); placeStores({ buildings, props, terrain, isRoad }, (x, z, r) => col.near(x, z, r), (c) => col.add(c), {}, SAFES, 91); const soft = new Colliders(terrain), breakables = makeBreakables({ buildings, props, wells, trees, rocks, bushes }, (c) => soft.add(c));
   sowWild({ trees, bushes, buildings, terrain, isRoad }); adopt(breakables, trees, bushes);
+  for (const c of doorCols(breakables)) col.add(c);
   const panes = breakables.filter((o) => o.flat);
   return { cfg, terrain, col, places, buildings, wells, pumps, props, wires, roads, isRoad, trees, bushes, rocks, breakables, panes, soft, lootSpots, carSpots, spawns, ladders: buildings.flatMap((b) => b.ladders) };
 }
@@ -435,18 +437,20 @@ export function makeBreakables({ buildings, props, wells, trees, rocks, bushes }
     for (const c of o.cols) c.brk = o.id; breakables.push(o); return o;
   };
   const flat = (kind, p, w, h) => { const o = breaks(kind, p, [], { w, h, flat: true }); return o; };
+  const leaf = (l) => { // двері: площина від завіс; авто їх зносить, решту веде doors.js
+    const o = flat('door', l, l.w, l.h), c = { cyl: true, x: l.x + Math.cos(l.rot) * l.w / 2, z: l.z - Math.sin(l.rot) * l.w / 2, r: l.w * 0.4, minY: l.y, maxY: l.y + l.h, mat: 'wood', noRay: true, brk: o.id }; o.x = c.x; o.z = c.z; o.y = l.y + l.h / 2; o.cols.push(c); addSoft(c); o.leaf = l;
+  };
   for (const b of buildings) {
     for (const s of b.fence?.parts ?? []) breaks(b.fence.mat === 'wood' ? 'fence' : 'wall', s, [s.col], { len: s.len, vol: s.vol });
     const held = new Map(); for (const o of b.boxes) if (o.prop) { const l = held.get(o.prop); if (l) l.push(o); else held.set(o.prop, [o]); }
     for (const p of b.props) { const k = kindOf(p.type); if (BREAK[k]) breaks(k, p, held.get(p) ?? [], p.type.startsWith('ruin') ? { ruin: true } : {}); }
     b.panes.forEach((p, i) => { p.whole = hash2(p.x, p.z, i) > 0.3; if (p.whole) flat('pane', p, p.w, p.h); });
-    for (const l of b.leaves) { // прочинені двері: площина від завіс; авто їх зносить
-      const o = flat('door', l, l.w, l.h), c = { cyl: true, x: l.x + Math.cos(l.rot) * l.w / 2, z: l.z - Math.sin(l.rot) * l.w / 2, r: l.w * 0.4, minY: l.y, maxY: l.y + l.h, mat: 'wood', noRay: true, brk: o.id }; o.x = c.x; o.z = c.z; o.y = l.y + l.h / 2; o.cols.push(c); addSoft(c);
-    }
+    for (const l of b.leaves) if (!l.late) leaf(l);
   }
   for (const o of props) { if (o.late) continue; if (BREAK[o.type]) breaks(o.type, o, o.col ? [o.col] : []); delete o.col; }
   for (const w of wells) { breaks('well', w, [w.col]); delete w.col; }
   for (const [kind, list] of [['tree', trees], ['rock', rocks], ['bush', bushes]]) for (const t of list) { breaks(kind, t, t.col ? [t.col] : [], { s: t.s, tree: t.type, vol: BREAK[kind].vol * (kind === 'bush' ? 1 : t.s ** 3) }); delete t.col; }
   for (const o of props) if (o.late) { breaks(o.type, o, [o.col]); delete o.col; }
+  for (const b of buildings) for (const l of b.leaves) if (l.late) leaf(l);
   return breakables;
 }

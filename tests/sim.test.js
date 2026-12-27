@@ -4,6 +4,7 @@ import { GRIPS, LOADS, MELEE } from '../src/client/motions.js';
 import { CATS, RECIPES } from '../src/sim/survival.js';
 import { CROPS } from '../src/sim/garden.js';
 import { HARVEST, ORCHARD } from '../src/sim/wild.js';
+import { isLeaf, settleDoors } from '../src/sim/doors.js';
 import { World } from '../src/sim/world.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { allItems, countItem, containersOf, sizeOf, cargoSize, takeItem } from '../src/sim/inventory.js';
@@ -47,9 +48,10 @@ test('гравець іде вперед і не провалюється', () =
   w.setInput('p', { mz: 1, yaw: Math.PI / 2 }); run(w, 3);
   assert.ok(village.x - p.x > 9, `пройшов ${village.x - p.x}`); assert.ok(p.y >= map.terrain.height(p.x, p.z) - 0.01);
 });
+const openAll = (w) => { for (const o of Object.values(map.breakables)) if (isLeaf(o)) w.doors.set(o.id, 1); settleDoors(w); };
 test('стіна зупиняє, двері пропускають', () => {
   const [w, p] = fresh(); w.zombies = []; w.vehicles = [];
-  for (const b of map.buildings.filter((q) => q.doors.length)) {
+  openAll(w); for (const b of map.buildings.filter((q) => q.doors.length)) {
     const d = b.doors[0]; tele(w, p, d.ox, d.oz);
     w.setInput('p', { mz: 1, yaw: Math.atan2(-(d.ix - d.ox), -(d.iz - d.oz)) }); run(w, 0.75);
     const i = b.inside, ok = () => p.x > i.minX && p.x < i.maxX && p.z > i.minZ && p.z < i.maxZ;
@@ -94,7 +96,7 @@ test('зомбі заходить у будинок через двері', () =
   for (const b of list) {
     const d = b.doors[0]; p.hp = 100; p.bleeding = 0; tele(w, p, d.ix + (d.ix - d.ox) * 0.3, d.iz + (d.iz - d.oz) * 0.3); p.y += 0.2;
     const z = makeZombie(w, d.ox + (d.ox - d.ix) * 1.2 + 3, d.oz + (d.oz - d.iz) * 1.2 + 3);
-    z.state = 'chase'; z.target = 'p'; z.tx = p.x; z.tz = p.z; w.zombies = [z]; run(w, 12);
+    z.state = 'chase'; z.target = 'p'; z.tx = p.x; z.tz = p.z; w.zombies = [z]; for (let i = 0; i < 26 && p.hp >= 99; i++) run(w, 1);
     if (p.hp < 99) ok++;
   }
   assert.ok(ok >= list.length * 0.8, `${ok}/${list.length}`);
@@ -151,7 +153,7 @@ test('машина їде, повертає, гальмує, випускає в
   const [w, p, v] = carTest(); assert.equal(carTrouble(v), null); w.enterCar(p, v); const x = v.x, z = v.z, f = v.fuel, yaw = v.yaw;
   w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.hypot(v.x - x, v.z - z) > 6, `${Math.hypot(v.x - x, v.z - z)}`); assert.ok(v.speed > 4 && v.fuel < f); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) < 0.5);
   w.setInput('p', { mz: 0.4, mx: 1 }); run(w, 0.5); assert.ok(v.yaw < yaw, 'праворуч'); w.setInput('p', { jump: true }); run(w, 4); assert.ok(Math.abs(v.speed) < 0.1, `${v.speed}`);
-  w.setInput('p', {}); w.action('p', { type: 'interact' }); assert.equal(p.vehicle, v.uid, 'спершу двері'); assert.ok(v.open.doorL); run(w, 0.5); w.action('p', { type: 'interact', hold: true }); assert.equal(p.vehicle, v.uid, 'встає не вмить'); run(w, 1.2); assert.equal(p.vehicle, null); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) > 1); run(w, 2); assert.ok(!v.open?.doorL, 'двері зачинилися самі');
+  w.setInput('p', {}); w.action('p', { type: 'interact' }); assert.equal(p.vehicle, v.uid, 'спершу двері'); assert.ok(v.open.doorL); run(w, 0.5); w.action('p', { type: 'interact', hold: true }); assert.equal(p.vehicle, v.uid, 'встає не вмить'); run(w, 1.2); assert.equal(p.vehicle, null); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) > 1); run(w, 2); assert.ok(v.open.doorL, 'двері самі не зачиняються');
 });
 test('без деталей не їде, після ремонту їде', () => {
   const [w, p, v] = carTest(); v.att.battery = null; v.fuel = 0; w.enterCar(p, v); w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.abs(v.speed) < 3); w.leaveCar(p); w.setInput('p', {});

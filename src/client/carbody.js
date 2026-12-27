@@ -40,7 +40,7 @@ function hit(f, a, b) {
 
 /** Проєкції на кузов: side(s) бере (z, y), top (x, z), front і rear (x, y); те саме з U для кабіни. */
 export function shell(S, V) {
-  const hw = V.wid / 2, ax = V.base / 2, r = V.wheelR, A = r + S.gap, c = Object.fromEntries(['top', 'plan', 'side', 'nose', 'tail', 'gw', 'front', 'rear', 'roof'].map((k) => [k, curve(S[k])])), waves = S.waves ?? [];
+  const hw = V.wid / 2, ax = V.base / 2, r = V.wheelR + (S.lift ?? 0), A = V.wheelR + S.gap, c = Object.fromEntries(['top', 'plan', 'side', 'nose', 'tail', 'gw', 'front', 'rear', 'roof'].map((k) => [k, curve(S[k])])), waves = S.waves ?? [];
   const wide = (y, z) => { let w = c.plan(z) - c.side(y); for (const [h, amp, k] of waves) w += amp * Math.exp(-(((y - h) / k) ** 2)); if (S.flare) { const d = Math.hypot(Math.abs(z) - ax, y - r) - A; w += S.flare * Math.exp(-((Math.max(0, d) / 0.1) ** 2)); } return w; };
   const lid = (x, z) => { const u = Math.min(1, Math.abs(x) / hw), g = S.bulge && z < 0 ? S.bulge[0] * Math.exp(-((x / S.bulge[1]) ** 4)) : 0; return c.top(z) + S.crown * (1 - u * u) + g; };
   const low = (x, y, z) => { const a = Math.abs(x), b = S.bow * (a / hw) ** 2, end = Math.max(S.F + c.nose(y) + b - z, z - S.R + c.tail(y) + b); return rmax(rmax(a - wide(y, z), end, S.rc), y - lid(x, z), S.rs); };

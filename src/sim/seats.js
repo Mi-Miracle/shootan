@@ -1,10 +1,11 @@
-import { CABIN } from './config.js';
-import { VEHICLES, carTrouble, toLocal } from './vehicles.js';
+import { CABIN, SEATS } from './config.js';
+import { VEHICLES, carTrouble, toLocal, toWorld } from './vehicles.js';
 
 /*
  * Місця й двері авто. У салон сідають у два кроки: відчинити двері (v.open.doorL…), тоді навестися на сидіння. Замкнене брелком не відчинити нікому.
  * Місця: seat (водій), pass (поруч), r1L, r1R, r2L… (ззаду). Хто де сидить: v.driver і v.riders { місце: гравець }, у гравця p.vehicle і p.seat.
  * Двері: doorL, doorR знімні (гнізда), rearL, rearR задні, їх не знімають. v.shutIn { двері: секунд }: зачиняться самі.
+ * Сідають і встають не вмить: p.board { car, seat, door, out, t } (board, stepBoard), вихід теж через відчинені двері (getOut). Миттєві enterCar і leaveCar у world.js лишилися для смерті, відключення й чит-меню.
  * ROWS: z задніх сидінь, DOORS: проріз кожних дверей [z0, z1]; обидва мають збігатися з rows і doors у src/client/carspecs.js. Нове авто потребує запису.
  */
 const ROWS = { niva: [0.92], volga: [1], bus: [0.25, 1.15], zhiguli: [0.86], lanos: [0.86], pickup: [0.46], van: [0.42, 1.32], zaz: [0.72], golf: [0.86], uaz: [0.86], raptor: [0.6], raptor2: [0.62], raptor3: [0.55] };
@@ -53,5 +54,20 @@ export function stepDoors(world, v, step) {
 /** Крізь які двері цей гравець вийде. */
 export const exitDoor = (v, id) => { const q = seatOf(v.type, id), side = q.at[0] < 0 ? 'L' : 'R'; return q.doors.find((d) => d.endsWith(side)) ?? q.doors[0]; };
 export const exitAt = (v, id) => { const [a, b] = span(v.type, exitDoor(v, id)); return (a + b) / 2; };
+/** Де стати збоку авто (x, z світу), щоб сісти на це місце чи встати з нього: навпроти прорізу дверей. */
+export function besideSeat(v, id) { const s = seatOf(v.type, id).at[0] < 0 ? -1 : 1; return toWorld(v, (VEHICLES[v.type].wid / 2 + 0.55) * s, exitAt(v, id)); }
+/** Починає сідати (out = false) або вставати. Триває SIT секунд, увесь цей час гравець не ходить і не кермує; саме пересідання робить world.enterCar / leaveCar. */
+export function board(world, p, v, seat, door, out = false) { if (p.board) return; p.action = null; p.board = { car: v.uid, seat, door, out, t: 0 }; world.hold(p, null); world.noise(v.x, v.z, 6); }
+export function stepBoard(world, p, dt) {
+  const b = p.board; if (!b) return; const v = world.vehicles.find((q) => q.uid === b.car), off = () => { p.board = null; }; if (!v || (b.out ? p.vehicle !== v.uid : p.vehicle !== null || sitter(v, b.seat) !== null)) return off();
+  if (!doorOpen(v, b.door) || Math.abs(v.speed) > 1.5) return off(); if (v.shutIn) delete v.shutIn[b.door]; if ((b.t += dt) < SEATS.time) return; off();
+  if (b.out) return world.leaveCar(p); world.enterCar(p, v, b.seat); if (p.vehicle === v.uid && v.open?.[b.door]) (v.shutIn ??= {})[b.door] = SEATS.shut;
+}
+/** E у салоні: спершу відчинити свої двері, тоді вийти. На ходу двері не тримаються: друге E за дві секунди це стрибок. */
+export function getOut(world, p) {
+  const v = world.carOf(p); if (!v) return world.leaveCar(p); if (p.board) return; const seat = p.seat ?? 'seat', d = exitDoor(v, seat);
+  if (Math.abs(v.speed) > 1.5) { if (world.ticks - (p.leap ?? -999) < SEATS.leap * 60) { delete p.leap; return world.leaveCar(p); } p.leap = world.ticks; return world.say(p, 'Авто їде. Ще раз E: вистрибнути на ходу'); }
+  if (doorOpen(v, d)) return board(world, p, v, seat, d, true); swingDoor(world, v, d, true, SEATS.wait);
+}
 /** Двигун лишається працювати, доки його не заглушать у меню авто чи брелком. */
 export const keepRunning = (v) => { v.idle = carTrouble(v) ? 0 : CABIN.left; };

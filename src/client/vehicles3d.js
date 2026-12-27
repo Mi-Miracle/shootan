@@ -6,9 +6,12 @@ import { PORTS, VEHICLES, live, travel } from '../sim/vehicles.js';
 import { MATS, detailed, P, ball, box, cap, carPaint, cyl, lathe, merge, profile, torus } from './parts.js';
 import { bead, clamp, grid, mix, oval, rect, round, shell, skin, sweep, trace, wall } from './carbody.js';
 import { SPEC, carColor } from './carspecs.js';
+import { topPaint } from './airbrush.js';
+import { lookOf } from '../sim/paints.js';
 import { itemGeo, itemKey, itemModel } from './items3d.js';
 import { RACKS, rackFits } from '../sim/racks.js';
 import { Driver } from './driver.js';
+import { boarding } from './boarding.js';
 import { TRIMS, fitOut, wheelGeo } from './cabin3d.js';
 import { Gauges, idleMats } from './gauges.js';
 import { letters } from './props3d.js';
@@ -130,12 +133,21 @@ function build(type) {
 
   // ---------- капот і моторний відсік ----------
   const motor = (z0, z1, top) => { const y = top - 0.3; ports.oil = [0.05, y + 0.195, (z0 + z1) / 2 + 0.25]; if (!V.rear) ports.water = [0.18, y + 0.247, neckZ(z0, z1)]; for (const [n, l] of Object.entries(engine(z0, z1, S.sill, top, !V.rear))) if (n === 'bay') zone = 'inner', add(...l); else to(n, ...l); };
+  /** Акумулятор у ніші моторного відсіку, біля щита: корпус, планка, клеми й дроти. Знятий: лишається порожня полиця. */
+  const accumulator = (lid) => {
+    const cx = 0.6, y = shelf(lid), z = hr - 0.145, W = 0.23, D2 = 0.15, h = Math.min(0.145, c.top(z) - y - 0.075), pole = (s) => [cx + s * 0.085, y + h, z + 0.045]; ports.battery = [cx, y + h * 0.8, z];
+    add(b('metal', W + 0.03, 0.012, D2 + 0.03, '#2a2b2c', [cx, y + 0.004, z]), b('metal', W + 0.03, 0.03, 0.006, '#2a2b2c', [cx, y + 0.016, z - D2 / 2 - 0.012]));
+    to('battery', b('matte', W, h, D2, '#1c1e21', [cx, y + 0.012 + h / 2, z], undefined, 0.008), b('matte', W + 0.006, 0.026, D2 + 0.006, '#2b2e33', [cx, y + h - 0.004, z], undefined, 0.006), b('matte', W * 0.62, 0.002, 0.05, '#e3b92c', [cx, y + h + 0.0125, z - 0.032]), b('matte', W * 0.5, 0.0008, 0.012, '#1b1a16', [cx, y + h + 0.0142, z - 0.032]), b('matte', W * 0.66, h * 0.46, 0.002, '#e3b92c', [cx, y + h * 0.5, z - D2 / 2 - 0.001]), b('matte', W * 0.5, h * 0.12, 0.002, '#1b1a16', [cx, y + h * 0.52, z - D2 / 2 - 0.0022]),
+      ...[-1, 1].flatMap((s) => { const [px, py, pz] = pole(s), c = s < 0 ? '#b3261e' : '#1a1b1d'; return [P('metal', cyl(0.009, 0.011, 0.028, 14), '#b9b7ae', [px, py + 0.018, pz]), b('metal', 0.034, 0.014, 0.034, '#a8a69c', [px, py + 0.017, pz], undefined, 0.004), b('matte', 0.044, 0.02, 0.04, c, [px, py + 0.031, pz], undefined, 0.006), P('matte', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[px, py + 0.03, pz], [px - s * 0.02, py + 0.055, pz + 0.035], [px - 0.05, py + 0.01, pz + 0.05], [s < 0 ? 0.44 : 0.5, y + 0.05, pz + 0.045]].map((q) => new THREE.Vector3(...q))), 14, 0.0075, 8), c)]; }),
+      b('metal', W + 0.02, 0.008, 0.018, '#8b8d88', [cx, y + h + 0.018, z + 0.008]), ...[-1, 1].map((s) => P('metal', cyl(0.004, 0.004, h, 8), '#8b8d88', [cx + s * (W / 2 + 0.012), y + h / 2, z + 0.008])));
+  };
+  const shelf = (lid) => Math.max(lid - 0.175, ...arch(-ax, r, S.sill, A + 0.02).filter(([z]) => z > hr - 0.24 && z < hr).map(([, y]) => y + 0.005));
   if (open) {
     const line = bowed(lidLine(-0.0035)), rim = trace(L.top, line, { closed: true, step: 0.08 }), lid = c.top(S.F + 0.3) - 0.05, wide = hw - 0.12 - 0.47;
     to(LID, skin(L.top, line), wall(rim, 0, -0.02, '#fff', 'paint'), skin(L.top, line, [], { color: '#4d4e4a', m: 'matte', off: -0.016, flip: true, tol: 0.006 }), ...[-0.35, 0, 0.35].map((x) => bead(trace(L.top, [[x * 0.8, hf + 0.14], [x * 1.1, hr - 0.12]], { off: -0.03 }), 0.05, 0.014, '#5a5b57')));
     zone = 'inner'; const n0 = S.F + S.bow + 0.1, tall = lid - 0.03 - S.sill; add(b('matte', 2 * (hw - 0.2), 0.07, 0.05, '#3c3d3a', [0, lid - 0.05, n0]), b('matte', 2 * (hw - 0.2), tall * 0.5, 0.04, '#262622', [0, S.sill + tall * 0.25, n0]), b('matte', 2 * (hw - 0.09), c.top(hr) - S.sill - 0.05, 0.03, '#3a3b37', [0, (c.top(hr) + S.sill) / 2 - 0.02, hr + 0.045]));
-    const n1 = Math.max(n0, S.F + S.bow * 0.6 + S.rc * 0.9); for (const s of SIDES) add(P('matte', profile([[n1, S.sill + 0.03], [n1, lid - 0.03], [hr + 0.03, Math.min(c.top(hr) - 0.06, lid + 0.02)], [hr + 0.03, S.sill], ...arch(-ax, r, S.sill, A + 0.02).filter(([z]) => z < hr && z > n1)], wide, 0.006), '#4a4b47', [s * (0.47 + wide / 2), 0, 0]));
-    const eh = Math.min(c.top(n0), c.top(hr)); if (V.rear) add(b('matte', 0.94, 0.03, hr - n0, '#262522', [0, S.sill + 0.06, (n0 + hr) / 2]), ...wheelOf('steel', 0.27, 0.15).map((g) => { const m = g.userData.m; g.rotateZ(H).rotateX(-0.25).translate(-0.12, S.sill + 0.2, (n0 + hr) / 2 - 0.05); g.userData.m = m; return g; })); else motor(n0 - 0.02, hr + 0.02, eh - 0.01); to('battery', b('matte', 0.17, 0.15, 0.22, '#1b2430', [0.58, eh - 0.13, hr - 0.24]), b('matte', 0.172, 0.02, 0.222, '#2f6a9a', [0.58, eh - 0.09, hr - 0.24]), ...[-0.07, 0.07].map((z) => P('metal', cyl(0.012, 0.012, 0.03, 10), CH, [0.58, eh - 0.05, hr - 0.24 + z])));
+    const n1 = Math.max(n0, S.F + S.bow * 0.6 + S.rc * 0.9); const nook = shelf(lid); for (const s of SIDES) add(P('matte', profile([[n1, S.sill + 0.03], [n1, lid - 0.03], ...(s > 0 ? [[hr - 0.36, lid - 0.02], [hr - 0.3, nook], [hr + 0.03, nook]] : [[hr + 0.03, Math.min(c.top(hr) - 0.06, lid + 0.02)]]), [hr + 0.03, S.sill], ...arch(-ax, r, S.sill, A + 0.02).filter(([z]) => z < hr && z > n1)], wide, 0.006), '#4a4b47', [s * (0.47 + wide / 2), 0, 0]));
+    const eh = Math.min(c.top(n0), c.top(hr)); if (V.rear) add(b('matte', 0.94, 0.03, hr - n0, '#262522', [0, S.sill + 0.06, (n0 + hr) / 2]), ...wheelOf('steel', 0.27, 0.15).map((g) => { const m = g.userData.m; g.rotateZ(H).rotateX(-0.25).translate(-0.12, S.sill + 0.2, (n0 + hr) / 2 - 0.05); g.userData.m = m; return g; })); else motor(n0 - 0.02, hr + 0.02, eh - 0.01); accumulator(lid);
     zone = 'body'; seam(L.top, bowed(lidLine(0.0035)), true, 0.006); add(skin(L.top, [...span(-1, 1, 10).map((t) => [t * (hx(hr) - 0.02), back(t * hx(hr), 0.012)]), ...span(1, -1, 10).map((t) => [t * (hx(hr) - 0.02), back(t * hx(hr), 0.06)])], [], { color: '#111212', m: 'matte', off: 0.003 }));
     if (type === 'volga') to('hood', bead(trace(L.top, [[0, hf + 0.05], [0, hr - 0.08]]), 0.016, 0.012, CH, 'metal'), P('metal', ball(0.022), CH, [0, B.lid(0, hf + 0.05) + 0.02, hf + 0.05], [0, 0, 0], [0.6, 1, 2]));
     if (type === 'niva') for (const s of SIDES) to('hood', ...span(0, 0.12, 4).map((d) => bead(trace(L.top, [[s * 0.22, hr - 0.32 + d], [s * 0.42, hr - 0.32 + d]]), 0.014, 0.001, '#0d0d0d', 'matte', { segs: 2 })));
@@ -190,11 +202,8 @@ function build(type) {
     add(bead(trace(L.front, gr, { closed: true, step: 0.05 }), 0.055, 0.03, '#3a3d40', 'metal', { closed: true })); // товста рамка
     for (const s of SIDES) for (let i = 0; i < 5; i++) for (let j = -3; j <= 3; j++) { const x = 0.33 + i * 0.045, y = GR.y + (j + (i % 2) / 2) * 0.05; if (Math.abs(y - GR.y) < GR.h / 2 - 0.03 && Math.abs(y - GR.y) > 0.075 && x < 0.5) add(P('matte', torus(0.021, 0.0035, 6), '#3a3d40', [s * x, y, L.front(s * x, y)[2] + 0.02])); }
     add(b('matte', 0.98, 0.016, 0.02, '#2c2f31', [0, GR.y + 0.085, z + 0.03]), b('matte', 0.98, 0.016, 0.02, '#2c2f31', [0, GR.y - 0.085, z + 0.03]), ...[-0.24, 0, 0.24].flatMap((x) => [0.145, -0.145].map((y) => b('metal', 0.19, 0.03, 0.02, '#4a4e52', [x, GR.y + y, z + 0.012], undefined, 0.006))), ...text(S.badge, 0.155, '#8b9196', [0, GR.y - 0.077, z - 0.004], Math.PI), ...text(S.badge, 0.155, '#3f4347', [0, GR.y - 0.08, z + 0.004], Math.PI));
-    const lane = (s, a, q, x0, x1, cut) => round([[s * x0, a], [s * (x1 - cut), a], [s * x1, a + cut * 1.4], [s * (x1 + 0.03), q], [s * x0, q]], 0.03);
     for (const s of SIDES) {
-      const X = (x) => s * x, M = L.side(s), nzB = S.F - S.bumper.d, hood = lane(s, hf + 0.13, hr - 0.07, 0.035, 0.34, 0.08), roof = lane(s, ra + 0.13, rz - 0.1, 0.035, 0.33, 0.03);
-      if (open) to(LID, film(L.top, hood), hem(L.top, hood)); add(film(U.top, roof), hem(U.top, roof));
-      const za = -ax + A + 0.13, zb = ax - A - 0.13, low = [[za, 0.76], [zb, 0.76], [zb, 0.89], [za, 0.87]]; add(film(M, low), bead(trace(M, [[za, 0.888], [zb, 0.908]]), 0.01, 0.0018, RED, 'matte', { segs: 2 }), bead(trace(M, [[za, 0.742], [zb, 0.742]]), 0.01, 0.0018, RED, 'matte', { segs: 2 }));
+      const X = (x) => s * x, M = L.side(s), nzB = S.F - S.bumper.d;
       add(bead(trace(L.front, [[X(0.605), 0.932], [X(0.83), 0.958], [X(0.835), 1.12]]), 0.014, 0.009, '#f3f6f4', 'glass'), ...[0.665, 0.77].flatMap((x) => { const y = 1.035 + (x - 0.718) * 0.12, zl = L.front(X(x), y)[2]; return [P('metal', torus(0.043, 0.008, 22), '#aeb4b7', [X(x), y, zl + 0.022]), P('glass', ball(0.038, 3), '#eef3f4', [X(x), y, zl + 0.03], [0, 0, 0], [1, 1, 0.5])]; })); // світлодіодна дужка
       for (let i = 0; i < 6; i++) add(film(M, [[S.F + 0.2, 0.985 + i * 0.026], [S.F + 0.31 + i * 0.012, 0.985 + i * 0.026], [S.F + 0.31 + i * 0.012, 0.998 + i * 0.026], [S.F + 0.2, 0.998 + i * 0.026]])); // штрихи за фарою
       add(b('matte', 0.02, 0.07, 0.2, '#17181a', [M(-1.0, 1.13)[0] + s * 0.003, 1.13, -1.06], [0.5, 0, 0], 0.008), b('matte', 0.022, 0.012, 0.15, '#4a4e52', [M(-1.0, 1.13)[0] + s * 0.005, 1.13, -1.06], [0.5, 0, 0], 0.004)); // зябра
@@ -297,6 +306,14 @@ function build(type) {
 const RU = '#5d3a26';
 const GL = { color: '#a9c0bd', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide };
 const glassMat = new THREE.MeshStandardMaterial(GL);
+/** Скло очима того, хто в салоні: легкий відтінок і світлий верхній край, за яким видно, як шибка йде вниз. */
+const innerGlass = new THREE.MeshStandardMaterial({ ...GL, color: '#8fb3a8', opacity: 0.2, roughness: 0.15 }), rimGlass = new THREE.MeshStandardMaterial({ color: '#a8d6c6', roughness: 0.25, transparent: true, opacity: 0.85, emissive: '#3c6256', emissiveIntensity: 0.35 }), brims = new Map();
+/** Верхній край шибки: верхня опукла межа її точок уздовж авто. */
+function brim(geo) {
+  let g = brims.get(geo.uuid); if (g) return g; const P = geo.attributes.position, all = Array.from({ length: P.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(P, i)).sort((a, b) => a.z - b.z || a.y - b.y), hull = [];
+  for (const q of all) { while (hull.length > 1) { const a = hull.at(-2), b = hull.at(-1); if ((b.z - a.z) * (q.y - a.y) - (b.y - a.y) * (q.z - a.z) >= -1e-7) hull.pop(); else break; } hull.push(q); }
+  const pts = hull.filter((q, i) => !i || q.distanceTo(hull[i - 1]) > 0.004); g = pts.length > 1 ? new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), pts.length * 6, 0.0035, 5) : new THREE.BufferGeometry(); brims.set(geo.uuid, g); return g;
+}
 /** Залишки гартованого скла: зубці по краю рами. */
 const shardMat = detailed(new THREE.MeshStandardMaterial({ ...GL, opacity: 0.5 }), 'float eg = min(min(vEdge.x, 1. - vEdge.x), min(vEdge.y * .6, (1. - vEdge.y) * 1.6)); if (eg > .015 + .085 * pow(pN(vec3(vEdge * vec2(17., 13.), 3.)), 2.)) discard; diffuseColor.rgb *= 1.25;');
 { const old = shardMat.onBeforeCompile; shardMat.onBeforeCompile = (s) => { old(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vEdge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vEdge;'); }; }
@@ -398,7 +415,7 @@ const NOCAST = new Set(['inner', 'seat', 'ambient', 'engine', 'carb', 'gen', 'ra
 const OFF = ['bumperF', 'bumperR', 'hood', 'trunk', 'mirrorL', 'mirrorR'], PANELS = ['hood', 'trunk', 'doorL', 'doorR'], SKINS = [...PANELS, 'rearL', 'rearR'], GLASS = { doorL: 'leftD', doorR: 'rightD', rearL: 'leftB', rearR: 'rightB' }, UNDER = ['engine', 'carb', 'gen', 'rad', 'battery'];
 export function carModel(v) {
   const G = build(v.type), V = VEHICLES[v.type], root = new THREE.Group(), body = new THREE.Group(), color = carColor(v.raw ? ['raw', 0] : [v.type, v.color]); root.rotation.order = 'YXZ'; root.add(body);
-  const paint = carPaint(color, v.raw ? 0.42 : 0.16 + (v.color * 13 % 1) * 0.12), M = [...MATS]; M[5] = paint;
+  const look = lookOf(v), rust = v.raw ? 0.42 : 0.16 + (v.color * 13 % 1) * 0.12, paint = look ? topPaint(v.type, look) : carPaint(color, rust), M = [...MATS]; M[5] = paint;
   const add = (g, m, sh = true, at = body) => { const q = new THREE.Mesh(g, m); q.castShadow = sh; q.receiveShadow = true; q.userData.base = g; at.add(q); return q; };
   const part = {}, web = Array.from({ length: 8 }, () => new THREE.Vector3()), panes = {}, skin = [];
   for (const [n, g] of Object.entries(G.part)) { // деталі на власних осях, щоб могли відвиснути
@@ -412,8 +429,10 @@ export function carModel(v) {
   const holes = new THREE.InstancedMesh(holeGeo, MATS, 24); holes.count = 0; holes.frustumCulled = false; body.add(holes);
   const wheels = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => { const g = new THREE.Group(), q = new THREE.Mesh(G.wheel, MATS); q.castShadow = true; g.position.set(x * V.track / 2, V.wheelR, z * V.base / 2); g.add(q); root.add(g); return g; });
   const caps = {}; for (const [what, at] of Object.entries(PORTS[v.type])) { const flap = what === 'fuel' || !V.hood, N = neckGeo(what, flap), g = new THREE.Group(), c = caps[what] = { g, k: v.cap?.[what] ? 1 : 0 }; g.position.set(...at); if (G.lean[what]) g.quaternion.copy(G.lean[what]); g.add(new THREE.Mesh(N.hole, MATS), c.lid = new THREE.Mesh(N.lid, MATS)); if (flap) { c.flap = new THREE.Group(); const q = new THREE.Mesh(N.flap, M); c.flap.position.x = -0.07; q.position.x = 0.07; c.flap.add(q); g.add(c.flap); } body.add(g); }
-  return { root, body, caps, part, panes, web, screens, lamps, tail, rim, wheels, holes, skin, paint, lampAt: G.lampAt, floor: SPEC[v.type].sill + 0.07, lid: G.lid, back: G.back, bed: G.bed, swing: { hood: 0, trunk: 0, win: 0, doorL: 0, doorR: 0, rearL: 0, rearR: 0 }, men: {}, travel: travel(v.type), dyes: {}, gone: {}, marks: new Map(), sig: '', bumps: '[]' };
+  return { mats: M, look: look && `${look.c}|${look.art}`, root, body, caps, part, panes, web, screens, lamps, tail, rim, wheels, holes, skin, paint, lampAt: G.lampAt, floor: SPEC[v.type].sill + 0.07, lid: G.lid, back: G.back, bed: G.bed, swing: { hood: 0, trunk: 0, win: 0, doorL: 0, doorR: 0, rearL: 0, rearR: 0 }, men: {}, travel: travel(v.type), dyes: {}, gone: {}, marks: new Map(), sig: '', bumps: '[]' };
 }
+/** Перефарбовує модель, якщо вигляд змінився. look: { c, art }. */
+export function relook(m, type, look) { const k = `${look.c}|${look.art}`; if (m.look === null || m.look === k) return; m.look = k; m.mats[5].dispose(); m.paint = m.mats[5] = topPaint(type, look); }
 const ray = new THREE.Raycaster(), QT = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1);
 /** Ставить авто рівень деталей k. Зім'яті копії кожного рівня лишаються в запасі, щоб на межі відстаней нічого не рахувати знову. */
 function detailCar(m, k) {
@@ -441,13 +460,17 @@ export function applyWear(m, v) {
   skins.forEach((q, i) => q.matrixWorld.copy(kept[i])); m.holes.count = k; m.holes.instanceMatrix.needsUpdate = true;
 }
 
+/** Бічні шибки зсередини й знадвору. */
+export function insideGlass(m, W, on) {
+  for (const n of ['leftD', 'rightD', 'leftB', 'rightB']) { const q = m.panes[n]; if (!q || W.glass[n.slice(0, -1)]) { if (q?.brim) q.brim.visible = false; continue; } q.material = on ? innerGlass : glassMat; if (on && !q.brim) q.add((q.brim = new THREE.Mesh(brim(q.userData.base ?? q.geometry), rimGlass))); if (q.brim) q.brim.visible = on; }
+}
 /** Кришки й вікна за m.swing (0 зачинено, 1 відчинено): передня кришка на завісах біля скла, ляда вгору, борт пікапа вниз, шибки в двері. */
 export function swingOpen(m, v) {
   const A = m.swing, W = v.wear;
   for (const n of ['hood', 'trunk']) { const q = m.part[n]; if (!q || W.off[n]) continue; const e = A[n] * A[n] * (3 - 2 * A[n]); q.rotation.x = n === m.lid ? e * 0.98 : m.bed ? e * 1.5 : -e * (G_HATCH.has(v.type) ? 1.25 : 1.05); }
   for (const [d, n] of Object.entries(GLASS)) {
     const q = m.part[d], g = m.panes[n], e = A[d] * A[d] * (3 - 2 * A[d]), s = d.endsWith('L') ? -1 : 1; if (q) q.rotation.y = s * e * 1.12; // дверцята на передніх завісах
-    if (g) { const down = d.startsWith('door') ? A.win : 0; g.position.y = (g.userData.y ?? 0) - 0.46 * down; if (down > 0.93) g.visible = false; }
+    if (g) { const B = g.geometry.boundingBox ?? (g.geometry.computeBoundingBox(), g.geometry.boundingBox), down = d.startsWith('door') ? A.win * A.win * (3 - 2 * A.win) : 0; g.position.y = (g.userData.y ?? 0) - Math.min(0.6, B.max.y - B.min.y + 0.02) * down; if (down > 0.98) g.visible = false; }
   }
   if (m.part.mirrorL) for (const [n, d, s] of [['mirrorL', 'doorL', -1], ['mirrorR', 'doorR', 1]]) { const q = m.part[n], h = m.part[d]; if (!q || !h) continue; const a = h.rotation.y, x = q.home[0] - h.home[0], z = q.home[2] - h.home[2]; q.position.set(h.home[0] + x * Math.cos(a) + z * Math.sin(a), q.home[1], h.home[2] - x * Math.sin(a) + z * Math.cos(a)); q.rotation.y = a; }
 }
@@ -458,6 +481,8 @@ export function stock(m, v) {
     const g = new THREE.Group(), q = itemModel(it); q.position.set(x, y, z); q.rotation.y = rackFits(v.type, slot, ITEMS[it.item]) === 'along' ? (x < 0 ? -H : H) : 0; g.add(q); const bars = build(v.type).bars[slot]; if (bars) { const e = new THREE.Mesh(bars, MATS); e.castShadow = true; g.add(e); } m.body.add(g); m.racks[slot] = { key, g };
   }
 }
+/** Хто саме зараз сідає на це місце. */
+function comer(world, v, id) { for (const p of world.players.values()) if (p.board && !p.board.out && p.board.car === v.uid && p.board.seat === id && p.alive) return p; return null; }
 export class CarView {
   constructor(scene) { this.scene = scene; this.map = new Map(); this.gauges = new Gauges(); this.dome = new THREE.PointLight('#ffe2b0', 0, 3.2, 1.2); scene.add(this.dome); this.light = new THREE.SpotLight('#fff0cc', 0, 90, 0.52, 0.6, 0.7); scene.add(this.light, this.light.target); for (const t of Object.keys(VEHICLES)) build(t); }
   update(world, cam, dt, pos = null, mineUid = null, inside = false, self = null) {
@@ -467,16 +492,17 @@ export class CarView {
       if (!m && Math.hypot(v.x - cam.x, v.z - cam.z) > 300) continue; // на великій мапі авто десятки: моделі лише для ближніх
       if (!m) { m = carModel(v); m.type = v.type; m.raw = !!v.raw; this.map.set(v.uid, m); this.scene.add(m.root); }
       const d = Math.hypot(v.x - cam.x, v.z - cam.z); m.root.visible = d < 260; if (!m.root.visible) continue;
-      const V = VEHICLES[v.type], mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; detailCar(m, (m.lv = steady(Math.max(0, d - V.len / 2), m.lv))); applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; for (const o of m.screens) o.visible = d < 55 && !v.raw; if (m.part.ambient) m.part.ambient.visible = d < 30 && inside_(v) && live(v); { const live = mine && !v.raw, I = idleMats(v.type); if (live) this.gauges.update(v, world.hour, Math.round(17 - world.nightness() * 11 - world.weather.rain * 4), world.nightness(), dt, world.ticks); m.screens[0].material = live ? this.gauges.mat : I[0]; m.screens[1].material = live ? this.gauges.deck(v.type).mat : I[1]; } if (v.dome && (mine || d < near)) { near = mine ? -1 : d; glow = m; } if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const A = m.swing, O = v.open ?? {}; for (const k of ['hood', 'trunk', 'win', ...LEAVES]) A[k] += clamp((O[k] ? 1 : 0) - A[k], -dt * (k === 'win' ? 1.1 : 2.6), dt * (k === 'win' ? 1.1 : 2.4)); const bay = d < 40 && !(v.att.hood && !W.off.hood && A.hood < 0.02); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk && A.trunk < 0.02) : bay); // здалеку салону не видно, а мотор лише без капота
+      const V = VEHICLES[v.type], look = m.look === null ? null : this.trial?.uid === v.uid ? this.trial : lookOf(v); if (look) relook(m, v.type, look); const mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; detailCar(m, (m.lv = steady(Math.max(0, d - V.len / 2), m.lv))); applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; for (const o of m.screens) o.visible = d < 55 && !v.raw; if (m.part.ambient) m.part.ambient.visible = d < 30 && inside_(v) && live(v); { const live = mine && !v.raw, I = idleMats(v.type); if (live) this.gauges.update(v, world.hour, Math.round(17 - world.nightness() * 11 - world.weather.rain * 4), world.nightness(), dt, world.ticks); m.screens[0].material = live ? this.gauges.mat : I[0]; m.screens[1].material = live ? this.gauges.deck(v.type).mat : I[1]; } if (v.dome && (mine || d < near)) { near = mine ? -1 : d; glow = m; } if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const A = m.swing, O = v.open ?? {}; for (const k of ['hood', 'trunk', 'win', ...LEAVES]) A[k] += clamp((O[k] ? 1 : 0) - A[k], -dt * (k === 'win' ? 0.55 : 2.6), dt * (k === 'win' ? 0.55 : 2.4)); const bay = d < 40 && !(v.att.hood && !W.off.hood && A.hood < 0.02); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk && A.trunk < 0.02) : bay); // здалеку салону не видно, а мотор лише без капота
       for (const c of Object.values(m.caps)) c.g.visible = false; if (d < 45) showCaps(m, v, bay, dt);
       m.root.position.set(P0.x, P0.y, P0.z); m.root.rotation.set(v.pitch, v.yaw, v.roll);
       m.body.position.y = (v.driver !== null || v.idle > 0) && v.fuel > 0 ? Math.sin(performance.now() * 0.09) * 0.0016 : 0; // дрижання двигуна
-      for (const [n, q] of Object.entries(m.panes)) q.visible = !m.gone[n] && !v.raw && (!(mine && inside) || !!W.glass[n.replace(/[DB]$/, '')] || (n === 'front' && W.web.length > 0)); // з місця водія видно лише тріщини й уламки
+      for (const [n, q] of Object.entries(m.panes)) q.visible = !m.gone[n] && !v.raw && (!(mine && inside) || /[DB]$/.test(n) || !!W.glass[n] || (n === 'front' && W.web.length > 0)); // лобове й заднє з салону не видно, доки цілі: видно лише тріщини й уламки
+      insideGlass(m, W, mine && inside);
       if (W.off[m.lid] === 1 && m.part[m.lid]) m.part[m.lid].rotation.x = 0.27 + Math.min(0.12, Math.abs(v.speed) * 0.008) + Math.sin(performance.now() * 0.02) * Math.min(0.03, Math.abs(v.speed) * 0.003);
       swingOpen(m, v);
       for (const [n, k] of [['bumperF', 1], ['bumperR', -1]]) if (W.off[n] === 1) m.part[n].rotation.z = 0.13 + Math.sin(performance.now() * 0.013 * k) * Math.min(0.04, Math.abs(v.speed) * 0.004);
       m.wheels.forEach((w, i) => { const t = v.att[`wheel${i + 1}`]; w.visible = !!t; w.position.y = V.wheelR + Math.max(-m.travel.sag, Math.min(m.travel.stop, v.susp?.[i] ?? 0)) - (t?.flat ? 0.065 : 0); w.rotation.set(i > 1 && v.locked ? 0 : -v.spin, 0, t?.flat ? 0.05 * (i % 2 ? 1 : -1) : 0); w.rotation.order = 'YZX'; if (i < 2) w.rotation.y = -v.steer; });
-      m.rim.rotation.z = -v.steer * 2.6; for (const seat of seatsOf(v.type)) { const who = d < 90 && (seat.id === 'seat' || v.riders) ? world.players.get(sitter(v, seat.id)) : null, old = m.men[seat.id]; if (who) { let o = old; if (o?.key !== Driver.key(who)) { if (o) m.body.remove(o.root); o = m.men[seat.id] = new Driver(who); m.body.add(o.root); } m.root.updateMatrixWorld(true); o.update(v, m, mine && inside && who.id === self, dt, seat.id === 'seat' ? null : seat.at); } else if (old) { m.body.remove(old.root); delete m.men[seat.id]; } } m.lamps.forEach((q, i) => { q.material = W.off[i ? 'lampR' : 'lampL'] ? lampDead : v.lights ? lampOn : lampOff; }); m.tail.forEach((q, i) => { q.material = W.off[i ? 'tailR' : 'tailL'] ? lampDead : v.lights || (mine && v.throttle < 0) ? tailOn : tailOff; }); if ((v.flash > 0 || v.siren > 0) && Math.floor(performance.now() / 260) % 2 === 0) { m.lamps.forEach((q, i) => { if (!W.off[i ? 'lampR' : 'lampL']) q.material = blinkOn; }); m.tail.forEach((q, i) => { if (!W.off[i ? 'tailR' : 'tailL']) q.material = blinkOn; }); }
+      m.rim.rotation.z = -v.steer * 2.6; for (const seat of seatsOf(v.type)) { const who = d < 90 ? (world.players.get(sitter(v, seat.id)) ?? comer(world, v, seat.id)) : null, old = m.men[seat.id]; if (who) { let o = old; if (o?.key !== Driver.key(who)) { if (o) m.body.remove(o.root); o = m.men[seat.id] = new Driver(who); m.body.add(o.root); } m.root.updateMatrixWorld(true); if (who.board?.car === v.uid) { const B = boarding(who, v, dt); B.drives = seat.id === 'seat'; o.board(v, m, inside && who.id === self, B); } else o.update(v, m, mine && inside && who.id === self, dt, seat.id === 'seat' ? null : seat.at); } else if (old) { m.body.remove(old.root); delete m.men[seat.id]; } } m.lamps.forEach((q, i) => { q.material = W.off[i ? 'lampR' : 'lampL'] ? lampDead : v.lights ? lampOn : lampOff; }); m.tail.forEach((q, i) => { q.material = W.off[i ? 'tailR' : 'tailL'] ? lampDead : v.lights || (mine && v.throttle < 0) ? tailOn : tailOff; }); if ((v.flash > 0 || v.siren > 0) && Math.floor(performance.now() / 260) % 2 === 0) { m.lamps.forEach((q, i) => { if (!W.off[i ? 'lampR' : 'lampL']) q.material = blinkOn; }); m.tail.forEach((q, i) => { if (!W.off[i ? 'tailR' : 'tailL']) q.material = blinkOn; }); }
       if (v.blink && Math.floor(performance.now() / 380) % 2 === 0) for (const i of v.blink === 'H' ? [0, 1] : [v.blink === 'L' ? 0 : 1]) { if (!W.off[i ? 'lampR' : 'lampL']) m.lamps[i].material = blinkOn; if (!W.off[i ? 'tailR' : 'tailL']) m.tail[i].material = blinkOn; }
       m.beam = v.lights ? (W.off.lampL ? 0 : 1) + (W.off.lampR ? 0 : 1) : 0; m.beamX = m.beam === 1 ? (W.off.lampL ? 0.6 : -0.6) : 0;
       if (m.beam && d < best) { best = mine ? -1 : d; lit = m; m.far = !!v.high; }

@@ -1,3 +1,5 @@
+import { PAINTS } from '../sim/paints.js';
+
 /*
  * Форма кожного авто. Ніс у -z, висота від землі. F/R: передній і задній край кузова.
  * top [z, y]: верх бортів (капот, підвіконня, багажник); plan [z, x]: півширина згори; side [y, x]: наскільки борт відступає всередину;
@@ -76,4 +78,4 @@ export const SPEC = {
 };
 const PALETTE = ['#7a2f26', '#3f5d3c', '#c2bba6', '#365a78', '#a88a3e', '#5b6a63', '#8d9492'], RAW = '#7d4a36';
 /** Колір за позначкою [модель, 0..1]; 'raw' це ґрунтовка голого каркаса. */
-export const carColor = ([type, k]) => { if (type === 'raw') return RAW; const l = SPEC[type]?.paints ?? PALETTE; return l[Math.floor(k * l.length) % l.length]; };
+export const carColor = ([type, k, c]) => { if (type === 'raw') return RAW; if (PAINTS[c]) return PAINTS[c].c; const l = SPEC[type]?.paints ?? PALETTE; return l[Math.floor(k * l.length) % l.length]; };

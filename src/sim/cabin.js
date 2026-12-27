@@ -2,7 +2,7 @@ import { BATTERY, CABIN } from './config.js';
 import { broadcast } from './radio.js';
 import { hash2 } from './rng.js';
 import { agape } from './seats.js';
-import { VEHICLES, carTrouble, chargeOf, live } from './vehicles.js';
+import { VEHICLES, carTrouble, chargeOf, live, rpmOf } from './vehicles.js';
 
 /*
  * Усе, що водій робить за кермом: світло, повороти, сигнал, магнітола, двигун. Дія cabin: { do, n }, лише для того, хто сидить за кермом.
@@ -30,7 +30,7 @@ export const radioRange = (v) => { const r = deckOf(v); return r.on && live(v) ?
 /** Чи крутиться двигун. */
 export const running = (v) => v.idle > 0 || (v.driver !== null && !v.cut && !carTrouble(v));
 /** Передача й оберти 0..1: для стрілки тахометра і для звуку. */
-export function revs(v) { if (!running(v)) return { gear: 0, rpm: 0 }; const s = Math.abs(v.speed), gear = Math.min(3, Math.floor(s / 6.5)); return { gear: v.speed < -0.5 ? -1 : s < 0.4 && !v.throttle ? 0 : gear + 1, rpm: Math.min(1, 0.13 + (s - gear * 6.5) / 6.5 * 0.5 + gear * 0.05 + Math.abs(v.throttle ?? 0) * 0.14) }; }
+export function revs(v) { if (!running(v)) return { gear: 0, rpm: 0 }; return { gear: v.gear ?? 0, rpm: Math.min(1, Math.max(0.13, rpmOf(v) * 0.86) + (v.spinout ?? 0) * 0.25 + (Math.abs(v.speed) < 1 ? Math.abs(v.throttle ?? 0) * 0.2 : 0)) }; }
 /** Пробіг на одометрі, км: у кожного авто за плечима своє життя. */
 export const odometer = (v) => 21000 + Math.floor((v.color ?? 0) * 260000) + (v.km ?? 0);
 

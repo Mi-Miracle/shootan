@@ -33,6 +33,17 @@ export class Driver {
       this.reach(`arm${s}`, `fore${s}`, `hand${s}`, V().set(sx + side * 0.12, knee + 0.1, sz - 0.26), V().set(side * 0.8, -0.8, 0.5), 1); b[`hand${s}`].quaternion.set(0.1, 0, 0, 1).normalize();
     }
   }
+  /** Сідає чи встає. B з boarding(): ближча до авто нога заходить перша, дальня остання; руки йдуть на кермо або на коліна. */
+  board(v, m, inside, B) {
+    const b = this.h.b, { eye: E, k, at, S, side, turn } = B, ez = (q) => { const w = Math.max(0, Math.min(1, q)); return w * w * (3 - 2 * w); }, dip = Math.sin(Math.PI * k), c = Math.cos(turn), n0 = Math.sin(turn), G = at[1], mixed = (p, q, w) => p.map((o, i) => o + (q[i] - o) * w);
+    this.root.position.set(E[0], 0, E[2]); this.root.rotation.set(0, turn, 0); this.root.updateMatrixWorld(true); this.root.getWorldQuaternion(this.inv ??= new THREE.Quaternion()).invert(); const loc = ([X, Y, Z]) => { const p = X - E[0], q = Z - E[2]; return V().set(p * c - q * n0, Y, p * n0 + q * c); };
+    b.hips.rotation.set(0.2 * k - dip * 0.42, 0, 0); b.spine.rotation.set(-0.06 - dip * 0.12, 0, 0); b.chest.rotation.set(-0.1 * k, 0, 0); b.neck.rotation.set(0.04 + dip * 0.2, 0, 0); b.head.rotation.set(-0.08 + dip * 0.15, 0, 0); b.head.scale.setScalar(inside ? 0.001 : 1); b.hips.position.set(0, 0, 0); this.root.updateMatrixWorld(true);
+    b.neck.getWorldPosition(a); this.root.worldToLocal(a); b.hips.position.set(-a.x, E[1] - 0.17 - a.y - (inside ? 0.05 : 0), 0.1 - a.z + (inside ? 0.06 : 0)); this.root.updateMatrixWorld(true);
+    for (const [s, q] of [['L', -1], ['R', 1]]) {
+      const near = q !== side, w = near ? ez(k / 0.5) : ez((k - 0.42) / 0.5), foot = mixed([at[0] + q * 0.11, G + 0.1, at[2] + (near ? -0.12 : 0.05)], [S[0] + q * 0.11, m.floor + 0.12, S[2] - 0.56], w); foot[1] += Math.sin(Math.PI * w) * 0.2; this.reach(`leg${s}`, `shin${s}`, `foot${s}`, loc(foot), V().set(q * 0.1, 0.15 + w * 0.85, -1 + w * 0.5), -1); b[`shin${s}`].getWorldQuaternion(Q2).premultiply(this.inv).invert(); b[`foot${s}`].quaternion.copy(Q2);
+      const h = ez(near ? k / 0.6 : (k - 0.3) / 0.7), drives = S === undefined ? false : B.drives, rim = m.rim.position, end = drives ? [rim.x + q * 0.19, rim.y, rim.z + 0.05] : [S[0] + q * 0.12, S[1] - 0.52, S[2] - 0.26]; this.reach(`arm${s}`, `fore${s}`, `hand${s}`, V().set(q * 0.27, E[1] - 0.82, -0.08).lerp(loc(end), h), V().set(q * 0.8, -0.8, 0.5), 1);
+    }
+  }
   /** m: модель авто, inside: дивимося з кабіни. */
   /** ride: очі пасажира [x, y, z]; він сидить спокійно, руки на колінах. */
   update(v, m, inside, dt, ride = null) {

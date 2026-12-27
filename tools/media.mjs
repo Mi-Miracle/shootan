@@ -1,7 +1,7 @@
 /*
  * Музика для автомагнітоли: тека music і справжні радіостанції. Однаково працює у грі наодинці (vite.config.js) і на сервері (host.mjs).
  * /media.json: { tracks: [{ name, len }], stations: [{ name }] }; /music/<номер>: файл; /radio/<номер>: потік станції; /radio/<номер>.json: { title, bad }.
- * /radio/<номер>.json?warm: заразом під'єднатися до станції наперед, щоб вона озвалася одразу.
+ * /radio/<номер>.json?warm: заразом під'єднатися до станції наперед, щоб вона озвалася одразу. Гра нагадує про всі станції, доки її відкрито: сервер тримає їхні останні секунди напоготові.
  * Потік іде через нас, бо сторінці браузер чужого звуку не дає обробити. Просити можна лише станції зі списку, адрес у запиті немає.
  */
 import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), AUDIO = { '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.wav': 'audio/wav', '.webm': 'audio/webm' };
-const FRESH = 4000, KEEP = 96 * 1024, LISTENERS = 24, WARM = 6, MOST = 2000;
+const FRESH = 4000, KEEP = 512 * 1024, LISTENERS = 24, WARM = 24, IDLE = 90000, MOST = 2000;
 
 // ---------- тривалість ----------
 const RATES = { 1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], 2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] };
@@ -78,16 +78,18 @@ export function media({ dir = join(HERE, '..', 'music'), list = join(HERE, 'stat
       (async () => { try { for await (const b of a.body) cut(Buffer.from(b)); } catch { /* зв'язок урвався */ } for (const r of L.ears) r.end(); L.stop(); })();
     }); L.ready.catch(() => { L.bad = true; stop.abort(); setTimeout(() => { if (live.get(S.url) === L) live.delete(S.url); }, 4000).unref?.(); }); return L;
   }
+  /** Станцію ніхто не слухає: тримаємо ще IDLE. Кожне нагадування від гри (?warm) відкладає кінець. */
+  function rest(L) { clearTimeout(L.end); if (L.ears.size) return; L.end = setTimeout(() => { if (!L.ears.size) L.stop(); }, IDLE); L.end.unref?.(); }
   async function radio(q, r, S) {
     if ([...live.values()].reduce((n, L) => n + L.ears.size, 0) >= LISTENERS) return no(r, 503); const L = tuneIn(S); clearTimeout(L.end); try { await L.ready; } catch { return no(r, 502); } if (r.destroyed || r.writableEnded) return done();
-    function done() { L.ears.delete(r); if (!L.ears.size) { clearTimeout(L.end); L.end = setTimeout(() => { if (!L.ears.size) L.stop(); }, 60000); L.end.unref?.(); } } r.on('close', done);
+    function done() { L.ears.delete(r); rest(L); } r.on('close', done);
     r.writeHead(200, { 'content-type': L.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); if (q.method === 'HEAD') { r.end(); return; } for (const b of L.past) r.write(b); L.ears.add(r);
   }
   /** true, якщо запит наш. */
   function handle(q, r) {
     const path = (q.url ?? '').split('?')[0], m = /^\/(music|radio)\/(\d{1,4})(\.json)?$/.exec(path); if (path !== '/media.json' && !m) return false; if (q.method !== 'GET' && q.method !== 'HEAD') return no(r, 405); look();
     if (!m) return json(r, { tracks: tracks.map(({ name, len }) => ({ name, len })), stations: stations.map(({ name }) => ({ name })) }); const i = +m[2]; if (m[1] === 'music') return m[3] ? no(r) : file(q, r, i);
-    const S = stations[i]; if (!S) return no(r); if (m[3]) { if (/\?warm$/.test(q.url) && live.size < WARM) { const L = tuneIn(S); if (!L.ears.size && !L.end) { L.end = setTimeout(() => { if (!L.ears.size) L.stop(); }, 60000); L.end.unref?.(); } } const L = live.get(S.url); return json(r, { title: L?.title ?? '', bad: !!L?.bad }); } radio(q, r, S).catch(() => r.destroy()); return true;
+    const S = stations[i]; if (!S) return no(r); if (m[3]) { if (/\?warm$/.test(q.url) && (live.has(S.url) || live.size < WARM)) rest(tuneIn(S));  const L = live.get(S.url); return json(r, { title: L?.title ?? '', bad: !!L?.bad }); } radio(q, r, S).catch(() => r.destroy()); return true;
   }
   return { handle, stop: () => { for (const L of live.values()) L.stop(); }, get tracks() { look(); return tracks; }, get stations() { look(); return stations; } };
 }

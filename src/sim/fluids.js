@@ -3,12 +3,13 @@ import { barred } from './carlock.js';
 import { holdsWater } from './camp.js';
 import { FLUID } from './config.js';
 import { ITEMS } from './items.js';
-import { PORTS, VEHICLES, carDistance, cooled, toLocal, toWorld } from './vehicles.js';
+import { allItems } from './inventory.js';
+import { PORTS, VEHICLES, carDistance, carTrouble, chargeOf, cooled, frontLid, toLocal, toWorld } from './vehicles.js';
 
 /*
  * Вода, мастило й пальне в авто: v.water і v.oil, частка 0..1 (старе збереження їх не має: вважаємо майже повними), v.fuel у літрах.
  * v.heat: 0 холодний, 1 робочий, вище FLUID.hot перегрів, на FLUID.boil закипає й глухне (v.boiled).
- * Ллють прямо в горловину (PORTS у vehicles.js), на яку дивляться: спершу кришка на авто (v.cap), далі кришка каністри (it.lid), тоді можна лити з того, що в руках.
+ * Ллють прямо в горловину (PORTS у vehicles.js), на яку дивляться (battery це акумулятор: його знімають і ставлять): спершу кришка на авто (v.cap), далі кришка каністри (it.lid), тоді можна лити з того, що в руках.
  * Воду ллють будь-яку: із фляги, каністри для води, пляшки або антифриз. «Січовику» вода не потрібна: його студить повітря.
  */
 export const levelOf = (v, what) => (what === 'fuel' ? v.fuel / VEHICLES[v.type].tank : v[what] ?? 0.8);
@@ -25,14 +26,14 @@ const NEED = { water: 'воду чи антифриз', oil: 'моторне м�
 /** Чи можна дістатися горловини: деталь на місці, а капот відчинено або знято. */
 export function reachable(v, what) {
   if (!PORTS[v.type][what] || (what === 'water' && v.att.rad === null) || (what === 'oil' && v.att.engine === null)) return false;
-  return what === 'fuel' || !VEHICLES[v.type].hood || !v.att.hood || !!v.open?.hood || v.wear?.off?.hood === 2;
+  const lid = what === 'battery' ? frontLid(v.type) : 'hood'; return what === 'fuel' || !VEHICLES[v.type].hood || !v.att[lid] || !!v.open?.[lid] || v.wear?.off?.[lid] === 2;
 }
 export const portAt = (v, what) => { const [x, y, z] = PORTS[v.type][what], [wx, wz] = toWorld(v, x, z); return [wx, v.y + y - z * (v.pitch ?? 0) + x * (v.roll ?? 0), wz]; };
 /** Горловина, на яку дивиться гравець: { kind: 'port', ref: авто, what } або null. */
 export function aimPort(world, p, eye, dx, dy, dz) {
   let best = null, score = 1; for (const v of world.vehicles) {
     if (Math.abs(v.x - p.x) > 5 || Math.abs(v.z - p.z) > 5 || Math.abs(v.y - p.y) > 2 || v.driver !== null || Math.abs(v.speed) > 0.5 || barred(p, v) || carDistance(v, p.x, p.z) > 1.85 || world.foreign(p, v)) continue; const [lx, lz] = toLocal(v, p.x, p.z);
-    for (const what of ['water', 'oil', 'fuel']) {
+    for (const what of ['water', 'oil', 'fuel', 'battery']) {
       if (!reachable(v, what)) continue; const q = PORTS[v.type][what]; if (what === 'fuel' && lx < q[0] - 0.1) continue; if (what !== 'fuel' && !VEHICLES[v.type].hood && lz > q[2] + 0.1) continue; // лючок видно лише зі свого боку
       const [x, y, z] = portAt(v, what), X = x - p.x, Y = y - eye, Z = z - p.z, t = X * dx + Y * dy + Z * dz, off = Math.hypot(X - dx * t, Y - dy * t, Z - dz * t) / FLUID.aim; if (t > 0 && t < FLUID.reach && off < score) { score = off; best = { kind: 'port', ref: v, what }; }
     }
@@ -40,7 +41,7 @@ export function aimPort(world, p, eye, dx, dy, dz) {
 }
 /** Що зробить E на горловині: { do: 'cap' | 'lid' | 'pour', text, sub }. Клієнт бере звідси підказку. */
 export function portPlan(p, v, what) {
-  if (p.action?.type === 'fluid') return { do: 'stop', text: 'Досить лити' };
+  if (p.action?.type === 'fluid') return { do: 'stop', text: 'Досить лити' }; if (what === 'battery') return p.action ? { do: 'none', text: 'Акумулятор' } : v.att.battery ? { do: 'take', text: 'Зняти акумулятор', sub: `Заряд ${Math.round(chargeOf(v) * 100)}%` } : [...allItems(p)].some((i) => i.item === 'battery') ? { do: 'fit', text: 'Поставити акумулятор' } : { do: 'none', text: 'Порожнє місце під акумулятор', sub: 'потрібен акумулятор: у руках або в сумці' };
   const c = p.gear.carry, close = { do: 'cap', text: `Закрутити кришку ${NAME[what]}` }; if (!v.cap?.[what]) return { do: 'cap', text: `Відкрутити кришку ${NAME[what]}`, sub: `${LEVEL[what]}: ${amount(v, what)}` };
   if (!suits(c, what)) return { ...close, sub: `щоб долити, візьми в руки ${NEED[what]}` }; if (levelOf(v, what) > 0.985) return { ...close, sub: FULL[what].toLowerCase() };
   const name = ITEMS[c.item].name; if (inside(c, what) <= 0) return { ...close, sub: `${name}: порожньо` }; if (lidded(c) && !c.lid) return { do: 'lid', text: `Відкрутити кришку: ${name}`, hold: true };
@@ -61,8 +62,14 @@ export function usePort(world, p, v, what, only = null) {
   if (p.action?.type === 'fluid') p.action = null; else if (!p.action) work(world, p, v, what, only);
 }
 function work(world, p, v, what, only) {
-  const plan = only === 'cap' ? { do: 'cap' } : portPlan(p, v, what); if (plan.do === 'cap') return startCap(world, p, v, what); if (plan.do === 'lid') return startLid(world, p, p.gear.carry);
+  const plan = only === 'cap' ? { do: 'cap' } : portPlan(p, v, what); if (plan.do === 'none') return world.say(p, plan.sub ?? plan.text); if (plan.do === 'take' || plan.do === 'fit') { world.hold(p, null); p.action = { type: 'cells', car: v.uid, what, on: plan.do === 'fit', t: 0, dur: FLUID.clamp, label: plan.do === 'fit' ? 'Ставлю акумулятор' : 'Знімаю клеми й акумулятор' }; return world.emit({ type: 'screw', player: p.id }); } if (plan.do === 'cap') return startCap(world, p, v, what); if (plan.do === 'lid') return startLid(world, p, p.gear.carry);
   const it = p.gear.carry, n = Math.min(inside(it, what) * (it.item === 'water' ? it.count : 1), (1 - levelOf(v, what)) * litres(v, what)); world.hold(p, null); p.action = { type: 'fluid', car: v.uid, what, uid: it.uid, item: it.item, t: 0, dur: Math.max(1, n / FLUID.rate[what]) + FLUID.tilt, label: `Лию ${WHAT[what]}: ${ITEMS[it.item].name}` };
+}
+/** Акумулятор під капотом: зняти в руки або поставити той, що з собою (спершу з рук). */
+export function finishCells(world, p, a) {
+  const v = carFor(world, p, a); if (!v) return; const own = v.att.battery; if (a.on) { const it = own ? null : p.gear.carry?.item === 'battery' ? p.gear.carry : [...allItems(p)].find((i) => i.item === 'battery'); if (!it) return; world.detach(p, world.locate(p, it.uid)); v.att.battery = it; world.say(p, carTrouble(v) ?? `Акумулятор на місці, заряд ${Math.round(chargeOf(v) * 100)}%`); }
+  else { if (!own) return; v.att.battery = null; v.idle = 0; if (p.gear.carry) world.giveOrDrop(p, own); else p.gear.carry = own; }
+  world.tidy(p); world.emit({ type: 'mount', x: v.x, y: v.y, z: v.z });
 }
 /** Ллється цівкою: скільки встиг, стільки й налив. */
 export function stepPour(world, p, dt) {

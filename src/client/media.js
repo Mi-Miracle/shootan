@@ -10,5 +10,12 @@ export function titleOf(i, now = performance.now()) {
   const T = MEDIA.titles.get(i) ?? MEDIA.titles.set(i, { at: -1e9, title: '' }).get(i); if (now - T.at > 9000) { T.at = now; fetch(`/radio/${i}.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) T.title = j.title || ''; }).catch(() => {}); } return T.title;
 }
 const WARM = new Map();
-/** Під'єднатися до станції наперед: гравець на неї дивиться. */
-export function warmUp(i, now = performance.now()) { if (!MEDIA.stations[i] || now - (WARM.get(i) ?? -1e9) < 50000) return; WARM.set(i, now); fetch(`/radio/${i}.json?warm`).catch(() => {}); }
+/** Під'єднатися до станції наперед. */
+export function warmUp(i, now = performance.now()) { if (!MEDIA.stations[i] || now - (WARM.get(i) ?? -1e9) < 35000) return; WARM.set(i, now); fetch(`/radio/${i}.json?warm`).catch(() => {}); }
+
+/** Від самого запуску гри: сервер слухає всі станції (all), лише вибрану в авто (one) або жодної (off), тож магнітола озивається одразу. st: вибрана. Одна станція за раз, щоб не забити мережу. */
+let turn = 0;
+export function standBy(mode, st = null, now = performance.now()) {
+  if (now < turn) return; turn = now + 250; const n = MEDIA.stations.length; if (!n) return askMedia(now); if (st !== null) warmUp(st, now); if (mode !== 'all') return;
+  for (let i = 0; i < n; i++) if (now - (WARM.get(i) ?? -1e9) >= 35000) return warmUp(i, now);
+}

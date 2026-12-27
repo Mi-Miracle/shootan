@@ -1,5 +1,6 @@
 import { BREAK, CRASH, MATTER, MAUL } from './config.js';
 import { shielded } from './guard.js';
+import { lookOf } from './paints.js';
 import { VEHICLES, frontLid, toLocal, toWorld } from './vehicles.js';
 
 /* Руйнування: матеріали, крихкі речі у світі, вм'ятини, скло й деталі автомобілів. */
@@ -48,7 +49,7 @@ export const freshWear = () => ({ dents: [], web: [], holes: [], glass: { front:
 export const flatTyres = (v) => [1, 2, 3, 4].map((i) => !!v.att[`wheel${i}`]?.flat);
 
 /** Колір, який панель забирає з собою, коли її зняли. */
-export const paintOf = (v) => (v.raw ? ['raw', 0] : [v.type, v.color]);
+export const paintOf = (v) => { if (v.raw) return ['raw', 0]; const L = lookOf(v); return L ? [v.type, v.color, L.c] : [v.type, v.color]; };
 const part = (world, v, name, stage, lx, y, lz) => {
   const W = v.wear; if ((W.off[name] ?? 0) >= stage) return; W.off[name] = stage;
   const [x, z] = toWorld(v, lx, lz), it = v.att[name];

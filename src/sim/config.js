@@ -77,7 +77,7 @@ export const GUARD = { ring: 6, room: 0.1, near: 5, tell: 60, tries: 3, wait: 30
 export const ALARM = { range: 120, near: 4, siren: 25, noise: 95, find: 30, time: 9, idle: 300, burn: 0.004, warm: 0.12, sky: [0.4, 0.65], shut: 6 };
 // Салон авто. horn: скільки секунд тримається сигнал, hornNoise: на скільки метрів його чують зомбі; near + гучність × loud: на скільки метрів чути магнітолу, shut: частка крізь зачинені вікна, lure: частка цієї відстані для зомбі, every: як часто вони її чують; news: секунд між вістями
 /** Вода й мастило в авто: water, oil літрів у середнього авто; oilLife, waterLife: на скільки секунд їзди на повному газі вистачає; low, dry: з якої частки гріється й зношується; hot, boil, cool: межі нагріву; calm, rise: як швидко холоне й перегрівається. */
-export const FLUID = { water: 7, oil: 4, unit: 0.5, bottle: 0.5, rate: { water: 1.5, oil: 1, fuel: 3 }, tilt: 0.7, cap: 1.3, lid: 0.9, reach: 2.7, aim: 0.17, spill: 6, splash: 0.03, oilLife: 5400, waterLife: 7200, leak: 4, low: 0.35, dry: 0.12, wear: 0.5, hot: 1.3, boil: 1.65, cool: 0.9, calm: 80, rise: 110, harm: 6 };
+export const FLUID = { water: 7, oil: 4, unit: 0.5, bottle: 0.5, rate: { water: 1.5, oil: 1, fuel: 3 }, tilt: 0.7, cap: 1.3, clamp: 1.8, lid: 0.9, reach: 2.7, aim: 0.17, spill: 6, splash: 0.03, oilLife: 5400, waterLife: 7200, leak: 4, low: 0.35, dry: 0.12, wear: 0.5, hot: 1.3, boil: 1.65, cool: 0.9, calm: 80, rise: 110, harm: 6 };
 /** Голос онлайн: near і over: на скільки метрів чути живий голос і чужу рацію; radio: доки рацію чути чисто і де вона замовкає; noise: як далеко голос чують зомбі (тихо, криком); gate: поріг для розмови без клавіші; lag: запас проти ривків мережі, с. */
 export const VOICE = { near: 48, over: 16, radio: [4500, 11000], noise: [5, 34], gate: 0.09, lag: 0.1, tap: 260 };
 // left: скільки секунд двигун крутиться після того, як водій вийшов (доки є пальне). Акумулятор: gain заряд за секунду з двигуном, start за один запуск, low: менше не заведеться, drain: розряд за секунду без двигуна
@@ -156,3 +156,6 @@ export const HAVEN = { reach: 52, rim: 20, aim: [0.7, 1.5], hit: 0.66, damage: 6
  * want: у скільки разів дорожче беруть те, що сьогодні потрібне. Після будь-яких змін продаж має лишатися дешевшим за купівлю (є тест).
  */
 export const TRADE = { fob: 180, gas: 60, sell: [0.45, 0.55], buy: [1.25, 1.1], odd: 0.3, trust: 20000, want: 1.7, wants: 3, reach: 3.7, grudge: 1, fix: 0.95, fuel: 6, car: 9, heal: 25, wash: 30, purge: 9, meal: 45, back: 40 };
+
+// Посадка в авто й вихід (seats.js), секунди. time: сісти чи встати; shut: двері зачиняться за сидячим; wait: скільки вони чекають відчинені зсередини; leap: за скільки повторити E, щоб вистрибнути на ходу.
+export const SEATS = { time: 0.95, shut: 0.25, wait: 8, leap: 2 };

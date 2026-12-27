@@ -1,3 +1,4 @@
+import { doorOpen, exitDoor } from '../sim/seats.js';
 import { homeOf } from '../sim/base.js';
 import { knownTo } from '../sim/happenings.js';
 import { ITEMS } from '../sim/items.js';
@@ -13,6 +14,7 @@ import { MapView } from './mapview.js';
 import { NotebookUI } from './notebook-ui.js';
 import { KeysUI } from './keys-ui.js';
 import { CarUI } from './car-ui.js';
+import { PaintUI } from './paint-ui.js';
 import { kmh } from '../sim/cabin.js';
 import { RadioUI, myRadio } from './radio-ui.js';
 import { TradeUI } from './trade-ui.js';
@@ -47,19 +49,19 @@ export class Hud {
         <div class="act" id="act"><span></span><div><i></i></div></div>
         <div class="stats">${Object.entries(SHAPES).map(([k, d]) => `<div class="st" id="s-${k}"><u></u><svg viewBox="0 0 24 24"><defs><clipPath id="c-${k}"><rect x="0" y="0" width="24" height="24"/></clipPath></defs><path class="bg" d="${d}"/><path class="fg" d="${d}" clip-path="url(#c-${k})"/></svg></div>`).join('')}</div>
         <div class="ills" id="ills"></div><div class="sense" id="sense"><div id="eye"><svg viewBox="0 0 24 24"><path d="${EYE}"/></svg><i></i></div><div id="ear"><svg viewBox="0 0 24 24"><path d="${EAR}"/></svg><i></i></div></div><div class="stam"><i id="stam"></i></div><div class="bar" id="bar"></div>
-        <div class="dash" id="dash" hidden><div class="spd"><b id="d-s">0</b>км/год</div><div class="meter"><i id="d-f"></i></div><p id="d-t"></p><p class="k"><kbd>E</kbd>вийти <kbd>Alt</kbd>меню авто <kbd>V</kbd>камера <kbd>F</kbd>фари <kbd>H</kbd>сигнал <kbd>Пробіл</kbd>ручник</p></div>
+        <div class="dash" id="dash" hidden><div class="spd"><b id="d-s">0</b>км/год</div><div class="meter"><i id="d-f"></i></div><p id="d-t"></p><p class="k"><kbd>E</kbd><span id="d-out">відчинити двері</span> <kbd>Alt</kbd>меню авто <kbd>V</kbd>камера <kbd>F</kbd>фари <kbd>H</kbd>сигнал <kbd>Пробіл</kbd>ручник</p></div>
       </div>
       <nav class="tabs" id="tabs" hidden><button data-t="inv">Інвентар</button><button data-t="notes">Блокнот</button><button data-t="radio">Рація</button><button data-t="map">Мапа</button><button data-t="">Закрити</button></nav>
       <div class="nap" id="nap"></div>
       <div class="chat" id="chat"><div id="lines" role="log"></div><div id="voice"></div><input id="saytext" type="search" maxlength="160" placeholder="Написати всім, Enter надсилає" aria-label="Чат" autocomplete="off" hidden></div>
       <div class="dead" id="dead" hidden><h1>Ти загинув</h1><p id="cause"></p><button id="athome" hidden>Повернутися додому</button><button id="again">Почати знову</button></div>`;
-    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do, act.binds); this.keys = new KeysUI(root, act.do); this.car = new CarUI(root, act.do); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
+    this.$ = (id) => root.querySelector(`#${id}`); this.hud = root.querySelector('.hud'); this.sig = {}; this.inv = new InventoryUI(root, icons, act.do); this.notes = new NotebookUI(root, icons, act.do); this.rig = new RadioUI(root, act.do, act.binds); this.keys = new KeysUI(root, act.do); this.car = new CarUI(root, act.do); this.paint = new PaintUI(root, act.do); this.paint.done = () => act.open(null); this.shop = new TradeUI(root, icons, act.do, this.inv, () => act.open(null)); this.mapv = new MapView(root, map); this.cheats = new CheatMenu(root, icons, map, act.do); this.cheats.close = () => act.open(null); this.mapv.warp = (x, z) => this.cheats.warp && (act.do({ type: 'cheat', do: 'go', x, z }), act.open(null), true); root.append(this.$('tabs'), this.$('dead'));
     const names = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
     this.$('tape').innerHTML = [...Array(17)].map((_, i) => `<span class="${i % 2 ? 'm' : ''}">${names[i % 8]}</span>`).join('');
     this.$('again').onclick = () => act.respawn(); this.$('athome').onclick = () => act.respawn(true); this.$('tabs').onclick = (e) => { const t = e.target.dataset.t; if (t !== undefined) act.open(t || null); };
     this.trend = { t: 0 };
   }
-  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.notes.show(o === 'notes'); this.rig.show(o === 'radio'); this.keys.show(o); this.car.show(o === 'car'); this.shop.show(o === 'trade'); this.cheats.show(o === 'cheat', this.me); { const q = this.$('saytext'), on = o === 'chat'; q.hidden = !on; if (on) { q.value = ''; q.focus(); } else q.blur(); } this.$('tabs').hidden = !o || o === 'cheat' || o === 'chat' || o === 'trade' || o === 'lock' || o === 'fob' || o === 'car'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); this.hud.classList.toggle('trade', o === 'trade'); this.hud.classList.toggle('wheel', o === 'car'); }
+  open(o) { this.inv.show(o === 'inv'); this.mapv.show(o === 'map'); this.notes.show(o === 'notes'); this.rig.show(o === 'radio'); this.keys.show(o); this.car.show(o === 'car'); this.paint.show(o === 'paint'); this.shop.show(o === 'trade'); this.cheats.show(o === 'cheat', this.me); { const q = this.$('saytext'), on = o === 'chat'; q.hidden = !on; if (on) { q.value = ''; q.focus(); } else q.blur(); } this.$('tabs').hidden = !o || o === 'cheat' || o === 'chat' || o === 'trade' || o === 'lock' || o === 'fob' || o === 'car' || o === 'paint'; for (const b of this.$('tabs').children) b.classList.toggle('on', b.dataset.t === o); this.hud.classList.toggle('under', !!o); this.hud.classList.toggle('tests', o === 'cheat'); this.hud.classList.toggle('trade', o === 'trade'); this.hud.classList.toggle('wheel', o === 'car'); }
   set(key, val, fn) { if (this.sig[key] !== val) { this.sig[key] = val; fn(val); } }
   say(t) { this.cheats.say(t); const e = this.$('say'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   /** Голос із рації: рядок угорі, що тримається довше за звичайні підказки. */
@@ -94,7 +96,7 @@ export class Hud {
     const bar = me.hotbar.map((u, i) => { const it = u && hasItem(me, u); if (!it) return `<div class="slot"><em>${i + 1}</em></div>`; const d = ITEMS[it.item], n = d.mag || d.cap ? '' : countItem(me, it.item) > 1 ? countItem(me, it.item) : ''; return `<div class="slot ${me.held === u ? 'on' : ''}"><em>${i + 1}</em><img src="${this.icons.get(it)}" alt="${d.name}"><small>${n}</small></div>`; }).join('');
     const gps = has(me, 'compass'), chart = has(me, 'map'), rig = !!myRadio(me); this.set('rg', rig, (v) => { this.$('tabs').querySelector('[data-t="radio"]').disabled = !v; }); this.set('gp', gps, (v) => { this.$('compass').hidden = !v; }); this.set('mp', chart, (v) => { this.$('tabs').querySelector('[data-t="map"]').disabled = !v; });
     this.set('bar', bar, (v) => { this.$('bar').innerHTML = v; });
-    this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; });
+    this.set('dc', !!car, (v) => { this.$('dash').hidden = !v; }); if (car) this.set('dout', doorOpen(car, exitDoor(car, me.seat ?? 'seat')), (v) => { this.$('d-out').textContent = v ? 'вийти' : 'відчинити двері'; });
     if (car) { const D = VEHICLES[car.type], bad = carTrouble(car); this.car.update(car, world.ticks); this.$('dash').classList.toggle('in', !!this.inside); this.set('ds', Math.round(kmh(car)), (v) => { this.$('d-s').textContent = v; }); this.set('df', Math.round(car.fuel / D.tank * 100), (v) => { const e = this.$('d-f'); e.style.width = `${v}%`; e.classList.toggle('w', v < 15); }); this.set('dt', bad || (car.cut && car.driver !== null && 'Двигун заглушено: завести можна в меню авто') || (car.driver !== null && footing(world, car)) || (this.inside ? '' : `${D.name}: пальне ${Math.round(car.fuel)} л, стан ${Math.round(car.hp)}%`), (v) => { this.$('d-t').textContent = v; }); this.$('d-t').classList.toggle('bad', !!bad); }
     this.me = me; this.cheats.step(); this.inv.update(world, me, t); this.notes.update(world, me); this.rig.update(world, me); this.shop.update(world, me); if (!this.mapv.el.hidden) { this.mapv.events = knownTo(world, me); this.mapv.home = homeOf(world, me); this.mapv.draw(me, lastCar, gps); }
     this.set('pr', prompt, (v) => { this.$('prompt').innerHTML = v; }); this.set('sc', scope, (v) => { const l = this.$('lens'); l.hidden = !v; l.className = `lens ${v === true ? '' : v || ''}`; });

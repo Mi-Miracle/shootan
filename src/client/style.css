@@ -204,7 +204,7 @@ canvas.nv1 { filter: grayscale(1) sepia(1) hue-rotate(48deg) saturate(3.6) brigh
 :root { --hud: 1; }
 .stats { scale: var(--hud); transform-origin: 100% 100%; } .bar, .dash { scale: var(--hud); transform-origin: 50% 100%; } .dash { transform-origin: 0 100%; } .sense { scale: var(--hud); transform-origin: 0 0; } .clock { scale: var(--hud); transform-origin: 100% 0; } .compass { scale: var(--hud); transform-origin: 50% 0; } .stam { bottom: calc(18px + 74px * var(--hud)); }
 .menu.tuning { justify-content: flex-start; gap: 18px; background: rgba(14, 15, 12, .8); }
-#tune { padding: 9px 22px; font-size: 17px; } .bindbar:has(#tune) { margin-top: -12px; }
+.menu .bindbar { display: flex; flex-wrap: wrap; gap: 10px; } #tune, #scr, #lnk, #bye { padding: 9px 22px; font-size: 17px; } .bindbar:has(#tune) { margin-top: -12px; }
 .setbar { display: flex; flex-wrap: wrap; gap: 4px 26px; } .setbar button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 0; font-size: 20px; color: var(--dim); cursor: pointer; } .setbar button:hover { color: var(--bone); } .setbar button[aria-selected=true] { color: var(--bone); border-color: var(--amber); }
 .sets { width: min(720px, 100%); flex: 1; min-height: 0; overflow: auto; padding-right: 18px; scrollbar-width: thin; scrollbar-color: #55564a transparent; } .sets h3 { font-size: 17px; font-weight: 600; margin: 26px 0 6px; } .sets h4 { font-size: 15px; font-weight: 600; margin-bottom: 7px; }
 .option { display: grid; grid-template-columns: 1fr 290px; gap: 20px; align-items: center; min-height: 42px; padding: 6px 0; border-bottom: 1px solid rgba(230, 225, 210, .08); } .option small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--dim); }

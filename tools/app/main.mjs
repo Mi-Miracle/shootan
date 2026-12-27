@@ -1,0 +1,52 @@
+/*
+ * Вікно гри: власна програма (Electron) замість браузера. Запускає її openGame() з tools/play.mjs, адресу дає першим аргументом.
+ * Сторінку роздає той самий локальний сервер, тут лише вікно: повний екран без Esc, F11, вихід, ярлик, одноразове перенесення збережень із браузера.
+ */
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BrowserWindow, Menu, app, ipcMain, nativeImage, session, shell } from 'electron';
+import { openWindow } from '../play.mjs';
+import { ico } from './ico.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..'), url = process.argv.find((a) => /^http:\/\/localhost:\d+\/$/.test(a)); if (!url) { console.log('Запускай гру через play.bat'); app.exit(1); }
+const { origin, port } = new URL(url);
+app.setName('Шутан'); app.setPath('userData', process.env.SHUTAN_APP_DATA ?? join(app.getPath('appData'), 'Shutan', port === '5173' ? 'solo' : `online-${port}`)); // гра наодинці й сервер можуть бути відкриті разом
+app.setAppUserModelId('ua.shutan.game');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('disable-background-timer-throttling');
+const file = (n) => join(app.getPath('userData'), n), read = (n, or) => { try { return { ...or, ...JSON.parse(readFileSync(file(n), 'utf8')) }; } catch { return or; } }, write = (n, v) => { try { writeFileSync(file(n), JSON.stringify(v)); } catch { /* не критично */ } };
+
+/** Просить колишній браузер віддати збереження цієї адреси. null: не відповів. */
+function fromBrowser() {
+  return new Promise((ok) => {
+    const key = randomBytes(24).toString('hex'); let size = 0; const parts = [], done = (v) => { clearTimeout(late); http.close(); http.closeAllConnections(); ok(v); }, late = setTimeout(() => done(null), 25000);
+    const http = createServer((q, r) => { if (q.method !== 'POST' || q.url !== `/${key}` || q.headers.origin !== origin) { r.writeHead(403); r.end(); return; } q.on('data', (d) => { if ((size += d.length) > 60e6) q.destroy(); else parts.push(d); }); q.on('end', () => { r.writeHead(204, { connection: 'close' }); r.end(() => { try { done(JSON.parse(Buffer.concat(parts).toString('utf8'))); } catch { done(null); } }); }); });
+    http.on('error', () => done(null)); http.listen(0, '127.0.0.1', () => { if (!openWindow(`${origin}/move.html?to=${http.address().port}&key=${key}`)) done(null); });
+  });
+}
+/** Раз для кожної адреси. Те, що вже є у програмі, не зачіпає. */
+async function bring(win) {
+  const M = read('moved.json', {}), was = M[port] ?? 0; if (was === true || was >= 3) return; await win.loadURL(`${origin}/move.html`); await win.webContents.executeJavaScript('document.getElementById("t").textContent = "Переношу збереження з браузера..."'); win.show();
+  const got = await fromBrowser(); if (got && typeof got === 'object') await win.webContents.executeJavaScript(`for (const [k, v] of Object.entries(${JSON.stringify(got)})) if (k.startsWith('shutan-') && typeof v === 'string' && localStorage.getItem(k) === null) localStorage.setItem(k, v)`); write('moved.json', { ...M, [port]: got ? true : was + 1 }); if (!win.isDestroyed()) win.focus();
+}
+
+let win = null;
+if (!app.requestSingleInstanceLock({ port })) app.quit(); else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } }); app.on('window-all-closed', () => app.quit());
+  app.whenReady().then(start); // чекати тут через await не можна: Electron не стане готовим, доки цей файл не виконано до кінця
+}
+async function start() {
+  Menu.setApplicationMenu(null); const W = read('window.json', { full: true, width: 1600, height: 900 }), icon = nativeImage.createFromPath(join(here, 'icon.png'));
+  // Мікрофон для голосу, захоплення миші й повний екран; усе лише для самої гри
+  const may = (from, what) => { try { return new URL(from).origin === origin && ['media', 'pointerLock', 'fullscreen', 'keyboardLock'].includes(what); } catch { return false; } }; session.defaultSession.setPermissionRequestHandler((w, what, ok, d) => ok(may(d.requestingUrl, what) && !d.mediaTypes?.includes('video'))); session.defaultSession.setPermissionCheckHandler((w, what, from) => may(from, what));
+  win = new BrowserWindow({ width: W.width, height: W.height, minWidth: 800, minHeight: 500, show: false, title: 'Шутан', icon, backgroundColor: '#12130f', autoHideMenuBar: true, webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false } });
+  const c = win.webContents, turn = () => { W.full = !win.isFullScreen(); win.setFullScreen(W.full); write('window.json', W); return W.full; };
+  c.setWindowOpenHandler(() => ({ action: 'deny' })); c.on('will-navigate', (e, to) => { if (new URL(to).origin !== origin) e.preventDefault(); }); win.on('page-title-updated', (e) => e.preventDefault());
+  c.on('before-input-event', (e, k) => { if (k.type !== 'keyDown') return; if (k.code === 'F11') { e.preventDefault(); if (!k.isAutoRepeat) turn(); } else if (k.code === 'F12' && k.control && k.shift) c.toggleDevTools(); }); // меню немає, тож немає й комбінацій браузера: Ctrl+W чи Ctrl+R нічого не закриють
+  c.on('render-process-gone', () => { if (!win.isDestroyed()) win.loadURL(url); }); win.on('resize', () => { if (!win.isFullScreen() && !win.isMaximized()) [W.width, W.height] = win.getSize(); }); win.on('close', () => write('window.json', W));
+  const mine = (e) => e.senderFrame && new URL(e.senderFrame.url).origin === origin; ipcMain.on('quit', (e) => { if (mine(e)) win.close(); }); ipcMain.handle('full', (e) => (mine(e) ? turn() : null)); ipcMain.handle('isFull', () => win.isFullScreen());
+  ipcMain.handle('shortcut', (e) => { if (!mine(e) || process.platform !== 'win32') return false; writeFileSync(file('game.ico'), ico(icon.resize({ width: 256, height: 256 }).toPNG())); const bat = join(root, port === '5173' ? 'play.bat' : 'host.bat'); return shell.writeShortcutLink(join(app.getPath('desktop'), port === '5173' ? 'Шутан.lnk' : 'Шутан з друзями.lnk'), 'create', { target: process.env.ComSpec ?? 'C:\\Windows\\System32\\cmd.exe', args: `/c start "" /min "${bat}"`, cwd: root, icon: file('game.ico'), iconIndex: 0, description: 'Шутан' }); });
+  await bring(win).catch((e) => console.log(`Збереження з браузера не перенеслися: ${e.message}`)); if (!win.isDestroyed()) { await win.loadURL(url); win.show(); if (W.full) win.setFullScreen(true); }
+}

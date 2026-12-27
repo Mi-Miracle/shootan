@@ -1,0 +1,10 @@
+<!doctype html><html lang="uk"><meta charset="utf-8"><title>Шутан: переношу збереження</title><meta name="color-scheme" content="dark">
+<body style="background:#12130f;color:#ece3cc;font:20px system-ui;display:grid;place-content:center;height:90vh;text-align:center"><p id="t">Переношу збереження у програму...</p>
+<script>
+/* Відкривається раз у колишньому браузері: віддає збереження гри програмі на цьому ж комп'ютері (tools/app/main.mjs) і закривається. */
+(async () => {
+  const q = new URLSearchParams(location.search), port = Number(q.get('to')), say = (t) => { document.getElementById('t').textContent = t; }; if (!(port > 1023 && port < 65536)) return say('');
+  const all = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('shutan-')) all[k] = localStorage.getItem(k); }
+  try { await fetch(`http://127.0.0.1:${port}/${encodeURIComponent(q.get('key') ?? '')}`, { method: 'POST', mode: 'no-cors', body: JSON.stringify(all) }); say('Готово. Це вікно можна закрити'); setTimeout(() => window.close(), 400); } catch { say('Не вдалося передати збереження. Закрий це вікно'); }
+})();
+</script></body></html>

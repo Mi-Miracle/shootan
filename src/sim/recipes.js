@@ -3,6 +3,7 @@
  * dig: лопата чи копачка;
  * with: чим можна зробити, додаючи до речі в руках; cloth: іде зайва річ із тканини; fire: потрібен вогонь поруч; place: лягає на землю, frame: каркас авто.
  */
+import { DIVERECIPES } from './divegear.js';
 import { TRAPRECIPES } from './trapdata.js';
 import { SUNDRY_RECIPES } from './sundries.js';
 import { ARMORY_RECIPES } from './armory.js';
@@ -19,7 +20,7 @@ export const RECIPES = {
   furcoat: { cat: 'wear', name: 'Кожух', need: { hide: 5, thread: 2 }, tool: 'knife', bench: 'sew', out: ['furcoat', 1], time: 15, about: 'Найтепліше, що можна пошити самому' },
   furboots: { cat: 'wear', name: 'Унти', need: { hide: 2, tanned: 1, thread: 1 }, tool: 'knife', out: ['furboots', 1], time: 9, about: 'Теплі й тихі' },
   wolfhat: { cat: 'wear', name: 'Шапка з вовчої голови', need: { hide: 2, thread: 1 }, tool: 'knife', out: ['wolfhat', 1], time: 7, about: 'Гріє і трохи ховає в кущах' },
-  ...SUNDRY_RECIPES, ...TRAPRECIPES, ...ARMORY_RECIPES,
+  ...SUNDRY_RECIPES, ...TRAPRECIPES, ...ARMORY_RECIPES, ...DIVERECIPES,
   // Дім: ставиться просто на місці (base.js)
   homechest: { cat: 'home', name: 'Скриня дому', need: { board: 6, nails: 8 }, tool: 'hammer', fort: 'chest', time: 7, about: 'З неї починається дім. Постав у хаті, квартирі чи кімнаті багатоповерхівки: зомбі там більше не з\'являться, а після смерті можна повернутися' },
   homeboards: { cat: 'home', name: 'Забити вікно', need: { board: 3, nails: 6 }, tool: 'hammer', fort: 'boards', time: 4, about: 'Стань перед вікном. Ні погляд, ні заграва крізь дошки не дістануть' },
@@ -61,6 +62,7 @@ export const RECIPES = {
   threshing: { cat: 'garden', name: 'Змолоти борошно', need: { wheat: 4, stone: 1 }, out: ['flour', 2], time: 5, about: 'Колоски між двома каменями' },
   bread: { cat: 'food', name: 'Замісити тісто', need: { flour: 2, water: 1 }, back: 'bottle', out: ['dough', 2], time: 4, about: 'Спечи над вогнем: вийде хліб. Пляшка лишиться' },
   hardtack: { cat: 'food', name: 'Насушити сухарів', need: { bread: 1, salt: 1 }, fire: true, out: ['hardtack', 3], time: 5, about: 'Не псуються, та від них хочеться пити' },
+  omelette: { cat: 'food', name: 'Яєчня з салом', need: { egg: 3, fat: 1 }, fire: true, with: 'pan', out: ['omelette', 1], time: 4, about: 'Три яйця на гарячій пательні' },
   pancakes: { cat: 'food', name: 'Деруни', need: { potato: 3, onion: 1, fat: 1 }, fire: true, with: 'pan', out: ['pancakes', 2], time: 6, about: 'Картопля, цибуля й гарячий жир' },
   dumplings: { cat: 'food', name: 'Вареники з картоплею', need: { dough: 1, potato: 2, salt: 1 }, fire: true, bench: 'cook', out: ['dumplings', 3], time: 9, about: 'Ситні й домашні' },
   pie: { cat: 'food', name: 'Пиріг з ягодами', need: { dough: 2, raspberry: 6, sugar: 2 }, fire: true, bench: 'cook', out: ['pie', 1], time: 10, about: 'Мало що так піднімає дух' },

@@ -27,7 +27,7 @@ const unturn = (rot, x, z) => [[x, z], [-z, x], [-x, -z], [z, -x]][rot], turn = 
 const spin = (rot, X, Z, [x0, z0, x1, z1]) => { const [ax, az] = turn(rot, x0, z0), [bx, bz] = turn(rot, x1, z1); return { minX: X + Math.min(ax, bx), maxX: X + Math.max(ax, bx), minZ: Z + Math.min(az, bz), maxZ: Z + Math.max(az, bz) }; };
 /** Опис порожнини споруди s у світових координатах (для ZoneTerrain). ground(): висота землі в її середині; рахується, коли вперше знадобилася, бо складає рельєф усієї ділянки. */
 export function denOf(s, ground) {
-  const D = DENS[s.type], A = D.area && spin(s.rot, s.x, s.z, D.area), rim = { minX: s.x - s.w / 2 - 0.5, maxX: s.x + s.w / 2 + 0.5, minZ: s.z - s.d / 2 - 0.5, maxZ: s.z + s.d / 2 + 0.5 }, area = A ?? rim;
+  const D = { ...DENS[s.type], ...s.opt?.den }, A = D.area && spin(s.rot, s.x, s.z, D.area), rim = { minX: s.x - s.w / 2 - 0.5, maxX: s.x + s.w / 2 + 0.5, minZ: s.z - s.d / 2 - 0.5, maxZ: s.z + s.d / 2 + 0.5 }, area = A ?? rim;
   let y; return { s, get y() { return y ??= ground() - D.sink; }, get roof() { return this.y + D.roof; }, sink: D.sink, area, rim, void: spin(s.rot, s.x, s.z, D.void), open: D.open.map((o) => spin(s.rot, s.x, s.z, o)), turf: D.turf ? (x, z) => D.turf(...unturn(s.rot, x - s.x, z - s.z)) : null };
 }
 

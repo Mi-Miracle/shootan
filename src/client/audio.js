@@ -4,7 +4,7 @@ import { RATE, voice } from './voices.js';
 // Усі звуки синтезуються на льоту, без файлів.
 /** Види звуків з окремою гучністю. OF: який метод до якого виду належить, решта це fx. Вид береться від найпершого виклику: клацання під час перезарядки це зброя. */
 export const BUSES = ['guns', 'beasts', 'steps', 'fx', 'cars', 'radio', 'amb', 'ui'];
-const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['engine', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'clank', 'twang', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
+const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['toot', 'clatter', 'engine', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'clank', 'twang', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle', 'bubbles'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
 export class Sound {
   constructor() { this.voices = {}; this.mix = {}; this.cat = null; this.ctx = null; this.volume = 0.7; this.ear = { x: 0, y: 0, z: 0, yaw: 0 }; }
   start() {
@@ -65,6 +65,10 @@ export class Sound {
   surge(k, indoors = false) { const v = k * (indoors ? 0.5 : 1); this.tone(1.6, 72, 20, 0.9 * v); this.tone(3.4, 41, 27, 0.6 * v, { type: 'triangle', trem: 7 }); this.hiss(0.5, indoors ? 500 : 2600, 0.8 * v, { end: 90 }); this.hiss(5.5, indoors ? 170 : 420, 0.55 * v, { end: 50, delay: 0.25 }); if (!indoors) this.tone(3.8, 3950, 3920, 0.05 * k, { top: 6000, delay: 0.3 }); }
   /** Літак проходить високо над головою. */
   plane(pos) { for (let i = 0; i < 14; i++) { const k = Math.sin((i + 0.5) / 14 * Math.PI) * 0.34, o = { delay: i * 0.9, pos, range: 1500 }; this.tone(1.3, 74 - i * 0.9, 73 - i * 0.9, k, { type: 'sawtooth', top: 420, trem: 11, ...o }); this.hiss(1.4, 520 - i * 14, k * 0.7, o); } }
+  /** Голова пірнула чи виринула. */
+  dip(under) { this.hiss(under ? 0.5 : 0.7, under ? 900 : 1800, 0.45, { type: 'bandpass', q: 0.6, end: under ? 180 : 700 }); if (!under) this.hiss(0.55, 1400, 0.3, { type: 'bandpass', q: 0.9, delay: 0.35, end: 600 }); }
+  /** Видих під водою: булькання. */
+  bubbles(k = 1) { const n = Math.round(9 * k) + 3; if (k > 0.9) this.hiss(0.9, 2400, 0.09, { type: 'bandpass', q: 1.4, end: 3000 }); for (let i = 0; i < n; i++) this.tone(0.06 + Math.random() * 0.05, 190 + Math.random() * 260, 420 + Math.random() * 500, 0.07, { delay: (k > 0.9 ? 1 : 0) + i * 0.055 + Math.random() * 0.05 }); }
   splash(pos, k = 1) { this.hiss(0.28 * k, 1500, 0.3 * k, { type: 'bandpass', q: 0.7, end: 500, pos, range: 40 }); for (let i = 0; i < 3; i++) this.tone(0.07, 500 + Math.random() * 500, 900, 0.05 * k, { delay: 0.06 + i * 0.07, pos, range: 30 }); }
   /** Вихід для звуку поточного виду: у кожного виду своя гучність. */
   get to() { return this.buses[this.cat ?? 'fx'].in; }
@@ -179,7 +183,9 @@ export class Sound {
   thud(k) { this.tone(0.11, 74 + Math.random() * 18, 38, Math.min(0.5, 0.14 + k * 0.3), { type: 'sine' }); this.hiss(0.07, 240, Math.min(0.35, k * 0.25), { type: 'bandpass', q: 0.8 }); }
   starter(pos) { for (let i = 0; i < 4; i++) this.tone(0.13, 95, 70, 0.22, { type: 'sawtooth', delay: i * 0.14, pos, range: 60 }); }
   /** Двигун на холостих: один такт, main.js повторює. */
-  idle(pos, type) { const f = { raptor: 44, raptor2: 40, raptor3: 56, hybrid: 82, truck: 34, moto: 90, motorboat: 76 }[type] ?? 60; this.tone(0.17, f, f * 0.94, 0.2, { type: 'sawtooth', pos, range: 45, top: 320 }); this.hiss(0.15, 190, 0.1, { type: 'bandpass', end: 140, pos, range: 30 }); }
+  toot(pos, kind, n = 2) { const f = kind === 'train' ? [311, 370, 466] : [440, 554]; for (let i = 0; i < n; i++) for (const q of f) this.tone(i === n - 1 ? 0.75 : 0.32, q, q * 0.985, 0.13, { type: 'sawtooth', pos, range: 420, top: 1700, delay: i * 0.45 }); }
+  clatter(pos, v) { for (const d of [0, 0.09]) { this.hiss(0.05, 1500, 0.13 + v * 0.008, { type: 'bandpass', q: 1.3, end: 700, pos, range: 60, delay: d }); this.tone(0.07, 120, 70, 0.16, { type: 'triangle', pos, range: 60, delay: d }); } }
+  idle(pos, type) { const f = { drezyna: 58, train: 33, raptor: 44, raptor2: 40, raptor3: 56, hybrid: 82, truck: 34, moto: 90, motorboat: 76 }[type] ?? 60; this.tone(0.17, f, f * 0.94, 0.2, { type: 'sawtooth', pos, range: 45, top: 320 }); this.hiss(0.15, 190, 0.1, { type: 'bandpass', end: 140, pos, range: 30 }); }
   /** Сирена сигналізації, півтакту: два тони, далі виття вгору. */
   wail(pos, n) { const k = Math.floor(n / 24) % 3, i = n % 4, f = k === 0 ? (i < 2 ? 1180 : 860) : k === 1 ? 760 + (n % 8) * 95 : (i % 2 ? 1420 : 1420); if (k === 2 && i % 2) return; this.tone(0.14, f, k === 1 ? f + 90 : f, 0.16, { type: 'square', pos, range: 220, top: 3400 }); }
   /** Авто відгукується на брелок. */

@@ -123,7 +123,7 @@ export const BOXES = { empty: 0.3, stuffed: 0.6, spill: 0.5, reach: 2.2, mat: { 
 export const TAP = { dry: 0.15, dirty: 0.35, sip: 20 };
 export const BREAK = {
   labdoor: { mat: 'metal', vol: 60, noise: 50 }, labcode: { mat: 'metal', vol: 90, noise: 50 }, labpower: { mat: 'metal', vol: 60, noise: 40 },
-  chest: { mat: 'wood', vol: 0.09, noise: 22 }, nightstand: { mat: 'wood', vol: 0.03, noise: 16 }, ammobox: { mat: 'wood', vol: 0.07, noise: 22 }, toolchest: { mat: 'metal', vol: 0.03, noise: 28 }, drum: { mat: 'rubber', vol: 0.03, noise: 20 }, dumpster: { mat: 'metal', vol: 0.12, noise: 34 }, seabox: { mat: 'metal', vol: 3, noise: 60 }, waterpump: { mat: 'metal', vol: 0.06, noise: 30 },
+  chest: { mat: 'wood', vol: 0.09, noise: 22 }, nightstand: { mat: 'wood', vol: 0.03, noise: 16 }, ammobox: { mat: 'wood', vol: 0.07, noise: 22 }, toolchest: { mat: 'metal', vol: 0.03, noise: 28 }, drum: { mat: 'rubber', vol: 0.03, noise: 20 }, dumpster: { mat: 'metal', vol: 0.12, noise: 34 }, seabox: { mat: 'metal', vol: 3, noise: 60 }, rainbarrel: { mat: 'metal', vol: 0.02, noise: 26 }, waterpump: { mat: 'metal', vol: 0.06, noise: 30 },
   pane: { mat: 'glass', vol: 0.01, noise: 24 }, door: { mat: 'wood', vol: 0.11, noise: 26 },
   fence: { mat: 'wood', vol: 0.03, noise: 22 }, wall: { mat: 'concrete', vol: 1, noise: 60 }, pole: { mat: 'wood', vol: 0.6, noise: 45 }, tree: { mat: 'wood', vol: 0.75, noise: 45 }, bush: { mat: 'wood', vol: 0.012, noise: 8, tender: true, soft: [0.5, 0.8] }, rock: { mat: 'concrete', vol: 2.7, noise: 50, soft: [0.8, 0.7] }, well: { mat: 'concrete', vol: 0.6, noise: 50 },
   crate: { mat: 'wood', vol: 0.05, noise: 22 }, table: { mat: 'wood', vol: 0.05, noise: 18 }, chair: { mat: 'wood', vol: 0.012, noise: 14, soft: [0.24, 0.9] }, shelf: { mat: 'wood', vol: 0.07, noise: 20 }, bed: { mat: 'wood', vol: 0.1, noise: 18 }, wardrobe: { mat: 'wood', vol: 0.14, noise: 24 }, sofa: { mat: 'wood', vol: 0.12, noise: 16 }, workbench: { mat: 'wood', vol: 0.12, noise: 20 }, counter: { mat: 'wood', vol: 0.2, noise: 22 }, bench: { mat: 'wood', vol: 0.04, noise: 18, soft: [0.5, 0.75] }, woodpile: { mat: 'wood', vol: 0.8, noise: 24 }, junk: { mat: 'wood', vol: 0.015, noise: 12, soft: [0.5, 0.25] }, boat: { mat: 'wood', vol: 0.3, noise: 24, soft: [0.8, 0.6] }, tower: { mat: 'wood', vol: 1.3, noise: 60 },
@@ -189,4 +189,13 @@ export const WAR = { groups: { loner: 34, bandit: 24, order: 20, free: 20 }, siz
 
 /* Підземні лабораторії й ЧАЕС (labplan.js, labs.js). back: ігрових годин, за скільки споруду знову заселено; power: скільки тримається струм; hum, doorNoise: на скільки метрів чути генератор і двері;
    red: яскравість аварійного світла без струму. */
+/** Пірнання (dive.js). hold: на скільки секунд стане подиху; back: як швидко вертається; rise: м/с угору; drown: шкода за секунду без повітря. */
+export const DIVE = { hold: 42, back: 30, rise: 1.5, drown: 11, chill: 5 };
+/** Колектор під Прип'яттю (tunnels.js). drain: за скільки ігрових годин насоси відкачують воду (і за скільки вона вертається). */
+export const TUNNEL = { drain: 45 / TIME.secondsPerHour };
 export const LABS = { back: 60, power: 600 / TIME.secondsPerHour, hum: 60, doorNoise: 14, red: 0.35 };
+
+// Залізниця угруповань: show/hide де екіпаж стає живим, hop на якій швидкості ще можна залізти, stay ігрових годин на зупинці, back через скільки годин приганяють нову машину, hit шкода за метр на секунду
+export const RAILWAY = { show: 330, hide: 400, speed: { drezyna: 11, train: 9 }, pull: 0.7, brake: 1.7, coast: 0.5, hop: 1.2, stay: 0.11, back: 8, hit: 13, toot: 0.03, hp: { drezyna: 160, train: 420 } };
+// Господарство в таборах: lay яєць від курки за ігрову годину, eggs найбільше на курку, milk і bees за годину, breed через скільки годин прибуває голова, trust з якого ставлення беруть своє, theft і kill скільки коштує чуже
+export const YARD = { show: 150, lay: 0.05, eggs: 1.5, milk: 0.1, bees: 0.05, honey: 3, breed: 14, trust: 15, theft: 4, kill: 14, hand: 4, sting: 7, time: { egg: 2.2, milk: 4.5, honey: 5 } };

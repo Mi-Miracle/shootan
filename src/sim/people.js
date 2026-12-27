@@ -1,3 +1,5 @@
+import { chorePlace, yardOf } from './yards.js';
+import { onRail } from './railway.js';
 import { SPECIES } from './animals.js';
 import { PEOPLE, PLAYER } from './config.js';
 import { hitCar } from './damage.js';
@@ -157,17 +159,19 @@ function wander(world, z, dt) {
     if (world.time > S.next && S.lead !== world.ticks) { S.lead = world.ticks; S.next = world.time + r.range(0.5, 1.1); S.way += r.range(-0.7, 0.7); for (let i = 0; i < 6; i++) { const l = r.range(45, 90), x = S.tx + Math.cos(S.way) * l, q = S.tz + Math.sin(S.way) * l; if (roomy(world, x, q, 1)) { S.tx = x; S.tz = q; break; } S.way += 1.1; } }
     const x = S.tx + Math.cos(z.no * 2.4) * (1 + z.no * 0.9), q = S.tz + Math.sin(z.no * 2.4) * (1 + z.no * 0.9); return { gx: x, gz: q, speed: Math.hypot(x - z.x, q - z.z) > 1.2 ? 1.55 : 0 };
   }
-  if (z.timer < 0) { z.timer = r.range(4, 13); if (S?.kind !== 'ambush' && r.chance(0.5)) { const a = r.range(0, 6.28), l = r.range(2, 9), x = z.homeX + Math.cos(a) * l, q = z.homeZ + Math.sin(a) * l; if (roomy(world, x, q)) { z.tx = x; z.tz = q; } } else { z.tx = z.x; z.tz = z.z; if (S) z.turn = Math.atan2(-(z.x - S.x), -(z.z - S.z)) + r.range(-1.2, 1.2); } }
-  const l = Math.hypot(z.tx - z.x, z.tz - z.z); return { gx: z.tx, gz: z.tz, speed: l > 0.8 ? 1.3 : 0, face: l > 0.8 ? undefined : z.turn };
+  const job = z.timer < 0 && r.chance(0.22) ? chorePlace(world, z) : null; if (job) { z.timer = r.range(28, 45); z.tx = job.x; z.tz = job.z; z.turn = undefined; const B = yardOf(world, S.key).pen; z.turn = Math.atan2(-((B.minX + B.maxX) / 2 - job.x), -((B.minZ + B.maxZ) / 2 - job.z)); z.job2 = true; }
+  if (z.timer < 0) { z.job2 = false; z.timer = r.range(4, 13); if (S?.kind !== 'ambush' && r.chance(0.5)) { const a = r.range(0, 6.28), l = r.range(2, 9), x = z.homeX + Math.cos(a) * l, q = z.homeZ + Math.sin(a) * l; if (roomy(world, x, q)) { z.tx = x; z.tz = q; } } else { z.tx = z.x; z.tz = z.z; if (S) z.turn = Math.atan2(-(z.x - S.x), -(z.z - S.z)) + r.range(-1.2, 1.2); } }
+  const l = Math.hypot(z.tx - z.x, z.tz - z.z); if (z.job2 && l < 0.9) z.low = Math.sin(z.timer * 0.5) > 0 ? 1 : 0; return { gx: z.tx, gz: z.tz, speed: l > 0.8 ? 1.3 : 0, face: l > 0.8 ? undefined : z.turn };
 }
 export function stepPerson(world, z, dt) {
   const col = world.map.col; if (z.state === 'dead') { if (z.deadFor < 3) { const k = z.grounded ? Math.exp(-dt * 5) : 1; z.vx *= k; z.vz *= k; col.move(z, 0.3, 0.5, 0.3, PLAYER.gravity, dt); } z.deadFor += dt; return; }
-  if (world.farFromPlayers(z.x, z.z, z.squad?.group ? 345 : PEOPLE.active)) { z.pace = 0; return; }
+  const seat = z.rail ? onRail(world, z) : null; if (world.farFromPlayers(z.x, z.z, z.squad?.group ? 345 : PEOPLE.active)) { z.pace = 0; return; }
   z.stun -= dt; z.dodge -= dt; z.bitten -= dt; z.recoil = Math.max(0, (z.recoil ?? 0) - dt * 7);
   if ((z.sense -= dt) < 0) {
     z.sense = 0.25; lookAround(world, z); if (z.hp < 100 && z.state === 'idle') z.hp += 0.3; // у спокої перев'язується
     if (z.bitten < 0) { const b = world.zombies.find((q) => !q.side && q.state !== 'dead' && q.stun <= 0 && Math.abs(q.x - z.x) < 1.7 && Math.abs(q.z - z.z) < 1.7); if (b) { z.bitten = 1.2; b.yaw = Math.atan2(-(z.x - b.x), -(z.z - b.z)); world.emit({ type: 'swing', id: b.id, x: b.x, y: b.y, z: b.z }); world.hurtZombie(z, world.rng.range(...KINDS[b.kind].damage), { id: null, kills: 0, x: b.x, z: b.z }, 0, 0, 0); if (z.state === 'dead') return; } }
   }
+  if (seat !== null) { const m = z.state === 'chase' ? fight(world, z, dt) : null; z.low = 0; if (z.state === 'search' && (z.timer -= dt) < 0) z.state = 'idle'; if (z.state === 'alert' && (z.timer -= dt) < 0) z.state = 'idle'; const f = z.state === 'chase' ? m?.face : z.state === 'alert' ? Math.atan2(-(z.tx - z.x), -(z.tz - z.z)) : seat; if (f !== undefined) z.yaw = wrap(z.yaw + wrap(f - z.yaw) * Math.min(1, dt * 6)); return; }
   let m = hideStep(world, z); if (m) z.timer -= dt; // заграва: усі під дах
   else if (z.state === 'chase') m = fight(world, z, dt);
   else if (z.state === 'alert') { z.timer -= dt; if (z.timer < 0) { z.state = 'idle'; z.timer = 1; } m = { gx: z.x, gz: z.z, speed: 0, face: Math.atan2(-(z.tx - z.x), -(z.tz - z.z)) }; }

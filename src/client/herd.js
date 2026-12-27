@@ -13,7 +13,7 @@ export async function loadHerd() {
 }
 export function unpackHerd(buf) { const n = new DataView(buf).getUint32(0, true); Object.assign(D, JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)))); D.bin = buf; D.from = 4 + n; cache.clear(); return D; }
 /** Породи, що беруть чужу сітку й рухи, але мають свій вигляд. */
-const LIKE = { glowdeer: 'deer' };
+const LIKE = { glowdeer: 'deer', rat: 'ratwolf', goat: 'doe' };
 export const breed = (name) => D.models[LIKE[name] ?? name];
 /** Світляк: вицвіла шерсть, крізь яку світиться шкіра, й роги, що світяться самі. */
 const PALE = 'float gl = pN(vObj * 11.) * pN(vObj * 23. + 7.), lum = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .35) * vec3(1.05, 1.2, 1.02); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .7, .25), smoothstep(.42, .75, gl) * .7);';
@@ -29,7 +29,7 @@ function material(p) {
 /** Сітки породи: [{ g, m }]. Їх не міняти. */
 export function hide(name) {
   let l = cache.get(name); if (l) return l;
-  if (LIKE[name]) { // роги лежать в останній третині атласу
+  if (name === 'rat') { cache.set(name, l = hide('ratwolf')); return l; } if (name === 'goat') { cache.set(name, l = hide('doe').map((q) => { if (q.mat === 'eye') return q; const m = q.m.clone(); m.onBeforeCompile = (s, r) => { q.m.onBeforeCompile(s, r); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float lg = dot(diffuseColor.rgb, vec3(.4, .4, .2)); diffuseColor.rgb = mix(vec3(.34, .31, .27), vec3(.86, .83, .76), smoothstep(.03, .2, lg)); }'); }; m.customProgramCacheKey = () => `${q.m.customProgramCacheKey()}goat`; return { ...q, m }; })); return l; } if (LIKE[name]) { // роги лежать в останній третині атласу
     l = hide(LIKE[name]).flatMap((q) => { if (q.mat !== 'tex') return [q]; const uv = q.g.attributes.uv, x = q.g.index.array, cut = (horn) => { const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(q.g.attributes)) g.setAttribute(k, a); const t = []; for (let i = 0; i < x.length; i += 3) if ((uv.getX(x[i]) + uv.getX(x[i + 1]) + uv.getX(x[i + 2]) > 2) === horn) t.push(x[i], x[i + 1], x[i + 2]); g.setIndex(t); g.userData.seams = true; return { g, m: pale(q.m.map, horn), mat: 'tex' }; }; return [cut(false), cut(true)]; }); cache.set(name, l); return l;
   }
   l = D.models[name].parts.map((p) => {

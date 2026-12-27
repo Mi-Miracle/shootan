@@ -14,7 +14,7 @@ export const HOUSE_LOOT = {
 const M = 'rotmeat', R = 'rotfood';
 export const SPOIL = {
   rawmeat: [30, M], liver: [24, M], heart: [24, M], kidney: [24, M], hotmeat: [30, M], skewraw: [30, M], fillet: [20, M], ...Object.fromEntries(['fish', 'roach', 'perch', 'goby', 'bream', 'mullet', 'flounder', 'carp', 'pike', 'catfish', 'seabass', 'glowfin'].map((k) => [k, [20, M]])),
-  meat: [70, M], offal: [60, M], hotsteak: [70, M], skewer: [70, M], friedfillet: [50, M], friedfish: [50, M], glowfillet: [50, M], sausage: [90, R], milk: [36, R], cheese: [140, R], dumplings: [40, R], pancakes: [60, R], pie: [80, R], dough: [30, R], bakedpotato: [80, R], tomato: [110, R], cucumber: [110, R], porcini: [60, R], chanterelle: [60, R], birchbolete: [60, R], strawberry: [60, R], raspberry: [60, R], blackberry: [70, R],
+  meat: [70, M], offal: [60, M], hotsteak: [70, M], skewer: [70, M], friedfillet: [50, M], friedfish: [50, M], glowfillet: [50, M], sausage: [90, R], milk: [36, R], egg: [120, R], friedegg: [50, R], omelette: [40, R], cheese: [140, R], dumplings: [40, R], pancakes: [60, R], pie: [80, R], dough: [30, R], bakedpotato: [80, R], tomato: [110, R], cucumber: [110, R], porcini: [60, R], chanterelle: [60, R], birchbolete: [60, R], strawberry: [60, R], raspberry: [60, R], blackberry: [70, R],
 };
 /** Місця: висота сидіння, скільки в ряд, глибина посадки; lie: на цьому лежать. Крок уздовж ширини речі. */
 export const REST = {

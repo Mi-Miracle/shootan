@@ -1,3 +1,4 @@
+import { tunnelMouths } from './tunnels.js';
 import { RIDES, dismount, makeRide, mount } from './rides.js';
 import { breakLimb } from './wounds.js';
 import { SKILLS, level, needFor } from './skills.js';
@@ -40,6 +41,7 @@ export const KITS = {
   ox: { name: 'Екзокостюм «Віл»', wear: ['bastion', 'irongrin', 'exosuit', 'mur', 'exogloves', 'exolegs', 'mercboots', 'framepack', 'gunbelt'], mods: ['visor', 'headset', 'ceramic', 'ceramic', 'magpouch', 'magpouch', 'kneepads', 'elbowpads'], items: [] },
   merc: { name: 'Найманець', wear: ['pilotka', 'skullmask', 'mercjacket', 'gunnerrig', 'bikergloves', 'mercpants', 'mercboots', 'framepack', 'toolbelt'], items: [] },
   scrap: { name: 'Саморобна броня', wear: ['scraphelm', 'hidearmor', 'scrapvest', 'hidepants', 'furboots', 'basket'], items: [['wolfhat'], ['tyrevest'], ['furcoat'], ['scrapplate'], ['tyrepads']] },
+  dive: { name: 'Пірнання', wear: ['divemask', 'wetsuit', 'wetpants', 'flippers', 'scuba'], mods: ['airtank'], items: [['airtank'], ['penlight']] },
   tow: { name: 'Буксирування', items: [['towrope', 2], ['toolbox'], ['wheel', 2], ['scrap', 8], ['board', 8], ['nails', 20]] },
   base: { name: 'Власний дім', items: [['toolbox'], ['hammer'], ['board', 40], ['nails', 60], ['scrap', 16], ['wire', 8], ['bulb', 4], ['gen'], ['plug'], ['jerrycan', 2]] },
   guard: { name: 'Замки й сигналізація', items: [['screwdriver'], ['codelock', 1], ['codelock', 1], ['codelock', 1], ['caralarm', 1], ['circuit', 6], ['wire', 6], ['cells', 8], ['scrap', 8]] },
@@ -129,6 +131,12 @@ export function cheat(w, p, a) {
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
     case 'spot': { let s = null; for (const d of [200, 500, 1500, 4000]) { s = spotsNear(w.map, p.x, p.z, d).filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > q.r + 12).sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0]; if (s) break; } if (!s) { w.say(p, 'Поблизу немає гарячих плям'); break; } go(w, p, s.x + s.r + 6, s.z); p.yaw = Math.atan2(p.x - s.x, p.z - s.z); w.say(p, `Попереду гаряча пляма, фон ${Math.round(stainAt(w.map, s.x, s.z) * 100)}%`); break; }
+    case 'yard': { const l = (w.map.plan?.structs ?? []).filter((s) => s.type === 'yard'); if (!l.length) break; const s = l[(p.yardNo = ((p.yardNo ?? -1) + 1) % l.length)]; go(w, p, s.x + 11, s.z + 11); w.say(p, `Господарство: ${SQUADS.find((q) => q.key === s.opt.key).name}`); break; }
+    case 'train': { const l = w.trains; if (!l.length) break; const t = l[(p.trainNo = ((p.trainNo ?? -1) + 1) % l.length)], a = t.yaw; go(w, p, t.x + Math.cos(a) * 9, t.z - Math.sin(a) * 9); w.say(p, `${t.name}: ${SIDES[t.side].name}`); break; }
+    case 'tunnel': { // по черзі до входів колектора, з третього разу зі струмом
+      const l = tunnelMouths, k = (p.tunNo = ((p.tunNo ?? -1) + 1) % l.length), [x, z] = l[k]; if (!w.map.zone) break; go(w, p, x, z); p.yaw = 0; p.codes = [...new Set([...(p.codes ?? []), 'pripyat'])]; if (k === 2) ((w.labs ??= {}).pripyat ??= { t: -1e9, n: 0 }).on = w.time + LABS.power; w.say(p, `Вхід ${k + 1} до колектора. Код дверей: ${codeOf('pripyat')}`); break;
+    }
+    case 'sunk': { const l = (w.map.plan?.structs ?? []).filter((s) => s.type === 'sunken').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)), s = l.find((q) => Math.hypot(q.x - p.x, q.z - p.z) > 40); if (!s) break; go(w, p, s.x + 5, s.z + 5); Object.assign(p, { x: s.x + 3, y: -1.3, z: s.z + 3, vy: 0 }); w.say(p, 'Під тобою щось лежить на дні. Присядь, щоб пірнути'); break; }
     case 'lab': { // по черзі до кожної лабораторії й ЧАЕС, одразу зі струмом і кодами
       const l = w.map.plan?.structs.filter((s) => s.type === 'lab' || s.type === 'sarcophagus') ?? []; if (!l.length) break; const s = l[(p.labNo = ((p.labNo ?? -1) + 1) % l.length)]; go(w, p, s.x, s.z); const b = w.map.buildings.find((q) => q.lab && q.x === s.x && q.z === s.z); if (!b) break;
       if (b.hatch) Object.assign(p, { x: b.hatch.x, z: b.hatch.z, y: w.map.terrain.height(b.hatch.x, b.hatch.z) }); else Object.assign(p, { x: b.x + 2, z: b.z + 37, y: b.y + 0.2 }); ((w.labs ??= {})[b.lab] ??= { t: -1e9, n: 0 }).on = w.time + LABS.power; p.codes = [...new Set([...(p.codes ?? []), b.lab])]; w.say(p, `${b.name}: струм є, код ${codeOf(b.lab)}`); break;

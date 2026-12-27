@@ -3,6 +3,7 @@ import { FOODS, FOOD_LOOT } from './foods.js';
 import { ARMORY, ARMORY_LOOT, EXTRA_FITS, LEGO_ATT, SIDE } from './armory.js';
 import { rollBlood } from './health.js';
 import { TRAPITEMS, TRAPLOOT } from './trapdata.js';
+import { DIVELOOT } from './divegear.js';
 import { RADITEMS, RADLOOT } from './radgear.js';
 import { rackFits } from './racks.js';
 import { RELICS } from './relics.js';
@@ -18,7 +19,7 @@ export const ATT = {
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
   engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Сидіння',
   pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
-  plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр', oxy: 'Кисень',
+  plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр', oxy: 'Кисень', airtank: 'Балон',
   lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', line: 'Волосінь', hook: 'Гачок, блешня', float: 'Поплавець', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
   fover: 'Над вогнем', fgrate: 'Решітка', fside1: 'Поруч', fside2: 'Поруч', froof: 'Навіс',
   pot: 'Посуд', pot2: 'Плита', pot3: 'Плита', pot4: 'На жарі', spit1: 'Рожен', spit2: 'Рожен', spit3: 'Рожен', grill1: 'Решітка', grill2: 'Решітка', dry1: 'Сушити', dry2: 'Сушити', dry3: 'Сушити', dry4: 'Сушити', dry5: 'Сушити', dry6: 'Сушити',
@@ -426,7 +427,7 @@ Object.assign(LOOT_TABLES, {
 dress(LOOT_TABLES.clothes, { civ: 60, hunt: 8, work: 10 });
 for (const [t, rows] of Object.entries({ home: [['plasticbox', 1.6, 1, 1], ['cooler', 1.4, 1, 1], ['toolcase', 1, 1, 1], ['chlorine', 3, 2, 8]], shop: [['plasticbox', 2, 1, 1], ['cooler', 2.4, 1, 1], ['roofbox', 0.8, 1, 1]], farm: [['woodchest', 5, 1, 1], ['drumbox', 4, 1, 1], ['plasticbox', 2, 1, 1]], garage: [['toolcase', 5, 1, 1], ['metalchest', 4, 1, 1], ['roofbox', 4, 1, 1], ['drumbox', 3, 1, 1]], military: [['ammocrate', 7, 1, 1], ['toolcase', 2, 1, 1]] })) LOOT_TABLES[t].push(...rows);
 
-for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT), ...Object.entries(HOUSE_LOOT), ...Object.entries(TRAPLOOT), ...Object.entries(ARMORY_LOOT)]) LOOT_TABLES[t].push(...rows);
+for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT), ...Object.entries(HOUSE_LOOT), ...Object.entries(TRAPLOOT), ...Object.entries(ARMORY_LOOT), ...Object.entries(DIVELOOT)]) LOOT_TABLES[t].push(...rows);
 // Усячина бере сталу частку таблиці, хоч скільки в ній рядків
 const heft = (rows) => rows.reduce((s, r) => s + r[1], 0);
 for (const [t, rows] of Object.entries(SUNDRY_LOOT)) { const q = SUNDRY_SHARE[t], k = heft(LOOT_TABLES[t]) * q / (1 - q) / heft(rows); LOOT_TABLES[t].push(...rows.map(([i, w, a, b]) => [i, w * k, a, b])); }

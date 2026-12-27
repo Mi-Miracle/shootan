@@ -1,4 +1,5 @@
 import { ARMORY_PRICE } from './armory.js';
+import { DIVEPRICE } from './divegear.js';
 import { giveFob, myAlarms, stripAlarm } from './carlock.js';
 import { TRADE } from './config.js';
 import { dayRng, forbids, havenAt, havensOf } from './haven.js';
@@ -22,7 +23,7 @@ import { countItem, inside, takeItem } from './inventory.js';
 const KEEP = Object.fromEntries(KEEPSAKES.map((k) => [k, 90]));
 /** Ціни, які не вгадати з властивостей речі. */
 export const PRICE = {
-  coupon: 1, ...KEEP, ...ARMORY_PRICE, silvercoin: 220, medal: 260, pocketwatch: 240, ring: 300, porcelain: 130, badge: 60, stamps: 80,
+  coupon: 1, ...KEEP, ...ARMORY_PRICE, ...DIVEPRICE, silvercoin: 220, medal: 260, pocketwatch: 240, ring: 300, porcelain: 130, badge: 60, stamps: 80,
   pistol: 900, tt: 1000, cobalt: 1100, glock: 1700, uzi: 2200, mp5: 2900, borz: 420, ppsh: 2700, aksu: 3600, ak: 4400, akm: 5200, sks: 3400, vss: 8200, rifle: 4000, svd: 7600, mosincut: 2200, shotgun: 1500, sawnoff: 1000, pump: 2600, saiga: 4200, pipegun: 120, pipeshot: 220, crossbow: 800,
   ammo9: 3, ammo25: 3, ammo12: 6, ammo545: 4, ammo39: 5, ammo762: 8, ammo939: 10, bolt: 12,
   reddot: 700, scope: 1300, holo: 900, longscope: 1900, laser: 450, silencer: 1500, bottlesil: 25, pipesil: 260, brake: 420, grip: 320, stock: 260, gunlight: 340, gunlight2: 650,

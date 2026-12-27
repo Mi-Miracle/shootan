@@ -7,6 +7,8 @@ const herb = (name, more = {}) => ({ name, kind: 'food', stack: 10, size: [1, 1]
 const seeds = (name, crop) => ({ name: `Насіння: ${name}`, kind: 'seed', stack: 12, size: [1, 1], seed: crop });
 const jar = (name, food, water, more = {}) => ({ name, kind: 'food', stack: 2, size: [1, 1], food, water, time: 2.6, leaves: 'jar', ...more });
 export const FOODS = {
+  // господарство
+  egg: veg('Яйце', 6, 2, { raw: true, cooked: 'friedegg', stack: 6 }), friedegg: veg('Печене яйце', 17, 1, { burns: 'charred' }), omelette: { name: 'Яєчня з салом', kind: 'food', stack: 2, size: [2, 1], food: 44, water: 4, time: 2.6, pep: 12 },
   // город
   potato: veg('Картопля', 5, 1, { raw: true, cooked: 'bakedpotato', seed: 'potato', stack: 8 }), bakedpotato: veg('Печена картопля', 26, 1, { burns: 'charred' }),
   carrot: veg('Морква', 9, 4), beet: veg('Буряк', 8, 3), onion: veg('Цибуля', 5, 1, { seed: 'onion' }), cabbage: veg('Капуста', 14, 9, { stack: 2, size: [2, 2] }), tomato: veg('Помідор', 8, 9), cucumber: veg('Огірок', 6, 11),
@@ -36,7 +38,7 @@ export const FOOD_LOOT = {
   pockets: [['stashnote', 2.2, 1, 1]], hunter: [['stashnote', 3, 1, 1]], soldier: [['stashnote', 2.2, 1, 1]],
   home: [['jar', 3, 1, 2], ['salt', 2, 1, 3], ['sugar', 2, 1, 3], ['coffee', 1.6, 1, 2], ['potato', 2.5, 1, 4], ['onion', 2, 1, 3], ['pickles', 1.6, 1, 1], ['jam', 1.4, 1, 1], ['seedcarrot', 1.2, 2, 5], ['seedtomato', 1, 2, 5]],
   shop: [['energy', 5, 1, 2], ['coffee', 3, 1, 3], ['sugar', 3, 1, 4], ['salt', 3, 1, 4], ['flour', 4, 1, 3], ['buckwheat', 4, 1, 3], ['condensed', 3, 1, 1], ['tealeaf', 3, 2, 6], ['bread', 2, 1, 1], ['seedcucumber', 2, 2, 6], ['seedcabbage', 2, 2, 6], ['seedbeet', 2, 2, 6], ['seedpumpkin', 1.4, 1, 3]],
-  farm: [['potato', 7, 2, 5], ['onion', 5, 1, 4], ['carrot', 4, 1, 4], ['beet', 3, 1, 3], ['corn', 4, 1, 3], ['wheat', 5, 2, 6], ['seedcarrot', 4, 2, 6], ['seedbeet', 3, 2, 6], ['seedcabbage', 3, 2, 6], ['seedtomato', 3, 2, 6], ['seedcucumber', 3, 2, 6], ['seedpumpkin', 2, 1, 4], ['jar', 4, 1, 3], ['compost', 4, 1, 3], ['pumpkin', 1.5, 1, 1]],
+  farm: [['egg', 5, 1, 4], ['potato', 7, 2, 5], ['onion', 5, 1, 4], ['carrot', 4, 1, 4], ['beet', 3, 1, 3], ['corn', 4, 1, 3], ['wheat', 5, 2, 6], ['seedcarrot', 4, 2, 6], ['seedbeet', 3, 2, 6], ['seedcabbage', 3, 2, 6], ['seedtomato', 3, 2, 6], ['seedcucumber', 3, 2, 6], ['seedpumpkin', 2, 1, 4], ['jar', 4, 1, 3], ['compost', 4, 1, 3], ['pumpkin', 1.5, 1, 1]],
   garage: [['energy', 3, 1, 2], ['jar', 2, 1, 2]], military: [['mre', 5, 1, 1], ['energy', 3, 1, 2], ['hardtack', 4, 1, 4], ['tealeaf', 1.5, 1, 4], ['coffee', 1.5, 1, 2], ['condensed', 2, 1, 1]], soldier: [['mre', 3, 1, 1], ['hardtack', 4, 1, 3], ['energy', 3, 1, 1]], worker: [['energy', 3, 1, 1], ['bread', 2, 1, 1]], pockets: [['energy', 0.6, 1, 1]],
   fridge: [['jam', 5, 1, 1], ['pickles', 6, 1, 1], ['kraut', 4, 1, 1], ['compote', 5, 1, 1], ['energy', 5, 1, 2], ['tomato', 4, 1, 3], ['cucumber', 4, 1, 3], ['condensed', 4, 1, 1]],
   kitchen: [['jar', 8, 1, 3], ['salt', 7, 1, 4], ['sugar', 6, 1, 4], ['flour', 6, 1, 3], ['buckwheat', 6, 1, 3], ['coffee', 4, 1, 2], ['tealeaf', 5, 2, 6], ['potato', 5, 1, 4], ['onion', 4, 1, 3], ['jam', 3, 1, 1]],

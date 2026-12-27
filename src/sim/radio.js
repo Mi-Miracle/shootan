@@ -31,7 +31,7 @@ export const freqOf = (r) => tune(r).mem[r.ch];
 export function signal(world, p, f) {
   const hit = Object.entries(STATIONS).map(([id, s]) => [id, Math.abs(s.f - f)]).sort((a, b) => a[1] - b[1])[0]; if (hit[1] > 1.001) return { id: null, k: 0 };
   const deep = p.y < world.map.terrain.height(p.x, p.z) - 1.5; // бункер: сюди майже не доходить
-  return { id: hit[0], k: (hit[1] > 0.3 ? 0.45 : 1) * (deep ? 0.3 : buildingAt(world, p.x, p.z) ? 0.9 : 1) * (1 - world.weather.rain * 0.12) };
+  return { id: hit[0], k: (hit[1] > 0.3 ? 0.45 : 1) * (deep ? 0.3 : buildingAt(world, p.x, p.z, p.y) ? 0.9 : 1) * (1 - world.weather.rain * 0.12) };
 }
 
 const SIDES = ['на північ', 'на північний схід', 'на схід', 'на південний схід', 'на південь', 'на південний захід', 'на захід', 'на північний захід'];

@@ -86,7 +86,7 @@ function movePack(world, k) { if (world.time < k.next) return; const r = world.r
 
 /** Куди йти, коли той, хто йде, і ціль по різні боки стін: крізь найзручніші двері. */
 export function through(world, z, gx, gz) {
-  const mine = buildingAt(world, z.x, z.z), goal = buildingAt(world, gx, gz); if (mine === goal) return [gx, gz]; const b = mine ?? goal; let best = null, bd = Infinity;
+  const mine = buildingAt(world, z.x, z.z, z.y), goal = buildingAt(world, gx, gz, z.y); if (mine === goal) return [gx, gz]; const b = mine ?? goal; let best = null, bd = Infinity;
   for (const d of b.doors) { const l = Math.hypot(d.ox - z.x, d.oz - z.z) + Math.hypot(d.ox - gx, d.oz - gz); if (l < bd) { bd = l; best = d; } } if (!best) return [gx, gz];
   const near = mine ? [best.ix, best.iz] : [best.ox, best.oz], far = mine ? [best.ox, best.oz] : [best.ix, best.iz], ax = far[0] - near[0], az = far[1] - near[1], len = Math.hypot(ax, az);
   const side = Math.abs((z.x - near[0]) * az - (z.z - near[1]) * ax) / len, past = ((z.x - near[0]) * ax + (z.z - near[1]) * az) / len; return side < 0.35 && past > -0.6 ? far : near;

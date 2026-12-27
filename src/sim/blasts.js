@@ -1,3 +1,4 @@
+import { joltTrains } from './railway.js';
 import { BLAST } from './config.js';
 import { ITEMS } from './items.js';
 import { hitCar, panesOnRay, smash, wound } from './damage.js';
@@ -25,7 +26,7 @@ export function stepFuse(world, l, dt) {
 }
 
 export function explode(world, x, y, z, B, by, kind = 'grenade') {
-  world.emit({ type: 'boom', kind, x, y, z }); world.noise(x, z, B.noise, null); if (!B.dmg) { for (const q of world.zombies) if (q.state !== 'dead' && Math.hypot(q.x - x, q.z - z) < B.r) q.stun = Math.max(q.stun ?? 0, B.stun); return; }
+  world.emit({ type: 'boom', kind, x, y, z }); world.noise(x, z, B.noise, null); joltTrains(world, x, y, z, B); if (!B.dmg) { for (const q of world.zombies) if (q.state !== 'dead' && Math.hypot(q.x - x, q.z - z) < B.r) q.stun = Math.max(q.stun ?? 0, B.stun); return; }
   const open = (o, h) => world.map.col.clear(x, y + 0.25, z, o.x, o.y + h, o.z), at = (o) => { const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, o.y - y, dz); return [d, dx / (d || 1), dz / (d || 1), Math.max(0, 1 - d / B.r)]; };
   for (const q of [...world.zombies]) if (q.state !== 'dead' && Math.abs(q.x - x) < B.r) { const [, dx, dz, k] = at(q); if (k && open(q, 1)) world.hurtZombie(q, B.dmg * k, by ?? { ...NOBODY, x, z }, dx, dz, 2 * k); }
   for (const a of [...world.animals]) if (a.state !== 'dead' && Math.abs(a.x - x) < B.r) { const [, dx, dz, k] = at(a); if (k && open(a, 0.5)) hurtAnimal(world, a, B.dmg * k, by ?? { ...NOBODY, x, z }, dx, dz); }

@@ -51,7 +51,7 @@ export function useGift(world, z, p, d, dt, car) {
       if (was > MUTANT.rip && z.lift <= MUTANT.rip) { const l = d || 1; world.emit({ type: 'dig', id: z.id, soil: z.soil, x: z.x + (p.x - z.x) / l * 0.8, y: z.y, z: z.z + (p.z - z.z) / l * 0.8 }); world.noise(z.x, z.z, 30); }
       if (z.lift <= 0 && clear()) hurl(world, z, p, d); return { gx: z.x + (p.x - z.x) * 0.01, gz: z.z + (p.z - z.z) * 0.01, speed: 0.1 };
     }
-    if ((z.liftIn = (z.liftIn ?? 1) - dt) < 0 && d > 3.5 && d < 26 && z.lost < 0.8 && z.grounded !== false && clear()) { z.liftIn = r.range(2.8, 4.2); z.lift = MUTANT.dig; z.soil = world.map.isRoad(z.x, z.z) || buildingAt(world, z.x, z.z) || Math.abs(z.y - world.map.terrain.floor(z.x, z.z, z.y)) > 0.4 ? 'stone' : 'earth'; } return d < 9 && d > 3 ? { gx: z.x * 2 - p.x, gz: z.z * 2 - p.z, speed: z.speed * 0.7 } : null;
+    if ((z.liftIn = (z.liftIn ?? 1) - dt) < 0 && d > 3.5 && d < 26 && z.lost < 0.8 && z.grounded !== false && clear()) { z.liftIn = r.range(2.8, 4.2); z.lift = MUTANT.dig; z.soil = world.map.isRoad(z.x, z.z) || buildingAt(world, z.x, z.z, z.y) || Math.abs(z.y - world.map.terrain.floor(z.x, z.z, z.y)) > 0.4 ? 'stone' : 'earth'; } return d < 9 && d > 3 ? { gx: z.x * 2 - p.x, gz: z.z * 2 - p.z, speed: z.speed * 0.7 } : null;
   }
   if (z.kind === 'bloat' && d < 1.7 && !car) { z.fuse = (z.fuse ?? 0.75) - dt; if (z.fuse <= 0) world.hurtZombie(z, 9999, { id: null, kills: 0, x: z.x, z: z.z }, 0, 0, false); return { gx: p.x, gz: p.z, speed: 0.4 }; }
   return null;
@@ -59,7 +59,7 @@ export function useGift(world, z, p, d, dt, car) {
 /** Чи прозорий зараз тінник: 0..1. Проявляється від удару, влучання, світла впритул і під дощем. */
 export function stepVeil(world, z, p, d, dt) {
   if (z.stun > 0 || z.attack > 0) z.shown = 1.6; z.shown = (z.shown ?? 0) - dt; const lit = p.flashlight && d < 5 && -(Math.sin(p.yaw) * (z.x - p.x) + Math.cos(p.yaw) * (z.z - p.z)) / (d || 1) > 0.9;
-  const to = z.shown > 0 || lit || z.state === 'dead' ? 0 : ['chase', 'search', 'alert'].includes(z.state) ? 1 - world.weather.rain * (buildingAt(world, z.x, z.z) ? 0 : 0.35) : 0.55; z.veil = (z.veil ?? 0) + Math.max(-4 * dt, Math.min(1.3 * dt, to - (z.veil ?? 0)));
+  const to = z.shown > 0 || lit || z.state === 'dead' ? 0 : ['chase', 'search', 'alert'].includes(z.state) ? 1 - world.weather.rain * (buildingAt(world, z.x, z.z, z.y) ? 0 : 0.35) : 0.55; z.veil = (z.veil ?? 0) + Math.max(-4 * dt, Math.min(1.3 * dt, to - (z.veil ?? 0)));
   if (z.veil > 0.6 && z.pace > 1 && (z.trackIn = (z.trackIn ?? 0) - dt) < 0) { z.trackIn = 0.32; world.emit({ type: 'track', x: z.x, y: z.y, z: z.z }); }
 }
 /** Брила летить туди, де гравець буде, за нею розсипаються грудки. */

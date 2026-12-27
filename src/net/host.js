@@ -10,11 +10,11 @@ import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
  * Track пам'ятає останній вигляд кожного поля кожної речі й крок, на якому воно змінилось; кожному гравцеві йде лише те, що змінилось відтоді, як він це бачив.
  */
 const HIDE = {
-  r: new Set(['noiseIn']),
+  r: new Set(['noiseIn']), t: new Set(['noiseIn', 'lookIn', 'countIn', 'block', 'man', 'tooted', 'foes', 'wait', 'to', 'lost', 'live', 'line']),
   z: new Set(['foe', 'squad', 'pack', 'homeX', 'homeZ', 'timer', 'sense', 'stuck', 'dodge', 'dodgeSide', 'cool', 'growl', 'shift', 'step', 'lost', 'chunk', 'landing', 'grounded', 'speed', 'aware', 'uid2', 'no', 'path', 'ammo', 'nav', 'navIn', 'post', 'postIn', 'prey', 'preyIn', 'preyT', 'rob', 'robbed', 'rest', 'role', 'wing', 'fear', 'duck', 'patch', 'hide', 'meds', 'nades', 'nadeAt', 'burst', 'ready']),
-  a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz', 'ram', 'ramX', 'ramZ', 'ramIn']), v: new Set(['shutIn', 'settled', 'bump', 'hornT', 'wailT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told', 'pulls']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
+  a: new Set(['box', 'homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz', 'ram', 'ramX', 'ramZ', 'ramIn']), v: new Set(['shutIn', 'settled', 'bump', 'hornT', 'wailT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told', 'pulls']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
 };
-const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'prone', 'lean', 'pace', 'vehicle', 'seat', 'board', 'sit', 'ride', 'climb', 'emote', 'team', 'hauled', 'haul', 'line', 'cart', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
+const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'prone', 'swim', 'lean', 'pace', 'vehicle', 'seat', 'board', 'sit', 'ride', 'climb', 'emote', 'team', 'hauled', 'haul', 'line', 'cart', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */
 const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'thrash', 'landed', 'reel', 'vomit']);
 /** Річ на іншому гравцеві: без вмісту й без частот його рації, їх не підгледіти навіть у самих повідомленнях. */
@@ -106,7 +106,7 @@ export class Host {
       const r = this.track.see(key, this.view(kind, o), t, kind === 'v' ? 1e4 : k, !!MOVES[kind]), s = this.track.diff(r, id, known); c.known.set(key, t); if (s) (e[kind] ??= []).push(s);
     };
     const near = (o, r) => Math.abs(o.x - p.x) < r && Math.abs(o.z - p.z) < r;
-    for (const z of w.zombies) if (near(z, R.z)) put('z', z.id, z); for (const a of w.animals) if (near(a, R.a)) put('a', a.id, a); for (const v of w.vehicles) if (near(v, R.v)) put('v', v.uid, v); for (const r of w.rides) if (near(r, R.r)) put('r', r.uid, r);
+    for (const z of w.zombies) if (near(z, R.z)) put('z', z.id, z); for (const a of w.animals) if (near(a, R.a)) put('a', a.id, a); for (const v of w.vehicles) if (near(v, R.v)) put('v', v.uid, v); for (const r of w.rides) if (near(r, R.r)) put('r', r.uid, r); for (const t of w.trains) if (near(t, R.t)) put('t', t.uid, t);
     for (const q of w.players.values()) if (q !== p && near(q, R.p)) put('p', q.id, q); for (const o of w.happen?.list ?? []) put('e', o.id, o);
     const slow = (kind, list, id) => { if ((n + 'fdohlb'.indexOf(kind)) % 4) { for (const key of c.known.keys()) if (key[0] === kind) now.add(key); if (kind === 'l') for (const o of list) if (o.fly && near(o, R.l)) put('l', o.id, o, 1e3); return; } for (const o of list) if (near(o, R[kind] + (c.known.has(kind + id(o)) ? 6 : 0))) put(kind, id(o), o, 1e3); };
     slow('l', w.loot.values(), (o) => o.id); slow('b', w.boxes.values(), (o) => o.box); slow('f', w.fires, (o) => o.id); slow('d', w.beds, (o) => o.id); slow('o', w.forts, (o) => o.id); slow('h', w.homes, (o) => o.id);

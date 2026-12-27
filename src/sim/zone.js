@@ -60,7 +60,8 @@ export class ZoneMap {
   origin(ci) { const s = this.cfg.chunk; return { x: (ci % this.n + 0.5) * s - this.cfg.size / 2, z: (Math.floor(ci / this.n) + 0.5) * s - this.cfg.size / 2 }; }
 
   isRoad(x, z) { const ch = this.chunkAt(x, z); if (!ch) return false; return !!ch.mask[Math.floor(z - ch.z0) * 256 + Math.floor(x - ch.x0)]; }
-  buildingAt(x, z) { const cx = this.cell(x), cz = this.cell(z); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of this.chunks.get((cz + j) * this.n + cx + i)?.rooms ?? []) { const I = b.inside; if (x > I.minX && x < I.maxX && z > I.minZ && z < I.maxZ) return b; } return undefined; }
+  /** Споруда в точці. Підземелля (deep) знаходиться лише для того, хто справді внизу: y треба передавати, інакше йдеться про поверхню. */
+  buildingAt(x, z, y) { const cx = this.cell(x), cz = this.cell(z); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of this.chunks.get((cz + j) * this.n + cx + i)?.rooms ?? []) { const I = b.inside; if (x >= I.minX && x < I.maxX && z > I.minZ && z < I.maxZ && !(b.deep && !(y < this.terrain.height(x, z) - 1.4))) return b; } return undefined; }
 
   build(ci) {
     const O = this.origin(ci), T = this.terrain, bin = this.bins.get(ci) ?? { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], mines: [], roads: [], pads: [] }, x0 = O.x - 128, z0 = O.z - 128, rng = makeRng(Math.floor(hash2(ci, 7, this.cfg.seed) * 2 ** 31));

@@ -28,7 +28,7 @@ const buildHome = (world, p) => world.homes.find((h) => kin(h, p) && within(h, p
 
 /** Що можна зайняти там, де стоїш: { name, unit, rects, y0, y1 } або рядок з причиною. */
 export function lodging(world, p) {
-  const b = buildingAt(world, p.x, p.z); if (!b) return 'Зайди в будинок, квартиру чи кімнату'; if (havenAt(world.map, p.x, p.z, 30)) return 'У селищі вже є господарі';
+  const b = buildingAt(world, p.x, p.z, p.y); if (!b) return 'Зайди в будинок, квартиру чи кімнату'; if (havenAt(world.map, p.x, p.z, 30)) return 'У селищі вже є господарі';
   if (b.units) { const u = b.units.find((q) => p.y > q.y0 - 0.5 && p.y < q.y1 && q.rects.some((r) => inRect(r, p.x, p.z))); return u ? { name: u.name, unit: true, rects: u.rects, y0: u.y0, y1: u.y1 } : 'Сходи й коридор спільні. Зайди у квартиру чи кімнату'; }
   const I = b.inside, area = (I.maxX - I.minX) * (I.maxZ - I.minZ); if (area > BASE.area) return 'Завелика будівля. Знайди меншу або квартиру'; return { name: 'Дім', unit: false, rects: [{ ...I }], y0: b.y - 1, y1: b.y + 9 };
 }

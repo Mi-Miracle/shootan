@@ -8,6 +8,8 @@ button, input, select { font: inherit; color: inherit; pointer-events: auto; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, .38)); }
 .visor { position: absolute; inset: 0; opacity: 0; transition: opacity .4s; }
+.murk { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 75% 75% at 50% 45%, rgba(20, 70, 70, .12) 40%, rgba(4, 22, 26, .78) 100%); } .murk.blind { backdrop-filter: blur(5px); }
+.lung { bottom: 100px !important; opacity: 0; } .stam.lung i { background: #7fc4d8; } .stam.lung.tank i { background: #d9b545; } .stam.lung.low i { background: #d8553a; }
 .visor.wide { opacity: .92; background: radial-gradient(ellipse 64% 70% at 50% 47%, transparent 78%, rgba(10, 12, 12, .55) 90%, rgba(6, 7, 7, .96) 100%); }
 .visor.two { opacity: .95; background: radial-gradient(ellipse 56% 66% at 50% 48%, transparent 74%, rgba(12, 14, 11, .6) 90%, rgba(7, 8, 6, .97) 100%); }
 .vig.blood { background: radial-gradient(ellipse at center, transparent 35%, rgba(120, 14, 8, .75)); opacity: 0; }

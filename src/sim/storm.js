@@ -22,7 +22,7 @@ import { KINDS, makeZombie } from './zombies.js';
 /** Скільки неба падає на гравця: 1 просто неба, в авто менше, коли зачинено (cabinSky), у будинку скільки світить крізь вибиті вікна (skyIn), 0 в укритті. */
 export function openSky(world, p) {
   if (p.mercy > 0) return 0;
-  if (p.y < world.map.terrain.height(p.x, p.z) - 1.5 && !world.map.terrain.denAt?.(p.x, p.z)) return 0; const b = buildingAt(world, p.x, p.z); if (!b) { const v = p.vehicle === null ? null : world.carOf(p); return v ? cabinSky(v) : p.vehicle !== null ? 0.5 : 1; }
+  if (p.y < world.map.terrain.height(p.x, p.z) - 1.5 && !world.map.terrain.denAt?.(p.x, p.z)) return 0; const b = buildingAt(world, p.x, p.z, p.y); if (!b) { const v = p.vehicle === null ? null : world.carOf(p); return v ? cabinSky(v) : p.vehicle !== null ? 0.5 : 1; }
   return skyIn(world, b, p.x, p.y, p.z);
 }
 
@@ -50,7 +50,7 @@ export function shockwave(world, n) {
   world.emit({ type: 'wave', n }); const nobody = (q) => ({ id: null, kills: 0, x: q.x, z: q.z }), r = world.rng;
   for (const p of world.players.values()) if (p.alive) { p.open = openSky(world, p); if (p.open > 0.02) { const W = wornStats(p); world.hurt(p, RIFT.wave[Math.min(n, RIFT.wave.length) - 1] * p.open * (1 - (W.seal ?? 0) * 0.4) * (1 - (W.lead ?? 0) * 0.4), 'sky'); if (p.open > 0.4) { p.stamina = Math.min(p.stamina, 25); p.vx += r.range(-3, 3); p.vz += r.range(-3, 3); } } }
   for (const z of [...world.zombies]) {
-    if (z.state === 'dead' || buildingAt(world, z.x, z.z) || havenAt(world.map, z.x, z.z)) continue;
+    if (z.state === 'dead' || buildingAt(world, z.x, z.z, z.y) || havenAt(world.map, z.x, z.z)) continue;
     if (z.side) { world.hurtZombie(z, r.range(...RIFT.waveFolk), nobody(z), 0, 0, 0); z.stun = 1.5; } else if (!KINDS[z.kind].mutant && r.chance(RIFT.waveKill)) world.hurtZombie(z, 999, nobody(z), 0, 0, 0);
   }
 }
@@ -63,7 +63,7 @@ export function refuge(world, z) {
 }
 /** Куди людині бігти під загравою: рух для stepPerson, або null, якщо живе своїм життям. */
 export function hideStep(world, z) {
-  const S = world.storm; if (S.phase === 'calm') return null; const inside = buildingAt(world, z.x, z.z), at = refuge(world, z); if (inside) { if (z.state === 'chase') return null; const l = at ? Math.hypot(at[0] - z.x, at[1] - z.z) : 0; return { gx: at?.[0] ?? z.x, gz: at?.[1] ?? z.z, speed: l > 0.8 && l < 12 ? 1.4 : 0, face: l > 0.8 ? undefined : z.yaw }; }
+  const S = world.storm; if (S.phase === 'calm') return null; const inside = buildingAt(world, z.x, z.z, z.y), at = refuge(world, z); if (inside) { if (z.state === 'chase') return null; const l = at ? Math.hypot(at[0] - z.x, at[1] - z.z) : 0; return { gx: at?.[0] ?? z.x, gz: at?.[1] ?? z.z, speed: l > 0.8 && l < 12 ? 1.4 : 0, face: l > 0.8 ? undefined : z.yaw }; }
   if (z.state === 'chase' && S.phase === 'warn' && S.t > 35) return null; if (!at) return S.phase === 'peak' ? { gx: z.x, gz: z.z, speed: 0, face: z.yaw } : null;
   if (z.state === 'chase') Object.assign(z, { state: 'idle', target: null, foe: null, timer: 3, load: 0 }); return { gx: at[0], gz: at[1], speed: 3.8 };
 }

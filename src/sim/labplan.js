@@ -27,9 +27,11 @@ export function dungeon(b, rooms, doors, { y = 0, mat = 'concrete', floor = 'lin
   for (const [x, z, k] of doors) if (k !== 'o') { const q = rooms.some((r) => (on(z, r[1]) || on(z, r[3])) && x > r[0] && x < r[2]) ? 0 : 1; b.prop(k === 'c' ? 'labcode' : 'labdoor', x, z, q, [1.34, 2.15, 0.16]); }
   b.b.y -= y; return out;
 }
-const lamp = (b, x, y, z, k = 1) => { const [X, Z] = b.rotXZ(x, z); b.b.lamps.push([X, b.b.y + y, Z, k]); b.prop('labamp', x, z, 0, null, y); }, live = (b, x, y, z, kind) => { const [X, Z] = b.rotXZ(x, z); b.b.lair.list.push([X, b.b.y + y, Z, kind]); }, hot = (b, x, y, z, r, k) => { const [X, Z] = b.rotXZ(x, z); b.b.hot.push([X, b.b.y + y, Z, r, k]); };
+export const lamp = (b, x, y, z, k = 1) => { const [X, Z] = b.rotXZ(x, z); b.b.lamps.push([X, b.b.y + y, Z, k]); b.prop('labamp', x, z, 0, null, y); }, live = (b, x, y, z, kind) => { const [X, Z] = b.rotXZ(x, z); b.b.lair.list.push([X, b.b.y + y, Z, kind]); }, hot = (b, x, y, z, r, k) => { const [X, Z] = b.rotXZ(x, z); b.b.hot.push([X, b.b.y + y, Z, r, k]); };
+/** Обстава видів, які описано деінде (tunnels.js): (b, rng, q, r, { fix, W, D }). */
+export const FITS = {};
 /** Обстава кімнати за видом. */
-function fit(b, rng, q, y, key) {
+export function fit(b, rng, q, y, key) {
   const r = new Room(b, rng, q.x0, q.z0, q.x1, q.z1, { doors: q.doors, wear: 0.4, table: 'lab' }), W = q.x1 - q.x0, D = q.z1 - q.z0, cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, big = Math.max(1, Math.round(W * D / 40)), wall = () => rng.pick(['n', 's', 'w', 'e']); b.b.y += y;
   const fix = (type, x, z, rot, hit) => { const w = rot % 2 ? hit[2] : hit[0], d = rot % 2 ? hit[0] : hit[2]; if (!r.free(x, z, w, d)) return false; r.used.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]); b.prop(type, x, z, rot, hit); return true; };
   if (q.kind === 'way') { r.mess(Math.round((W + D) / 5), ['papers', 'rubble', 'debris', 'boards', 'gasmasks']); for (let t = 3; t < Math.max(W, D) - 1; t += 6) lamp(b, W > D ? q.x0 + t : cx, q.h - 0.02, W > D ? cz : q.z0 + t); }
@@ -48,9 +50,16 @@ function fit(b, rng, q, y, key) {
   if (q.kind === 'pumps') { for (let z = q.z0 + 5; z < q.z1 - 3; z += 9) for (const x of [q.x0 + W * 0.28, q.x0 + W * 0.72]) fix('nppump', x, z, 0, [3.4, 6, 3.4]); r.mess(10, ['rubble', 'debris', 'boards', 'rubble']); r.loot = 'garage'; r.floorLoot(1); r.floorLoot(1); for (let z = q.z0 + 5; z < q.z1; z += 12) lamp(b, cx, 6.4, z, 3.4); }
   if (q.kind === 'cables') { for (let z = q.z0 + 1.5; z < q.z1 - 1; z += 2.4) fix('labrack', q.x0 + 0.6, z, 1, [0.7, 2, 0.8]); r.put('desk', null); r.mess(4, ['rubble', 'debris']); r.loot = 'garage'; r.floorLoot(1); }
   if (q.kind === 'power') { fix('labpower', q.x1 - 0.25, cz, 3, [0.9, 1.7, 0.4]); for (const x of [0.25, 0.55]) fix('nppgen', q.x0 + W * x, q.z0 + 1.8, 0, [2, 1.7, 2.4]); r.mess(3); r.floorLoot(1); }
+  FITS[q.kind]?.(b, rng, q, r, { fix, W, D });
   b.b.y -= y; return r;
 }
-const note = (b, key, x, y, z) => { const [X, Z] = b.rotXZ(x, z); (b.b.notes ??= []).push([X, b.b.y + y, Z, key]); };
+export const note = (b, key, x, y, z) => { const [X, Z] = b.rotXZ(x, z); (b.b.notes ??= []).push([X, b.b.y + y, Z, key]); };
+/** Сходи вниз і будка над ними; S: на якій висоті земля. */
+export function descent(b, S) {
+  const run = 8.4, k = 24, rise = (S - 0.1) / k; b.box(0, -0.3, -4.6, 3, 0.4, 1, 'concrete'); for (let i = 0; i < k; i++) b.box(0, i * rise - 0.4, -4.3 + (i + 0.5) * run / k, 3, 0.5 + rise, run / k, 'concrete'); b.box(0, S - 0.4, 4.7, 3, 0.4, 1.4, 'concrete');
+  for (const s of [-1, 1]) b.box(s * 1.65, -0.2, 0.1, 0.32, S + 2.9, 10.6, 'concrete'); b.box(0, 2.72, -5.1, 3, S - 0.1, 0.3, 'concrete'); b.box(0, S + 2.55, 0.1, 3.9, 0.3, 11, 'concrete'); b.box(0, S + 2.2, 5.3, 3, 0.36, 0.24, 'concrete'); for (const s of [-1, 1]) b.box(s * 1.1, S - 0.3, 5.3, 0.8, 2.6, 0.24, 'concrete'); b.door(0, 5.3, 0, 1); { const [x, z] = b.rotXZ(0, 7); b.b.hatch = { x, z }; }
+  lamp(b, 0, 2.7, -3.2); lamp(b, 0, S + 2.5, 3.6);
+}
 
 DENS.lab = { sink: 6, roof: 3.6, void: [-22.5, -44.5, 22.5, -5], open: [[-1.5, -5, 1.5, 4]], w: 5, d: 12, need: 6.6, deep: true, area: [-23, -45, 23, 6] };
 function lab(b, rng, { key }, g) {
@@ -58,10 +67,7 @@ function lab(b, rng, { key }, g) {
   Object.assign(b.b, { w: D.w, d: D.d, h: 3.4, sink: D.sink, slim: true, den: true, deep: true, lab: key, name: L.name, lamps: [], hot: [], lair: { key, list: [] }, dark: true }); const [ax, az] = b.rotXZ(-22.2, -44.2), [bx, bz] = b.rotXZ(22.2, -5); b.b.inside = { minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) };
   const rooms = [box(-5, -6, 5, 1, 'guard'), box(-14, -6, -5, 1, 'arms'), box(5, -6, 14, 1, 'office'), box(-1.5, -26, 1.5, -6, 'way'), box(-20, -15, -1.5, -12, 'way'), box(1.5, -15, 20, -12, 'way'), box(-11, -12, -1.5, -6, 'lab'), box(-20, -12, -11, -6, 'servers'), box(1.5, -12, 11, -6, 'cells'), box(11, -12, 20, -6, 'store'), box(-20, -25, -1.5, -15, 'lab'), box(1.5, -25, 20, -15, 'tubes'), box(-14, -38, 14, -26, 'core'), box(14, -38, 21, -26, 'store')];
   const doors = [at(0, 1, 'o', 2.6), at(-5, -3, 'c'), at(5, -3, 'd'), at(0, -6, 'd'), at(-1.5, -13.5, 'o', 2.4), at(1.5, -13.5, 'o', 2.4), at(-6, -12, 'd'), at(-16, -12, 'd'), at(6, -12, 'd'), at(16, -12, 'd'), at(-10, -15, 'd'), at(-1.5, -20, 'o', 1.3), at(10, -15, 'd'), at(0, -26, 'c'), at(14, -32, 'd')], q = dungeon(b, rooms, doors); for (const r of q) fit(b, rng, r, 0, key);
-  // Сходи вниз і будка над ними
-  const run = 8.4, k = 24, rise = (S - 0.1) / k; b.box(0, -0.3, -4.6, 3, 0.4, 1, 'concrete'); for (let i = 0; i < k; i++) b.box(0, i * rise - 0.4, -4.3 + (i + 0.5) * run / k, 3, 0.5 + rise, run / k, 'concrete'); b.box(0, S - 0.4, 4.7, 3, 0.4, 1.4, 'concrete');
-  for (const s of [-1, 1]) b.box(s * 1.65, -0.2, 0.1, 0.32, S + 2.9, 10.6, 'concrete'); b.box(0, 2.72, -5.1, 3, S - 0.1, 0.3, 'concrete'); b.box(0, S + 2.55, 0.1, 3.9, 0.3, 11, 'concrete'); b.box(0, S + 2.2, 5.3, 3, 0.36, 0.24, 'concrete'); for (const s of [-1, 1]) b.box(s * 1.1, S - 0.3, 5.3, 0.8, 2.6, 0.24, 'concrete'); b.door(0, 5.3, 0, 1); { const [x, z] = b.rotXZ(0, 7); b.b.hatch = { x, z }; }
-  b.prop(`labhut:${L.core}`, 0, 5.3, 0, null, S); lamp(b, 0, 2.7, -3.2); lamp(b, 0, S + 2.5, 3.6);
+  descent(b, S); b.prop(`labhut:${L.core}`, 0, 5.3, 0, null, S);
   // Мешканці й записки з кодом
   for (const [i, [x, z]] of [[0, [6, -13.5]], [1, [-14, -20]], [2, [10, -20]], [3, [-10, -13.5]], [0, [4, -9]], [1, [15, -18]], [2, [-5, -17]]].entries()) live(b, X(z[0]), 0.15, z[1] - 6, L.live[x]); live(b, X(-6), 0.15, -37, L.live[0]); live(b, X(6), 0.15, -36, L.boss);
   note(b, key, X(9), 0.95, -9); note(b, key, X(7), 0.2, -26); 

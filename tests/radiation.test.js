@@ -60,7 +60,7 @@ test('Проба крові бачить те, чого не бачить доз
 test('Мутовані звірі: сліпий чує, двоголов кусає двічі, голкопес метає голки, горбань лютує, панцирник мчить і відсапується', () => {
   const [w, p] = fresh(), open = (x, z) => { const h = w.map.terrain.height(x, z); return h > 1.5 && !w.map.col.near(x, z - 7, 13).length && [[0, -14], [6, -7], [-6, -7]].every(([a, b]) => Math.abs(w.map.terrain.height(x + a, z + b) - h) < 1.5); };
   let far = null; for (let i = 0; !far && i < 4000; i++) { const x = p.x + Math.cos(i * 2.4) * i * 0.3, z = p.z + Math.sin(i * 2.4) * i * 0.3; if (open(x, z)) far = { x, z }; } assert.ok(far, 'рівна галявина'); // результат не має залежати від того, де з'явився гравець
-  stand(w, p, far.x, far.z); assert.deepEqual(Object.keys(HERDS).sort(), Object.keys(BEASTS).sort());
+  stand(w, p, far.x, far.z); assert.deepEqual(Object.keys(HERDS).sort(), Object.keys(BEASTS).filter((k) => k !== 'rat').sort(), 'щури живуть лише під землею');
   const near = (t, d) => { stand(w, p, far.x, far.z); w.animals = []; clean(p); Object.assign(p, { bleeding: 0, alive: true, down: 0, broken: false, arm: false, prone: false }); const a = makeAnimal(w, t, p.x, p.z - d) ?? w.animals.at(-1); if (!w.animals.includes(a)) w.animals.push(a); a.yaw = Math.PI; return a; };
   let a = near('blindboar', 14); w.setInput(1, { crouch: true, yaw: 0, pitch: 0 }); run(w, 2); assert.notEqual(a.state, 'attack', 'тихого не чує');
   a = near('blindboar', 14); w.setInput(1, { mx: 0, mz: 1, sprint: true, yaw: 0, pitch: 0 }); let heard = false; run(w, 2, () => { heard ||= a.state === 'attack'; }); assert.ok(heard, 'на біг мчить'); w.setInput(1, { yaw: 0, pitch: 0 });

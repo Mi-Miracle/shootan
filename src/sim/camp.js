@@ -31,7 +31,7 @@ export const maxFuel = (f) => CAMP.max * (f.level > 2 ? 2 : 1);
 export const cookRate = (f) => [1, 1, 1.15, 1.6][f.level];
 /** Скільки секунд пального йде за секунду. */
 export function burnRate(world, f) {
-  const rain = f.att.froof || buildingAt(world, f.x, f.z) ? 0 : world.weather.rain * [2, 2, 1, 0.6][f.level];
+  const rain = f.att.froof || buildingAt(world, f.x, f.z, f.y) ? 0 : world.weather.rain * [2, 2, 1, 0.6][f.level];
   return [1, 1, 0.75, 0.5][f.level] * (1 + rain);
 }
 /** Усе, що горить і відлякує звірів: вогнища, вогонь у руках і на землі. */

@@ -13,7 +13,7 @@ export const exeOf = (cmd) => /"([^"]+\.exe)"/i.exec(cmd)?.[1] ?? /(\S+\.exe)/i.
 /** Браузери, які вміють вікно без вкладок (--app). */
 export const appable = (exe) => /[\\/](chrome|msedge|brave|vivaldi|chromium|thorium)\.exe$/i.test(exe ?? '');
 
-const reg = (...a) => { try { return execFileSync('reg', ['query', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
+const reg = (...a) => { try { return execFileSync('reg', ['query', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); } catch { return ''; } };
 /** Спершу браузер за замовчуванням: у ньому лежать наявні збереження. Далі Edge, він є в кожній Windows. */
 function browser() {
   const id = /ProgId\s+REG_SZ\s+(\S+)/.exec(reg('HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice', '/v', 'ProgId'))?.[1];
@@ -30,7 +30,7 @@ export function openWindow(url) {
 function shell() {
   if (process.env.SHUTAN_BROWSER) return null; const need = createRequire(import.meta.url), find = () => { try { const p = need('electron'); return typeof p === 'string' && existsSync(p) ? p : null; } catch { return null; } };
   let dir; try { dir = dirname(need.resolve('electron/package.json')); } catch { return null; } const have = existsSync(join(dir, 'path.txt')) ? find() : null; if (have) return have;
-  console.log('Завантажую програму гри. Це один раз, близько 100 МБ...'); try { execFileSync(process.execPath, [join(dir, 'install.js')], { stdio: 'inherit', timeout: 15 * 60000 }); } catch { console.log('Не вдалося завантажити, цього разу гра відкриється в браузері.'); return null; } return find();
+  console.log('Завантажую програму гри. Це один раз, близько 100 МБ...'); try { execFileSync(process.execPath, [join(dir, 'install.js')], { stdio: 'inherit', timeout: 15 * 60000, windowsHide: true }); } catch { console.log('Не вдалося завантажити, цього разу гра відкриється в браузері.'); return null; } return find();
 }
 /** Відкриває гру своєю програмою, а як не вийде, то вікном браузера. end: коли програму закрито. false: відкрий сам. */
 export function openGame(url, end = () => {}, shown = () => {}) {

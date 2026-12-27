@@ -21,7 +21,7 @@ app.on('window-all-closed', () => app.quit()); if (!app.requestSingleInstanceLoc
   win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(PAGE)}`).then(() => { win.show(); go(); });
   function go() {
     const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env, own = join(root, 'runtime/node.exe'); let fd; try { fd = openSync(log, 'w'); } catch { bad('Не можу писати в теку гри. Перенеси її в інше місце.'); return; }
-    const p = spawn(existsSync(own) ? own : 'node', [join(root, 'tools/start.mjs')], { cwd: root, env, stdio: ['ignore', fd, fd], windowsHide: true }); closeSync(fd); // не detached: інакше npm відкрив би власну консоль
+    const p = spawn(existsSync(own) ? own : 'node', [join(root, 'tools/start.mjs')], { cwd: root, env, stdio: ['ignore', fd, fd], detached: true, windowsHide: true }); p.unref(); closeSync(fd); // detached: у Windows звичайний дочірній процес гине разом із віконцем. Консолі в нього немає, тому всі програми, які він запускає сам, мають windowsHide
     p.on('error', () => bad('Не знайдено Node.js. Запусти Shutan.bat, він усе поставить.')); p.on('exit', (code) => { if (over) return; if (code) bad(last(read()) || 'Гра не запустилася. Подробиці у файлі game.log.'); else app.quit(); });
     setInterval(() => { if (over) return; const t = read(); if (/^\[(open|free)\]/m.test(t)) { over = true; setTimeout(() => app.quit(), 300); return; } put(last(t)); }, 150);
   }

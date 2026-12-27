@@ -47,7 +47,7 @@ const shellOf = (text) => /"node_modules\/electron": \{\s*"version": "([^"]+)"/.
 /** out: 'log' пише й npm у той самий журнал. swap(): перед заміною самої програми. */
 export async function main({ out = 'inherit', swap = () => {} } = {}) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..'), lock = () => read(join(root, 'package-lock.json'))?.toString() ?? '', before = lock(), own = !existsSync(join(root, '.git')) && (existsSync(join(root, '.version')) || !!process.env.SHUTAN_INSTALL);
-  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } }).trim();
+  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' }, windowsHide: true }).trim();
   if (own) { if (!await pull(root)) { process.exitCode = 1; return; } } else if (existsSync(join(root, '.git'))) {
     let step = 'fetch';
     try {

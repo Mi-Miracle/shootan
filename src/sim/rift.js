@@ -4,6 +4,7 @@ import { deed } from './journal.js';
 import { RIFT } from './config.js';
 import { SAFE, auraAt, stainAt, stepMeters, stepRadiation } from './radiation.js';
 import { ITEMS } from './items.js';
+import { fallIll, retch } from './health.js';
 import { containersOf } from './inventory.js';
 import { SEEKERS } from './relics.js';
 import { buildingAt } from './senses.js';
@@ -71,8 +72,8 @@ export function stepRift(world, p, dt) {
   if ((p.fieldIn = (p.fieldIn ?? 0) - dt) < 0) { p.fieldIn = 0.25; p.gift = gifts(p); p.field = Math.max(fieldAt(world, p.x, p.z), auraAt(world, p.x, p.z), glowAt(world, p.x, p.y + 1, p.z)); p.open = openSky(world, p); listen(world, p); stepMeters(world, p); }
   const G = p.gift, cover = p.vehicle !== null ? 0.5 : p.open > 0.5 ? 1 : 0.7, sky = S.k * p.open, W = stepRadiation(world, p, dt, cover, sky, G), guard = (1 - W.seal * 0.6) * (1 - W.hot * 0.2) * (1 - W.lead * 0.5);
   const out = { dh: 0, cause: null, wind: G.wind * W.breath, bleed: G.bleed, thirst: G.thirst, hunger: G.hunger };
-  if (p.rad > RIFT.hurtAt) { out.dh -= RIFT.hurt * (p.rad - RIFT.hurtAt) / (100 - RIFT.hurtAt); out.cause = 'rad'; out.wind *= 0.75; if ((p.vomitRad = (p.vomitRad ?? 20) - dt) < 0 && p.rad > 60 && !p.meds.settle) { p.vomitRad = world.rng.range(25, 50); p.food = Math.max(0, p.food - 5); p.water = Math.max(0, p.water - 6); world.emit({ type: 'vomit', player: p.id }); } }
-  if (S.phase === 'peak' && sky > 0.01) { out.dh -= RIFT.skyHurt * sky * guard; out.cause = 'sky'; }
+  if (p.rad > RIFT.hurtAt) { out.dh -= RIFT.hurt * (p.rad - RIFT.hurtAt) / (100 - RIFT.hurtAt); out.cause = 'rad'; out.wind *= 0.75; if ((p.vomitRad = (p.vomitRad ?? 20) - dt) < 0 && p.rad > 60 && !p.meds.settle) { p.vomitRad = world.rng.range(25, 50); retch(world, p, { food: 5, water: 6, blood: p.rad > 80 ? 2 : 0 }); } }
+  if (S.phase === 'peak' && sky > 0.01) { out.dh -= RIFT.skyHurt * sky * guard; out.cause = 'sky'; if (!p.cheat?.god) { if (!p.ills.sky) fallIll(world, p, 'sky', 15); p.ills.sky = Math.min(100, p.ills.sky + RIFT.scorch * sky * guard * dt); } }
   if (G.cold) p.warmth = clamp(p.warmth - G.cold * dt, 0, G.cold < 0 ? Math.max(p.warmth, 85) : 100); if (G.blood) p.blood = clamp(p.blood + G.blood * dt, 20, 100); if (G.heal > 0 ? p.hp < 100 : p.hp > 25) out.dh += G.heal;
   if (p.vehicle !== null || p.cheat?.fly) { p.rift = null; return out; }
   const a = riftsNear(world, p.x, p.z, 12).find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r && Math.abs(q.y - p.y) < 6); p.zapIn = Math.max(0, (p.zapIn ?? 0) - dt);

@@ -33,7 +33,8 @@ export const HEAVY = { damage: 1.75, tire: 2.1, rate: 1.55, reach: 0.15, stun: 1
 export const HANDS = { heavy: 12, slow: 0.75 };
 // Рани, хвороби, переливання. germs: бруд у рані (росте, поки вона відкрита; з germsFrom може загноїтись), infect і chill: шанс за секунду,
 // draw…: здавання крові, bagHours: скільки ігрових годин кров придатна, dirtyWater: шанс холери від води з річки
-export const HEALTH = { germsOpen: 0.12, germsClean: 0.03, germsFrom: 20, infect: 0.0001, chill: 0.004, dirtyWater: 0.35, drawFrom: 60, drawn: 35, bag: 45, bagHours: 48 };
+export const HEALTH = { germsOpen: 0.12, germsClean: 0.03, germsFrom: 20, infect: 0.0001, chill: 0.004, dirtyWater: 0.35, drawFrom: 60, drawn: 35, bag: 45, bagHours: 48,
+  first: [4, 8], skyRetch: [11, 20], glut: 45, digest: 0.4 }; // first: за скільки секунд після початку хвороби знудить уперше, skyRetch: як часто після заграви; glut: скільки води понад повний шлунок виходить назад, digest: як швидко вона вкладається
 // Набої по одному, секунд: [підготувати, на кожен набій, закрити]. mag: магазин у руках, решта за видом зброї (load)
 export const LOADING = { mag: [0.35, 0.32, 0], break: [0.7, 0.6, 0.5], drum: [0.6, 0.36, 0.45], shells: [0.4, 0.5, 0.5], bolt: [0.75, 0.42, 0.6], string: [0.3, 1, 0.3] };
 export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3 };
@@ -49,10 +50,10 @@ export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenad
 export const PICKS = { time: 9, snap: 0.42, noise: 4 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
 // Зсуви й радіація. cell: сторона клітини, у якій може бути гніздо (острів, Зона), chance: як часто; reveal: з якої відстані камертон виводить знахідку, hear: звідки він гуде;
-// dose: набирання за секунду в найгарячішому місці, fade: сама минає, hurtAt: з якої позначки болить; warn, peak: скільки триває заграва, calm: перерва між ними, skyDose і skyHurt просто неба
-export const RIFT = { cell: [170, 380], chance: [0.42, 0.4], hear: 38, reveal: 2.4, dose: 1.5, fade: 0.05, hurtAt: 45, hurt: 0.9, pill: 0.45, warn: 90, peak: 60, calm: [1500, 2700], skyDose: 2.6, skyHurt: 6,
+// scorch: як швидко росте опік загравою (ILLS.sky); dose: набирання за секунду в найгарячішому місці, fade: сама минає, hurtAt: з якої позначки болить; warn, peak: скільки триває заграва, calm: перерва між ними, skyDose і skyHurt просто неба
+export const RIFT = { cell: [170, 380], chance: [0.42, 0.4], hear: 38, reveal: 2.4, dose: 1.5, fade: 0.05, hurtAt: 45, hurt: 0.9, pill: 0.45, warn: 90, peak: 60, calm: [1500, 2700], skyDose: 2.6, skyHurt: 2.2, scorch: 6,
   // заграва (storm.js): на якій секунді піку б'ють хвилі, шкода кожної хвилі гравцеві просто неба, шкода людям, шанс убити зомбі; mercy: скільки секунд небо не чіпає того, хто щойно з'явився посеред заграви; bare: скільки неба в будинку без даху; leak: [за скільки метрів світить вибите вікно, скільки неба біля нього]; run: як далеко біжать під дах; rage: скільки секунд потім лютують зомбі, fury: у скільки разів; prowl: скільки мутантів приходить
-  waves: [12, 30, 48], wave: [45, 75, 110], waveFolk: [40, 95], waveKill: 0.22, mercy: 45, bare: 0.8, leak: [8, 0.32], run: 160, rage: 100, fury: 1.25, prowl: [0, 2],
+  waves: [12, 30, 48], wave: [22, 60, 110], waveFolk: [40, 95], waveKill: 0.22, mercy: 45, bare: 0.8, leak: [8, 0.32], run: 160, rage: 100, fury: 1.25, prowl: [0, 2],
   // на скільки секунд зсув вщухає від камінця й від болта; полум'я Жар-ями: скільки палає, відпочиває, шкода; Гніт: як тягне й чавить; калюжа; луна кидає на [від, до] м
   still: [5, 14], flare: [1.3, 1.7, 34], press: [30, 34], acid: 5, echo: [9, 17], black: 0.1, rare: 0.28 };
 // Укриття (placeShelters у stalker.js): за скільки метрів від дороги й від будь-якої суші має бути дах. За RIFT.warn секунд біжать десь 450 м

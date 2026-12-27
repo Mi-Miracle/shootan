@@ -4,7 +4,7 @@ import { boilDown, boilTime, wordFor } from './cooking.js';
 import { ITEMS } from './items.js';
 import { idleHob, stepHob } from './household.js';
 import { swallow } from './radiation.js';
-import { fallIll } from './health.js';
+import { fallIll, quaff, tipple } from './health.js';
 import { buildingAt } from './senses.js';
 
 /*
@@ -95,13 +95,13 @@ export function inside(it) {
 /** Тепло, сили, ліки й отрута, які дає їжа чи напій. */
 export function nourish(world, p, d) {
   if (d.warms) p.warmth = Math.min(100, p.warmth + d.warms); if (d.pep) { p.stamina = Math.min(100, p.stamina + d.pep); p.winded = false; } swallow(world, p, d); if (d.dose) p.rad = Math.min(100, (p.rad ?? 0) + d.dose);
-  for (const [k, t] of Object.entries(d.med ?? {})) p.meds[k] = Math.min(t * 3, (p.meds[k] ?? 0) + t); if (d.toxic) fallIll(world, p, 'poison', d.toxic);
+  for (const [k, t] of Object.entries(d.med ?? {})) p.meds[k] = Math.min(t * 3, (p.meds[k] ?? 0) + t); if (d.toxic) fallIll(world, p, 'poison', d.toxic); if (d.booze) tipple(world, p, d.booze);
 }
 /** Ковток із фляги чи казана або порція юшки. false: нема чого. */
 export function sip(world, p, it) {
-  if (it.soup) { const S = it.soup; p.food = Math.min(100, p.food + S.food * edge(p, 'cook', 'dish')); grow(world, p, 'cook', SKILL.xp.meal); p.water = Math.min(100, p.water + (S.water ?? 10)); nourish(world, p, { warms: 15, ...S }); if (--it.soup.left <= 0) delete it.soup; return true; }
+  if (it.soup) { const S = it.soup; p.food = Math.min(100, p.food + S.food * edge(p, 'cook', 'dish')); grow(world, p, 'cook', SKILL.xp.meal); quaff(world, p, S.water ?? 10); nourish(world, p, { warms: 15, ...S }); if (--it.soup.left <= 0) delete it.soup; return true; }
   if (!(it.water > 0)) return false;
-  it.water -= 1; p.water = Math.min(100, p.water + CAMP.sip); if (it.hot > world.time) p.warmth = Math.min(100, p.warmth + CAMP.hotSip); if (it.dirty && !p.badWater && world.rng.chance(CAMP.dirty)) p.badWater = world.rng.range(25, 60); if (!it.water) it.dirty = false; return true;
+  it.water -= 1; quaff(world, p, CAMP.sip); if (it.hot > world.time) p.warmth = Math.min(100, p.warmth + CAMP.hotSip); if (it.dirty && !p.badWater && world.rng.chance(CAMP.dirty)) p.badWater = world.rng.range(25, 60); if (!it.water) it.dirty = false; return true;
 }
 /** Переливає воду з пляшки чи фляги в посуд. */
 export function pour(from, to, now = 0) {

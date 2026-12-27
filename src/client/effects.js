@@ -8,6 +8,7 @@ const BITS = { // shape: пропорції крихти, wide: розкид, gl
   concrete: { color: ['#a8a196', '#8b867c', '#bdb8ac'], size: 0.045, shape: [1, 0.8, 1.1], speed: 3.4, life: 2.5, wide: 0.08, bounce: 0.15, dust: '#a9a498' }, brick: { color: ['#9a5a44', '#7c4636', '#b0705a'], size: 0.045, shape: [1, 0.8, 1.1], speed: 3.4, life: 2.5, wide: 0.08, bounce: 0.15, dust: '#a07a68' },
   leaf: { color: ['#4f6a2c', '#6b7f3a', '#3d5424'], size: 0.05, shape: [1, 0.12, 0.7], speed: 1.8, life: 1.6, wide: 0.7, g: 3.5 },
   water: { color: ['#a9c3cc', '#8fb0bd', '#d3e2e6'], size: 0.014, shape: [1, 1.8, 1], speed: 0.7, life: 0.5, wide: 0.05, g: 11 },
+  vomit: { color: ['#6f663a', '#80744a', '#585030', '#8a7048'], size: 0.009, shape: [1, 1.8, 1], speed: 0.45, life: 0.85, wide: 0.025, g: 11 }, gore: { color: ['#4a1610', '#5a2a1a', '#38100c', '#6b5a35'], size: 0.009, shape: [1, 1.8, 1], speed: 0.45, life: 0.85, wide: 0.025, g: 11 },
   brass: { color: ['#a07a34', '#8c6a30'], size: 0.013, shape: [0.45, 0.45, 1.5], speed: 0.5, life: 5, wide: 0.01, bounce: 0.35, g: 10 },
   mud: { color: ['#4a3c28', '#5c4a30', '#382d1e'], size: 0.045, shape: [1, 0.7, 1.2], speed: 2.6, life: 0.9, wide: 0.16, g: 11 },
   sand: { color: ['#b39c68', '#8d7d58'], size: 0.03, shape: [1, 1, 1], speed: 2.5, life: 1.2, wide: 0.15, dust: '#b8a67c' }, hay: { color: ['#c2a558', '#ab8d45'], size: 0.05, shape: [0.2, 0.2, 2.8], speed: 3, life: 3, wide: 0.3, g: 6 }, rubber: { color: ['#1c1c1b', '#2c2c2a'], size: 0.04, shape: [1, 0.4, 1], speed: 3, life: 2, wide: 0.1, bounce: 0.5 },

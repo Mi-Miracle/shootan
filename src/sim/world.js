@@ -39,7 +39,7 @@ import { HARVEST, isFruit } from './wild.js';
 import { cast, emptyTrap, legacyRod, reel, setTrap, stepFish } from './fishing.js';
 import { emptySnare, lieDown, setSnare, wakeUp } from './pastimes.js';
 import { TRAP, RIFT, SLEEP, SKILL, BASE, ANIMALS, BEAST, BOXES, RAD, CAMP, FORAGE, GADGET, HAVEN, HANDS, HEAVY, LOADING, MATTER, SENSES, TICK, PLAYER, SURVIVAL, PICKS, ZOMBIE, TAP, TIME, hourLength, LOOT } from './config.js';
-import { drinkRaw, flowing, freshHealth, gaugeWord, limp, medTrouble, numb, rollBlood, soil, stepDirty, stepHealth, treat } from './health.js';
+import { drinkRaw, flowing, freshHealth, gaugeWord, limp, medTrouble, numb, quaff, rollBlood, soil, stepDirty, stepHealth, treat } from './health.js';
 import { ATT, GEAR, ITEMS, FISTS, careTrouble, condWord, fed, fitsAtt, freeSlot, magFor, partFor, rollLoot, roughly, weaponStats } from './items.js';
 import { allItems, bulky, burden, canPlace, cargoSize, containersOf, countItem, findSpace, hasItem, inside, loaded, makeItem, maxStack, mergeInto, putInCargo, search, takeItem, worth } from './inventory.js';
 import { isLabDoor, labDoor, labSwitch, readLab, stepLabs } from './labs.js';
@@ -630,7 +630,7 @@ export class World {
       this.say(p, `Стан автомобіля: ${Math.round(v.hp)}%`);
     }
     p.food = clamp(p.food + (d.food ?? 0) * (knows(p, 'cook') ? 1.15 : 1) * (d.food > 0 ? edge(p, 'cook', 'dish') : 1), 0, 100); if (COOKED.has(it.item)) grow(this, p, 'cook', SKILL.xp.meal);
-    p.water = clamp(p.water + (d.water ?? 0), 0, 100);
+    if (d.water > 0) quaff(this, p, d.water); else p.water = clamp(p.water + (d.water ?? 0), 0, 100);
     p.hp = clamp(p.hp + (d.heal ?? 0), 0, 100);
     if (d.kind === 'medical') { const bad = medTrouble(this, p, it, has); if (bad) { this.say(p, bad); return; } }
     const meds = { ...p.meds }, give = d.kind === 'medical' || d.raw ? treat(this, p, it) : []; if (d.kind === 'medical' && !d.gauge) { const k = edge(p, 'heal', 'last'); for (const m in p.meds) if (p.meds[m] > (meds[m] ?? 0)) p.meds[m] = (meds[m] ?? 0) + (p.meds[m] - (meds[m] ?? 0)) * k; if (d.stopBleed || d.patch || d.splint) p.hp = Math.min(100, p.hp + SKILL.gain.mend * skill(p, 'heal')); grow(this, p, 'heal', SKILL.xp.med); } if (d.kind !== 'medical') nourish(this, p, d.raw ? { ...d, med: null } : d); if (d.needs) takeItem(p, d.needs, 1); if (d.probe) { this.tidy(p); return; }
@@ -751,7 +751,7 @@ export class World {
       if (meterOf(p) && METERS[meterOf(p).item].alarm && !(this.time - (p.waterWarned ?? -9) < 0.12)) { p.waterWarned = this.time; p.cool = 0.5; this.say(p, 'Прилад тріщить над водою: пити її не можна. Натисни ще раз, якщо байдуже'); return; }
       if (!this.canFill(p)) swallow(this, p, { inner: p.field * RAD.water });
     }
-    if (this.fillVessel(p, dirty) || p.water > 99) return; const pure = dirty && takeItem(p, 'chlorine', 1) > 0; if (dirty) drinkRaw(this, p, pure); else p.water = Math.min(100, p.water + TAP.sip);
+    if (this.fillVessel(p, dirty)) return; const pure = dirty && takeItem(p, 'chlorine', 1) > 0; if (dirty) drinkRaw(this, p, pure); else quaff(this, p, TAP.sip);
     if (pure) { this.say(p, 'Знезаразив воду таблеткою'); this.tidy(p); } this.emit({ type: 'use', player: p.id, kind: 'drink' }); p.cool = 0.5;
   }
   useTap(p, o) {
@@ -1149,7 +1149,7 @@ export class World {
     if (!p.water) { dh -= c.starvePerSec; cause = 'thirst'; }
     if (p.warmth < SURVIVAL.coldAt) { dh -= SURVIVAL.coldPerSec * (1 - p.warmth / SURVIVAL.coldAt); cause = 'cold'; }
     const flow = flowing(p);
-    p.blood = clamp(p.blood + (flow ? -c.bloodPerSec * flow * rift.bleed : p.food > 30 && p.water > 30 ? c.bloodRegen * (p.meds.marrow ? 4 : 1) * vigour(p) : 0) * dt - (p.rad > 80 && !p.meds.marrow ? 0.05 * dt : 0), 0, 100);
+    p.blood = clamp(p.blood + (flow ? -c.bloodPerSec * flow * rift.bleed : p.food > 30 && p.water > 30 && !p.ills.sky ? c.bloodRegen * (p.meds.marrow ? 4 : 1) * vigour(p) : 0) * dt - (p.rad > 80 && !p.meds.marrow ? 0.05 * dt : 0), 0, 100);
     if (p.blood < c.bloodLow) { dh -= c.bloodFaint * (1 - p.blood / c.bloodLow); cause = 'bleed'; }
     if (!dh && p.food > 45 && p.water > 45 && !Object.keys(p.ills).length && p.warmth > 35) dh = c.regenPerSec;
     p.hp = p.cheat?.god ? 100 : Math.min(100, p.hp + dh * dt);

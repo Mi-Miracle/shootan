@@ -53,6 +53,7 @@ import { LabView } from './labs3d.js';
 import { SeasonView } from './season.js';
 import { BoltView, Tracks } from './tracks3d.js';
 import { Pits } from './clods3d.js';
+import { Spew } from './spew.js';
 import { airAt } from '../sim/season.js';
 import { labAt, isLabDoor, powered } from '../sim/labs.js';
 import { TAPS, boxTitle } from '../sim/boxes.js';
@@ -93,7 +94,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.0
 const env = makeEnv(renderer); scene.environment = env;
 let reelIn = 0;
 const sky = new Sky(scene), scenery = buildZone(map, scene, renderer, sky), zombies = new ZombieView(scene), cars = new CarView(scene), rides = new RideView(scene, map), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), rifts = new Rifts3D(scene, map), events = new HappenView(scene), base = new BaseView(scene), mates = new MateView(scene), folk = new FolkView(scene, map), vm = new ViewModel(env), sound = new Sound(), radio = new CarRadio(sound), voice = new Voice(sound, (t) => hud.say(t));
-const labs = new LabView(scene), seasons = new SeasonView(map), tracks = new Tracks(scene, map), bolts = new BoltView(scene), pits = new Pits(scene, map);
+const labs = new LabView(scene), seasons = new SeasonView(map), tracks = new Tracks(scene, map), bolts = new BoltView(scene), pits = new Pits(scene, map), spew = new Spew(scene, map, fx);
 const amp = new THREE.AmbientLight('#dfe8d8', 0); scene.add(amp); let seeing = 0; const NV = [[0.95, 0], [1.9, 0.6], [2.6, 0.95], [3, 1.35]], BEAM_AT = { gun: [0.12, -0.12, -0.3], head: [0.02, 0.12, 0], hand: [0.2, -0.22, -0.2], pocket: [-0.18, -0.25, 0] }; // підсилювач світла приладу нічного бачення
 const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.position.set(0.15, -0.15, 0); torch.target.position.set(0, -0.05, -5); camera.add(torch, torch.target);
 
@@ -264,7 +265,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.asp
 addEventListener('resize', () => { sharpen(); resize(); }); addEventListener('beforeunload', () => started && conn.save());
 
 // ---------- події світу ----------
-let recoil = 0, back = 0, drift = 0, shake = 0; const PORT = new THREE.Vector3(0.02, 0.05, -0.08); const w0 = () => conn.world;
+let heave = 0, recoil = 0, back = 0, drift = 0, shake = 0; const PORT = new THREE.Vector3(0.02, 0.05, -0.08); const w0 = () => conn.world;
 function handle(e) {
   const mine = e.player === conn.id, me = conn.me;
   switch (e.type) {
@@ -302,7 +303,10 @@ function handle(e) {
     case 'drop': sound.stone(e, 0.35); break;
     case 'throw': sound.swing(); vm.melee(); break;
     case 'round': if (mine) sound.click(0, 0.1); break;
-    case 'vomit': sound.vomit(); if (mine) { shake = Math.min(1, shake + 0.7); input.pitch = Math.max(-1.3, input.pitch - 0.5); hud.sick(); } break;
+    case 'vomit': {
+      const q = w0().players.get(e.player); sound.vomit(mine ? null : { ...e, y: e.y + 1.4 }, !!q?.she); if (mine) { heave = 1.3; shake = Math.min(1, shake + 0.7); hud.sick(); } else mates.retch(e.player); if (e.car && !mine) break;
+      spew.start(e, () => { if (mine) { const c = Math.cos(input.yaw), s = Math.sin(input.yaw); return { x: camera.position.x - s * 0.1, y: camera.position.y - 0.13, z: camera.position.z - c * 0.1, dx: -s, dz: -c }; } return { x: e.x + e.dx * 0.42, y: e.y + 1.22, z: e.z + e.dz * 0.42, dx: e.dx, dz: e.dz }; }); break;
+    }
     case 'zap': sound.zap(e); rifts.zap(e); fx.burst({ ...e, kind: 'metal' }, 14); if (mine || Math.hypot(e.x - me.x, e.z - me.z) < 4) shake = Math.min(1, shake + 0.5); break;
     case 'fling': sound.hiss(0.7, 300, 0.5, { type: 'bandpass', q: 0.8, end: 1400, pos: e }); fx.matter(e, 'leaf', 16); break;
     case 'track': fx.matter({ ...e, y: e.y + 0.04 }, 'ground', 2, 0.4); if (Math.hypot(e.x - me.x, e.z - me.z) < 14 && Math.random() < 0.3) sound.hiss(0.5, 420, 0.16, { type: 'bandpass', end: 900, pos: e, range: 14 }); break;
@@ -467,8 +471,10 @@ function frame(now) {
   } else {
     const dead = !me.alive; eye = lerp(eye, dead ? 0.25 : eyeOf(me), Math.min(1, dt * (dead || me.prone || eye < 0.8 ? 5 : 11))); tip = lerp(tip, dead ? 0 : me.lean ?? 0, Math.min(1, dt * 14));
     if (eyeY === null || Math.abs(p.y - eyeY) > 1.2 || !me.grounded) eyeY = p.y; else eyeY = lerp(eyeY, p.y, Math.min(1, dt * 16));
+    if (heave > 0) { heave -= dt; if (!dead) input.pitch += (-0.8 - Math.max(0, Math.sin((1.3 - heave) * 7.5)) * 0.16 - input.pitch) * Math.min(1, dt * 7); } // нахиляється, коли блює
+    const tipsy = dead ? 0 : Math.max(0, (me.ills.drunk ?? 0) - 15) / 85; if (tipsy && !open) { input.yaw += (Math.sin(t * 0.9) + Math.sin(t * 0.37 + 2) * 0.8) * tipsy * 0.11 * dt; input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch + Math.sin(t * 0.71 + 1) * tipsy * 0.07 * dt)); } // хміль веде погляд, а з ним і приціл
     shake = Math.max(0, shake - dt * 3); const s = shake * shake * 0.05 * opts.shake, bob = me.grounded && !input.ads ? Math.min(me.pace, 6) * 0.006 * opts.bob : 0;
-    camera.position.set(p.x + Math.cos(input.yaw) * tip * PLAYER.lean, eyeY + eye + Math.abs(Math.sin(vm.bob)) * bob, p.z - Math.sin(input.yaw) * tip * PLAYER.lean); camera.rotation.set(input.pitch + (Math.random() - 0.5) * s, input.yaw + (Math.random() - 0.5) * s, (dead ? 0.9 : -tip * 0.2) + (Math.random() - 0.5) * s);
+    camera.position.set(p.x + Math.cos(input.yaw) * tip * PLAYER.lean, eyeY + eye + Math.abs(Math.sin(vm.bob)) * bob, p.z - Math.sin(input.yaw) * tip * PLAYER.lean); camera.rotation.set(input.pitch + (Math.random() - 0.5) * s, input.yaw + (Math.random() - 0.5) * s, (dead ? 0.9 : -tip * 0.2 + Math.sin(t * 0.63) * tipsy * 0.13) + (Math.random() - 0.5) * s);
     if (car) { // огляд з машини повертається разом з кузовом
       if (carYaw !== null) input.yaw += car.yaw - carYaw; carYaw = car.yaw; idleLook = Math.abs(dx) + Math.abs(dy) > 0 ? 0 : idleLook + dt;
       if (idleLook > 1.4 && Math.abs(car.speed) > 2) { const off = Math.atan2(Math.sin(input.yaw - car.yaw), Math.cos(input.yaw - car.yaw)), k = Math.min(1, dt * 2.2); input.yaw -= off * k; input.pitch += (-0.04 - input.pitch) * k; }
@@ -486,7 +492,7 @@ function frame(now) {
     rides.update(w, camera.position, dt, t, me, p, third); if (me.ride && !dead) onRide(w, me, p, dt, s, dx, dy); else rideYaw = null; if (!me.board && boarded) { settle(me.id); boarded = false; eyeY = null; }
     if (me.ride && me.alive) rideSound(w, me, dt); else { const on = !!car && mode === 'play' && me.alive; sound.engine(on && running(car), on ? revs(car).rpm : 0, car?.throttle, car?.type); if (on) { const S = grip(w, car); sound.road(Math.abs(car.speed), S.road, car.skid ?? 0, S.film, !third); } else sound.road(0, true, 0, 0, false); }
     const base = opts.fov * Math.PI / 360, fov = lerp(opts.fov, Math.atan(Math.tan(base) / zoom) * 360 / Math.PI, vm.ads) + (!opts.widen ? 0 : car ? Math.min(8, Math.abs(car.speed) * 0.3) : me.pace > 5 ? 4 : 0); camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 12)); input.zoom = lerp(1, 1 / zoom, vm.ads);
-    pits.update(dt); sky.under = lerp(sky.under, down, Math.min(1, dt * 2.5)); sky.flash = Math.max(0, (sky.flash ?? 0) - dt * 0.9); sky.update(w.hour, p, t, w.weather, w.storm.k); seasons.update(w, p, t); tracks.update(w, p); bolts.update(dt);
+    pits.update(dt); spew.update(dt); sky.under = lerp(sky.under, down, Math.min(1, dt * 2.5)); sky.flash = Math.max(0, (sky.flash ?? 0) - dt * 0.9); sky.update(w.hour, p, t, w.weather, w.storm.k); seasons.update(w, p, t); tracks.update(w, p); bolts.update(dt);
     if (me.climb) { if (Math.floor(me.y / 0.31) !== rungAt) { rungAt = Math.floor(me.y / 0.31); if (mode === 'play') sound.rung(me.pace > 2 ? 1 : 0.6); } }
     else if (mode === 'play' && me.grounded && me.pace > 0.5 && !me.ride) { walked += me.pace * dt; if (walked > (me.pace > 5 ? 2.5 : 1.75)) { walked = 0; sound.step(surface(me), me.prone ? 0.2 : me.crouched ? 0.35 : me.pace > 5 ? 1.3 : 0.8); } }
     if (me.alive && me.hp < 30 && mode === 'play' && (beat -= dt) < 0) { beat = 0.6 + me.hp / 45; sound.heart(); }

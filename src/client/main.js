@@ -6,6 +6,7 @@ import { plotAction } from '../sim/garden.js';
 import { isFruit } from '../sim/wild.js';
 import * as THREE from 'three';
 import { loadPeople } from './people.js';
+import { loadHerd } from './herd.js';
 import { ITEMS } from '../sim/items.js';
 import { wornStats } from '../sim/wear.js';
 import { hasItem } from '../sim/inventory.js';
@@ -78,7 +79,7 @@ const dpr = () => devicePixelRatio || 1; let saved = null; try { saved = JSON.pa
 const opts = restore(saved, dpr()), governor = new Governor();
 const binds = new Bindings(opts.keys);
 
-await loadPeople(); load.textContent = 'Створюю Зону…'; await new Promise((r) => setTimeout(r, 40));
+await Promise.all([loadPeople(), loadHerd()]); load.textContent = 'Створюю Зону…'; await new Promise((r) => setTimeout(r, 40));
 const map = generateZone();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.aa > 0, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;

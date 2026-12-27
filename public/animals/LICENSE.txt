@@ -1,0 +1,12 @@
+Готові моделі звірів. Усе в цій теці має ліцензію CC0 1.0 (суспільне надбання):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Узято з https://opengameart.org/content/<сторінка>, переведено в мірки гри скриптом tools/animals/bake.py:
+  old-deer-male, deer-female, rabbit-0, chicken-animated (Snabisch): олень, лань, заєць, курка; лось зроблено з лані
+  rooster-animated (abdolama): півень
+  rigged-horse (Iconoclast): кінь
+  boar (Saltflower): кабан
+  wolf-1 (Duion2): вовк, з нього ж пес і лисиця
+  auroch-male-and-female (Duion2): корова
+  white-bear-low-poly: ведмідь
+Рухи оленя (їжа, огляд, смерть), зайця, курки й півня записали автори моделей; решту складає tools/animals/gait.py.

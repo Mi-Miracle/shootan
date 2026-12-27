@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PAINTS } from '../sim/paints.js';
-import { FRAME, H, TH, TW, W, drawLivery, thumb } from './livery.js';
+import { FRAME, H, TH, TW, W, drawLivery, flips, thumb } from './livery.js';
 import { carPaint } from './parts.js';
 
 /*
@@ -28,6 +28,8 @@ export function thumbs(type, arts, ready) {
     if (minis.has(key)) { ready(type, art, minis.get(key)); next(); } else if (worker) { mini = { key, got }; worker.postMessage({ key, type, art, mini: true }); } else setTimeout(() => got(thumb(canvas, type, art)));
   }; next();
 }
-export function topPaint(type, { c, art }) {
-  const P = PAINTS[c] ?? PAINTS.graphite, F = FRAME[type], m = carPaint(P.c, 0.05, { map: sheet(type, art), span: [F.F, F.R], to: P.to }), [r, k, coat, cr] = FIN[P.fin]; Object.assign(m, { roughness: r, metalness: k, clearcoat: coat, clearcoatRoughness: cr }); return m;
+/** Матеріал фарби для вигляду { c, art }. Звичайна емаль (plain) лягає на будь-яке авто без полотна. */
+export function topPaint(type, { c, art }, rust = 0.05) {
+  const P = PAINTS[c] ?? PAINTS.graphite, F = FRAME[type]; if (!F || P.fin === 'plain') return carPaint(P.c, rust); const { s = 1, up = 0 } = F, L = F.R - F.F;
+  const m = carPaint(P.c, 0.05, { map: sheet(type, art), span: [F.F * s, F.R * s], fit: [s, up], turn: flips(type, art).map((q) => q.map((z) => (z - F.F) / L)), to: P.to }), [r, k, coat, cr] = FIN[P.fin]; Object.assign(m, { roughness: r, metalness: k, clearcoat: coat, clearcoatRoughness: cr }); return m;
 }

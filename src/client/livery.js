@@ -1,13 +1,18 @@
 /*
  * Аерографія кузова. Малює полотно 2048×1216: верхні 512 рядків це борт (x уздовж авто від носа, y від 2.05 м до 0.55 м), решта: погляд згори (x уздовж авто, y поперек, від правого борту до лівого).
  * Прозоре місце лишає колір фарби. Без three і без DOM: полотно дає mk(w, h), тож те саме працює у фоні (livery.worker.js).
- * Техніка: рельєф (relief: купа округлих форм, освітлена збоку), поля шуму (field), мазки (feather, comma). Малюнки не мають написів: правий борт дзеркальний.
+ * Техніка: рельєф (relief: купа округлих форм, освітлена збоку), поля шуму (field), мазки (feather, comma). Правий борт дзеркальний, тому написи на борту класти лише в межах відрізків flips(): там праворуч картинку обернуто назад, а краї відрізка мають бути однакові.
  */
 export const W = 2048, SIDE = 512, TOP = 704, H = SIDE + TOP, Y1 = 2.05, Y0 = 0.55, HALF = 1.06;
-/** Розміри моделі, м: F і R краї, hood і roof по z, door: середина бортів, ax вісь, belt низ вікон. */
+/**
+ * Розміри моделі: F і R краї, hood і roof по z, door: середина бортів, ax вісь, belt низ вікон, num номер для ралі.
+ * Малюнки розраховано на борт пікапа; s: у скільки разів це авто вище, up: наскільки підняте (висота на авто = висота на полотні × s + up). Усі числа тут у мірках полотна: метри поділити на s.
+ */
 export const FRAME = {
-  raptor2: { F: -2.98, R: 2.98, hood: [-2.75, -1.42], roof: [-0.5, 1.0], door: [-1.2, 1.05], ax: 1.845, belt: 1.41 },
-  raptor3: { F: -2.42, R: 2.68, hood: [-2.2, -1.28], roof: [-0.38, 0.88], door: [-1.06, 0.95], ax: 1.71, belt: 1.33 },
+  raptor2: { F: -2.98, R: 2.98, hood: [-2.75, -1.42], roof: [-0.5, 1.0], door: [-1.2, 1.05], ax: 1.845, belt: 1.41, num: '24', scoop: true },
+  raptor3: { F: -2.42, R: 2.68, hood: [-2.2, -1.28], roof: [-0.38, 0.88], door: [-1.06, 0.95], ax: 1.71, belt: 1.33, num: '77' },
+  hybrid: { s: 0.87, up: -0.267, F: -2.64, R: 2.64, hood: [-2.24, -1.44], roof: [-0.11, 1.15], door: [-1.03, 1.12], ax: 1.55, belt: 1.4, num: '05' },
+  truck: { s: 1.35, up: 0.056, F: -2.58, R: 2.6, hood: [-2.22, -1.2], roof: [-2.22, -1.2], door: [-0.82, 0.86], ax: 1.48, belt: 1.37, num: '502' },
 };
 const mix = (a, b, k) => a + (b - a) * k, sat = (v) => Math.max(0, Math.min(1, v)), step = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), css = (c, a = 1) => `rgba(${c.map((v) => Math.round(Math.max(0, Math.min(255, v)))).join()},${a})`, blend = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
@@ -19,7 +24,7 @@ const fbm = (x, y, n = 4) => { let s = 0, a = 0.5; for (let i = 0; i < n; i++) {
 const ramp = (l) => { const L = l.map(([t, c, a = 1]) => [t, rgb(c), a]); return (v) => { let i = 1; while (i < L.length - 1 && v > L[i][0]) i++; const [t0, c0, a0] = L[i - 1], [t1, c1, a1] = L[i], k = sat((v - t0) / (t1 - t0)); return [mix(c0[0], c1[0], k), mix(c0[1], c1[1], k), mix(c0[2], c1[2], k), mix(a0, a1, k)]; }; };
 
 class Art {
-  constructor(mk, type) { this.mk = mk; this.f = FRAME[type]; this.c = mk(W, H); this.g = this.c.getContext('2d'); this.r = seeded(4242); this.sx = W / (this.f.R - this.f.F); }
+  constructor(mk, type) { this.mk = mk; this.type = type; this.f = FRAME[type]; this.c = mk(W, H); this.g = this.c.getContext('2d'); this.r = seeded(4242); this.sx = W / (this.f.R - this.f.F); }
   rnd(a, b) { return a + this.r() * (b - a); }
   /** Далі координати в метрах: борт (z, висота) або верх (z, x). Повертає в пікселі сам. */
   side(fn) { const g = this.g; g.save(); g.beginPath(); g.rect(0, 0, W, SIDE); g.clip(); g.setTransform(this.sx, 0, 0, -SIDE / (Y1 - Y0), -this.f.F * this.sx, Y1 * SIDE / (Y1 - Y0)); fn(g); g.restore(); }
@@ -43,6 +48,17 @@ class Art {
   /** Світлий слід із сяйвом: широкі прозорі проходи, далі тонкий яскравий. */
   glow(g, path, color, wd, hot = '#ffffff') { g.save(); g.lineCap = g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter'; const c = rgb(color); for (const [k, a] of [[9, 0.05], [5, 0.09], [2.6, 0.22], [1.3, 0.7]]) { g.strokeStyle = css(c, a); g.lineWidth = wd * k; g.beginPath(); path(g); g.stroke(); } g.strokeStyle = hot; g.lineWidth = wd * 0.45; g.beginPath(); path(g); g.stroke(); g.restore(); }
   mist(g, x, y, rx, ry, color, a) { g.save(); g.translate(x, y); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1), c = rgb(color); q.addColorStop(0, css(c, a)); q.addColorStop(0.5, css(c, a * 0.45)); q.addColorStop(1, css(c, 0)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore(); }
+}
+/** Літери рівно в рамці w×h з серединою (x, y). up: куди дивиться верх літер, 1 на борту (y вгору); на капоті й даху: turn, щоб читалося спереду. */
+const FONT = '900 100px "Arial Black", "Arial Bold", Arial, "Liberation Sans", "DejaVu Sans", sans-serif';
+function words(g, t, x, y, w, h, fill, { edge = null, slant = 0, turn = false } = {}) {
+  g.save(); g.translate(x, y); if (turn) g.scale(-1, 1); g.transform(1, 0, slant, 1, 0, 0); g.font = FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; const m = g.measureText(t), H0 = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, k = h / H0, q = Math.min(k, w / m.width);
+  g.scale(q, -k); const Y = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2; if (edge) { g.strokeStyle = edge; g.lineWidth = 16; g.strokeText(t, 0, Y); } g.fillStyle = fill; g.fillText(t, 0, Y); g.restore();
+}
+const slab = (g, x, y, w, h, r, fill, edge = null, wd = 0.01) => { g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, r); g.fillStyle = fill; g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = wd; g.stroke(); } };
+/** Відрізки борту [z0, z1] з написами: на правому борті їх обернуто, щоб читалися. Не більше трьох. */
+export function flips(type, art) {
+  const { door, R, ax } = FRAME[type]; if (art === 'police') return [[door[0] + 0.12, door[1] - 0.02], [ax - 0.42, ax + 0.24]]; if (art === 'rally') return [[door[0] + 0.02, door[1] + 0.02], [door[1] + 0.14, R - 0.24]]; return [];
 }
 /** Еліпсоїд для рельєфу; union плавно зливає форми. */
 const ell = (x, y, cx, cy, rx, ry, h, a = 0) => { let u = x - cx, v = y - cy; if (a) { const c = Math.cos(a), s = Math.sin(a); [u, v] = [u * c + v * s, v * c - u * s]; } const d = (u / rx) ** 2 + (v / ry) ** 2; return d >= 1 ? 0 : h * Math.sqrt(1 - d); };
@@ -176,6 +192,32 @@ const PAINT = {
   race(A) {
     const { F, R, door, hood, roof } = A.f, K = '#121315', RED = '#b8231a'; A.top((g) => { for (const s of [-1, 1]) for (const [a, b] of [[hood[0] + 0.05, hood[1]], [roof[0] - 0.05, roof[1]]]) { g.fillStyle = RED; g.fillRect(a, Math.min(s * 0.028, s * 0.372), b - a, 0.344); g.fillStyle = K; g.fillRect(a, Math.min(s * 0.044, s * 0.356), b - a, 0.312); } }); A.side((g) => { const band = (y, h, c, cut) => { g.fillStyle = c; g.beginPath(); g.moveTo(door[0] - 0.1, y); g.lineTo(door[1] + 0.35, y); g.lineTo(door[1] + 0.35 + cut, y + h); g.lineTo(door[0] - 0.1 + cut * 0.4, y + h); g.fill(); }; band(0.755, 0.125, K, 0.12); band(0.9, 0.013, RED, 0.02); band(0.73, 0.011, RED, 0.02); for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? RED : K; g.beginPath(); g.moveTo(R - 1.0 + i * 0.11, 1.12); g.lineTo(R - 0.94 + i * 0.11, 1.12); g.lineTo(R - 0.84 + i * 0.11, 1.3); g.lineTo(R - 0.9 + i * 0.11, 1.3); g.fill(); } });
   },
+};
+const BRANDS = [['ІСКРА', '#f0c419', '#17181a'], ['ТЯГА', '#c22418', '#ffffff'], ['КАРДАН', '#17181a', '#ffffff'], ['БОБЕР', '#1c5b34', '#f4e9c4'], ['ШИНОК', '#1d4c96', '#ffffff'], ['ҐРУНТ 4×4', '#ffffff', '#17181a']];
+PAINT.rally = (A) => { // білий низ, коса заливка спереду й ззаду, табло з номером, наліпки вигаданих спонсорів
+  const { F, R, door, hood, roof, num } = A.f, W1 = '#ebeae3', RED = '#c22418', K = '#141517', y0 = 0.955, [[a, b], [c, d]] = flips(A.type, 'rally'), brand = (g, i, x, y, w, h) => { const [t, bg, ink] = BRANDS[i % BRANDS.length]; slab(g, x, y, w, h, h * 0.16, bg, 'rgba(20,20,20,.55)', 0.004); words(g, t, x, y, w * 0.84, h * 0.56, ink, { slant: 0.12 }); };
+  A.side((g) => {
+    g.fillStyle = W1; g.fillRect(F, 0, R - F, y0); g.fillStyle = K; g.fillRect(F, y0, R - F, 0.014); g.fillStyle = RED; g.fillRect(F, y0 + 0.014, R - F, 0.05);
+    const bars = (z, dir, n) => { for (let i = 0; i < n; i++) { const q = z + dir * i * 0.145, w = 0.088 - i * 0.006; g.fillStyle = [RED, K, W1][i % 3]; g.beginPath(); g.moveTo(q, y0 + 0.064); g.lineTo(q + w, y0 + 0.064); g.lineTo(q + w + 0.34, 1.75); g.lineTo(q + 0.34, 1.75); g.fill(); } }; bars(a - 0.5, -1, 5);
+    const pw = Math.min(0.8, (b - a) * 0.42), px = a + pw / 2 + 0.06, py = 1.03; slab(g, px, py, pw, 0.6, 0.05, '#fbfbf7', K, 0.02); g.save(); g.beginPath(); g.roundRect(px - pw / 2 + 0.01, py + 0.17, pw - 0.02, 0.12, [0, 0, 0.04, 0.04]); g.fillStyle = RED; g.fill(); g.restore(); words(g, 'РАЛІ ЗОНА', px, py + 0.228, pw * 0.78, 0.064, '#fff'); words(g, num, px, py - 0.065, pw * 0.84, 0.36, K);
+    const x0 = px + pw / 2 + 0.07, x1 = b - 0.05, w = (x1 - x0 - 0.04) / 2; for (let i = 0; i < 4; i++) brand(g, i, x0 + w / 2 + (i % 2) * (w + 0.04), 0.89 - Math.floor(i / 2) * 0.108, w, 0.094); words(g, 'ТЯГА', (x0 + x1) / 2, 1.19, (x1 - x0) * 0.92, 0.19, '#ffffff', { edge: K, slant: 0.22 });
+    words(g, 'БОБЕР', (c + d) / 2, 1.2, (d - c) * 0.86, 0.19, '#f0c419', { edge: K, slant: 0.22 }); brand(g, 4, d - 0.2, 0.86, 0.3, 0.1);
+  });
+  A.top((g) => { for (const [p, q] of [hood, roof]) { g.fillStyle = RED; g.fillRect(p - 0.1, -0.33, q - p + 0.2, 0.66); g.fillStyle = K; for (const s of [-1, 1]) g.fillRect(p - 0.1, s * 0.4 - 0.03, q - p + 0.2, 0.06); } });
+  A.hood((g) => { for (const [x, k] of A.f.scoop ? [[-0.95, 0.72], [0.95, 0.72]] : [[0, 1]]) { slab(g, x, 0, k, k * 0.98, 0.12 * k, '#fbfbf7', K, 0.035); words(g, num, x, -0.02, 0.86 * k, 0.62 * k, K, { turn: true }); } });
+  if (roof !== hood) A.top((g) => { const m = (roof[0] + roof[1]) / 2; g.translate(m, 0); g.transform(0, 1, 1, 0, 0, 0); slab(g, 0, 0, 0.8, 0.62, 0.05, '#fbfbf7', K, 0.02); words(g, num, 0, 0, 0.68, 0.42, K, { turn: true }); });
+};
+PAINT.police = (A) => { // синя смуга з написом, жовтий кант, шашки
+  const { F, R, door, hood, roof, ax } = A.f, B = '#123f8f', Y = '#f2c21a', W1 = '#f1f3f3', [[a, b], [c, d]] = flips(A.type, 'police'), y = 1.03, h = 0.25;
+  A.side((g) => {
+    g.fillStyle = W1; g.fillRect(F, y - 0.05, R - F, h + 0.1); g.fillStyle = B; g.fillRect(F, y, R - F, h); g.fillStyle = Y; g.fillRect(F, y - 0.034, R - F, 0.02); g.fillRect(F, y + h + 0.014, R - F, 0.02);
+    const n = 0.0625, chess = (z0, z1) => { for (let i = 0; i < Math.floor((z1 - z0) / n); i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) { g.fillStyle = W1; g.fillRect(z0 + i * n, y + j * n, n, n); } }; chess(F + 0.62, a - 0.06); if (c - b > 0.2) chess(b + 0.06, c - 0.03); chess(d + 0.03, R - 0.05);
+    words(g, 'ПОЛІЦІЯ', (a + b) / 2, y + h / 2, (b - a) * 0.93, h * 0.72, '#ffffff'); words(g, '102', (c + d) / 2, y + h / 2, (d - c) * 0.8, h * 0.72, Y);
+    words(g, 'ЗОНА ПІД ОХОРОНОЮ', (a + b) / 2, 0.845, (b - a) * 0.6, 0.06, B, { edge: W1 });
+  });
+  A.top((g) => { for (const s of [-1, 1]) { g.fillStyle = B; g.fillRect(hood[0] - 0.2, s * 0.62 - 0.09, hood[1] - hood[0] + 0.3, 0.18); g.fillStyle = Y; g.fillRect(hood[0] - 0.2, s * 0.5 - 0.012, hood[1] - hood[0] + 0.3, 0.024); } });
+  A.hood((g, s) => words(g, 'ПОЛІЦІЯ', 0, 0.05, 0.84 / s, 0.42, B, { turn: true }));
+  if (roof !== hood) A.top((g) => { g.translate(roof[1] - 0.32, 0); g.transform(0, 1, 1, 0, 0, 0); words(g, '102', 0, 0, 0.8, 0.34, B, { turn: true }); });
 };
 /** Малює art для моделі type на полотні 2048×1216. */
 export function drawLivery(mk, type, art) { const A = new Art(mk, type); PAINT[art]?.(A); return A.c; }

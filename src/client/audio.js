@@ -148,8 +148,8 @@ export class Sound {
   engine(on, turns = 0, gas = 0, type = 'niva') {
     const c = this.ctx; if (!c) return;
     if (!this.eng) { const f = c.createBiquadFilter(), g = c.createGain(), a = c.createOscillator(), b = c.createOscillator(), n = c.createBufferSource(), ng = c.createGain(); a.type = 'sawtooth'; b.type = 'square'; f.type = 'lowpass'; g.gain.value = 0; n.buffer = this.noise; n.loop = true; ng.gain.value = 0.25; a.connect(f); b.connect(f); n.connect(ng).connect(f); f.connect(g).connect(this.to); a.start(); b.start(); n.start(); this.eng = { f, g, a, b }; }
-    const e = this.eng, t = c.currentTime, rpm = on ? 0.14 + turns * 0.98 + Math.abs(gas) * 0.05 : 0.15, base = { niva: 62, volga: 54, bus: 48, zhiguli: 60, lanos: 72, pickup: 46, van: 50, zaz: 66, golf: 70, uaz: 49, raptor: 41, raptor2: 38, raptor3: 52 }[type] * (0.6 + rpm * 1.5);
-    e.a.frequency.setTargetAtTime(base, t, 0.08); e.b.frequency.setTargetAtTime(base * 0.502, t, 0.08); e.f.frequency.setTargetAtTime(170 + rpm * 520 + Math.abs(gas) * 260, t, 0.08); e.g.gain.setTargetAtTime(on ? 0.075 + Math.abs(gas) * 0.055 : 0, t, on ? 0.12 : 0.25);
+    const e = this.eng, t = c.currentTime, rpm = on ? 0.14 + turns * 0.98 + Math.abs(gas) * 0.05 : 0.15, base = { niva: 62, volga: 54, bus: 48, zhiguli: 60, lanos: 72, pickup: 46, van: 50, zaz: 66, golf: 70, uaz: 49, raptor: 41, raptor2: 38, raptor3: 52, coach: 44, hybrid: 78, truck: 33 }[type] * (0.6 + rpm * 1.5);
+    e.a.frequency.setTargetAtTime(base, t, 0.08); e.b.frequency.setTargetAtTime(base * 0.502, t, 0.08); e.f.frequency.setTargetAtTime(170 + rpm * 520 + Math.abs(gas) * 260, t, 0.08); e.g.gain.setTargetAtTime(on ? (0.075 + Math.abs(gas) * 0.055) * (type === 'hybrid' ? 0.4 : 1) : 0, t, on ? 0.12 : 0.25);
   }
   /** Дорога під колесами: шум шин і вітер ростуть зі швидкістю, асфальт шипить, ґрунт гуркоче, гума верещить на межі зчеплення. inside: у салоні глухіше. */
   road(speed, paved, squeal, film, inside) {
@@ -161,7 +161,7 @@ export class Sound {
   thud(k) { this.tone(0.11, 74 + Math.random() * 18, 38, Math.min(0.5, 0.14 + k * 0.3), { type: 'sine' }); this.hiss(0.07, 240, Math.min(0.35, k * 0.25), { type: 'bandpass', q: 0.8 }); }
   starter(pos) { for (let i = 0; i < 4; i++) this.tone(0.13, 95, 70, 0.22, { type: 'sawtooth', delay: i * 0.14, pos, range: 60 }); }
   /** Двигун на холостих: один такт, main.js повторює. */
-  idle(pos, type) { const f = { raptor: 44, raptor2: 40, raptor3: 56 }[type] ?? 60; this.tone(0.17, f, f * 0.94, 0.2, { type: 'sawtooth', pos, range: 45, top: 320 }); this.hiss(0.15, 190, 0.1, { type: 'bandpass', end: 140, pos, range: 30 }); }
+  idle(pos, type) { const f = { raptor: 44, raptor2: 40, raptor3: 56, hybrid: 82, truck: 34 }[type] ?? 60; this.tone(0.17, f, f * 0.94, 0.2, { type: 'sawtooth', pos, range: 45, top: 320 }); this.hiss(0.15, 190, 0.1, { type: 'bandpass', end: 140, pos, range: 30 }); }
   /** Сирена сигналізації, півтакту: два тони, далі виття вгору. */
   wail(pos, n) { const k = Math.floor(n / 24) % 3, i = n % 4, f = k === 0 ? (i < 2 ? 1180 : 860) : k === 1 ? 760 + (n % 8) * 95 : (i % 2 ? 1420 : 1420); if (k === 2 && i % 2) return; this.tone(0.14, f, k === 1 ? f + 90 : f, 0.16, { type: 'square', pos, range: 220, top: 3400 }); }
   /** Авто відгукується на брелок. */

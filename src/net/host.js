@@ -10,7 +10,7 @@ import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
  */
 const HIDE = {
   z: new Set(['foe', 'squad', 'pack', 'homeX', 'homeZ', 'timer', 'sense', 'stuck', 'dodge', 'dodgeSide', 'cool', 'growl', 'shift', 'step', 'lost', 'chunk', 'landing', 'grounded', 'speed', 'aware', 'uid2', 'no', 'path', 'ammo', 'pockets']),
-  a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz']), v: new Set(['shutIn', 'settled', 'bump', 'hornT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
+  a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz']), v: new Set(['shutIn', 'settled', 'bump', 'hornT', 'wailT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
 };
 const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'pace', 'vehicle', 'seat', 'board', 'sit', 'climb', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */

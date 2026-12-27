@@ -1,0 +1,7 @@
+Фактури стін і дахів. Усе в цій теці має ліцензію CC0 1.0 (суспільне надбання):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Узято з https://opengameart.org/content/<сторінка>, зведено до барв гри скриптом tools/walls/bake.py:
+  50-free-textures-4-normalmaps, 50-free-textures-5-with-normalmaps (rubberduck): цегла, тиньк, бетон, дошки,
+    камінь, черепиця, бляха, іржа, асфальт
+  free-urban-textures-roof-tiles (Scouser): шифер

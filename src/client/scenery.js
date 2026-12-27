@@ -15,6 +15,8 @@ import './dens3d.js';
 import './labs3d.js';
 import { PIT, mound } from '../sim/village.js';
 import './village3d.js';
+import './fittings3d.js';
+import { fittings } from './fittings.js';
 import { wreckGeo, wreckMats } from './vehicles3d.js';
 import { Crowd } from './lod.js';
 import { dress, palette } from './dress.js';
@@ -194,7 +196,7 @@ function* details(map, group, lods, note) {
   for (const [k, list] of sets) {
     const [cx, cz, type, level] = k.split('|'), room = level !== '', geo = propGeo(type), im = new THREE.InstancedMesh(geo, type === 'wreck' ? rust : ['pane', 'shards'].includes(type) ? glassSide : propMats, list.length);
     list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); list.forEach((m, i) => { if (m.brk !== undefined) note(m.brk, im, i, m, true, m.after); }); im.castShadow = !room && !quiet.has(type.split(':')[0]); im.receiveShadow = true; if (type === 'pane') im.renderOrder = 1;
-    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier', 'dumpster'].includes(type) || /^(sign|ladder|mural|downpipe):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(), crowds = (q2.userData.crowds = []); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], crowds, cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } const q2 = groups.get(g); q2.add(im); q2.userData.crowds.push(new Crowd(im)); if (++made % 24 === 0) yield;
+    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier', 'dumpster', 'tvmast', 'gasrun', 'gasup', 'steamrun', 'steamup', 'acunit', 'dish'].includes(type) || /^drying:/.test(type) || /^(sign|ladder|mural|downpipe):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(), crowds = (q2.userData.crowds = []); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], crowds, cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } const q2 = groups.get(g); q2.add(im); q2.userData.crowds.push(new Crowd(im)); if (++made % 24 === 0) yield;
   }
   // Дроти між стовпами провисають
   const pts = []; for (const [a, b] of map.wires) for (const s of [-0.6, 0.6]) { const o = (p) => [p.x - ox + Math.sin(p.rot) * s + Math.cos(p.rot) * 0.1, p.y + 6.93, p.z - oz + Math.cos(p.rot) * s - Math.sin(p.rot) * 0.1], A = o(a), B = o(b); let last = A; for (let i = 1; i <= 10; i++) { const t = i / 10, c = A.map((v, k) => v + (B[k] - v) * t); c[1] -= Math.sin(t * Math.PI) * 0.5; pts.push(...last, ...c); last = c; } }
@@ -206,6 +208,7 @@ function* details(map, group, lods, note) {
 /** Дрібниці без колізій: наличники, ринви, картини, батареї, пеньки, гриби. */
 function decor(map, put) {
   const T = map.terrain, home = ['house', 'bighouse', 'shop'];
+  for (const b of map.buildings) for (const f of fittings(b)) put(f.type, f.x, f.y, f.z, f.rot, f.s ? V(...f.s) : undefined); // що висить на стінах: fittings.js
   for (const b of map.buildings) {
     if (b.slim && ['panel', 'hall'].includes(b.type)) { const I = b.inside; for (const p of b.panes) { const h = hash2(p.x * 3, p.z * 3 + p.y, 8); if (h > 0.16 || p.w > 2) continue; const nx = Math.sin(p.rot), nz = Math.cos(p.rot), s = p.x + nx < I.minX || p.x + nx > I.maxX || p.z + nz < I.minZ || p.z + nz > I.maxZ ? -1 : 1; if (Math.min(p.x - I.minX, I.maxX - p.x, p.z - I.minZ, I.maxZ - p.z) < -0.3) continue; put(h > 0.07 ? 'curtain' : 'ruin:curtain:0', p.x + nx * s * 0.2, p.y - 1.35, p.z + nz * s * 0.2, p.rot + (s < 0 ? Math.PI : 0)); } }
     const I = b.inside; if (!I) continue; const lived = home.includes(b.type), cx = (I.minX + I.maxX) / 2, cz = (I.minZ + I.maxZ) / 2, roof = b.boxes.find((o) => o.mat === 'ceil')?.minY ?? b.y + 2.8;

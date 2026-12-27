@@ -4,7 +4,7 @@ import { RATE, voice } from './voices.js';
 // Усі звуки синтезуються на льоту, без файлів.
 /** Види звуків з окремою гучністю. OF: який метод до якого виду належить, решта це fx. Вид береться від найпершого виклику: клацання під час перезарядки це зброя. */
 export const BUSES = ['guns', 'beasts', 'steps', 'fx', 'cars', 'radio', 'amb', 'ui'];
-const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['engine', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
+const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['engine', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'clank', 'twang', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
 export class Sound {
   constructor() { this.voices = {}; this.mix = {}; this.cat = null; this.ctx = null; this.volume = 0.7; this.ear = { x: 0, y: 0, z: 0, yaw: 0 }; }
   start() {
@@ -183,6 +183,8 @@ export class Sound {
   /** Сирена сигналізації, півтакту: два тони, далі виття вгору. */
   wail(pos, n) { const k = Math.floor(n / 24) % 3, i = n % 4, f = k === 0 ? (i < 2 ? 1180 : 860) : k === 1 ? 760 + (n % 8) * 95 : (i % 2 ? 1420 : 1420); if (k === 2 && i % 2) return; this.tone(0.14, f, k === 1 ? f + 90 : f, 0.16, { type: 'square', pos, range: 220, top: 3400 }); }
   /** Авто відгукується на брелок. */
+  clank(pos) { this.tone(0.16, 1240, 880, 0.12, { type: 'triangle', pos, range: 30 }); this.tone(0.1, 2350, 1900, 0.05, { type: 'square', pos, range: 25, top: 4200, delay: 0.03 }); this.hiss(0.07, 1800, 0.22, { type: 'bandpass', q: 1.5, pos, range: 30 }); }
+  twang(pos) { this.tone(0.7, 420, 90, 0.3, { type: 'sawtooth', pos, range: 90, top: 1600 }); this.hiss(0.12, 2600, 0.5, { type: 'bandpass', q: 1, pos, range: 90 }); }
   chirp(pos, n = 1, loud = false) { for (let i = 0; i < n; i++) this.tone(0.07, 1950, 2250, loud ? 0.3 : 0.16, { type: 'square', pos, range: loud ? 160 : 90, top: 5200, delay: i * (loud ? 0.35 : 0.16) }); this.hiss(0.05, 900, 0.25, { type: 'bandpass', q: 2, pos, range: 25, delay: 0.03 }); }
   /** Склопідіймач. */
   glide(pos) { this.tone(1.8, 210, 178, 0.035, { type: 'sawtooth', pos, range: 14, top: 900 }); this.hiss(1.8, 1300, 0.05, { type: 'bandpass', q: 2, end: 1000, pos, range: 14 }); this.hiss(0.05, 300, 0.2, { pos, range: 18, delay: 0.9 }); }

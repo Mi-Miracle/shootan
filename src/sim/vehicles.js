@@ -214,7 +214,7 @@ const circles = (v) => { const d = VEHICLES[v.type], r = d.wid / 2 * 0.96, off =
 export function stepCar(world, v, dt) {
   const d = VEHICLES[v.type], D = DRIVE[v.type], p = v.driver === null ? null : world.players.get(v.driver), I = p?.board ? { ...p.input, mz: 0, mx: 0, jump: true } : p?.input, T = world.map.terrain;
   if (!p && v.settled) return;
-  const ok = p && !v.cut && !carTrouble(v), gas = ok ? I.mz : 0, hand = !!I?.jump || !p, h = d.h * 0.36;
+  const ok = p && !v.cut && !carTrouble(v), gas = ok ? I.mz : 0, hand = !!I?.jump || (!p && !v.led), h = d.h * 0.36;
   v.throttle = gas; v.locked = hand && !!p;
 
   // Підвіска: колеса обмацують справжню дорогу з її тріщинами й вибоїнами
@@ -243,8 +243,8 @@ export function stepCar(world, v, dt) {
   v.steer += lim((aim - v.steer) * Math.min(1, dt * D.quick * 1.9), reel * dt);
 
   // Коробка й двигун: тяга залежить від обертів, на перемиканні вона на мить зникає
-  const rise = shiftGear(v, vf, gas, ok, dt), braking = gas > 0 ? vf < -0.5 : gas < 0 && vf > 0.5;
-  const want = braking ? D.brake * Math.sign(gas) : gas > 0 ? d.accel * Math.max(0, 1 - Math.max(0, vf / max) ** D.rev) * 1.3 * rise : gas < 0 ? -d.accel * 0.75 * Math.max(0, 1 + vf / 6) : ok && pace > 1.5 ? -Math.sign(vf) * (0.25 + 0.85 * rpmOf(v)) : 0;
+  const heft = d.mass / (d.mass + (v.lug ?? 0) * 0.8), rise = shiftGear(v, vf, gas, ok, dt) * heft, braking = gas > 0 ? vf < -0.5 : gas < 0 && vf > 0.5;
+  const want = braking ? D.brake * (0.4 + heft * 0.6) * Math.sign(gas) : gas > 0 ? d.accel * Math.max(0, 1 - Math.max(0, vf / max) ** D.rev) * 1.3 * rise : gas < 0 ? -d.accel * 0.75 * Math.max(0, 1 + vf / 6) : ok && pace > 1.5 ? -Math.sign(vf) * (0.25 + 0.85 * rpmOf(v)) : 0;
   const drives = (i) => D.drive === 'awd' || (D.drive === 'fwd') === i < 2; let hold = 0, held = 0; for (let i = 0; i < 4; i++) if (braking || drives(i)) { hold += spots[i].mu * load[i] * (flats[i] ? 0.64 : 1); held += load[i]; }
   hold *= braking ? 1 : D.drive === 'awd' ? 1.15 : D.drive === 'rwd' ? 1.55 : 1.7; const over = hold > 0.01 ? Math.abs(want) / hold : 0, spun = !braking && gas && over > 1 ? Math.min(1, (over - 1) * 1.6) : 0;
   const push = lim(want, hold * (1 - spun * 0.18)); v.spinout = lerp(v.spinout ?? 0, spun, Math.min(1, dt * 8));
@@ -275,6 +275,7 @@ export function stepCar(world, v, dt) {
   if (Math.abs(vf) + Math.abs(vs) < 0.25 && !gas) { v.w *= 1 - Math.min(1, dt * 10); vs *= 1 - Math.min(1, dt * 10); }
   v.slip = total > 0.2 ? Math.abs(slipR) + (hand && p ? Math.abs(vf) * 0.3 : 0) + v.spinout * 4 : 0;
   v.vx = fx * vf + rx * vs; v.vz = fz * vf + rz * vs;
+  if (world.replica && v.tug) { v.vx += v.tug[0] * dt; v.vz += v.tug[1] * dt; v.w += v.tug[2] * dt; }
   v.yaw += v.w * dt; v.x += v.vx * dt; v.z += v.vz * dt;
 
   // Кузов: гальмування клює носом, поворот кренить назовні

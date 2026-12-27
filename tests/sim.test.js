@@ -413,7 +413,7 @@ test('переливання: своя кров рятує, чужа шкоди�
   const [w, p] = roomy(); calm(p); p.bloodType = 'A+'; const put = (i, n, o) => { const it = w.make(i, n, o); assert.ok(w.stow(p, it)); return it; };
   use(w, put('bloodkit', 1), 6.2); const own = [...allItems(p)].find((i) => i.item === 'bloodbag'); assert.equal(own.blood, 'A+'); assert.ok(p.blood < 70); use(w, put('bloodtest', 1), 3.2); assert.ok(p.bloodKnown && own.known);
   p.blood = 30; use(w, own, 6.2); assert.ok(p.blood < 31, 'без набору не перелити'); put('ivset', 3); use(w, own, 6.2); assert.ok(p.blood > 70 && !p.ills.reaction); assert.equal(has(p, 'bloodbag'), 0); assert.equal(has(p, 'ivset'), 2);
-  p.blood = 60; use(w, put('bloodbag', 1, { blood: 'B+' }), 6.2); assert.ok(p.ills.reaction > 0); calm(p); run(w, 5); assert.ok(p.hp < 97 && p.alive); use(w, put('adrenaline', 1), 9); assert.ok(!p.ills.reaction);
+  p.blood = 60; use(w, put('bloodbag', 1, { blood: 'B+' }), 6.2); assert.ok(p.ills.reaction > 0); calm(p); run(w, 5); assert.ok(p.hp < 97 && p.alive); const jab = put('adrenaline', 1); for (let i = 0; i < 3 && has(p, 'adrenaline'); i++) use(w, jab, 3); /* нудота може перебити укол */ run(w, 6); assert.ok(!p.ills.reaction);
   use(w, put('bloodbag', 1, { blood: 'A+', made: w.time - 100 }), 6.2); assert.ok(p.ills.reaction && p.ills.wound, 'зіпсована');
 });
 test('укус загноюється, антисептик рятує вчасно, далі потрібні антибіотики', () => {

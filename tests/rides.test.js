@@ -26,8 +26,8 @@ test('Багажник, збереження й пальне', () => {
   const S = spotOf(false), [w, p] = start(S.x, S.z), r = ride(w, p, 'moto', S.x, S.z); dismount(w, p); assert.ok(nearbyRides(w, p).includes(r)); assert.ok(w.nearbyBoxes(p).includes(r)); const it = w.make('beans'); r.cargo.push(Object.assign(it, { x: 0, y: 0 })); assert.equal(w.locate(p, it.uid)?.it, it); r.fuel = 1; p.gear.carry = w.make('jerrycan'); useRide(w, p, r); assert.ok(r.fuel > 12); mount(w, p, r); const d = JSON.parse(JSON.stringify(w.save())), n = new World({ map, seed: 5 }); assert.ok(n.load(d)); const s = n.rides.find((k) => k.uid === r.uid); assert.equal(s.cargo.length, 1); assert.equal([...n.players.values()][0].ride, undefined);
 });
 test('По Зоні стоять велосипеди, мотоцикли й човни', () => {
-  const n = { bicycle: 0, moto: 0, rowboat: 0, motorboat: 0 }, seen = new Map(), m = new ZoneMap(); for (const p of m.places.filter((_, i) => i % 5 === 0)) { m.focus([{ x: p.x, z: p.z }], 99); for (const ch of m.chunks.values()) seen.set(ch.ci, ch); }
+  const n = { trailer: 0, bicycle: 0, moto: 0, rowboat: 0, motorboat: 0 }, seen = new Map(), m = new ZoneMap(); for (const p of m.places.filter((_, i) => i % 5 === 0)) { m.focus([{ x: p.x, z: p.z }], 99); for (const ch of m.chunks.values()) seen.set(ch.ci, ch); }
   for (const ch of seen.values()) for (const s of rideSpots(m, ch, m.cfg.seed)) { n[s.kind]++; assert.deepEqual(rideSpots(m, ch, m.cfg.seed)[0] !== undefined, true); }
   for (let ci = 0; ci < m.n * m.n; ci += 3) { const O = m.origin(ci); if (m.terrain.height(O.x, O.z) < 0.5) for (const s of rideSpots(m, { ci, x: O.x, z: O.z, buildings: [] }, m.cfg.seed)) { n[s.kind]++; assert.ok(m.terrain.height(s.x, s.z) < -0.4); } }
-  assert.ok(n.bicycle > 1 && n.moto > 0 && n.rowboat > 2 && n.motorboat > 0, JSON.stringify(n));
+  assert.ok(n.bicycle > 1 && n.moto > 0 && n.rowboat > 2 && n.motorboat > 0 && n.trailer > 0, JSON.stringify(n));
 });

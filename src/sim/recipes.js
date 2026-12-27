@@ -273,6 +273,8 @@ export const RECIPES = {
 
   // Авто
   carframe: { cat: 'car', name: 'Каркас «Січовика»', need: { scrap: 8 }, tool: 'toolbox', frame: 'zaz', time: 9, about: 'Голий кузов на рівному місці перед тобою. Далі постав на нього двигун, двері, колеса та інше' },
+  towrope: { cat: 'car', name: 'Буксирний трос', need: { rope: 3, scrap: 1 }, out: ['towrope', 1], time: 5, about: 'Візьми в руки, зачепи за бампер одного авто, тоді другого' },
+  trailer: { cat: 'car', name: 'Причіп', need: { wheel: 2, scrap: 6, board: 6, nails: 16 }, tool: 'toolbox', ride: 'trailer', time: 14, about: 'Вісімдесят клітинок на колесах: чіпляється до будь-якого авто або котиться руками' },
   cardoor: { cat: 'car', name: 'Двері авто', need: { scrap: 3 }, tool: 'toolbox', out: ['door', 1], time: 5, about: 'Підходять з будь-якого боку' },
   carhood: { cat: 'car', name: 'Капот', need: { scrap: 3 }, tool: 'toolbox', out: ['hood', 1], time: 5, about: 'Закриває двигун' },
   cartrunk: { cat: 'car', name: 'Кришка багажника', need: { scrap: 3 }, tool: 'toolbox', out: ['trunk', 1], time: 5, about: 'Для будь-якого авто' },

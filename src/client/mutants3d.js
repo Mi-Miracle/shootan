@@ -10,6 +10,8 @@ const H = Math.PI / 2, geos = {}, geo = (k, f) => (geos[k] ??= merge(f())), mats
 const bald = (top, pants, tone, o = {}) => ({ top, cut: 'bare', pants, leg: 'shorts', hair: null, skin: tone, gore: true, seed: 9, ...o });
 const spike = (p, l, r, rot, c) => P('matte', new THREE.ConeGeometry(r, l, 7), c, p, rot);
 const eyes = (c, r = 0.0068, e = 0.0315, y = 0.098, z = -0.0815) => [-1, 1].map((s) => P('glow', ball(r, 2), c, [s * e, y, z]));
+/** Каміння, що кружляє довкола жбурляча. */
+function pebbles(h) { const halo = new THREE.Group(); halo.position.y = 0.18; for (let i = 0; i < 6; i++) { const q = new THREE.Mesh(geo(`peb${i % 3}`, () => [P('matte', new THREE.DodecahedronGeometry(0.045 - (i % 3) * 0.011), '#83898a')]), MATS); q.castShadow = true; halo.add(q); } h.b.chest.add(halo); h.halo = halo; }
 export const MUT = {
   shade: {
     look: bald('#4c4a50', '#26262a', '#57545c'), size: [0.94, 1.09, 0.94], tint: '#8f8c98', add: (h, on) => {
@@ -20,6 +22,7 @@ export const MUT = {
     pose: (B, z, dt, t) => { const b = B.h.b, v = z.veil ?? 0; b.spine.rotation.x -= 0.18; b.chest.rotation.x -= 0.14; b.neck.rotation.x += 0.28; b.head.rotation.z += Math.sin(t * 7.3 + z.id) * 0.05 * (1 - v); if (z.attack <= 0) { b.armL.rotation.set(0.35 + B.chase * 0.35, 0, -0.32); b.armR.rotation.set(0.3 + B.chase * 0.3, 0, 0.32); b.foreL.rotation.x = 0.95; b.foreR.rotation.x = 1.0; } B.ghost(v); },
   },
   leaper: {
+    skin: { rough: 0.7 },
     look: bald('#8d7a63', '#3b3a30', '#94806a'), size: [1, 1, 1], tint: '#c9ab8c', own: true, add: (h, on) => {
       on('head', 'leapH', () => [...eyes('#ffb648', 0.0062), P('matte', ball(0.045, 2), '#7a5f4a', [0, 0.022, -0.055], [0, 0, 0], [0.95, 0.75, 1.25]), ...[-1, 1].flatMap((s) => [spike([s * 0.018, 0.0, -0.1], 0.042, 0.0055, [0.25, 0, s * 0.15], '#cfc4a0'), spike([s * 0.03, 0.002, -0.088], 0.03, 0.0045, [0.2, 0, s * 0.2], '#cfc4a0'), spike([s * 0.095, 0.115, 0.03], 0.095, 0.017, [-0.9, 0, -s * 0.7], '#8a6d56')])]);
       on('chest', 'leapC', () => [0, 1, 2, 3, 4, 5].map((i) => spike([0, 0.2 - i * 0.055, 0.115 - Math.abs(i - 2) * 0.005], 0.05, 0.016, [2.3, 0, 0], '#5d4938')));
@@ -36,13 +39,16 @@ export const MUT = {
     },
   },
   whisper: {
+    skin: { rough: 0.62, tint: '#c9b3b0' },
     look: bald('#8b8794', '#3a3642', '#b7afc0', { cut: 'coat', top: '#3c3645', leg: 'pants' }), size: [0.93, 1.0, 0.93], tint: '#d9cfe6', add: (h, on) => {
       h.b.head.scale.set(1.34, 1.3, 1.42); on('head', 'whisH', () => [...eyes('#b48cff', 0.0072), ...[0, 1, 2, 3, 4, 5, 6].map((i) => P('glow', torus(0.07 + (i % 3) * 0.012, 0.0013, 16, 1.5), '#8a63d6', [0, 0.135, 0.008], [i * 0.5, i * 0.9, i * 0.4])), P('matte', ball(0.05, 3), '#a698b8', [0.022, 0.19, 0.025], [0, 0, 0], [1.1, 0.7, 1]), P('matte', ball(0.042, 3), '#9d8fb0', [-0.03, 0.185, 0.0], [0, 0, 0], [1, 0.7, 1.1])]);
       on('chest', 'whisC', () => [0, 1, 2].map((i) => P('matte', torus(0.12 + i * 0.012, 0.02, 24), '#2c2733', [0, 0.225 - i * 0.02, 0.005], [H + 0.12, 0, 0], [1, 0.82, 1])));
     },
     pose: (B, z, dt, t) => { const b = B.h.b, k = (B.cast = (B.cast ?? 0) + ((z.cast > 0 ? 1 : 0) - (B.cast ?? 0)) * Math.min(1, dt * 6)); z.cast = Math.max(0, (z.cast ?? 0) - dt); if (k > 0.02) { b.armL.rotation.set(0.12 + 1.1 * k, 0, 0.1 - 0.75 * k); b.armR.rotation.set(0.12 + 1.1 * k, 0, -0.1 + 0.75 * k); b.foreL.rotation.set(0.3 + 1.75 * k, 0, 0.5 * k); b.foreR.rotation.set(0.3 + 1.75 * k, 0, -0.5 * k); b.head.rotation.x += 0.12 * k; b.head.rotation.z = Math.sin(t * 17) * 0.05 * k; } },
   },
-  bloat: {
+  bloat: { // синці й виразки, на череві й спині світні нариви
+    more: (h, on) => { const L = [[0.13, 0.05, -1], [-0.17, 0.12, -1], [0.02, 0.17, -1], [-0.08, -0.04, -1], [0.22, 0.16, -1], [0.15, 0.1, 1], [-0.12, 0.2, 1], [0.03, 0.02, 1], [-0.22, 0.06, 1]], at = h.onSkin('spine', L); on('spine', 'bloatR', () => at.flatMap(([x, y, z, s], i) => { const r = 0.026 + (i * 0.37 % 1) * 0.026; return [P('matte', ball(r * 1.3, 2), '#6d3f42', [x, y, z], [0, 0, 0], [1, 1, 0.55]), P('glow', ball(r * 0.72, 2), '#6f7330', [x, y, z + s * r * 0.24], [0, 0, 0], [1, 1, 0.7])]; })); },
+    skin: { rough: 0.55, tint: '#d9d2bf', skin: 'float bl = pN(vObj * 5.3), ps = pN(vObj * 15. + 4.) * pN(vObj * 27.); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.55, .42, .55), smoothstep(.35, .85, bl)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.8, .92, .55), smoothstep(.6, .15, bl) * .8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .05, .04), smoothstep(.42, .75, ps) * .85);' },
     look: bald('#a08f86', '#4b4436', '#a89a90', { fat: 1 }), size: [1.12, 0.98, 1.16], tint: '#d8c6bd', add: (h, on) => {
       const boil = (list) => list.flatMap(([x, y, z, r]) => [P('matte', ball(r * 1.25, 2), '#7a4a4c', [x, y, z], [0, 0, 0], [1, 1, 0.8]), P('glow', ball(r * 0.72, 2), '#b4c840', [x, y, z - Math.sign(-z) * r * 0.62])]);
       on('head', 'bloatH', () => [...eyes('#e8f06a', 0.006), ...boil([[0.05, 0.16, -0.07, 0.016], [-0.06, 0.07, -0.05, 0.02], [0.03, 0.2, 0.02, 0.022]])]); on('spine', 'bloatS', () => boil([[0.1, 0.02, -0.235, 0.045], [-0.09, -0.05, -0.25, 0.036], [0.02, 0.1, -0.235, 0.028], [-0.14, 0.08, -0.18, 0.033], [0.17, -0.06, -0.15, 0.03], [0.06, 0.05, 0.17, 0.05], [-0.09, -0.02, 0.16, 0.042]])); on('chest', 'bloatC', () => boil([[-0.1, 0.13, 0.13, 0.042], [0.08, 0.17, 0.12, 0.034], [0.12, 0.05, -0.17, 0.03]]));
@@ -50,18 +56,21 @@ export const MUT = {
     pose: (B, z, dt, t) => { const b = B.h.b, f = z.fuse !== undefined ? 1 - Math.max(0, z.fuse) / 0.75 : 0, p = 1 + Math.sin(t * (3 + f * 26)) * (0.02 + f * 0.05) + f * 0.16; b.spine.scale.set(p, 1, p); b.armL.rotation.z -= 0.22; b.armR.rotation.z += 0.22; },
   },
   hurler: {
+    skin: { rough: 0.75, tint: '#b3bcb8', skin: 'float bl = pN(vObj * 4.1); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(.86, .95, 1.), .45 + .3 * bl);' },
+    more: (h) => pebbles(h),
     look: bald('#5e7078', '#33302b', '#71858c', { cut: 'bare', leg: 'pants' }), size: [1.02, 0.94, 1.02], tint: '#a9c0c8', add: (h, on) => {
       h.b.head.scale.set(1.12, 1.02, 1.12); on('head', 'hurlH', () => [...eyes('#7fe0ff', 0.007), ...[-1, 1].flatMap((s) => [0, 1, 2].map((i) => P('matte', new THREE.DodecahedronGeometry(0.022 - i * 0.004), '#7d8486', [s * (0.07 + i * 0.012), 0.15 + i * 0.026, 0.005 + i * 0.012], [i, s, 0.4])))]);
       on('chest', 'hurlC', () => [...Array(13)].map((_, i) => { const s = i % 2 ? 1 : -1, k = i / 13; return P('matte', new THREE.DodecahedronGeometry(0.036 - (i % 3) * 0.007), ['#73797a', '#8b9290', '#5f6566'][i % 3], [s * (0.06 + (i * 0.37 % 1) * 0.12), 0.23 - k * 0.12, 0.05 + (i * 0.53 % 1) * 0.06], [i, i * 2, i * 0.5]); }));
-      const halo = new THREE.Group(); halo.position.y = 0.18; for (let i = 0; i < 6; i++) { const q = new THREE.Mesh(geo(`peb${i % 3}`, () => [P('matte', new THREE.DodecahedronGeometry(0.045 - (i % 3) * 0.011), '#83898a')]), MATS); q.castShadow = true; halo.add(q); } h.b.chest.add(halo); h.halo = halo;
+      pebbles(h);
     },
     pose: (B, z, dt, t) => { const b = B.h.b, k = (B.up = (B.up ?? 0) + ((z.lift > 0 ? 1 : 0) - (B.up ?? 0)) * Math.min(1, dt * 5)), dead = z.state === 'dead'; B.h.halo.visible = !dead; B.h.halo.children.forEach((q, i) => { const a = t * (0.9 + (i % 3) * 0.25) + i * 1.05, r = 0.42 - k * 0.12; q.position.set(Math.cos(a) * r, -0.35 + Math.sin(t * 1.3 + i) * 0.08 + k * 0.95, Math.sin(a) * r); q.rotation.set(t + i, t * 0.7, 0); }); b.chest.rotation.x -= 0.2; b.neck.rotation.x += 0.25; if (k > 0.02) { b.armL.rotation.set(0.12 + 2.1 * k, 0, -0.35 * k); b.armR.rotation.set(0.12 + 2.1 * k, 0, 0.35 * k); b.foreL.rotation.x = b.foreR.rotation.x = 0.3 + 0.35 * k; } },
   },
 };
 /** Одягає мутанта в шкіру й нарости. */
 export function mutate(body, kind) {
-  const M = MUT[kind], h = body.h, S = skin(kind, M.tint); h.headMesh.material = S[0]; h.body.material = S[1]; for (const q of h.hands) q.material = S[2]; h.eyes.visible = false; body.extra = [];
-  M.add(h, (bone, key, f) => { const q = new THREE.Mesh(geo(key, f), MATS); q.castShadow = true; h.b[bone].add(q); body.extra.push(q); }); return M;
+  const M = MUT[kind], h = body.h; body.extra = [];
+  if (!h.ready) { const S = skin(kind, M.tint); h.headMesh.material = S[0]; h.body.material = S[1]; for (const q of h.hands) q.material = S[2]; h.eyes.visible = false; }
+  (h.ready ? M.more ?? (() => {}) : M.add)(h, (bone, key, f) => { const q = new THREE.Mesh(geo(key, f), MATS); q.castShadow = true; h.b[bone].add(q); body.extra.push(q); }); return M;
 }
 /** Прозорість: копії матеріалів, один раз на мутанта. */
 export function ghost(body, v) {

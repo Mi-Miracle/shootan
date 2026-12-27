@@ -39,7 +39,7 @@ export class Mover {
   settle() { if (this.fade >= 1) this.now.set(tmp); else { const f = this.fade; this.now.set(this.from); mix(this.now, tmp, f * f * (3 - 2 * f)); } return this; }
   /** Ставить тіло в позу. upper: яка частка руху дістається тулубу й рукам (решта рівна стійка): хто цілиться, того не розгойдує. */
   pose(h, upper = 1) {
-    const b = h.b, P = this.now; b.hips.position.set(P[0], h.hipY + P[1], P[2]);
+    const b = h.b, P = this.now, k = h.hipZ === undefined ? 1 : h.hipY / 0.93; b.hips.position.set(P[0] * k, h.hipY + P[1] * k, (h.hipZ ?? 0) + P[2] * k);
     for (let q = 0; q < N; q++) { const n = D.bones[q]; Q.fromArray(P, 3 + q * 4); if (upper < 1 && !LEGS.has(n)) Q.slerp(ONE, 1 - upper); b[n].quaternion.copy(Q); }
   }
 }

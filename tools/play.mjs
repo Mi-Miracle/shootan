@@ -1,12 +1,12 @@
 // Запускає гру власною програмою (tools/app, Electron). Якщо її не вдалося встановити, відкриває вікно браузера без вкладок.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = 5173, URL = `http://localhost:${PORT}/`; // збереження прив'язані до цієї адреси й до браузера, тому обидва не міняємо
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = realpathSync.native(join(dirname(fileURLToPath(import.meta.url)), '..')); // повний шлях: за скороченим (C:\Users\ІМ'Я~1) Vite вважає власні файли чужими й не віддає їх
 
 /** Програма з рядка реєстру: "C:\...\chrome.exe" --single-argument %1 */
 export const exeOf = (cmd) => /"([^"]+\.exe)"/i.exec(cmd)?.[1] ?? /(\S+\.exe)/i.exec(cmd)?.[1] ?? null;

@@ -3,6 +3,7 @@ import { P, ball, cyl, merge, MATS } from './parts.js';
 import { BedView, StashView } from './garden3d.js';
 import { CampView } from './campfire3d.js';
 import { HobView } from './homeware3d.js';
+import { clodGeo } from './clods3d.js';
 import { Flame, flameMat } from './flame.js';
 import { itemKey, itemModel } from './items3d.js';
 import { HotSigns } from './hotsigns.js';
@@ -80,7 +81,7 @@ export class World3D {
     for (const [id, q] of this.pools) if (!lit2.has(id)) { this.scene.remove(q); this.pools.delete(id); }
     for (const s of world.smokes ?? []) { const R = smokeSize(s); if (R > 0.2 && Math.random() < dt * 11 && Math.hypot(s.x - cam.x, s.z - cam.z) < 120) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * R * 0.75; fx.smoke(s.x + Math.cos(a) * r, s.y + 0.4 + Math.random() * 1.7, s.z + Math.sin(a) * r, Math.random() < 0.5 ? '#d9d8d2' : '#c4c5c1', 2.1, 4.6, 0.1, 1); } }
     for (const c of world.clouds ?? []) if (Math.random() < dt * 14 && Math.hypot(c.x - cam.x, c.z - cam.z) < 90) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * c.r * 0.8; fx.smoke(c.x + Math.cos(a) * r, c.y - 0.2 + Math.random() * 0.9, c.z + Math.sin(a) * r, Math.random() < 0.5 ? '#8fa03c' : '#6f7d2e', 1.1, 2.6, 0.12, 0.34 * Math.min(1, c.t / 3)); }
-    const seen = new Set(); for (const s of world.stones) { seen.add(s.id); let m = this.stones.get(s.id); if (!m) { m = new THREE.Mesh(s.kind === 'quill' ? (this.quillGeo ??= itemModel({ item: 'quill', count: 1 }).children[0].geometry) : this.stoneGeo, MATS); if (s.kind === 'quill') m.scale.setScalar(1.7); m.castShadow = true; this.scene.add(m); this.stones.set(s.id, m); } m.position.set(s.x, s.y + 0.03, s.z); if (s.kind === 'quill') { if (!s.grounded) m.rotation.set(Math.atan2(s.vy, Math.hypot(s.vx, s.vz)), Math.atan2(-s.vx, -s.vz), 0, 'YXZ'); } else if (!s.grounded) m.rotation.x += dt * 12; }
+    const seen = new Set(); for (const s of world.stones) { seen.add(s.id); let m = this.stones.get(s.id); if (!m) { m = s.soil ? new THREE.Mesh(clodGeo(s.soil, s.kind === 'clod' ? 0 : 1 + s.id % 2), MATS) : new THREE.Mesh(s.kind === 'quill' ? (this.quillGeo ??= itemModel({ item: 'quill', count: 1 }).children[0].geometry) : this.stoneGeo, MATS); if (s.kind === 'quill') m.scale.setScalar(1.7); m.castShadow = true; this.scene.add(m); this.stones.set(s.id, m); } m.position.set(s.x, s.y + 0.03, s.z); if (s.kind === 'quill') { if (!s.grounded) m.rotation.set(Math.atan2(s.vy, Math.hypot(s.vx, s.vz)), Math.atan2(-s.vx, -s.vz), 0, 'YXZ'); } else if (!s.grounded) { m.rotation.x += dt * (s.kind === 'clod' ? 5 : 12); if (s.kind === 'clod' && Math.random() < dt * 40) fx.matter(s, s.soil === 'stone' ? 'concrete' : 'ground', 2); } }
     for (const [id, m] of this.stones) if (!seen.has(id)) { this.scene.remove(m); this.stones.delete(id); }
   }
 }

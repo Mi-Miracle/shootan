@@ -56,7 +56,7 @@ import { VEHICLES, DRIVE, DRIVES, carDistance, carTrouble, makeCar, mountTrouble
 import { cheat, stepFly, topUp } from './cheats.js';
 import { generateWorld } from './worldgen.js';
 import { ZoneLife } from './zonelife.js';
-import { burst, stepClouds, stepHaze, stoneHits } from './mutants.js';
+import { burst, crumble, stepClouds, stepHaze, stoneHits } from './mutants.js';
 import { KINDS, fillBody, makePack, rollZombie, separateZombies, stepZombie } from './zombies.js';
 
 const COOKED = new Set(Object.values(ITEMS).map((d) => d.cooked).filter(Boolean)); // смажене й варене власноруч
@@ -944,7 +944,7 @@ export class World {
     for (const s of this.stones) {
       s.t += dt; if (s.by && !s.grounded && s.hits < 1 && stoneHits(this, s)) { s.t = 9; continue; } const l = Math.hypot(s.vx, s.vy, s.vz) || 1, h = s.grounded ? null : col.raycast(s.x, s.y, s.z, s.vx / l, s.vy / l, s.vz / l, l * dt + 0.05);
       if (!s.grounded) for (const q of panesOnRay(this, s.x, s.y, s.z, s.vx / l, s.vy / l, s.vz / l, h ? h.t : l * dt + 0.05)) if (q.mat === 'glass') { smash(this, q.id, s.vx / l, s.vz / l, 4); s.vx *= 0.75; s.vz *= 0.75; }
-      if (h) { s.hits++; this.noise(s.x, s.z, SENSES.stone / s.hits); this.emit({ type: 'stone', x: s.x, y: s.y, z: s.z, k: 1 / s.hits }); if (h.kind === 'ground') { s.vy = Math.abs(s.vy) * 0.35; s.vx *= 0.5; s.vz *= 0.5; } else { s.vx *= -0.3; s.vz *= -0.3; } if (s.hits > 3) s.grounded = true; }
+      if (h) { s.hits++; if (s.soil) { crumble(this, s); continue; } this.noise(s.x, s.z, SENSES.stone / s.hits); this.emit({ type: 'stone', x: s.x, y: s.y, z: s.z, k: 1 / s.hits }); if (h.kind === 'ground') { s.vy = Math.abs(s.vy) * 0.35; s.vx *= 0.5; s.vz *= 0.5; } else { s.vx *= -0.3; s.vz *= -0.3; } if (s.hits > 3) s.grounded = true; }
       else if (!s.grounded) { s.vy -= 12 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; }
     }
     this.stones = this.stones.filter((s) => s.t < 8);

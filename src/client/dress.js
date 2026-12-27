@@ -62,6 +62,20 @@ export function dress(b, to, tints) {
     if (!metal) { const B = wall === 'wood' ? 'trim' : mat; plate(S, B, -S.half - out, S.half + out, top - 0.1, top + 0.14, out + 0.012, { ...o, under: true }); }
   }
 
+  const slot = (p) => { const q = [p.x - b.x, p.z - b.z], x = q[0] * c - q[1] * s, z = q[0] * s + q[1] * c, S = near(z, EZ - t) ? sides[0] : near(x, EX - t) ? sides[1] : near(-z, EZ - t) ? sides[2] : near(-x, EX - t) ? sides[3] : null; return S && { S, u: S === sides[0] ? x : S === sides[1] ? -z : S === sides[2] ? -x : z, y: p.y - b.y, w: p.w, h: p.h }; }, wins = b.panes.map(slot).filter(Boolean);
+  /** Шар на стіні з вирізами під вікна. */
+  const coat = (S, mat, u0, u1, y0, y1, out, o) => { let u = u0; const strip = (a, e, l, r) => { if (e - a > 0.02 && r - l > 0.02) plate(S, mat, a, e, l, r, out, { ...o, under: true }); }; for (const p of wins.filter((q) => q.S === S && q.y > y0 && q.y < y1 && q.u + q.w / 2 > u0 && q.u - q.w / 2 < u1).sort((q, r) => q.u - r.u)) { const a = Math.max(u0, p.u - p.w / 2 - 0.05), e = Math.min(u1, p.u + p.w / 2 + 0.05); strip(u, a, y0, y1); strip(a, e, y0, p.y - p.h / 2 - 0.07); strip(a, e, p.y + p.h / 2 + 0.04, y1); u = e; } strip(u, u1, y0, y1); };
+  if (b.type === 'panel' && wall === 'panel') {
+    // Квартири, утеплені пінопластом: кожна свого кольору. Шви між плитами, замазані бітумом
+    const WARM = [[0.86, 0.78, 0.58], [0.62, 0.72, 0.6], [0.8, 0.6, 0.5], [0.58, 0.68, 0.76], [0.8, 0.79, 0.74], [0.78, 0.64, 0.36]], floors = Math.round((top - 0.8) / 3), painted = b.props.some((p) => /^mural/.test(p.type));
+    for (const [i, S] of sides.entries()) { if (!i || !S.runs) continue; const W0 = i === 2 ? 7.5 : 6, n = Math.round((S.half - t) * 2 / W0); if (i === 3 && painted) continue; for (let f = 1; f < floors; f++) for (let k = 0; k < n; k++) { const q = h(200 + i * 97 + f * 13 + k); if (q > 0.13) continue; coat(S, 'plasterW', -S.half + (k ? k * W0 + t : 0), k === n - 1 ? S.half : -S.half + (k + 1) * W0 + t, f * 3 + 0.1, f * 3 + 3.1, 0.06, { tint: px(WARM[Math.floor(q / 0.13 * 5.99)]) }); } }
+    for (const [i, S] of sides.entries()) if (S.runs) { const A = W(S.at(0, 0, 0)), B = W(S.at(1, 0, 0)), ax = Math.abs(B[0] - A[0]) > 0.5 ? 0 : 2, dir = Math.sign(B[ax] - A[ax]); for (let g = Math.ceil((A[ax] - S.half) / 3) * 3; g < A[ax] + S.half; g += 3) { const u = (g - A[ax]) * dir; if (Math.abs(u) > S.half - 0.3) continue; for (let f = 1; f < floors; f++) if (h(700 + i * 31 + g * 3 + f * 7) < 0.2 && !wins.some((p) => p.S === S && Math.abs(p.u - u) < p.w / 2 + 0.12 && Math.abs(p.y - f * 3 - 1.6) < 1.6)) { const e = 0.07 + h(g + f) * 0.05, y = f * 3 + 0.1; plate(S, 'concrete', u - e, u + e, y + h(g * 2 + f) * 0.7, y + 3 - h(g * 3 + f) * 0.6, 0.012, { tint: px([0.2, 0.19, 0.18]), fine: true }); } } }
+  }
+  if (!b.slim && /^plaster|brick/.test(wall)) for (let i = 0; i < 5; i++) { // латки цементу
+    const S = sides[i % 4]; if (!S.runs || h(300 + i) > 0.55) continue; const u = (h(310 + i) - 0.5) * 2 * (S.half - 0.9), y = 0.75 + h(320 + i) * 1.3, w = 0.18 + h(330 + i) * 0.25, k = 0.16 + h(340 + i) * 0.22; if (wins.some((p) => p.S === S && Math.abs(p.u - u) < p.w / 2 + 0.7 + w && Math.abs(p.y - y) < p.h / 2 + k + 0.25) || !S.runs.some(([a, e]) => u - w > a && u + w < e)) continue;
+    face('trim', [...Array(9)].map((_, j) => { const a = j / 9 * 6.283, r = 0.75 + h(350 + i * 9 + j) * 0.35; return S.at(u + Math.cos(a) * w * r, y + Math.sin(a) * k * r, 0.008); }), { tint: px([0.6, 0.58, 0.53]), fine: true });
+  }
+
   // Вікна: відлив надворі, сандрик над вікном у хатах
   for (const p of b.panes) {
     const q = [p.x - b.x, p.z - b.z], x = q[0] * c - q[1] * s, z = q[0] * s + q[1] * c, y = p.y - b.y, S = near(z, EZ - t) ? sides[0] : near(x, EX - t) ? sides[1] : near(-z, EZ - t) ? sides[2] : near(-x, EX - t) ? sides[3] : null; if (!S) continue;
@@ -88,6 +102,9 @@ export function dress(b, to, tints) {
       const a0 = -A + i * 2 * A / n, a1 = a0 + 2 * A / n, f0 = j / 2, f1 = f0 + 0.5, q = [mid(a0, k, f0), mid(a1, k, f0), mid(a1, k, f1), mid(a0, k, f1)], uv = [[a0 * k, f0 * slope], [a1 * k, f0 * slope], [a1 * k, f1 * slope], [a0 * k, f1 * slope]], und = q.map((v) => [v[0], v[1] - th, v[2]]), rev = k < 0;
       face(r.mat, rev ? [...q].reverse() : q, { uv: rev ? [...uv].reverse() : uv }); face(big && sheet ? r.mat : 'planks', rev ? und : [...und].reverse(), { uv: rev ? uv : [...uv].reverse() });
     }
+    // Латки на даху: шматок бляхи, а то й дірка, крізь яку видно лати
+    if (!big && r.mat !== 'metal') for (let i = 0; i < 3; i++) { if (h(400 + i) > 0.62) continue; const k = h(410 + i) > 0.5 ? 1 : -1, w = 0.35 + h(420 + i) * 0.45, a = (h(430 + i) - 0.5) * 2 * (A - w - 0.4), f0 = 0.14 + h(440 + i) * 0.45, f1 = f0 + 0.16 + h(450 + i) * 0.16, hole = i === 2, up = hole ? 0.018 : 0.034, tilt = (h(460 + i) - 0.5) * 0.12, q = [[a - w, f0], [a + w, f0 + tilt], [a + w, f1 + tilt], [a - w, f1]].map(([p, f]) => { const v = mid(p, k, f); return [v[0], v[1] + up, v[2]]; }); if (b.props.some((p) => p.type === 'chimney' && (() => { const dx = p.x - b.x, dz = p.z - b.z, x = dx * c - dz * s, z = dx * s + dz * c; return Math.hypot((along ? x : -z) - a, (along ? z : x) - k * B * (1 - f0)) < 1.4; })())) continue;
+      face(hole ? 'planks' : h(470 + i) > 0.5 ? 'metal' : 'rust', k < 0 ? q.reverse() : q, { tint: hole ? px([0.16, 0.13, 0.1]) : px([0.9, 0.9, 0.9]), fine: true }); }
     // Гребінь: бляшана накривка або ряд гребеневих черепиць
     const cap = r.mat === 'roofR' ? 'roofR' : r.mat === 'roofB' ? 'metal' : r.mat; for (let i = 0; i < n; i++) { const a0 = -A - 0.02 + i * (2 * A + 0.04) / n, a1 = a0 + (2 * A + 0.04) / n, Y0 = ridge(Math.max(-A, a0)), Y1 = ridge(Math.min(A, a1)), w = 0.17, dr = w * (y1 - y0) / B; for (const k of [-1, 1]) { const q = [P(a0, Y0 - dr + 0.03, k * w), P(a1, Y1 - dr + 0.03, k * w), P(a1, Y1 + 0.045, 0), P(a0, Y0 + 0.045, 0)]; face(cap, k < 0 ? q.reverse() : q); } }
     for (const k of [-1, 1]) { // торці, лобові дошки, підшивка, ринва

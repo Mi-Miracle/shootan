@@ -676,6 +676,7 @@ test('Мутанти: зникає, стрибає, тисне на голову
   z = put1('leaper', 7); z.leapIn = 0; let up = 0; run(w, 0.1); for (let i = 0; i < 60; i++) { w.step(); up = Math.max(up, z.y - p.y); } assert.ok(up > 0.5, `стрибнув ${up}`); assert.ok(p.hp < 100, 'дістав');
   z = put1('whisper', 12); p.psy = 0; run(w, 5); assert.ok(p.psy > 0.8 && p.hp < 95, `${p.psy} ${p.hp}`); p.meds.calm = 60; run(w, 4); assert.ok(p.psy < 0.1); delete p.meds.calm;
   z = put1('bloat', 6); w.hurtZombie(z, 9999, p, 0, 0, false); assert.equal(w.clouds.length, 1); assert.ok(z.cargo.some((i) => i.item === 'bilesac')); run(w, 16); assert.equal(w.clouds.length, 0);
-  z = put1('hurler', 14); z.liftIn = 0; run(w, 3); assert.ok(p.hp < 100, `каміння ${p.hp}`);
+  z = put1('hurler', 14); w.drainEvents(); z.liftIn = 0; run(w, 3); assert.ok(p.hp < 100, `брила ${p.hp}`); { const l = w.drainEvents(), at = (t) => l.findIndex((q) => q.type === t); assert.ok(at('dig') >= 0 && at('dig') < at('hurl') && at('hurl') < at('clod'), 'вирвав, кинув, розбилася'); assert.ok(['earth', 'stone'].includes(l[at('dig')].soil)); assert.ok(!w.stones.some((q) => q.soil && q.grounded), 'на землі не лежить'); }
+  z = put1('hurler', 14); z.liftIn = 0; for (let i = 0; i < 90 && !(z.lift > 0); i++) w.step(); assert.ok(z.lift > 0); w.drainEvents(); w.stones = []; w.hurtZombie(z, 10, p, 0, 1, false); assert.ok(z.stun > 0); w.step(); assert.equal(z.lift, 0); run(w, 0.4); assert.ok(!w.drainEvents().some((q) => q.type === 'hurl'), 'влучили: упустив');
   let n = 0; for (let i = 0; i < 400; i++) if (KINDS[rollZombie(w, p.x, p.z, 'redforest').kind].mutant) n++; assert.ok(n > 40 && n < 130, `${n}`);
 });

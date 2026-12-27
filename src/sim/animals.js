@@ -1,7 +1,7 @@
 import { fence, havenAt } from './haven.js';
 import { deed } from './journal.js';
 import { flames } from './camp.js';
-import { BEASTS, fury, hears, plate, stepQuills } from './beasts.js';
+import { BEASTS, fury, hears, plate, stepQuills, stepRam } from './beasts.js';
 import { ANIMALS, PLAYER } from './config.js';
 import { spotsNear } from './radiation.js';
 import { sees, wrap } from './senses.js';
@@ -74,11 +74,11 @@ export function stepAnimal(world, a, dt) {
   let speed = 0, gx = a.tx, gz = a.tz;
   if (a.state === 'attack') {
     const q = world.players.get(a.target); if (!q?.alive || a.timer < 0) { a.state = 'graze'; a.timer = 2; } else {
-      const l = Math.hypot(q.x - a.x, q.z - a.z), car = q.vehicle !== null, reach = S.r + 1, mad = fury(a); gx = q.x; gz = q.z; speed = l > reach * 0.8 ? S.run * mad : 0; const aim = S.quills ? stepQuills(world, a, q, l, dt) : null; if (aim) ({ gx, gz, speed } = aim);
+      const l = Math.hypot(q.x - a.x, q.z - a.z), car = q.vehicle !== null, reach = S.r + 1, mad = fury(a); gx = q.x; gz = q.z; speed = l > reach * 0.8 ? S.run * mad : 0; const aim = S.quills ? stepQuills(world, a, q, l, dt) : S.shell ? stepRam(world, a, q, l, dt) : null; if (aim) ({ gx, gz, speed } = aim);
       // Вовки кружляють між укусами
       if (S.pack && a.cool > 0.2 && l < 6) { const s = a.seed > 0.5 ? 1 : -1; gx = q.x + (a.z - q.z) * s + (a.x - q.x) * 0.9; gz = q.z - (a.x - q.x) * s + (a.z - q.z) * 0.9; speed = S.run * 0.6; }
       if (car && l < 5) flee(q.x, q.z, 5);
-      else if (l < reach && a.cool < 0 && Math.abs(q.y - a.y) < 1.4) { a.cool = S.double && !a.again ? 0.45 : r.range(1.3, 2.2) / mad; a.again = S.double && !a.again; a.bite = 0.35; world.emit({ type: 'bite', kind: a.type, x: a.x, y: a.y, z: a.z }); world.hurt(q, r.range(...S.bite) * mad, a.type, r.chance(0.3), a); if (S.knock) { q.vx += (q.x - a.x) / l * S.knock; q.vz += (q.z - a.z) / l * S.knock; if (S.guard && r.chance(0.5)) flee(q.x, q.z, 5); } }
+      else if (l < reach && a.cool < 0 && !(a.gasp > 0) && Math.abs(q.y - a.y) < 1.4) { a.cool = S.double && !a.again ? 0.45 : r.range(1.3, 2.2) / mad; a.again = S.double && !a.again; a.bite = 0.35; world.emit({ type: 'bite', kind: a.type, x: a.x, y: a.y, z: a.z }); world.hurt(q, r.range(...S.bite) * mad, a.type, r.chance(0.3), a); if (S.knock) { q.vx += (q.x - a.x) / l * S.knock; q.vz += (q.z - a.z) / l * S.knock; if (S.guard && r.chance(0.5)) flee(q.x, q.z, 5); } }
     }
   } else if (a.state === 'flee') { speed = S.run * (a.hp < S.hp * 0.4 ? 0.62 : 1); if (a.timer < 0 || Math.hypot(gx - a.x, gz - a.z) < 2) { a.state = 'graze'; a.timer = r.range(2, 5); a.homeX = a.x; a.homeZ = a.z; a.tx = a.x; a.tz = a.z; } }
   else if (a.state === 'alert') { if (a.timer < 0) { a.state = 'graze'; a.tx = a.x; a.tz = a.z; a.timer = 2; } }

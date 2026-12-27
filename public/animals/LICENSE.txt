@@ -1,0 +1,18 @@
+Готові моделі звірів. Звичайні звірі мають ліцензію CC0 1.0 (суспільне надбання):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Узято з https://opengameart.org/content/<сторінка>, переведено в мірки гри скриптом tools/animals/bake.py:
+  old-deer-male, deer-female, rabbit-0, chicken-animated (Snabisch): олень, лань, заєць, курка; лось зроблено з лані
+  rooster-animated (abdolama): півень
+  rigged-horse (Iconoclast): кінь
+  wolf-1 (Duion2): вовк, з нього ж пес і лисиця
+  auroch-male-and-female (Duion2): корова
+  white-bear-low-poly: ведмідь
+Рухи оленя (їжа, огляд, смерть), зайця, курки й півня записали автори моделей; решту складає tools/animals/gait.py.
+
+Мутовані звірі. Тут не все CC0: де вказано CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), автора вказувати обов'язково.
+  ratwolf, Щурвовк: evil-giant-rat, CC0
+  twinwolf, Двоголов: зі згаданого вовка; humpbear, Горбань: зі згаданого ведмедя; glowdeer, Світляк: зі згаданого оленя (CC0)
+  quilldog, Голкопес: nightmare-hound, автор Tozan, CC-BY 3.0; змінено барву, додано голки, скелет і рухи
+  shellback, Панцирник: beast-02 (chitinous beast), автор Duion2, CC-BY 3.0; змінено барву, додано скелет і рухи
+Кабан і сліпий січкар власні: форма в tools/animals/ours.mjs.

@@ -105,28 +105,49 @@ Object.assign(DEFS, { paperA: [painters.wallpaper('#a99f7c', '#6f6a45', 'flower'
 const BUMP = { tar: 2, panel: 1.6, rust: 2, balcony: 2, asphalt: 1, brick: 3, roofR: 4, roofG: 4, roofB: 4, wood: 2.5, floor: 1.5, metal: 2, concrete: 1, furn: 1.5, crate: 2 };
 
 /** Час на стінах: великі плями, патьоки від дощу, сирість знизу. Ламає повтор текстури, бо рахується в координатах світу. */
-const AGED = new Set(['plasterW', 'plasterY', 'plasterB', 'brick', 'panel', 'concrete', 'tileW', 'tileB', 'paintG', 'wood', 'rust', 'metal', 'tar', 'trim', 'paperA', 'paperB', 'paperC', 'paperD', 'floor', 'lino', 'balcony']), PEEL = { plasterW: '.52,.5,.46', plasterY: '.5,.47,.41', plasterB: '.47,.46,.43', paperA: '.42,.4,.35', paperB: '.42,.4,.35', paperC: '.42,.4,.35', paperD: '.42,.4,.35', paintG: '.47,.45,.4', tileW: '.3,.29,.27', tileB: '.3,.29,.27' };
+const AGED = new Set(['plasterW', 'plasterY', 'plasterB', 'brick', 'panel', 'concrete', 'tileW', 'tileB', 'paintG', 'wood', 'rust', 'metal', 'tar', 'trim', 'paperA', 'paperB', 'paperC', 'paperD', 'floor', 'lino', 'balcony', 'planks', 'stone', 'roofR', 'roofG', 'roofB']), PEEL = { plasterW: '.52,.5,.46', plasterY: '.5,.47,.41', plasterB: '.47,.46,.43', paperA: '.42,.4,.35', paperB: '.42,.4,.35', paperC: '.42,.4,.35', paperD: '.42,.4,.35', paintG: '.47,.45,.4', tileW: '.3,.29,.27', tileB: '.3,.29,.27' };
 function aged(m, name) {
-  const peel = PEEL[name];
+  const peel = PEEL[name], brick = /^plaster/.test(name) && WALLS.get('brick'), roof = /^roof/.test(name);
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAge; varying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAge = (modelMatrix * vec4(position, 1.)).xyz; vUp = abs(normal.y);');
+    if (brick) { s.uniforms.uBrick = { value: brick }; s.uniforms.uBrickN = { value: WALLS.get('brick_n') }; }
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float base; varying vec3 vAge; varying float vUp, vLow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLow = position.y - base; vAge = (modelMatrix * vec4(position, 1.)).xyz; vUp = abs(normal.y);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vAge; varying float vUp;
+varying vec3 vAge; varying float vUp, vLow; ${brick ? 'uniform sampler2D uBrick, uBrickN;' : ''} float bare = 0.;
 float aH(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float aN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(aH(i), aH(i+vec2(1,0)), f.x), mix(aH(i+vec2(0,1)), aH(i+1.), f.x), f.y); }`).replace('#include <map_fragment>', `#include <map_fragment>
 { vec2 q = vUp > .5 ? vAge.xz : vec2(vAge.x + vAge.z, vAge.y); float big = aN(q * .37 + 7.), mid = aN(q * 1.6 + 31.), fine = aN(q * 7.), runs = vUp > .5 ? .5 : aN(vec2(q.x * 3.1, q.y * .16)) * aN(vec2(q.x * 11., q.y * .5));
   diffuseColor.rgb *= .8 + .34 * big; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.52, .48, .4), smoothstep(.36, .76, runs) * .6);
-  ${peel ? `float pv = big * .4 + mid * .3 + aN(q * 4.3) * .17 + fine * .08 + aN(q * 19.) * .07, pe = smoothstep(.655, .672, pv), rimP = smoothstep(.635, .66, pv) - pe; diffuseColor.rgb = mix(diffuseColor.rgb * (1. - rimP * .35), pow(vec3(${peel}), vec3(2.2)) * (.7 + .5 * fine) * (.8 + .4 * mid), pe);` : ''}
+  ${peel ? `float pv = big * .4 + mid * .3 + aN(q * 4.3) * .17 + fine * .08 + aN(q * 19.) * .07, pe = smoothstep(.655, .672, pv), rimP = smoothstep(.635, .66, pv) - pe; diffuseColor.rgb = mix(diffuseColor.rgb * (1. - rimP * .35), ${brick ? 'texture2D(uBrick, vMapUv * 1.37).rgb * 1.15' : `pow(vec3(${peel}), vec3(2.2))`} * (.7 + .5 * fine) * (.8 + .4 * mid), pe); bare = pe;` : ''}
+  ${name === 'panel' ? 'diffuseColor.rgb *= .84 + .3 * aH(floor(vMapUv) + floor(vAge.xz / 40.));' : ''}
+  ${roof ? 'float mo = smoothstep(.52, .74, mid * .5 + big * .35 + fine * .2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .085, .035) * (.6 + fine), mo * .5);' : `float gr = smoothstep(1.05, .02, vLow - mid * .5 + fine * .12) * step(-60., vLow) * (1. - step(.5, vUp)); diffuseColor.rgb *= 1. - .5 * gr; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07, .082, .035) * (.7 + .5 * fine), gr * smoothstep(.45, .7, big * .6 + mid * .4) * .6);`}
   if (vUp > .5) diffuseColor.rgb *= .78 + .36 * mid; }`);
+    if (brick) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nif (bare > .5) { vec3 bn = texture2D(uBrickN, vMapUv * 1.37).xyz * 2. - 1.; normal = normalize(tbn * bn); }\n#endif');
   };
-  m.customProgramCacheKey = () => `aged${peel ?? ''}`; return snowy(m);
+  m.customProgramCacheKey = () => `aged${peel ?? ''}${brick ? 'b' : ''}${roof ? 'r' : ''}${name === 'panel' ? 'p' : ''}`; return snowy(m);
 }
+/**
+ * Фактури стін і дахів зі знімків: public/walls (звідки взято: LICENSE.txt там само, збирає tools/walls/bake.py).
+ * Матеріал: [знімок, метрів на повтор, барва, сила рельєфу]. Чого тут немає, те малюють painters. Поки знімків не завантажено (тести, старі сторінки), теж вони.
+ */
+const PHOTO = {
+  plasterW: ['plaster', 2.6, '#e6e0d0', 0.42], plasterY: ['plaster', 2.6, '#e0c078', 0.42], plasterB: ['plaster', 2.6, '#9db4b6', 0.42], brick: ['brick', 1.35, '#ffffff', 1], wood: ['wood', 1.15, '#ffffff', 1], planks: ['planks', 1.7, '#ffffff', 1], stone: ['stone', 1.9, '#ffffff', 1.1],
+  floor: ['floor', 1.9, '#ffe9d2', 0.8], concrete: ['concrete', 3, '#d8d6cc', 0.9], ceil: ['ceil', 2.6, '#d2c9b6', 0.8], dirt: ['dirt', 2.6, '#ffffff', 1], roofR: ['tiles', 1.7, '#ffffff', 1.1], roofB: ['slate', 2.3, '#ffffff', 1], roofG: ['sheet', 2.2, '#9db59c', 1],
+  metal: ['sheet', 2.4, '#d4dadb', 1], rust: ['rust', 3, '#ffffff', 1], panel: ['panel', 3, '#f2efe4', 1], balcony: ['balcony', 1.8, '#ffffff', 0.9], tar: ['tar', 4, '#ffffff', 1], asphalt: ['asphalt', 4, '#ffffff', 1],
+}, WALLS = new Map();
+/** Завантажити знімки. Викликати до першої побудови мапи. */
+export async function loadWalls(base = `${import.meta.env?.BASE_URL ?? '/'}walls/`) {
+  await Promise.all([...new Set(Object.values(PHOTO).map((p) => p[0]))].flatMap((n) => [n, `${n}_n`]).map(async (n) => {
+    if (WALLS.has(n)) return; const r = await fetch(`${base}${n}.webp`); if (!r.ok) throw new Error(`Немає ${n}.webp`);
+    const t = new THREE.Texture(await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!n.endsWith('_n')) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; WALLS.set(n, t);
+  }));
+}
+/** Матеріали споруд. Кожна вершина несе відтінок своєї будівлі (color) і висоту землі під стіною (base): їх ставить Faces у scenery.js. */
 export function makeMaterials() {
   const out = {};
-  for (const [k, [paint, tile]] of Object.entries(DEFS)) {
-    const m = new THREE.MeshLambertMaterial({ map: tex(canvas(512, paint)) });
-    if (BUMP[k]) { m.bumpMap = m.map; m.bumpScale = BUMP[k]; }
-    m.userData.tile = tile; out[k] = AGED.has(k) ? aged(m, k) : snowy(m);
+  for (const k of new Set([...Object.keys(DEFS), ...Object.keys(PHOTO)])) {
+    const [paint, tile] = DEFS[k] ?? DEFS.wood, f = PHOTO[k], photo = f && WALLS.get(f[0]), m = new THREE.MeshLambertMaterial({ map: photo ?? tex(canvas(512, paint)), vertexColors: true });
+    if (photo) { m.color.set(f[2]); m.normalMap = WALLS.get(`${f[0]}_n`); m.normalScale.setScalar(f[3]); } else if (BUMP[k]) { m.bumpMap = m.map; m.bumpScale = BUMP[k]; }
+    m.userData.tile = photo ? f[1] : tile; out[k] = AGED.has(k) ? aged(m, k) : snowy(m);
   }
   return out;
 }

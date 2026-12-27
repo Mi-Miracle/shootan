@@ -1,0 +1,11 @@
+Готові моделі мутантів. Перероблено для гри скриптом tools/mutants/bake.py: інший скелет, мірки, поза спокою, менше трикутників, стиснуті фактури.
+Сторінки: https://opengameart.org/content/<сторінка>
+
+CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), автора вказувати обов'язково:
+  shade, Тінник: night-demon, автор Morgan Strauss (виклав adrix89)
+  leaper, Стрибун: thin zombie, автор Jules
+  hurler, Жбурляч: big guy, автор kfirmon
+
+CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/):
+  whisper, Шептун: horror-monster-0
+  bloat, Пухир: fatty

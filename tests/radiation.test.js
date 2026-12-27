@@ -57,7 +57,7 @@ test('Проба крові бачить те, чого не бачить доз
   p.dust = 80; use(w, p, 'decon'); assert.equal(Math.round(p.dust), 0); p.dust = 60; p.inner = 0; use(w, p, 'apple'); assert.ok(p.inner > 2, 'брудні руки'); p.inner = 0; p.dust = 0; use(w, p, 'hotsteak'); assert.ok(p.inner > 10);
   p.dust = 60; w.weather.rain = 1; p.open = 1; const d0 = p.dust; for (let i = 0; i < 200; i++) { w.weather.rain = 1; w.zombies = []; w.step(TICK); } assert.ok(p.dust < d0, 'дощ змиває');
 });
-test('Мутовані звірі: сліпий чує, двоголов кусає двічі, голкопес метає голки, горбань лютує', () => {
+test('Мутовані звірі: сліпий чує, двоголов кусає двічі, голкопес метає голки, горбань лютує, панцирник мчить і відсапується', () => {
   const [w, p] = fresh(), open = (x, z) => { const h = w.map.terrain.height(x, z); return h > 1.5 && !w.map.col.near(x, z - 7, 13).length && [[0, -14], [6, -7], [-6, -7]].every(([a, b]) => Math.abs(w.map.terrain.height(x + a, z + b) - h) < 1.5); };
   let far = null; for (let i = 0; !far && i < 4000; i++) { const x = p.x + Math.cos(i * 2.4) * i * 0.3, z = p.z + Math.sin(i * 2.4) * i * 0.3; if (open(x, z)) far = { x, z }; } assert.ok(far, 'рівна галявина'); // результат не має залежати від того, де з'явився гравець
   stand(w, p, far.x, far.z); assert.deepEqual(Object.keys(HERDS).sort(), Object.keys(BEASTS).sort());
@@ -67,6 +67,7 @@ test('Мутовані звірі: сліпий чує, двоголов кус�
   a = near('blindboar', 6); const hp = a.hp; hurtAnimal(w, a, 40, p, -Math.sin(a.yaw) * -1, -Math.cos(a.yaw) * -1); const front = hp - a.hp; a = near('blindboar', 6); hurtAnimal(w, a, 40, p, -Math.cos(a.yaw), Math.sin(a.yaw)); assert.ok(BEASTS.blindboar.hp - a.hp > front * 2, `лоб ${front}`);
   a = near('quilldog', 11); let shot = false; run(w, 6, () => { p.hp = 100; shot ||= w.stones.some((s) => s.kind === 'quill'); }); assert.ok(shot, 'голки');
   a = near('glowdeer', 3); run(w, 1); assert.ok(p.field > 0.1, `світляк ${p.field}`); a = near('humpbear', 30); hurtAnimal(w, a, a.hp * 0.7, p, 1, 0); assert.equal(a.type, 'humpbear'); assert.ok(a.hp > 0);
+  a = near('shellback', 11); const full = a.hp; hurtAnimal(w, a, 40, p, 0, 1); const hard = full - a.hp; assert.ok(hard < 15, `панцир ${hard}`); let ram = 0, soft = 0; run(w, 7, () => { p.hp = 100; p.alive = true; if (a.ram > 0) ram = Math.max(ram, Math.hypot(a.vx, a.vz)); if (a.gasp > 0 && !soft) { const h = a.hp; hurtAnimal(w, a, 20, p, 0, 1); soft = h - a.hp; } }); assert.ok(ram > 6, `ривок ${ram}`); assert.ok(soft > 25, `паща ${soft}`);
 });
 test('Збереження тримає радіацію, старе збереження відкривається', () => {
   const [w, p] = fresh(); Object.assign(p, { rad: 33, dust: 44, inner: 22 }); const data = JSON.parse(JSON.stringify(w.save())), open = (d) => { const v = new World({ seed: 5 }); assert.notEqual(v.load(d), false); if (!v.players.get(1)) v.addPlayer(1); return v; }, q = open(JSON.parse(JSON.stringify(data))).players.get(1); assert.equal(Math.round(q.dust), 44); assert.equal(Math.round(q.inner), 22);

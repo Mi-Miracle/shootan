@@ -17,6 +17,7 @@ import { PIT, mound } from '../sim/village.js';
 import './village3d.js';
 import { wreckGeo, wreckMats } from './vehicles3d.js';
 import { Crowd } from './lod.js';
+import { dress, palette } from './dress.js';
 
 let DETAIL = null;
 /** Земля з дрібною фактурою. paint: код, що домальовує поверхню (дороги великої мапи). */
@@ -37,10 +38,12 @@ export function groundMaterial(map, { uniforms = {}, head = '', paint = '' } = {
 }
 let MATS = null; const materials = () => { if (!MATS) { MATS = makeMaterials(); for (const m of [MATS.roofR, MATS.roofG, MATS.roofB]) m.side = THREE.DoubleSide; } return MATS; };
 /** Накопичує трикутники однієї поверхні без проміжних геометрій: у місті на ділянку припадають тисячі коробок. */
+const WHITE = [255, 255, 255];
 class Faces {
-  constructor(tile, ox, oz) { this.t = tile; this.ox = ox; this.oz = oz; this.y0 = 0; this.p = []; this.n = []; this.u = []; }
-  tri(x, y, z, nx, ny, nz) { const t = this.t, Y = y - this.y0, ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz); this.p.push(x - this.ox, y, z - this.oz); this.n.push(nx, ny, nz); if (ay > ax && ay > az) this.u.push(x / t, z / t); else if (ax > az) this.u.push(z / t, Y / t); else this.u.push(x / t, Y / t); }
-  geometry() { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), n)); return g; }
+  constructor(tile, ox, oz) { this.t = tile; this.ox = ox; this.oz = oz; this.y0 = 0; this.p = []; this.n = []; this.u = []; this.c = []; this.b = []; this.tint = WHITE; this.low = -1e4; }
+  /** tint: відтінок 0..255, low: де земля під стіною (для бруду внизу), u і v: власна розгортка. */
+  tri(x, y, z, nx, ny, nz, u, v) { this.c.push(...this.tint); this.b.push(this.low); const t = this.t, Y = y - this.y0, ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz); this.p.push(x - this.ox, y, z - this.oz); this.n.push(nx, ny, nz); if (u !== undefined) this.u.push(u, v); else if (ay > ax && ay > az) this.u.push(x / t, z / t); else if (ax > az) this.u.push(z / t, Y / t); else this.u.push(x / t, Y / t); }
+  geometry() { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['base', this.b, 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(a), n)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.c), 3, true)); return g; }
 }
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 // Кути грані f у порядку двох трикутників: номери вздовж x, y, z
@@ -48,39 +51,22 @@ const CORNERS = [[[1, 1, 1], [1, 0, 1], [1, 1, 0], [1, 0, 1], [1, 0, 0], [1, 1, 
 
 function* buildingMeshes(map, group, lods) {
   const mats = materials(), buckets = new Map(), CH = map.zone ? 128 : 170, ox = map.ox ?? 0, oz = map.oz ?? 0; let own = null, level = 0; // own: лише для цієї будівлі, видно зблизька; level: від якої висоти рахувати малюнок стін
-  const bucket = (mat, x, z) => { const to = own ?? buckets, k = own ? mat : `${mat}|${Math.floor((x + 500) / CH)}|${Math.floor((z + 500) / CH)}`; let f = to.get(k); if (!f) to.set(k, f = new Faces(mats[mat].userData.tile, ox, oz)); f.y0 = level; return f; };
+  const bucket = (mat, x, z) => { const to = own ?? buckets, k = own ? mat : `${mat}|${Math.floor((x + 500) / CH)}|${Math.floor((z + 500) / CH)}`; let f = to.get(k); if (!f) to.set(k, f = new Faces(mats[mat].userData.tile, ox, oz)); f.y0 = level; f.tint = tints[mat] ?? WHITE; f.low = low; return f; }, small = new Map(), fineBucket = (mat, x, z) => { const k = `${Math.floor((x + 500) / CH)}|${Math.floor((z + 500) / CH)}`; if (!small.has(k)) small.set(k, new Map()); const m = small.get(k); let f = m.get(mat); if (!f) m.set(mat, f = new Faces(mats[mat].userData.tile, ox, oz)); f.y0 = level; return f; }; let tints = {}, low = -1e4;
   const WALLS = ['plasterW', 'plasterY', 'plasterB', 'brick', 'wood', 'panel', 'tileW', 'tileB'], X = [0, 0], Y = [0, 0], Z = [0, 0];
   for (const b of map.buildings) {
     if (b.fence && !b.boxes.some((o) => o.mat !== 'hidden')) continue;
     level = b.slim ? b.y + 0.1 : 0; const I = b.inside, paper = b.paper ?? (I && (['house', 'bighouse'].includes(b.type) ? ['paperA', 'paperB', 'paperC', 'paperD'][Math.floor(hash2(b.x, b.z, 3) * 4)] : b.type === 'shop' ? 'plasterW' : null)), mine = new Map(), dark = b.slim ? new Faces(1, ox, oz) : null;
+    tints = palette(b); const ground = b.y;
     for (const o of b.boxes) {
       if (o.mat === 'hidden') continue; own = o.inner ? mine : null;
       const wall = paper && !o.ghost && !o.inner && o.minY < b.y + (b.h ?? 99) - 0.75 && WALLS.includes(o.mat), base = I && !o.inner && o.maxY < b.y + 0.2, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2; X[0] = o.minX; X[1] = o.maxX; Y[0] = o.minY; Y[1] = o.maxY; Z[0] = o.minZ; Z[1] = o.maxZ;
       for (let f = 0; f < 6; f++) { // усередині шпалери, зовні фасад, знизу цоколь
         const [nx, ny, nz] = SIDES[f]; let mat = o.mat; if (o.inner && ny && Y[1] - Y[0] > 2) continue; // торців високих перегородок не видно
         if (base) mat = f === 2 ? o.mat : 'concrete'; else if (wall) { const x = nx ? X[nx > 0 ? 1 : 0] : cx, z = nz ? Z[nz > 0 ? 1 : 0] : cz; if (x > I.minX + 0.01 && x < I.maxX - 0.01 && z > I.minZ + 0.01 && z < I.maxZ - 0.01) mat = paper; }
-        const to = bucket(mat, b.x, b.z); for (const [i, j, k] of CORNERS[f]) to.tri(X[i], Y[j], Z[k], nx, ny, nz);
+        low = o.inner || mat === paper || b.deep || b.den ? -1e4 : ground; const to = bucket(mat, b.x, b.z); for (const [i, j, k] of CORNERS[f]) to.tri(X[i], Y[j], Z[k], nx, ny, nz);
       }
     }
-    own = null;
-    for (const r of b.roofs) {
-      const w = r.w / 2, d = r.d / 2, along = r.w >= r.d, y0 = r.y - 0.05, y1 = r.y + r.h, th = 0.12;
-      const P = along
-        ? { a: [-w, y0, d], b: [w, y0, d], c: [w, y1, 0], e: [-w, y1, 0], f: [w, y0, -d], h: [-w, y0, -d] }
-        : { a: [w, y0, d], b: [w, y0, -d], c: [0, y1, -d], e: [0, y1, d], f: [-w, y0, -d], h: [-w, y0, d] };
-      const tri = [], gable = [], q = (t, A, B, C, D) => t.push(A, B, C, A, C, D), low = (v) => [v[0], v[1] - th, v[2]];
-      q(tri, P.a, P.b, P.c, P.e); q(tri, P.f, P.h, P.e, P.c);
-      q(tri, low(P.e), low(P.c), low(P.b), low(P.a)); q(tri, low(P.c), low(P.e), low(P.h), low(P.f));
-      q(tri, low(P.a), low(P.b), P.b, P.a); q(tri, low(P.f), low(P.h), P.h, P.f);
-      q(tri, low(P.b), low(P.c), P.c, P.b); q(tri, low(P.c), low(P.f), P.f, P.c); q(tri, low(P.e), low(P.a), P.a, P.e); q(tri, low(P.h), low(P.e), P.e, P.h);
-      const inset = (v) => along ? [Math.sign(v[0]) * (w - 0.45), v[1] - 0.06, v[2]] : [v[0], v[1] - 0.06, Math.sign(v[2]) * (d - 0.45)];
-      gable.push(inset(P.b), inset(P.f), inset(P.c), inset(P.h), inset(P.a), inset(P.e));
-      const c = [1, 0, -1, 0][b.rot], sn = [0, 1, 0, -1][b.rot];
-      for (const [mat, t] of [[r.mat, tri], [b.boxes.find((o) => o.mat !== 'floor' && o.mat !== 'ceil' && o.mat !== 'concrete' && o.mat !== 'dirt')?.mat ?? 'wood', gable]]) {
-        const to = bucket(mat, b.x, b.z), W = t.map(([x, y, z]) => [x * c + z * sn, y, z * c - x * sn]);
-        for (let i = 0; i < W.length; i += 3) { const [A, B, C] = [W[i], W[i + 1], W[i + 2]], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...nn) || 1; for (const p of [A, B, C]) to.tri(b.x + p[0], b.y + p[1], b.z + p[2], nn[0] / l, nn[1] / l, nn[2] / l); }
-      }
-    }
+    own = null; low = -1e4; dress(b, (mat, fine) => (fine ? fineBucket : bucket)(mat, b.x, b.z), tints);
     if (mine.size) { // зблизька справжні кімнати, здалеку темні вікна
       const near = []; for (const [mat, f] of mine) { const m = new THREE.Mesh(f.geometry(), mats[mat]); m.receiveShadow = true; group.add(m); near.push(m); }
       for (const p of b.panes) { const c = Math.cos(p.rot) * p.w / 2, s = -Math.sin(p.rot) * p.w / 2, h = p.h / 2, nx = Math.sin(p.rot), nz = Math.cos(p.rot); for (const k of [1, -1]) for (const [u, v] of k > 0 ? [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] : [[1, -1], [-1, -1], [-1, 1], [1, -1], [-1, 1], [1, 1]]) dark.tri(p.x + c * u, p.y + h * v, p.z + s * u, nx * k, 0, nz * k); }
@@ -90,6 +76,7 @@ function* buildingMeshes(map, group, lods) {
   }
   yield; let n = 0;
   for (const [k, f] of buckets) { const mesh = new THREE.Mesh(f.geometry(), mats[k.split('|')[0]]); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); if (f.p.length > 40000 || ++n % 4 === 0) yield; }
+  for (const [k, set] of small) { const [i, j] = k.split('|').map(Number), near = []; for (const [mat, f] of set) { const m = new THREE.Mesh(f.geometry(), mats[mat]); m.receiveShadow = true; group.add(m); near.push(m); } lods.push({ x: (i + 0.5) * CH - 500, z: (j + 0.5) * CH - 500, r: CH * 0.7, near, far: [], cut: 95, max: 9e9 }); yield; }
 }
 
 function jitter(g, amount, seed) {

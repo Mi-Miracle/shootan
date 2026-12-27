@@ -1,0 +1,36 @@
+# Перевіряє Shutan.bat на справжній Windows і викладає його для завантаження.
+name: Встановлення
+on:
+  pull_request:
+    paths: [Shutan.bat, play.bat, package-lock.json, 'tools/**', 'tests/windows/**', .github/workflows/setup.yml]
+  push:
+    branches: [master]
+    paths: [Shutan.bat, .github/workflows/setup.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: setup-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node tests/windows/setup.mjs
+  release:
+    if: github.ref == 'refs/heads/master'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view setup >/dev/null 2>&1 || gh release create setup --latest --title 'Шутан: встановлення' --notes 'Завантаж Shutan.bat і двічі клацни. Він сам поставить гру та ярлик. Далі гра оновлюється сама.'
+          gh release upload setup Shutan.bat --clobber

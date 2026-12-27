@@ -1,5 +1,7 @@
 import { TICK, VOICE } from '../sim/config.js';
 import { World } from '../sim/world.js';
+import { ITEMS } from '../sim/items.js';
+import { hasItem } from '../sim/inventory.js';
 import { havensOf } from '../sim/haven.js';
 import { PVP } from '../sim/mates.js';
 import { BYTES, DOWN, MARK, RADIO, UP, loudness, numOf, routes, unfold } from './voice.js';
@@ -95,7 +97,7 @@ export class Host {
 
   // ---------- знімок ----------
   view(kind, o) {
-    if (kind === 'p') return [...LOOKS.map((k) => [k, o[k]]), ['act', o.action?.type], ['down', Math.ceil(o.down ?? 0)], ['ads', !!o.input?.ads], ...Object.entries(o.gear).map(([s, it]) => [`gear.${s}`, it && bare(it)])];
+    if (kind === 'p') return [...LOOKS.map((k) => [k, o[k]]), ['act', o.action?.type], ['down', Math.ceil(o.down ?? 0)], ['ads', !!o.input?.ads || (o.input?.low === false && o.held !== null && !!hasItem(o, o.held) && !!ITEMS[hasItem(o, o.held).item].mag)], ...Object.entries(o.gear).map(([s, it]) => [`gear.${s}`, it && bare(it)])];
     if (kind === 'z') return Object.entries(o).filter(([k]) => !HIDE.z.has(k) && ((k !== 'cargo' && k !== 'pockets') || o.state === 'dead') && (o.side || (k !== 'tx' && k !== 'tz' && k !== 'vx' && k !== 'vz'))).map(([k, v]) => (k === 'face' ? [k, v && { id: v.id, name: v.name }] : k === 'attack' || k === 'load' || k === 'stun' ? [k, Math.round(Math.max(0, v) * 20) / 20] : k === 'deadFor' ? [k, Math.min(6, Math.round(v * 5) / 5)] : [k, v]));
     const H = HIDE[kind]; return Object.entries(o).filter(([k]) => !H?.has(k));
   }

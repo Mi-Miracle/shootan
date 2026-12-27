@@ -1,0 +1,55 @@
+/*
+ * Ютуб у магнітолі. Програвач це звичайна вбудована сторінка в рамці (iframe): чужий код живе лише в ній і до гри не дістається, а розмовляємо з нею повідомленнями.
+ * Що грає й відколи, лежить у v.radio (vid, t0), тож у всіх, хто сидить в авто, той самий ролик. Чути лише в салоні. Де є монітор (TRIMS.era 'new'), рамка лягає просто на нього, інакше її видно тільки в меню авто.
+ * Перелік роликів у кожного гравця свій, лежить у браузері.
+ */
+const KEY = 'shutan-tube', FROM = 'https://www.youtube-nocookie.com', MOST = 60, W = 640, H = 360, QUIET = 14000;
+/** Номер ролика з посилання будь-якого виду або null. */
+export function tubeId(text) {
+  const s = String(text ?? '').trim(); if (/^[\w-]{11}$/.test(s)) return s; let u; try { u = new URL(/^https?:/i.test(s) ? s : `https://${s}`); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, ''), id = host === 'youtu.be' ? u.pathname.split('/')[1] : host === 'youtube.com' || host === 'youtube-nocookie.com' ? u.searchParams.get('v') ?? /^\/(?:shorts|live|embed|v)\/([^/]+)/.exec(u.pathname)?.[1] : null; return /^[\w-]{11}$/.test(id ?? '') ? id : null;
+}
+const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
+/** Перелік роликів гравця: [{ id, name }]. */
+export const TUBE = { list: (() => { try { const l = JSON.parse(store()?.getItem(KEY) ?? '[]'); return Array.isArray(l) ? l.filter((q) => tubeId(q?.id) === q?.id && q.id).map((q) => ({ id: q.id, name: String(q.name ?? '').slice(0, 120) })).slice(0, MOST) : []; } catch { return []; } })(), state: 'off', name: '', at: 0, len: 0 };
+const save = () => { try { store()?.setItem(KEY, JSON.stringify(TUBE.list)); } catch { /* сховище зайняте: перелік лишиться до кінця гри */ } };
+export function keepTube(id, name = '') { const q = TUBE.list.find((o) => o.id === id); if (q) { if (!name || q.name === name) return; q.name = name.slice(0, 120); } else { TUBE.list.push({ id, name: name.slice(0, 120) }); if (TUBE.list.length > MOST) TUBE.list.shift(); } save(); }
+export function dropTube(id) { TUBE.list = TUBE.list.filter((q) => q.id !== id); save(); }
+/** Наступний після цього в переліку; один ролик грає по колу. */
+export function nextTube(id, d = 1) { const l = TUBE.list, i = l.findIndex((q) => q.id === id); return l.length ? l[(Math.max(i, d > 0 ? -1 : 0) + d + l.length) % l.length].id : id; }
+
+/** Чотири кути рамки w×h на чотирьох точках екрана (зліва згори за годинниковою) як matrix3d. */
+export function warp(w, h, [a, b, c, d]) {
+  const x1 = b[0] - c[0], y1 = b[1] - c[1], x2 = d[0] - c[0], y2 = d[1] - c[1], sx = a[0] - b[0] + c[0] - d[0], sy = a[1] - b[1] + c[1] - d[1], D = x1 * y2 - x2 * y1, g = (sx * y2 - x2 * sy) / D, k = (x1 * sy - sx * y1) / D;
+  return [(b[0] - a[0] + g * b[0]) / w, (b[1] - a[1] + g * b[1]) / w, 0, g / w, (d[0] - a[0] + k * d[0]) / h, (d[1] - a[1] + k * d[1]) / h, 0, k / h, 0, 0, 1, 0, a[0], a[1], 0, 1];
+}
+export class Tube {
+  /** root: куди класти рамку, act: дія гравця (перемкнути на наступний). */
+  constructor(root, act) {
+    this.box = Object.assign(document.createElement('div'), { className: 'tubebox', hidden: true }); root.append(this.box); this.act = act; this.key = null; this.f = null;
+    addEventListener('message', (e) => { if (!this.f || e.source !== this.f.contentWindow || e.origin !== FROM) return; let m; try { m = JSON.parse(e.data); } catch { return; } this.hear(m); });
+    addEventListener('blur', () => setTimeout(() => { if (this.f && document.activeElement === this.f) this.back = 900; }, 0)); // клацнули в ролик: клавіші треба повернути грі
+  }
+  say(func, ...args) { this.f?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), FROM); }
+  hear(m) {
+    const i = m.info; this.heard = true; if (m.event === 'onError') { TUBE.state = 'bad'; return; } if (m.event !== 'infoDelivery' && m.event !== 'initialDelivery' || !i || typeof i !== 'object') return;
+    if (Number.isFinite(i.currentTime)) TUBE.at = i.currentTime; if (Number.isFinite(i.duration)) TUBE.len = i.duration; if (typeof i.videoData?.title === 'string' && i.videoData.title) { TUBE.name = i.videoData.title; if (this.mine) keepTube(this.vid, TUBE.name); }
+    if (Number.isFinite(i.playerState)) { if (i.playerState === 0 && !this.over) { this.over = true; const n = nextTube(this.vid); if (this.mine && n !== this.vid) this.act({ type: 'cabin', do: 'radio', what: 'tube', id: n }); else { this.over = false; this.say('seekTo', 0, true); this.say('playVideo'); } } TUBE.state = i.playerState === 1 ? 'on' : i.playerState === 2 ? 'still' : TUBE.state === 'on' ? 'on' : 'wait'; }
+  }
+  open(vid, from) {
+    this.close(); this.vid = vid; this.over = this.heard = false; this.since = performance.now(); this.vol = -1; Object.assign(TUBE, { state: 'wait', name: TUBE.list.find((q) => q.id === vid)?.name ?? '', at: from, len: 0 });
+    const f = (this.f = document.createElement('iframe')), q = new URLSearchParams({ autoplay: 1, controls: 0, disablekb: 1, enablejsapi: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, start: Math.floor(from), origin: location.origin });
+    Object.assign(f, { src: `${FROM}/embed/${vid}?${q}`, allow: 'autoplay; encrypted-media', referrerPolicy: 'strict-origin-when-cross-origin', width: W, height: H, title: 'Ролик у магнітолі' }); f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation'); f.onload = () => { f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), FROM); this.say('playVideo'); }; this.box.replaceChildren(f);
+  }
+  close() { if (!this.f) return; this.f.remove(); this.f = null; this.key = null; this.box.hidden = true; TUBE.state = 'off'; }
+  /** r: стан магнітоли (грає ютуб) або null. mine: чи цей гравець крутить магнітолу; spot: де показати ({ quad } кути монітора, { rect } місце в меню або null). */
+  update(r, ticks, { mine = true, volume = 1, spot = null } = {}, dt = 0) {
+    if (!r?.vid) return this.close(); this.mine = mine; const key = `${r.vid},${r.t0}`; if (key !== this.key) { this.open(r.vid, Math.max(0, ticks - (r.t0 ?? 0)) < 3 ? 0 : ticks - r.t0); this.key = key; }
+    if (!this.heard && performance.now() - this.since > QUIET) TUBE.state = 'mute'; else if (!this.heard && (this.knock = (this.knock ?? 0) - dt) < 0) { this.knock = 0.5; this.f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), FROM); }
+    const v = Math.round(Math.max(0, Math.min(1, volume)) * 100); if (v !== this.vol && this.heard) { this.vol = v; this.say('unMute'); this.say('setVolume', v); } if (this.back > 0 && (this.back -= dt * 1000) <= 0) { this.f.blur(); window.focus(); }
+    const B = this.box, S = B.style; B.hidden = false; if (!spot) { S.visibility = 'hidden'; return; } S.visibility = 'visible'; B.classList.toggle('panel', !!spot.rect);
+    if (spot.rect) { const { left, top, width } = spot.rect; S.transform = `translate(${left}px, ${top}px) scale(${width / W})`; } else S.transform = `matrix3d(${warp(W, H, spot.quad).map((n) => +n.toFixed(9)).join()})`;
+  }
+}
+/** Напис про ролик для магнітоли. */
+export const tubeWord = () => ({ off: '', wait: 'Завантажую ролик...', still: 'Зупинено: натисни на ролик у меню авто', bad: 'Цей ролик не дозволяють показувати поза сайтом, вибери інший', mute: 'Немає зв\'язку з Ютубом', on: '' })[TUBE.state] ?? '';

@@ -4,6 +4,7 @@ import { VEHICLES, live } from '../sim/vehicles.js';
 import { Sound } from './audio.js';
 import { MEDIA, askMedia, standBy, titleOf } from './media.js';
 import { at as here, serverAt } from './net.js';
+import { TUBE, tubeWord } from './tube.js';
 import { SONGS, TUNE_RATE, onAir, render } from './tunes.js';
 
 /*
@@ -57,10 +58,10 @@ export class CarRadio {
     for (const [v, range] of near) {
       const r = deckOf(v), from = srcOf(r), id = WAVES[r.st].id, air = from === 'fm' ? onAir(id, now()) : null, key = from !== 'fm' ? from : air ? `${id}${air.i}` : id; let o = this.decks.get(v.uid); if (from !== 'fm') askMedia();
       if (!o) { this.decks.set(v.uid, (o = this.chain())); o.air = c.createBufferSource(); o.air.buffer = S.noise; o.air.loop = true; o.hiss = c.createGain(); o.hiss.gain.value = 0; o.air.connect(o.hiss).connect(o.f); o.air.start(); }
-      if (o.key !== key) { o.src?.stop(c.currentTime + 0.02); o.src = null; o.key = key; if (from === 'fm') this.unplug(o); } const buf = air && !o.src ? this.tape(id, air.i) : null, T = from === 'tape' ? onTape(r, MEDIA.tracks, (world.ticks ?? 0) + this.lull(o, r, still ? dt : 0)) : null;
+      if (o.key !== key) { o.src?.stop(c.currentTime + 0.02); o.src = null; o.key = key; if (from === 'fm' || from === 'tube') this.unplug(o); } const buf = air && !o.src ? this.tape(id, air.i) : null, T = from === 'tape' ? onTape(r, MEDIA.tracks, (world.ticks ?? 0) + this.lull(o, r, still ? dt : 0)) : null;
       if (buf) { o.src = c.createBufferSource(); o.src.buffer = buf; o.src.connect(o.f); o.src.start(0, Math.min(buf.duration - 0.05, air.at)); }
       const sounds = from === 'tape' ? !!T && this.file(o, `/music/${T.i}`, T.at) : from === 'net' ? (r.net ?? 0) < MEDIA.stations.length && this.file(o, `/radio/${r.net ?? 0}`, null) : !!o.src; if (from === 'tape' && !T) this.unplug(o); DECKS.set(v.uid, { sounds, bad: !!o.bad, lull: o.lull ?? 0 });
-      o.hiss.gain.setTargetAtTime(from === 'tape' ? 0 : sounds ? 0.004 : air || from === 'net' ? 0.06 : 0.02, c.currentTime, 0.05);
+      o.hiss.gain.setTargetAtTime(from === 'tape' || from === 'tube' ? 0 : sounds ? 0.004 : air || from === 'net' ? 0.06 : 0.02, c.currentTime, 0.05);
       this.place(o, v, range || 1, v.uid === inside, range ? 0.05 + 0.5 * (r.vol / 10) ** 1.5 : 0, range > (CABIN.near + r.vol * CABIN.loud) * 0.9);
     }
     // Сигнали: тон тримається, доки натиснуто
@@ -81,6 +82,7 @@ export class CarRadio {
   static label(v, ticks = 0) {
     const r = deckOf(v), from = srcOf(r), on = r.on && live(v), L = { from, on, vol: r.vol, st: r.st, mix: !!r.mix, unit: 'FM' }, D = DECKS.get(v.uid);
     if (from === 'tape') { if (on) askMedia(); const T = onTape(r, MEDIA.tracks, ticks + (D?.lull ?? 0)), t = T && MEDIA.tracks[T.i]; return { ...L, unit: `з ${MEDIA.tracks.length}`, freq: T ? String(T.i + 1).padStart(2, '0') : '--', station: 'Тека', st: T?.i ?? -1, k: T?.k, song: t ? t.name : 'Порожньо: поклади файли в теку music біля гри', time: t ? `${mmss(T.at)}${t.len ? ` / ${mmss(t.len)}` : ''}` : '', done: t?.len ? Math.round(T.at / t.len * 100) / 100 : 0 }; }
+    if (from === 'tube') { const i = TUBE.list.findIndex((q) => q.id === r.vid), same = on && TUBE.state !== 'off'; return { ...L, unit: 'ролик', freq: i < 0 ? '--' : String(i + 1).padStart(2, '0'), station: 'Ютуб', st: i, vid: r.vid ?? null, song: !r.vid ? 'Встав посилання на ролик у меню авто' : (same && (tubeWord() || TUBE.name)) || TUBE.list[i]?.name || 'Ролик', time: same && TUBE.len > 0 ? `${mmss(TUBE.at)} / ${mmss(TUBE.len)}` : '', done: same && TUBE.len > 0 ? Math.round(TUBE.at / TUBE.len * 100) / 100 : 0 }; }
     if (from === 'net') { if (on) askMedia(); const n = Math.min(r.net ?? 0, Math.max(0, MEDIA.stations.length - 1)), s = MEDIA.stations[n]; return { ...L, unit: 'WEB', freq: s ? String(n + 1).padStart(2, '0') : '--', station: s?.name ?? 'Станцій немає', st: s ? n : -1, song: !s ? 'Додай їх у music/stations.txt' : !on ? '' : D?.bad ? 'Станція не відповідає: перевір інтернет або вибери іншу' : !D?.sounds ? 'Ловлю хвилю...' : titleOf(n) || 'У прямому ефірі' }; }
     const w = WAVES[r.st], a = onAir(w.id, now()); return { ...L, freq: (w.f / 10).toFixed(1).replace('.', ','), station: w.name, song: a ? `${a.song.name}, ${a.song.by}` : 'Новини, погода, попередження' };
   }

@@ -23,7 +23,7 @@ export const ATT = {
   lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', line: 'Волосінь', hook: 'Гачок, блешня', float: 'Поплавець', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
   fover: 'Над вогнем', fgrate: 'Решітка', fside1: 'Поруч', fside2: 'Поруч', froof: 'Навіс',
   pot: 'Посуд', pot2: 'Плита', pot3: 'Плита', pot4: 'На жарі', spit1: 'Рожен', spit2: 'Рожен', spit3: 'Рожен', grill1: 'Решітка', grill2: 'Решітка', dry1: 'Сушити', dry2: 'Сушити', dry3: 'Сушити', dry4: 'Сушити', dry5: 'Сушити', dry6: 'Сушити',
-  battery: 'Акумулятор', plug: 'Свічка', wheel1: 'Колесо ПЛ', wheel2: 'Колесо ПП', wheel3: 'Колесо ЗЛ', wheel4: 'Колесо ЗП',
+  battery: 'Акумулятор', plug: 'Свічка', wheel1: 'Колесо ПЛ', wheel2: 'Колесо ПП', wheel3: 'Колесо ЗЛ', wheel4: 'Колесо ЗП', spare: 'Запаска',
 };
 const LONG = ['shoulder', 'shoulder2'];
 
@@ -342,7 +342,7 @@ export const fed = (item) => ITEMS[item].load === 'mag';
 export const magFor = (item) => Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits[0] === item && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item) && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item));
 
 /** Який предмет стоїть у цьому гнізді авто. */
-export const partFor = (slot) => slot.replace(/[1-4LR]$/, '');
+export const partFor = (slot) => slot === 'spare' ? 'wheel' : slot.replace(/[1-4LR]$/, '');
 export function fitsAtt(owner, slot, it) {
   const d = ITEMS[it.item], base = slot.replace(/\d$/, ''); if (slot === 'gas') return !!owner.gas && !!d.gas; if (owner.box !== undefined) return slot === 'battery' && slot in owner.att && it.item === 'battery';
   if (owner.fire) { const meat = (!!d.cooked || !!d.burns) && !d.onStick; return d.kind === 'camp' ? d.att === base : base === 'pot' ? !!d.cook || !!d.boils : base === 'grill' ? !!d.cook || meat : base === 'spit' ? meat : base === 'dry' && !!d.dried; }

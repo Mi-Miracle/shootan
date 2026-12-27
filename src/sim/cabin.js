@@ -16,7 +16,7 @@ export const WAVES = [
   { id: 'news', f: 884, name: 'Вісті Зони' }, { id: 'folk', f: 912, name: 'Поліська хвиля' }, { id: 'synth', f: 956, name: 'Траса 80' },
   { id: 'rock', f: 991, name: 'Бункер рок' }, { id: 'dance', f: 1034, name: 'Дискач' }, { id: 'quiet', f: 1070, name: 'Тихий ефір' },
 ];
-export const SOURCES = ['fm', 'tape', 'net'];
+export const SOURCES = ['fm', 'tape', 'net', 'tube'];
 /** Стан магнітоли; доки її не чіпали, станція залежить від авто. */
 export const deckOf = (v) => v.radio ?? { on: false, st: 1 + Math.floor((v.color ?? 0) * 997) % (WAVES.length - 1), vol: 4 };
 export const srcOf = (r) => SOURCES[r.src ?? 0] ?? 'fm';
@@ -28,11 +28,11 @@ export function onTape(r, tracks, ticks) {
   while (t >= len(l[k])) { t -= len(l[k]); k = (k + 1) % l.length; } return { i: l[k], at: t, k };
 }
 /** На скільки метрів чути магнітолу: крізь зачинені вікна менше. */
-export const radioRange = (v) => { const r = deckOf(v); return r.on && live(v) ? (CABIN.near + r.vol * CABIN.loud) * (v.open?.win || agape(v) ? 1 : CABIN.shut) : 0; };
+export const radioRange = (v) => { const r = deckOf(v); return r.on && live(v) && srcOf(r) !== 'tube' ? (CABIN.near + r.vol * CABIN.loud) * (v.open?.win || agape(v) ? 1 : CABIN.shut) : 0; };
 /** Чи крутиться двигун. */
 export const running = (v) => v.idle > 0 || (v.driver !== null && !v.cut && !carTrouble(v));
 /** Передача й оберти 0..1: для стрілки тахометра і для звуку. */
-export function revs(v) { if (!running(v)) return { gear: 0, rpm: 0 }; return { gear: v.gear ?? 0, rpm: Math.min(1, Math.max(0.13, rpmOf(v) * 0.86) + (v.spinout ?? 0) * 0.25 + (Math.abs(v.speed) < 1 ? Math.abs(v.throttle ?? 0) * 0.2 : 0)) }; }
+export function revs(v) { if (!running(v)) return { gear: 0, rpm: 0 }; return { gear: v.gear ?? 0, rpm: Math.min(1, Math.max(VEHICLES[v.type].electric ? 0 : 0.13, rpmOf(v) * 0.86) + (v.spinout ?? 0) * 0.25 + (Math.abs(v.speed) < 1 ? Math.abs(v.throttle ?? 0) * 0.2 : 0)) }; }
 /** Пробіг на одометрі, км: у кожного авто за плечима своє життя. */
 export const odometer = (v) => 21000 + Math.floor((v.color ?? 0) * 260000) + (v.km ?? 0);
 
@@ -53,6 +53,7 @@ export function cabinAct(world, p, a) {
       const r = (v.radio ??= deckOf(v)), n = Number.isFinite(a.n) ? Math.round(a.n) : 0;
       if (a.what === 'power') { r.on = !r.on; r.t0 = world.ticks ?? 0; } else if (a.what === 'vol') r.vol = Math.max(1, Math.min(10, n)); else if (a.what === 'st') { r.st = Math.max(0, Math.min(WAVES.length - 1, n)); r.src = 0; r.on = true; }
       else if (a.what === 'src') { r.src = Math.max(0, Math.min(SOURCES.length - 1, n)); r.t0 = world.ticks ?? 0; r.on = true; } else if (a.what === 'tape') { r.src = 1; r.tr = Math.max(0, Math.min(1999, n)); r.t0 = world.ticks ?? 0; r.on = true; } else if (a.what === 'net') { r.src = 2; r.net = Math.max(0, Math.min(499, n)); r.on = true; }
+      else if (a.what === 'tube') { if (typeof a.id !== 'string' || !/^[\w-]{11}$/.test(a.id)) return; r.src = 3; r.vid = a.id; r.t0 = world.ticks ?? 0; r.on = true; } // ролик: лише номер, чутно тільки в салоні
       else if (a.what === 'mix') { r.mix = r.mix ? 0 : 1 + Math.floor((world.ticks ?? 0) * 60) % 9973; r.tr = Math.max(0, Math.min(1999, n)); r.t0 = world.ticks ?? 0; } else if (a.what === 'step') { r.st = (r.st + (n < 0 ? -1 : 1) + WAVES.length) % WAVES.length; r.on = true; } else return;
       if (a.what !== 'vol') v.newsT = 1.5; return click();
     }
@@ -72,7 +73,7 @@ function charge(v, step) {
 export function stepCabin(world, v, step) {
   if (v.att.battery) charge(v, step); if (!live(v)) { if (v.horn || v.radio?.on || v.blink || v.dome || v.lights || v.beacon) { hush(v); v.blink = null; } }
   if (v.horn) { v.hornT -= step; if (v.driver === null || !(v.hornT > 0)) v.horn = false; else if (Math.floor(v.hornT) !== Math.floor(v.hornT + step)) world.noise(v.x, v.z, CABIN.hornNoise); }
-  if (v.beacon && !patrol(v)) v.beacon = 0; if (v.beacon > 1) { if (v.driver === null) v.beacon = 1; else if ((v.wailT = (v.wailT ?? 0) - step) <= 0) { v.wailT = 1; world.noise(v.x, v.z, CABIN.wail); } } // сирену чути далеко, без водія лишаються самі блимавки
+  if (v.beacon && !patrol(v)) v.beacon = 0; if (v.beacon > 1) { if ((v.wailT = (v.wailT ?? 0) - step) <= 0) { v.wailT = 1; world.noise(v.x, v.z, CABIN.wail); } } // сирену чути далеко; виє й без водія, доки не вимкнуть або не сяде акумулятор
   if (v.driver !== null) { v.odo = (v.odo ?? 0) + Math.abs(v.speed) * step; if (v.odo > 100) { v.km = Math.round(((v.km ?? 0) + Math.floor(v.odo / 100) / 10) * 10) / 10; v.odo %= 100; } }
   if (v.blink === 'L' || v.blink === 'R') { const s = v.blink === 'L' ? -1 : 1; if (v.driver === null) v.blink = null; else if (v.steer * s > 0.12) v.blinkT = 1; else if (v.blinkT && Math.abs(v.steer) < 0.04) { v.blink = null; v.blinkT = 0; } } // повернув, випростав кермо: вимикається сам
   if (!v.radio?.on) return; const range = radioRange(v);

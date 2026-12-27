@@ -1,0 +1,34 @@
+import * as THREE from 'three';
+import { DRIVE, VEHICLES, surface } from '../sim/vehicles.js';
+
+/*
+ * Прим'ята трава: карта довкола гравця, клітинка CELL метрів. Карта закільцьована: клітинка світу лежить у клітинці карти за остачею, далеке й старе стирається.
+ * Траву читає шейдер (snowy() у season.js, uPress): 1 притиснута до землі. Під самим авто трави не видно зовсім, тому вона не лізе крізь підлогу салону; за колесами вона лежить LIFE секунд і поволі встає.
+ */
+export const N = 512, CELL = 0.25, LIFE = 240, NEAR = 58;
+const data = new Uint8Array(N * N), tex = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.UnsignedByteType); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.unpackAlignment = 1; tex.needsUpdate = true;
+export const PRESS = { uPress: { value: tex }, uPressAt: { value: 1 / (N * CELL) } };
+const wrap = (q) => ((q % N) + N) % N;
+export class Press {
+  constructor() { this.cells = new Map(); this.next = 0; this.cars = new Map(); }
+  /** Притиснути клітинку: k сила 0..1, life: скільки секунд триматиметься. k = 1: накрито кузовом, слід коліс під ним лишається. */
+  stamp(x, z, k, life, t) {
+    const i = Math.floor(x / CELL), j = Math.floor(z / CELL), n = wrap(j) * N + wrap(i); let c = this.cells.get(n); if (!c || c.i !== i || c.j !== j) this.cells.set(n, (c = { i, j, k: 0, end: 0, full: 0 }));
+    if (k >= 1) c.full = Math.max(c.full, t + life); else { c.k = Math.max(k, this.left(c, t)); c.end = t + life; } const v = Math.round(Math.max(this.left(c, t), c.full > t ? 1 : 0) * 255); if (data[n] !== v) { data[n] = v; tex.needsUpdate = true; }
+  }
+  left(c, t) { return c.end > t ? c.k * Math.min(1, (c.end - t) / 60) : 0; }
+  /** Прямокутник у координатах авто. */
+  rect(o, x0, x1, z0, z1, k, life, t) { const s = Math.sin(o.yaw), c = Math.cos(o.yaw), d = CELL * 0.7; for (let a = x0; a <= x1 + 1e-6; a += Math.min(d, Math.max(0.05, x1 - x0))) for (let b = z0; b <= z1 + 1e-6; b += Math.min(d, Math.max(0.05, z1 - z0))) this.stamp(o.x + a * c + b * s, o.z - a * s + b * c, k, life, t); }
+  update(world, cam, t) {
+    for (const v of world.vehicles) {
+      if (Math.abs(v.x - cam.x) > NEAR || Math.abs(v.z - cam.z) > NEAR) continue; const V = VEHICLES[v.type], a = this.cars.get(v.uid), still = a && Math.hypot(v.x - a.x, v.z - a.z) < 0.12 && Math.abs(v.yaw - a.yaw) < 0.02; if (still && t < a.t) continue; this.cars.set(v.uid, { x: v.x, z: v.z, yaw: v.yaw, t: t + 2 });
+      this.rect(v, -V.wid / 2 + 0.1, V.wid / 2 - 0.1, -V.len / 2 + 0.1, V.len / 2 - 0.1, 1, still ? 3 : 2.6, t); if (Math.abs(v.speed) > 0.3) for (const s of [-1, 1]) for (const e of [-1, 1]) this.rect(v, s * V.track / 2 - 0.16, s * V.track / 2 + 0.16, e * V.base / 2 - 0.1, e * V.base / 2 + 0.1, 0.96, LIFE, t);
+    }
+    for (const r of world.rides) if (r.v && Math.abs(r.x - cam.x) < NEAR && Math.abs(r.z - cam.z) < NEAR && !/boat/.test(r.kind)) this.stamp(r.x, r.z, 0.8, LIFE / 2, t);
+    if (t < this.next) return; this.next = t + 0.5; let dirty = false;
+    for (const [n, c] of this.cells) { const far = Math.abs(c.i * CELL - cam.x) > NEAR || Math.abs(c.j * CELL - cam.z) > NEAR, v = far ? 0 : Math.round(Math.max(this.left(c, t), c.full > t ? 1 : 0) * 255); if (data[n] !== v) { data[n] = v; dirty = true; } if (!v) this.cells.delete(n); }
+    if (this.cars.size > 200) this.cars.clear(); if (dirty) tex.needsUpdate = true;
+  }
+}
+/** Яку колію лишає авто на цьому ґрунті: сила 0..1 і скільки секунд її видно. null: дорога або сніг. */
+export function rutOf(world, v) { const s = surface(world, v); if (s.road || (world.weather.snow ?? 0) > 0.22 || v.float > 0.3) return null; const k = Math.min(1, 0.3 + s.soft * 1.1 + (v.spinout ?? 0) * 0.3 + VEHICLES[v.type].mass / 20000); return { k, life: 80 + 640 * Math.min(1, s.soft * 1.5), w: 0.2 + VEHICLES[v.type].wheelR * 0.36 + DRIVE[v.type].tread * 0.03 }; }

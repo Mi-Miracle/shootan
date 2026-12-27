@@ -26,8 +26,8 @@ test('написи на бортах: відрізки в межах авто й
   for (const type of Object.keys(FRAME)) for (const art of ['rally', 'police']) { const F = FRAME[type], l = flips(type, art); assert.ok(l.length && l.length < 4); let at = F.F; for (const [a, b] of l) { assert.ok(a >= at && b > a, `${type} ${art}`); at = b; } assert.ok(at <= F.R); }
   for (const type of Object.keys(VEHICLES)) assert.equal(!!FRAME[type], airbrushed(type), type);
 });
-test('блимавки й сирена: лише поліцейське авто, сирена гасне без водія', () => {
-  const { w, p, v } = setup('hybrid'), press = (n) => w.action('p', { type: 'cabin', do: 'beacon', n }); w.enterCar(p, v); press(2); assert.equal(v.beacon, 2); for (let i = 0; i < 30; i++) w.step(1 / 60); assert.equal(v.beacon, 2); w.leaveCar(p); for (let i = 0; i < 30; i++) w.step(1 / 60); assert.equal(v.beacon, 1);
+test('блимавки й сирена: лише поліцейське авто, сирена виє й без водія', () => {
+  const { w, p, v } = setup('hybrid'), press = (n) => w.action('p', { type: 'cabin', do: 'beacon', n }); w.enterCar(p, v); press(2); assert.equal(v.beacon, 2); for (let i = 0; i < 30; i++) w.step(1 / 60); assert.equal(v.beacon, 2); w.leaveCar(p); for (let i = 0; i < 30; i++) w.step(1 / 60); assert.equal(v.beacon, 2, 'вийшов, а вона виє далі'); v.idle = 0; v.att.battery.charge = 0; for (let i = 0; i < 30; i++) w.step(1 / 60); assert.equal(v.beacon, 0, 'акумулятор сів');
   const g = setup('golf'); g.w.enterCar(g.p, g.v); g.w.action('p', { type: 'cabin', do: 'beacon', n: 2 }); assert.ok(!g.v.beacon);
 });
 test('аерограф фарбує за кілька секунд, фарби на три рази', () => {

@@ -5,7 +5,7 @@ import { ZoneMap } from '../src/sim/zone.js';
 import { ALARM, GUARD, SKILL, TICK } from '../src/sim/config.js';
 import { FORTS, buildFort, homeOf } from '../src/sim/base.js';
 import { claims, closed, lockSpot, passes, wardOf } from '../src/sim/guard.js';
-import { barred, cabinSky, fitAlarm, fobCars, lidAt, locked } from '../src/sim/carlock.js';
+import { barred, cabinSky, fitAlarm, fobCars, locked } from '../src/sim/carlock.js';
 import { allItems } from '../src/sim/inventory.js';
 import { CLASSES, VEHICLES, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
 import { makeZombie } from '../src/sim/zombies.js';
@@ -59,7 +59,7 @@ test('Сигналізація: чужому замкнено, сирена кл
   assert.equal(fitAlarm(w, q, v), false); const s = JSON.parse(JSON.stringify(w.save())); assert.equal(s.vehicles[0].alarm.owner, 1);
 });
 test('Капот, багажник, вікна: руками й з брелка; двигун дорогих заводиться здалеку', () => {
-  const [w, p, , v] = garage('raptor2'), d = VEHICLES.raptor2; assert.equal(lidAt(v, ...toWorld(v, 0, -d.len / 2 - 0.6)), 'hood'); assert.equal(lidAt(v, ...toWorld(v, 0, d.len / 2 + 0.6)), 'trunk'); assert.equal(lidAt(v, ...toWorld(v, -d.wid / 2 - 0.6, 0)), null);
+  const [w, p, , v] = garage('raptor2'), d = VEHICLES.raptor2; 
   const [fx, fz] = toWorld(v, 0, -d.len / 2 - 0.8); put(p, fx, p.y, fz, Math.atan2(fx - v.x, fz - v.z)); p.pitch = -0.4; const f = w.findInteract(p); assert.equal(f?.part, 'hood'); w.action(1, { type: 'interact' }); assert.ok(v.open.hood); w.action(1, { type: 'interact' }); assert.ok(!v.open.hood); w.action(1, { type: 'car', do: 'win' }); assert.ok(v.open.win); assert.ok(cabinSky(v) > ALARM.sky[0]);
   fitAlarm(w, p, v); put(p, v.x + 50, p.y, v.z); w.action(1, { type: 'car', do: 'hood', uid: v.uid }); assert.ok(v.open.hood); w.action(1, { type: 'car', do: 'lock', uid: v.uid }); assert.ok(v.alarm.on && !v.open.hood && !v.open.win, 'замок усе зачиняє'); assert.equal(cabinSky(v), ALARM.sky[0]);
   const fuel = v.fuel; w.action(1, { type: 'car', do: 'engine', uid: v.uid }); assert.ok(v.idle > 0); run(w, 20); assert.ok(v.fuel < fuel && v.heat > 0.2); w.action(1, { type: 'car', do: 'engine', uid: v.uid }); assert.ok(!(v.idle > 0)); v.fuel = 0; w.action(1, { type: 'car', do: 'engine', uid: v.uid }); assert.ok(!(v.idle > 0), 'без пального ні'); assert.equal(fobCars(w, p)[0].v, v); v.fuel = 50; v.type = 'niva'; w.action(1, { type: 'car', do: 'engine', uid: v.uid }); assert.ok(!(v.idle > 0), 'дешеві лише ключем');

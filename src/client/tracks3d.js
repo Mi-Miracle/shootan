@@ -1,27 +1,43 @@
 import * as THREE from 'three';
 import { buildingAt } from '../sim/senses.js';
+import { VEHICLES } from '../sim/vehicles.js';
+import { rutOf } from './press.js';
 
-/* Сліди на снігу: відбитки ніг людей, зомбі й звірів і колії авто. Лише те, що пройшло на очах; старі поволі засипає. Плоскі картки лежать трохи над землею. */
+/* Сліди на снігу: відбитки ніг людей, зомбі й звірів і колії авто. Лише те, що пройшло на очах; старі поволі засипає. Без снігу колеса лишають колію на землі (rut): у багні глибоку й надовго, на сухому ледь помітну; кожна картка блякне сама (aRut: коли з'явилась, скільки живе, сила). Плоскі картки лежать трохи над землею. */
 const MAX = 1400, FAR = 60, M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), N3 = new THREE.Vector3(), TW = new THREE.Quaternion();
 const print = (paint) => { const c = document.createElement('canvas'); c.width = 32; c.height = 64; paint(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const oval = (g, x, y, a, b, k) => { g.fillStyle = `rgba(62,74,96,${k})`; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); };
 const PRINTS = { foot: (g) => { oval(g, 16, 20, 9, 16, 0.75); oval(g, 16, 50, 7, 10, 0.75); }, paw: (g) => { oval(g, 16, 40, 9, 9, 0.8); for (const [x, y] of [[6, 24], [13, 17], [20, 17], [27, 24]]) oval(g, x, y, 3.4, 5, 0.8); }, tyre: (g) => { g.fillStyle = 'rgba(66,78,100,.62)'; g.fillRect(4, 0, 24, 64); g.fillStyle = 'rgba(40,50,70,.5)'; for (let i = 0; i < 8; i++) { g.fillRect(6, i * 8, 8, 3); g.fillRect(18, i * 8 + 4, 8, 3); } } };
 
+PRINTS.rut = (g) => { // темна мокра борозна, по боках вичавлений ґрунт
+  const L = g.createLinearGradient(0, 0, 32, 0); for (const [p, c] of [[0, 'rgba(96,74,50,0)'], [0.12, 'rgba(112,88,60,.85)'], [0.24, 'rgba(48,35,23,.95)'], [0.5, 'rgba(34,24,16,1)'], [0.76, 'rgba(48,35,23,.95)'], [0.88, 'rgba(112,88,60,.85)'], [1, 'rgba(96,74,50,0)']]) L.addColorStop(p, c); g.fillStyle = L; g.fillRect(0, 0, 32, 64);
+  g.fillStyle = 'rgba(92,72,49,.8)'; for (let i = 0; i < 8; i++) { g.fillRect(9, i * 8, 6, 2.4); g.fillRect(17, i * 8 + 4, 6, 2.4); }
+};
+const RUTS = 2600;
 export class Tracks {
   constructor(scene, map) {
     this.map = map; this.last = new Map(); const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.sets = Object.fromEntries(Object.entries(PRINTS).map(([k, f]) => { const im = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ map: print(f), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), k === 'tyre' ? MAX : MAX / 2); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.visible = false; im.renderOrder = 1; scene.add(im); return [k, { im, n: 0, at: [] }]; }));
+    this.sets = Object.fromEntries(Object.entries(PRINTS).map(([k, f]) => { const im = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ map: print(f), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), k === 'rut' ? RUTS : k === 'tyre' ? MAX : MAX / 2); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.visible = false; im.renderOrder = 1; scene.add(im); return [k, { im, n: 0, at: [] }]; }));
+    this.now = { value: 0 }; const R = this.sets.rut.im, A = (this.age = new THREE.InstancedBufferAttribute(new Float32Array(RUTS * 3), 3)); R.geometry = g.clone(); R.geometry.setAttribute('aRut', A); R.material.onBeforeCompile = (s) => { s.uniforms.uNow = this.now; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRut; uniform float uNow; varying float vRut;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRut = aRut.z * (1. - smoothstep(aRut.y * .5, aRut.y, uNow - aRut.x));'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRut;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vRut;'); };
   }
-  put(kind, x, z, yaw, w, l) {
+  put(kind, x, z, yaw, w, l, rut = null) {
     const T = this.map.terrain, Y = T.height(x, z), s = this.sets[kind], i = s.n++ % s.im.instanceMatrix.count, e = 0.4; N3.set(T.height(x - e, z) - T.height(x + e, z), 2 * e, T.height(x, z - e) - T.height(x, z + e)).normalize();
-    Q.setFromUnitVectors(UP, N3).multiply(TW.setFromAxisAngle(UP, yaw)); s.im.setMatrixAt(i, M4.compose(P.set(x, Y + 0.025, z), Q, S.set(w, 1, l))); s.im.count = Math.min(s.n, s.im.instanceMatrix.count); s.im.instanceMatrix.needsUpdate = true;
+    Q.setFromUnitVectors(UP, N3).multiply(TW.setFromAxisAngle(UP, yaw)); s.im.setMatrixAt(i, M4.compose(P.set(x, Y + 0.025, z), Q, S.set(w, 1, l))); s.im.count = Math.min(s.n, s.im.instanceMatrix.count); s.im.instanceMatrix.needsUpdate = true; if (rut) { this.age.setXYZ(i, this.now.value, rut.life, rut.k); this.age.needsUpdate = true; }
   }
   walk(id, o, kind, gait, w, l, wide) {
     const a = this.last.get(id); if (!a) { this.last.set(id, { x: o.x, z: o.z, s: 1 }); return; } const dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz); if (d < gait) return; const on = d < 4 && Math.abs(o.y - this.map.terrain.height(o.x, o.z)) < 0.25 && o.y > 0.1 && !buildingAt({ map: this.map }, o.x, o.z); a.x = o.x; a.z = o.z; a.s = -a.s; if (!on) return;
     const yaw = Math.atan2(-dx, -dz); this.put(kind, o.x + Math.cos(yaw) * a.s * wide, o.z - Math.sin(yaw) * a.s * wide, yaw, w, l);
   }
-  update(world, cam) {
-    const snow = world.weather.snow ?? 0, on = snow > 0.22; for (const s of Object.values(this.sets)) { s.im.visible = on; s.im.material.opacity = Math.min(1, snow * 1.3); if (!on) s.n = s.im.count = 0; } if (!on) { this.last.clear(); return; } const near = (o) => Math.abs(o.x - cam.x) < FAR && Math.abs(o.z - cam.z) < FAR;
+  /** Колії на землі: задні колеса завжди, передні лише в повороті, бо інакше йдуть слід у слід. */
+  ruts(world, cam) {
+    for (const v of world.vehicles) {
+      if (Math.abs(v.x - cam.x) > FAR || Math.abs(v.z - cam.z) > FAR || Math.abs(v.speed) < 0.3 || v.y > this.map.terrain.height(v.x, v.z) + 0.5) continue; const key = `u${v.uid}`, a = this.last.get(key), d = a ? Math.hypot(v.x - a.x, v.z - a.z) : 9; if (d < 0.5) continue; this.last.set(key, { x: v.x, z: v.z }); if (d > 3) continue; const rut = rutOf(world, v); if (!rut) continue;
+      const V = VEHICLES[v.type], c = Math.cos(v.yaw), s = Math.sin(v.yaw); for (const q of Math.abs(v.steer) > 0.08 ? [1, -1] : [1]) for (const e of [-1, 1]) { const x = e * V.track / 2, z = q * V.base / 2; const X = v.x + x * c + z * s, Z = v.z - x * s + z * c; if (!this.map.isRoad(X, Z)) this.put('rut', X, Z, v.yaw, rut.w, d + 0.16, rut); }
+    }
+  }
+  update(world, cam, t = 0) {
+    this.now.value = t; const R = this.sets.rut; R.im.visible = R.n > 0; this.ruts(world, cam);
+    const snow = world.weather.snow ?? 0, on = snow > 0.22; for (const [k, s] of Object.entries(this.sets)) { if (k === 'rut') continue; s.im.visible = on; s.im.material.opacity = Math.min(1, snow * 1.3); if (!on) s.n = s.im.count = 0; } if (!on) { if (this.last.size > 200) this.last.clear(); return; } const near = (o) => Math.abs(o.x - cam.x) < FAR && Math.abs(o.z - cam.z) < FAR;
     for (const p of world.players.values()) if (p.alive && p.vehicle === null && !p.ride && p.grounded !== false && near(p)) this.walk(`p${p.id}`, p, 'foot', p.pace > 5 ? 1.15 : 0.72, 0.15, 0.36, 0.1);
     for (const z of world.zombies) if (z.state !== 'dead' && near(z)) this.walk(`z${z.id}`, z, 'foot', 0.68, 0.16, 0.37, 0.12); for (const a of world.animals) if (a.state !== 'dead' && near(a)) this.walk(`a${a.id}`, a, 'paw', 0.4, 0.11, 0.15, 0.1);
     for (const v of world.vehicles) if (near(v) && Math.abs(v.speed) > 0.4 && v.y < this.map.terrain.height(v.x, v.z) + 0.6) { const c = Math.cos(v.yaw), s = Math.sin(v.yaw), a = this.last.get(`v${v.uid}`); if (a && Math.hypot(v.x - a.x, v.z - a.z) < 0.55) continue; this.last.set(`v${v.uid}`, { x: v.x, z: v.z }); for (const k of [-0.72, 0.72]) this.put('tyre', v.x + c * k + s * 1.2, v.z - s * k + c * 1.2, v.yaw, 0.22, 0.62); }

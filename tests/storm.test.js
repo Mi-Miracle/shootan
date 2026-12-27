@@ -6,6 +6,8 @@ import { startStorm, nestsNear } from '../src/sim/rift.js';
 import { openSky } from '../src/sim/storm.js';
 import { makePerson } from '../src/sim/people.js';
 import { makeZombie } from '../src/sim/zombies.js';
+import { HOWLERS } from '../src/sim/geography.js';
+import { ZoneMap } from '../src/sim/zone.js';
 import { buildingAt } from '../src/sim/senses.js';
 
 const fresh = () => { const w = new World({ seed: 5 }), p = w.addPlayer(1); w.zombies = []; w.animals = []; w.respawns = []; w.animalRespawns = []; w.storm.t = 1e9; w.weather.rain = 0; return [w, p]; };
@@ -15,6 +17,22 @@ const stand = (p, x, y, z) => Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0, g
 test('Викид: просто неба за одну заграву гинеш, під дахом живий', () => {
   const [w, p] = fresh(); let waves = 0; startStorm(w); w.storm.t = 0.1; const at = { x: p.x, z: p.z }; run(w, RIFT.peak + 1, () => { w.zombies = []; if (p.alive) stand(p, at.x, w.map.terrain.height(at.x, at.z), at.z); waves += w.drainEvents().filter((e) => e.type === 'wave').length; });
   assert.equal(waves, RIFT.waves.length); assert.ok(!p.alive); assert.equal(p.cause, 'sky');
+});
+/** Скільки секунд піку живе гравець під відкритим небом чи в авто; Infinity: пережив. */
+const lasts = (prep) => { const [w, p] = fresh(); prep(w, p); const at = { x: p.x, z: p.z }; let s = 0, dead = Infinity; startStorm(w); w.storm.t = 0.1; run(w, RIFT.peak + 1, () => { w.zombies = []; s += TICK; if (!p.alive) dead = Math.min(dead, s); else if (p.vehicle === null) stand(p, at.x, w.map.terrain.height(at.x, at.z), at.z); }); return dead; };
+test('Викид: ні костюм, ні авто не рятують, лише дають час добігти', () => {
+  const bare = lasts(() => {}), suit = lasts((w, p) => { for (const [k, i] of [['head', 'chemhood'], ['body', 'sarcophag'], ['legs', 'sarcopants'], ['feet', 'sealboots'], ['hands', 'sealgloves']]) p.gear[k] = w.make(i); }), car = lasts((w, p) => { const v = w.vehicles[0]; w.enterCar(p, v); assert.equal(p.vehicle, v.uid); });
+  assert.ok(bare < 18, `просто неба ${bare}`); assert.ok(suit > bare + 5 && suit < RIFT.peak, `костюм ${suit}`); assert.ok(car > bare + 5 && car < RIFT.peak, `авто ${car}`);
+});
+test('Викид: рація попереджає на будь-якій частоті, вимкнена мовчить', () => {
+  const heard = (on) => { const [w, p] = fresh(), r = w.make('radio'); Object.assign(r, { on, mem: Array(8).fill(1700), ch: 0 }); p.gear.carry = r; p.cheat = { god: true }; const got = [], take = () => { for (const e of w.drainEvents()) if (e.type === 'radio') got.push(e.text); }; w.storm.t = 299; run(w, 1, take); assert.equal(w.storm.phase, 'calm'); w.storm.t = 0; run(w, RIFT.warn + RIFT.peak + 2, take); assert.equal(w.storm.phase, 'calm'); return got; };
+  const l = heard(true); assert.equal(l.length, 6, l.join(' | ')); assert.match(l[0], /5 хв/); assert.match(l[1], /Ревуни/); assert.match(l[5], /Відбій/); assert.equal(heard(false).length, 0);
+});
+test('Викид: хто з\'явився посеред заграви, має час добігти під дах', () => {
+  const [w, p] = fresh(); startStorm(w); w.storm.t = 0; run(w, 1); w.respawn(p); assert.ok(p.mercy > 0); const at = { x: p.x, z: p.z }; run(w, 20, () => { w.zombies = []; stand(p, at.x, w.map.terrain.height(at.x, at.z), at.z); }); assert.ok(p.alive && p.hp > 99, `${p.hp}`);
+});
+test('Ревуни стоять на ЧАЕС і в Прип\'яті', () => {
+  const map = new ZoneMap(); for (const [x, z] of HOWLERS) assert.ok(map.plan.props.some((q) => q.type === 'howler' && q.x === x && q.z === z), `${x} ${z}`);
 });
 test('Викид: вибите вікно поруч пропускає трохи неба, ціле ні', () => {
   const [w, p] = fresh(), b = w.map.buildings.find((q) => q.inside && q.panes.some((o) => o.whole) && q.doors.length), q = b.panes.find((o) => o.whole), I = b.inside, cx = (I.minX + I.maxX) / 2, cz = (I.minZ + I.maxZ) / 2, l = Math.hypot(cx - q.x, cz - q.z);

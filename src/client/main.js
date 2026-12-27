@@ -12,7 +12,7 @@ import { loadWalls } from './textures.js';
 import { ITEMS } from '../sim/items.js';
 import { wornStats } from '../sim/wear.js';
 import { hasItem } from '../sim/inventory.js';
-import { FORAGE, PLAYER } from '../sim/config.js';
+import { FORAGE, PLAYER, RIFT } from '../sim/config.js';
 import { generateZone } from '../sim/zone.js';
 import { buildingAt } from '../sim/senses.js';
 import { lerp } from '../sim/rng.js';
@@ -70,6 +70,7 @@ import { Governor, SHADOWS, restore } from './settings.js';
 import { settingsUI } from './settings-ui.js';
 import { portPlan } from '../sim/fluids.js';
 import { mhz } from '../sim/radio.js';
+import { HOWLERS } from '../sim/geography.js';
 import { fobCars, fobFor, ownCar, barred } from '../sim/carlock.js';
 import { doorOpen, seatOf, sitter } from '../sim/seats.js';
 import { kin } from '../sim/guard.js';
@@ -322,7 +323,7 @@ function handle(e) {
     case 'geiger': if (mine) sound.alarm3(); break;
     case 'probe': if (mine) { sound.hiss(0.03, 3400, 0.12, { type: 'bandpass', q: 3 }); [0.25, 0.4, 0.55].forEach((d, i) => sound.tone(0.07, 880 + i * 220, 880 + i * 220, 0.07, { type: 'square', top: 4200, delay: d })); } break;
     case 'quills': for (let i = 0; i < 3; i++) sound.hiss(0.12, 2600, 0.3, { type: 'bandpass', q: 2.5, end: 5200, pos: e, range: 40, delay: i * 0.045 }); break;
-    case 'storm': if (e.phase === 'warn' || e.phase === 'soon') sound.siren(); if (e.phase === 'peak') { sound.surge(0.5); sky.flash = 0.6; } break;
+    case 'storm': if (e.phase === 'peak') { sound.surge(0.5); sky.flash = 0.6; } break;
     case 'fort': for (let i = 0; i < 3; i++) sound.hiss(0.05, 1500, 0.4, { type: 'bandpass', q: 2, end: 500, pos: e, range: 50, delay: i * 0.22 }); fx.matter(e, 'wood', 6, 0.5); break;
     case 'hinge': sound.tone(e.kind === 'gate' ? 0.8 : 0.4, 310, 420, 0.05, { type: 'sawtooth', pos: e, range: 25, top: 1500 }); sound.hiss(0.16, 420, 0.4, { end: 120, pos: e, range: 40, delay: e.open ? 0.05 : e.kind === 'gate' ? 0.6 : 0.3 }); break;
     case 'gen': if (e.on) for (let i = 0; i < 4; i++) sound.hiss(0.16, 260, 0.3, { type: 'bandpass', end: 110, pos: e, range: 40, delay: i * 0.17 }); else sound.tone(0.9, 95, 35, 0.2, { type: 'sawtooth', pos: e, range: 35, top: 400 }); break;
@@ -501,7 +502,7 @@ function frame(now) {
   { const B = started && me.alive && !car ? me.beam : null; if (B) { const o = BEAM_AT[B.at]; torch.position.set(...o); torch.distance = B.range; torch.angle = B.angle; torch.color.set(B.tint); torch.intensity = B.low && Math.sin(t * 31) * Math.sin(t * 7.3) > 0.55 ? B.power * 0.15 : B.power; } else torch.intensity = 0; } scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
   if (scenery.grass.beds !== w.beds || scenery.grass.bedCount !== w.beds.length) { scenery.grass.beds = w.beds; scenery.grass.bedCount = w.beds.length; scenery.grass.last = null; }
   lod.k = opts.lod * Math.max(0.7, Math.min(1.6, innerHeight * renderer.getPixelRatio() / 1080)) * 2 ** Math.round(Math.log2(Math.max(1, Math.tan(opts.fov * Math.PI / 360) / Math.tan(camera.fov * Math.PI / 360)))); // у приціл далеке видно ближче
-  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, go ? dt : 0, t); folk.update(w, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fx: f0.x, fz: f0.z }, go ? dt : 0, t); animals.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, go ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); events.update(w, camera.position, go ? dt : 0, t, fx, sound); mates.update(w, conn.id, camera.position, go ? dt : 0, t); hud.mapv.mates = conn.online ? conn.who.filter((q) => q.id !== conn.id) : null; base.update(w, camera.position, go ? dt : 0, t, fx, sound, me); if (go) hearCars(w, camera.position, dt); down = extra.cellar(camera.position, dt, t); sky.deep = labs.update(w, camera.position, dt, t); sky.lit = labs.on; down = Math.max(down, sky.deep); rifts.update(w, camera.position, sky, dt, t, camera.fov, renderer.domElement.height); { const on = started && mode === 'play' && me.alive; sound.rifts(on && !car ? rifts.near : QUIET, on && me.gear.carry?.item === 'tuner' ? me.hum ?? 0 : 0, on && meterOf(me) ? 0.35 + (me.dose ?? 0) * 34 : null, on ? w.storm.k * (roof ? 0.45 : 1) : 0, dt, on && me.riftKind === 'hush' && me.rift !== null, on && me.hum > 0 && BEEPS[me.gear.carry?.item] ? { k: me.hum, f: BEEPS[me.gear.carry.item] } : null); drawScan(me, on, t); } fx.update(dt); debris.update(go ? dt : 0, sound);
+  scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, go ? dt : 0, t); folk.update(w, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fx: f0.x, fz: f0.z }, go ? dt : 0, t); animals.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, go ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); events.update(w, camera.position, go ? dt : 0, t, fx, sound); mates.update(w, conn.id, camera.position, go ? dt : 0, t); hud.mapv.mates = conn.online ? conn.who.filter((q) => q.id !== conn.id) : null; base.update(w, camera.position, go ? dt : 0, t, fx, sound, me); if (go) hearCars(w, camera.position, dt); down = extra.cellar(camera.position, dt, t); sky.deep = labs.update(w, camera.position, dt, t); sky.lit = labs.on; down = Math.max(down, sky.deep); rifts.update(w, camera.position, sky, dt, t, camera.fov, renderer.domElement.height); { const on = started && mode === 'play' && me.alive; sound.howl(HOWLERS, on && map.zone && (w.storm.phase === 'warn' || (w.storm.phase === 'peak' && w.storm.t > RIFT.peak - 5)) ? 1 : 0, sky.deep || down > 0.5 ? 0.1 : roof ? 0.45 : car ? 0.65 : 1); sound.rifts(on && !car ? rifts.near : QUIET, on && me.gear.carry?.item === 'tuner' ? me.hum ?? 0 : 0, on && meterOf(me) ? 0.35 + (me.dose ?? 0) * 34 : null, on ? w.storm.k * (roof ? 0.45 : 1) : 0, dt, on && me.riftKind === 'hush' && me.rift !== null, on && me.hum > 0 && BEEPS[me.gear.carry?.item] ? { k: me.hum, f: BEEPS[me.gear.carry.item] } : null); drawScan(me, on, t); } fx.update(dt); debris.update(go ? dt : 0, sound);
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 
   if (frames % shadowEvery === 0) renderer.shadowMap.needsUpdate = true; renderer.info.reset(); post.render(scene, camera, sky);

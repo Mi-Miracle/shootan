@@ -1,4 +1,4 @@
-import { CHB2, DUGA, NPP, PRIPYAT, TOWERS, TOWN, YANIV, BRIDGES, ZONE_PLACES } from './geography.js';
+import { CHB2, DUGA, HOWLERS, NPP, PRIPYAT, TOWERS, TOWN, YANIV, BRIDGES, ZONE_PLACES } from './geography.js';
 import { SHELTER } from './config.js';
 import { hash2, makeRng } from './rng.js';
 import { VEHICLES } from './vehicles.js';
@@ -150,6 +150,7 @@ export function makePlan(cfg, roads, terrain) {
   for (const p of ZONE_PLACES) if (p.kind === 'village' && hash2(p.x, p.z, 91) < 0.4) park('coach', p.x + 14, p.z + 9, p.axis === 'x' ? 1.57 : 0); else if (p.kind === 'farm' && hash2(p.x, p.z, 92) < 0.18) park('truck', p.x + 10, p.z - 30, 1.5);
   placeShelters({ add, structs: S }, roads, terrain, { ...SHELTER, size: cfg.size, chunk: cfg.chunk }, (x, z) => BRIDGES.some((q) => Math.abs(q.x0 - x) < 420 && Math.abs(q.z0 - z) < 60)); // решта мапи стоїть, де стояла
   placeLabs({ add, onRoad }, ZONE_PLACES, terrain, cfg, taken); // останнє
+  for (const [x, z] of HOWLERS) prop('howler', x, z, 0.3, 0.32, 12);
   const mines = placeMines({ props, onRoad, taken }, ZONE_PLACES, terrain, HAVENS); // мінні поля біля військових місць
   return { mines, structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, rings, onRoad, taken };
 }

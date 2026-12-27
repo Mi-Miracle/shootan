@@ -19,7 +19,7 @@ function look(p, v, [lx, ly, lz]) { const [x, z] = toWorld(v, lx, lz), dx = x - 
 const use = (w, p) => w.action(p.id, { type: 'interact' }), run = (w, s) => { for (let i = 0; i < s * 20; i++) w.step(0.05); };
 
 test('Двері й сидіння збігаються з кузовом', () => {
-  for (const t of Object.keys(VEHICLES)) { const S = SPEC[t], l = seatsOf(t); assert.equal(doorsOf(t).length, S.doors.length * 2, t); assert.equal(l.length, 2 + (S.benches ? 4 : S.rows.length * 2), t); assert.ok(new Set(l.map((q) => q.id)).size === l.length); for (const q of l) assert.ok(LEAVES.includes(exitDoor({ type: t }, q.id))); if (!S.benches) for (const [i, z] of S.rows.entries()) assert.ok(Math.abs(l.find((q) => q.id === `r${i + 1}L`).at[2] - z) < 0.1, t); }
+  for (const t of Object.keys(VEHICLES)) { const S = SPEC[t], l = seatsOf(t); assert.equal(doorsOf(t).length, S.doors.length * 2, t); assert.equal(l.length, 2 + (S.benches ? 4 : (S.salon ?? S.rows).length * 2), t); assert.ok(new Set(l.map((q) => q.id)).size === l.length); for (const q of l) assert.ok(LEAVES.includes(exitDoor({ type: t }, q.id))); if (!S.benches) for (const [i, z] of S.rows.entries()) assert.ok(Math.abs(l.find((q) => q.id === `r${i + 1}L`).at[2] - z) < 0.1, t); }
 });
 test('Щоб сісти: відчинити двері, тоді глянути на сидіння', () => {
   for (const type of Object.keys(VEHICLES)) {

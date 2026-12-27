@@ -1,5 +1,6 @@
 import { BATTERY, CABIN } from './config.js';
 import { broadcast } from './radio.js';
+import { patrol } from './paints.js';
 import { hash2 } from './rng.js';
 import { agape } from './seats.js';
 import { VEHICLES, carTrouble, chargeOf, live, rpmOf } from './vehicles.js';
@@ -7,6 +8,7 @@ import { VEHICLES, carTrouble, chargeOf, live, rpmOf } from './vehicles.js';
 /*
  * Усе, що водій робить за кермом: світло, повороти, сигнал, магнітола, двигун. Дія cabin: { do, n }, лише для того, хто сидить за кермом.
  * v.lights ближнє, v.high дальнє, v.blink: 'L' | 'R' | 'H' (аварійка), v.dome світло в салоні, v.horn сигнал натиснуто, v.cut двигун заглушено, v.km пробіг за гру.
+ * v.beacon: блимавки поліцейського авто, 1 лише світло, 2 разом із сиреною (вигляд police у paints.js).
  * v.radio: { on, src: звідки грає, st: номер станції Зони, vol: 1..10, tr: з якого запису теки, t0: коли його ввімкнено (world.ticks), mix: зерно мішанки, net: номер справжньої станції }.
  * Музику складає src/client/tunes.js, теку й потоки роздає tools/media.mjs, тут лише хто й на скільки метрів її чує.
  */
@@ -46,6 +48,7 @@ export function cabinAct(world, p, a) {
     case 'lights': { const n = a.n === undefined ? (!v.lights ? 1 : v.high ? 0 : 2) : a.n | 0; v.lights = n > 0; v.high = n > 1; return click(); }
     case 'blink': if (!['L', 'R', 'H'].includes(a.n)) return; v.blink = v.blink === a.n ? null : a.n; v.blinkT = 0; return click();
     case 'dome': v.dome = !v.dome; return click();
+    case 'beacon': if (!patrol(v)) return; v.beacon = Math.max(0, Math.min(2, a.n | 0)); v.wailT = 0; return click();
     case 'radio': {
       const r = (v.radio ??= deckOf(v)), n = Number.isFinite(a.n) ? Math.round(a.n) : 0;
       if (a.what === 'power') { r.on = !r.on; r.t0 = world.ticks ?? 0; } else if (a.what === 'vol') r.vol = Math.max(1, Math.min(10, n)); else if (a.what === 'st') { r.st = Math.max(0, Math.min(WAVES.length - 1, n)); r.src = 0; r.on = true; }
@@ -56,19 +59,20 @@ export function cabinAct(world, p, a) {
   }
 }
 /** Знову сів за кермо чи замкнув авто: що скидається. */
-export function hush(v) { v.horn = false; v.blink = v.blink === 'H' ? 'H' : null; if (v.radio) v.radio.on = false; v.lights = v.high = v.dome = false; }
+export function hush(v) { v.horn = false; v.blink = v.blink === 'H' ? 'H' : null; if (v.radio) v.radio.on = false; v.lights = v.high = v.dome = false; if (v.beacon) v.beacon = 0; }
 
 /** Стартер забирає трохи заряду. */
 export const spark = (v) => { if (v.att.battery) v.att.battery.charge = Math.max(0, chargeOf(v) - BATTERY.start); };
 /** Двигун заряджає акумулятор, а світло, музика й сирена без двигуна його садять. */
 function charge(v, step) {
-  const D = BATTERY.drain, was = chargeOf(v), use = (v.radio?.on ? D.radio * v.radio.vol : 0) + (v.lights ? v.high ? D.high : D.lights : 0) + (v.dome ? D.dome : 0) + (v.blink ? D.blink : 0) + (v.siren > 0 ? D.siren : 0) + (v.horn ? D.horn : 0), to = Math.max(0, Math.min(1, was + (running(v) ? BATTERY.gain : -use) * step));
+  const D = BATTERY.drain, was = chargeOf(v), use = (v.radio?.on ? D.radio * v.radio.vol : 0) + (v.lights ? v.high ? D.high : D.lights : 0) + (v.dome ? D.dome : 0) + (v.blink ? D.blink : 0) + (v.siren > 0 || v.beacon > 1 ? D.siren : v.beacon ? D.blink : 0) + (v.horn ? D.horn : 0), to = Math.max(0, Math.min(1, was + (running(v) ? BATTERY.gain : -use) * step));
   if (to !== was) v.att.battery.charge = to;
 }
 /** Чверть секунди життя салону; викликає stepCars. */
 export function stepCabin(world, v, step) {
-  if (v.att.battery) charge(v, step); if (!live(v)) { if (v.horn || v.radio?.on || v.blink || v.dome || v.lights) { hush(v); v.blink = null; } }
+  if (v.att.battery) charge(v, step); if (!live(v)) { if (v.horn || v.radio?.on || v.blink || v.dome || v.lights || v.beacon) { hush(v); v.blink = null; } }
   if (v.horn) { v.hornT -= step; if (v.driver === null || !(v.hornT > 0)) v.horn = false; else if (Math.floor(v.hornT) !== Math.floor(v.hornT + step)) world.noise(v.x, v.z, CABIN.hornNoise); }
+  if (v.beacon && !patrol(v)) v.beacon = 0; if (v.beacon > 1) { if (v.driver === null) v.beacon = 1; else if ((v.wailT = (v.wailT ?? 0) - step) <= 0) { v.wailT = 1; world.noise(v.x, v.z, CABIN.wail); } } // сирену чути далеко, без водія лишаються самі блимавки
   if (v.driver !== null) { v.odo = (v.odo ?? 0) + Math.abs(v.speed) * step; if (v.odo > 100) { v.km = Math.round(((v.km ?? 0) + Math.floor(v.odo / 100) / 10) * 10) / 10; v.odo %= 100; } }
   if (v.blink === 'L' || v.blink === 'R') { const s = v.blink === 'L' ? -1 : 1; if (v.driver === null) v.blink = null; else if (v.steer * s > 0.12) v.blinkT = 1; else if (v.blinkT && Math.abs(v.steer) < 0.04) { v.blink = null; v.blinkT = 0; } } // повернув, випростав кермо: вимикається сам
   if (!v.radio?.on) return; const range = radioRange(v);

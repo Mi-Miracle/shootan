@@ -24,6 +24,9 @@ export const VEHICLES = {
   raptor: { mass: 2600, name: 'Хижак', cls: 3, len: 6, wid: 2.1, h: 2, base: 3.66, track: 1.8, wheelR: 0.45, max: 35, accel: 9.4, off: 0.95, belt: 1.34, cabin: [-1.34, 1.06], hood: true, cargo: [12, 8], tank: 98, seat: [-0.46, 1.6, -0.36], lamp: [0.8, 0.99] },
   raptor2: { mass: 2750, name: 'Сапсан', cls: 4, remote: true, len: 5.95, wid: 2.2, h: 2.05, base: 3.69, track: 1.88, wheelR: 0.46, max: 38, accel: 10.4, off: 0.97, belt: 1.42, cabin: [-1.36, 1.08], hood: true, cargo: [12, 8], tank: 110, seat: [-0.48, 1.67, -0.34], lamp: [0.8, 1.12] },
   raptor3: { mass: 2150, name: 'Яструб', cls: 4, remote: true, len: 5.2, wid: 2.04, h: 1.98, base: 3.42, track: 1.74, wheelR: 0.44, max: 40, accel: 11.4, off: 0.98, belt: 1.33, cabin: [-1.2, 1.02], hood: true, cargo: [11, 7], tank: 80, seat: [-0.44, 1.58, -0.24], lamp: [0.72, 1.03] },
+  coach: { mass: 4300, name: 'Маршрутка', cls: 2, len: 6.6, wid: 2.16, h: 2.62, base: 3.6, track: 1.78, wheelR: 0.42, max: 24, accel: 4.4, off: 0.5, belt: 1.42, cabin: [-3.08, 3.12], hood: false, cargo: [12, 9], tank: 105, seat: [-0.55, 1.76, -2.18], lamp: [0.76, 0.92] },
+  hybrid: { mass: 1380, name: 'Тихоня', cls: 4, remote: true, len: 4.5, wid: 1.78, h: 1.52, base: 2.7, track: 1.53, wheelR: 0.32, max: 36, accel: 9.2, off: 0.42, belt: 0.95, cabin: [-1.16, 1.95], hood: true, cargo: [9, 5], tank: 45, seat: [-0.37, 1.1, -0.1], lamp: [0.62, 0.7] },
+  truck: { mass: 8200, name: 'Велет', cls: 4, remote: true, len: 7, wid: 2.5, h: 2.86, base: 4, track: 2.06, wheelR: 0.62, max: 33, accel: 5.4, off: 0.9, belt: 1.9, cabin: [-3.24, -1.52], hood: false, cargo: [12, 12], tank: 210, seat: [-0.62, 2.24, -2.3], lamp: [0.9, 1.24] },
 };
 /** Заливні горловини [x, y, z] від середини авто: water радіатор, oil двигун, fuel бак; battery: акумулятор під капотом. Модель рахує їх із форми кузова (build() у vehicles3d.js): нове авто потребує запису, розбіжність пише в консоль ?v=cars. */
 export const PORTS = {
@@ -34,11 +37,12 @@ export const PORTS = {
   golf: { battery: [0.6, 0.772, -1.076], water: [0.18, 0.746, -1.685], oil: [0.05, 0.694, -1.133], fuel: [0.804, 0.702, 1.655] }, uaz: { battery: [0.6, 0.986, -0.896], water: [0.18, 1.011, -1.685], oil: [0.05, 0.959, -1.056], fuel: [0.836, 0.915, 1.77] },
   raptor: { battery: [0.6, 1.1, -1.555], water: [0.18, 1.134, -2.526], oil: [0.05, 1.082, -1.84], fuel: [0.99, 1.118, 2.53] }, raptor2: { battery: [0.6, 1.235, -1.54], water: [0.18, 1.261, -2.518], oil: [0.05, 1.209, -1.83], fuel: [1.02, 1.198, 2.575] },
   raptor3: { battery: [0.6, 1.13, -1.401], water: [0.18, 1.162, -2], oil: [0.05, 1.11, -1.453], fuel: [0.947, 1.118, 2.2] },
+  coach: { water: [0.3, 1.12, -3.2], oil: [-0.3, 1.12, -3.2], fuel: [1.063, 1.19, 2.45] }, hybrid: { battery: [0.6, 0.804, -1.371], water: [0.18, 0.711, -1.82], oil: [0.05, 0.659, -1.35], fuel: [0.854, 0.748, 1.64] }, truck: { water: [0.3, 1.66, -3.329], oil: [-0.3, 1.66, -3.329], fuel: [1.213, 1.79, 2.89] },
 };
 /**
  * Вдача кожного авто. drive: ведучі колеса; front: частка ваги спереду; brake: гальма, м/с²; tread: протектор (земля, багно);
  * turn: як круто бере кермо; quick: як швидко слухається; sway: хитання кузова (висота центру ваги й м'якість пружин); damp: амортизатори; soft: жорсткість пружин (1 звичайна, менше: м'якша й довший хід);
- * thirst: у скільки разів більше п'є пального; gears: передачі (4, якщо не вказано), abs: колеса не блокуються на гальмах; rev: форма тяги (менше 1: сильний знизу й швидко видихається, більше: тягне до самих обертів); note: опис для чит-меню та блокнота.
+ * thirst: у скільки разів більше п'є пального; gears: передачі (4, якщо не вказано), abs: колеса не блокуються на гальмах; quiet: у скільки разів тихіша за звичайну (зомбі й люди чують слабше); rev: форма тяги (менше 1: сильний знизу й швидко видихається, більше: тягне до самих обертів); note: опис для чит-меню та блокнота.
  */
 export const DRIVE = {
   niva: { drive: 'awd', soft: 0.9, front: 0.56, brake: 8.8, tread: 0.9, turn: 1, quick: 5, sway: 1.15, damp: 1.05, rev: 0.9, note: 'Повний привід, коротка база: майже не грузне, на швидкості вертлява' },
@@ -54,6 +58,9 @@ export const DRIVE = {
   raptor: { drive: 'awd', gears: 6, abs: true, soft: 0.75, thirst: 1.8, front: 0.57, brake: 10.4, tread: 1, turn: 0.86, quick: 5, sway: 1.12, damp: 1.25, rev: 1.15, note: 'Повний привід і довга підвіска: найшвидший поза дорогою, але широкий, важкий і жере пальне' },
   raptor2: { drive: 'awd', gears: 6, abs: true, soft: 0.65, thirst: 2.1, front: 0.56, brake: 11, tread: 1, turn: 0.84, quick: 5.4, sway: 1.02, damp: 1.4, rev: 1.2, note: 'Повний привід, найпотужніший двигун і найм\'якша підвіска: летить по полю, але п\'є пальне ще швидше за «Хижака»' },
   raptor3: { drive: 'awd', gears: 6, abs: true, thirst: 1.9, front: 0.54, brake: 11.4, tread: 0.94, turn: 1, quick: 7, sway: 1.2, damp: 0.95, soft: 0.45, rev: 1.25, note: 'Гоночний: повний привід, злий двигун і висока м\'яка підвіска. Ковтає ями й стрибки, гостро слухається керма, на гальмах клює носом' },
+  coach: { drive: 'rwd', gears: 5, soft: 0.85, thirst: 1.7, front: 0.46, brake: 7.6, tread: 0.5, turn: 0.78, quick: 3.2, sway: 1.55, damp: 0.95, rev: 0.7, note: 'Невеликий автобус на десять місць: задній привід, високий і валкий. Везе всю компанію, але на землі слабкий' },
+  hybrid: { drive: 'fwd', gears: 6, abs: true, soft: 1.05, thirst: 0.45, front: 0.6, brake: 10.6, tread: 0.34, turn: 1.04, quick: 6.6, sway: 0.82, damp: 1.15, rev: 0.75, quiet: 0.35, note: 'Поліцейський гібрид: рушає майже безшумно, п\'є вдвічі менше за інших, на даху блимавки й сирена. Поза дорогою безпорадний' },
+  truck: { drive: 'awd', gears: 6, abs: true, soft: 0.7, thirst: 2.8, front: 0.55, brake: 8.8, tread: 1, turn: 0.74, quick: 3.4, sway: 1.35, damp: 1.3, rev: 0.7, note: 'Ралійна вантажівка: повний привід, величезні колеса, кузов на сім великих скринь. Розганяється важко, зате майже нічого не відчуває' },
 };
 /** Хід підвіски: м'які пружини (soft менше 1) просідають і випрямляються більше. */
 export const travel = (type) => { const k = DRIVE[type].soft ?? 1; return { sag: SAG / k, stop: Math.min(0.2, 0.13 / k ** 0.6), stiff: STIFF * k }; };
@@ -321,7 +328,7 @@ export function stepCar(world, v, dt) {
 
   if (ok) {
     v.fuel = Math.max(0, v.fuel - (0.006 + Math.abs(gas) * 0.045) * (DRIVE[v.type].thirst ?? 1) * (p ? ease(p, 'drive', 'fuel') : 1) * dt);
-    if ((v.noiseIn = (v.noiseIn ?? 0) - dt) < 0) { v.noiseIn = 0.6; world.noise(v.x, v.z, gas ? 30 : 14, p); }
+    if ((v.noiseIn = (v.noiseIn ?? 0) - dt) < 0) { v.noiseIn = 0.6; world.noise(v.x, v.z, (gas ? 30 : 14) * (D.quiet ?? 1), p); }
     if (v.y < -0.7) v.hp = Math.max(0, v.hp - 6 * dt);
   }
   const fast = Math.hypot(v.vx, v.vz); if (fast < 3) return;

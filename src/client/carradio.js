@@ -9,10 +9,10 @@ import { SONGS, TUNE_RATE, onAir, render } from './tunes.js';
  * Автомагнітоли й сигнали всіх авто поблизу. Пісні рахує tunes.worker.js ще в меню (warm), справжні станції весь час тримає сервер (standBy), а в авто гравця запис чи потік грає й тоді, коли магнітолу вимкнено, лише без звуку (idle). Тож кнопка тільки вмикає й вимикає звук.
  * Що грає, залежить лише від годинника, тож у всіх гравців те саме. Теку й справжні станції (media.js) грає звичайний <audio>, пропущений крізь той самий кузов.
  */
-const MOST = 3, KEEP = 10, NEAR = 12, RETRY = 3000, TONES = { niva: [392, 0], zaz: [440, 0], uaz: [330, 0], zhiguli: [415, 0], bus: [349, 0], volga: [330, 415], lanos: [392, 494], golf: [415, 523], van: [349, 440], pickup: [311, 392], raptor: [277, 349], raptor2: [185, 233], raptor3: [294, 370] };
+const WAIL = 420, MOST = 3, KEEP = 10, NEAR = 12, RETRY = 3000, TONES = { niva: [392, 0], zaz: [440, 0], uaz: [330, 0], zhiguli: [415, 0], bus: [349, 0], volga: [330, 415], lanos: [392, 494], golf: [415, 523], van: [349, 440], pickup: [311, 392], raptor: [277, 349], raptor2: [185, 233], raptor3: [294, 370], coach: [262, 330], hybrid: [440, 554], truck: [147, 185] };
 const now = () => Date.now() / 1000, mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, DECKS = new Map(); // DECKS: чи справді звучить кожне авто поблизу
 export class CarRadio {
-  constructor(sound) { this.sound = sound; this.decks = new Map(); this.horns = new Map(); this.tapes = new Map(); this.job = null; this.asked = new Set(); this.warmIn = 0; try { this.worker = Object.assign(new Worker(new URL('./tunes.worker.js', import.meta.url), { type: 'module' }), { onmessage: ({ data: { key, pcm } }) => { this.asked.delete(key); this.keep(key, pcm); }, onerror: () => { this.worker = null; this.asked.clear(); } }); } catch { this.worker = null; } }
+  constructor(sound) { this.sound = sound; this.decks = new Map(); this.horns = new Map(); this.wails = new Map(); this.tapes = new Map(); this.job = null; this.asked = new Set(); this.warmIn = 0; try { this.worker = Object.assign(new Worker(new URL('./tunes.worker.js', import.meta.url), { type: 'module' }), { onmessage: ({ data: { key, pcm } }) => { this.asked.delete(key); this.keep(key, pcm); }, onerror: () => { this.worker = null; this.asked.clear(); } }); } catch { this.worker = null; } }
   /** Готовий запис пісні або null, доки рахується. */
   tape(id, i) {
     const key = `${id}${i}`, T = this.tapes.get(key); if (T) { this.tapes.delete(key); this.tapes.set(key, T); return T; } if (this.worker) { if (!this.asked.has(key)) { this.asked.add(key); this.worker.postMessage({ key, id, i }); } } else if (!this.job) this.job = { key, gen: render(id, i) }; return null;
@@ -66,6 +66,14 @@ export class CarRadio {
     for (const v of world.vehicles) { const go = on && v.horn && Math.hypot(v.x - e.x, v.z - e.z) < 260; let o = this.horns.get(v.uid); if (!go) { if (o) { this.stop(o); this.horns.delete(v.uid); } continue; }
       if (!o) { this.horns.set(v.uid, (o = this.chain('cars'))); o.osc = (TONES[v.type] ?? [370, 466]).filter(Boolean).flatMap((f) => [f, f * 1.007]).map((f) => { const q = c.createOscillator(), g = c.createGain(); q.type = VEHICLES[v.type].mass > 1900 ? 'sawtooth' : 'square'; q.frequency.setValueAtTime(f * 0.94, c.currentTime); q.frequency.setTargetAtTime(f, c.currentTime, 0.02); g.gain.value = 0.3; q.connect(g).connect(o.f); q.start(); return q; }); }
       this.place(o, v, 260, v.uid === inside, 0.32, true); if (v.uid === inside) o.f.frequency.setTargetAtTime(2200, c.currentTime, 0.02); }
+    // Сирена поліцейського авто: висота то повільно пливе, то дрібно тремтить, у всіх однаково за годинником
+    for (const v of world.vehicles) {
+      const go = on && v.beacon > 1 && Math.hypot(v.x - e.x, v.z - e.z) < WAIL; let o = this.wails.get(v.uid); if (!go) { if (o) { this.stop(o); this.wails.delete(v.uid); } continue; }
+      if (!o) { this.wails.set(v.uid, (o = this.chain('cars'))); o.osc = [1, 1.005].map((k) => { const q = c.createOscillator(), g = c.createGain(); q.type = k > 1 ? 'triangle' : 'square'; q.frequency.value = 700 * k; g.gain.value = k > 1 ? 0.3 : 0.12; q.connect(g).connect(o.f); q.start(); return q; }); }
+      const t = now(), fast = t % 12 > 8, k = fast ? (t * 5.5) % 1 : 0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 4), f = 620 + 780 * (fast ? 1 - Math.abs(2 * k - 1) : k); for (const q of o.osc) q.frequency.setTargetAtTime(f, c.currentTime, 0.03);
+      this.place(o, v, WAIL, v.uid === inside, 0.2, true); if (v.uid === inside) o.f.frequency.setTargetAtTime(2600, c.currentTime, 0.02);
+    }
+    for (const uid of this.wails.keys()) if (!world.vehicles.some((v) => v.uid === uid)) { this.stop(this.wails.get(uid)); this.wails.delete(uid); }
     for (const uid of this.horns.keys()) if (!world.vehicles.some((v) => v.uid === uid)) { this.stop(this.horns.get(uid)); this.horns.delete(uid); }
   }
   /** Що написати на екрані магнітоли. ticks: годинник світу. */

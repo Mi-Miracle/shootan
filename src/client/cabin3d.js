@@ -23,6 +23,9 @@ export const TRIMS = {
   raptor: { era: 'new', dash: '#2e3032', top: '#232527', trim: ['metal', '#6c7074'], cloth: '#33353a', side: '#202225', pipe: '#c06a26', door: '#2b2d30', knob: 'new', glow: '#ff9a3c' },
   raptor2: { era: 'new', dash: '#2b2d31', top: '#212326', trim: ['metal', '#8b8f92'], cloth: '#4a2c22', side: '#26282b', pipe: '#d0793a', door: '#2d2f33', knob: 'new', glow: '#5cc6ff' },
   raptor3: { era: 'new', dash: '#262729', top: '#1f2022', trim: ['metal', '#3a3d41'], cloth: '#2a2b2e', side: '#6d1c17', pipe: '#d8352a', door: '#242527', knob: 'new', glow: '#ff5a48', race: true },
+  coach: { era: 'mid', dash: '#494c4b', top: '#343736', trim: ['matte', '#6b6f6c'], cloth: '#3d5a63', side: '#2f4247', pipe: '#c9a04a', door: '#5a5d59', knob: BLK, charm: 'pine', hump: true },
+  hybrid: { era: 'new', dash: '#3a3f44', top: '#2b2f33', trim: ['metal', '#8f979c'], cloth: '#39424b', side: '#2a3138', pipe: '#5f8fb0', door: '#363c42', knob: 'new', glow: '#58d0ff' },
+  truck: { era: 'new', dash: '#2b2d2f', top: '#212325', trim: ['metal', '#7a7f82'], cloth: '#2e3034', side: '#7a3a16', pipe: '#e08a2a', door: '#292b2e', knob: 'new', glow: '#ffb04a', race: true },
 };
 
 // У кабіні мало світла: барви беремо світлішими, ніж вони здаватимуться
@@ -78,6 +81,9 @@ export function fitOut(K) {
   to('seat', ...chair(T, sx, seatY + 0.03, sz + 0.05, floor)); add(...chair(T, px, seatY + 0.03, sz + 0.05, floor));
   const back = ['beads', 'plaid'].includes(T.cloth) ? T.side : T.cloth; for (const z of S.rows) { const W = w - 0.46; add(b('matte', W, 0.15, 0.48, back, [0, seatY + 0.02, z], [0.05, 0, 0], 0.05), b('matte', W, 0.54, 0.13, back, [0, seatY + 0.32, z + 0.25], [0.18, 0, 0], 0.05), P('matte', cap(0.055, W - 0.12), T.side, [0, seatY + 0.045, z - 0.22], [0, 0, H]), b('matte', w - 0.6, Math.max(0.05, seatY - S.sill), 0.34, BLK, [0, (seatY + S.sill) / 2, z]), ...Array.from({ length: 11 }, (_, i) => b('matte', 0.006, 0.44, 0.006, T.pipe, [(i - 5) * W / 11.5, seatY + 0.34, z + 0.186], [0.18, 0, 0], 0.002)), ...(old ? [] : SIDES.map((s) => b('matte', 0.24, 0.12, 0.09, T.side, [s * W * 0.27, seatY + 0.66, z + 0.33], [0.1, 0, 0], 0.04)))); }
 
+  for (const z of S.salon ?? []) for (const s of SIDES) add(...chair(T, s * 0.69, seatY + 0.03, z, floor), b('metal', 0.36, 0.022, 0.022, CH, [s * 0.69, seatY + 0.72, z + 0.42], undefined, 0.01)); // автобус: крісла вздовж вікон із поручнями
+  if (S.salon) add(...SIDES.flatMap((s) => [P('metal', cap(0.014, 4.6), '#c9a22c', [s * 0.36, c.roof(0) - 0.2, 0.3], [H, 0, 0]), ...[-0.62, 0.66].map((z) => P('metal', cap(0.014, c.roof(0) - 0.24 - floor), '#c9a22c', [s * 0.36, (c.roof(0) - 0.2 + floor) / 2, z]))]));
+
   // ---------- панель ----------
   const pr = old ? [[zp, dy + 0.045], [dz - 0.06, dy + 0.066], [dz - 0.012, dy + 0.058], [dz, dy + 0.03], [dz - 0.006, dy - 0.1], [dz - 0.03, dy - 0.135], [zp, dy - 0.12]] : mid ? [[zp, dy + 0.05], [dz - 0.07, dy + 0.07], [dz + 0.005, dy + 0.045], [dz + 0.012, dy + 0.005], [dz - 0.02, dy - 0.03], [dz - 0.01, dy - 0.11], [dz - 0.05, dy - 0.17], [zp, dy - 0.15]] : [[zp, dy + 0.05], [dz - 0.09, dy + 0.075], [dz + 0.005, dy + 0.06], [dz + 0.03, dy + 0.035], [dz + 0.022, dy + 0.004], [dz - 0.035, dy - 0.02], [dz - 0.02, dy - 0.1], [dz - 0.07, dy - 0.18], [zp, dy - 0.16]];
   add(P(dashM, profile(soften(pr, 0.02), wide, 0.006), dashC, [0, 0, 0])); // бічний профіль на всю ширину
@@ -87,7 +93,7 @@ export function fitOut(K) {
   // обдув
   for (const s of SIDES) add(...vent(T, s * (wide / 2 - (old ? 0.06 : 0.09)), dy + (old ? 0.004 : -0.075), old ? dz + 0.004 : face + 0.004)); if (!old) for (const s of SIDES) add(...vent(T, s * 0.068, dy + (nw ? -0.045 : 0.012), dz + (nw ? -0.012 : 0.006), 0.105, nw ? 0.032 : 0.044));
   // рукавичка й ручка над нею
-  add(b('matte', 0.36, old ? 0.085 : 0.1, 0.012, old && dashM === 'paint' ? T.top : T.dash === 'paint' ? T.top : T.dash, [px, dy - (old ? 0.072 : 0.09), face + 0.002], [old ? -0.05 : -0.1, 0, 0], 0.005), b('metal', 0.045, 0.014, 0.014, CH, [px, dy - (old ? 0.044 : 0.058), face + 0.011], [0, 0, 0], 0.004)); if (['niva', 'uaz', 'bus', 'raptor', 'raptor2', 'raptor3', 'pickup'].includes(type)) add(P('metal', cap(0.01, 0.2), nw ? T.trim[1] : BLK, [px, dy + 0.03, dz + 0.045], [0, 0, H]), ...SIDES.map((s) => P('metal', cap(0.008, 0.03), BLK, [px + s * 0.1, dy + 0.03, dz + 0.025], [H, 0, 0])));
+  add(b('matte', 0.36, old ? 0.085 : 0.1, 0.012, old && dashM === 'paint' ? T.top : T.dash === 'paint' ? T.top : T.dash, [px, dy - (old ? 0.072 : 0.09), face + 0.002], [old ? -0.05 : -0.1, 0, 0], 0.005), b('metal', 0.045, 0.014, 0.014, CH, [px, dy - (old ? 0.044 : 0.058), face + 0.011], [0, 0, 0], 0.004)); if (['niva', 'uaz', 'bus', 'raptor', 'raptor2', 'raptor3', 'pickup', 'truck', 'coach'].includes(type)) add(P('metal', cap(0.01, 0.2), nw ? T.trim[1] : BLK, [px, dy + 0.03, dz + 0.045], [0, 0, H]), ...SIDES.map((s) => P('metal', cap(0.008, 0.03), BLK, [px + s * 0.1, dy + 0.03, dz + 0.025], [H, 0, 0])));
 
   // ---------- щиток ----------
   const cw = nw ? 0.36 : 0.33, ch = nw ? 0.135 : 0.125, cy = dy + 0.108, cz = dz + 0.016, tilt = -0.3; // площина приладів нахилена до очей

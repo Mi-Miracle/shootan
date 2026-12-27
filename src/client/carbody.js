@@ -47,7 +47,7 @@ export function shell(S, V) {
   const slope = (q) => { const p = S[q], a = p[0], b = p.at(-1); return 1 / Math.hypot(1, (b[1] - a[1]) / (b[0] - a[0])); }, kf = slope('front'), kr = slope('rear');
   const top = S.gw.at(-1)[1], up = (x, y, z) => { const a = Math.abs(x), b = S.bowG * (a / hw) ** 2, end = Math.max((c.front(y) + b - z) * kf, (z - c.rear(y) + b * 0.6) * kr); return rmax(rmax(a - c.gw(y), end, S.rg), y - c.roof(z) - S.crownR * (1 - Math.min(1, a / top) ** 2), S.rr); };
   const mid = (S.front[0][1] + S.rear[0][1]) / 2, y0 = S.belt;
-  const maps = (f, zc, yc, x0) => ({ side: (s) => (z, y) => hit(f, [s * x0, y, clamp(z, S.F + 0.02, S.R - 0.02)], [s * (hw + 0.2), y, z]), top: (x, z) => hit(f, [x, yc, z], [x, 2.6, z]), front: (x, y) => hit(f, [x, y, zc], [x, y, S.F - 0.4]), rear: (x, y) => hit(f, [x, y, zc], [x, y, S.R + 0.4]) });
+  const maps = (f, zc, yc, x0) => ({ side: (s) => (z, y) => hit(f, [s * x0, y, clamp(z, S.F + 0.02, S.R - 0.02)], [s * (hw + 0.2), y, z]), top: (x, z) => hit(f, [x, yc, z], [x, Math.max(2.6, S.roof.at(-1)[1] + 0.7), z]), front: (x, y) => hit(f, [x, y, zc], [x, y, S.F - 0.4]), rear: (x, y) => hit(f, [x, y, zc], [x, y, S.R + 0.4]) });
   return { c, wide, lid, hw, ax, r, A, L: maps(low, 0, S.sill + 0.16, 0.3), U: maps(up, mid, y0 + 0.12, 0.1) };
 }
 

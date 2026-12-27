@@ -40,16 +40,17 @@ export function openGame(url, end = () => {}) {
 }
 const running = async () => { try { return (await (await fetch(URL, { signal: AbortSignal.timeout(1500) })).text()).includes('<title>Шутан</title>'); } catch { return false; } };
 
-export async function play() {
+/** opened(): сторінка гри вже у вікні. */
+export async function play(opened) {
   const { createServer } = await import('vite');
   if (await running()) { // гру вже запущено: другий сервер дав би іншу адресу і порожні збереження
-    console.log('Гра вже запущена, відкриваю вікно.'); if (!openGame(URL)) console.log(`Відкрий у браузері: ${URL}`); return;
+    console.log('Гра вже запущена, відкриваю вікно.'); if (!openGame(URL)) console.log(`Відкрий у браузері: ${URL}`); opened?.(); return;
   }
   const server = await createServer({ root, server: { port: PORT, strictPort: true } });
   try { await server.listen(); } catch (e) { console.log(`Порт ${PORT} зайнятий іншою програмою. Закрий її і спробуй ще раз.`); if (process.env.DEBUG) console.log(e.message); await server.close(); process.exitCode = 1; return; }
-  const how = openGame(URL, async () => { await server.close(); process.exit(0); }); if (how) console.log('Гру відкрито. Це вікно закриється саме, коли закриєш гру.'); else { server.openBrowser(); console.log(`Гра: ${URL}`); }
+  const how = openGame(URL, async () => { await server.close(); process.exit(0); }); if (how) console.log(opened ? 'Відкриваю гру...' : 'Гру відкрито. Це вікно закриється саме, коли закриєш гру.'); else { server.openBrowser(); console.log(`Гра: ${URL}`); }
   // Вікно гри закрили: сервер більше не потрібен. Запас часу, щоб пережити перезавантаження сторінки
   let seen = false, idle = 0;
-  setInterval(async () => { const on = server.ws.clients.size > 0; seen ||= on; idle = on ? 0 : idle + 1; if (seen && idle >= 12) { await server.close(); process.exit(0); } }, 1000);
+  setInterval(async () => { const on = server.ws.clients.size > 0; if (on && !seen) opened?.(); seen ||= on; idle = on ? 0 : idle + 1; if (seen && idle >= 24) { await server.close(); process.exit(0); } }, 500);
 }
-if (fileURLToPath(import.meta.url).toLowerCase() === process.argv[1]?.toLowerCase()) await play();
+if (fileURLToPath(import.meta.url).toLowerCase() === process.argv[1]?.toLowerCase()) { if (process.argv.includes('--get')) shell(); else await play(); }

@@ -42,7 +42,10 @@ export async function pull(root, from = HOME, say = console.log) {
   } catch (e) { say(was.sha ? 'Оновлення недоступне, запускаю наявну версію.' : 'Не вдалося завантажити гру. Перевір інтернет і спробуй ще раз.'); if (process.env.DEBUG || !was.sha) say(String(e.cause?.message ?? e.message)); return !!was.sha; }
 }
 
-async function main() {
+/** electron у package-lock: коли міняється, відкрита програма не дасть npm замінити свої файли. */
+const shellOf = (text) => /"node_modules\/electron": \{\s*"version": "([^"]+)"/.exec(text)?.[1];
+/** out: 'log' пише й npm у той самий журнал. swap(): перед заміною самої програми. */
+export async function main({ out = 'inherit', swap = () => {} } = {}) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..'), lock = () => read(join(root, 'package-lock.json'))?.toString() ?? '', before = lock(), own = !existsSync(join(root, '.git')) && (existsSync(join(root, '.version')) || !!process.env.SHUTAN_INSTALL);
   const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } }).trim();
   if (own) { if (!await pull(root)) { process.exitCode = 1; return; } } else if (existsSync(join(root, '.git'))) {
@@ -62,7 +65,8 @@ async function main() {
   const libs = join(root, 'node_modules'), done = join(libs, '.shutan'), hash = () => createHash('sha256').update(lock()).digest('hex');
   if (!existsSync(libs) || lock() !== before || (own && read(done)?.toString() !== hash())) {
     console.log('Встановлюю бібліотеки...');
-    try { execFileSync('npm install --no-audit --no-fund', { cwd: root, stdio: 'inherit', shell: true }); if (own) writeFileSync(done, hash()); } catch { process.exitCode = 1; }
+    if (shellOf(before) && shellOf(before) !== shellOf(lock())) await swap();
+    try { execFileSync('npm install --no-audit --no-fund', { cwd: root, stdio: out === 'log' ? ['ignore', 1, 2] : 'inherit', shell: true, windowsHide: true }); if (own) writeFileSync(done, hash()); } catch { process.exitCode = 1; }
   }
 }
 if (fileURLToPath(import.meta.url).toLowerCase() === resolve(process.argv[1] ?? '').toLowerCase()) await main();

@@ -4,6 +4,7 @@ server/
 runtime/
 .version
 .update/
+game.log
 music/*
 !music/ПРОЧИТАЙ.txt
 __pycache__/

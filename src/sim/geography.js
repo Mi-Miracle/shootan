@@ -7,6 +7,9 @@ import { clamp, fbm, lerp, noise2, smoothstep } from './rng.js';
 export const ZONE = { seed: 1986, size: 24064, chunk: 256, zone: true };
 export const PRIPYAT = [-6470, -8840], NPP = [-3554, -7150], TOWN = [5000, 5415], DUGA = [-6050, 2330], CHB2 = [-5500, 1850], YANIV = [-7000, -7480], TOWERS = [-2184, -6183];
 
+/** Ревуни: щогли із сиренами в серці Зони. Виють перед загравою (storm.js), чути їх по всій мапі (howl в audio.js). */
+export const HOWLERS = [[NPP[0] - 20, NPP[1] + 166], [NPP[0] + 372, NPP[1] + 160], [PRIPYAT[0] + 55, PRIPYAT[1] + 92]];
+
 /* kind: city, npp, town, village, military, farm, station, checkpoint, rail, dump, cabin; r: радіус, flat: [пів ширини, пів глибини, висота] вирівняної ділянки */
 export const ZONE_PLACES = [
   { name: 'Прип\'ять', kind: 'city', x: PRIPYAT[0], z: PRIPYAT[1], r: 900, big: true, flat: [800, 800, 8] },

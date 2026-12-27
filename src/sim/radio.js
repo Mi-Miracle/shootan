@@ -5,6 +5,7 @@ import { rumour } from './war.js';
 import { RIFTS, riftsNear } from './rift.js';
 import { RADIO } from './config.js';
 import { buildingAt } from './senses.js';
+import { allItems } from './inventory.js';
 import { wornStats } from './wear.js';
 
 /*
@@ -65,15 +66,22 @@ export function broadcast(world, p, id = 'weather') {
 /** Погано чути: частина слів губиться в шумі. */
 export const garble = (rng, text, k) => (k > 0.7 ? text : text.split(' ').map((s) => (rng.next() < 0.75 - k * 0.8 ? '…' : s)).join(' ').replace(/(… ?)+/g, '… ').trim());
 
+const hear = (world, p, r, id, name, text, k) => {
+  const quiet = !!wornStats(p).hear, loud = quiet ? 0 : [2, 6, 12][r.vol - 1], f = freqOf(r); world.emit({ type: 'radio', player: p.id, id, f, name: k > 0.7 ? name : '', text, k, vol: r.vol }); if (loud) world.noise(p.x, p.z, loud, p);
+  p.log = [{ t: world.time, f, text, name: k > 0.7 ? name : '' }, ...(p.log ?? []).filter((q) => q.text !== text)].slice(0, RADIO.log);
+};
+/** Сигнал лиха: б'є на всіх частотах одразу, тож чує кожна ввімкнена рація. Під землею й під загравою крізь шум. */
+export function sos(world, text) {
+  for (const p of world.players.values()) { if (!p.alive) continue; let r = null; for (const i of allItems(p)) if (i.on && i.item === 'radio') r = i; if (!r) continue; tune(r); const k = (p.y < world.map.terrain.height(p.x, p.z) - 1.5 ? 0.55 : 1) * (world.storm.phase === 'peak' ? 0.75 : 1); p.radioIn = Math.max(p.radioIn ?? 0, 9); hear(world, p, r, 'sos', 'Усім, усім', garble(world.rng, text, k), k); }
+}
+
 /** Щомиті: увімкнена рація на робочій частоті говорить, а на порожній шипить. Шум чують і зомбі. */
 export function stepRadio(world, p, dt, r) {
   if (!r) { p.radioIn = 4; p.air = null; return; }
   const f = freqOf(r), s = signal(world, p, f), quiet = !!wornStats(p).hear; p.air = { f, id: s.id, k: s.k, vol: r.vol, quiet };
-  if ((p.radioIn = (p.radioIn ?? 4) - dt) > 0) return; const loud = quiet ? 0 : [2, 6, 12][r.vol - 1];
+  if ((p.radioIn = (p.radioIn ?? 4) - dt) > 0) return;
   if (!s.id) { p.radioIn = 6; return; } // порожній ефір шумодав глушить: рацію можна тримати ввімкненою
-  p.radioIn = world.rng.range(...RADIO.pause); const text = garble(world.rng, broadcast(world, p, s.id), s.k);
-  world.emit({ type: 'radio', player: p.id, id: s.id, f, name: s.k > 0.7 ? STATIONS[s.id].name : '', text, k: s.k, vol: r.vol }); if (loud) world.noise(p.x, p.z, loud, p);
-  p.log = [{ t: world.time, f, text, name: s.k > 0.7 ? STATIONS[s.id].name : '' }, ...(p.log ?? []).filter((q) => q.text !== text)].slice(0, RADIO.log);
+  p.radioIn = world.rng.range(...RADIO.pause); hear(world, p, r, s.id, STATIONS[s.id].name, garble(world.rng, broadcast(world, p, s.id), s.k), s.k);
 }
 
 /** Ручки рації. do: power, ch (n: на скільки каналів), to (n: номер каналу), freq (n: поділок), scan (n: напрямок), vol. */

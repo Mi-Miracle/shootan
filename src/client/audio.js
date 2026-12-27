@@ -3,7 +3,7 @@ import { RATE, voice } from './voices.js';
 // Усі звуки синтезуються на льоту, без файлів.
 /** Види звуків з окремою гучністю. OF: який метод до якого виду належить, решта це fx. Вид береться від найпершого виклику: клацання під час перезарядки це зброя. */
 export const BUSES = ['guns', 'beasts', 'steps', 'fx', 'cars', 'radio', 'amb', 'ui'];
-const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['engine', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'siren', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
+const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['engine', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
 export class Sound {
   constructor() { this.voices = {}; this.mix = {}; this.cat = null; this.ctx = null; this.volume = 0.7; this.ear = { x: 0, y: 0, z: 0, yaw: 0 }; }
   start() {
@@ -45,8 +45,19 @@ export class Sound {
   fold(pos) { for (let i = 0; i < 3; i++) this.tone(0.5, 760 - i * 120, 190, 0.16 / (i + 1), { type: 'triangle', delay: i * 0.16, top: 3000, pos: i ? pos : undefined, range: 60 }); this.hiss(0.5, 400, 0.4, { type: 'bandpass', end: 3800 }); }
   /** Зсув спрацював на камінець. */
   settle(kind, pos) { this.tone(0.7, { frost: 900, hush: 60, lift: 220, press: 48, acid: 300, echo: 640 }[kind] ?? 200, 40, 0.3, { type: 'triangle', top: 2500, pos, range: 60 }); this.hiss(0.6, kind === 'frost' ? 6000 : 700, 0.4, { type: 'bandpass', end: 200, pos, range: 60 }); }
-  /** Далека сирена: іде заграва. */
-  siren() { for (let i = 0; i < 3; i++) { this.tone(3.6, 190, 415, 0.07, { type: 'triangle', delay: i * 5.2 }); this.tone(2, 415, 170, 0.06, { type: 'triangle', delay: i * 5.2 + 3.2 }); } }
+  /**
+   * Ревуни перед загравою: кожен набирає висоту, тримає й спадає, один за одним не в лад. list: [[x, z]…], k: гучність 0..1 (0 змовкають), dull: 1 надворі, менше під дахом і під землею.
+   * Чути їх по всій Зоні: зблизька оглушливо, за десяток кілометрів лише далеке виття, і доходить воно із запізненням.
+   */
+  howl(list, k, dull = 1) {
+    const c = this.ctx; if (!c) return; if (!(k > 0)) { if (this.howls) { for (const h of this.howls) { h.g.gain.setTargetAtTime(0, c.currentTime, 0.9); for (const o of h.o) o.stop(c.currentTime + 6); } this.howls = null; } return; }
+    const T = c.currentTime, e = this.ear; this.howls ??= list.map(() => { const o = [c.createOscillator(), c.createOscillator()], f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), w = c.createGain(), B = this.buses.amb; o[0].type = 'sawtooth'; o[1].type = 'square'; f.type = 'lowpass'; g.gain.value = 0; w.gain.value = 0.9; for (const q of o) { q.frequency.value = 90; q.connect(f); q.start(); } f.connect(g).connect(p); p.connect(B.in); p.connect(w).connect(B.send); return { o, f, g, p, at: T }; });
+    list.forEach(([x, z], i) => {
+      const h = this.howls[i], dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz), t = T - h.at - Math.min(7, d / 1500) - i * 2.3; if (t < 0) return; const c0 = t % 13, up = c0 < 4 ? (c0 / 4) ** 0.6 : c0 < 7.5 ? 1 : Math.max(0, 1 - (c0 - 7.5) / 5.5) ** 1.3, hz = (118 + up * 322) * (1 + i * 0.017);
+      h.o[0].frequency.setTargetAtTime(hz, T, 0.07); h.o[1].frequency.setTargetAtTime(hz * 1.335, T, 0.07); h.f.frequency.setTargetAtTime((420 + 3600 / (1 + d / 260)) * (0.35 + 0.65 * dull), T, 0.2);
+      h.g.gain.setTargetAtTime(k * (0.35 + 0.65 * dull) * (0.25 + up * 0.75) * (0.022 + 0.2 / (1 + (d / 170) ** 1.2)), T, 0.12); h.p.pan.setTargetAtTime(d < 1 ? 0 : 0.8 * (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / d, T, 0.1);
+    });
+  }
   /** Удар заграви: глухий поштовх, гуркіт, що котиться обрієм, і дзвін у вухах. Під дахом глухіше. */
   /** Грім: звук іде 340 м/с, поруч тріск, здалеку довгий гуркіт. */
   thunder(d, indoors = false) { const late = Math.min(9, d / 340), k = Math.max(0.12, 1 - d / 2900) * (indoors ? 0.55 : 1); if (d < 420) { this.hiss(0.22, 5200, 0.9 * k, { end: 700, delay: late }); this.hiss(0.9, 1600, 0.8 * k, { end: 90, delay: late + 0.05 }); } for (let i = 0; i < 4; i++) this.hiss(1.8 + i * 1.1, 260 - i * 40, 0.75 * k / (1 + i * 0.4), { end: 45, delay: late + 0.1 + i * (0.5 + d / 3000) }); this.tone(2.6, 52, 24, 0.5 * k, { type: 'triangle', trem: 9, delay: late + 0.08 }); }
@@ -204,8 +215,9 @@ export class Sound {
   /** Передача рації: клацання тангенти й голос крізь вузьку смугу. id: станція, k: чистота. */
   transmit(id, k = 1, vol = 2) {
     if (!this.ctx) return; const v = [0.4, 0.75, 1.1][vol - 1]; this.click(0, 0.16 * v);
+    if (id === 'sos') for (let i = 0; i < 4; i++) this.tone(0.22, i % 2 ? 760 : 1020, i % 2 ? 760 : 1020, 0.12 * v, { delay: 0.1 + i * 0.24, type: 'square', top: 2600 });
     if (id === 'numbers') for (let i = 0; i < 5; i++) this.tone(0.16, [660, 660, 880, 660, 550][i], [660, 660, 880, 660, 550][i], 0.09 * v * k, { delay: 0.25 + i * 0.24 });
-    const d = this.speak('man', 'talk', { weather: 1, army: 2, stalkers: 3, rescue: 4, numbers: 5 }[id] ?? 0, 0.55 * v * k, { band: 1350, delay: id === 'numbers' ? 1.6 : 0.25 }) ?? 2; this.hiss(d + 0.4, 2100, 0.05 * v * (1.6 - k), { type: 'bandpass', q: 0.8, end: 1700 }); this.click(d + (id === 'numbers' ? 1.8 : 0.45), 0.16 * v);
+    const d = this.speak('man', 'talk', { weather: 1, army: 2, stalkers: 3, rescue: 4, numbers: 5, sos: 6 }[id] ?? 0, 0.55 * v * k, { band: 1350, delay: id === 'numbers' ? 1.6 : id === 'sos' ? 1.15 : 0.25 }) ?? 2; this.hiss(d + 0.4, 2100, 0.05 * v * (1.6 - k), { type: 'bandpass', q: 0.8, end: 1700 }); this.click(d + (id === 'numbers' ? 1.8 : 0.45), 0.16 * v);
   }
   /** Проста мелодія: одна нота за раз, крізь динамік або гармошку. */
   song(v, n = 0, pos = null) {

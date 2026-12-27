@@ -47,8 +47,8 @@ export function nearestShelter(world, x, z, far = 700) {
 
 /** Порада гравцеві перед загравою: куди бігти. Кладе p.den (його малюють мапа й край екрана). */
 export function guide(world, p, aloud) {
-  if (!p.alive) return; const b = p.vehicle === null ? buildingAt(world, p.x, p.z) : null, sky = p.open ?? 1; if (sky <= 0) { p.den = null; if (aloud) world.say(p, 'Тут небо не дістане. Перечекай і не виходь'); return; }
+  if (!p.alive) return; const b = p.vehicle === null ? buildingAt(world, p.x, p.z) : null, sky = p.mercy > 0 ? 1 : p.open ?? 1; if (sky <= 0) { p.den = null; if (aloud) world.say(p, 'Тут небо не дістане. Перечекай і не виходь'); return; }
   const o = nearestShelter(world, p.x, p.z); p.den = o ? { x: Math.round(o.x * 10) / 10, z: Math.round(o.z * 10) / 10 } : null; if (!aloud) return;
   if (b && sky < 0.4) world.say(p, o?.b === b ? 'Тут світить крізь вибите вікно: відійди вглиб від вікон або забий їх дошками' : 'Крізь вибиті вікна небо дістане. Забий їх дошками або шукай інший дах');
-  else world.say(p, o ? `Найближче укриття: ${Math.max(5, Math.round(o.d / 10) * 10)} м ${sideOf(o.x - p.x, o.z - p.z)}` : 'Укриття поруч нема. Сховайся хоча б у авто із зачиненими вікнами');
+  else world.say(p, o ? `Найближче укриття: ${Math.max(5, Math.round(o.d / 10) * 10)} м ${sideOf(o.x - p.x, o.z - p.z)}` : 'Укриття поруч нема. В авто не пересидиш, але воно довезе: шукай дах або підвал');
 }

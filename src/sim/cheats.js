@@ -13,7 +13,8 @@ import { spotsNear, stainAt } from './radiation.js';
 import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
 import { RIFTS, nestsNear, startStorm } from './rift.js';
 import { KINDS, rollZombie } from './zombies.js';
-import { SIDES, muster } from './people.js';
+import { SIDES, muster, SQUADS } from './people.js';
+import { RANKS, dispatch, rankOf } from './war.js';
 import { goalText, ready } from './tasks.js';
 
 /*
@@ -120,6 +121,9 @@ export function cheat(w, p, a) {
     case 'done': for (const t of p.tasks ?? []) { t.got = t.n; if (t.kind === 'hunt') t.from = (p.deeds[t.key] ?? 0) - t.n; if (t.kind === 'bring' && t.item) give(w, p, t.item, t.n); if (t.kindOf) give(w, p, Object.keys(ITEMS).find((i) => ITEMS[i].kind === t.kindOf)); if (t.kind === 'fetch') { const it = w.make('parcel'); it.task = t.id; t.put = it.uid; pack(w, p, it); } } w.say(p, p.tasks?.length ? 'Лишилося віддати завдання' : 'Завдань немає'); break;
     case 'rep': { const v = (p.rep?.order ?? 0) > 0 ? -60 : 60; p.rep = { loner: v, order: v, free: v }; for (const z of w.zombies) z.squad?.foes.clear(); w.say(p, v > 0 ? 'Для всіх угруповань ти свій' : 'Усі угруповання вважають тебе ворогом'); break; }
     case 'squad': if (SIDES[a.kind]) { const s = spot(w, p, 22, 1); if (s) muster(w, { key: `cheat${w.newId()}`, side: a.kind, kind: 'camp', x: s[0], z: s[1], n: clamp(a.n ?? 3, 1, 8) }, 0); } break;
+    case 'war': { // загін ворогів найближчого табору виходить на нього просто зараз
+      if (!w.war) break; const s = SQUADS.filter((q) => !q.boss && w.camps[q.key]).sort((x, y) => Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z))[0], side = SIDES[w.camps[s.key]].foes.find((k) => k !== 'loner') ?? 'bandit'; const g = dispatch(w, side, s.key, { x: s.x + 150, z: s.z + 60 }); go(w, p, s.x + 95, s.z - 70); w.say(p, `${s.name}: ${SIDES[side].name}, ${g.n} людей, ідуть на штурм`); break; }
+    case 'union': if (p.union) { p.union.done += 4; w.say(p, `Звання: ${RANKS[p.union.side][rankOf(p)]}`); } else { p.union = { side: 'order', since: w.time, paid: Math.floor(w.time / 24) - 1, done: 0 }; p.rep = { ...p.rep, order: 60, free: -60 }; w.say(p, 'Тепер ти у «Сторожі»'); } break;
     case 'dose': p.rad = clamp((p.rad ?? 0) + 20, 0, 100); p.dust = clamp((p.dust ?? 0) + 30, 0, 100); p.inner = clamp((p.inner ?? 0) + 25, 0, 100); w.say(p, 'Доза +20, пил +30, всередині +25'); break;
     case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;
     case 'animal': if (SPECIES[a.kind]) { const s = spot(w, p, 14, 0.8); if (s) w.animals.push(Object.assign(makeAnimal(w, a.kind, ...s), { herd: w.newId() })); } break;

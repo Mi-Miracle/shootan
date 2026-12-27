@@ -1,5 +1,6 @@
 import { KINDS } from './happenings.js';
 import { advert } from './trade.js';
+import { rumour } from './war.js';
 import { RIFTS, riftsNear } from './rift.js';
 import { RADIO } from './config.js';
 import { buildingAt } from './senses.js';
@@ -48,7 +49,7 @@ export function broadcast(world, p, id = 'weather') {
     if (horde) return `Усім постам: орда ${where(horde[0], p, horde[1])}. Не наближатися`; const n = live.filter((z) => Math.hypot(z.x - p.x, z.z - p.z) < 150).length;
     return n ? `У вашому квадраті заражених: ${n < 5 ? 'кілька' : n < 12 ? 'до десятка' : 'багато'}. Будьте на зв'язку` : 'Квадрат чистий. Продовжуємо спостереження';
   }
-  if (id === 'stalkers') { if (!places.length) return 'Хтось мовчки дихає в мікрофон'; const [q, d] = world.rng.pick(places.slice(0, 4)); return `${world.rng.pick(['Бачив там людей', 'Кажуть, ще не все винесли', 'Уночі туди не ходи', 'Там можна перечекати'])}: ${q.name}, ${where(q, p, d)}`; }
+  if (id === 'stalkers') { const heard = world.rng.chance(0.6) && rumour(world, p); if (heard) return heard; if (!places.length) return 'Хтось мовчки дихає в мікрофон'; const [q, d] = world.rng.pick(places.slice(0, 4)); return `${world.rng.pick(['Бачив там людей', 'Кажуть, ще не все винесли', 'Уночі туди не ходи', 'Там можна перечекати'])}: ${q.name}, ${where(q, p, d)}`; }
   if (id === 'trade') { const a = advert(world, p); if (!a) return 'Сьогодні торгу немає'; return a.d < a.h.r ? a.text : `${a.h.name}, ${where(a.h, p, a.d)}. ${a.text}`; }
   if (id === 'rescue') {
     const well = by(world.map.wells, p)[0], car = by(world.vehicles.filter((v) => !v.starter && v.driver === null), p)[0], l = [];

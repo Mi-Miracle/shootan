@@ -235,6 +235,7 @@ function handle(e) {
     }
     case 'whizz': if (mine) { sound.hiss(0.09, 5200, 0.22, { type: 'bandpass', end: 1500, q: 2.5, pos: e }); shake = Math.min(1, shake + 0.12); } break;
     case 'foereload': if (Math.hypot(e.x - me.x, e.z - me.z) < 25) { sound.click(0.25, 0.1); sound.click(0.9, 0.16); } break;
+    case 'shout': sound.speak(`human${e.she ? '_w' : ''}`, { rage: 'angry', fear: 'scream' }[e.mood] ?? 'angry', Math.floor(e.x * 7), 0.9, { pos: e, range: 75 }); break;
     case 'tasked': hud.shop.said(e); if (mine && e.ok) sound.paper(); break;
     case 'windup': if (mine) { sound.swing(e.hard); vm.melee(e.hard, e.long); } break;
     case 'melee': mark(e.hits); break;

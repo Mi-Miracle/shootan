@@ -29,7 +29,9 @@ export function makePlan(cfg, roads, terrain) {
   const fence = (x0, z0, x1, z1, h, mat) => { // довгі паркани ділимо, щоб кожен лежав у своїй ділянці
     const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 60)); for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, f = [x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b]; const m = [(f[0] + f[2]) / 2, (f[1] + f[3]) / 2]; if (!onRoad(m[0], m[1], Math.abs(f[2] - f[0]) || 0.2, Math.abs(f[3] - f[1]) || 0.2, 0.5)) fences.push({ x: m[0], z: m[1], a: [...f, h, mat] }); }
   };
+  const rings = [];
   const ring = (x, z, w, d, gates, h = 2.6) => { // бетонна огорожа з проїздами [сторона, зсув, ширина]
+    rings.push({ x, z, w, d, gates: gates.map(([side, at]) => (side === 'n' ? [x + at, z - d, 0, -1] : side === 's' ? [x + at, z + d, 0, 1] : side === 'w' ? [x - w, z + at, -1, 0] : [x + w, z + at, 1, 0])) }); // проїзди знають і люди (nav.js)
     for (const [k, ax, az, bx, bz] of [['n', -w, -d, w, -d], ['s', -w, d, w, d], ['w', -w, -d, -w, d], ['e', w, -d, w, d]]) { let cur = -1; const L = k === 'n' || k === 's' ? w : d, put = (a, b) => { if (b - a < 0.02) return; k === 'n' || k === 's' ? fence(x + a * L, z + az, x + b * L, z + az, h, 'concrete') : fence(x + ax, z + a * L, x + ax, z + b * L, h, 'concrete'); }; for (const g of gates.filter((q) => q[0] === k)) { put(cur, (g[1] - g[2] / 2) / L); cur = (g[1] + g[2] / 2) / L; } put(cur, 1); }
   };
   const poles = (x0, z0, x1, z1, step = 34) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(L / step), rot = Math.abs(x1 - x0) > Math.abs(z1 - z0) ? 0 : Math.PI / 2; let last = null; for (let i = 0; i <= n; i++) { const p = prop('pole', x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, rot, 0.14, 7); if (p && last) wires.push([last, p]); last = p; } };
@@ -144,5 +146,5 @@ export function makePlan(cfg, roads, terrain) {
   for (const [type, x, z, yaw] of [['coach', TOWN[0] + 60, TOWN[1] + 44, 1.57], ['coach', PRIPYAT[0] + 185, PRIPYAT[1] + 790, 0.1], ['coach', NPP[0] + 150, NPP[1] + 160, 1.5], ['coach', YANIV[0] + 10, YANIV[1] + 56, 1.6], ['hybrid', TOWN[0] - 20, TOWN[1] - 20, 1.57], ['hybrid', PRIPYAT[0] - 40, PRIPYAT[1] + 20, 0.3], ['hybrid', CHB2[0] + 150, CHB2[1] + 20, 1.5], ['truck', YANIV[0] - 100, YANIV[1] + 62, 1.6], ['truck', NPP[0] - 190, NPP[1] + 150, 1.4], ['truck', CHB2[0] - 95, CHB2[1] + 30, 0.2], ['truck', TOWN[0] + 520, TOWN[1] + 60, 1.57]]) park(type, x, z, yaw);
   for (const p of ZONE_PLACES) if (p.kind === 'village' && hash2(p.x, p.z, 91) < 0.4) park('coach', p.x + 14, p.z + 9, p.axis === 'x' ? 1.57 : 0); else if (p.kind === 'farm' && hash2(p.x, p.z, 92) < 0.18) park('truck', p.x + 10, p.z - 30, 1.5);
   placeShelters({ add, structs: S }, roads, terrain, { ...SHELTER, size: cfg.size, chunk: cfg.chunk }, (x, z) => BRIDGES.some((q) => Math.abs(q.x0 - x) < 420 && Math.abs(q.z0 - z) < 60)); // останнє: решта мапи стоїть, де стояла
-  return { structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, onRoad, taken };
+  return { structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, rings, onRoad, taken };
 }

@@ -10,6 +10,7 @@ import { KEEPSAKES } from './sundries.js';
 import { VEHICLES, cooled } from './vehicles.js';
 import { levelOf } from './fluids.js';
 import { folkBy, talkable } from './people.js';
+import { rumour } from './war.js';
 import { countItem, inside, takeItem } from './inventory.js';
 
 /*
@@ -182,7 +183,7 @@ const LINES = {
   order: ['Тримайся дороги й не роби дурниць', 'Зона має бути закрита. Крапка', '«Вольниця» тобі не друзі, запам\'ятай', 'Полковник Кремінь у Військових коморах. Шукаєш діла, то до нього'],
   free: ['Зона нічия, то й ми нічиї', 'Стороною проходив? То сідай, не бійся', 'Отаман Вихор на «Паростку» роботу дає всім', '«Сторожа» хоче паркан. А ми хочемо жити'],
   guard: ['Зброю в кобуру, і проблем не буде', 'Зомбі сюди не пускаємо. Бандитів теж', 'Крамниця в підвалі, сходи з боку дороги', 'Заганяєш до нас мерців, то прибираємо ми', 'Ніч перечекай тут, надворі неспокійно'] };
-export const chat = (world, p, f) => { world.say(p, `${f.name}: ${world.rng.pick(LINES[f.id] ?? LINES[f.side] ?? LINES[f.kind] ?? LINES.guard)}`); };
+export const chat = (world, p, f) => { const heard = world.rng.chance(0.45) && rumour(world, p); world.say(p, `${f.name}: ${heard || world.rng.pick(LINES[f.id] ?? LINES[f.side] ?? LINES[f.kind] ?? LINES.guard)}`); };
 /** Оголошення торгової хвилі: куди йти й що сьогодні беруть дорожче. */
 export function advert(world, p) {
   const H = havensOf(world.map).map((h) => [h, Math.hypot(h.x - p.x, h.z - p.z)]).sort((a, b) => a[1] - b[1]); if (!H.length) return null; const [h, d] = H[0], f = world.rng.pick(h.folk.filter((q) => TRADERS[q.kind]));

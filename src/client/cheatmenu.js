@@ -23,7 +23,7 @@ export class CheatMenu {
         <h3>Набори</h3><div class="row">${Object.entries(KITS).map(([k, K]) => `<button data-kit="${k}">${K.name}</button>`).join('')}</div>
         <h3>Створити поруч</h3>
         <div class="make"><select id="ch-z" aria-label="Вид зомбі"><option value="">Будь-який зомбі</option>${opt(Object.fromEntries(Object.entries(KINDS).filter(([, K]) => !K.human)))}</select><button data-make="zombie">Один</button><button data-make="zombie" data-n="8">Вісім</button></div>
-        <div class="make"><select id="ch-s" aria-label="Чий загін">${opt(SIDES)}</select><button data-make="squad" data-n="3">Загін поруч</button></div>
+        <div class="make"><select id="ch-s" aria-label="Чий загін">${opt(SIDES)}</select><button data-make="squad" data-n="3">Загін поруч</button><button data-do="war">Штурм табору</button><button data-do="union">Угруповання</button></div>
         <div class="make"><select id="ch-a" aria-label="Тварина">${opt(SPECIES)}</select><button data-make="animal">Створити</button></div>
         <div class="make"><select id="ch-v" aria-label="Авто">${CLASSES.map((c, i) => `<optgroup label="Клас «${c}»">${opt(Object.fromEntries(Object.entries(VEHICLES).filter(([, d]) => d.cls === i)))}</optgroup>`).join('')}</select><button data-make="car">Створити</button></div>
         <div class="make"><select id="ch-e" aria-label="Подія">${opt(EVENTS)}</select><button data-make="happen">Подія поруч</button></div>

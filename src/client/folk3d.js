@@ -105,7 +105,12 @@ export class Man extends Folk {
     const fight = z.state === 'chase' && z.load <= 0; super.update(me, fight && z.vis ? { foe: 1, x: z.tx, z: z.tz } : null, dt, t); if (fight && z.vis) this.yaw += wrap(z.yaw - this.yaw) * Math.min(1, dt * 9);
     const run = clamp((z.pace - 1.4) / 2.2, 0, 1), amp = clamp(z.pace / 1.2, 0, 1) * (0.36 + run * 0.36), back = z.vx * -Math.sin(this.yaw) + z.vz * -Math.cos(this.yaw) < -0.2 ? -1 : 1; this.phase += dt * (4.4 + run * 5) * (z.pace > 0.15 ? back : 0); const s = Math.sin(this.phase), c = Math.cos(this.phase);
     const leg = (v) => v * amp * (v > 0 ? 1 : 0.75), knee = (v) => -Math.max(0, v) * amp * 1.4 - 0.06 - run * 0.12; b.legL.rotation.set(leg(s) + 0.03, 0, -0.03); b.legR.rotation.set(leg(-s) + 0.03, 0, 0.03); b.shinL.rotation.x = knee(c); b.shinR.rotation.x = knee(-c); b.footL.rotation.x = -b.legL.rotation.x * 0.4 - b.shinL.rotation.x * 0.45; b.footR.rotation.x = -b.legR.rotation.x * 0.4 - b.shinR.rotation.x * 0.45; P.y -= Math.abs(s) * amp * 0.05;
-    b.spine.rotation.x = -run * 0.16 - (z.stun > 0 ? 0.25 : 0); if (z.load > 0) { this.gun.rotation.z = Math.sin(t * 5) * 0.12 + 0.35; this.hold(); }
+    b.spine.rotation.x = -run * 0.16 - (z.stun > 0 ? 0.25 : 0); if (!z.mate) this.squat(z.low ? 1 : 0, dt); if (z.load > 0) { this.gun.rotation.z = Math.sin(t * 5) * 0.12 + 0.35; this.hold(); }
+  }
+  /** Навпочіпки за сховком. want: 0..1. */
+  squat(want, dt) {
+    this.low3 = (this.low3 ?? 0) + (want - (this.low3 ?? 0)) * Math.min(1, dt * 9); const c = this.low3, b = this.h.b; b.hips.position.y = this.h.hipY - c * 0.4; if (c < 0.01) return;
+    for (const s of ['L', 'R']) { const f = s === 'L' ? 1 : 0.55; b[`leg${s}`].rotation.x += c * 1.25 * f; b[`shin${s}`].rotation.x -= c * (2.05 - (1 - f) * 0.2); b[`foot${s}`].rotation.x += c * 0.7; } b.spine.rotation.x -= c * 0.2; if (this.gun && !this.z.mate) { this.gun.position.y -= c * 0.4; this.hold(); }
   }
   detail(d) { super.detail(d); this.h.body.castShadow = d < 70; for (const q of this.gear) q.visible = d < 95; }
 }

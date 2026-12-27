@@ -12,10 +12,13 @@ const button = (text, fn, cls = '') => { const b = el('button', cls, text); b.ty
 const field = (label, o = {}) => { const l = el('label', 'fr-field'), i = Object.assign(document.createElement('input'), { autocomplete: 'off', spellcheck: false, ...o }); l.append(el('span', '', label), i); return [l, i]; };
 const people = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'гравець' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'гравці' : 'гравців'}`;
 
+/** Файл, що сам ставить гру на Windows (його викладає .github/workflows/setup.yml). */
+const SETUP = 'https://github.com/Mi-Miracle/shootan/releases/latest/download/Shutan.bat';
+
 /** Рядок із адресою й кнопкою «Скопіювати». */
-function line(title, base) {
-  const d = el('div', 'fr-line'), code = el('output', '', shortOf(base)), b = button('Скопіювати', async () => {
-    const text = shortOf(base); let ok = true; try { await navigator.clipboard.writeText(text); } catch { const t = el('textarea'); t.value = text; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
+function line(title, base, shown = shortOf(base)) {
+  const d = el('div', 'fr-line'), code = el('output', '', shown), b = button('Скопіювати', async () => {
+    const text = shown === shortOf(base) ? shown : base; let ok = true; try { await navigator.clipboard.writeText(text); } catch { const t = el('textarea'); t.value = text; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
     b.textContent = ok ? 'Скопійовано' : 'Не вийшло'; setTimeout(() => { b.textContent = 'Скопіювати'; }, 1600);
   }, 'alt'); d.append(el('span', '', title), code, b); return d;
 }
@@ -24,7 +27,8 @@ export function invites(s, again) {
   const box = el('div', 'fr-invites'), N = s.net; for (const a of s.lan) box.append(line(s.lan.length > 1 ? 'У твоїй мережі' : 'Друзям у твоїй мережі (той самий Wi-Fi)', `http://${a}:${s.port}`)); if (!s.lan.length) box.append(el('p', 'fr-note', 'Домашньої мережі не видно. Друзі зайдуть через інтернет'));
   if (N.state === 'on') box.append(line('Друзям через інтернет', N.url), el('p', 'fr-note', 'Ця адреса діє, доки працює сервер. Наступного разу буде нова'));
   else if (N.state === 'off') box.append(button('Адреса для інтернету', async () => { again(await lobbyDo('net')); }, 'alt'), el('p', N.error ? 'oops' : 'fr-note', N.error || 'Для друзів не з твоєї мережі. Перший раз гра завантажить безплатну програму Cloudflare, близько 60 МБ'));
-  else box.append(el('p', 'fr-note', N.state === 'load' ? `Завантажую програму зв'язку: ${Math.round((N.part ?? 0) * 100)}%` : 'Отримую адресу для інтернету...')); return box;
+  else box.append(el('p', 'fr-note', N.state === 'load' ? `Завантажую програму зв'язку: ${Math.round((N.part ?? 0) * 100)}%` : 'Отримую адресу для інтернету...'));
+  box.append(line('Хто ще не має гри: хай завантажить і запустить цей файл', SETUP, 'Shutan.bat')); return box;
 }
 
 export function friendsUI(root, act, why = '') {

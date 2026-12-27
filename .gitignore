@@ -1,6 +1,9 @@
 node_modules/
 dist/
 server/
+runtime/
+.version
+.update/
 music/*
 !music/ПРОЧИТАЙ.txt
 __pycache__/

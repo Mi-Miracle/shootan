@@ -1,0 +1,22 @@
+// Справжнє встановлення на чистій Windows: node tests/windows/setup.mjs. Запускає .github/workflows/setup.yml.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { hub } from './hub.mjs';
+
+const root = resolve(import.meta.dirname, '../..'), dir = join(mkdtempSync(join(tmpdir(), 'shutan-')), 'Тека друга з пробілом'), log = (t) => console.log(`== ${t}`); let rev = 'HEAD'; const H = await hub(root, () => rev);
+// Лише системні шляхи: ні Node, ні Git у друга немає
+const { SystemRoot: W } = process.env, env = { ...process.env, Path: `${W}\\System32;${W};${W}\\System32\\WindowsPowerShell\\v1.0`, SHUTAN_DIR: dir, SHUTAN_FROM: H.url, DEBUG: '1' }; delete env.PATH; delete env.NODE_OPTIONS;
+const wait = async (what, ms, f) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await f(); if (v) return v; } catch { /* ще ні */ } await new Promise((ok) => setTimeout(ok, 1000)); } throw new Error(`не дочекався: ${what}`); };
+const page = async () => { const t = await (await fetch('http://localhost:5173/')).text(); return t.includes('<title>Шутан</title>'); }, apps = () => execFileSync('tasklist', ['/fi', 'imagename eq electron.exe', '/nh']).toString().includes('electron.exe');
+const run = () => { const p = spawn('cmd.exe', ['/d', '/c', join(root, 'Shutan.bat')], { cwd: tmpdir(), env, stdio: ['ignore', 'inherit', 'inherit'] }); return new Promise((ok) => p.on('exit', ok)); }, shut = () => { try { execFileSync('taskkill', ['/f', '/t', '/im', 'electron.exe'], { stdio: 'ignore' }); } catch { /* уже закрито */ } };
+
+log('перше встановлення'); const one = run(); await wait('сторінка гри', 12 * 60000, page); await wait('вікно програми', 4 * 60000, apps); const v1 = JSON.parse(readFileSync(join(dir, '.version'), 'utf8'));
+const link = join(process.env.USERPROFILE ?? homedir(), 'Desktop', 'Шутан.lnk'); await wait('ярлик', 60000, () => existsSync(link)); assert.ok(existsSync(join(dir, 'music', 'ПРОЧИТАЙ.txt')), 'українські назви файлів'); shut(); await one;
+
+log('другий запуск з оновленням'); writeFileSync(join(dir, 'music', 'моя.txt'), 'x'); rev = execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'next'], { cwd: root }).toString().trim();
+const two = run(); await wait('нова версія', 3 * 60000, () => JSON.parse(readFileSync(join(dir, '.version'), 'utf8')).sha === rev); assert.notEqual(v1.sha, rev); await wait('сторінка гри', 3 * 60000, page); assert.ok(existsSync(join(dir, 'music', 'моя.txt')), 'своє лишилося'); shut(); await two;
+
+log('без інтернету'); H.stop(); const three = run(); await wait('сторінка гри', 3 * 60000, page); shut(); await three; log('усе працює'); process.exit(0);

@@ -3,12 +3,13 @@
  * Зв'язок лише через файл game.log: віконце закривається раніше за гру, тож труб між ними бути не може.
  */
 import { spawn } from 'node:child_process';
-import { closeSync, existsSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BrowserWindow, Menu, app, nativeImage } from 'electron';
 
-const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..'), log = join(root, 'game.log');
+const here = dirname(fileURLToPath(import.meta.url)), root = realpathSync.native(join(here, '../..')), log = join(root, 'game.log');
+// Повний шлях: за скороченим (C:\Users\RUNNER~1) Vite не віддає своїх файлів, і сторінка лишилася б без зв'язку з сервером
 app.setName('Шутан'); app.setPath('userData', join(process.env.SHUTAN_APP_DATA ?? join(app.getPath('appData'), 'Shutan'), 'start')); app.setAppUserModelId('ua.shutan.game');
 const PAGE = `<!doctype html><meta charset="utf-8"><title>Шутан</title><style>html{height:100%;background:#12130f;color:#e8e3d3;font:15px system-ui,sans-serif;-webkit-app-region:drag;user-select:none}body{margin:0;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 34px;box-sizing:border-box}h1{margin:0 0 10px;font-size:34px}p{margin:0;min-height:3em;line-height:1.4;color:#b9b39f}i{display:block;height:3px;margin-top:14px;background:linear-gradient(90deg,#c98a3a 30%,#2b2c25 30%);background-size:200% 100%;animation:m 1.6s linear infinite}.bad i{animation:none;background:#a33}button{display:none;-webkit-app-region:no-drag;margin-top:14px;align-self:flex-start;font:inherit;padding:7px 16px;border:0;background:#e8e3d3;color:#12130f}.bad button{display:block}@keyframes m{from{background-position:130% 0}to{background-position:-70% 0}}</style><h1>Шутан</h1><p id="t" role="status">Запускаю...</p><i></i><button onclick="window.close()">Закрити</button>`;
 /** Останній рядок для людини: у журналі є ще й чужі, англійські. */

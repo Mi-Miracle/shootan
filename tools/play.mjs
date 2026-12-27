@@ -1,12 +1,12 @@
 // Запускає гру власною програмою (tools/app, Electron). Якщо її не вдалося встановити, відкриває вікно браузера без вкладок.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = 5173, URL = `http://localhost:${PORT}/`; // збереження прив'язані до цієї адреси й до браузера, тому обидва не міняємо
-const root = realpathSync.native(join(dirname(fileURLToPath(import.meta.url)), '..')); // повний шлях: за скороченим (C:\Users\ІМ'Я~1) Vite вважає власні файли чужими й не віддає їх
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Програма з рядка реєстру: "C:\...\chrome.exe" --single-argument %1 */
 export const exeOf = (cmd) => /"([^"]+\.exe)"/i.exec(cmd)?.[1] ?? /(\S+\.exe)/i.exec(cmd)?.[1] ?? null;
@@ -48,7 +48,7 @@ export async function play(opened) {
   }
   const server = await createServer({ root, server: { port: PORT, strictPort: true } });
   try { await server.listen(); } catch (e) { console.log(`Порт ${PORT} зайнятий іншою програмою. Закрий її і спробуй ще раз.`); if (process.env.DEBUG) console.log(e.message); await server.close(); process.exitCode = 1; return; }
-  let told = false; const show = () => { if (!told) { told = true; opened?.(); } }, how = openGame(URL, async () => { await server.close(); process.exit(0); }, show); if (process.env.DEBUG) { server.ws.on('connection', () => console.log('[ws]')); server.httpServer.on('upgrade', (q) => console.log(`[upgrade] ${q.headers.host} ${q.headers.origin} ${q.headers['sec-websocket-protocol']}`)); } if (how) console.log(opened ? 'Відкриваю гру...' : 'Гру відкрито. Це вікно закриється саме, коли закриєш гру.'); else { server.openBrowser(); console.log(`Гра: ${URL}`); }
+  let told = false; const show = () => { if (!told) { told = true; opened?.(); } }, how = openGame(URL, async () => { await server.close(); process.exit(0); }, show); if (process.env.DEBUG) server.ws.on('connection', () => console.log('[ws]')); if (how) console.log(opened ? 'Відкриваю гру...' : 'Гру відкрито. Це вікно закриється саме, коли закриєш гру.'); else { server.openBrowser(); console.log(`Гра: ${URL}`); }
   // Вікно гри закрили: сервер більше не потрібен. Запас часу, щоб пережити перезавантаження сторінки
   let seen = false, idle = 0;
   setInterval(async () => { const on = server.ws.clients.size > 0; if (on) show(); seen ||= on; idle = on ? 0 : idle + 1; if (seen && idle >= 24) { await server.close(); process.exit(0); } }, 500);

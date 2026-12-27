@@ -11,6 +11,7 @@ import { ZONE_PROPS } from './zoneprops.js';
 import { fallen, ruined } from './homeprops.js';
 import './placeprops.js';
 import './dens3d.js';
+import './labs3d.js';
 import { PIT, mound } from '../sim/village.js';
 import './village3d.js';
 import { wreckGeo, wreckMats } from './vehicles3d.js';
@@ -168,7 +169,7 @@ function* plants(map, group, lods, note, cardsOf = null) {
 
 const H4 = Math.PI / 4, GEOS = {}; let GLASSY = null, RUSTY = null, WIRE = null;
 const glassMats = () => GLASSY ??= propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; });
-const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox)/;
+const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox|labhut|nppump|npplid|nppcrane)/;
 const quiet = new Set(['rebar', 'logseat', 'radio', 'helm', 'guitar', 'capsule', 'cement', 'papers', 'books', 'rubble', 'debris', 'boards', 'bottles', 'toys', 'gasmasks', 'carpet', 'poster', 'board', 'noticeboard', 'ivy', 'mural', 'picture', 'doorfall', 'mattress', 'rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox', 'winframe']);
 const D = '#6d4c30', D2 = '#5a3d26';
 const EXTRA = {

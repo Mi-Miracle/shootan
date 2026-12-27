@@ -40,7 +40,7 @@ for (const [name, find, depth] of [['п\'ятиповерхівка', (s) => s.t
   assert.ok(step(sx + 2.6, zf - 0.8), 'не вийти на дах'); assert.ok(p.y - y0 > s.opt.floors * 3);
 });
 test('Зона: у двері кожного типу споруд можна зайти', () => {
-  const seen = new Map(); for (const s of map.plan.structs) { const k = `${s.type}|${s.opt.use ?? ''}`; if ((seen.get(k) ?? 0) > 1) continue; seen.set(k, (seen.get(k) ?? 0) + 1); map.focus([s], 99, 1); const b = map.chunkAt(s.x, s.z).buildings.find((q) => q.type === s.type && q.x === s.x && q.z === s.z); for (const d of b?.doors ?? []) assert.ok(map.col.clear(d.ox, b.y + 1, d.oz, d.ix, b.y + 1, d.iz), `${k} ${s.x | 0},${s.z | 0}`); }
+  const seen = new Map(); for (const s of map.plan.structs) { const k = `${s.type}|${s.opt.use ?? ''}`; if ((seen.get(k) ?? 0) > 1) continue; seen.set(k, (seen.get(k) ?? 0) + 1); map.focus([s], 99, 1); const b = map.chunkAt(s.x, s.z).buildings.find((q) => q.type === s.type && q.x === s.x && q.z === s.z); for (const d of b?.doors ?? []) { const y = (b.deep ? map.terrain.height(d.ox, d.oz) : b.y) + 1; assert.ok(map.col.clear(d.ox, y, d.oz, d.ix, y, d.iz), `${k} ${s.x | 0},${s.z | 0}`); } }
 });
 test('Зона: ділянки складаються довкола гравця й розбираються за ним', () => {
   const [w, p] = fresh(), a = place('Копачі'); tele(w, p, a.x, a.z); run(w, 8); assert.equal(map.chunks.size, 25); assert.ok(map.buildings.length > 30); assert.ok(w.life.active.size === 9);

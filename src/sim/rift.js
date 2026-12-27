@@ -1,3 +1,4 @@
+import { glowAt } from './labs.js';
 import { havenAt } from './haven.js';
 import { deed } from './journal.js';
 import { RIFT } from './config.js';
@@ -67,7 +68,7 @@ export function gifts(p) {
 /** Крок для гравця: доза, зсуви, камертон. Повертає { dh, cause, wind, bleed, thirst, hunger }. */
 export function stepRift(world, p, dt) {
   const S = world.storm; p.rad ??= 0;
-  if ((p.fieldIn = (p.fieldIn ?? 0) - dt) < 0) { p.fieldIn = 0.25; p.gift = gifts(p); p.field = Math.max(fieldAt(world, p.x, p.z), auraAt(world, p.x, p.z)); p.open = openSky(world, p); listen(world, p); stepMeters(world, p); }
+  if ((p.fieldIn = (p.fieldIn ?? 0) - dt) < 0) { p.fieldIn = 0.25; p.gift = gifts(p); p.field = Math.max(fieldAt(world, p.x, p.z), auraAt(world, p.x, p.z), glowAt(world, p.x, p.y + 1, p.z)); p.open = openSky(world, p); listen(world, p); stepMeters(world, p); }
   const G = p.gift, cover = p.vehicle !== null ? 0.5 : p.open > 0.5 ? 1 : 0.7, sky = S.k * p.open, W = stepRadiation(world, p, dt, cover, sky, G), guard = (1 - W.seal * 0.6) * (1 - W.hot * 0.2) * (1 - W.lead * 0.5);
   const out = { dh: 0, cause: null, wind: G.wind * W.breath, bleed: G.bleed, thirst: G.thirst, hunger: G.hunger };
   if (p.rad > RIFT.hurtAt) { out.dh -= RIFT.hurt * (p.rad - RIFT.hurtAt) / (100 - RIFT.hurtAt); out.cause = 'rad'; out.wind *= 0.75; if ((p.vomitRad = (p.vomitRad ?? 20) - dt) < 0 && p.rad > 60 && !p.meds.settle) { p.vomitRad = world.rng.range(25, 50); p.food = Math.max(0, p.food - 5); p.water = Math.max(0, p.water - 6); world.emit({ type: 'vomit', player: p.id }); } }

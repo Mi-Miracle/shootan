@@ -1,7 +1,8 @@
 import { SKILLS, level, needFor } from './skills.js';
 import { buildFort, fortify } from './base.js';
 import { KINDS as HAPPENINGS, happen } from './happenings.js';
-import { TRADE } from './config.js';
+import { LABS, TRADE } from './config.js';
+import { codeOf } from './labdata.js';
 import { havensOf } from './haven.js';
 import { SPECIES, makeAnimal } from './animals.js';
 import { clamp } from './rng.js';
@@ -115,6 +116,10 @@ export function cheat(w, p, a) {
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
     case 'spot': { let s = null; for (const d of [200, 500, 1500, 4000]) { s = spotsNear(w.map, p.x, p.z, d).filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > q.r + 12).sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0]; if (s) break; } if (!s) { w.say(p, 'Поблизу немає гарячих плям'); break; } go(w, p, s.x + s.r + 6, s.z); p.yaw = Math.atan2(p.x - s.x, p.z - s.z); w.say(p, `Попереду гаряча пляма, фон ${Math.round(stainAt(w.map, s.x, s.z) * 100)}%`); break; }
+    case 'lab': { // по черзі до кожної лабораторії й ЧАЕС, одразу зі струмом і кодами
+      const l = w.map.plan?.structs.filter((s) => s.type === 'lab' || s.type === 'sarcophagus') ?? []; if (!l.length) break; const s = l[(p.labNo = ((p.labNo ?? -1) + 1) % l.length)]; go(w, p, s.x, s.z); const b = w.map.buildings.find((q) => q.lab && q.x === s.x && q.z === s.z); if (!b) break;
+      if (b.hatch) Object.assign(p, { x: b.hatch.x, z: b.hatch.z, y: w.map.terrain.height(b.hatch.x, b.hatch.z) }); else Object.assign(p, { x: b.x + 2, z: b.z + 37, y: b.y + 0.2 }); ((w.labs ??= {})[b.lab] ??= { t: -1e9, n: 0 }).on = w.time + LABS.power; p.codes = [...new Set([...(p.codes ?? []), b.lab])]; w.say(p, `${b.name}: струм є, код ${codeOf(b.lab)}`); break;
+    }
     case 'haven': { const l = havensOf(w.map), h = l[(p.havenNo = ((p.havenNo ?? -1) + 1) % l.length)]; go(w, p, h.x, h.z); w.say(p, `${h.name}: ти тут`); break; }
     case 'trust': p.trust = (p.trust ?? 0) >= TRADE.trust ? 0 : TRADE.trust; p.grudge = {}; w.trade.clear(); w.say(p, p.trust ? 'Торговці вважають тебе своїм. Товар оновлено' : 'Для торговців ти знову чужий. Товар оновлено'); break;
     case 'goal': { const l = (p.tasks ?? []).filter((t) => t.at && !ready(p, t)), t = l[(p.goalNo = ((p.goalNo ?? -1) + 1) % (l.length || 1))]; if (!t) { w.say(p, 'Немає завдання з місцем на мапі'); break; } go(w, p, t.at.x + Math.min(60, t.at.r * 0.7), t.at.z); w.say(p, goalText(t)); break; }

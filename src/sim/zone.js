@@ -10,6 +10,7 @@ import { Colliders } from './physics.js';
 import { fbm, hash2, makeRng } from './rng.js';
 import { Builder, ROOFS, TEMPLATES, WALLS, fenceBuilding, makeBreakables, wreck } from './worldgen.js';
 import { DENS, denOf } from './dens.js';
+import './labplan.js';
 import { nailUp } from './shelter.js';
 import { makePlan } from './zoneplan.js';
 

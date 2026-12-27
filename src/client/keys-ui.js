@@ -23,14 +23,20 @@ export class KeysUI {
   }
   show(o) { this.pad.hidden = o !== 'lock'; this.fob.hidden = o !== 'fob'; this.code = ''; this.sig = ''; }
   /** Перед відкриттям: який замок. */
-  aim(world, me, f) { const h = world.homes.find((q) => q.id === f.home); this.id = f.id; this.setting = !!h && kin(h, me) && f.lock !== true && f.kind !== 'ward'; }
+  aim(world, me, f) { const h = world.homes.find((q) => q.id === f.home); this.door = null; this.id = f.id; this.setting = !!h && kin(h, me) && f.lock !== true && f.kind !== 'ward'; }
+  /** Двері лабораторії: лише набрати код. */
+  lab(world, id) { this.id = null; this.door = world.map.breakables[id]; this.setting = false; }
   press(k) {
-    if (k === 'C') this.code = this.code.slice(0, -1); else if (k === 'OK') { if (this.code.length === 4) { this.act({ type: 'lock', id: this.id, do: this.setting ? 'set' : 'try', code: this.code }); this.code = ''; } } else if (this.code.length < 4) this.code += k; this.beep?.(k); this.sig = '';
+    if (k === 'C') this.code = this.code.slice(0, -1); else if (k === 'OK') { if (this.code.length === 4 && this.door) { this.act({ type: 'labcode', id: this.door.id, code: this.code }); this.code = ''; } else if (this.code.length === 4) { this.act({ type: 'lock', id: this.id, do: this.setting ? 'set' : 'try', code: this.code }); this.code = ''; } } else if (this.code.length < 4) this.code += k; this.beep?.(k); this.sig = '';
   }
   /** Цифри з клавіатури. true, якщо клавіша наша. */
   key(c) { const m = /^(?:Digit|Numpad)(\d)$/.exec(c); if (m) this.press(m[1]); else if (c === 'Backspace') this.press('C'); else if (c === 'Enter' || c === 'NumpadEnter') this.press('OK'); else return false; return true; }
   /** false: вікно час закрити (відійшов, двері зняли). */
   update(world, me) {
+    if (!this.pad.hidden && this.door) {
+      const o = this.door; if (world.broken.has(o.id) || Math.hypot(o.x - me.x, o.z - me.z) > 3.5) return false; if (this.sig === this.code + '|') return true; this.sig = this.code + '|';
+      this.$('k-name').textContent = 'Двері лабораторії'; this.$('k-code').innerHTML = [0, 1, 2, 3].map((i) => `<b class="${i === this.code.length ? 'at' : ''}">${this.code[i] ?? '_'}</b>`).join(''); for (const b of this.pad.querySelectorAll('[data-k]')) b.disabled = false; this.$('k-side').innerHTML = '<p>Код хтось записав. Шукай службові записки в кімнатах, прочитана лишається в блокноті.</p>'; return true;
+    }
     if (!this.pad.hidden) {
       const f = world.forts.find((q) => q.id === this.id), h = f && world.homes.find((q) => q.id === f.home); if (!h || Math.hypot(f.x - me.x, f.z - me.z) > (f.kind === 'ward' ? 60 : 5) || me.vehicle !== null) return false;
       const own = kin(h, me), boss = h.owner === me.id, kit = !!f.lock || f.kind === 'ward', fresh = f.lock === 'new', can = own && (f.kind !== 'ward' || boss), typing = !own || this.setting, sig = JSON.stringify([this.code, this.setting, f.lock, own, kit, h.mates, h.names]); if (sig === this.sig) return true; this.sig = sig;

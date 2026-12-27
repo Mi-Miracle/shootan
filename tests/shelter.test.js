@@ -29,7 +29,7 @@ test('Укриття: у землянці, підвалі, багатопове�
 });
 test('Сховки під землею: сходами й драбиною заходять і виходять, речі лежать на дні, а не на землі', () => {
   const T = [(x, z) => [x, z], (x, z) => [z, -x], (x, z) => [-x, -z], (x, z) => [-z, x]], run = (w, p, s, I, stop) => { w.setInput(1, { mx: 0, mz: 0, yaw: p.yaw, pitch: 0, ...I }); for (let i = 0; i < s / TICK; i++) { w.zombies = []; w.animals = []; w.step(TICK); if (stop?.()) break; } };
-  for (const type of Object.keys(DENS)) for (let rot = 0; rot < 4; rot++) {
+  for (const type of Object.keys(DENS)) if (!DENS[type].deep) for (let rot = 0; rot < 4; rot++) {
     const s = S.find((q) => q.type === type && q.rot === rot); if (!s) continue; const w = new World({ map, seed: 7 }), p = w.addPlayer(1), G = map.terrain.height(s.x, s.z, true), at = (x, z) => { const [a, b] = T[rot](x, z); return [s.x + a, s.z + b]; }, tag = `${type} ${rot} ${s.x} ${s.z}`, ladder = type.endsWith('well'), X = { dugout: -0.75, pohrib: -0.75, ruincellar: -1.75 }[type] ?? 0;
     p.cheat = { god: true, ghost: true }; w.storm.t = 1e9; w.happen.next = 1e9; w.life.visit(s.x, s.z); const [x, z] = at(X, ladder ? 3 : 6), [tx, tz] = at(X, 0); Object.assign(p, { x, z, y: map.terrain.height(x, z) + 0.05, yaw: Math.atan2(x - tx, z - tz), vx: 0, vy: 0, vz: 0, grounded: true });
     if (ladder) { const f = w.findInteract(p); p.pitch = -0.6; w.action(1, { type: 'interact' }); assert.ok(p.climb, `${tag}: драбина ${f?.kind}`); run(w, p, 6, { mz: -1 }); p.climb = null; run(w, p, 1.2, { mz: 1 }); } else run(w, p, 5, { mz: 1 }, () => Math.hypot(p.x - tx, p.z - tz) < 0.45);

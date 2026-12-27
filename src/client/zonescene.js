@@ -119,7 +119,7 @@ export function buildZone(map, scene, renderer, sky) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); return g;
   };
   const ground = (ch) => {
-    const dens = (T.dens.get(ch.ci) ?? []).map(({ area: A, open, turf }) => ({ open, turf, i0: Math.floor((A.minX - ch.x0) / 4), i1: Math.ceil((A.maxX - ch.x0) / 4), j0: Math.floor((A.minZ - ch.z0) / 4), j1: Math.ceil((A.maxZ - ch.z0) / 4) }));
+    const dens = (T.dens.get(ch.ci) ?? []).map(({ rim: A, open, turf }) => ({ open, turf, i0: Math.floor((A.minX - ch.x0) / 4), i1: Math.ceil((A.maxX - ch.x0) / 4), j0: Math.floor((A.minZ - ch.z0) / 4), j1: Math.ceil((A.maxZ - ch.z0) / 4) }));
     const n = 65, E = n + 2, pos = new Float32Array(E * E * 3), nor = new Float32Array(E * E * 3), col = new Float32Array(E * E * 3), idx = []; // крайній ряд опущено, щоб між ділянками не світилися щілини
     for (let j = 0; j < E; j++) for (let i = 0; i < E; i++) {
       const I = Math.min(n - 1, Math.max(0, i - 1)), J = Math.min(n - 1, Math.max(0, j - 1)), x = ch.x0 + I * 4, z = ch.z0 + J * 4, h = T.height(x, z, true), a = (T.height(x + 4, z, true) - T.height(x - 4, z, true)) / 8, b = (T.height(x, z + 4, true) - T.height(x, z - 4, true)) / 8, l = Math.hypot(a, 1, b), k = (j * E + i) * 3, skirt = i !== I + 1 || j !== J + 1;

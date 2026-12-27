@@ -38,6 +38,7 @@ import { SLEEP, SKILL, BASE, ANIMALS, BEAST, BOXES, RAD, CAMP, FORAGE, GADGET, H
 import { drinkRaw, flowing, freshHealth, gaugeWord, limp, medTrouble, numb, rollBlood, soil, stepDirty, stepHealth, treat } from './health.js';
 import { ATT, GEAR, ITEMS, FISTS, careTrouble, condWord, fed, fitsAtt, freeSlot, magFor, partFor, rollLoot, roughly, weaponStats } from './items.js';
 import { allItems, bulky, burden, canPlace, cargoSize, containersOf, countItem, findSpace, hasItem, inside, loaded, makeItem, maxStack, mergeInto, putInCargo, search, takeItem, worth } from './inventory.js';
+import { isLabDoor, labDoor, labSwitch, readLab, stepLabs } from './labs.js';
 import { STORES, TAPS, aimAt, openStore, spill, stuff, tapWater } from './boxes.js';
 import { racksOf } from './racks.js';
 import { hitCar, freshWear, matterOf, mend, paintOf, panesOnRay, smash, maul, wound } from './damage.js';
@@ -92,8 +93,8 @@ export class World {
   drainEvents() { const e = this.events; this.events = []; return e; }
   get hour() { return this.time % 24; }
   nightness() { const h = this.hour; return h < 12 ? 1 - smoothstep(4.5, 6.5, h) : smoothstep(19.5, 21.5, h); }
-  make(item, count = 1, { ammo, mods, cond, dye, blood, known, own, made, water, dirty, left, charge, by } = {}) {
-    const it = makeItem(this.newId(), item, count); if (left !== undefined) it.left = left; if (charge !== undefined) it.charge = charge; if (by !== undefined) it.by = by;
+  make(item, count = 1, { ammo, mods, cond, dye, blood, known, own, made, water, dirty, left, charge, by, lab } = {}) {
+    const it = makeItem(this.newId(), item, count); if (left !== undefined) it.left = left; if (charge !== undefined) it.charge = charge; if (by !== undefined) it.by = by; if (lab) it.lab = lab;
     if (ammo !== undefined) it.ammo = ammo;
     if (ITEMS[item].kind === 'weapon' || ITEMS[item].hp) it.cond = cond ?? 100;
     if (water) Object.assign(it, { water, dirty: !!dirty });
@@ -218,6 +219,7 @@ export class World {
       }
       case 'cabin': cabinAct(this, p, a); break;
       case 'interact': this.interact(p); break;
+      case 'labcode': { const o = this.map.breakables[a.id]; if (o && isLabDoor(o.kind) && Math.hypot(o.x - p.x, o.z - p.z) < 4 && /^\d{4}$/.test(a.code)) labDoor(this, p, o, a.code); break; }
       case 'lock': lockAct(this, p, a); break;
       case 'car': carAct(this, p, a); break;
       case 'paint': startPaint(this, p, a); break;
@@ -471,7 +473,7 @@ export class World {
       tweak(this, p, it, 'power'); return;
     }
     if (it.item === 'chlorine') return this.purify(p);
-    if (it.item === 'stashnote') return readNote(this, p, f);
+    if (it.item === 'stashnote') return readNote(this, p, f); if (it.item === 'labnote') return readLab(this, p, it);
     if (it.item === 'keyfob') { this.emit({ type: 'fob', player: p.id, uid: it.car }); return; }
     if (it.item === 'airbrush') return openPaint(this, p);
     if (it.item === 'codelock') { hang(this, p); return; }
@@ -689,7 +691,7 @@ export class World {
     }
     if (best) return best;
     for (const c of [...this.map.col.near(p.x, p.z, 2.3), ...this.map.soft.near(p.x, p.z, 2.3)]) { // шафи, скрині, крани
-      const o = c.brk !== undefined && !c.gone && this.map.breakables[c.brk]; if (!o || (!STORES[o.kind] && !TAPS[o.kind]) || (TAPS[o.kind] && !STORES[o.kind] && o.ruin)) continue;
+      const o = c.brk !== undefined && !c.gone && this.map.breakables[c.brk]; if (o && (isLabDoor(o.kind) || o.kind === 'labpower') && Math.abs(o.y - p.y) < 1.6) { test('lab', o, ...aimAt(o, p.x, eye, p.z, dx, dy, dz), 2.6); continue; } if (!o || (!STORES[o.kind] && !TAPS[o.kind]) || (TAPS[o.kind] && !STORES[o.kind] && o.ruin)) continue;
       const [x, y, z] = aimAt(o, p.x, eye, p.z, dx, dy, dz), was = best; test(STORES[o.kind] ? 'box' : 'tap', o, x, y, z, BOXES.reach + 0.1); if (best !== was && !this.seesPart(p.x, eye, p.z, x, y, z, c.brk)) { best = was; score = was ? score : 0.86; }
     }
     if (best) return best;
@@ -714,7 +716,7 @@ export class World {
     if (f.kind === 'ladder') return this.grabLadder(p, f.ref);
     if (f.kind === 'well') return this.drinkAt(p, false);
     if (f.kind === 'tap') return this.useTap(p, f.ref);
-    if (f.kind === 'box') return this.startOpen(p, f.ref);
+    if (f.kind === 'lab') return isLabDoor(f.ref.kind) ? labDoor(this, p, f.ref) : labSwitch(this, p, f.ref); if (f.kind === 'box') return this.startOpen(p, f.ref);
     if (f.kind === 'pond') {
       if (ITEMS[p.gear.carry?.item]?.test) return cast(this, p, f.ref);
       if (!this.map.zone) { this.say(p, 'Морська вода солона'); return; } return this.drinkAt(p, true);
@@ -1307,7 +1309,7 @@ export class World {
     this.life?.step(dt);
     for (const v of this.vehicles) if (v.driver !== null && this.players.get(v.driver)?.queue) continue; else if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) this.drive(v, dt);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
-    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepWar(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepCars(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt);
+    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepWar(this, dt); stepLabs(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepCars(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
     const live = this.zombies.filter((z) => z.state !== 'dead');
     separateZombies(live);
@@ -1332,7 +1334,7 @@ export class World {
     const players = [...this.players.values()].concat([...this.away.values()]).map(({ input, action, vault, queue, turns, mute, ack, asleep, ...p }) => p);
     const zone = this.life?.save();
     const boxes = [...this.boxes.values()].filter((b) => b.mine || this.time - b.t < LOOT.boxHours);
-    return { v: 7, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, happen: this.happen, war: warSave(this), homes: this.homes, forts: this.forts, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, shutIn: undefined, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 7, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, shutIn: undefined, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   /** Збереження до магазинів і хвороб: кожна зброя дістає свій магазин, стара «хвороба» стає отруєнням. */
@@ -1354,7 +1356,7 @@ export class World {
     if (![4, 5, 6, 7].includes(data?.v) || data.seed !== this.map.cfg.seed) return false;
     this.beds = data.beds ?? []; this.upgrade(data); this.picked = new Map(data.picked ?? []); this.boxes = new Map((data.boxes ?? []).map((b) => [b.box, b]));
     for (const v of data.vehicles) v.wear ??= freshWear();
-    if (this.life) this.life.load(data.zone);
+    this.labs = data.labs ?? {}; if (this.life && !data.labs) { const cells = new Set(this.map.plan.structs.filter((s) => ['lab', 'sarcophagus', 'gallery', 'reactor'].includes(s.type)).map((s) => this.map.index(s.x, s.z))), old = (id) => !cells.has(Math.floor(id / 16384)); data = { ...data, broken: data.broken.filter(old), zone: { ...data.zone, taken: data.zone.taken.filter(([id]) => old(id)) } }; this.picked = new Map([...this.picked].filter(([id]) => typeof id !== 'number' || old(id))); for (const id of this.boxes.keys()) if (!old(id)) this.boxes.delete(id); } /* там, де тепер лабораторії, номери речей зсунулися */ if (this.life) this.life.load(data.zone);
     for (const id of data.broken) { const o = this.map.breakables[id]; if (!o) { if (this.life) this.broken.add(id); continue; } this.broken.add(id); for (const c of o.cols) c.gone = true; }
     this.trade = new Map(data.trade ?? []); this.time = data.time; this.weather = data.weather; this.fires = data.fires; if (data.storm) this.storm = data.storm; if (data.happen) { this.happen = data.happen; wakeHappen(this); } warLoad(this, data.war); this.homes = data.homes ?? []; this.forts = data.forts ?? []; wakeBase(this); this.riftTaken = new Set(data.taken ?? []);
     this.loot = new Map(data.loot.map((l) => [l.id, l]));

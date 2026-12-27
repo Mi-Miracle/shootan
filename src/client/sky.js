@@ -66,8 +66,9 @@ export class Sky {
     if (rain > 0) { const g = lerp(0.05, 0.44, this.day), c = new THREE.Color(g * 0.95, g, g * 1.05); this.top.lerp(c.clone().multiplyScalar(0.8), rain * 0.9); this.horizon.lerp(c, rain * 0.85); this.sun.intensity *= 1 - rain * 0.72; this.hemi.intensity *= 1 - rain * 0.12; }
     this.u.storm.value = storm * (1 + (this.flash ?? 0) ** 2 * 1.6); if (storm > 0) { const F = (this.flash ?? 0) ** 2, f = 0.9 + 0.1 * Math.sin(t * 5.3) + F * 2.4; this.horizon.lerp(C('#6b7a3c'), storm * 0.6); this.top.lerp(C('#2a1a3d'), storm * 0.8); this.sun.color.lerp(C('#c9e07a'), storm); this.sun.intensity = lerp(this.sun.intensity, 1.5 * f, storm); this.hemi.color.lerp(C('#9ad08c'), storm * 0.8); this.hemi.intensity = lerp(this.hemi.intensity, 1.7 * f, storm); }
     if (this.under > 0.01) { const u = this.under; this.hemi.intensity *= 1 - u * 0.8; this.env *= 1 - u * 0.72; this.scene.environmentIntensity = this.env; this.sun.intensity *= 1 - u * 0.9; } // у підвалі небо не світить
+    if (this.deep > 0.01) { const u = 1 - this.deep * (this.lit ? 0.72 : 0.93); this.hemi.intensity *= u; this.env *= u; this.scene.environmentIntensity = this.env; this.sun.intensity *= 1 - this.deep; } // лабораторія: сама темрява
     this.scene.fog.density = this.haze * (1 + rain * 1.63);
-    this.scene.fog.color.copy(this.horizon);
+    this.scene.fog.color.copy(this.horizon); if (this.deep > 0.01) this.scene.fog.color.multiplyScalar(1 - this.deep * 0.97);
     this.u.sunDir.value.copy(dir); this.u.sunCol.value.copy(this.sun.color); this.u.night.value = 1 - smoothstep(-0.16, 0.04, el); this.u.t.value = t;
     // Вночі світить місяць з протилежного боку
     const L = el > -0.05 ? dir.clone().setY(Math.max(dir.y, 0.14)) : new THREE.Vector3(-dir.x, Math.max(0.35, -dir.y), -dir.z);

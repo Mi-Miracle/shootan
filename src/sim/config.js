@@ -115,6 +115,7 @@ export const BOXES = { empty: 0.3, stuffed: 0.6, spill: 0.5, reach: 2.2, mat: { 
 // Крани в будинках: частка сухих і тих, де вода іржава й брудна; sip: скільки води за раз
 export const TAP = { dry: 0.15, dirty: 0.35, sip: 20 };
 export const BREAK = {
+  labdoor: { mat: 'metal', vol: 60, noise: 50 }, labcode: { mat: 'metal', vol: 90, noise: 50 }, labpower: { mat: 'metal', vol: 60, noise: 40 },
   chest: { mat: 'wood', vol: 0.09, noise: 22 }, nightstand: { mat: 'wood', vol: 0.03, noise: 16 }, ammobox: { mat: 'wood', vol: 0.07, noise: 22 }, toolchest: { mat: 'metal', vol: 0.03, noise: 28 }, drum: { mat: 'rubber', vol: 0.03, noise: 20 }, dumpster: { mat: 'metal', vol: 0.12, noise: 34 }, seabox: { mat: 'metal', vol: 3, noise: 60 }, waterpump: { mat: 'metal', vol: 0.06, noise: 30 },
   pane: { mat: 'glass', vol: 0.01, noise: 24 }, door: { mat: 'wood', vol: 0.11, noise: 26 },
   fence: { mat: 'wood', vol: 0.03, noise: 22 }, wall: { mat: 'concrete', vol: 1, noise: 60 }, pole: { mat: 'wood', vol: 0.6, noise: 45 }, tree: { mat: 'wood', vol: 0.75, noise: 45 }, bush: { mat: 'wood', vol: 0.012, noise: 8, tender: true, soft: [0.5, 0.8] }, rock: { mat: 'concrete', vol: 2.7, noise: 50, soft: [0.8, 0.7] }, well: { mat: 'concrete', vol: 0.6, noise: 50 },
@@ -166,3 +167,7 @@ export const SEATS = { time: 0.95, shut: 0.25, wait: 8, leap: 2 };
  * wait: ігрових годин, скільки порожній табір чекає господаря; look: скільки місць оглядає людина, шукаючи укриття; join: яке ставлення треба, щоб узяли до загону; pay: купонів на день своєму, ranks: за скільки спільних справ росте звання.
  */
 export const WAR = { groups: { loner: 34, bandit: 24, order: 20, free: 20 }, size: { loner: [1, 3], bandit: [2, 4], order: [3, 5], free: [2, 5] }, pace: 1.7, show: 210, hide: 330, meet: 90, every: 1, trip: 4200, raid: 0.16, grow: 5, wait: 3, look: 22, news: 14, join: 30, pay: [60, 110, 180, 280], ranks: [0, 8, 24, 60] };
+
+/* Підземні лабораторії й ЧАЕС (labplan.js, labs.js). back: ігрових годин, за скільки споруду знову заселено; power: скільки тримається струм; hum, doorNoise: на скільки метрів чути генератор і двері;
+   red: яскравість аварійного світла без струму. */
+export const LABS = { back: 60, power: 600 / TIME.secondsPerHour, hum: 60, doorNoise: 14, red: 0.35 };

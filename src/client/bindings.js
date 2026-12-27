@@ -4,9 +4,9 @@
  */
 export const ACTIONS = [
   ['Голос і рація', [['KeyY', 'голос поруч'], ['Backquote', 'говорити в рацію'], ['KeyK', 'вікно рації'], ['KeyP', 'рація: живлення'], ['BracketLeft', 'рація: канал назад'], ['BracketRight', 'рація: канал уперед'], ['Minus', 'рація: частота нижче'], ['Equal', 'рація: частота вище']]],
-  ['Рух', [['KeyW', 'вперед'], ['KeyS', 'назад'], ['KeyA', 'ліворуч'], ['KeyD', 'праворуч'], ['ShiftLeft', 'біг'], ['KeyC', 'присісти'], ['Space', 'стрибок']]],
+  ['Рух', [['KeyW', 'вперед'], ['KeyS', 'назад'], ['KeyA', 'ліворуч'], ['KeyD', 'праворуч'], ['ShiftLeft', 'біг'], ['KeyC', 'присісти'], ['KeyL', 'лягти'], ['Comma', 'визирнути ліворуч'], ['Period', 'визирнути праворуч'], ['Space', 'стрибок']]],
   ['Речі', [['KeyE', 'взяти, відчинити, сісти'], ['KeyQ', 'поєднати з рукою'], ['KeyR', 'перезарядити'], ['KeyB', 'глянути набої'], ['KeyU', 'розрядити'], ['KeyZ', 'режим вогню'], ['KeyX', 'прибрати з рук'], ['KeyG', 'викинути'], ['KeyT', 'кинути'], ['KeyF', 'ліхтарик, фари'], ['KeyN', 'нічне бачення']]],
-  ['Вікна й авто', [['KeyJ', 'блокнот'], ['KeyM', 'мапа'], ['AltLeft', 'меню авто'], ['KeyH', 'сигнал авто'], ['KeyV', 'камера в авто']]],
+  ['Вікна й авто', [['KeyJ', 'блокнот'], ['KeyM', 'мапа'], ['AltLeft', 'меню авто, а пішки з A чи D: визирнути'], ['KeyH', 'сигнал авто'], ['KeyV', 'камера в авто']]],
 ];
 export const KEYS = ACTIONS.flatMap(([, l]) => l.map(([k]) => k)), FIXED = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'F1', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`)];
 const NAMES = { Backquote: '~', BracketLeft: '[', BracketRight: ']', Minus: '−', Equal: '=', Space: 'Пробіл', ShiftLeft: 'Shift', ShiftRight: 'Правий Shift', ControlLeft: 'Ctrl', ControlRight: 'Правий Ctrl', AltLeft: 'Alt', AltRight: 'Правий Alt', CapsLock: 'Caps', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Mouse1: 'Коліщатко', Mouse3: 'Миша 4', Mouse4: 'Миша 5' };

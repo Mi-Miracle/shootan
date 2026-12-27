@@ -25,6 +25,7 @@ import { clearGuests } from './guests.js';
 import { closed, gateway, hang, hold, lockAct, onLock, passes, stepGuard } from './guard.js';
 import { cabinAct, running, spark } from './cabin.js';
 import { aimSide, board, exitAt, exitDoor, getOut, keepRunning, seatOf, sitter, stepBoard, swingDoor } from './seats.js';
+import { headX, headZ, leanStep } from './stance.js';
 import { TRAPS, disarm, finishDisarm, finishTrap, setTrapDown, stepTraps } from './traps.js';
 import { RIDES, dismount, gripping, nearbyRides, stepRide, stepRides, useRide } from './rides.js';
 import { barred, carAct, fitAlarm, jolt, lidAt, rattle, stepCars, useLid } from './carlock.js';
@@ -58,7 +59,7 @@ import { burst, stepClouds, stepHaze, stoneHits } from './mutants.js';
 import { KINDS, fillBody, makePack, rollZombie, separateZombies, stepZombie } from './zombies.js';
 
 const COOKED = new Set(Object.values(ITEMS).map((d) => d.cooked).filter(Boolean)); // смажене й варене власноруч
-const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, ads: false };
+const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, prone: false, lean: 0, fire: false, ads: false };
 
 /**
  * Уся логіка гри без графіки й без браузера. Той самий клас запрацює на Node-сервері:
@@ -140,7 +141,7 @@ export class World {
     const s = this.rng.pick(near.length ? near : quiet.length ? quiet : this.map.spawns);
     Object.assign(p, {
       x: s.x, z: s.z, y: home ? s.y + 0.05 : this.map.terrain.height(s.x, s.z), vx: 0, vy: 0, vz: 0, grounded: true, landing: 0,
-      yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, pace: 0, alive: true, vehicle: null, climb: null, ...freshRad(), hum: 0, rift: null, gift: gifts({ gear: {} }),
+      yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, prone: false, lean: 0, pace: 0, alive: true, vehicle: null, climb: null, ...freshRad(), hum: 0, rift: null, gift: gifts({ gear: {} }),
       hp: 100, food: 75, water: 70, stamina: 100, winded: false, ...freshHealth(this.rng), badWater: 0, strike: null, flashlight: false, nv: false,
       gear: Object.fromEntries(Object.keys(GEAR).map((k) => [k, null])), hotbar: new Array(PLAYER.hotbar).fill(null), held: null,
       cool: 0, trigger: false, action: null, kills: 0, deeds: {}, goals: [], stashes: [], know: {}, trove: {}, trust: 0, grudge: {}, haven: null, rep: {}, union: null, skills: kept(p), tasks: [], story: {}, done: {},
@@ -970,7 +971,7 @@ export class World {
     if (sitter(v, seat) !== null) return; if (barred(p, v)) return rattle(this, p, v); const drives = seat === 'seat'; p.board = null;
     if (drives && v.att.seat === null) { this.say(p, 'Немає сидіння водія'); return; }
     const c = p.gear.carry; if (c) { p.gear.carry = null; if (!this.stow(p, c, true, false)) { if (bulky(c)) this.dropNear(p, c); else p.gear.carry = c; } } p.action = null;
-    p.seat = seat; if (drives) { v.driver = p.id; v.cut = false; v.settled = false; } else (v.riders ??= {})[seat] = p.id; p.vehicle = v.uid; p.crouched = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
+    p.seat = seat; if (drives) { v.driver = p.id; v.cut = false; v.settled = false; } else (v.riders ??= {})[seat] = p.id; p.vehicle = v.uid; p.crouched = p.prone = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
     const ran = v.idle > 0; this.emit({ type: 'enter', player: p.id, x: v.x, y: v.y, z: v.z, ran: ran || !drives }); if (!drives) return; const t = carTrouble(v); if (!t && !ran) spark(v); this.say(p, t ?? `${VEHICLES[v.type].name}: ${DRIVES[DRIVE[v.type].drive]} привід`); if (v.idle > 0) v.idle = 0;
   }
   leaveCar(p) {
@@ -1007,7 +1008,7 @@ export class World {
   }
   grabLadder(p, l) {
     if (p.action) return; if (burden(p) && bulky(p.gear.carry)) { this.say(p, 'З великою річчю в руках не полізеш'); return; }
-    p.climb = l; p.crouched = false; p.vx = p.vy = p.vz = 0; p.vault = 0; p.y = clamp(p.y, l.y0, l.y1 - 0.25); this.emit({ type: 'rung', player: p.id, x: l.x, y: p.y, z: l.z });
+    p.climb = l; p.crouched = p.prone = false; p.vx = p.vy = p.vz = 0; p.vault = 0; p.y = clamp(p.y, l.y0, l.y1 - 0.25); this.emit({ type: 'rung', player: p.id, x: l.x, y: p.y, z: l.z });
   }
   /** Рух по драбині: вперед угору, назад униз, стрибок відпускає руки. */
   stepClimb(p, I, dt) {
@@ -1057,7 +1058,7 @@ export class World {
   /** Онлайн: кожен крок руху робиться рівно з тим введенням, з яким його вже зробив екран гравця, тож обидва збігаються. queue: [{ n, I, acts }], turns: запас кроків, щоб ніхто не бігав швидше за час. */
   follow(p, dt) {
     const Q = p.queue; p.turns = Math.min(12, (p.turns ?? 0) + 1.05); let n = Q.length > 6 ? 3 : Q.length > 3 ? 2 : 1, sprint = false, fire = false;
-    if (!Q.length && (p.mute = (p.mute ?? 0) + 1) > 30) { p.turns = Math.min(p.turns, 2); p.input = { ...NO_INPUT, yaw: p.yaw, pitch: p.pitch, crouch: p.crouched }; return this.advance(p, p.input, dt); } // зв'язок завис: стоїть, а не висить у повітрі
+    if (!Q.length && (p.mute = (p.mute ?? 0) + 1) > 30) { p.turns = Math.min(p.turns, 2); p.input = { ...NO_INPUT, yaw: p.yaw, pitch: p.pitch, crouch: p.crouched, prone: p.prone }; return this.advance(p, p.input, dt); } // зв'язок завис: стоїть, а не висить у повітрі
     while (n-- > 0 && Q.length && p.turns >= 1) { p.turns--; p.mute = 0; const q = Q.shift(); p.input = q.I; fire ||= q.I.fire; sprint = this.advance(p, q.I, dt); p.ack = q.n; for (const a of q.acts ?? []) this.action(p.id, a); if (!p.alive) break; }
     p.input = { ...p.input, fire }; return sprint;
   }
@@ -1075,7 +1076,7 @@ export class World {
 
   /** Сам рух, без решти життя: його ж повторює екран гравця онлайн. Повертає, чи біжить. */
   movePlayer(p, I, dt) {
-    if (p.board) I = { ...NO_INPUT, yaw: I.yaw, pitch: I.pitch, crouch: p.crouched };
+    if (p.board) I = { ...NO_INPUT, yaw: I.yaw, pitch: I.pitch, crouch: p.crouched, prone: p.prone };
     const c = PLAYER; let sprint = false; p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54);
     const v = p.vehicle === null ? null : this.carOf(p), fromX = p.x, fromZ = p.z;
     if (v) {
@@ -1087,8 +1088,9 @@ export class World {
     else {
       p.vehicle = null;
       const wading = p.y < -0.9;
+      if (I.prone && !p.prone && !wading && p.grounded) { p.prone = p.crouched = true; p.vx *= 0.3; p.vz *= 0.3; } else if ((!I.prone || wading) && p.prone && this.map.col.clear(p.x, p.y + 0.4, p.z, p.x, p.y + c.crouchHeight, p.z)) p.prone = false;
       if (I.crouch && !p.crouched) p.crouched = true;
-      else if (!I.crouch && p.crouched && this.map.col.clear(p.x, p.y + 0.9, p.z, p.x, p.y + c.height, p.z)) p.crouched = false;
+      else if (!I.crouch && !p.prone && p.crouched && this.map.col.clear(p.x, p.y + 0.9, p.z, p.x, p.y + c.height, p.z)) p.crouched = p.prone = false;
 
       if (p.snag && !p.action) p.action = { type: 'unsnag', t: 0, dur: TRAP.free, label: 'Розтискаю капкан' }; let { mx, mz } = p.snag ? NO_INPUT : I;
       const l = Math.hypot(mx, mz);
@@ -1097,7 +1099,7 @@ export class World {
       if (p.stamina <= 0) p.winded = true; else if (p.stamina > 25) p.winded = false;
       const load = burden(p) && bulky(p.gear.carry);
       sprint = I.sprint && moving && mz > 0.3 && !p.crouched && !p.winded && (!I.ads || this.weaponOf(p).melee) && !wading && p.action?.type !== 'use' && !load;
-      let speed = wading ? c.swim : p.crouched ? c.crouch : sprint ? c.sprint : c.walk;
+      let speed = wading ? c.swim : p.prone ? c.crawl : p.crouched ? c.crouch : sprint ? c.sprint : c.walk;
       if ((I.ads && !this.weaponOf(p).melee) || p.action) speed *= 0.62; else if (load) speed *= 1 - (1 - HANDS.slow) * ease(p, 'force', 'load');
       if (p.cheat?.fast) speed *= 3; speed *= (1 - wornStats(p).slow) * (p.gift?.speed ?? 1); if (p.hp < 25 && !numb(p)) speed *= 0.85;
       if (p.broken) { speed *= limp(p); if (!p.meds.morphine) sprint = false; }
@@ -1118,10 +1120,10 @@ export class World {
       // Упираєшся в драбину чи падаєш повз неї: руки хапаються самі
       if ((p.climbWait = Math.max(0, (p.climbWait ?? 0) - dt)) === 0 && !p.action && !p.broken && mz > 0.3) for (const L of this.map.ladders) if (Math.abs(L.x - p.x) < 1 && Math.abs(L.z - p.z) < 1 && p.y < L.y1 - 1.1 && sin * L.nx + cos * L.nz > 0.7 && Math.abs((p.x - L.x) * L.nz - (p.z - L.z) * L.nx) < 0.4 && this.onLadder(p, L, 0.62) && !(burden(p) && bulky(p.gear.carry))) { this.grabLadder(p, L); break; }
       const ox = p.x, oz = p.z;
-      this.map.col.move(p, c.radius, p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
+      this.map.col.move(p, c.radius, p.prone ? c.proneHeight : p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
       for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 4 && Math.abs(q.z - p.z) < 4) pushFromCar(q, p, c.radius);
       if (p.y < -1.3) { p.y = -1.3; p.vy = 0; p.grounded = true; }
-      p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; if (p.grounded && p.pace > 0.3 && p.pace < 15) deed(this, p, 'walk', p.pace * dt); if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
+      p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; leanStep(this, p, sprint || wading || !p.grounded ? 0 : I.lean, dt); if (p.grounded && p.pace > 0.3 && p.pace < 15) deed(this, p, 'walk', p.pace * dt); if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
       if (p.landing > 4) this.noise(p.x, p.z, SENSES.land * this.quietness(p), p);
       if (p.landing > 9.5) { this.hurt(p, (p.landing - 9.5) * 11 * (p.gift?.fall ?? 1) * (p.meds.spring ? 0.4 : 1), 'fall'); if (p.alive && this.rng.chance((p.landing - 9) * 0.3 * (p.gift?.fall ?? 1))) { p.broken = true; this.say(p, 'Зламано ногу, потрібна шина'); } }
     }
@@ -1180,14 +1182,14 @@ export class World {
 
     const eye = p.y + eyeOf(p);
     let spread = def.spread;
-    if (!def.fixedSpread) spread *= (I.ads ? 1 : 1.9) * (sprint ? 2 : p.pace > 1 ? 1.5 : 1) * (p.crouched ? 0.75 : 1);
+    if (!def.fixedSpread) spread *= (I.ads ? 1 : 1.9) * (sprint ? 2 : p.pace > 1 ? 1.5 : 1) * (p.prone ? 0.5 : p.crouched ? 0.75 : 1);
     if (def.mag && !I.ads && !def.fixedSpread) spread = Math.max(spread, 0.65);
     if (def.mag && (p.warmth < 35 || p.fever)) spread += 0.6; // тремтять руки
     spread *= ease(p, 'aim', 'spread'); const hits = []; this.through = [];
     for (let i = 0; i < (def.pellets ?? 1); i++) {
       const a = this.rng.range(0, Math.PI * 2), r = Math.sqrt(this.rng.next()) * spread * Math.PI / 180;
       const yaw = p.yaw + Math.cos(a) * r, pitch = p.pitch + Math.sin(a) * r, cp = Math.cos(pitch);
-      hits.push(this.trace(p, p.x, eye, p.z, -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp, def));
+      hits.push(this.trace(p, headX(p), eye, headZ(p), -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp, def));
     }
     { const h = hits.find((q) => q.kind === 'flesh'); if (h) grow(this, p, 'aim', (hits.some((q) => q.head) ? SKILL.xp.head : SKILL.xp.hit) * clamp(Math.hypot(h.x - p.x, h.z - p.z) / 35, 0.5, 2.5)); }
     if (def.silent && hits[0].kind && hits[0].kind !== 'glass' && this.rng.chance(0.7)) this.placeLoot(this.make(def.ammo), hits[0].x, hits[0].y, hits[0].z); // стрілу можна підібрати
@@ -1198,7 +1200,7 @@ export class World {
   /** Мить, коли зброя ближнього бою долітає до цілі. */
   strike(p, def, item, uid) {
     const eye = p.y + eyeOf(p), cp = Math.cos(p.pitch); this.through = [];
-    const h = this.trace(p, p.x, eye, p.z, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp, { ...def, damage: def.damage * edge(p, 'force', 'blow') }); if (h.kind === 'flesh') grow(this, p, 'force', SKILL.xp.blow);
+    const h = this.trace(p, headX(p), eye, headZ(p), -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp, { ...def, damage: def.damage * edge(p, 'force', 'blow') }); if (h.kind === 'flesh') grow(this, p, 'force', SKILL.xp.blow);
     this.emit({ type: 'melee', player: p.id, item, x: p.x, y: eye, z: p.z, hits: [h, ...this.through] }); this.noise(p.x, p.z, def.noise, p);
     const it = h.kind && uid && hasItem(p, uid); if (!it) return; it.cond = Math.max(0, (it.cond ?? 100) - 0.35 * (def.wear ?? 1)); // лезо тупиться, держак тріскає
     if (!it.cond && def.brittle) { this.detach(p, this.locate(p, uid)); this.tidy(p); this.say(p, `${ITEMS[it.item].name}: зламалося`); this.emit({ type: 'snap', x: p.x, y: p.y + 1, z: p.z }); }

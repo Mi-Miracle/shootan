@@ -23,10 +23,17 @@ class Mate extends Man {
     const b = this.h.b; this.yaw = s.yaw; this.how = s.lie ? 'lie' : 'log'; if (s.lie) { const f = this.f; this.f = { x: s.x - Math.sin(s.yaw) * 0.55, y: s.y + 0.05, z: s.z - Math.cos(s.yaw) * 0.55 }; this.lie(t); this.f = f; this.name.position.y = 1.2; return; }
     this.root.position.set(s.x, s.fy, s.z); this.root.rotation.set(0, s.yaw, 0); for (const n of ['neck', 'head']) b[n].rotation.x *= 0.5; this.settle(t); b.hips.position.y = s.y - s.fy + 0.02; this.name.position.y = 1.6;
   }
+  /** Лежить на животі, голова піднята, зброя перед собою; повзе, перебираючи ліктями. */
+  flat(p, dt) {
+    const b = this.h.b, y = p.yaw, w = (this.crawl = (this.crawl ?? 0) + (p.pace ?? 0) * dt * 5), k = Math.min(1, (p.pace ?? 0) * 2), s = Math.sin(w) * k; this.root.rotation.set(-Math.PI / 2, y, 0, 'YXZ'); this.root.position.set(p.x + Math.sin(y) * 1.45, p.y + 0.13, p.z + Math.cos(y) * 1.45); b.hips.position.y = this.h.hipY; b.hips.rotation.set(0, s * 0.12, 0); b.spine.rotation.set(0.12, 0, 0); b.chest.rotation.set(0.22, 0, 0); b.neck.rotation.set(0.5, 0, 0); b.head.rotation.set(0.45 + p.pitch * 0.5, 0, 0);
+    b.legL.rotation.set(0.05, 0, -0.16 - Math.max(0, s) * 0.5); b.legR.rotation.set(0.05, 0, 0.16 + Math.max(0, -s) * 0.5); b.shinL.rotation.set(-0.08 - Math.max(0, s) * 0.8, 0, 0); b.shinR.rotation.set(-0.08 - Math.max(0, -s) * 0.8, 0, 0); b.footL.rotation.set(-1.1, 0, 0); b.footR.rotation.set(-1.1, 0, 0); this.name.position.set(0, 1.6, 0.75);
+    if (this.gun) { this.gun.position.set(0.09, 1.86, 0.07); this.gun.rotation.set(Math.PI / 2 + p.pitch, 0, 0); this.hold(); } else for (const [q, i] of [['L', 1], ['R', -1]]) { b[`arm${q}`].rotation.set(2.5 + s * i * 0.3, 0, i * -0.35); b[`fore${q}`].rotation.set(0.9 - s * i * 0.3, 0, 0); }
+  }
   update(me, S, dt, t) {
     const { p, z, h } = this, b = h.b; if (!p.alive) z.deadFor += dt; this.hot = Math.max(0, this.hot - dt); if (this.kick > 0.9) this.hot = 1.2; const aim = !!this.gun && (p.ads || this.hot > 0); z.tx = p.x - Math.sin(p.yaw) * 30; z.tz = p.z - Math.cos(p.yaw) * 30; Object.defineProperty(z, 'vis', { value: aim, configurable: true });
     super.update(me, S, dt, t); const d = Math.hypot(me.x - p.x, me.y - p.y, me.z - p.z), k = 0.17 + d * 0.012; this.name.visible = d < 90 && p.alive; this.name.scale.set(this.name.userData.k * k, k, 1); if (!p.alive) return; if (this.gun) this.gun.visible = !p.sit; if (p.sit) return this.rest3(p.sit, t); if (this.how) { this.how = undefined; this.root.rotation.set(0, p.yaw, 0); }
-    this.squat(p.crouched ? 1 : 0, dt); const c = this.low3; this.name.position.y = 2.02 - c * 0.4;
+    this.squat(p.crouched ? 1 : 0, dt); const c = this.low3; this.name.position.set(0, 2.02 - c * 0.4, 0);
+    if (p.prone) { this.how = 'prone'; return this.flat(p, dt); } { const q = p.lean ?? 0; b.spine.rotation.z = -q * 0.2; b.chest.rotation.z = -q * 0.14; b.head.rotation.z = q * 0.16; }
     if (!aim) b.head.rotation.x += p.pitch * 0.6; if (this.gun) { const A = this.ready; this.gun.position.y -= c * 0.4; if (A > 0.01) { this.gun.rotation.x += p.pitch * A; this.gun.position.y += Math.sin(p.pitch) * 0.36 * A; b.chest.rotation.x += p.pitch * 0.3 * A; } this.hold(); }
     else if (this.tool) { b.armR.rotation.x = 0.3; b.foreR.rotation.x = 1.05; } if (p.climb) for (const [s, q] of [['L', 0], ['R', Math.PI]]) { const w = Math.sin(p.y * 5 + q); b[`arm${s}`].rotation.x = 2.3 + w * 0.35; b[`fore${s}`].rotation.x = 0.5 - w * 0.3; b[`leg${s}`].rotation.x = 0.7 - w * 0.5; b[`shin${s}`].rotation.x = -1.1 + w * 0.5; }
   }

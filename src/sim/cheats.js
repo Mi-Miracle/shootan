@@ -154,5 +154,5 @@ export function stepFly(w, p, dt) {
   const I = p.input, v = I.sprint ? 60 : 14, cp = Math.cos(p.pitch), s = Math.sin(p.yaw), c = Math.cos(p.yaw), oldX = p.x, oldZ = p.z, H = w.map.cfg.size / 2 - 5;
   p.x = clamp(p.x + (I.mx * c - I.mz * s * cp) * v * dt, -H, H); p.z = clamp(p.z + (-I.mx * s - I.mz * c * cp) * v * dt, -H, H);
   p.y = clamp(p.y + (I.mz * Math.sin(p.pitch) + (I.jump ? 1 : 0) - (I.crouch ? 1 : 0)) * v * dt, Math.max(-0.5, w.map.terrain.height(p.x, p.z)), 400);
-  p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = false; p.vault = 0; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);
+  p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = p.prone = false; p.vault = 0; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);
 }

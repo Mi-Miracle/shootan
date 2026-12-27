@@ -112,7 +112,7 @@ export function fillPerson(world, z) {
 // ---------- бій ----------
 /** Де зараз ворог: гравець, людина, зомбі чи звір. */
 export function mark(world, z) {
-  if (z.target !== null) { const p = world.players.get(z.target); if (p?.alive && !p.haven) return { x: p.x, y: p.y, z: p.z, eye: p.crouched ? 0.85 : 1.45, pace: p.pace ?? 0, low: p.crouched, p }; z.target = null; z.lost = 99; return null; }
+  if (z.target !== null) { const p = world.players.get(z.target); if (p?.alive && !p.haven) return { x: p.x, y: p.y, z: p.z, eye: p.prone ? 0.32 : p.crouched ? 0.85 : 1.45, pace: p.pace ?? 0, low: p.crouched, p }; z.target = null; z.lost = 99; return null; }
   if (z.foe && z.foe.state !== 'dead') return { x: z.foe.x, y: z.foe.y, z: z.foe.z, eye: 1, pace: z.foe.pace ?? 0, b: z.foe }; z.foe = null; return null;
 }
 function lookAround(world, z) {
@@ -131,7 +131,7 @@ export const CLOSE = { sawnoff: 9, pistol: 14, tt: 15, shotgun: 13, pump: 14, sa
 /** Один постріл. Влучність падає з відстанню, рухом і темрявою. */
 export function shoot(world, z, F, d) {
   const G = ITEMS[z.gun], S = SIDES[z.side], r = world.rng, pel = !!G.pellets, far = pel ? 34 : (CLOSE[z.gun] ?? 25) * 3.2, y = z.y + 1.42, dx = (F.x - z.x) / d, dz = (F.z - z.z) / d; z.ammo--; z.recoil = 1;
-  const k = S.skill * clamp(1.12 - d / far, 0.05, 1) * (F.pace > 4 ? 0.55 : F.pace > 1.5 ? 0.8 : 1) * (F.low ? 0.75 : 1) * (z.pace > 1 ? 0.7 : 1) * (z.ready < 1.6 ? 0.6 : 1) * (1 - (z.fear ?? 0) * 0.45) * (z.squad?.raid ? 1.05 : 1) * (F.p ? 0.55 + 0.45 * clamp(F.p.exposure ?? 1, 0, 1) : 1.3), hit = r.chance(k), ty = F.y + F.eye * 0.8, dmg = (pel ? G.damage * G.pellets * 0.42 * clamp(1.25 - d / 30, 0.15, 1) : G.damage) * r.range(0.8, 1.2); let at;
+  const k = S.skill * clamp(1.12 - d / far, 0.05, 1) * (F.pace > 4 ? 0.55 : F.pace > 1.5 ? 0.8 : 1) * (F.low ? (F.p?.prone ? 0.5 : 0.75) : 1) * (z.pace > 1 ? 0.7 : 1) * (z.ready < 1.6 ? 0.6 : 1) * (1 - (z.fear ?? 0) * 0.45) * (z.squad?.raid ? 1.05 : 1) * (F.p ? 0.55 + 0.45 * clamp(F.p.exposure ?? 1, 0, 1) : 1.3), hit = r.chance(k), ty = F.y + F.eye * 0.8, dmg = (pel ? G.damage * G.pellets * 0.42 * clamp(1.25 - d / 30, 0.15, 1) : G.damage) * r.range(0.8, 1.2); let at;
   if (hit) {
     at = { x: F.x, y: ty, z: F.z, kind: 'flesh' }; const who = { id: null, kills: 0, x: z.x, z: z.z, man: z };
     if (F.p) { const p = F.p, v = p.vehicle !== null && world.carOf(p); if (v) { at.kind = hitCar(world, v, F.x, v.y + r.range(0.5, 1.2), F.z, G, who) ?? 'metal'; if (r.chance(0.35)) world.hurt(p, dmg * PEOPLE.damage * 0.7, 'bullet', r.chance(0.3), z); } else world.hurt(p, dmg * PEOPLE.damage, 'bullet', r.chance(PEOPLE.bleed), z); }

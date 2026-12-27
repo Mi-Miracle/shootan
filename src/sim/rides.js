@@ -38,7 +38,7 @@ export const placeAt = (r, seat) => { const [x, y, z] = PLACES[r.kind][seat] ?? 
 /** Сісти. */
 export function mount(world, p, r) {
   const K = RIDES[r.kind]; if (p.ride || p.vehicle !== null || p.sit || p.climb) return; if (burden(p) && bulky(p.gear.carry)) return world.say(p, 'Спершу поклади те, що несеш'); if (r.hp <= 0) return world.say(p, `${K.name}: розбито. Візьми в руки набір інструментів і натисни E`); if (K.boat && !afloat(world, r.x, r.z)) return shove(world, p, r);
-  const seat = freeSeat(world, r); if (seat < 0) return world.say(p, 'Місць немає'); r.crew[seat] = p.id; p.action = null; p.crouched = false; p.ride = { uid: r.uid, kind: r.kind, seat, v: 0, x: r.x, y: r.y, z: r.z, yaw: r.yaw, lean: 0, steer: 0, pedal: 0 }; [p.x, p.y, p.z] = placeAt(r, seat); p.vx = p.vy = p.vz = 0; p.grounded = true; world.emit({ type: 'mount', x: r.x, y: r.y, z: r.z, kind: r.kind, player: p.id });
+  const seat = freeSeat(world, r); if (seat < 0) return world.say(p, 'Місць немає'); r.crew[seat] = p.id; p.action = null; p.crouched = p.prone = false; p.ride = { uid: r.uid, kind: r.kind, seat, v: 0, x: r.x, y: r.y, z: r.z, yaw: r.yaw, lean: 0, steer: 0, pedal: 0 }; [p.x, p.y, p.z] = placeAt(r, seat); p.vx = p.vy = p.vz = 0; p.grounded = true; world.emit({ type: 'mount', x: r.x, y: r.y, z: r.z, kind: r.kind, player: p.id });
   if (seat === 0 && K.tank) world.say(p, r.fuel > 0.05 ? `${K.name}: пального ${r.fuel.toFixed(1)} л` : `${K.name}: бак порожній. Залий із каністри: візьми її в руки й натисни E`);
 }
 /** Стягнути човен на воду. */
@@ -59,7 +59,7 @@ export const rideWord = (r, p) => { const K = RIDES[r.kind], c = p.gear.carry; r
 const mirror = (S, r) => { r.x = S.x; r.y = S.y; r.z = S.z; r.yaw = S.yaw; };
 /** Крок їзди. Виконується і на екрані гравця: без випадкового. */
 export function stepRide(world, p, I, dt) {
-  const S = p.ride, r = rideOf(world, p), K = RIDES[S.kind]; p.crouched = false; p.pace = 0; p.stamina = clamp(p.stamina + (S.pedal && I.sprint ? -9 * ease(p, 'endure', 'drain') : 9) * dt, 0, 100); if (!r) { if (!world.replica) dismount(world, p); return; }
+  const S = p.ride, r = rideOf(world, p), K = RIDES[S.kind]; p.crouched = p.prone = false; p.pace = 0; p.stamina = clamp(p.stamina + (S.pedal && I.sprint ? -9 * ease(p, 'endure', 'drain') : 9) * dt, 0, 100); if (!r) { if (!world.replica) dismount(world, p); return; }
   if (S.seat > 0) { [p.x, p.y, p.z] = placeAt(r, S.seat); p.vx = p.vz = 0; p.grounded = true; S.x = r.x; S.y = r.y; S.z = r.z; S.yaw = r.yaw; S.lean = r.lean ?? 0; S.v = r.v ?? 0; return; }
   const T = world.map.terrain, road = !K.boat && world.map.isRoad(S.x, S.z), W = world.weather, live = !K.tank || r.fuel > 0, gas = live ? I.mz : 0, hot = K.sprint && I.sprint && p.stamina > 4 && !p.winded; if (p.stamina <= 0) p.winded = true; else if (p.stamina > 25) p.winded = false;
   const grip = K.boat ? 1 : (road ? 1 : 0.8) * (1 - (W.film ?? 0) * 0.2) * (1 - (W.snow ?? 0) * 0.35) * (1 - (road ? 0 : (W.mud ?? 0) * 0.3)), top = (hot ? K.sprint : K.max) * (K.boat ? 1 : (road ? 1 : K.off * (1 - (W.snow ?? 0) * 0.25))) * (r.hp < K.hp * 0.25 ? 0.6 : 1), fwd = S.v >= -0.05;

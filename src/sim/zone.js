@@ -27,8 +27,8 @@ export class ZoneMap {
   constructor(cfg = ZONE) {
     this.cfg = cfg; this.zone = true; this.places = ZONE_PLACES.map((p) => ({ ...p })); this.roads = zoneRoads(); this.terrain = new ZoneTerrain(cfg, this.places, this.roads); this.plan = makePlan(cfg, this.roads, this.terrain); this.terrain.dig(this.plan.structs.filter((s) => DENS[s.type]).map((s) => denOf(s, () => this.terrain.height(s.x, s.z, true))));
     this.col = new Colliders(this.terrain); this.soft = new Colliders(this.terrain); this.n = cfg.size / cfg.chunk; this.chunks = new Map(); this.breakables = {}; this.lootSpots = {}; this.carSpots = []; this.version = 0; for (const k of LISTS) this[k] = [];
-    this.bins = new Map(); const bin = (ci) => { if (!this.bins.has(ci)) this.bins.set(ci, { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], roads: [], pads: [] }); return this.bins.get(ci); };
-    for (const k of ['structs', 'fences', 'props', 'wells', 'cars', 'wrecks']) for (const o of this.plan[k]) bin(this.index(o.x, o.z))[k].push(o);
+    this.bins = new Map(); const bin = (ci) => { if (!this.bins.has(ci)) this.bins.set(ci, { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], mines: [], roads: [], pads: [] }); return this.bins.get(ci); };
+    for (const k of ['structs', 'fences', 'props', 'wells', 'cars', 'wrecks', 'mines']) for (const o of this.plan[k]) bin(this.index(o.x, o.z))[k].push(o);
     for (const r of this.roads) for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], m = r.w + 6, c0 = this.cell(Math.min(a[0], b[0]) - m), c1 = this.cell(Math.max(a[0], b[0]) + m), d0 = this.cell(Math.min(a[1], b[1]) - m), d1 = this.cell(Math.max(a[1], b[1]) + m); for (let z = d0; z <= d1; z++) for (let x = c0; x <= c1; x++) bin(z * this.n + x).roads.push({ a, b, w: r.w, kind: r.kind, r, i }); }
     for (const p of this.plan.pads) for (let z = this.cell(p.z - p.d - 3); z <= this.cell(p.z + p.d + 3); z++) for (let x = this.cell(p.x - p.w - 3); x <= this.cell(p.x + p.w + 3); x++) bin(z * this.n + x).pads.push(p);
     // Тінь будівлі, що заходить на сусідні ділянки: там не ростуть дерева
@@ -63,8 +63,8 @@ export class ZoneMap {
   buildingAt(x, z) { const cx = this.cell(x), cz = this.cell(z); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of this.chunks.get((cz + j) * this.n + cx + i)?.rooms ?? []) { const I = b.inside; if (x > I.minX && x < I.maxX && z > I.minZ && z < I.maxZ) return b; } return undefined; }
 
   build(ci) {
-    const O = this.origin(ci), T = this.terrain, bin = this.bins.get(ci) ?? { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], roads: [], pads: [] }, x0 = O.x - 128, z0 = O.z - 128, rng = makeRng(Math.floor(hash2(ci, 7, this.cfg.seed) * 2 ** 31));
-    const ch = { ci, base: ci * STEP, x: O.x, z: O.z, x0, z0, ox: O.x, oz: O.z, terrain: T, buildings: [], trees: [], bushes: [], rocks: [], props: [], wells: [], pumps: [], wires: [], cols: [], softs: [], roads: bin.roads, pads: bin.pads, cars: bin.cars, isRoad: (x, z) => this.isRoad(x, z), zone: true };
+    const O = this.origin(ci), T = this.terrain, bin = this.bins.get(ci) ?? { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], mines: [], roads: [], pads: [] }, x0 = O.x - 128, z0 = O.z - 128, rng = makeRng(Math.floor(hash2(ci, 7, this.cfg.seed) * 2 ** 31));
+    const ch = { ci, base: ci * STEP, x: O.x, z: O.z, x0, z0, ox: O.x, oz: O.z, terrain: T, buildings: [], trees: [], bushes: [], rocks: [], props: [], wells: [], pumps: [], wires: [], cols: [], softs: [], roads: bin.roads, pads: bin.pads, cars: bin.cars, mines: bin.mines, isRoad: (x, z) => this.isRoad(x, z), zone: true };
     const mask = ch.mask = new Uint8Array(256 * 256);
     for (const { a, b, w, kind } of bin.roads) { if (kind === 'rail') continue; const minX = Math.max(0, Math.floor(Math.min(a[0], b[0]) - w - x0)), maxX = Math.min(255, Math.ceil(Math.max(a[0], b[0]) + w - x0)), minZ = Math.max(0, Math.floor(Math.min(a[1], b[1]) - w - z0)), maxZ = Math.min(255, Math.ceil(Math.max(a[1], b[1]) + w - z0)); for (let j = minZ; j <= maxZ; j++) for (let i = minX; i <= maxX; i++) if (segDistance(x0 + i + 0.5, z0 + j + 0.5, a, b) < w) mask[j * 256 + i] = 1; }
 

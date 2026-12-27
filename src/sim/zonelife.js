@@ -56,7 +56,7 @@ export class ZoneLife {
   wake(ch) {
     const w = this.world, put = []; this.active.set(ch.ci, put);
     for (const s of squadsOf(w, ch)) if (!w.zombies.some((z) => z.squad?.key === s.key)) muster(w, s, this.fresh ? 40 : 70); // хто з загону ще ходить поруч, той і є загін
-    ch.lootSpots.forEach((s, i) => this.lay(ch, s, i, put));
+    ch.lootSpots.forEach((s, i) => this.lay(ch, s, i, put)); ch.mines.forEach((m, i) => this.bury(ch, m, i, put));
     const lost = this.slain.filter(([c]) => c === ch.ci).length, home = w.zombies.some((z) => z.squad?.kind === 'camp' && this.map.cell(z.squad.x) === this.map.cell(ch.x) && this.map.cell(z.squad.z) === this.map.cell(ch.z)), horde = !home && ch.danger >= 1 && hash2(ch.ci, 3, 77) < ZONE_LIFE.horde ? w.rng.int(...ZOMBIE.horde) : 0, n = Math.floor(ch.danger * (home ? 0.1 : 1) * w.rng.range(0.6, 1.3) + w.rng.next()) + horde - lost, far = w.time < 9.05 ? 60 : 35; let pack = null;
     for (let i = 0; i < Math.min(horde, n) && w.zombies.length < ZONE_LIFE.zombies * Math.min(3, w.players.size); i++) { if (!this.zombie(ch, 70, pack)) break; const b = w.zombies.at(-1); b.pack = pack ??= makePack(w, b.x, b.z); }
     for (let i = horde; i < n && w.zombies.length < ZONE_LIFE.zombies * Math.min(3, w.players.size); i++) this.zombie(ch, far);
@@ -67,6 +67,8 @@ export class ZoneLife {
     const r = makeRng(Math.floor(hash2(spot, age, 41) * 2 ** 31)); if (!r.chance(s.chance)) return;
     const l = rollLoot(s.table, r), it = stuff(w, w.make(l.item, l.count, l), s.table); w.placeLoot(it, s.x, w.holds(s) ? s.y : this.map.terrain.height(s.x, s.z) + 0.1, s.z, spot); put.push({ spot, id: it.uid, count: it.count, y: w.loot.get(it.uid).y });
   }
+  /** Міна з мінного поля: знята чи підірвана вдруге не з'являється. */
+  bury(ch, m, i, put) { const w = this.world, spot = ch.base + STEP - 200 + i, y = this.map.terrain.height(m.x, m.z); if (this.taken.has(spot) || i > 190) return; const it = w.make('landmine'); it.armed = 1; w.placeLoot(it, m.x, y, m.z, spot); put.push({ spot, id: it.uid, count: it.count, y }); }
   /** Поки гравець ходить поруч, забране годину тому теж вертається, лише не на очах. */
   refill() {
     const w = this.world; for (const [spot, t] of this.taken) { if (w.time - t < LOOT.zoneHours) continue; const ci = Math.floor(spot / STEP), put = this.active.get(ci), ch = this.map.chunks.get(ci), s = ch?.lootSpots[spot % STEP]; if (!put || !s || put.some((q) => q.spot === spot) || !w.farFromPlayers(s.x, s.z, LOOT.back)) continue; const n = put.length; this.lay(ch, s, spot % STEP, put); if (put.length === n) this.taken.set(spot, w.time); }

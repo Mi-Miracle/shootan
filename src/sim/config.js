@@ -44,7 +44,7 @@ export const CAMP = { keeps: 10, hotSip: 14, start: 240, max: 600, roast: 25, fr
 export const RADIO = { min: 1360, max: 1740, step: 0.05, pause: [25, 45], log: 30 };
 // Дрібні речі, секунд: на скільки заводять будильник, скільки він дзвонить і як далеко (м), мелодія на гармошці й скільки сил вона дає біля вогню, фальшфеєр і як далеко його видно, лампа на повному жирі; throwUp: з якою силою кидають річ
 // Що кидають: fuse секунд до спрацювання, r метрів, dmg шкода в центрі, noise як далеко чутно; burn: скільки горить пляшка, dmg і self за секунду зомбі й гравцеві; last: скільки тримається дим
-export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 } };
+export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 }, mine: { r: 6.5, dmg: 260, noise: 140 } };
 // Відмички: time секунд на замок, snap шанс зламати (замок лишається замкненим), noise як далеко чутно
 export const PICKS = { time: 9, snap: 0.42, noise: 4 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
@@ -146,6 +146,8 @@ export const realHours = (n) => n * 3600 * 24 / ((TIME.dusk - TIME.dawn) * TIME.
 export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70, zoneChance: 0.3, zoneHours: realHours(1), boxHours: realHours(1), back: 14 };
 // Велика мапа: ближні ділянки (у клітинках від гравця), скільки зомбі тримати водночас, на якій частці ділянок ходить орда, з якої відстані звірів прибирати
 export const ZONE_LIFE = { active: 1, zombies: 80, horde: 0.07, herdLost: 460 };
+/** Пастки (traps.js), секунд: set, wire скільки ставити, own, off знімати свою й чужу, wait коли насторожиться, fuse запал розтяжки, rest пауза сигналки, free розтиснути капкан, hold скільки він тримає зомбі; bite, maim, beast шкода гравцеві, зомбі, звірові, bone шанс перелому; cans, heard, seen, scan метрів; wary частка людей Зони, що помічають пастку. */
+export const TRAP = { set: 3.4, wire: 4.2, own: 2, off: 5.5, wait: 2.5, fuse: 0.65, rest: 5, free: 4.5, hold: 9, bite: 24, maim: 60, beast: 85, bone: 0.35, cans: 34, heard: 170, seen: 400, scan: 7.5, wary: 0.5 };
 /** Легкий транспорт (rides.js). bikes, boats: шанс на ділянці з хатами чи берегом; moto, motor: яка частка з двигуном; fall: від якої швидкості удару вилітаєш із сідла, hurt: шкода за кожен м/с понад це. */
 export const RIDE = { bikes: 0.34, moto: 0.36, boats: 0.9, motor: 0.3, fall: 6.5, hurt: 4.2 };
 /**

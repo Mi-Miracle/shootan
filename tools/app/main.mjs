@@ -32,6 +32,16 @@ async function bring(win) {
   const got = await fromBrowser(); if (got && typeof got === 'object') await win.webContents.executeJavaScript(`for (const [k, v] of Object.entries(${JSON.stringify(got)})) if (k.startsWith('shutan-') && typeof v === 'string' && localStorage.getItem(k) === null) localStorage.setItem(k, v)`); write('moved.json', { ...M, [port]: got ? true : was + 1 }); if (!win.isDestroyed()) win.focus();
 }
 
+/** Сторінка Ютубу в магнітолі (src/client/tube.js): єдиний webview, який пускаємо. Своя тека даних, жодних дозволів, ходить лише сайтом Ютубу й сторінками його згоди та входу. */
+const YT = 'persist:tube', ours = (to) => { try { const u = new URL(to); return u.protocol === 'https:' && (/(^|\.)youtube\.com$/.test(u.hostname) || ['accounts.google.com', 'consent.google.com'].includes(u.hostname)); } catch { return false; } };
+function tube(c) {
+  const S = session.fromPartition(YT); S.setPermissionRequestHandler((w, what, ok) => ok(false)); S.setPermissionCheckHandler(() => false); S.on('will-download', (e) => e.preventDefault());
+  c.on('will-attach-webview', (e, prefs, params) => { if (params.partition !== YT || !ours(params.src)) return e.preventDefault(); delete prefs.preload; Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, webviewTag: false, autoplayPolicy: 'no-user-gesture-required' }); });
+  c.on('did-attach-webview', (e, g) => {
+    const stay = (q, to) => { if (!ours(to)) q.preventDefault(); }; g.on('will-navigate', stay); g.on('will-redirect', (q, to, same, main) => { if (main) stay(q, to); }); g.setWindowOpenHandler(({ url: to }) => { if (ours(to)) g.loadURL(to).catch(() => {}); return { action: 'deny' }; });
+    g.on('before-input-event', (q, k) => { if (k.type !== 'keyDown' || !['Escape', 'AltLeft', 'F11'].includes(k.code)) return; q.preventDefault(); c.focus(); if (!k.isAutoRepeat) c.send('tubekey', k.code); }); // Esc і Alt закривають меню авто й тоді, коли клацнули в сторінку
+  });
+}
 let win = null;
 if (!app.requestSingleInstanceLock({ port })) app.quit(); else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } }); app.on('window-all-closed', () => app.quit());
@@ -41,9 +51,10 @@ async function start() {
   Menu.setApplicationMenu(null); const W = read('window.json', { full: true, width: 1600, height: 900 }), icon = nativeImage.createFromPath(join(here, 'icon.png'));
   // Мікрофон для голосу, захоплення миші й повний екран; усе лише для самої гри
   const may = (from, what) => { try { return new URL(from).origin === origin && ['media', 'pointerLock', 'fullscreen', 'keyboardLock', 'clipboard-sanitized-write'].includes(what); } catch { return false; } }; session.defaultSession.setPermissionRequestHandler((w, what, ok, d) => ok(may(d.requestingUrl, what) && !d.mediaTypes?.includes('video'))); session.defaultSession.setPermissionCheckHandler((w, what, from) => may(from, what));
-  win = new BrowserWindow({ width: W.width, height: W.height, minWidth: 800, minHeight: 500, show: false, title: 'Шутан', icon, backgroundColor: '#12130f', autoHideMenuBar: true, webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false } });
+  win = new BrowserWindow({ width: W.width, height: W.height, minWidth: 800, minHeight: 500, show: false, title: 'Шутан', icon, backgroundColor: '#12130f', autoHideMenuBar: true, webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false, webviewTag: true } });
   const c = win.webContents, turn = () => { W.full = !win.isFullScreen(); win.setFullScreen(W.full); write('window.json', W); return W.full; };
   c.setWindowOpenHandler(() => ({ action: 'deny' })); c.on('will-navigate', (e, to) => { if (new URL(to).origin !== origin) e.preventDefault(); }); win.on('page-title-updated', (e) => e.preventDefault());
+  tube(c);
   if (process.env.DEBUG) { const tell = (t) => process.send?.(`[page] ${t}`); c.on('console-message', (e) => tell(`${e.level} ${String(e.message).slice(0, 300)}`)); c.on('did-fail-load', (e, code, why, at) => tell(`${why} ${at}`)); c.on('did-finish-load', () => tell(`є ${c.getURL()}`)); c.on('render-process-gone', (e, d) => tell(`${d.reason} ${d.exitCode}`)); } // журнал сторінки для перевірки
   c.on('before-input-event', (e, k) => { if (k.type !== 'keyDown') return; if (k.code === 'F11') { e.preventDefault(); if (!k.isAutoRepeat) turn(); } else if (k.code === 'F12' && k.control && k.shift) c.toggleDevTools(); }); // меню немає, тож немає й комбінацій браузера: Ctrl+W чи Ctrl+R нічого не закриють
   c.on('render-process-gone', () => { if (!win.isDestroyed()) win.loadURL(url); }); win.on('resize', () => { if (!win.isFullScreen() && !win.isMaximized()) [W.width, W.height] = win.getSize(); }); win.on('close', () => write('window.json', W));

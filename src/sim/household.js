@@ -1,6 +1,7 @@
 import { RIDES } from './rides.js';
 import { HOUSE, PLAYER } from './config.js';
 import { REST, SPOIL } from './homeware.js';
+import { cutWires, dryWord, fedBy } from './wires.js';
 import { makeFire } from './camp.js';
 
 /*
@@ -12,11 +13,11 @@ import { makeFire } from './camp.js';
 const steady = (v) => Math.round(v * 100) / 100;
 
 // ---------- струм ----------
-/** Чи працює поруч генератор: точка в домі або на його подвір'ї. */
-export const powered = (world, x, y, z) => world.forts.some((g) => g.kind === 'gen' && g.on && g.fuel > 0 && Math.abs(g.y - y) < 12 && Math.hypot(g.x - x, g.z - z) < HOUSE.cable);
+/** Кінець дроту для холодильника: поставлений гравцем або той, що був на мапі. Струм іде лише дротами (wires.js). */
+const iceKey = (b) => (String(b.box).startsWith('fort:') ? `f${b.box.slice(5)}` : `b${b.box}`);
 /** Звідки холодильник бере струм: 'gen', 'battery' або null. */
-export const coldBy = (world, b) => (b.kind !== 'fridge' ? null : powered(world, b.x, b.y, b.z) ? 'gen' : b.att.battery && (b.att.battery.charge ?? 1) > 0 ? 'battery' : null);
-export const chargerOn = (world, f) => powered(world, f.x, f.y, f.z);
+export const coldBy = (world, b) => (b.kind !== 'fridge' ? null : fedBy(world, iceKey(b)) ? 'gen' : b.att.battery && (b.att.battery.charge ?? 1) > 0 ? 'battery' : null);
+export const chargerOn = (world, f) => fedBy(world, `f${f.id}`);
 
 // ---------- їжа псується ----------
 /** Скільки годин лишилося їжі, або null: ця не псується. */
@@ -60,7 +61,7 @@ export function raiseAppliance(world, f) {
   if (f.kind === 'fridge') { const id = `fort:${f.id}`; world.boxes.set(id, { uid: world.newId(), box: id, kind: 'fridge', name: 'Холодильник', pockets: [5, 6], cargo: [], att: { battery: null }, x: f.x, y: f.y, z: f.z, t: world.time, mine: true }); }
 }
 export function razeAppliance(world, f) {
-  const h = world.fires.find((q) => q.fort === f.id); if (h) dropHob(world, h); if (f.bat) world.placeLoot(f.bat, f.x, f.y + 0.4, f.z);
+  cutWires(world, f);   const h = world.fires.find((q) => q.fort === f.id); if (h) dropHob(world, h); if (f.bat) world.placeLoot(f.bat, f.x, f.y + 0.4, f.z);
   const b = world.boxes.get(`fort:${f.id}`); if (b) { for (const it of [...b.cargo, b.att.battery]) if (it) world.placeLoot(it, f.x + world.rng.range(-0.6, 0.6), f.y + 0.4, f.z + world.rng.range(-0.6, 0.6)); world.boxes.delete(b.box); }
 }
 /** E по побутовій речі дому. */
@@ -68,10 +69,10 @@ export function useAppliance(world, p, f) {
   if (f.kind === 'stove') { const h = world.fires.find((q) => q.fort === f.id); if (h) world.useFire(p, h); return; }
   if (f.kind === 'fridge') { const b = world.boxes.get(`fort:${f.id}`), c = p.gear.carry; if (!b) return; if (c?.item === 'battery' && !b.att.battery) { p.gear.carry = null; b.att.battery = c; world.emit({ type: 'click', player: p.id }); world.tidy(p); return; } world.emit({ type: 'open', player: p.id, uid: b.uid, mat: 'metal', big: false, x: f.x, y: f.y + 0.7, z: f.z }); return; }
   const c = p.gear.carry; if (f.bat && !c) { const b = f.bat; f.bat = null; world.giveOrDrop(p, b); world.say(p, `Акумулятор знято: заряд ${Math.round((b.charge ?? 1) * 100)}%`); world.emit({ type: 'click', player: p.id }); return; }
-  if (!f.bat && c?.item === 'battery') { p.gear.carry = null; f.bat = c; world.tidy(p); world.emit({ type: 'click', player: p.id }); world.say(p, chargerOn(world, f) ? 'Заряджається' : 'Підключено. Запусти генератор, без нього струму нема'); return; }
+  if (!f.bat && c?.item === 'battery') { p.gear.carry = null; f.bat = c; world.tidy(p); world.emit({ type: 'click', player: p.id }); world.say(p, chargerOn(world, f) ? 'Заряджається' : `Затискачі на клемах, та ${dryWord(world, `f${f.id}`)}`); return; }
   world.say(p, f.bat ? 'Звільни руки, щоб зняти акумулятор' : 'Візьми в руки автомобільний акумулятор');
 }
-export const applianceWord = (world, f) => (f.kind === 'charger' ? (f.bat ? `Зарядка: ${Math.round((f.bat.charge ?? 1) * 100)}%${chargerOn(world, f) ? ((f.bat.charge ?? 1) >= 1 ? ', готово' : '') : ', немає струму'}` : 'Зарядний пристрій: порожній') : f.kind === 'fridge' ? `Холодильник: ${{ gen: 'холодить від генератора', battery: 'холодить від акумулятора' }[coldBy(world, world.boxes.get(`fort:${f.id}`) ?? { kind: '' })] ?? 'без струму'}` : hobWord(world.fires.find((q) => q.fort === f.id)));
+export const applianceWord = (world, f) => (f.kind === 'charger' ? (f.bat ? `Зарядка: ${Math.round((f.bat.charge ?? 1) * 100)}%${chargerOn(world, f) ? ((f.bat.charge ?? 1) >= 1 ? ', готово' : '') : `, ${dryWord(world, `f${f.id}`)}`}` : 'Зарядний пристрій: порожній') : f.kind === 'fridge' ? `Холодильник: ${{ gen: 'холодить від генератора', battery: 'холодить від акумулятора' }[coldBy(world, world.boxes.get(`fort:${f.id}`) ?? { kind: '' })] ?? dryWord(world, `f${f.id}`)}` : hobWord(world.fires.find((q) => q.fort === f.id)));
 export const hobWord = (h) => (!h?.att.gas ? 'Плита: без балона' : h.on ? 'Загасити плиту' : gasLeft(h) > 0 ? 'Запалити плиту' : 'Плита: балон порожній');
 
 // ---------- сісти й лягти ----------

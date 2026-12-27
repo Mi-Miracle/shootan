@@ -5,10 +5,12 @@ export const HOUSEHOLD = {
   genset: { name: 'Бензиновий генератор', kind: 'home', size: [5, 4], place: 'gen' },
   minifridge: { name: 'Малий холодильник', kind: 'home', size: [5, 6], place: 'fridge' },
   charger: { name: 'Зарядний пристрій', kind: 'home', size: [3, 2], place: 'charger' },
+  cable: { name: 'Подовжувач', kind: 'home', size: [2, 2] },
+  powerstrip: { name: 'Розетковий блок', kind: 'home', size: [2, 1], place: 'strip' },
   rotfood: { name: 'Зіпсована їжа', kind: 'food', stack: 6, size: [1, 1], food: 3, rotten: true, time: 1.6 },
 };
 export const HOUSE_LOOT = {
-  home: [['gascyl', 1.6, 1, 1]], kitchen: [['gascyl', 4, 1, 1], ['gasstove', 1.2, 1, 1]], garage: [['gascyl', 3, 1, 1], ['charger', 2.2, 1, 1], ['genset', 1.2, 1, 1]], farm: [['gascyl', 3, 1, 1], ['genset', 0.7, 1, 1]], hunter: [['gascyl', 2, 1, 1], ['gasstove', 2, 1, 1]], worker: [['charger', 1, 1, 1]],
+  home: [['gascyl', 1.6, 1, 1], ['cable', 1.6, 1, 1], ['powerstrip', 1.4, 1, 1]], kitchen: [['gascyl', 4, 1, 1], ['gasstove', 1.2, 1, 1]], garage: [['cable', 5, 1, 2], ['powerstrip', 3, 1, 1], ['gascyl', 3, 1, 1], ['charger', 2.2, 1, 1], ['genset', 1.2, 1, 1]], farm: [['gascyl', 3, 1, 1], ['genset', 0.7, 1, 1]], hunter: [['gascyl', 2, 1, 1], ['gasstove', 2, 1, 1]], worker: [['charger', 1, 1, 1], ['cable', 3, 1, 1]],
 };
 /** Скільки ігрових годин їжа лежить без холоду: [години, на що перетвориться]. Консерви, сухарі й сушене не псуються. */
 const M = 'rotmeat', R = 'rotfood';

@@ -45,7 +45,7 @@ export const KITS = {
   scrap: { name: 'Саморобна броня', wear: ['scraphelm', 'hidearmor', 'scrapvest', 'hidepants', 'furboots', 'basket'], items: [['wolfhat'], ['tyrevest'], ['furcoat'], ['scrapplate'], ['tyrepads']] },
   dive: { name: 'Пірнання', wear: ['divemask', 'wetsuit', 'wetpants', 'flippers', 'scuba'], mods: ['airtank'], items: [['airtank'], ['penlight']] },
   tow: { name: 'Буксирування', items: [['towrope', 2], ['toolbox'], ['wheel', 2], ['scrap', 8], ['board', 8], ['nails', 20]] },
-  base: { name: 'Власний дім', items: [['toolbox'], ['hammer'], ['board', 40], ['nails', 60], ['scrap', 16], ['wire', 8], ['bulb', 4], ['gen'], ['plug'], ['jerrycan', 2]] },
+  base: { name: 'Власний дім', items: [['toolbox'], ['hammer'], ['board', 40], ['nails', 60], ['scrap', 16], ['wire', 8], ['bulb', 4], ['cable'], ['cable'], ['cable'], ['powerstrip'], ['gen'], ['plug'], ['jerrycan', 2]] },
   guard: { name: 'Замки й сигналізація', items: [['screwdriver'], ['codelock', 1], ['codelock', 1], ['codelock', 1], ['caralarm', 1], ['circuit', 6], ['wire', 6], ['cells', 8], ['scrap', 8]] },
   paint: { name: 'Аерографія', items: [['airbrush'], ['airbrush'], ['toolbox']] },
   medic: { name: 'Медик', items: [['medkit'], ['bandage', 5], ['tourniquet'], ['suture'], ['pills', 4], ['painkillers', 4], ['charcoal', 3], ['bloodbag'], ['ivset'], ['bloodtest']] },
@@ -74,7 +74,8 @@ export const KITS = {
   junk: { name: 'Мотлох на деталі', items: [['screwdriver'], ['phone'], ['remote'], ['calculator'], ['handheld'], ['camera'], ['cassetteplayer'], ['receiver'], ['laptop'], ['wallclock'], ['kettle'], ['iron'], ['hairdryer'], ['fan'], ['drill'], ['desklamp'], ['toycar'], ['rubberboot'], ['sewbox']] },
   keeps: { name: 'Речі на згадку', items: [['badge'], ['stamps'], ['silvercoin'], ['motanka'], ['puzzle'], ['cassette'], ['teddy'], ['medal'], ['pocketwatch'], ['oldphoto'], ['pysanka'], ['chessknight'], ['porcelain'], ['ring']] },
   money: { name: 'На базар', items: [['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['coupon', 500], ['laptop'], ['camera'], ['veilgland'], ['medal']] },
-  life: { name: 'Побут удома', items: [['genset'], ['jerrycan'], ['gascyl', 1], ['gasstove'], ['minifridge'], ['charger'], ['battery'], ['pot'], ['pan'], ['rawmeat', 4], ['milk']] },
+  life: { name: 'Побут удома', items: [['genset'], ['cable'], ['cable'], ['cable'], ['powerstrip'], ['jerrycan'], ['gascyl', 1], ['gasstove'], ['minifridge'], ['charger'], ['battery'], ['pot'], ['pan'], ['rawmeat', 4], ['milk']] },
+  wires: { name: 'Дроти', items: [['genset'], ['jerrycan'], ['cable'], ['cable'], ['cable'], ['cable'], ['cable'], ['cable'], ['powerstrip'], ['powerstrip'], ['bulb', 3], ['wire', 6], ['minifridge'], ['charger'], ['battery'], ['board', 10], ['nails', 12], ['hammer']] },
   tech: { name: 'Механік', items: [['toolbox'], ['jerrycan'], ['motoroil'], ['coolant'], ['watercan'], ['battery'], ['plug'], ['gunkit'], ['sewkit'], ['armorkit'], ['tape', 3]] },
 };
 

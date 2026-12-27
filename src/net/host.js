@@ -63,7 +63,7 @@ export class Host {
   fair(a) { return a && typeof a === 'object' && typeof a.type === 'string' && a.type !== 'cheat'; }
   enter(c, m) {
     const no = (why) => { c.send(JSON.stringify({ no: why })); this.clients.delete(c); setTimeout(() => c.close(), 200); }; if (c.id !== null) return;
-    if (m.hi !== PROTO) return no('Версія гри інша, ніж на сервері. Онови сторінку'); if (this.key && m.key !== this.key) return no(m.key ? 'Пароль не підходить' : 'Потрібен пароль');
+    if (m.hi !== PROTO) return no('Версія гри інша, ніж на сервері. Закрий гру й відкрий знову: вона оновиться сама'); if (this.key && m.key !== this.key) return no(m.key ? 'Пароль не підходить' : 'Потрібен пароль');
     const token = String(m.token ?? ''), name = String(m.name ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18) || 'Сталкер'; if (token.length < 16 || token.length > 80) return no('Немає ключа гравця'); if ([...this.clients].filter((q) => q.id !== null).length >= NET.max) return no('Сервер повний');
     let acc = this.accounts.get(token); if (!acc) { let n = 1; const used = new Set([...this.accounts.values()].map((q) => q.id)); while (used.has(`g${n}`)) n++; acc = { id: `g${n}` }; this.accounts.set(token, acc); } acc.name = name;
     for (const q of [...this.clients]) if (q.id === acc.id) this.leave(q, 'Ти зайшов з іншого вікна'); const w = this.world, p = w.comeBack(acc.id) ?? w.addPlayer(acc.id, this.spawn()); Object.assign(p, { name, she: m.she ? 1 : 0, queue: [], ack: -1, turns: 0, mute: 0, saw: this.tick }); delete p.cheat; c.id = acc.id;

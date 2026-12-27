@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { MATS, P, ball, box, cyl, merge, torus } from './parts.js';
+import { clodGeo } from './clods3d.js';
+import { MUTANT } from '../sim/config.js';
 import { clothMat, faceMat, skinMat, tinted } from './human.js';
 
 /*
@@ -63,7 +65,16 @@ export const MUT = {
       on('chest', 'hurlC', () => [...Array(13)].map((_, i) => { const s = i % 2 ? 1 : -1, k = i / 13; return P('matte', new THREE.DodecahedronGeometry(0.036 - (i % 3) * 0.007), ['#73797a', '#8b9290', '#5f6566'][i % 3], [s * (0.06 + (i * 0.37 % 1) * 0.12), 0.23 - k * 0.12, 0.05 + (i * 0.53 % 1) * 0.06], [i, i * 2, i * 0.5]); }));
       pebbles(h);
     },
-    pose: (B, z, dt, t) => { const b = B.h.b, k = (B.up = (B.up ?? 0) + ((z.lift > 0 ? 1 : 0) - (B.up ?? 0)) * Math.min(1, dt * 5)), dead = z.state === 'dead'; B.h.halo.visible = !dead; B.h.halo.children.forEach((q, i) => { const a = t * (0.9 + (i % 3) * 0.25) + i * 1.05, r = 0.42 - k * 0.12; q.position.set(Math.cos(a) * r, -0.35 + Math.sin(t * 1.3 + i) * 0.08 + k * 0.95, Math.sin(a) * r); q.rotation.set(t + i, t * 0.7, 0); }); b.chest.rotation.x -= 0.2; b.neck.rotation.x += 0.25; if (k > 0.02) { b.armL.rotation.set(0.12 + 2.1 * k, 0, -0.35 * k); b.armR.rotation.set(0.12 + 2.1 * k, 0, 0.35 * k); b.foreL.rotation.x = b.foreR.rotation.x = 0.3 + 0.35 * k; } },
+    /** Нахилився, занурив руки в землю, вирвав брилу над головою, кинув. m: скільки ще до кидка. */
+    pose: (B, z, dt, t) => {
+      const b = B.h.b, dead = z.state === 'dead', m = z.lift > 0 ? z.lift : 0, R = MUTANT.rip, ease = Math.min(1, dt * 11), low = m > R ? Math.min(1, (MUTANT.dig - m) / 0.32) : 0, high = m > 0 && m <= R ? Math.min(1, (R - m) / 0.28) : 0, wind = m > 0 && m < 0.22 ? 1 - m / 0.22 : 0;
+      B.low = (B.low ?? 0) + (low - (B.low ?? 0)) * ease; B.up = (B.up ?? 0) + (high - (B.up ?? 0)) * ease; if (B.had && !m && !dead) B.fling = 0.3; B.had = m > 0; B.fling = Math.max(0, (B.fling ?? 0) - dt); const D = B.low, k = B.up, tug = D * Math.sin(t * 34) * 0.035, F = B.fling / 0.3;
+      B.h.halo.visible = !dead; B.h.halo.children.forEach((q, i) => { const a = t * (0.9 + (i % 3) * 0.25) + i * 1.05, r = 0.42 - k * 0.12; q.position.set(Math.cos(a) * r, -0.35 + Math.sin(t * 1.3 + i) * 0.08 + k * 0.95, Math.sin(a) * r); q.rotation.set(t + i, t * 0.7, 0); });
+      b.hips.position.y -= 0.3 * D; b.hips.rotation.x -= 0.35 * D; b.spine.rotation.x -= 0.42 * D - 0.1 * k + wind * -0.12 + F * 0.3; b.chest.rotation.x -= 0.2 + 0.28 * D - 0.3 * k + F * 0.35 + tug; b.neck.rotation.x += 0.25 + 0.55 * D - 0.1 * k;
+      if (D > 0.02) for (const q of ['L', 'R']) { b[`leg${q}`].rotation.x += 1.05 * D; b[`shin${q}`].rotation.x -= 1.15 * D; b[`foot${q}`].rotation.x += 0.42 * D; }
+      const A = Math.max(D, k, F); if (A > 0.02) { const x = 1.5 * D + (2.55 + wind * 0.35) * k + 1.3 * F * (1 - k), side = 0.3 * D - 0.3 * k; for (const [q, s] of [['L', 1], ['R', -1]]) { b[`arm${q}`].rotation.set(0.12 * (1 - A) + x + tug, 0, side * s); b[`fore${q}`].rotation.set(0.3 * (1 - A) + 0.25 * D + 0.55 * k, 0, 0); } }
+      const show = !dead && m > 0 && m <= R; if (show && !B.clod) { B.clod = new THREE.Mesh(clodGeo(z.soil ?? 'earth'), MATS); B.clod.castShadow = true; B.h.root.add(B.clod); } if (B.clod) { B.clod.visible = show; if (show) { const e = Math.min(1, (R - m) / 0.34), q = 1 - (1 - e) ** 2; B.clod.geometry = clodGeo(z.soil ?? 'earth'); B.clod.position.set(0, 0.1 + 2.25 * q, -0.75 + 0.55 * q + wind * 0.15); B.clod.rotation.set(q * 0.4, z.id + q * 0.8, Math.sin(t * 9) * 0.05); } }
+    },
   },
 };
 /** Одягає мутанта в шкіру й нарости. */

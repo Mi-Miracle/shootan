@@ -3,6 +3,7 @@ import { CABIN } from '../sim/config.js';
 import { VEHICLES, live } from '../sim/vehicles.js';
 import { Sound } from './audio.js';
 import { MEDIA, askMedia, standBy, titleOf } from './media.js';
+import { at as here, serverAt } from './net.js';
 import { SONGS, TUNE_RATE, onAir, render } from './tunes.js';
 
 /*
@@ -36,7 +37,7 @@ export class CarRadio {
   }
   /** Запис із теки або потік станції. Файл тримаємо в ногу з рештою: розійшлося більш як на дві секунди, підганяємо. */
   file(o, url, at) {
-    if (o.url !== url) { this.unplug(o); const el = new Audio(url), g = this.sound.ctx.createGain(), src = this.sound.ctx.createMediaElementSource(el); g.gain.value = 0.75; src.connect(g).connect(o.f); Object.assign(o, { url, el, g2: g, bad: 0 }); el.preload = 'auto'; const go = () => el.play().catch(() => {}); el.onloadedmetadata = () => { if (at !== null && Number.isFinite(o.want)) el.currentTime = Math.min(o.want, el.duration || 0); go(); }; el.onerror = () => { o.bad = performance.now(); }; go(); }
+    if (o.url !== url) { this.unplug(o); const el = new Audio(), g = this.sound.ctx.createGain(), src = this.sound.ctx.createMediaElementSource(el); g.gain.value = 0.75; src.connect(g).connect(o.f); Object.assign(o, { url, el, g2: g, bad: 0 }); if (serverAt()) el.crossOrigin = 'anonymous'; el.src = here(url); el.preload = 'auto'; const go = () => el.play().catch(() => {}); el.onloadedmetadata = () => { if (at !== null && Number.isFinite(o.want)) el.currentTime = Math.min(o.want, el.duration || 0); go(); }; el.onerror = () => { o.bad = performance.now(); }; go(); }
     const el = o.el; o.want = at; if (o.bad && performance.now() - o.bad > RETRY) { o.url = null; return false; }
     if (el.paused && !el.ended && !o.bad && performance.now() - (o.woke ?? 0) > 1000) { o.woke = performance.now(); el.play().catch(() => {}); } // браузер міг приспати звук, поки вікно було без фокуса
     if (at === null && el.ended) { o.url = null; return false; }

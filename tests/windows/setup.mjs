@@ -14,8 +14,12 @@ const page = async () => { const t = await (await fetch('http://localhost:5173/'
 const run = () => { const p = spawn('cmd.exe', ['/d', '/c', join(root, 'Shutan.bat')], { cwd: tmpdir(), env, stdio: ['ignore', 'inherit', 'inherit'] }); let over = false; p.on('exit', () => { over = true; }); return () => over; };
 /** Закриває вікно, як гравець хрестиком: вбита одразу після запуску програма змусила б гру відкрити браузер. */
 const shut = async (over) => { log('закриваю гру'); await new Promise((ok) => setTimeout(ok, 10000)); await wait('гра закрилася', 90000, () => { try { execFileSync('taskkill', ['/im', 'electron.exe'], { stdio: 'ignore' }); } catch { /* уже закрито */ } return over() && !apps(); }); await wait('сервер зупинився', 60000, async () => { try { await page(); return false; } catch { return true; } }); };
-/** Жодного вікна консолі, поки гра йде; а сама гра має вікно. */
-const quiet = async () => { const list = () => execFileSync('powershell', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process | ? { $_.MainWindowHandle -ne 0 } | % { $_.ProcessName + "|" + $_.MainWindowTitle }']).toString(); await wait('вікно гри', 60000, () => /^electron\|Шутан/m.test(list())); const now = list(); log(`вікна: ${now.trim().replace(/\s*\n/g, ', ')}`); assert.ok(!/^(cmd|node|conhost|npm|WindowsTerminal|OpenConsole)\|/m.test(now), 'консоль видно'); assert.match(readFileSync(join(dir, 'game.log'), 'utf8'), /\[open\]/); };
+/** Жодного нового вікна консолі, поки гра йде; лишається тільки вікно самої гри. */
+const windows = () => execFileSync('powershell', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process | ? { $_.MainWindowHandle -ne 0 } | % { "$($_.Id)|$($_.ProcessName)|$($_.MainWindowTitle)" }']).toString().split(/\r?\n/).filter(Boolean), before = new Set(windows().map((l) => l.split('|')[0]));
+const quiet = async () => {
+  await wait('гру відкрито', 120000, () => /\[open\]/.test(readFileSync(join(dir, 'game.log'), 'utf8'))); await new Promise((ok) => setTimeout(ok, 3000)); const now = windows().filter((l) => !before.has(l.split('|')[0])); log(`нові вікна: ${now.join(', ')}`);
+  assert.ok(!now.some((l) => /^\d+\|(cmd|node|conhost|WindowsTerminal|OpenConsole)\|/.test(l)), 'консоль видно'); assert.equal(now.filter((l) => l.includes('|electron|')).length, 1, 'має лишитися одне вікно гри');
+};
 
 log('перше встановлення'); const one = run(); await wait('сторінка гри', 8 * 60000, page); await wait('вікно програми', 2 * 60000, apps); const v1 = JSON.parse(readFileSync(join(dir, '.version'), 'utf8'));
 const link = join(process.env.USERPROFILE ?? homedir(), 'Desktop', 'Шутан.lnk'); await wait('ярлик', 60000, () => existsSync(link)); assert.ok(existsSync(join(dir, 'music', 'ПРОЧИТАЙ.txt')), 'українські назви файлів'); await quiet(); await shut(one);

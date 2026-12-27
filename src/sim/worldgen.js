@@ -45,7 +45,7 @@ export class Builder {
   prop(type, x, z, q = 0, hit = null, y = 0.1) {
     const [wx, wz] = this.rotXZ(x, z);
     const o = { type, x: wx, y: this.b.y + y, z: wz, rot: (this.b.rot + q) % 4 * Math.PI / 2 }; this.b.props.push(o);
-    if (hit) { const c = this.box(x, y, z, hit[q % 2 ? 2 : 0], hit[1], hit[q % 2 ? 0 : 2], 'hidden'); c.prop = o; c.stuff = BREAK[kindOf(type)]?.mat ?? 'wood'; }
+    if (hit) { const c = this.box(x, y, z, hit[q % 2 ? 2 : 0], hit[1], hit[q % 2 ? 0 : 2], 'hidden'); c.prop = o; c.stuff = BREAK[kindOf(type)]?.mat ?? (/^(lab|npp)/.test(type) ? 'metal' : 'wood'); }
   }
   /** Драбина, лицем (звідки лізуть) у бік q: 0 це +z, 1 +x, 2 -z, 3 -x. Угорі гравець ступає на over метрів за драбину. */
   ladder(x, z, q, y0, y1, over = 0.6) {

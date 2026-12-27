@@ -1,11 +1,11 @@
 // Клавіші читаємо за фізичним положенням (event.code), тож розкладка не має значення.
 export class Input {
   constructor(el, on, binds) {
-    this.binds = binds; this.el = el; this.on = on; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.dx = 0; this.dy = 0; this.fire = false; this.ads = false; this.crouch = false; this.sens = 1; this.aim = 1; this.flip = 1; this.raw = false; this.tapAim = this.tapRun = this.holdCrouch = this.running = false; this.active = false; this.locked = false; this.dragLook = false; this.zoom = 1; this.wheel = false; // wheel: відкрито меню авто, але кермо й педалі слухаються
+    this.binds = binds; this.el = el; this.on = on; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.dx = 0; this.dy = 0; this.fire = false; this.ads = false; this.crouch = this.prone = false; this.sens = 1; this.aim = 1; this.flip = 1; this.raw = false; this.tapAim = this.tapRun = this.holdCrouch = this.running = false; this.active = false; this.locked = false; this.dragLook = false; this.zoom = 1; this.wheel = false; // wheel: відкрито меню авто, але кермо й педалі слухаються
     addEventListener('keydown', (e) => {
-      if ((['Tab', 'F1', 'AltLeft', 'AltRight'].includes(e.code) || (e.code === 'Space' && !e.target.matches?.('input, select, button'))) && on.playing()) e.preventDefault();
+      if ((['Tab', 'F1', 'AltLeft', 'AltRight'].includes(e.code) || e.altKey || (e.code === 'Space' && !e.target.matches?.('input, select, button'))) && on.playing()) e.preventDefault();
       if (e.repeat) return; const c = binds.logic(e.code); if (!c) return; if (['Tab', 'F1', 'AltLeft', 'Space'].includes(c) && on.playing() && !e.target.matches?.('input, select, button')) e.preventDefault(); this.keys.add(c); on.key(c);
-      if (c === 'KeyC' && this.active) this.crouch = this.holdCrouch || !this.crouch; if (c === 'ShiftLeft' && this.active) this.running = !this.running;
+      if (c === 'KeyL' && this.active) { this.prone = !this.prone; this.crouch = false; } if (c === 'KeyC' && this.active) { this.crouch = this.holdCrouch || this.prone || !this.crouch; this.prone = false; } if (c === 'ShiftLeft' && this.active) this.running = !this.running;
     });
     addEventListener('keyup', (e) => { if (e.code.startsWith('Alt') && on.playing()) e.preventDefault(); const c = binds.logic(e.code); if (c) { this.keys.delete(c); if (c === 'KeyC' && this.holdCrouch) this.crouch = false; on.up?.(c); } });
     addEventListener('blur', () => { this.keys.clear(); this.fire = this.ads = false; on.blur?.(); });
@@ -31,8 +31,8 @@ export class Input {
   setActive(v) { this.active = v; if (v) this.lock(); else { this.fire = this.ads = false; if (document.pointerLockElement) document.exitPointerLock(); } }
   read() {
     const k = (c) => (this.active || this.wheel) && this.keys.has(c), ax = (a, b) => (k(a) ? 1 : 0) - (k(b) ? 1 : 0);
-    if (k('Space')) this.crouch = false; if (!k('KeyW') && !k('KeyS') && !k('KeyA') && !k('KeyD')) this.running = false;
-    return { mx: ax('KeyD', 'KeyA'), mz: ax('KeyW', 'KeyS'), yaw: this.yaw, pitch: this.pitch, jump: k('Space'), sprint: this.tapRun ? this.running : k('ShiftLeft') || k('ShiftRight'), crouch: this.crouch, fire: this.active && this.fire, ads: this.active && this.ads };
+    if (k('Space')) this.crouch = this.prone = false; const peek = !this.wheel && k('AltLeft'), lean = Math.sign((peek ? ax('KeyD', 'KeyA') : 0) + ax('Period', 'Comma')); if (!k('KeyW') && !k('KeyS') && !k('KeyA') && !k('KeyD')) this.running = false;
+    return { lean, prone: this.prone, mx: peek ? 0 : ax('KeyD', 'KeyA'), mz: ax('KeyW', 'KeyS'), yaw: this.yaw, pitch: this.pitch, jump: k('Space'), sprint: this.tapRun ? this.running : k('ShiftLeft') || k('ShiftRight'), crouch: this.crouch, fire: this.active && this.fire, ads: this.active && this.ads };
   }
   takeDelta() { const d = [this.dx, this.dy]; this.dx = this.dy = 0; return d; }
 }

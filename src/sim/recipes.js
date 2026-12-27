@@ -3,11 +3,12 @@
  * dig: лопата чи копачка;
  * with: чим можна зробити, додаючи до речі в руках; cloth: іде зайва річ із тканини; fire: потрібен вогонь поруч; place: лягає на землю, frame: каркас авто.
  */
+import { TRAPRECIPES } from './trapdata.js';
 import { SUNDRY_RECIPES } from './sundries.js';
 
 export const CATS = { fire: 'Вогонь, табір, столи', home: 'Дім', food: 'Їжа', garden: 'Город', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто', strip: 'Розбирання мотлоху' };
 export const RECIPES = {
-  ...SUNDRY_RECIPES,
+  ...SUNDRY_RECIPES, ...TRAPRECIPES,
   // Дім: ставиться просто на місці (base.js)
   homechest: { cat: 'home', name: 'Скриня дому', need: { board: 6, nails: 8 }, tool: 'hammer', fort: 'chest', time: 7, about: 'З неї починається дім. Постав у хаті, квартирі чи кімнаті багатоповерхівки: зомбі там більше не з\'являться, а після смерті можна повернутися' },
   homeboards: { cat: 'home', name: 'Забити вікно', need: { board: 3, nails: 6 }, tool: 'hammer', fort: 'boards', time: 4, about: 'Стань перед вікном. Ні погляд, ні заграва крізь дошки не дістануть' },

@@ -10,6 +10,7 @@ import { KEEPSAKES } from './sundries.js';
 import { VEHICLES, cooled } from './vehicles.js';
 import { levelOf } from './fluids.js';
 import { folkBy, talkable } from './people.js';
+import { rumour } from './war.js';
 import { countItem, inside, takeItem } from './inventory.js';
 
 /*
@@ -31,7 +32,7 @@ export const PRICE = {
   map: 40, compass: 50, lighter: 45, firesteel: 60, screwdriver: 45, pliers: 55, handsaw: 80, multitool: 380, stashnote: 120, torch: 8, flare: 40, lamp: 70, penlight: 60, torchlight: 160, searchlight: 380, dosimeter: 260, tuner: 280, beeper: 340, seeker: 1100, oracle: 2600, radiometer: 620, spectro: 1500, clicker: 120, alarm: 60, harmonica: 90, digstick: 12, rod: 110, spinrod: 260, fishtrap: 60, snare: 30,
   cells: 25, circuit: 45, spring: 12, rubber: 15, thread: 10, bulb: 15, plastic: 10, motor: 70, lens: 40, paper: 5, lockpick: 70, wheat: 6, compost: 6, jar: 10, haunch: 60, wood: 10, stick: 2, stone: 1, rope: 45, bottle: 5, tin: 5, hide: 45, tanned: 90, cloth: 12, board: 14, nails: 2, wire: 15, glue: 30, powder: 25, bone: 8, guts: 8, fat: 14, feather: 2, antler: 70, scrap: 14, matches: 2, tossbolt: 3, gutline: 15, fishline: 40, braidline: 120, bonehook: 6, fishhook: 8, spoonlure: 35, bobber: 10, worm: 2, maggot: 2,
   veilgland: 420, springtendon: 360, thirdeye: 460, bilesac: 320, floatbone: 380, lancet: 30, twinfang: 140, glowantler: 260, bearmarrow: 320, quill: 45, rotorgan: 60,
-  blackpebble: 7500, binocs: 480, monocle: 300, petard: 35, molotov: 90, smokecan: 160, grenade: 420, bookcraft: 260, bookmedic: 260, bookhunt: 220, bookcook: 200, bookauto: 240, booklocks: 320, codelock: 260, caralarm: 680, airbrush: 520, keyfob: 60, bookgarden: 180,
+  blackpebble: 7500, binocs: 480, monocle: 300, petard: 35, molotov: 90, smokecan: 160, grenade: 420, bookcraft: 260, bookmedic: 260, bookhunt: 220, bookcook: 200, bookauto: 240, booklocks: 320, codelock: 260, landmine: 380, tripmine: 460, beartrap: 160, cantrap: 45, flaretrap: 75, minefinder: 900, caralarm: 680, airbrush: 520, keyfob: 60, bookgarden: 180,
   cleankit: 180, gunoil: 90, gunkit: 380, whetstone: 50, tape: 30, sewkit: 80, armorkit: 260, pot: 90, tinpot: 25, tripod: 60, spit: 50, grill: 80, rack: 60, logseat: 30, canopy: 90,
   engine: 1800, carb: 420, gen: 480, rad: 420, door: 260, hood: 240, trunk: 220, seat: 160, battery: 520, gascyl: 140, gasstove: 320, genset: 1500, minifridge: 760, charger: 380, rotfood: 1, plug: 90, wheel: 340, jerrycan: 260, motoroil: 190, coolant: 160, watercan: 150, toolbox: 420,
   keepnet: 50, worktable: 260, cooktable: 220, medtable: 220, gunbench: 300, sewtable: 260, toolcase: 120, cooler: 160, plasticbox: 110, ammocrate: 240, woodchest: 200, metalchest: 340, drumbox: 220, roofbox: 520,
@@ -182,7 +183,7 @@ const LINES = {
   order: ['Тримайся дороги й не роби дурниць', 'Зона має бути закрита. Крапка', '«Вольниця» тобі не друзі, запам\'ятай', 'Полковник Кремінь у Військових коморах. Шукаєш діла, то до нього'],
   free: ['Зона нічия, то й ми нічиї', 'Стороною проходив? То сідай, не бійся', 'Отаман Вихор на «Паростку» роботу дає всім', '«Сторожа» хоче паркан. А ми хочемо жити'],
   guard: ['Зброю в кобуру, і проблем не буде', 'Зомбі сюди не пускаємо. Бандитів теж', 'Крамниця в підвалі, сходи з боку дороги', 'Заганяєш до нас мерців, то прибираємо ми', 'Ніч перечекай тут, надворі неспокійно'] };
-export const chat = (world, p, f) => { world.say(p, `${f.name}: ${world.rng.pick(LINES[f.id] ?? LINES[f.side] ?? LINES[f.kind] ?? LINES.guard)}`); };
+export const chat = (world, p, f) => { const heard = world.rng.chance(0.45) && rumour(world, p); world.say(p, `${f.name}: ${heard || world.rng.pick(LINES[f.id] ?? LINES[f.side] ?? LINES[f.kind] ?? LINES.guard)}`); };
 /** Оголошення торгової хвилі: куди йти й що сьогодні беруть дорожче. */
 export function advert(world, p) {
   const H = havensOf(world.map).map((h) => [h, Math.hypot(h.x - p.x, h.z - p.z)]).sort((a, b) => a[1] - b[1]); if (!H.length) return null; const [h, d] = H[0], f = world.rng.pick(h.folk.filter((q) => TRADERS[q.kind]));

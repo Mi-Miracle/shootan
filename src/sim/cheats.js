@@ -1,11 +1,15 @@
+import { RIDES, dismount, makeRide, mount } from './rides.js';
 import { SKILLS, level, needFor } from './skills.js';
 import { buildFort, fortify } from './base.js';
 import { KINDS as HAPPENINGS, happen } from './happenings.js';
-import { TRADE } from './config.js';
+import { LABS, TRADE } from './config.js';
+import { codeOf } from './labdata.js';
 import { havensOf } from './haven.js';
 import { SPECIES, makeAnimal } from './animals.js';
 import { clamp } from './rng.js';
 import { allItems } from './inventory.js';
+import { setWeather, strike } from './weather.js';
+import { SEASONS, airAt, turnTo } from './season.js';
 import { ITEMS, fitsAtt, partFor } from './items.js';
 import { freshHealth } from './health.js';
 import { freshWear } from './damage.js';
@@ -13,7 +17,8 @@ import { spotsNear, stainAt } from './radiation.js';
 import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
 import { RIFTS, nestsNear, startStorm } from './rift.js';
 import { KINDS, rollZombie } from './zombies.js';
-import { SIDES, muster } from './people.js';
+import { SIDES, muster, SQUADS } from './people.js';
+import { RANKS, dispatch, rankOf } from './war.js';
 import { goalText, ready } from './tasks.js';
 
 /*
@@ -50,6 +55,7 @@ export const KITS = {
   toys: { name: 'Дрібниці', items: [['radio'], ['alarm'], ['harmonica'], ['lamp'], ['lighter'], ['flare', 1], ['flare', 1], ['torch']] },
   haul: { name: 'Вантаж і вода', items: [['woodchest'], ['metalchest'], ['drumbox'], ['ammocrate'], ['roofbox'], ['cooler'], ['toolcase'], ['canteen'], ['pot'], ['chlorine', 4], ['matches', 5], ['wood', 4], ['crowbar']] },
   tools: { name: 'Знаряддя, книги, оптика', items: [['screwdriver'], ['pliers'], ['handsaw'], ['multitool'], ['firesteel'], ['lockpick', 10], ['thermos'], ['binocs'], ['monocle'], ['holo'], ['longscope'], ['laser'], ['bookcraft'], ['bookmedic'], ['bookhunt'], ['bookcook'], ['bookauto'], ['booklocks'], ['bookgarden']] },
+  traps: { name: 'Пастки й міни', items: [['landmine', 2], ['tripmine', 2], ['beartrap'], ['beartrap'], ['cantrap', 3], ['flaretrap', 2], ['minefinder'], ['pliers']] },
   blast: { name: 'Вибухи, вогонь, дим', items: [['petard', 5], ['molotov', 4], ['smokecan', 4], ['grenade', 5], ['matches', 10]] },
   shop: { name: 'Крамниця й ліки', items: [['sausage'], ['lard'], ['cheese', 2], ['canfish'], ['cancorn'], ['noodles', 2], ['popcorn'], ['honey'], ['cookies', 3], ['chips', 2], ['juice'], ['kvass'], ['mineral'], ['pepperdram'], ['plaster', 8], ['sponge', 2], ['spirit'], ['ointment'], ['syrup'], ['heatpack', 4], ['ammonia', 2], ['glucose', 3], ['thermometer']] },
   junk: { name: 'Мотлох на деталі', items: [['screwdriver'], ['phone'], ['remote'], ['calculator'], ['handheld'], ['camera'], ['cassetteplayer'], ['receiver'], ['laptop'], ['wallclock'], ['kettle'], ['iron'], ['hairdryer'], ['fan'], ['drill'], ['desklamp'], ['toycar'], ['rubberboot'], ['sewbox']] },
@@ -114,19 +120,30 @@ export function cheat(w, p, a) {
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
     case 'spot': { let s = null; for (const d of [200, 500, 1500, 4000]) { s = spotsNear(w.map, p.x, p.z, d).filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > q.r + 12).sort((q, o) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(o.x - p.x, o.z - p.z))[0]; if (s) break; } if (!s) { w.say(p, 'Поблизу немає гарячих плям'); break; } go(w, p, s.x + s.r + 6, s.z); p.yaw = Math.atan2(p.x - s.x, p.z - s.z); w.say(p, `Попереду гаряча пляма, фон ${Math.round(stainAt(w.map, s.x, s.z) * 100)}%`); break; }
+    case 'lab': { // по черзі до кожної лабораторії й ЧАЕС, одразу зі струмом і кодами
+      const l = w.map.plan?.structs.filter((s) => s.type === 'lab' || s.type === 'sarcophagus') ?? []; if (!l.length) break; const s = l[(p.labNo = ((p.labNo ?? -1) + 1) % l.length)]; go(w, p, s.x, s.z); const b = w.map.buildings.find((q) => q.lab && q.x === s.x && q.z === s.z); if (!b) break;
+      if (b.hatch) Object.assign(p, { x: b.hatch.x, z: b.hatch.z, y: w.map.terrain.height(b.hatch.x, b.hatch.z) }); else Object.assign(p, { x: b.x + 2, z: b.z + 37, y: b.y + 0.2 }); ((w.labs ??= {})[b.lab] ??= { t: -1e9, n: 0 }).on = w.time + LABS.power; p.codes = [...new Set([...(p.codes ?? []), b.lab])]; w.say(p, `${b.name}: струм є, код ${codeOf(b.lab)}`); break;
+    }
     case 'haven': { const l = havensOf(w.map), h = l[(p.havenNo = ((p.havenNo ?? -1) + 1) % l.length)]; go(w, p, h.x, h.z); w.say(p, `${h.name}: ти тут`); break; }
     case 'trust': p.trust = (p.trust ?? 0) >= TRADE.trust ? 0 : TRADE.trust; p.grudge = {}; w.trade.clear(); w.say(p, p.trust ? 'Торговці вважають тебе своїм. Товар оновлено' : 'Для торговців ти знову чужий. Товар оновлено'); break;
     case 'goal': { const l = (p.tasks ?? []).filter((t) => t.at && !ready(p, t)), t = l[(p.goalNo = ((p.goalNo ?? -1) + 1) % (l.length || 1))]; if (!t) { w.say(p, 'Немає завдання з місцем на мапі'); break; } go(w, p, t.at.x + Math.min(60, t.at.r * 0.7), t.at.z); w.say(p, goalText(t)); break; }
     case 'done': for (const t of p.tasks ?? []) { t.got = t.n; if (t.kind === 'hunt') t.from = (p.deeds[t.key] ?? 0) - t.n; if (t.kind === 'bring' && t.item) give(w, p, t.item, t.n); if (t.kindOf) give(w, p, Object.keys(ITEMS).find((i) => ITEMS[i].kind === t.kindOf)); if (t.kind === 'fetch') { const it = w.make('parcel'); it.task = t.id; t.put = it.uid; pack(w, p, it); } } w.say(p, p.tasks?.length ? 'Лишилося віддати завдання' : 'Завдань немає'); break;
     case 'rep': { const v = (p.rep?.order ?? 0) > 0 ? -60 : 60; p.rep = { loner: v, order: v, free: v }; for (const z of w.zombies) z.squad?.foes.clear(); w.say(p, v > 0 ? 'Для всіх угруповань ти свій' : 'Усі угруповання вважають тебе ворогом'); break; }
     case 'squad': if (SIDES[a.kind]) { const s = spot(w, p, 22, 1); if (s) muster(w, { key: `cheat${w.newId()}`, side: a.kind, kind: 'camp', x: s[0], z: s[1], n: clamp(a.n ?? 3, 1, 8) }, 0); } break;
+    case 'war': { // загін ворогів найближчого табору виходить на нього просто зараз
+      if (!w.war) break; const s = SQUADS.filter((q) => !q.boss && w.camps[q.key]).sort((x, y) => Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z))[0], side = SIDES[w.camps[s.key]].foes.find((k) => k !== 'loner') ?? 'bandit'; const g = dispatch(w, side, s.key, { x: s.x + 150, z: s.z + 60 }); go(w, p, s.x + 95, s.z - 70); w.say(p, `${s.name}: ${SIDES[side].name}, ${g.n} людей, ідуть на штурм`); break; }
+    case 'union': if (p.union) { p.union.done += 4; w.say(p, `Звання: ${RANKS[p.union.side][rankOf(p)]}`); } else { p.union = { side: 'order', since: w.time, paid: Math.floor(w.time / 24) - 1, done: 0 }; p.rep = { ...p.rep, order: 60, free: -60 }; w.say(p, 'Тепер ти у «Сторожі»'); } break;
     case 'dose': p.rad = clamp((p.rad ?? 0) + 20, 0, 100); p.dust = clamp((p.dust ?? 0) + 30, 0, 100); p.inner = clamp((p.inner ?? 0) + 25, 0, 100); w.say(p, 'Доза +20, пил +30, всередині +25'); break;
     case 'zombie': for (let i = 0; i < clamp(a.n ?? 1, 1, 12); i++) { const s = spot(w, p, 9 + i, 0.5); if (!s) break; const z = rollZombie(w, ...s); if (KINDS[a.kind]) Object.assign(z, { kind: a.kind, hp: KINDS[a.kind].hp, speed: w.rng.range(...KINDS[a.kind].speed) }); w.zombies.push(z); } break;
     case 'animal': if (SPECIES[a.kind]) { const s = spot(w, p, 14, 0.8); if (s) w.animals.push(Object.assign(makeAnimal(w, a.kind, ...s), { herd: w.newId() })); } break;
     case 'car': if (p.vehicle !== null) { w.say(p, 'Спершу вийди з авто'); break; } if (VEHICLES[a.kind]) { const s = spot(w, p, 7, 2.6); if (!s) { w.say(p, 'Тут немає рівного місця для авто'); break; } const v = makeCar(w, { type: a.kind, x: s[0], z: s[1], yaw: p.yaw + Math.PI / 2 }, true); v.hp = 100; v.fuel = VEHICLES[a.kind].tank; w.vehicles.push(v); w.say(p, `Поруч: ${VEHICLES[a.kind].name}`); } break;
     case 'clear': { const far = (b) => Math.hypot(b.x - p.x, b.z - p.z) > 200; w.zombies = w.zombies.filter(far); w.animals = w.animals.filter((b) => far(b) || !SPECIES[b.type].hunter); w.say(p, 'Зомбі та хижаків поруч прибрано'); break; }
     case 'time': if (Number.isFinite(a.h)) { const t = Math.floor(w.time / 24) * 24 + clamp(a.h, 0, 23.99); w.time = t > w.time ? t : t + 24; } break; // час іде лише вперед
-    case 'rain': { const r = clamp(+a.v || 0, 0, 1); Object.assign(w.weather, { rain: r, to: r, next: 400, film: r, mud: r }); break; }
+    case 'rain': { const r = clamp(+a.v || 0, 0, 1); Object.assign(w.weather, { kind: r ? 'rain' : 'clear', fall: r, rain: r, to: r, next: 400, film: r, mud: r, fog: 0, fogTo: 0, snowing: 0 }); break; }
+    case 'sky': { setWeather(w.weather, a.id, w.rng); Object.assign(w.weather, { next: 400, fall: w.weather.to, fog: w.weather.fogTo, wind: w.weather.windTo, bolt: 2 }); break; }
+    case 'season': turnTo(w, a.id); w.say(p, `Тепер ${SEASONS[a.id]?.name ?? ''}, ${Math.round(airAt(w))}°`); break;
+    case 'ride': { if (p.vehicle !== null) { w.say(p, 'Спершу вийди з авто'); break; } if (!RIDES[a.kind]) break; dismount(w, p); let s = null; if (!RIDES[a.kind].boat) { s = spot(w, p, 3, 1); if (!s) { w.say(p, 'Тут немає рівного місця'); break; } } else for (let d = 0; d < 1500 && !s; d += 6) for (let i = 0; i < 24 && !s; i++) { const x = p.x + Math.cos(i * 0.262) * d, z = p.z + Math.sin(i * 0.262) * d; if (w.map.terrain.height(x, z) < -0.9) s = [x, z]; } if (!s) { w.say(p, 'Поруч немає води'); break; } const r = makeRide(w, { kind: a.kind, x: s[0], z: s[1], yaw: p.yaw }); r.hp = RIDES[a.kind].hp; r.fuel = RIDES[a.kind].tank ?? 0; w.rides.push(r); if (RIDES[a.kind].boat) { p.x = s[0]; p.z = s[1]; w.life?.visit(p.x, p.z); mount(w, p, r); } break; }
+    case 'bolt': strike(w, true); break;
     case 'go': go(w, p, +a.x, +a.z); break;
   }
 }
@@ -137,5 +154,5 @@ export function stepFly(w, p, dt) {
   const I = p.input, v = I.sprint ? 60 : 14, cp = Math.cos(p.pitch), s = Math.sin(p.yaw), c = Math.cos(p.yaw), oldX = p.x, oldZ = p.z, H = w.map.cfg.size / 2 - 5;
   p.x = clamp(p.x + (I.mx * c - I.mz * s * cp) * v * dt, -H, H); p.z = clamp(p.z + (-I.mx * s - I.mz * c * cp) * v * dt, -H, H);
   p.y = clamp(p.y + (I.mz * Math.sin(p.pitch) + (I.jump ? 1 : 0) - (I.crouch ? 1 : 0)) * v * dt, Math.max(-0.5, w.map.terrain.height(p.x, p.z)), 400);
-  p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = false; p.vault = 0; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);
+  p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = p.prone = false; p.vault = 0; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);
 }

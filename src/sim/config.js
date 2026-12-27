@@ -3,7 +3,7 @@ export const TICK = 1 / 60;
 export const WORLD = { seed: 2026, size: 1000, cells: 250 };
 
 export const PLAYER = {
-  radius: 0.35, height: 1.8, crouchHeight: 1.15, eye: 1.65, crouchEye: 1.0,
+  radius: 0.35, height: 1.8, crouchHeight: 1.15, proneHeight: 0.62, proneEye: 0.36, crawl: 0.8, lean: 0.46, leanDrop: 0.09, eye: 1.65, crouchEye: 1.0,
   walk: 3.9, sprint: 6.8, crouch: 1.8, swim: 1.9, jump: 5.2, gravity: 15, step: 0.45,
   climb: 1.7, climbFast: 2.6, climbTire: 7, // драбина: м/с, швидко (Shift) і скільки витривалості на це йде
   hotbar: 8, start: { body: 'hoodie', legs: 'jeans', feet: 'sneakers', shoulder: 'ak', melee: 'knife' },
@@ -44,7 +44,7 @@ export const CAMP = { keeps: 10, hotSip: 14, start: 240, max: 600, roast: 25, fr
 export const RADIO = { min: 1360, max: 1740, step: 0.05, pause: [25, 45], log: 30 };
 // Дрібні речі, секунд: на скільки заводять будильник, скільки він дзвонить і як далеко (м), мелодія на гармошці й скільки сил вона дає біля вогню, фальшфеєр і як далеко його видно, лампа на повному жирі; throwUp: з якою силою кидають річ
 // Що кидають: fuse секунд до спрацювання, r метрів, dmg шкода в центрі, noise як далеко чутно; burn: скільки горить пляшка, dmg і self за секунду зомбі й гравцеві; last: скільки тримається дим
-export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 } };
+export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 }, mine: { r: 6.5, dmg: 260, noise: 140 } };
 // Відмички: time секунд на замок, snap шанс зламати (замок лишається замкненим), noise як далеко чутно
 export const PICKS = { time: 9, snap: 0.42, noise: 4 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
@@ -115,6 +115,7 @@ export const BOXES = { empty: 0.3, stuffed: 0.6, spill: 0.5, reach: 2.2, mat: { 
 // Крани в будинках: частка сухих і тих, де вода іржава й брудна; sip: скільки води за раз
 export const TAP = { dry: 0.15, dirty: 0.35, sip: 20 };
 export const BREAK = {
+  labdoor: { mat: 'metal', vol: 60, noise: 50 }, labcode: { mat: 'metal', vol: 90, noise: 50 }, labpower: { mat: 'metal', vol: 60, noise: 40 },
   chest: { mat: 'wood', vol: 0.09, noise: 22 }, nightstand: { mat: 'wood', vol: 0.03, noise: 16 }, ammobox: { mat: 'wood', vol: 0.07, noise: 22 }, toolchest: { mat: 'metal', vol: 0.03, noise: 28 }, drum: { mat: 'rubber', vol: 0.03, noise: 20 }, dumpster: { mat: 'metal', vol: 0.12, noise: 34 }, seabox: { mat: 'metal', vol: 3, noise: 60 }, waterpump: { mat: 'metal', vol: 0.06, noise: 30 },
   pane: { mat: 'glass', vol: 0.01, noise: 24 }, door: { mat: 'wood', vol: 0.11, noise: 26 },
   fence: { mat: 'wood', vol: 0.03, noise: 22 }, wall: { mat: 'concrete', vol: 1, noise: 60 }, pole: { mat: 'wood', vol: 0.6, noise: 45 }, tree: { mat: 'wood', vol: 0.75, noise: 45 }, bush: { mat: 'wood', vol: 0.012, noise: 8, tender: true, soft: [0.5, 0.8] }, rock: { mat: 'concrete', vol: 2.7, noise: 50, soft: [0.8, 0.7] }, well: { mat: 'concrete', vol: 0.6, noise: 50 },
@@ -131,6 +132,10 @@ export const CRASH = { from: 2.5, depth: 0.026, maxDepth: 0.5, dents: 16, holes:
 export const MAUL = { glass: 22, door: 130, dent: 0.075, motor: 0.3, front: 0.35 };
 
 // Світловий день довгий (від dawn до dusk година триває day секунд), ніч минає вдвічі швидше. secondsPerHour: середнє за добу, для строків у годинах
+/** Пори року: days ігрових діб у році, settle і melt: як швидко лягає й тане сніг. */
+export const YEAR = { days: 20, settle: 0.0055, melt: 0.00035, grip: 0.42 };
+/** Гроза: gap секунд між ударами, near частка близьких, r і damage для тих, хто стоїть поруч. */
+export const BOLT = { gap: [5, 22], near: 0.07, r: 5, damage: 70, burn: 24, noise: 90 };
 export const TIME = { startHour: 9, dawn: 5.5, dusk: 20.5, day: 150, night: 75 };
 TIME.secondsPerHour = ((TIME.dusk - TIME.dawn) * TIME.day + (24 - TIME.dusk + TIME.dawn) * TIME.night) / 24;
 /** Скільки справжніх секунд триває ця ігрова година. */
@@ -141,6 +146,10 @@ export const realHours = (n) => n * 3600 * 24 / ((TIME.dusk - TIME.dawn) * TIME.
 export const LOOT = { spotChance: 0.6, respawnEvery: 25, safeDistance: 70, zoneChance: 0.3, zoneHours: realHours(1), boxHours: realHours(1), back: 14 };
 // Велика мапа: ближні ділянки (у клітинках від гравця), скільки зомбі тримати водночас, на якій частці ділянок ходить орда, з якої відстані звірів прибирати
 export const ZONE_LIFE = { active: 1, zombies: 80, horde: 0.07, herdLost: 460 };
+/** Пастки (traps.js), секунд: set, wire скільки ставити, own, off знімати свою й чужу, wait коли насторожиться, fuse запал розтяжки, rest пауза сигналки, free розтиснути капкан, hold скільки він тримає зомбі; bite, maim, beast шкода гравцеві, зомбі, звірові, bone шанс перелому; cans, heard, seen, scan метрів; wary частка людей Зони, що помічають пастку. */
+export const TRAP = { set: 3.4, wire: 4.2, own: 2, off: 5.5, wait: 2.5, fuse: 0.65, rest: 5, free: 4.5, hold: 9, bite: 24, maim: 60, beast: 85, bone: 0.35, cans: 34, heard: 170, seen: 400, scan: 7.5, wary: 0.5 };
+/** Легкий транспорт (rides.js). bikes, boats: шанс на ділянці з хатами чи берегом; moto, motor: яка частка з двигуном; fall: від якої швидкості удару вилітаєш із сідла, hurt: шкода за кожен м/с понад це. */
+export const RIDE = { bikes: 0.34, moto: 0.36, boats: 0.9, motor: 0.3, fall: 6.5, hurt: 4.2 };
 /**
  * Люди Зони. sight: наскільки далеко бачать гравця вдень, shout: на яку відстань загін чує своїх, damage: частка шкоди набою, що дістається гравцеві, aim: скільки секунд ціляться до першого пострілу,
  * lose: за скільки секунд гублять слід, enemy: нижче цього ставлення угруповання стріляє, *Rep: як міняють ставлення поранення, вбивство й убивство їхнього ворога,
@@ -148,6 +157,8 @@ export const ZONE_LIFE = { active: 1, zombies: 80, horde: 0.07, herdLost: 460 };
  */
 export const PEOPLE = { sight: 85, active: 190, shout: 55, hp: [90, 125], damage: 0.42, bleed: 0.3, aim: 0.7, lose: 16, enemy: -20, hurtRep: 6, killRep: 25, thankRep: 3, ambush: 0.055, roam: 0.06, back: 14 };
 /** Завдання. most: скільки можна взяти разом, hours: ігрових годин на виконання. */
+/** Гравці між собою: ask відстань запрошення, wait секунд на відповідь, count відлік дуелі, ring радіус дуелі, mercy здоров'я після програшу, wound множник шкоди від гравця, head межа влучання в голову, near де справа одного рахується гурту, cut частка плати за спільне завдання. */
+export const MATES = { ask: 14, wait: 30, count: 5, ring: 70, mercy: 25, wound: 0.75, head: 95, bleed: 0.45, team: 6, tasks: 5, near: 250, cut: 0.7 };
 export const TASKS = { most: 5, hours: 72, daily: 3 };
 /** Безпечні зони: охорона стріляє по зомбі за reach метрів, хибить кожен третій раз; push: на скільки метрів углиб межа ще відпихає зомбі. */
 export const HAVEN = { reach: 52, rim: 20, aim: [0.7, 1.5], hit: 0.66, damage: 60, push: 4, scold: 2.5, seen: 230, bank: [10, 7] };
@@ -159,3 +170,14 @@ export const TRADE = { fob: 180, gas: 60, sell: [0.45, 0.55], buy: [1.25, 1.1], 
 
 // Посадка в авто й вихід (seats.js), секунди. time: сісти чи встати; shut: двері зачиняться за сидячим; wait: скільки вони чекають відчинені зсередини; leap: за скільки повторити E, щоб вистрибнути на ходу.
 export const SEATS = { time: 0.95, shut: 0.25, wait: 8, leap: 2 };
+
+/**
+ * Життя Зони (war.js) і тактика (tactics.js). groups: скільки загонів якої сторони ходить мапою; pace: м/с на марші; show, hide: з якої відстані до гравця загін стає живими людьми і коли знову згортається;
+ * meet: на якій відстані вороги далеко від гравців сходяться в бій; every: секунд між кроками далекого життя; trip: метрів, як далеко зазвичай ходять; raid: шанс, що вільний загін піде брати табір; grow: ігрових годин на одного новобранця;
+ * wait: ігрових годин, скільки порожній табір чекає господаря; look: скільки місць оглядає людина, шукаючи укриття; join: яке ставлення треба, щоб узяли до загону; pay: купонів на день своєму, ranks: за скільки спільних справ росте звання.
+ */
+export const WAR = { groups: { loner: 34, bandit: 24, order: 20, free: 20 }, size: { loner: [1, 3], bandit: [2, 4], order: [3, 5], free: [2, 5] }, pace: 1.7, show: 210, hide: 330, meet: 90, every: 1, trip: 4200, raid: 0.16, grow: 5, wait: 3, look: 22, news: 14, join: 30, pay: [60, 110, 180, 280], ranks: [0, 8, 24, 60] };
+
+/* Підземні лабораторії й ЧАЕС (labplan.js, labs.js). back: ігрових годин, за скільки споруду знову заселено; power: скільки тримається струм; hum, doorNoise: на скільки метрів чути генератор і двері;
+   red: яскравість аварійного світла без струму. */
+export const LABS = { back: 60, power: 600 / TIME.secondsPerHour, hum: 60, doorNoise: 14, red: 0.35 };

@@ -8,7 +8,10 @@ import { deed } from './journal.js';
 import { clamp, hash2, makeRng } from './rng.js';
 import { buildingAt, sees, wrap } from './senses.js';
 import { hideStep } from './storm.js';
-import { KINDS, through } from './zombies.js';
+import { KINDS } from './zombies.js';
+import { guide } from './nav.js';
+import { fight, pinned, plunder } from './tactics.js';
+import { garrison, march } from './war.js';
 
 /*
  * Живі люди Зони: бандити, бродяги й два угруповання. Вони лежать у тому самому списку, що й зомбі (world.zombies, kind: 'human'),
@@ -47,14 +50,14 @@ const START = { x: -896, z: 10299 }; // біля селища новачків �
 
 /** Загони, що сьогодні стоять чи йдуть цією ділянкою. */
 export function squadsOf(world, ch) {
-  const m = world.map, day = Math.floor(world.time / 24), out = SQUADS.filter((s) => m.cell(s.x) === m.cell(ch.x) && m.cell(s.z) === m.cell(ch.z)).map((s) => ({ ...s, kind: 'camp' })); if (out.length || Math.hypot(ch.x - START.x, ch.z - START.z) < 900) return out;
+  const m = world.map, day = Math.floor(world.time / 24), out = SQUADS.filter((s) => m.cell(s.x) === m.cell(ch.x) && m.cell(s.z) === m.cell(ch.z)).flatMap((s) => { const c = world.war?.camps[s.key]; return c && !c.side ? [] : [{ ...s, side: c?.side ?? s.side, n: c && !s.boss ? Math.max(1, Math.min(s.n, c.n)) : s.n, boss: c && c.side !== s.side ? undefined : s.boss, kind: 'camp' }]; }); if (out.length || Math.hypot(ch.x - START.x, ch.z - START.z) < 900) return out;
   const r = makeRng(Math.floor(hash2(ch.ci, day * 13 + 5, m.cfg.seed + 611) * 2 ** 31)), roll = r.next(); if (ch.place || roll > PEOPLE.ambush + PEOPLE.roam) return out;
   if (roll < PEOPLE.ambush) { // засідка: лише там, де ділянкою йде дорога
     for (let i = 0; i < 60; i++) { const x = ch.x + r.range(-110, 110), z = ch.z + r.range(-110, 110); if (!m.isRoad(x, z)) continue; const a = r.range(0, 6.28), q = [x + Math.cos(a) * 9, z + Math.sin(a) * 9]; if (m.isRoad(...q) || m.terrain.height(...q) < 1.6) continue; out.push({ key: `a${ch.ci}.${day}`, side: 'bandit', kind: 'ambush', x: q[0], z: q[1], n: r.int(2, 3) }); break; } return out;
   }
   const k = r.next(), side = k < 0.58 ? 'loner' : k < 0.72 ? 'bandit' : k < 0.86 ? 'order' : 'free'; for (let i = 0; i < 20; i++) { const x = ch.x + r.range(-100, 100), z = ch.z + r.range(-100, 100); if (m.terrain.height(x, z) < 1.8) continue; out.push({ key: `w${ch.ci}.${day}`, side, kind: 'walk', x, z, way: r.range(0, 6.28), n: side === 'loner' ? r.int(1, 3) : r.int(2, 4) }); break; } return out;
 }
-const roomy = (w, x, z, r = 0.45) => { const g = w.map.terrain.height(x, z); return g > 1.5 && !havenAt(w.map, x, z, 6) && !w.map.col.near(x, z, r + 0.4).some((c) => c.maxY > g + 0.4 && c.minY < g + 1.7 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r)); };
+export const roomy = (w, x, z, r = 0.45) => { const g = w.map.terrain.height(x, z); return g > 1.5 && !havenAt(w.map, x, z, 6) && !w.map.col.near(x, z, r + 0.4).some((c) => c.maxY > g + 0.4 && c.minY < g + 1.7 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r)); };
 
 export function makePerson(world, side, x, z, squad = null, no = 0, boss = null) {
   const r = world.rng, S = SIDES[side], id = world.newId(), look = boss ? 0 : r.int(0, 3), att = {}; for (const i of OUTFITS[side][look]) att[ITEMS[i].slots[0]] = world.make(i, 1, { cond: r.int(35, 95) });
@@ -91,12 +94,12 @@ function engage(world, z, p) {
 /** Влучили в людину. by: гравець, інша людина (by.man) або ніхто. */
 export function struckPerson(world, z, by) {
   z.load = Math.max(z.load, 0); if (by.gear) { if (!foeOf(z, by)) { z.squad?.foes.add(by.id); addRep(by, z.side, -PEOPLE.hurtRep); if (!z.squad) addRep(by, z.side, -60); } if (z.state !== 'dead') engage(world, z, by); }
-  else if (by.man && by.man.state !== 'dead' && z.state !== 'dead' && z.target === null) { z.foe = by.man; z.state = 'chase'; z.lost = 0; }
+  if (z.state !== 'dead') pinned(world, z, 0.35); if (by.gear) return; if (by.man && by.man.state !== 'dead' && z.state !== 'dead' && z.target === null) { z.foe = by.man; z.state = 'chase'; z.lost = 0; }
 }
 /** Загинув: зброя падає поруч, загін пам'ятає втрату, стосунки міняються. */
 export function fallPerson(world, z, by) {
   const G = ITEMS[z.gun], r = world.rng, it = world.make(z.gun, 1, { cond: r.int(28, 70), ammo: Math.min(z.ammo, G.mag) }); if (fed(z.gun)) { it.att.mag ??= world.make(magFor(z.gun)); it.att.mag.ammo = 0; } world.placeLoot(it, z.x - Math.cos(z.yaw) * 0.6, z.y + 0.4, z.z + Math.sin(z.yaw) * 0.6);
-  if (z.squad && world.life) world.life.fallen.set(z.squad.key, [...(world.life.fallen.get(z.squad.key) ?? []), [z.no, world.time]]);
+  if (z.squad && world.life && !z.squad.group) world.life.fallen.set(z.squad.key, [...(world.life.fallen.get(z.squad.key) ?? []), [z.no, world.time]]);
   for (const p of world.players.values()) for (const t of p.tasks ?? []) if (t.kind === 'clear' && t.squad === z.squad?.key) t.got = Math.min(t.n, (t.got ?? 0) + 1);
   if (!by.gear) return; deed(world, by, z.side === 'bandit' ? 'bandit' : 'man'); addRep(by, z.side, -PEOPLE.killRep); for (const [k, S] of Object.entries(SIDES)) if (S.foes.includes(z.side)) addRep(by, k, PEOPLE.thankRep);
 }
@@ -108,8 +111,8 @@ export function fillPerson(world, z) {
 
 // ---------- бій ----------
 /** Де зараз ворог: гравець, людина, зомбі чи звір. */
-function mark(world, z) {
-  if (z.target !== null) { const p = world.players.get(z.target); if (p?.alive && !p.haven) return { x: p.x, y: p.y, z: p.z, eye: p.crouched ? 0.85 : 1.45, pace: p.pace ?? 0, low: p.crouched, p }; z.target = null; z.lost = 99; return null; }
+export function mark(world, z) {
+  if (z.target !== null) { const p = world.players.get(z.target); if (p?.alive && !p.haven) return { x: p.x, y: p.y, z: p.z, eye: p.prone ? 0.32 : p.crouched ? 0.85 : 1.45, pace: p.pace ?? 0, low: p.crouched, p }; z.target = null; z.lost = 99; return null; }
   if (z.foe && z.foe.state !== 'dead') return { x: z.foe.x, y: z.foe.y, z: z.foe.z, eye: 1, pace: z.foe.pace ?? 0, b: z.foe }; z.foe = null; return null;
 }
 function lookAround(world, z) {
@@ -124,11 +127,11 @@ function lookAround(world, z) {
   for (const a of world.animals) { if (a.state === 'dead' || !SPECIES[a.type].hunter) continue; const d = Math.hypot(a.x - z.x, a.z - z.z); if (d < bd && d < 26 && world.map.col.clear(z.x, z.y + 1.55, z.z, a.x, a.y + 0.6, a.z)) { bd = d; best = a; } }
   if (best) { if (z.foe !== best) { z.foe = best; z.ready = 0; } z.state = 'chase'; z.lost = 0; z.vis = true; z.tx = best.x; z.tz = best.z; } else if (z.foe) z.vis = false;
 }
-const CLOSE = { sawnoff: 9, pistol: 14, tt: 15, shotgun: 13, pump: 14, saiga: 17, borz: 16, mp5: 22, mosincut: 26, sks: 42, aksu: 30, ak: 36, akm: 34 };
+export const CLOSE = { sawnoff: 9, pistol: 14, tt: 15, shotgun: 13, pump: 14, saiga: 17, borz: 16, mp5: 22, mosincut: 26, sks: 42, aksu: 30, ak: 36, akm: 34 };
 /** Один постріл. Влучність падає з відстанню, рухом і темрявою. */
-function shoot(world, z, F, d) {
+export function shoot(world, z, F, d) {
   const G = ITEMS[z.gun], S = SIDES[z.side], r = world.rng, pel = !!G.pellets, far = pel ? 34 : (CLOSE[z.gun] ?? 25) * 3.2, y = z.y + 1.42, dx = (F.x - z.x) / d, dz = (F.z - z.z) / d; z.ammo--; z.recoil = 1;
-  const k = S.skill * clamp(1.12 - d / far, 0.05, 1) * (F.pace > 4 ? 0.55 : F.pace > 1.5 ? 0.8 : 1) * (F.low ? 0.75 : 1) * (z.pace > 1 ? 0.7 : 1) * (z.ready < 1.6 ? 0.6 : 1) * (F.p ? 0.55 + 0.45 * clamp(F.p.exposure ?? 1, 0, 1) : 1.3), hit = r.chance(k), ty = F.y + F.eye * 0.8, dmg = (pel ? G.damage * G.pellets * 0.42 * clamp(1.25 - d / 30, 0.15, 1) : G.damage) * r.range(0.8, 1.2); let at;
+  const k = S.skill * clamp(1.12 - d / far, 0.05, 1) * (F.pace > 4 ? 0.55 : F.pace > 1.5 ? 0.8 : 1) * (F.low ? (F.p?.prone ? 0.5 : 0.75) : 1) * (z.pace > 1 ? 0.7 : 1) * (z.ready < 1.6 ? 0.6 : 1) * (1 - (z.fear ?? 0) * 0.45) * (z.squad?.raid ? 1.05 : 1) * (F.p ? 0.55 + 0.45 * clamp(F.p.exposure ?? 1, 0, 1) : 1.3), hit = r.chance(k), ty = F.y + F.eye * 0.8, dmg = (pel ? G.damage * G.pellets * 0.42 * clamp(1.25 - d / 30, 0.15, 1) : G.damage) * r.range(0.8, 1.2); let at;
   if (hit) {
     at = { x: F.x, y: ty, z: F.z, kind: 'flesh' }; const who = { id: null, kills: 0, x: z.x, z: z.z, man: z };
     if (F.p) { const p = F.p, v = p.vehicle !== null && world.carOf(p); if (v) { at.kind = hitCar(world, v, F.x, v.y + r.range(0.5, 1.2), F.z, G, who) ?? 'metal'; if (r.chance(0.35)) world.hurt(p, dmg * PEOPLE.damage * 0.7, 'bullet', r.chance(0.3), z); } else world.hurt(p, dmg * PEOPLE.damage, 'bullet', r.chance(PEOPLE.bleed), z); }
@@ -137,27 +140,18 @@ function shoot(world, z, F, d) {
     const a = r.range(-1, 1) * 0.07, ex = dx * Math.cos(a) - dz * Math.sin(a), ez = dx * Math.sin(a) + dz * Math.cos(a), ey = (ty - y) / d + r.range(-0.035, 0.03), l = Math.hypot(1, ey), h = world.map.col.raycast(z.x + ex * 0.6, y, z.z + ez * 0.6, ex / l, ey / l, ez / l, 160);
     at = h ? { x: z.x + ex * 0.6 + ex / l * h.t, y: y + ey / l * h.t, z: z.z + ez * 0.6 + ez / l * h.t, kind: h.kind } : { x: z.x + ex * 160, y: y + ey * 160, z: z.z + ez * 160, kind: null }; if (F.p && F.p.vehicle === null) world.emit({ type: 'whizz', player: F.p.id, x: F.x + a * 6, y: F.y + 1.6, z: F.z });
   }
-  world.emit({ type: 'shot', player: null, folk: z.face.id, item: z.gun, x: z.x + dx * 0.6, y, z: z.z + dz * 0.6, kick: 0, hits: [at] }); world.noise(z.x, z.z, G.noise * 0.75, null);
+  if (F.b?.side) for (const q of world.zombies) if (q.side === F.b.side && Math.abs(q.x - at.x) < 3 && Math.abs(q.z - at.z) < 3) pinned(world, q, 0.14); world.emit({ type: 'shot', player: null, folk: z.face.id, item: z.gun, x: z.x + dx * 0.6, y, z: z.z + dz * 0.6, kick: 0, hits: [at] }); world.noise(z.x, z.z, G.noise * 0.75, null);
 }
-/** Місце поруч, де ворог не бачить: там перезаряджаються. */
-function cover(world, z, F) { let best = null, bd = 99; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + z.id, d = 3 + (i % 3) * 2.6, x = z.x + Math.cos(a) * d, q = z.z + Math.sin(a) * d; if (d < bd && roomy(world, x, q) && !world.map.col.clear(F.x, F.y + F.eye, F.z, x, z.y + 1, q)) { best = [x, q]; bd = d; } } return best; }
-function fight(world, z, dt) {
-  const F = mark(world, z), r = world.rng, G = ITEMS[z.gun]; if (!F || (z.lost += dt) > PEOPLE.lose) { const was = z.lost < 90; Object.assign(z, { state: was ? 'search' : 'idle', target: null, foe: null, timer: was ? 9 : 2, vis: false, aware: 0.4, load: 0 }); return { gx: z.tx, gz: z.tz, speed: 0 }; }
-  const d = Math.hypot(F.x - z.x, F.z - z.z) || 0.1, near = CLOSE[z.gun] ?? 20, face = Math.atan2(-(z.vis ? F.x - z.x : z.tx - z.x), -(z.vis ? F.z - z.z : z.tz - z.z)); let go = null, speed = 0; z.ready = z.vis ? z.ready + dt : Math.max(0, z.ready - dt); z.cool -= dt;
-  if (z.load > 0) { if ((z.load -= dt) <= 0) { z.ammo = G.mag; z.hide = null; } if (z.hide) { go = z.hide; speed = 3.4; } }
-  else if (z.ammo <= 0) { z.load = (G.reload ?? 2.4) * 1.35; z.burst = 0; z.hide = cover(world, z, F); world.emit({ type: 'foereload', x: z.x, y: z.y + 1.3, z: z.z }); }
-  else if (!z.vis) { if (z.lost > 1.4) { go = [z.tx, z.tz]; speed = z.lost > 5 ? 1.6 : 2.7; } }
-  else {
-    if ((z.shift = (z.shift ?? 0) - dt) < 0) { z.shift = r.range(1.4, 3.6); const s = r.chance(0.5) ? 1 : -1, l = r.range(2.5, 5.5), b = d > near * 1.25 ? 5 : d < near * 0.4 ? -5 : 0, x = z.x - (F.z - z.z) / d * s * l + (F.x - z.x) / d * b, q = z.z + (F.x - z.x) / d * s * l + (F.z - z.z) / d * b; z.step = (b || r.chance(0.6)) && roomy(world, x, q) ? [x, q] : null; }
-    if (z.step) { go = z.step; speed = 2.6; if (Math.hypot(go[0] - z.x, go[1] - z.z) < 0.5) z.step = null; }
-    const off = Math.abs(wrap(face - z.yaw)); if (z.ready > PEOPLE.aim && z.cool <= 0 && z.stun <= 0 && off < 0.2 && d < near * 3.2 && world.map.col.clear(z.x, z.y + 1.45, z.z, F.x, F.y + F.eye, F.z)) { shoot(world, z, F, d); if (z.burst <= 0) z.burst = G.auto ? r.int(2, 4) : 1; z.cool = --z.burst > 0 ? Math.max(0.1, G.rate * 1.25) : G.auto ? r.range(0.8, 1.9) : Math.max(G.rate * 1.2, r.range(0.55, 1.3)); }
-  }
-  return { gx: go?.[0] ?? z.x, gz: go?.[1] ?? z.z, speed, face };
-}
-
 // ---------- життя ----------
 function wander(world, z, dt) {
   const r = world.rng, S = z.squad; z.timer -= dt; const pal = [...world.players.values()].find((p) => p.alive && p.vehicle === null && Math.hypot(p.x - z.x, p.z - z.z) < 3.2 && !foeOf(z, p)); if (pal) return { gx: z.x, gz: z.z, speed: 0, face: Math.atan2(-(pal.x - z.x), -(pal.z - z.z)) }; // хтось підійшов поговорити
+  const loot = plunder(world, z, dt); if (loot) return loot; z.low = 0;
+  if (S?.group) { // загін зі своєю метою (war.js)
+    const m = march(world, S, z); if (!m.rest) { const l = Math.hypot(m.x - z.x, m.z - z.z), side = m.hurry || z.no === 0 ? 0 : 1.4; const a = Math.atan2(m.x - z.x, m.z - z.z) + Math.PI / 2, w = (z.no % 2 ? 1 : -1) * side; return { gx: m.x + Math.sin(a) * w, gz: m.z + Math.cos(a) * w, speed: l < 1 ? 0 : m.hurry ? 2.9 : 1.65 }; }
+    if (!z.rest || Math.hypot(z.rest.x - m.x, z.rest.z - m.z) > 1) { const a = z.no * 2.2 + S.group.id, d = S.group.goal === 'camp' ? 1.9 : r.range(2, 6); z.rest = { x: m.x, z: m.z, gx: m.x + Math.cos(a) * d, gz: m.z + Math.sin(a) * d }; }
+    if (S.group.goal !== 'camp' && z.timer < 0) { z.timer = r.range(5, 14); const a = r.range(0, 6.28), d = r.range(2, 11), x = m.x + Math.cos(a) * d, q = m.z + Math.sin(a) * d; if (roomy(world, x, q)) { z.rest.gx = x; z.rest.gz = q; } }
+    const l = Math.hypot(z.rest.gx - z.x, z.rest.gz - z.z), fire = S.group.goal === 'camp' && S.group.fire; if (l < 0.9 && fire) z.low = 1; return { gx: z.rest.gx, gz: z.rest.gz, speed: l > 0.9 ? 1.3 : 0, face: l > 0.9 ? undefined : Math.atan2(-(m.x - z.x), -(m.z - z.z)) };
+  }
   if (S?.kind === 'walk') { // мандрівний загін тримається спільного шляху
     if (world.time > S.next && S.lead !== world.ticks) { S.lead = world.ticks; S.next = world.time + r.range(0.5, 1.1); S.way += r.range(-0.7, 0.7); for (let i = 0; i < 6; i++) { const l = r.range(45, 90), x = S.tx + Math.cos(S.way) * l, q = S.tz + Math.sin(S.way) * l; if (roomy(world, x, q, 1)) { S.tx = x; S.tz = q; break; } S.way += 1.1; } }
     const x = S.tx + Math.cos(z.no * 2.4) * (1 + z.no * 0.9), q = S.tz + Math.sin(z.no * 2.4) * (1 + z.no * 0.9); return { gx: x, gz: q, speed: Math.hypot(x - z.x, q - z.z) > 1.2 ? 1.55 : 0 };
@@ -167,7 +161,7 @@ function wander(world, z, dt) {
 }
 export function stepPerson(world, z, dt) {
   const col = world.map.col; if (z.state === 'dead') { if (z.deadFor < 3) { const k = z.grounded ? Math.exp(-dt * 5) : 1; z.vx *= k; z.vz *= k; col.move(z, 0.3, 0.5, 0.3, PLAYER.gravity, dt); } z.deadFor += dt; return; }
-  if (world.farFromPlayers(z.x, z.z, PEOPLE.active)) { z.pace = 0; return; }
+  if (world.farFromPlayers(z.x, z.z, z.squad?.group ? 345 : PEOPLE.active)) { z.pace = 0; return; }
   z.stun -= dt; z.dodge -= dt; z.bitten -= dt; z.recoil = Math.max(0, (z.recoil ?? 0) - dt * 7);
   if ((z.sense -= dt) < 0) {
     z.sense = 0.25; lookAround(world, z); if (z.hp < 100 && z.state === 'idle') z.hp += 0.3; // у спокої перев'язується
@@ -178,7 +172,7 @@ export function stepPerson(world, z, dt) {
   else if (z.state === 'alert') { z.timer -= dt; if (z.timer < 0) { z.state = 'idle'; z.timer = 1; } m = { gx: z.x, gz: z.z, speed: 0, face: Math.atan2(-(z.tx - z.x), -(z.tz - z.z)) }; }
   else if (z.state === 'search') { z.timer -= dt; const l = Math.hypot(z.tx - z.x, z.tz - z.z); m = { gx: z.tx, gz: z.tz, speed: l > 2 ? 2 : 0, face: l > 2 ? undefined : z.yaw + Math.sin(z.timer * 1.2) * 0.8 }; if (z.timer < 0) { z.state = 'idle'; z.timer = 1; z.tx = z.homeX; z.tz = z.homeZ; if (z.squad?.kind !== 'walk') z.timer = 9; } }
   else m = wander(world, z, dt);
-  let { gx, gz, speed } = m; if (z.stun > 0) speed *= 0.3; if (speed > 0) [gx, gz] = through(world, z, gx, gz);
+  let { gx, gz, speed } = m; if (z.stun > 0) speed *= 0.3; if (speed > 0) [gx, gz] = guide(world, z, gx, gz); if (z.low) speed = Math.min(speed, 1.5);
   let dx = gx - z.x, dz = gz - z.z; const l = Math.hypot(dx, dz); if (l > 0.15) { dx /= l; dz /= l; } else { dx = dz = 0; speed = 0; }
   if (speed && world.map.terrain.height(z.x + dx * 1.5, z.z + dz * 1.5) < 0.5) { speed = 0; z.timer = -1; if (z.squad?.way !== undefined) { z.squad.way += 1.6; z.squad.next = 0; z.squad.tx = z.x; z.squad.tz = z.z; } } // у воду не лізе
   if (z.dodge > 0) { const s = z.dodgeSide; [dx, dz] = [dx * 0.25 - dz * s, dz * 0.25 + dx * s]; }
@@ -187,4 +181,4 @@ export function stepPerson(world, z, dt) {
   if (speed > 0.5 && z.pace < speed * 0.3 && z.dodge < 0) { if ((z.stuck += dt) > 0.35) { z.stuck = 0; z.dodge = world.rng.range(0.4, 1.1); z.dodgeSide = -z.dodgeSide; } } else z.stuck = 0;
 }
 /** Почув звук. Ворог гравця йде глянути, решті байдуже. */
-export function hearPerson(world, b, x, z, k, who) { if (!who || !foeOf(b, who) || b.state === 'chase') return; const e = (1 - k) * 8; Object.assign(b, { state: 'search', tx: x + world.rng.range(-e, e), tz: z + world.rng.range(-e, e), timer: 7 + k * 8, aware: Math.max(b.aware, 0.25 + k * 0.3) }); }
+export function hearPerson(world, b, x, z, k, who) { if (!who || b.state === 'chase' || (b.squad?.fleeing)) return; if (!foeOf(b, who)) { if (who.union?.side !== b.side || !(who.watched > 1)) return; } const e = (1 - k) * 8; Object.assign(b, { state: 'search', tx: x + world.rng.range(-e, e), tz: z + world.rng.range(-e, e), timer: 7 + k * 8, aware: Math.max(b.aware, 0.25 + k * 0.3) }); }

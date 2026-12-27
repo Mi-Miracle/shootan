@@ -17,6 +17,7 @@ export class World3D {
     this.scene = scene; this.map = map; this.beds = new BedView(scene); this.stashes = new StashView(scene); this.hot = new HotSigns(scene, map); this.fires = new Map(); this.stones = new Map(); this.glow = new Map(); this.pools = new Map(); this.stoneGeo = merge([P('matte', ball(0.045, 1), '#8a877f', [0, 0, 0], [0, 0, 0], [1.2, 0.8, 1])]);
     const n = DROPS, pos = new Float32Array(n * 6), g = new THREE.BufferGeometry(); this.seed = Array.from({ length: n }, () => [Math.random() * BOX, Math.random() * 14, Math.random() * BOX, 0.8 + Math.random() * 0.4]);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#b9c7d0', transparent: true, opacity: 0.32, depthWrite: false })); this.rain.frustumCulled = false; this.rain.visible = false; scene.add(this.rain);
+    { const F = new THREE.BufferGeometry(); F.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const c = document.createElement('canvas'); c.width = c.height = 32; const q = c.getContext('2d'), h = q.createRadialGradient(16, 16, 2, 16, 16, 15); h.addColorStop(0, 'rgba(255,255,255,1)'); h.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = h; q.fillRect(0, 0, 32, 32); this.flakes = new THREE.Points(F, new THREE.PointsMaterial({ color: '#eef2f7', map: new THREE.CanvasTexture(c), size: 0.075, transparent: true, depthWrite: false })); this.flakes.frustumCulled = false; this.flakes.visible = false; scene.add(this.flakes); this.drift = 0; }
     this.light = new THREE.PointLight('#ff9340', 0, 17, 1.3); scene.add(this.light); // одне світло на найближче вогнище, щоб не перезбирати матеріали
   }
   /** Поплавець і волосінь того, хто рибалить. */
@@ -37,10 +38,17 @@ export class World3D {
     const d = (l) => Math.hypot(l.x - cam.x, l.z - cam.z), l = b.lights.reduce((a, q) => (d(q) < d(a) ? q : a)); if (!this.lamp) { this.lamp = l; this.glim = 0; }
     if (this.lamp !== l) { if ((this.glim -= dt * 5) <= 0) this.lamp = l; } else this.glim = Math.min(1, this.glim + dt * 3); const { x, y, z } = this.lamp; this.light.color.set('#ffc27a'); this.light.position.set(x, y, z); this.light.intensity = 15 * this.glim * deep * (0.96 + Math.sin(t * 23) * Math.sin(t * 3.1) * 0.05); return deep;
   }
+  /** Сніг: пластівці, у хуртовину летять майже вбік. */
+  snowfall(world, cam, dt, t) {
+    const k = world.weather.snowing ?? 0, wind = world.weather.wind ?? 0; this.flakes.visible = k > 0.03; if (!this.flakes.visible) return; this.drift += dt * (0.4 + wind * 9); const a = this.flakes.geometry.attributes.position.array, n = Math.floor(DROPS * Math.min(1, k * (0.7 + wind * 0.5))), wrap = (v, m) => ((v % m) + m) % m, roofs = this.map.buildings.filter((b) => b.inside && Math.abs(b.x - cam.x) < 200 && cam.x > b.inside.minX - 26 && cam.x < b.inside.maxX + 26 && cam.z > b.inside.minZ - 26 && cam.z < b.inside.maxZ + 26 && !b.deep).map((b) => b.inside), under = this.map.terrain.height(cam.x, cam.z) > cam.y;
+    for (let i = 0; i < n; i++) { const s = this.seed[i], sw = Math.sin(t * 0.9 + i) * 0.35, x = cam.x - BOX / 2 + wrap(s[0] + this.drift * (0.8 + s[3] * 0.3) + sw - cam.x, BOX), z = cam.z - BOX / 2 + wrap(s[2] + this.drift * 0.4 + Math.cos(t * 0.7 + i) * 0.35 - cam.z, BOX), y = cam.y - 5 + wrap(s[1] - t * (1 + wind * 0.8) * s[3] - cam.y, 14), hid = under || roofs.some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ - 0.3 && z < r.maxZ + 0.3), o = i * 3; a[o] = x; a[o + 1] = hid ? -99 : y; a[o + 2] = z; }
+    this.flakes.geometry.setDrawRange(0, n); this.flakes.geometry.attributes.position.needsUpdate = true;
+  }
   update(world, cam, dt, t, fx) {
     this.hot.update(world, cam, dt);
     this.angle(world, t); this.beds.update(world, t); this.stashes.update(world);
     flameMat.uniforms.t.value = t;
+    this.snowfall(world, cam, dt, t);
     // Дощ навколо камери; під дахом краплі не падають
     const k = world.weather.rain; this.rain.visible = k > 0.03;
     if (this.rain.visible) {

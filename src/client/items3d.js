@@ -6,6 +6,7 @@ import { ARMS, ARM_GUNS, mv } from './arms3d.js';
 import { ARSENAL, ARSENAL_GUNS } from './arsenal3d.js';
 import { BENCH_MODELS, FOOD_MODELS } from './foods3d.js';
 import { TACKLE_MODELS } from './tackle3d.js';
+import { TRAP_MODELS } from './traps3d.js';
 import { RIFT_MODELS } from './riftitems.js';
 import { BOX_MODELS } from './boxes3d.js';
 import { CAMP_MODELS } from './campitems.js';
@@ -77,7 +78,7 @@ const shellRound = (x, y, z, r = 0.0055, l = 0.03, rx = 0) => [P('metal', cyl(r,
 
 // Зброя дивиться в -z, нуль біля спускового гачка. Решта зброї в arms3d.js.
 const MODELS = {
-  ...HOMEWARE, ...ARMS, ...ARSENAL, ...RIFT_MODELS, ...RAD_MODELS, ...SUNDRY_MODELS, ...TACKLE_MODELS, ...FOOD_MODELS, ...BENCH_MODELS, ...CAMP_MODELS, ...BOX_MODELS, ...GEAR_MODELS,
+  ...HOMEWARE, ...TRAP_MODELS, ...ARMS, ...ARSENAL, ...RIFT_MODELS, ...RAD_MODELS, ...SUNDRY_MODELS, ...TACKLE_MODELS, ...FOOD_MODELS, ...BENCH_MODELS, ...CAMP_MODELS, ...BOX_MODELS, ...GEAR_MODELS,
   ak: () => [
     pr('metal', [[-0.2, -0.004], [0.115, -0.004], [0.122, 0.01], [0.122, 0.046], [-0.2, 0.046]], 0.033, DARK), pr('metal', [[-0.135, 0.046], [0.112, 0.046], [0.114, 0.062], [0.102, 0.073], [-0.135, 0.073]], 0.031, DARK, 0, 0.007),
     ...ribs(6, (i) => [b('metal', 0.031, 0.0035, 0.007, DARK, [0, 0.0735, -0.11 + i * 0.035])]), b('metal', 0.004, 0.016, 0.075, '#8b8d8c', [0.0165, 0.052, -0.055]), ...mv('bolt', P('metal', cyl(0.0045, 0.0045, 0.03, 10), STEEL, [0.03, 0.052, -0.095], [0, 0, H])), b('metal', 0.003, 0.009, 0.12, STEEL, [0.0185, 0.03, -0.01], [0.06, 0, 0]),
@@ -366,9 +367,10 @@ if (wearBone(id)) { const w = wearMesh(id); for (const q of wornMods(it)) w.add(
   return g;
 }
 const PAINTS = {}, colorOf = (it) => (it.dye ? carColor(it.dye) : '#8d9492'), paintOf = (it) => (PAINTS[colorOf(it)] ??= MATS.with(5, carPaint(colorOf(it), 0.24))); // двері й капот зберігають колір авто, з якого їх знято
-export const itemKey = (it) => `${it.item}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}${it.on || it.lit ? '*' : ''}${it.lid ? '^' : ''}${looseCount(it) || ''}|${Object.entries(it.att ?? {}).filter(([, a]) => a).map(([s, a]) => (ITEMS[it.item].kind === 'wear' ? s : '') + a.item)}`;
+export const itemKey = (it) => `${it.item}${it.armed ? '!' : ''}|${ITEMS[it.item].panel ? colorOf(it) : ''}${ITEMS[it.item].cap && it.ammo > 0 ? '+' : ''}${it.on || it.lit ? '*' : ''}${it.lid ? '^' : ''}${looseCount(it) || ''}|${Object.entries(it.att ?? {}).filter(([, a]) => a).map(([s, a]) => (ITEMS[it.item].kind === 'wear' ? s : '') + a.item)}`;
 
 export function groundMesh(it) {
+  if (it.armed && MODELS[`${it.item}_set`]) { const q = new THREE.Mesh(itemGeo(`${it.item}_set`), MATS), o = new THREE.Group(); q.castShadow = q.receiveShadow = true; o.add(q); return o; } // насторожена пастка
   const id = it.item, d = ITEMS[id], m = itemModel(it), g = new THREE.Group(); g.add(m);
   if (d.kind === 'weapon') { m.rotation.set(...(upright(id) ? [H, 0, 0] : [0, 0, H])); m.position.y = 0.02; }
   else if (d.slots?.[0] === 'back' || d.slots?.[0] === 'vest') m.rotation.x = -H;

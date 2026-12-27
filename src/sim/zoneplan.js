@@ -2,6 +2,9 @@ import { CHB2, DUGA, NPP, PRIPYAT, TOWERS, TOWN, YANIV, BRIDGES, ZONE_PLACES } f
 import { SHELTER } from './config.js';
 import { hash2, makeRng } from './rng.js';
 import { VEHICLES } from './vehicles.js';
+import { HAVENS } from './haven.js';
+import { placeMines } from './trapdata.js';
+import { placeLabs } from './labplan.js';
 import { placeRefuges, placeShelters, placeStalker } from './stalker.js';
 
 /*
@@ -29,7 +32,9 @@ export function makePlan(cfg, roads, terrain) {
   const fence = (x0, z0, x1, z1, h, mat) => { // довгі паркани ділимо, щоб кожен лежав у своїй ділянці
     const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 60)); for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, f = [x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b]; const m = [(f[0] + f[2]) / 2, (f[1] + f[3]) / 2]; if (!onRoad(m[0], m[1], Math.abs(f[2] - f[0]) || 0.2, Math.abs(f[3] - f[1]) || 0.2, 0.5)) fences.push({ x: m[0], z: m[1], a: [...f, h, mat] }); }
   };
+  const rings = [];
   const ring = (x, z, w, d, gates, h = 2.6) => { // бетонна огорожа з проїздами [сторона, зсув, ширина]
+    rings.push({ x, z, w, d, gates: gates.map(([side, at]) => (side === 'n' ? [x + at, z - d, 0, -1] : side === 's' ? [x + at, z + d, 0, 1] : side === 'w' ? [x - w, z + at, -1, 0] : [x + w, z + at, 1, 0])) }); // проїзди знають і люди (nav.js)
     for (const [k, ax, az, bx, bz] of [['n', -w, -d, w, -d], ['s', -w, d, w, d], ['w', -w, -d, -w, d], ['e', w, -d, w, d]]) { let cur = -1; const L = k === 'n' || k === 's' ? w : d, put = (a, b) => { if (b - a < 0.02) return; k === 'n' || k === 's' ? fence(x + a * L, z + az, x + b * L, z + az, h, 'concrete') : fence(x + ax, z + a * L, x + ax, z + b * L, h, 'concrete'); }; for (const g of gates.filter((q) => q[0] === k)) { put(cur, (g[1] - g[2] / 2) / L); cur = (g[1] + g[2] / 2) / L; } put(cur, 1); }
   };
   const poles = (x0, z0, x1, z1, step = 34) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(L / step), rot = Math.abs(x1 - x0) > Math.abs(z1 - z0) ? 0 : Math.PI / 2; let last = null; for (let i = 0; i <= n; i++) { const p = prop('pole', x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, rot, 0.14, 7); if (p && last) wires.push([last, p]); last = p; } };
@@ -71,8 +76,8 @@ export function makePlan(cfg, roads, terrain) {
   // ---------- ЧАЕС ----------
   {
     const [X, Z] = NPP, o = (t, x, z, r, s, opt, h) => add(t, X + x, Z + z, r, s, opt, { force: true, h });
-    o('turbines', 60, 40, 0, [482, 42], {}, 27); o('reactor', 250, -12, 0, [70, 50], { w: 70, d: 50, h: 44 }, 58); o('reactor', 160, -12, 0, [70, 50], { w: 70, d: 50, h: 44 }, 58); o('reactor', 0, -14, 0, [86, 54], { w: 86, d: 54, h: 50 }, 64); o('sarcophagus', -112, -20, 0, [96, 78], {}, 60);
-    o('stack', -52, -14, 0, [11, 11], { h: 150, r: 5 }, 150); o('stack', 205, -30, 0, [9, 9], { h: 110, r: 3.6 }, 110); o('reactor', 60, 8, 0, [440, 14], { w: 440, d: 14, h: 32, mat: 'plasterW' }, 46);
+    o('turbines', 60, 40, 0, [482, 42], {}, 27); o('reactor', 250, -18.2, 0, [70, 38], { w: 70, d: 38, h: 44 }, 58); o('reactor', 160, -18.2, 0, [70, 38], { w: 70, d: 38, h: 44 }, 58); o('reactor', 0, -20.2, 0, [86, 42], { w: 86, d: 42, h: 50 }, 64); o('sarcophagus', -112, -20, 0, [96, 78], {}, 60);
+    o('stack', -52, -14, 0, [11, 11], { h: 150, r: 5 }, 150); o('stack', 205, -30, 0, [9, 9], { h: 110, r: 3.6 }, 110); o('gallery', 107, 8, 0, [346, 14], { w: 346, d: 14, h: 32 }, 46);
     hall(X + 40, Z + 100, 2, 'office', 5, 11, 'panel'); hall(X + 200, Z + 100, 2, 'office', 3, 9, 'plasterW'); block('works', X - 190, Z + 110, 0, [61, 25], { w: 60, d: 24, loot: 'military' }, 9); block('works', X + 330, Z + 120, 0, [61, 25], { w: 60, d: 24 }, 9);
     block('monument', X - 60, Z + 130, 0, [6, 6], { kind: 'angel' }, 8); street('asphalt', 4, [[X - 380, Z + 180], [X + 420, Z + 180]]); street('asphalt', 3.6, [[X, Z + 180], [X, Z + 370]]); street('asphalt', 3.6, [[X - 230, Z + 180], [X - 230, Z - 110], [X + 330, Z - 110], [X + 330, Z + 90]]);
     pad(X + 40, Z + 142, 700, 62); pad(X - 110, Z + 75, 100, 90); ring(X + 30, Z + 20, 400, 200, [['s', -30, 14], ['e', 160, 10], ['w', 160, 10]]); for (const [x, z] of [[-360, 200], [420, 200], [-360, -170], [420, -170]]) add('watchtower', X + x, Z + z, 0, [3, 3]); add('checkpoint', X, Z + 235, 0, [27, 12], {}, { force: true });
@@ -143,6 +148,8 @@ export function makePlan(cfg, roads, terrain) {
   const park = (type, x, z, yaw, more) => { const L = VEHICLES[type].len; for (let i = 0; i < 60; i++) { const a = i * 2.4, r = Math.sqrt(i) * 4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (taken(px, pz, L, L, 0.8) || onRoad(px, pz, 3, 3, 0.4) || [...cars, ...wrecks].some((q) => Math.hypot(q.x - px, q.z - pz) < L / 2 + 4) || props.some((q) => Math.hypot(q.x - px, q.z - pz) < L / 2 + 1.2)) continue; return car(type, px, pz, yaw, more); } };
   for (const [type, x, z, yaw] of [['coach', TOWN[0] + 60, TOWN[1] + 44, 1.57], ['coach', PRIPYAT[0] + 185, PRIPYAT[1] + 790, 0.1], ['coach', NPP[0] + 150, NPP[1] + 160, 1.5], ['coach', YANIV[0] + 10, YANIV[1] + 56, 1.6], ['hybrid', TOWN[0] - 20, TOWN[1] - 20, 1.57], ['hybrid', PRIPYAT[0] - 40, PRIPYAT[1] + 20, 0.3], ['hybrid', CHB2[0] + 150, CHB2[1] + 20, 1.5], ['truck', YANIV[0] - 100, YANIV[1] + 62, 1.6], ['truck', NPP[0] - 190, NPP[1] + 150, 1.4], ['truck', CHB2[0] - 95, CHB2[1] + 30, 0.2], ['truck', TOWN[0] + 520, TOWN[1] + 60, 1.57]]) park(type, x, z, yaw);
   for (const p of ZONE_PLACES) if (p.kind === 'village' && hash2(p.x, p.z, 91) < 0.4) park('coach', p.x + 14, p.z + 9, p.axis === 'x' ? 1.57 : 0); else if (p.kind === 'farm' && hash2(p.x, p.z, 92) < 0.18) park('truck', p.x + 10, p.z - 30, 1.5);
-  placeShelters({ add, structs: S }, roads, terrain, { ...SHELTER, size: cfg.size, chunk: cfg.chunk }, (x, z) => BRIDGES.some((q) => Math.abs(q.x0 - x) < 420 && Math.abs(q.z0 - z) < 60)); // останнє: решта мапи стоїть, де стояла
-  return { structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, onRoad, taken };
+  placeShelters({ add, structs: S }, roads, terrain, { ...SHELTER, size: cfg.size, chunk: cfg.chunk }, (x, z) => BRIDGES.some((q) => Math.abs(q.x0 - x) < 420 && Math.abs(q.z0 - z) < 60)); // решта мапи стоїть, де стояла
+  placeLabs({ add, onRoad }, ZONE_PLACES, terrain, cfg, taken); // останнє
+  const mines = placeMines({ props, onRoad, taken }, ZONE_PLACES, terrain, HAVENS); // мінні поля біля військових місць
+  return { mines, structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, rings, onRoad, taken };
 }

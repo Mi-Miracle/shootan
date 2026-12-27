@@ -1,3 +1,4 @@
+import { RIDES } from './rides.js';
 import { HOUSE, PLAYER } from './config.js';
 import { REST, SPOIL } from './homeware.js';
 import { makeFire } from './camp.js';
@@ -82,7 +83,7 @@ export function placeOn(o, x, z) {
 /** Сідає або лягає. false: місце зайняте. */
 export function sitDown(world, p, o) {
   const S = REST[o.kind], q = placeOn(o, p.x, p.z), at = `${o.id}:${q.slot}`; if (p.action || p.vehicle !== null) return false; if ([...world.players.values()].some((u) => u !== p && u.alive && u.sit?.at === at) || world.map.folk?.some((f) => Math.hypot(f.x - q.x, f.z - q.z) < 0.6 && Math.abs(f.y - o.y) < 1.2)) { world.say(p, 'Тут уже хтось є'); return false; }
-  p.sit = { at, id: o.id, lie: !!S.lie, x: q.x, y: q.y, z: q.z, yaw: q.yaw, fx: p.x, fy: p.y, fz: p.z, t: 0 }; p.x = q.x; p.z = q.z; p.vx = p.vy = p.vz = 0; p.crouched = false; p.pace = 0; world.emit({ type: 'sat', player: p.id, lie: !!S.lie, yaw: q.yaw, x: q.x, y: q.y, z: q.z }); return true;
+  p.sit = { at, id: o.id, lie: !!S.lie, x: q.x, y: q.y, z: q.z, yaw: q.yaw, fx: p.x, fy: p.y, fz: p.z, t: 0 }; p.x = q.x; p.z = q.z; p.vx = p.vy = p.vz = 0; p.crouched = p.prone = false; p.pace = 0; world.emit({ type: 'sat', player: p.id, lie: !!S.lie, yaw: q.yaw, x: q.x, y: q.y, z: q.z }); return true;
 }
 export function standUp(p) { const s = p.sit; if (!s) return; p.x = s.fx; p.y = s.fy; p.z = s.fz; p.vx = p.vy = p.vz = 0; delete p.sit; }
 /** Крок сидячого: однаковий на сервері й на екрані гравця. true: далі рухати нема чого. */
@@ -91,4 +92,4 @@ export function stepSit(p, I, dt) {
   p.x = s.x; p.z = s.z; p.y = s.fy; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; p.fall = 0; p.stamina = Math.min(100, p.stamina + PLAYER.staminaRegen * HOUSE.rest * dt); return true;
 }
 /** Висота очей над ногами гравця. */
-export const eyeOf = (p) => (p.sit ? p.sit.y - p.y + (p.sit.lie ? HOUSE.lieEye : HOUSE.sitEye) : p.crouched ? PLAYER.crouchEye : PLAYER.eye);
+export const eyeOf = (p) => (p.ride ? RIDES[p.ride.kind].eye : p.sit ? p.sit.y - p.y + (p.sit.lie ? HOUSE.lieEye : HOUSE.sitEye) : (p.prone ? PLAYER.proneEye : p.crouched ? PLAYER.crouchEye : PLAYER.eye) - Math.abs(p.lean ?? 0) * (p.prone ? 0 : PLAYER.leanDrop));

@@ -1,4 +1,4 @@
-import { BATTERY, CRASH, MATTER } from './config.js';
+import { BATTERY, CRASH, MATTER, YEAR } from './config.js';
 import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash } from './damage.js';
 import { partFor } from './items.js';
 import { hash2 } from './rng.js';
@@ -68,8 +68,8 @@ export const DRIVES = { awd: 'повний', rwd: 'задній', fwd: 'пере
 /** Що під колесами. mu: зчеплення, soft: наскільки розкисло. Мокрий асфальт слизький, земля після довгого дощу стає багном. */
 export const surface = (world, v) => surfaceAt(world, v.type, world.map.isRoad(v.x, v.z));
 function surfaceAt(world, type, road) {
-  const w = world.weather, D = DRIVE[type], film = Math.max(w.film ?? 0, (w.rain ?? 0) * 0.6), mud = w.mud ?? 0;
-  return road ? { road, film, soft: 0, mu: 0.95 * (1 - film * 0.27) } : { road, film, soft: mud, mu: (0.5 + D.tread * 0.2) * (1 - film * 0.1) * (1 - mud * (0.52 - D.tread * 0.34)) };
+  const w = world.weather, D = DRIVE[type], film = Math.max(w.film ?? 0, (w.rain ?? 0) * 0.6), mud = w.mud ?? 0, snow = w.snow ?? 0, slick = 1 - snow * YEAR.grip * (1 - D.tread * 0.5);
+  return road ? { road, film, soft: 0, mu: 0.95 * (1 - film * 0.27) * slick } : { road, film, soft: mud, mu: (0.5 + D.tread * 0.2) * (1 - film * 0.1) * (1 - mud * (0.52 - D.tread * 0.34)) * (0.5 + slick * 0.5) };
 }
 /** Коротка підказка водієві, або порожньо. */
 export function footing(world, v) {

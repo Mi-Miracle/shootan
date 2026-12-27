@@ -1,6 +1,7 @@
 import { HOUSEHOLD, HOUSE_LOOT } from './homeware.js';
 import { FOODS, FOOD_LOOT } from './foods.js';
 import { rollBlood } from './health.js';
+import { TRAPITEMS, TRAPLOOT } from './trapdata.js';
 import { RADITEMS, RADLOOT } from './radgear.js';
 import { rackFits } from './racks.js';
 import { RELICS } from './relics.js';
@@ -119,7 +120,7 @@ export const ITEMS = {
   waterskin: { name: 'Бурдюк зі шкіри', kind: 'drink', att: 'flask', size: [2, 2], vol: 5, time: 1.5 },
 
   // ---------- мапа, світло, посуд ----------
-  stashnote: { name: 'Зім\'ята записка', kind: 'tool', size: [1, 1] },
+  stashnote: { name: 'Зім\'ята записка', kind: 'tool', size: [1, 1] }, labnote: { name: 'Службова записка', kind: 'tool', size: [1, 1] },
   map: { name: 'Паперова мапа', kind: 'tool', size: [2, 1] },
   compass: { name: 'Компас', kind: 'tool', size: [1, 1] },
   torch: { name: 'Смолоскип', kind: 'light', size: [1, 3] },
@@ -205,7 +206,7 @@ export const ITEMS = {
   bloodtest: { name: 'Тест на групу крові', kind: 'medical', stack: 3, size: [1, 1], test: true, time: 3 },
   splint: { name: 'Шина', kind: 'medical', stack: 1, size: [1, 3], splint: true, time: 3.5 },
   rawmeat: { name: 'Сире м\'ясо', kind: 'food', stack: 4, size: [1, 1], food: 18, raw: true, cooked: 'meat', dried: 'jerky', time: 2 },
-  ...HOUSEHOLD, ...FOODS,
+  ...HOUSEHOLD, ...FOODS, ...TRAPITEMS,
   jerky: { name: 'В\'ялене м\'ясо', kind: 'food', stack: 8, size: [1, 1], food: 36, time: 1.6 },
   pemmican: { name: 'Пемікан', kind: 'food', stack: 6, size: [1, 1], food: 62, water: 2, time: 2 },
   haunch: { name: 'Окіст', kind: 'material', stack: 1, size: [3, 2] },
@@ -421,7 +422,7 @@ Object.assign(LOOT_TABLES, {
 dress(LOOT_TABLES.clothes, { civ: 60, hunt: 8, work: 10 });
 for (const [t, rows] of Object.entries({ home: [['plasticbox', 1.6, 1, 1], ['cooler', 1.4, 1, 1], ['toolcase', 1, 1, 1], ['chlorine', 3, 2, 8]], shop: [['plasticbox', 2, 1, 1], ['cooler', 2.4, 1, 1], ['roofbox', 0.8, 1, 1]], farm: [['woodchest', 5, 1, 1], ['drumbox', 4, 1, 1], ['plasticbox', 2, 1, 1]], garage: [['toolcase', 5, 1, 1], ['metalchest', 4, 1, 1], ['roofbox', 4, 1, 1], ['drumbox', 3, 1, 1]], military: [['ammocrate', 7, 1, 1], ['toolcase', 2, 1, 1]] })) LOOT_TABLES[t].push(...rows);
 
-for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT), ...Object.entries(HOUSE_LOOT)]) LOOT_TABLES[t].push(...rows);
+for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT), ...Object.entries(HOUSE_LOOT), ...Object.entries(TRAPLOOT)]) LOOT_TABLES[t].push(...rows);
 // Усячина бере сталу частку таблиці, хоч скільки в ній рядків
 const heft = (rows) => rows.reduce((s, r) => s + r[1], 0);
 for (const [t, rows] of Object.entries(SUNDRY_LOOT)) { const q = SUNDRY_SHARE[t], k = heft(LOOT_TABLES[t]) * q / (1 - q) / heft(rows); LOOT_TABLES[t].push(...rows.map(([i, w, a, b]) => [i, w * k, a, b])); }

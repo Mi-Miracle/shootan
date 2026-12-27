@@ -4,6 +4,7 @@ import { DENS } from '../sim/dens.js';
 import { POND, RIVERS, redness, woods } from '../sim/geography.js';
 import { havensOf } from '../sim/haven.js';
 import { ready } from '../sim/tasks.js';
+import { SQUADS } from '../sim/people.js';
 import { hash2 } from '../sim/rng.js';
 
 const FOLDS = 6, EDGE = 20, N = 1600, LET = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩ';
@@ -20,6 +21,8 @@ export class MapView {
     this.cv.addEventListener('dblclick', (e) => { const p = this.world(e); if (this.warp?.(...p)) return; const i = this.marks.findIndex((m) => Math.hypot(m[0] - p[0], m[1] - p[1]) < 14 / this.s); if (i >= 0) this.marks.splice(i, 1); else if (Math.abs(p[0]) < this.H && Math.abs(p[1]) < this.H) this.marks.push(p.map(Math.round)); this.save(); });
     root.querySelector('#m-c').onclick = () => { const R = this.sure === false ? 260 : 1; this.c = [Math.round(this.me.x / R) * R, Math.round(this.me.z / R) * R]; this.z = Math.max(this.z, 14); this.scale(); this.clamp(); }; root.querySelector('#m-x').onclick = () => { this.marks = []; this.save(); };
   }
+  /** У кожної збереженої гри свої позначки. */
+  use(key) { this.key = key; try { this.marks = JSON.parse(localStorage.getItem(key)) ?? []; } catch { this.marks = []; } }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.marks)); } catch { /* недоступно */ } }
   show(v) { this.el.hidden = !v; if (v) { this.fit(); this.z = 1; this.scale(); this.c = [-Math.max(0, Math.min(138, (this.W - this.T) / 2)) / this.s, 0]; this.fresh = true; } else { this.leaves.innerHTML = ''; this.el.classList.remove('folding'); } }
   fit() { this.W = this.cv.width = Math.max(1, this.sheet.clientWidth - EDGE * 2); this.T = this.cv.height = Math.max(1, this.sheet.clientHeight - EDGE * 2); }
@@ -65,6 +68,7 @@ export class MapView {
     font(Math.min(24, (big ? 12 : 14) + this.z * (big ? 1 : 2))); g.lineWidth = 4; g.strokeStyle = 'rgba(236,228,204,.92)'; g.fillStyle = '#241f17'; const busy = [], rank = ['city', 'npp', 'town', 'duga', 'village', 'redforest']; // назви не лізуть одна на одну: спершу важливіші
     for (const p of big ? [...this.map.places].sort((a, b) => (rank.indexOf(a.kind) + 9) % 9 - (rank.indexOf(b.kind) + 9) % 9) : this.map.places) if (p.name) { const y = Y(p.z - p.r * 0.72), x = X(p.x), w = g.measureText(p.name).width / 2 + 5; if (big) { if (busy.some((q) => Math.abs(q[0] - x) < q[2] + w && Math.abs(q[1] - y) < 18)) continue; busy.push([x, y, w]); } g.strokeText(p.name, X(p.x), y); g.fillText(p.name, X(p.x), y); }
     for (const h of havensOf(this.map)) { const x = X(h.x), y = Y(h.z); g.fillStyle = 'rgba(63,122,74,.2)'; g.strokeStyle = '#2f6239'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, Math.max(7, h.r * s), 0, 7); g.fill(); g.stroke(); g.fillStyle = '#2f6239'; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 8, y - 5.5); g.quadraticCurveTo(x + 8, y + 5, x, y + 9); g.quadraticCurveTo(x - 8, y + 5, x - 8, y - 5.5); g.closePath(); g.fill(); g.strokeStyle = '#f3ecd6'; g.stroke(); } // безпечні зони
+    if (me.union) for (const q of SQUADS) { const o = this.camps?.[q.key]; if (o === undefined) continue; const x = X(q.x), y = Y(q.z); g.fillStyle = { order: '#3b5a86', free: '#4a7a33', bandit: '#7a3a2c', loner: '#8a7440' }[o] ?? '#8d8874'; g.strokeStyle = '#2a251b'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y + 9); g.lineTo(x, y - 11); g.stroke(); g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x + 14, y - 7); g.lineTo(x, y - 2); g.closePath(); g.fill(); g.stroke(); } // чиї табори: своїм кажуть
     for (const t of me.tasks ?? []) if (t.at && !ready(me, t)) { const x = X(t.at.x), y = Y(t.at.z); g.strokeStyle = '#8a5a12'; g.fillStyle = 'rgba(200,140,40,.18)'; g.lineWidth = 2; g.setLineDash([6, 4]); g.beginPath(); g.arc(x, y, Math.max(11, t.at.r * s), 0, 7); g.fill(); g.stroke(); g.setLineDash([]); g.save(); g.font = '700 18px Georgia, serif'; g.lineWidth = 4; g.strokeStyle = '#f3ecd6'; g.fillStyle = '#8a5a12'; g.strokeText('!', x, y); g.fillText('!', x, y); g.restore(); } // куди послали
     for (const q of this.mates ?? []) { const x = X(q.x), y = Y(q.z); dot(q.x, q.z, 6, q.alive ? '#2f7d4a' : '#777'); g.save(); g.font = '600 14px Georgia, serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#f3ecd6'; g.fillStyle = '#1f4f30'; g.strokeText(q.name, x, y - 14); g.fillText(q.name, x, y - 14); g.restore(); } // друзі онлайн
     if (this.home) { const x = X(this.home.x), y = Y(this.home.z); g.fillStyle = '#2c5a7a'; g.strokeStyle = '#f3ecd6'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 12); g.lineTo(x + 11, y - 2); g.lineTo(x + 7, y - 2); g.lineTo(x + 7, y + 8); g.lineTo(x - 7, y + 8); g.lineTo(x - 7, y - 2); g.lineTo(x - 11, y - 2); g.closePath(); g.stroke(); g.fill(); } // власний дім

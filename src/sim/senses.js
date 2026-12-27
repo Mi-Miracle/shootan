@@ -1,4 +1,5 @@
 import { hearPerson } from './people.js';
+import { haze } from './season.js';
 import { SENSES } from './config.js';
 import { clamp } from './rng.js';
 import { wornStats } from './wear.js';
@@ -12,7 +13,7 @@ export const buildingAt = (world, x, z) => world.map.buildingAt ? world.map.buil
 /** 0..1: наскільки гравець впадає в око. Поза, рух, світло, кущі, трава, дощ. */
 export function exposure(world, p) {
   const car = p.vehicle === null ? null : world.carOf(p), night = world.nightness();
-  let e = car ? 1 : p.crouched ? (p.pace > 0.5 ? 0.36 : 0.24) : p.pace > 5 ? 1 : p.pace > 0.6 ? 0.74 : 0.56;
+  let e = car ? 1 : p.prone ? (p.pace > 0.3 ? 0.2 : 0.11) : p.crouched ? (p.pace > 0.5 ? 0.36 : 0.24) : p.pace > 5 ? 1 : p.pace > 0.6 ? 0.74 : 0.56;
   const lit = car ? car.lights : p.flashlight, fire = !!p.gear?.carry?.lit || world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 6);
   e *= lit && night > 0.4 ? 1.1 : 1 - night * (fire ? 0.2 : 0.62);
   if (!car) {
@@ -20,7 +21,7 @@ export function exposure(world, p) {
     else if (p.crouched && !world.map.isRoad(p.x, p.z) && !buildingAt(world, p.x, p.z)) e *= 0.75;
   }
   if (!car && p.gear) e *= wornStats(p).hide * (p.gift?.seen ?? 1) * (p.meds?.veil ? 0.25 : 1);
-  return clamp(e * (1 - world.weather.rain * 0.25), 0, 1.2);
+  return clamp(e * (1 - world.weather.rain * 0.25) * (1 - haze(world.weather) * 0.7), 0, 1.2);
 }
 
 /** Сила, з якою істота бачить гравця: 0 це не бачить, далі що ближче, то більше. */
@@ -30,13 +31,13 @@ export function sees(world, z, p, d, range, all, eye = 1.55) {
   const dx = p.x - z.x, dz = p.z - z.z, f = (-Math.sin(z.yaw) * dx - Math.cos(z.yaw) * dz) / (d || 1);
   let k = 1 - d / r;
   if (!all && f < SENSES.focus) { if (f > SENSES.side) k *= 0.45; else if (d > (p.crouched ? 0.9 : 1.6)) return 0; }
-  return world.map.col.clear(z.x, z.y + eye, z.z, p.x, p.y + (p.crouched ? 0.85 : 1.45), p.z) ? k + 0.06 : 0;
+  return world.map.col.clear(z.x, z.y + eye, z.z, p.x, p.y + (p.prone ? 0.32 : p.crouched ? 0.85 : 1.45), p.z) ? k + 0.06 : 0;
 }
 
 /** Звук у точці. r: дальність у тиху погоду просто неба. who: гравець, який шумить. */
 export function makeNoise(world, x, z, r, who = null) {
   if (who?.cheat?.ghost || who?.haven) return; if (who) who.loud = Math.max(who.loud ?? 0, r);
-  r *= 1 - world.weather.rain * 0.35;
+  r *= (1 - world.weather.rain * 0.35) * (1 - (world.weather.wind ?? 0) * 0.22);
   const from = buildingAt(world, x, z);
   const heard = (b) => {
     const d = Math.hypot(b.x - x, b.z - z); if (d > r) return 0;
@@ -56,6 +57,6 @@ export function makeNoise(world, x, z, r, who = null) {
 /** Кроки: радіус у метрах. */
 export function footNoise(world, p) {
   if (p.vehicle !== null || !p.grounded || p.pace < 0.6) return 0;
-  const base = p.pace > 5 ? SENSES.run : p.crouched ? SENSES.sneak : SENSES.walk, hard = world.map.isRoad(p.x, p.z) || buildingAt(world, p.x, p.z) ? 1.2 : 0.9;
+  const base = p.pace > 5 ? SENSES.run : p.prone ? SENSES.sneak * 0.6 : p.crouched ? SENSES.sneak : SENSES.walk, hard = world.map.isRoad(p.x, p.z) || buildingAt(world, p.x, p.z) ? 1.2 : 0.9;
   return base * hard * world.quietness(p);
 }

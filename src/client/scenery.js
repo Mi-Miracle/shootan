@@ -1,3 +1,4 @@
+import { snowy } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2, noise2 } from '../sim/rng.js';
@@ -11,6 +12,7 @@ import { ZONE_PROPS } from './zoneprops.js';
 import { fallen, ruined } from './homeprops.js';
 import './placeprops.js';
 import './dens3d.js';
+import './labs3d.js';
 import { PIT, mound } from '../sim/village.js';
 import './village3d.js';
 import { wreckGeo, wreckMats } from './vehicles3d.js';
@@ -31,7 +33,7 @@ export function groundMaterial(map, { uniforms = {}, head = '', paint = '' } = {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal = normalize(normal - (viewMatrix * vec4(gB.x, 0., gB.y, 0.)).xyz);`);
   };
-  return m;
+  return snowy(m, { ground: true });
 }
 let MATS = null; const materials = () => { if (!MATS) { MATS = makeMaterials(); for (const m of [MATS.roofR, MATS.roofG, MATS.roofB]) m.side = THREE.DoubleSide; } return MATS; };
 /** Накопичує трикутники однієї поверхні без проміжних геометрій: у місті на ділянку припадають тисячі коробок. */
@@ -135,9 +137,10 @@ const PLANTS = {
   rock: { near: () => [shade(jitter(mergeVertices(part(ball(1, 3), '#8a877f', 0, 0.1, 0, 0, 0, 0, 1, 0.72, 0.9)), 0.16, 60), -0.6, 0.6, 0.55), null] },
 };
 
+const ever = (m, on) => { m.userData.evergreen = on; return m; }; // хвоя восени не жовкне
 let GREEN = null; // матеріали й моделі рослин спільні для всіх ділянок
-const greenery = () => GREEN ??= { leaf: Object.fromEntries(['pine', 'birch', 'bush', 'red', 'orchard'].map((k) => [k, k === 'red' ? null : leafMaterial(FOLIAGE[k === 'orchard' ? 'bush' : k]())])), bark: barkMat(), stone: vertexMat({ flatShading: true }), geo: {} };
-export const plantGeo = (kind) => { const G = greenery(), k = kind === 'red' ? 'pine' : kind; if (kind === 'red') G.leaf.red ??= leafMaterial(FOLIAGE.red()); return G.geo[k] ??= { near: PLANTS[k].near(), far: PLANTS[k].far?.() }; };
+const greenery = () => GREEN ??= { leaf: Object.fromEntries(['pine', 'birch', 'bush', 'red', 'orchard'].map((k) => [k, k === 'red' ? null : ever(leafMaterial(FOLIAGE[k === 'orchard' ? 'bush' : k]()), k === 'pine')])), bark: snowy(barkMat()), stone: snowy(vertexMat({ flatShading: true })), geo: {} };
+export const plantGeo = (kind) => { const G = greenery(), k = kind === 'red' ? 'pine' : kind; if (kind === 'red') G.leaf.red ??= ever(leafMaterial(FOLIAGE.red()), true); return G.geo[k] ??= { near: PLANTS[k].near(), far: PLANTS[k].far?.() }; };
 plantGeo.kit = greenery;
 /** far: картки дерев для великої мапи (kind → { geo, mat }). */
 function* plants(map, group, lods, note, cardsOf = null) {
@@ -168,7 +171,7 @@ function* plants(map, group, lods, note, cardsOf = null) {
 
 const H4 = Math.PI / 4, GEOS = {}; let GLASSY = null, RUSTY = null, WIRE = null;
 const glassMats = () => GLASSY ??= propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; });
-const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox)/;
+const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox|labhut|nppump|npplid|nppcrane)/;
 const quiet = new Set(['rebar', 'logseat', 'radio', 'helm', 'guitar', 'capsule', 'cement', 'papers', 'books', 'rubble', 'debris', 'boards', 'bottles', 'toys', 'gasmasks', 'carpet', 'poster', 'board', 'noticeboard', 'ivy', 'mural', 'picture', 'doorfall', 'mattress', 'rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox', 'winframe']);
 const D = '#6d4c30', D2 = '#5a3d26';
 const EXTRA = {
@@ -287,7 +290,7 @@ export class PickSync {
   constructor(find) { this.find = find; this.gone = new Set(); this.next = 0; }
   reset() { this.gone.clear(); this.next = 0; }
   update(w) {
-    const now = performance.now(); if (now < this.next && w.picked.size === this.size) return; this.next = now + 500; this.size = w.picked.size; const bare = new Set(); for (const k of w.picked.keys()) if ((typeof k === 'string' || isFruit(w.map.breakables[k]?.kind)) && w.bare(k)) bare.add(typeof k === 'string' ? k : `f${k}`);
+    const now = performance.now(); if (now < this.next && w.picked.size === this.size) return; const cold = w.frozen; this.next = now + 500; this.size = w.picked.size; const bare = new Set(); for (const k of w.picked.keys()) if ((typeof k === 'string' || isFruit(w.map.breakables[k]?.kind)) && w.bare(k)) bare.add(typeof k === 'string' ? k : `f${k}`); if (cold) { for (const t of w.map.trees) if (t.wild) bare.add(t.wild.key); for (const q of w.map.bushes) if (q.berry) bare.add(q.berry.key); for (const q of w.map.props) if (isFruit(q.type) && q.brk !== undefined) bare.add(`f${q.brk}`); }
     for (const k of this.gone) if (!bare.has(k)) { this.find(k)?.(k, false); this.gone.delete(k); } for (const k of bare) if (!this.gone.has(k)) { const f = this.find(k); if (f) { f(k, true); this.gone.add(k); } }
   }
 }
@@ -314,7 +317,8 @@ export function lodStep(lods, cam, reach) {
 /** Перекладає речі видимих ділянок за рівнями деталей. Викликати, коли матриці ділянки вже пораховано. */
 export function crowdStep(lods, cam) { for (const l of lods) if (l.on === 0 && l.crowds) for (const c of l.crowds) c.step(cam); }
 export function makeWater(scene, time, size = 4000) {
-  const at = { value: new THREE.Vector2() }, water = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshPhongMaterial({ color: '#3a5f68', transparent: true, opacity: 0.86, shininess: 90, specular: '#8fa6ad' })); water.at = at.value;
+  const disc = new THREE.RingGeometry(0.01, 1, 40, 9), P0 = disc.attributes.position, rings = [0, 3, 8, 20, 60, 200, 700, 2200, 5500, size / 2]; for (let i = 0; i < P0.count; i++) { const a = (i % 41) / 40 * Math.PI * 2, r = rings[Math.floor(i / 41)]; P0.setXYZ(i, Math.cos(a) * r, Math.sin(a) * r, 0); } // дрібніше біля ока: на величезному трикутнику глибина рахується неточно, і вода заливає човен
+  const at = { value: new THREE.Vector2() }, water = new THREE.Mesh(disc, new THREE.MeshPhongMaterial({ color: '#3a5f68', transparent: true, opacity: 0.86, shininess: 90, specular: '#8fa6ad' })); water.at = at.value;
   water.material.onBeforeCompile = (s) => {
     s.uniforms.uT = time; s.uniforms.uAt = at;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform vec2 uAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = vec2(position.x, -position.y) + uAt;');

@@ -1,6 +1,7 @@
 import { ITEMS } from '../sim/items.js';
 import { countItem } from '../sim/inventory.js';
-import { TASKS, TRADE } from '../sim/config.js';
+import { TASKS, TRADE, WAR } from '../sim/config.js';
+import { RANKS, rankOf } from '../sim/war.js';
 import { TRADERS, askFor, charge, counterOf, goods, grudgeOf, payFor, payout, services, trustOf, vendorNear, wantsOf, weigh } from '../sim/trade.js';
 import { SIDES, repName } from '../sim/people.js';
 import { givesWork, goalText, greeting, offers, progress, ready } from '../sim/tasks.js';
@@ -21,7 +22,7 @@ export class TradeUI {
     this.$ = (id) => root.querySelector(`#${id}`); this.el = this.$('shop'); this.$('t-x').onclick = close; this.$('t-deal').onclick = () => this.deal();
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
     this.el.addEventListener('mousedown', (e) => { const T = e.target.closest?.('[data-uid]'); if (!T) return; const { side } = T.closest('[data-side]').dataset, uid = +T.dataset.uid; if (e.target.closest('[data-n]')) this.change(side, uid, +e.target.closest('[data-n]').dataset.n); else this.change(side, uid, e.button === 2 ? -1 : 1, e.shiftKey); });
-    this.el.addEventListener('click', (e) => { const V = e.target.closest?.('[data-view]')?.dataset.view; if (V) { this.view = V; this.sig = ''; this.wait = 0; return; } const T = e.target.closest?.('[data-task]')?.dataset; if (T) { this.act({ type: 'task', do: T.do, with: this.with, id: T.task }); this.wait = 0; return; } const j = e.target.closest?.('[data-job]')?.dataset; if (j && !e.target.closest('button').disabled) this.act({ type: 'trade', with: this.with, service: j.job, uid: j.item ? +j.item : undefined }); });
+    this.el.addEventListener('click', (e) => { const V = e.target.closest?.('[data-view]')?.dataset.view; if (V) { this.view = V; this.sig = ''; this.wait = 0; return; } const G = e.target.closest?.('[data-union]')?.dataset.union; if (G) { this.act({ type: 'union', do: G, with: this.with }); this.sig = ''; this.wait = 0; return; } const T = e.target.closest?.('[data-task]')?.dataset; if (T) { this.act({ type: 'task', do: T.do, with: this.with, id: T.task }); this.wait = 0; return; } const j = e.target.closest?.('[data-job]')?.dataset; if (j && !e.target.closest('button').disabled) this.act({ type: 'trade', with: this.with, service: j.job, uid: j.item ? +j.item : undefined }); });
     this.el.addEventListener('mousemove', (e) => { const T = e.target.closest?.('.ware[data-uid]'), t = this.$('t-tip'); const it = T && this.find(+T.dataset.uid); t.hidden = !it; if (!it) return; if (this.over !== T.dataset.uid) { this.over = T.dataset.uid; t.innerHTML = this.inv.describe(it) + (T.dataset.why ? `<span class="why">${T.dataset.why}</span>` : ''); } t.style.left = `${Math.min(e.clientX + 16, innerWidth - t.offsetWidth - 10)}px`; t.style.top = `${Math.min(e.clientY + 14, innerHeight - t.offsetHeight - 10)}px`; });
     this.el.addEventListener('mouseleave', () => { this.$('t-tip').hidden = true; });
   }
@@ -73,11 +74,17 @@ export class TradeUI {
   }
   /** Справи: ліворуч що пропонує ця людина, праворуч усе взяте. */
   work(world, me, f) {
-    const l = offers(world, me, f), mine = me.tasks ?? [], left = (t) => (t.due ? Math.max(0, Math.ceil(t.due - world.time)) : null), sig = JSON.stringify([f.id, l.map((t) => t.id), mine.map((t) => [t.id, progress(me, t), left(t)]), me.rep, this.note]); if (sig === this.sig) return; this.sig = sig; this.lazy = new Map();
+    const l = offers(world, me, f), mine = me.tasks ?? [], left = (t) => (t.due ? Math.max(0, Math.ceil(t.due - world.time)) : null), sig = JSON.stringify([f.id, l.map((t) => t.id), mine.map((t) => [t.id, progress(me, t), left(t)]), me.rep, this.note, me.union, Math.floor(world.time / 24)]); if (sig === this.sig) return; this.sig = sig; this.lazy = new Map();
     const pic = (id) => `<img alt="" ${this.src({ item: id, att: {}, count: 9, ammo: 0 })}>`, gift = (t) => (t.gift ? t.gift.map(([id, n]) => `<span title="${ITEMS[id].name}">${pic(id)}${n > 1 ? n : ''}</span>`).join('') : ''), away = (t) => (t.at ? ` <em>${(Math.hypot(t.at.x - me.x, t.at.z - me.z) / 1000).toFixed(1).replace('.', ',')} км звідси</em>` : '');
     const card = (t, own) => { const ok = own && ready(me, t), here = t.by === f.id, k = own ? progress(me, t) : 0; return `<article class="${t.story ? 'story' : ''}${ok ? ' ok' : ''}"><h4>${t.title}<b>${num(t.pay)} куп.</b></h4><p>${t.text}.</p><p class="goal">${goalText(t)}${away(t)}</p>${gift(t) ? `<div class="gift">Ще дасть ${gift(t)}</div>` : ''}<footer>${own ? `<span>${ok ? here ? 'Усе готово' : `Готово, віднеси: ${t.who}` : t.n > 1 ? `${k} з ${t.n}` : 'Ще не зроблено'}${left(t) !== null ? `, лишилося ${left(t)} год` : ''}</span><button data-task="${t.id}" data-do="drop" class="soft">Відмовитись</button>${here ? `<button data-task="${t.id}" data-do="finish"${ok ? '' : ' disabled'}>Віддати</button>` : ''}` : `<span>${t.due ? '' : t.story ? 'Без строку' : '72 години'}</span><button data-task="${t.id}" data-do="take"${mine.length >= TASKS.most ? ' disabled' : ''}>Взятися</button>`}</footer></article>`; };
     this.$('t-kind').textContent = f.side ? `${SIDES[f.side].name}. Для них ти ${repName(me.rep?.[f.side] ?? 0)}` : greeting(world, f); if (f.side && f.kind === 'boss') this.$('t-kind').textContent += `. ${greeting(world, f)}`; this.$('t-count').textContent = mine.length ? `${mine.length} з ${TASKS.most}` : '';
-    this.$('t-offer').innerHTML = l.map((t) => card(t, false)).join('') || '<p class="none">Сьогодні більше нічого немає. Зазирни завтра.</p>'; this.$('t-mytasks').innerHTML = [...mine].sort((a, b) => (b.by === f.id) - (a.by === f.id)).map((t) => card(t, true)).join('') || '<p class="none">Поки нічого. Візьмися за щось ліворуч.</p>';
+    this.$('t-offer').innerHTML = this.union(world, me, f) + l.map((t) => card(t, false)).join('') || '<p class="none">Сьогодні більше нічого немає. Зазирни завтра.</p>'; this.$('t-mytasks').innerHTML = [...mine].sort((a, b) => (b.by === f.id) - (a.by === f.id)).map((t) => card(t, true)).join('') || '<p class="none">Поки нічого. Візьмися за щось ліворуч.</p>';
+  }
+  /** Картка ватажка: вступити, отримати платню, піти. */
+  union(world, me, f) {
+    if (f.kind !== 'boss' || !f.side) return ''; const U = me.union, own = U?.side === f.side, n = Object.values(world.camps ?? {}).filter((s) => s === f.side).length, owe = own && Math.floor(world.time / 24) > U.paid, rep = me.rep?.[f.side] ?? 0, k = own ? rankOf(me) : 0, next = WAR.ranks[k + 1];
+    const body = own ? `<p>Звання: ${RANKS[f.side][k]}. ${next ? `До наступного ще справ: ${next - U.done}` : 'Вище вже нікуди'}. Платня ${WAR.pay[k]} купонів на добу.</p><footer><button data-union="leave" class="soft">Піти</button><button data-union="pay"${owe ? '' : ' disabled'}>${owe ? 'Забрати платню' : 'Платня завтра'}</button></footer>` : `<p>${U ? 'Ти вже носиш чужий знак.' : rep < WAR.join ? `Своїми стають не одразу: зроби для них кілька справ. Довіра ${Math.round(rep)} з ${WAR.join}.` : 'Тебе готові взяти. Буде платня, звання й спільні штурми, а їхні вороги стануть твоїми.'}</p><footer><button data-union="join"${U || rep < WAR.join ? ' disabled' : ''}>Вступити</button></footer>`;
+    return `<article class="story"><h4>${SIDES[f.side].name}<b>таборів: ${n}</b></h4>${body}</article>`;
   }
   /** Відповідь на взяте чи здане завдання. */
   said() { this.sig = ''; this.wait = 0; }

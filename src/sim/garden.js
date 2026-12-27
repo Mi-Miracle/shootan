@@ -1,4 +1,5 @@
 import { knows } from './sundries.js';
+import { airAt } from './season.js';
 import { deed } from './journal.js';
 import { GARDEN, SKILL } from './config.js';
 import { grow } from './skills.js';
@@ -30,22 +31,22 @@ export function digBed(world, p, at) { const b = { id: world.newId(), ...at, wet
 /** Рахує, скільки виросло від минулого разу. */
 export function growBeds(world) {
   for (const b of world.beds) {
-    const h = clamp(world.time - b.t, 0, 48); if (h < 0.01) continue; b.t = world.time; const rain = world.weather.rain, wetFor = rain > 0.15 ? h : Math.min(h, b.wet * GARDEN.dry), part = h ? wetFor / h : 0;
-    for (const q of b.plots) if (q && q.k < 1) q.k = Math.min(1, q.k + h / CROPS[q.crop].hours * (part + (1 - part) * GARDEN.thirsty) * (q.fed ? GARDEN.fed : 1)); b.wet = clamp(b.wet - h / GARDEN.dry + (rain > 0.15 ? h * rain * 1.5 : 0), 0, 1);
+    const h = clamp(world.time - b.t, 0, 48); if (h < 0.01) continue; b.t = world.time; const rain = world.weather.rain, warm = clamp((airAt(world) - 1) / 7, 0, 1), wetFor = rain > 0.15 ? h : Math.min(h, b.wet * GARDEN.dry), part = h ? wetFor / h : 0;
+    for (const q of b.plots) if (q && q.k < 1) q.k = Math.min(1, q.k + h / CROPS[q.crop].hours * warm * (part + (1 - part) * GARDEN.thirsty) * (q.fed ? GARDEN.fed : 1)); b.wet = clamp(b.wet - h / GARDEN.dry + (rain > 0.15 ? h * rain * 1.5 : 0), 0, 1);
   }
 }
 const seedOf = (p) => { const c = p.gear.carry; return c && ITEMS[c.item].seed ? c : [...allItems(p)].filter((i) => ITEMS[i.item].seed).sort((a, b) => (ITEMS[b.item].kind === 'seed') - (ITEMS[a.item].kind === 'seed'))[0] ?? null; };
 export const jugOf = (p) => [p.gear.carry, ...allItems(p)].find((i) => i && !i.soup && (i.item === 'water' || (holdsWater(i) && i.water > 0))) ?? null;
 /** Що зараз робитиме E біля цього місця: { do, text }. */
-export function plotAction(p, bed, i) {
+export function plotAction(p, bed, i, frozen = false) {
   const q = bed.plots[i], feed = p.gear.carry?.item === 'compost'; if (q?.k >= 1) return { do: 'reap', text: `Зібрати: ${CROPS[q.crop].name}` };
   if (!q) { const s = seedOf(p); return s ? { do: 'sow', text: `Посадити: ${CROPS[ITEMS[s.item].seed].name}`, it: s } : { do: null, text: 'Порожнє місце: потрібне насіння', why: 'Потрібне насіння, картопля, цибуля, кукурудза або колоски' }; }
   if (feed && !q.fed) return { do: 'feed', text: 'Удобрити' }; const grown = `${CROPS[q.crop].name}, ${q.k < 0.2 ? 'щойно зійшла' : q.k < 0.55 ? 'росте' : q.k < 0.85 ? 'вже велика' : 'майже дозріла'}`, name = grown[0].toUpperCase() + grown.slice(1);
-  if (bed.wet < 0.7) return jugOf(p) ? { do: 'water', text: `Полити: ${name.toLowerCase()}` } : { do: null, text: `${name}. ${bed.wet < 0.08 ? 'Земля суха' : 'Час полити'}`, why: 'Принеси води у пляшці, флязі чи казані' }; return { do: null, text: `${name}. Земля волога`, why: 'Росте. Полий, коли земля підсохне' };
+  if (frozen) return { do: null, text: `${name}. Мерзла земля`, why: 'На морозі нічого не росте' }; if (bed.wet < 0.7) return jugOf(p) ? { do: 'water', text: `Полити: ${name.toLowerCase()}` } : { do: null, text: `${name}. ${bed.wet < 0.08 ? 'Земля суха' : 'Час полити'}`, why: 'Принеси води у пляшці, флязі чи казані' }; return { do: null, text: `${name}. Земля волога`, why: 'Росте. Полий, коли земля підсохне' };
 }
 const LABEL = { sow: ['Саджаю', 2], water: ['Поливаю', 1.6], feed: ['Удобрюю', 1.6], reap: ['Збираю врожай', 2.4] };
 export function tend(world, p, { bed, i }) {
-  const a = plotAction(p, bed, i); if (!a.do) { world.say(p, a.why); return; } p.action = { type: 'tend', bed: bed.id, i, do: a.do, t: 0, dur: LABEL[a.do][1], label: LABEL[a.do][0] }; const [x, z] = plotAt(bed, i); world.emit({ type: a.do === 'water' ? 'watering' : 'rustle', x, y: bed.y + 0.1, z, kind: 'bush' });
+  const a = plotAction(p, bed, i, airAt(world) < 1); if (!a.do) { world.say(p, a.why); return; } p.action = { type: 'tend', bed: bed.id, i, do: a.do, t: 0, dur: LABEL[a.do][1], label: LABEL[a.do][0] }; const [x, z] = plotAt(bed, i); world.emit({ type: a.do === 'water' ? 'watering' : 'rustle', x, y: bed.y + 0.1, z, kind: 'bush' });
 }
 export function finishTend(world, p, { bed: id, i, do: what }) {
   const bed = world.beds.find((b) => b.id === id); if (!bed || Math.hypot(bed.x - p.x, bed.z - p.z) > 4.5) return; growBeds(world); const a = plotAction(p, bed, i); if (a.do !== what) return; const q = bed.plots[i], r = world.rng;

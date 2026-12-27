@@ -48,7 +48,7 @@ export async function play(opened) {
   }
   const server = await createServer({ root, server: { port: PORT, strictPort: true } });
   try { await server.listen(); } catch (e) { console.log(`Порт ${PORT} зайнятий іншою програмою. Закрий її і спробуй ще раз.`); if (process.env.DEBUG) console.log(e.message); await server.close(); process.exitCode = 1; return; }
-  let told = false; const show = () => { if (!told) { told = true; opened?.(); } }, how = openGame(URL, async () => { await server.close(); process.exit(0); }, show); if (process.env.DEBUG) server.ws.on('connection', () => console.log('[ws]')); if (how) console.log(opened ? 'Відкриваю гру...' : 'Гру відкрито. Це вікно закриється саме, коли закриєш гру.'); else { server.openBrowser(); console.log(`Гра: ${URL}`); }
+  let told = false; const show = () => { if (!told) { told = true; opened?.(); } }, how = openGame(URL, async () => { await server.close(); process.exit(0); }, show); if (process.env.DEBUG) { server.ws.on('connection', () => console.log('[ws]')); server.httpServer.on('upgrade', (q) => console.log(`[upgrade] ${q.headers.host} ${q.headers.origin} ${q.headers['sec-websocket-protocol']}`)); } if (how) console.log(opened ? 'Відкриваю гру...' : 'Гру відкрито. Це вікно закриється саме, коли закриєш гру.'); else { server.openBrowser(); console.log(`Гра: ${URL}`); }
   // Вікно гри закрили: сервер більше не потрібен. Запас часу, щоб пережити перезавантаження сторінки
   let seen = false, idle = 0;
   setInterval(async () => { const on = server.ws.clients.size > 0; if (on) show(); seen ||= on; idle = on ? 0 : idle + 1; if (seen && idle >= 24) { await server.close(); process.exit(0); } }, 500);

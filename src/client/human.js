@@ -313,7 +313,7 @@ export class Human {
     if (this.she) this.root.scale.set(0.94, 0.955, 0.94);
     if (!L.gore) { this.lids = add(memo(`lids${L.skin}`, () => merge([-1, 1].map((q) => P('matte', ball(ER * 1.12, 3), C(L.skin).multiplyScalar(0.86).getStyle(), [q * EYE[0], EYE[1], EYE[2]])))), MATS, 'head'); this.lids.visible = false; } // повіки, якими кліпають
     this.tone = L.gore ? '#'.concat(C(L.skin).lerp(BLOOD, 0.35).multiplyScalar(0.6).getHexString()) : L.skin; this.hands = ['L', 'R'].map((q) => { const o = add(handGeo(L.gore ? 0.45 : 0.3, q === 'L' ? -1 : 1, null, 0, this.tone), skinMat, `hand${q}`); o.rotation.z = q === 'L' ? -0.28 : 0.28; return o; });
-    this.shoes = ['L', 'R'].map((q) => add(boot(L.shoes ?? '#2b2622', L.sole ?? '#15130f', L.boot, q === 'L' ? -1 : 1, s), clothMat, `foot${q}`));
+    this.shoes = ['L', 'R'].map((q) => add(boot(L.shoes ?? '#2b2622', L.sole ?? '#15130f', L.boot ?? 'low', q === 'L' ? -1 : 1, s), clothMat, `foot${q}`));
   }
   /** Живе тіло стоїть не нерухомо: дихає, переносить вагу, кліпає, роззирається. arms: чи вільні руки (їх поза вже задана). */
   alive(t, arms = null) {

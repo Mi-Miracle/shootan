@@ -3,3 +3,4 @@ dist/
 server/
 music/*
 !music/ПРОЧИТАЙ.txt
+__pycache__/

@@ -36,7 +36,7 @@ function shell() {
 export function openGame(url, end = () => {}, shown = () => {}) {
   const exe = shell(); if (!exe) return openWindow(url) && 'browser'; const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env, t = Date.now();
   const back = () => { console.log('Програма не запустилася, відкриваю в браузері.'); if (!openWindow(url)) console.log(`Відкрий у браузері: ${url}`); };
-  const p = spawn(exe, [...(process.env.SHUTAN_APP_ARGS?.split(' ') ?? []), join(root, 'tools/app/main.mjs'), url], { cwd: root, env, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] }); p.on('message', (m) => { if (m === 'shown') shown(); }); let over = false; p.on('error', () => { if (!over) { over = true; back(); } }); p.on('exit', (code) => { if (over) return; over = true; if (code && Date.now() - t < 8000) back(); else end(); }); return 'app';
+  const p = spawn(exe, [...(process.env.SHUTAN_APP_ARGS?.split(' ') ?? []), join(root, 'tools/app/main.mjs'), url], { cwd: root, env, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] }); p.on('message', (m) => { if (m === 'shown') shown(); else if (process.env.DEBUG) console.log(m); }); let over = false; p.on('error', () => { if (!over) { over = true; back(); } }); p.on('exit', (code) => { if (over) return; over = true; if (code && Date.now() - t < 8000) back(); else end(); }); return 'app';
 }
 const running = async () => { try { return (await (await fetch(URL, { signal: AbortSignal.timeout(1500) })).text()).includes('<title>Шутан</title>'); } catch { return false; } };
 

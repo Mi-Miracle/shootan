@@ -26,6 +26,7 @@ const windows = () => execFileSync('powershell', ['-NoProfile', '-Command', '[Co
 const quiet = async () => {
   await wait('гру відкрито', 120000, () => /\[open\]/.test(readFileSync(join(dir, 'game.log'), 'utf8'))); await new Promise((ok) => setTimeout(ok, 3000)); const now = windows().filter((l) => !before.has(l.split('|')[0])); log(`нові вікна: ${now.join(', ')}`);
   assert.ok(!now.some((l) => /^\d+\|(cmd|node|conhost|WindowsTerminal|OpenConsole)\|/.test(l)), 'консоль видно'); assert.equal(now.filter((l) => l.includes('|electron|')).length, 1, 'має лишитися одне вікно гри');
+  await wait('сторінка гри ожила', 90000, () => /\[ws\]/.test(text(join(dir, 'game.log')))); console.log(text(join(dir, 'game.log'))); // без цього зв'язку сервер не дізнався б, що вікно браузера закрито
 };
 
 log('перше встановлення'); const one = run(); await wait('сторінка гри', 8 * 60000, page); await wait('вікно програми', 2 * 60000, apps); const v1 = JSON.parse(readFileSync(join(dir, '.version'), 'utf8'));
@@ -34,4 +35,4 @@ const link = join(process.env.USERPROFILE ?? homedir(), 'Desktop', 'Шутан.l
 log('другий запуск з оновленням'); writeFileSync(join(dir, 'music', 'моя.txt'), 'x'); rev = execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'next'], { cwd: root }).toString().trim();
 const two = run(); await wait('нова версія', 3 * 60000, () => JSON.parse(readFileSync(join(dir, '.version'), 'utf8')).sha === rev); assert.notEqual(v1.sha, rev); await wait('сторінка гри', 3 * 60000, page); assert.ok(existsSync(join(dir, 'music', 'моя.txt')), 'своє лишилося'); await wait('вікно програми', 60000, apps); await quiet(); await shut(two);
 
-log('ярлик, без інтернету'); H.stop(); execFileSync('cmd.exe', ['/d', '/c', 'start', '', link], { env, cwd: tmpdir(), stdio: ['ignore', out, out] }); const three = () => true; await wait('сторінка гри', 3 * 60000, page); await wait('вікно програми', 60000, apps); await quiet(); await shut(three); log('усе працює'); console.log(text(join(dir, 'game.log'))); assert.match(text(join(dir, 'game.log')), /\[ws\]/); process.exit(0);
+log('ярлик, без інтернету'); H.stop(); execFileSync('cmd.exe', ['/d', '/c', 'start', '', link], { env, cwd: tmpdir(), stdio: ['ignore', out, out] }); const three = () => true; await wait('сторінка гри', 3 * 60000, page); await wait('вікно програми', 60000, apps); await quiet(); await shut(three); log('усе працює'); process.exit(0);

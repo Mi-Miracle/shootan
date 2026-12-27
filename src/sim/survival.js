@@ -1,4 +1,5 @@
 import { airy } from './carlock.js';
+import { airAt } from './season.js';
 import { agape } from './seats.js';
 import { SURVIVAL } from './config.js';
 import { ITEMS } from './items.js';
@@ -11,25 +12,19 @@ import { clamp } from './rng.js';
 export { RECIPES, CATS } from './recipes.js';
 
 /* Погода, тепло й ремесло. film: мокра плівка на дорозі (за хвилину), mud: розкисла земля (за кілька хвилин дощу, сохне довго). */
-export const makeWeather = (rng) => ({ rain: 0, to: 0, next: rng.range(150, 320), film: 0, mud: 0 });
-export function stepWeather(world, dt) {
-  const w = world.weather, r = world.rng; w.next -= dt;
-  if (w.next < 0) { w.to = w.to > 0 ? 0 : r.chance(0.6) ? r.range(0.45, 1) : 0; w.next = w.to > 0 ? r.range(90, 210) : r.range(180, 420); }
-  w.rain += clamp(w.to - w.rain, -dt * 0.05, dt * 0.05);
-  w.film = clamp((w.film ?? 0) + (w.rain > 0.08 ? w.rain * 0.045 : -0.007) * dt, 0, 1); w.mud = clamp((w.mud ?? 0) + (w.rain > 0.08 ? w.rain * 0.0075 : -0.0018) * dt, 0, 1);
-}
-
 /** Повітря, вітер, одяг, вогонь: скільки градусів відчуває гравець. */
 export function feltTemp(world, p) {
   const roof = !!buildingAt(world, p.x, p.z), car = p.vehicle !== null, V = car && world.carOf(p), shut = car && !agape(V), { warm } = wornStats(p);
-  let t = 17 - world.nightness() * 11 - (roof || car ? 0 : world.weather.rain * 4) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 : 0) + (car ? (shut ? airy(V) ? 5 : 10 + 9 * (V.heat ?? 0) : 2) : 0) + (p.pace > 5 ? 4 : 0);
+  const air = airAt(world), wind = world.weather.wind ?? 0; let t = air + (roof || car ? world.weather.rain * 4 + wind * 2.5 : -(world.weather.snowing ?? 0) * 2) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 + Math.max(0, 4 - air) * 0.8 : 0) + (car ? (shut ? airy(V) ? 5 : 10 + 9 * (V.heat ?? 0) : 2) : 0) + (p.pace > 5 ? 4 : 0);
   for (const f of world.fires) if (f.fuel > 0) { const d = Math.hypot(f.x - p.x, f.z - p.z); const R = f.gas ? 3.5 : f.level > 2 ? 6.5 : 5; if (d < R) t += (f.gas ? 12 : f.level > 2 ? 32 : 26) * (1 - d / R) + 4; }
   return t;
 }
+/** Як швидко міняється тепло тіла: лютий мороз студить не в рази швидше за прохолоду, щоб узимку можна було вийти надвір. */
+const chill = (d) => (d > -4 ? Math.min(1.6, d * 0.045) : Math.max(-0.4, -0.18 + (d + 4) * 0.008));
 export function stepSurvival(world, p, dt) {
   const C = SURVIVAL, roof = p.vehicle !== null || !!buildingAt(world, p.x, p.z), near = world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 4);
-  p.byFire = near; p.wet = clamp(p.wet + (p.y < -0.6 && !roof ? 0.4 : (!roof || (p.vehicle !== null && airy(world.carOf(p) ?? {}))) && world.weather.rain > 0.15 ? world.weather.rain * (roof ? 0.004 : 0.012) * (1 - wornStats(p).dry) : near ? -0.045 : -0.006) * dt, 0, 1);
-  p.felt = feltTemp(world, p); p.warmth = clamp(p.warmth + clamp((p.felt - C.comfort) * 0.045, -0.7, 1.6) * dt, 0, 100);
+  p.byFire = near; p.wet = clamp(p.wet + (p.y < -0.6 && !roof ? 0.4 : (!roof || (p.vehicle !== null && airy(world.carOf(p) ?? {}))) && world.weather.rain + (world.weather.snowing ?? 0) * 0.35 > 0.15 ? (world.weather.rain + (world.weather.snowing ?? 0) * 0.35) * (roof ? 0.004 : 0.012) * (1 - wornStats(p).dry) : near ? -0.045 : -0.006) * dt, 0, 1);
+  p.felt = feltTemp(world, p); p.warmth = clamp(p.warmth + chill(p.felt - C.comfort) * dt, 0, 100);
 }
 
 /** Що можна пустити в діло: у руках, у сумках і (near) на землі поруч. */

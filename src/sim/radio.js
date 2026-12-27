@@ -1,4 +1,5 @@
 import { KINDS } from './happenings.js';
+import { airAt } from './season.js';
 import { advert } from './trade.js';
 import { rumour } from './war.js';
 import { RIFTS, riftsNear } from './rift.js';
@@ -42,7 +43,7 @@ export function broadcast(world, p, id = 'weather') {
   const w = world.weather, places = by(world.map.places.filter((q) => q.name), p).filter(([q, d]) => d > q.r);
   const S = world.storm; if (id === 'weather' && S.phase === 'warn') return `Увага, заграва. За ${Math.max(10, Math.round(S.t / 10) * 10)} секунд усім під дах`; if (id === 'weather' && S.phase === 'peak') return 'Не виходьте надвір. Не дивіться на небо';
   if (id === 'weather' && S.t < 300) return 'Прилади сходять з розуму: найближчим часом буде заграва';
-  if (id === 'weather') return `${w.to > w.rain + 0.1 ? 'Дощ сильнішає' : w.rain > 0.1 ? `Дощ ущухне десь за ${Math.max(1, Math.round(w.next / 60))} год` : w.next < 150 ? `За ${Math.max(1, Math.round(w.next / 60))} год може задощити` : 'Найближчим часом сухо'}. Повітря ${Math.round(17 - world.nightness() * 11 - w.rain * 4)}°${(w.mud ?? 0) > 0.35 ? '. Ґрунтові дороги розкисли' : (w.film ?? 0) > 0.3 ? '. Асфальт слизький' : ''}`;
+  if (id === 'weather') return `${w.kind === 'thunder' && w.fall > 0.2 ? 'Гроза, тримайтеся далі від високих дерев' : w.kind === 'blizzard' ? 'Хуртовина, видимість майже нульова' : (w.fog ?? 0) > 0.3 ? 'Густий туман' : (w.snowing ?? 0) > 0.1 ? 'Іде сніг' : w.kind === 'wind' ? 'Сильний вітер' : w.to > w.rain + 0.1 ? 'Дощ сильнішає' : w.rain > 0.1 ? `Дощ ущухне десь за ${Math.max(1, Math.round(w.next / 60))} год` : w.next < 150 ? `За ${Math.max(1, Math.round(w.next / 60))} год може задощити` : 'Найближчим часом сухо'}. Повітря ${Math.round(airAt(world))}°${(w.snow ?? 0) > 0.3 ? '. Дороги засніжені' : ''}${(w.mud ?? 0) > 0.35 ? '. Ґрунтові дороги розкисли' : (w.film ?? 0) > 0.3 ? '. Асфальт слизький' : ''}`;
   if (id === 'army') {
     const ev = by(world.happen.list.filter((e) => KINDS[e.kind].radio && world.time - e.born < 4), p).find(([, d]) => d < 1500); if (ev) { if (!ev[0].heard.includes(p.id)) ev[0].heard.push(p.id); return `${KINDS[ev[0].kind].radio}: ${where(ev[0], p, ev[1])}`; }
     const live = world.zombies.filter((z) => z.state !== 'dead' && !z.side), horde = by(live.filter((z) => z.pack), p).find(([, d]) => d < 450);

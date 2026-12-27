@@ -1,4 +1,5 @@
 import { hearPerson } from './people.js';
+import { haze } from './season.js';
 import { SENSES } from './config.js';
 import { clamp } from './rng.js';
 import { wornStats } from './wear.js';
@@ -20,7 +21,7 @@ export function exposure(world, p) {
     else if (p.crouched && !world.map.isRoad(p.x, p.z) && !buildingAt(world, p.x, p.z)) e *= 0.75;
   }
   if (!car && p.gear) e *= wornStats(p).hide * (p.gift?.seen ?? 1) * (p.meds?.veil ? 0.25 : 1);
-  return clamp(e * (1 - world.weather.rain * 0.25), 0, 1.2);
+  return clamp(e * (1 - world.weather.rain * 0.25) * (1 - haze(world.weather) * 0.7), 0, 1.2);
 }
 
 /** Сила, з якою істота бачить гравця: 0 це не бачить, далі що ближче, то більше. */
@@ -36,7 +37,7 @@ export function sees(world, z, p, d, range, all, eye = 1.55) {
 /** Звук у точці. r: дальність у тиху погоду просто неба. who: гравець, який шумить. */
 export function makeNoise(world, x, z, r, who = null) {
   if (who?.cheat?.ghost || who?.haven) return; if (who) who.loud = Math.max(who.loud ?? 0, r);
-  r *= 1 - world.weather.rain * 0.35;
+  r *= (1 - world.weather.rain * 0.35) * (1 - (world.weather.wind ?? 0) * 0.22);
   const from = buildingAt(world, x, z);
   const heard = (b) => {
     const d = Math.hypot(b.x - x, b.z - z); if (d > r) return 0;

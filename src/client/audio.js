@@ -3,7 +3,7 @@ import { RATE, voice } from './voices.js';
 // Усі звуки синтезуються на льоту, без файлів.
 /** Види звуків з окремою гучністю. OF: який метод до якого виду належить, решта це fx. Вид береться від найпершого виклику: клацання під час перезарядки це зброя. */
 export const BUSES = ['guns', 'beasts', 'steps', 'fx', 'cars', 'radio', 'amb', 'ui'];
-const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['engine', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['ambience', 'rifts', 'siren', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
+const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['engine', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'siren', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
 export class Sound {
   constructor() { this.voices = {}; this.mix = {}; this.cat = null; this.ctx = null; this.volume = 0.7; this.ear = { x: 0, y: 0, z: 0, yaw: 0 }; }
   start() {
@@ -48,6 +48,8 @@ export class Sound {
   /** Далека сирена: іде заграва. */
   siren() { for (let i = 0; i < 3; i++) { this.tone(3.6, 190, 415, 0.07, { type: 'triangle', delay: i * 5.2 }); this.tone(2, 415, 170, 0.06, { type: 'triangle', delay: i * 5.2 + 3.2 }); } }
   /** Удар заграви: глухий поштовх, гуркіт, що котиться обрієм, і дзвін у вухах. Під дахом глухіше. */
+  /** Грім: звук іде 340 м/с, поруч тріск, здалеку довгий гуркіт. */
+  thunder(d, indoors = false) { const late = Math.min(9, d / 340), k = Math.max(0.12, 1 - d / 2900) * (indoors ? 0.55 : 1); if (d < 420) { this.hiss(0.22, 5200, 0.9 * k, { end: 700, delay: late }); this.hiss(0.9, 1600, 0.8 * k, { end: 90, delay: late + 0.05 }); } for (let i = 0; i < 4; i++) this.hiss(1.8 + i * 1.1, 260 - i * 40, 0.75 * k / (1 + i * 0.4), { end: 45, delay: late + 0.1 + i * (0.5 + d / 3000) }); this.tone(2.6, 52, 24, 0.5 * k, { type: 'triangle', trem: 9, delay: late + 0.08 }); }
   surge(k, indoors = false) { const v = k * (indoors ? 0.5 : 1); this.tone(1.6, 72, 20, 0.9 * v); this.tone(3.4, 41, 27, 0.6 * v, { type: 'triangle', trem: 7 }); this.hiss(0.5, indoors ? 500 : 2600, 0.8 * v, { end: 90 }); this.hiss(5.5, indoors ? 170 : 420, 0.55 * v, { end: 50, delay: 0.25 }); if (!indoors) this.tone(3.8, 3950, 3920, 0.05 * k, { top: 6000, delay: 0.3 }); }
   /** Літак проходить високо над головою. */
   plane(pos) { for (let i = 0; i < 14; i++) { const k = Math.sin((i + 0.5) / 14 * Math.PI) * 0.34, o = { delay: i * 0.9, pos, range: 1500 }; this.tone(1.3, 74 - i * 0.9, 73 - i * 0.9, k, { type: 'sawtooth', top: 420, trem: 11, ...o }); this.hiss(1.4, 520 - i * 14, k * 0.7, o); } }
@@ -63,10 +65,10 @@ export class Sound {
   loop(freq, vol) {
     const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol; s.connect(f).connect(g).connect(this.to); s.start(); return { f, g };
   }
-  ambience(t, night, rain = 0, roof = false, fire = 0, skid = 0) {
+  ambience(t, night, rain = 0, roof = false, fire = 0, skid = 0, gale = 0.2) {
     if (this.ctx) { const n = this.ctx.currentTime; this.rain.g.gain.setTargetAtTime(rain * (roof ? 0.05 : 0.085), n, 0.4); this.rain.f.frequency.setTargetAtTime(roof ? 900 : 3200, n, 0.3); this.fire.g.gain.setTargetAtTime(fire * 0.11, n, 0.2); this.skid.g.gain.setTargetAtTime(skid * 0.4, n, 0.06); if (fire > 0.1 && Math.random() < fire * 0.09) this.hiss(0.03, 3500, 0.12 * fire, { type: 'bandpass', q: 2 }); }
     if (!this.ctx) return; const n = this.ctx.currentTime, w = 0.5 + 0.3 * Math.sin(t * 0.21) + 0.2 * Math.sin(t * 0.47);
-    this.gust.g.gain.setTargetAtTime(0.02 + w * 0.045, n, 0.5); this.gust.f.frequency.setTargetAtTime(260 + w * 320, n, 0.5); this.crickets(night * (1 - Math.min(1, rain * 2)) * (roof ? 0.35 : 1), t);
+    this.gust.g.gain.setTargetAtTime((0.012 + w * 0.045 + gale * gale * (0.1 + w * 0.1)) * (roof ? 0.5 : 1), n, 0.5); this.gust.f.frequency.setTargetAtTime(240 + w * 320 + gale * 380, n, 0.5); this.crickets(night * (1 - Math.min(1, rain * 2)) * (roof ? 0.35 : 1), t);
   }
   /** Цвіркуни: окремі, кожен зі свого місця в траві, з довгими паузами. Рівний тон тут звучав би як писк у вухах. */
   crickets(k, t) {
@@ -110,7 +112,7 @@ export class Sound {
   vomit() { this.tone(0.5, 170, 80, 0.3, { type: 'sawtooth', trem: 23 }); this.hiss(0.5, 900, 0.22, { type: 'bandpass', q: 1.2, end: 350, delay: 0.12 }); this.hiss(0.35, 1500, 0.14, { end: 400, delay: 0.5 }); }
   swing(hard) { this.hiss(hard ? 0.34 : 0.2, hard ? 300 : 500, hard ? 0.24 : 0.16, { type: 'bandpass', end: 1500, q: 1.4 }); }
   hit(pos) { this.hiss(0.12, 900, 0.4, { end: 180, pos }); this.tone(0.1, 130, 60, 0.35, { pos }); }
-  step(surface, loud) { const [f, v] = { wood: [420, 0.2], water: [1200, 0.18], grass: [1500, 0.075], road: [800, 0.1] }[surface]; this.hiss(surface === 'water' ? 0.25 : 0.09, f * (0.85 + Math.random() * 0.3), v * loud, { type: surface === 'grass' ? 'bandpass' : 'lowpass', end: f * 0.5 }); if (surface === 'wood') this.tone(0.07, 110, 70, 0.14 * loud); }
+  step(surface, loud) { const [f, v] = { wood: [420, 0.2], water: [1200, 0.18], grass: [1500, 0.075], road: [800, 0.1], snow: [2300, 0.13] }[surface]; this.hiss(surface === 'water' ? 0.25 : 0.09, f * (0.85 + Math.random() * 0.3), v * loud, { type: surface === 'grass' || surface === 'snow' ? 'bandpass' : 'lowpass', end: f * 0.5 }); if (surface === 'wood') this.tone(0.07, 110, 70, 0.14 * loud); }
   /** Голос із voices.js: варіанти рахуються раз. У кожного (id) свої улюблені звуки й свій тон, тож двоє поруч не зливаються. */
   speak(kind, mood, id = 0, vol = 0.5, { pos, range = 48, band = null, delay = 0, free = false } = {}) {
     const c = this.ctx; if (!c) return; const d = pos ? Math.hypot(pos.x - this.ear.x, pos.z - this.ear.z) : 0; if (d > range * (this.keen ? 1.6 : 1)) return;

@@ -45,7 +45,9 @@ import { hitCar, freshWear, matterOf, mend, paintOf, panesOnRay, smash, maul, wo
 import { rayCylinder, raySphere } from './physics.js';
 import { makeRng, clamp, smoothstep } from './rng.js';
 import { buildingAt, exposure, footNoise, makeNoise } from './senses.js';
-import { RECIPES, canCraft, clothOf, has, isTool, makeWeather, stepSurvival, stepWeather } from './survival.js';
+import { RECIPES, canCraft, clothOf, has, isTool, stepSurvival } from './survival.js';
+import { makeWeather, stepWeather } from './weather.js';
+import { haze } from './season.js';
 import { VEHICLES, DRIVE, DRIVES, carDistance, carTrouble, makeCar, mountTrouble, pushFromCar, rayCar, slotsOf, stepCar, toWorld } from './vehicles.js';
 import { cheat, stepFly, topUp } from './cheats.js';
 import { generateWorld } from './worldgen.js';
@@ -780,7 +782,9 @@ export class World {
   pickedOf(id) { const q = this.picked.get(id); return !q || (this.time - q.t) * TIME.secondsPerHour > FORAGE.regrow ? 0 : q.n; }
   finishWild(p, { wild: w }) { if (this.pickedOf(w.key) || Math.hypot(w.x - p.x, w.z - p.z) > 4) return; const n = HARVEST[w.item]; this.picked.set(w.key, { n, t: this.time }); deed(this, p, 'pick'); this.giveOrDrop(p, this.make(w.item, Math.max(1, n + this.rng.int(-1, 1)) + this.bonus(p))); grow(this, p, 'gather', SKILL.xp.pluck * 1.5); this.tidy(p); this.emit({ type: 'pickup', player: p.id }); }
   /** Чи на цьому місці вже нема чого брати: так це знає й картинка. */
-  bare(key) { const n = this.pickedOf(key); return typeof key === 'string' ? n > 0 : n >= (FORAGE[this.map.breakables[key]?.kind]?.max ?? Infinity); }
+  /** Під снігом ні грибів, ні ягід, ні яблук. */
+  get frozen() { return (this.weather.snow ?? 0) > 0.35; }
+  bare(key) { if (this.frozen && (typeof key === 'string' || isFruit(this.map.breakables[key]?.kind))) return true; const n = this.pickedOf(key); return typeof key === 'string' ? n > 0 : n >= (FORAGE[this.map.breakables[key]?.kind]?.max ?? Infinity); }
   /** Вправний збирач часом бере на одне більше. */
   bonus(p) { return this.rng.chance(SKILL.gain.yield * skill(p, 'gather')) ? 1 : 0; }
   finishForage(p, id) {
@@ -1334,7 +1338,7 @@ export class World {
     const players = [...this.players.values()].concat([...this.away.values()]).map(({ input, action, vault, queue, turns, mute, ack, asleep, ...p }) => p);
     const zone = this.life?.save();
     const boxes = [...this.boxes.values()].filter((b) => b.mine || this.time - b.t < LOOT.boxHours);
-    return { v: 7, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, shutIn: undefined, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 7, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, yearAt: this.yearAt ?? 0, fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, shutIn: undefined, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   /** Збереження до магазинів і хвороб: кожна зброя дістає свій магазин, стара «хвороба» стає отруєнням. */
@@ -1358,7 +1362,7 @@ export class World {
     for (const v of data.vehicles) v.wear ??= freshWear();
     this.labs = data.labs ?? {}; if (this.life && !data.labs) { const cells = new Set(this.map.plan.structs.filter((s) => ['lab', 'sarcophagus', 'gallery', 'reactor'].includes(s.type)).map((s) => this.map.index(s.x, s.z))), old = (id) => !cells.has(Math.floor(id / 16384)); data = { ...data, broken: data.broken.filter(old), zone: { ...data.zone, taken: data.zone.taken.filter(([id]) => old(id)) } }; this.picked = new Map([...this.picked].filter(([id]) => typeof id !== 'number' || old(id))); for (const id of this.boxes.keys()) if (!old(id)) this.boxes.delete(id); } /* там, де тепер лабораторії, номери речей зсунулися */ if (this.life) this.life.load(data.zone);
     for (const id of data.broken) { const o = this.map.breakables[id]; if (!o) { if (this.life) this.broken.add(id); continue; } this.broken.add(id); for (const c of o.cols) c.gone = true; }
-    this.trade = new Map(data.trade ?? []); this.time = data.time; this.weather = data.weather; this.fires = data.fires; if (data.storm) this.storm = data.storm; if (data.happen) { this.happen = data.happen; wakeHappen(this); } warLoad(this, data.war); this.homes = data.homes ?? []; this.forts = data.forts ?? []; wakeBase(this); this.riftTaken = new Set(data.taken ?? []);
+    this.trade = new Map(data.trade ?? []); this.time = data.time; this.weather = data.weather; this.yearAt = data.yearAt ?? -(data.time - data.time % 24); this.fires = data.fires; if (data.storm) this.storm = data.storm; if (data.happen) { this.happen = data.happen; wakeHappen(this); } warLoad(this, data.war); this.homes = data.homes ?? []; this.forts = data.forts ?? []; wakeBase(this); this.riftTaken = new Set(data.taken ?? []);
     this.loot = new Map(data.loot.map((l) => [l.id, l]));
     this.nextId = Math.max(data.nextId, this.nextId);
     for (const p of data.players) {

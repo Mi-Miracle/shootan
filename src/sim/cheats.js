@@ -7,6 +7,8 @@ import { havensOf } from './haven.js';
 import { SPECIES, makeAnimal } from './animals.js';
 import { clamp } from './rng.js';
 import { allItems } from './inventory.js';
+import { setWeather, strike } from './weather.js';
+import { SEASONS, airAt, turnTo } from './season.js';
 import { ITEMS, fitsAtt, partFor } from './items.js';
 import { freshHealth } from './health.js';
 import { freshWear } from './damage.js';
@@ -135,7 +137,10 @@ export function cheat(w, p, a) {
     case 'car': if (p.vehicle !== null) { w.say(p, 'Спершу вийди з авто'); break; } if (VEHICLES[a.kind]) { const s = spot(w, p, 7, 2.6); if (!s) { w.say(p, 'Тут немає рівного місця для авто'); break; } const v = makeCar(w, { type: a.kind, x: s[0], z: s[1], yaw: p.yaw + Math.PI / 2 }, true); v.hp = 100; v.fuel = VEHICLES[a.kind].tank; w.vehicles.push(v); w.say(p, `Поруч: ${VEHICLES[a.kind].name}`); } break;
     case 'clear': { const far = (b) => Math.hypot(b.x - p.x, b.z - p.z) > 200; w.zombies = w.zombies.filter(far); w.animals = w.animals.filter((b) => far(b) || !SPECIES[b.type].hunter); w.say(p, 'Зомбі та хижаків поруч прибрано'); break; }
     case 'time': if (Number.isFinite(a.h)) { const t = Math.floor(w.time / 24) * 24 + clamp(a.h, 0, 23.99); w.time = t > w.time ? t : t + 24; } break; // час іде лише вперед
-    case 'rain': { const r = clamp(+a.v || 0, 0, 1); Object.assign(w.weather, { rain: r, to: r, next: 400, film: r, mud: r }); break; }
+    case 'rain': { const r = clamp(+a.v || 0, 0, 1); Object.assign(w.weather, { kind: r ? 'rain' : 'clear', fall: r, rain: r, to: r, next: 400, film: r, mud: r, fog: 0, fogTo: 0, snowing: 0 }); break; }
+    case 'sky': { setWeather(w.weather, a.id, w.rng); Object.assign(w.weather, { next: 400, fall: w.weather.to, fog: w.weather.fogTo, wind: w.weather.windTo, bolt: 2 }); break; }
+    case 'season': turnTo(w, a.id); w.say(p, `Тепер ${SEASONS[a.id]?.name ?? ''}, ${Math.round(airAt(w))}°`); break;
+    case 'bolt': strike(w, true); break;
     case 'go': go(w, p, +a.x, +a.z); break;
   }
 }

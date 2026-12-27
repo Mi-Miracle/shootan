@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { snowy } from './season.js';
 import { fbm, hash2, noise2, smoothstep, lerp } from '../sim/rng.js';
 
 function canvas(size, paint) {
@@ -118,14 +119,14 @@ float aN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix
   ${peel ? `float pv = big * .4 + mid * .3 + aN(q * 4.3) * .17 + fine * .08 + aN(q * 19.) * .07, pe = smoothstep(.655, .672, pv), rimP = smoothstep(.635, .66, pv) - pe; diffuseColor.rgb = mix(diffuseColor.rgb * (1. - rimP * .35), pow(vec3(${peel}), vec3(2.2)) * (.7 + .5 * fine) * (.8 + .4 * mid), pe);` : ''}
   if (vUp > .5) diffuseColor.rgb *= .78 + .36 * mid; }`);
   };
-  m.customProgramCacheKey = () => `aged${peel ?? ''}`; return m;
+  m.customProgramCacheKey = () => `aged${peel ?? ''}`; return snowy(m);
 }
 export function makeMaterials() {
   const out = {};
   for (const [k, [paint, tile]] of Object.entries(DEFS)) {
     const m = new THREE.MeshLambertMaterial({ map: tex(canvas(512, paint)) });
     if (BUMP[k]) { m.bumpMap = m.map; m.bumpScale = BUMP[k]; }
-    m.userData.tile = tile; out[k] = AGED.has(k) ? aged(m, k) : m;
+    m.userData.tile = tile; out[k] = AGED.has(k) ? aged(m, k) : snowy(m);
   }
   return out;
 }
@@ -174,12 +175,12 @@ function leaves(g, n, count, size, cols, edge) {
   bleed(g, n, edge);
 }
 /** Матеріал листя: м'яке світло з обох боків, крони не тануть удалині. */
-export function leafMaterial(map, { sway = 0, time } = {}) {
+export function leafMaterial(map, { sway = 0, time, leaf } = {}) {
   const m = new THREE.MeshLambertMaterial({ map, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true });
   m.onBeforeCompile = (s) => {
     if (sway) { s.uniforms.uT = time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat ph = instanceMatrix[3].x * .5 + instanceMatrix[3].z * .37; transformed.x += position.y * ${sway.toFixed(3)} * sin(uT * 1.6 + ph); transformed.z += position.y * ${(sway * 0.6).toFixed(3)} * cos(uT * 1.3 + ph);`); }
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec2 tx = vMapUv * vec2(textureSize(map, 0)); float lod = .5 * log2(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx)))); diffuseColor.a *= 1. + .28 * max(0., lod); }')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
-  m.customProgramCacheKey = () => `leaf${sway}`; return m;
+  m.customProgramCacheKey = () => `leaf${sway}`; return snowy(m, { leaf: leaf ?? (sway ? 'grass' : 'tree') });
 }

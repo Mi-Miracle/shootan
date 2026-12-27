@@ -81,7 +81,7 @@ export class Host {
   }
   route(e) {
     const own = e.player !== undefined && e.player !== null, all = !own || PUBLIC.has(e.type);
-    for (const c of this.clients) { if (c.id === null) continue; if (own && e.player === c.id) { c.ev.push(e); continue; } if (!all) continue; const p = this.world.players.get(c.id); if (e.x === undefined || (p && Math.hypot(e.x - p.x, (e.z ?? p.z) - p.z) < (e.type === 'boom' || e.type === 'shot' ? 900 : 180)) || e.type === 'plane') c.ev.push(e); }
+    for (const c of this.clients) { if (c.id === null) continue; if (own && e.player === c.id) { c.ev.push(e); continue; } if (!all) continue; const p = this.world.players.get(c.id); if (e.x === undefined || (p && Math.hypot(e.x - p.x, (e.z ?? p.z) - p.z) < (e.type === 'boom' || e.type === 'shot' ? 900 : 180)) || e.type === 'plane' || e.far) c.ev.push(e); }
   }
   /** Де хто стояв на останніх знімках: щоб куля летіла в те, що стрілець бачив на екрані. */
   remember() { const w = this.world; this.past.push([this.tick, [...w.zombies, ...w.animals].map((o) => [o, o.x, o.y, o.z])]); if (this.past.length > 24) this.past.shift(); }

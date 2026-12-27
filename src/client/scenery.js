@@ -1,3 +1,4 @@
+import { snowy } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2, noise2 } from '../sim/rng.js';
@@ -32,7 +33,7 @@ export function groundMaterial(map, { uniforms = {}, head = '', paint = '' } = {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal = normalize(normal - (viewMatrix * vec4(gB.x, 0., gB.y, 0.)).xyz);`);
   };
-  return m;
+  return snowy(m, { ground: true });
 }
 let MATS = null; const materials = () => { if (!MATS) { MATS = makeMaterials(); for (const m of [MATS.roofR, MATS.roofG, MATS.roofB]) m.side = THREE.DoubleSide; } return MATS; };
 /** Накопичує трикутники однієї поверхні без проміжних геометрій: у місті на ділянку припадають тисячі коробок. */
@@ -136,9 +137,10 @@ const PLANTS = {
   rock: { near: () => [shade(jitter(mergeVertices(part(ball(1, 3), '#8a877f', 0, 0.1, 0, 0, 0, 0, 1, 0.72, 0.9)), 0.16, 60), -0.6, 0.6, 0.55), null] },
 };
 
+const ever = (m, on) => { m.userData.evergreen = on; return m; }; // хвоя восени не жовкне
 let GREEN = null; // матеріали й моделі рослин спільні для всіх ділянок
-const greenery = () => GREEN ??= { leaf: Object.fromEntries(['pine', 'birch', 'bush', 'red', 'orchard'].map((k) => [k, k === 'red' ? null : leafMaterial(FOLIAGE[k === 'orchard' ? 'bush' : k]())])), bark: barkMat(), stone: vertexMat({ flatShading: true }), geo: {} };
-export const plantGeo = (kind) => { const G = greenery(), k = kind === 'red' ? 'pine' : kind; if (kind === 'red') G.leaf.red ??= leafMaterial(FOLIAGE.red()); return G.geo[k] ??= { near: PLANTS[k].near(), far: PLANTS[k].far?.() }; };
+const greenery = () => GREEN ??= { leaf: Object.fromEntries(['pine', 'birch', 'bush', 'red', 'orchard'].map((k) => [k, k === 'red' ? null : ever(leafMaterial(FOLIAGE[k === 'orchard' ? 'bush' : k]()), k === 'pine')])), bark: snowy(barkMat()), stone: snowy(vertexMat({ flatShading: true })), geo: {} };
+export const plantGeo = (kind) => { const G = greenery(), k = kind === 'red' ? 'pine' : kind; if (kind === 'red') G.leaf.red ??= ever(leafMaterial(FOLIAGE.red()), true); return G.geo[k] ??= { near: PLANTS[k].near(), far: PLANTS[k].far?.() }; };
 plantGeo.kit = greenery;
 /** far: картки дерев для великої мапи (kind → { geo, mat }). */
 function* plants(map, group, lods, note, cardsOf = null) {
@@ -288,7 +290,7 @@ export class PickSync {
   constructor(find) { this.find = find; this.gone = new Set(); this.next = 0; }
   reset() { this.gone.clear(); this.next = 0; }
   update(w) {
-    const now = performance.now(); if (now < this.next && w.picked.size === this.size) return; this.next = now + 500; this.size = w.picked.size; const bare = new Set(); for (const k of w.picked.keys()) if ((typeof k === 'string' || isFruit(w.map.breakables[k]?.kind)) && w.bare(k)) bare.add(typeof k === 'string' ? k : `f${k}`);
+    const now = performance.now(); if (now < this.next && w.picked.size === this.size) return; const cold = w.frozen; this.next = now + 500; this.size = w.picked.size; const bare = new Set(); for (const k of w.picked.keys()) if ((typeof k === 'string' || isFruit(w.map.breakables[k]?.kind)) && w.bare(k)) bare.add(typeof k === 'string' ? k : `f${k}`); if (cold) { for (const t of w.map.trees) if (t.wild) bare.add(t.wild.key); for (const q of w.map.bushes) if (q.berry) bare.add(q.berry.key); for (const q of w.map.props) if (isFruit(q.type) && q.brk !== undefined) bare.add(`f${q.brk}`); }
     for (const k of this.gone) if (!bare.has(k)) { this.find(k)?.(k, false); this.gone.delete(k); } for (const k of bare) if (!this.gone.has(k)) { const f = this.find(k); if (f) { f(k, true); this.gone.add(k); } }
   }
 }

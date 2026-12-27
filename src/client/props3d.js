@@ -1,3 +1,4 @@
+import { snowy } from './season.js';
 import * as THREE from 'three';
 import { P, ball, box, cap, cyl, lathe, merge, profile, torus, MATS } from './parts.js';
 
@@ -100,4 +101,5 @@ export function letters(text, h, color, [x0, y0, z0], m = 'matte') {
   for (let y = 0; y < 24; y++) for (let x = 0; x < c.width; x++) { if (d[(y * c.width + x) * 4 + 3] < 110) continue; let e = x; while (e < c.width && d[(y * c.width + e) * 4 + 3] >= 110) e++; out.push(P(m, box((e - x) * s, s * 1.02, 0.02), color, [x0 + ((x + e) / 2 - w / 2) * s, y0 + (20 - y) * s, z0])); x = e; }
   return out;
 }
-export const propMats = MATS;
+/** Ті самі матеріали, але зі снігом: лише для нерухомого на мапі. */
+export const propMats = MATS.map((m) => { if (m.transparent || !m.isMeshStandardMaterial) return m; const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return snowy(c); });

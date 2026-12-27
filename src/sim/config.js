@@ -132,6 +132,10 @@ export const CRASH = { from: 2.5, depth: 0.026, maxDepth: 0.5, dents: 16, holes:
 export const MAUL = { glass: 22, door: 130, dent: 0.075, motor: 0.3, front: 0.35 };
 
 // Світловий день довгий (від dawn до dusk година триває day секунд), ніч минає вдвічі швидше. secondsPerHour: середнє за добу, для строків у годинах
+/** Пори року: days ігрових діб у році, settle і melt: як швидко лягає й тане сніг. */
+export const YEAR = { days: 20, settle: 0.0055, melt: 0.00035, grip: 0.42 };
+/** Гроза: gap секунд між ударами, near частка близьких, r і damage для тих, хто стоїть поруч. */
+export const BOLT = { gap: [5, 22], near: 0.07, r: 5, damage: 70, burn: 24, noise: 90 };
 export const TIME = { startHour: 9, dawn: 5.5, dusk: 20.5, day: 150, night: 75 };
 TIME.secondsPerHour = ((TIME.dusk - TIME.dawn) * TIME.day + (24 - TIME.dusk + TIME.dawn) * TIME.night) / 24;
 /** Скільки справжніх секунд триває ця ігрова година. */

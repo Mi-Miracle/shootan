@@ -193,6 +193,7 @@ export const MODULES = {
   filterrag: M('Саморобний фільтр', 'filter', [1, 1], { air: 0.18, hot: 0.5, life: 300, from: { work: 0.5 } }),
   oxycell: M('Кисневий патрон', 'oxy', [1, 2], { air: 1, hot: 0.99, life: 700, from: { mil: 0.5, med: 0.7, tac: 0.8 } }),
   leadlining: M('Свинцева підкладка', 'lining', [2, 1], { lead: 0.13, warm: 1, slow: 0.025, from: { med: 0.7, tac: 0.7, mil: 0.4 } }),
+  chitin: M('Пластина панцирника', 'plate', [2, 2], { armor: 0.17, hp: 240, hard: true, slow: 0.015, from: { hunt: 0.1 } }),
   hogplate: M('Наріст січкаря', 'plate', [2, 2], { armor: 0.12, lead: 0.05, hp: 190, hard: true, slow: 0.02, from: { hunt: 0.25 } }),
   fleece: M('Флісова підкладка', 'lining', [2, 1], { warm: 4, from: { civ: 2, hunt: 3, mil: 2 } }),
   membrane: M('Непромокальна підкладка', 'lining', [2, 1], { warm: 1, dry: 0.6, from: { hunt: 2, tac: 2, mil: 1 } }),

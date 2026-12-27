@@ -9,21 +9,29 @@ import { detailed } from './parts.js';
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'animals/', D = { models: {}, bin: null, from: 0 }, cache = new Map(), mats = new Map(), maps = new Map();
 export async function loadHerd() {
   const r = await fetch(`${BASE}animals.bin`); if (!r.ok) throw new Error('Немає animals.bin'); unpackHerd(await r.arrayBuffer());
-  await Promise.all([...new Set(Object.values(D.models).flatMap((m) => m.parts.map((p) => p.tex)).filter(Boolean))].map(async (f) => { const q = await fetch(BASE + f); if (!q.ok) throw new Error(`Немає ${f}`); const t = new THREE.Texture(await createImageBitmap(await q.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; maps.set(f, t); }));
+  await Promise.all([...new Set(Object.values(D.models).flatMap((m) => m.parts.flatMap((p) => [p.tex, p.nor])).filter(Boolean))].map(async (f) => { const q = await fetch(BASE + f); if (!q.ok) throw new Error(`Немає ${f}`); const t = new THREE.Texture(await createImageBitmap(await q.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.anisotropy = 4; if (!f.includes('_n.')) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; maps.set(f, t); }));
 }
 export function unpackHerd(buf) { const n = new DataView(buf).getUint32(0, true); Object.assign(D, JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)))); D.bin = buf; D.from = 4 + n; cache.clear(); return D; }
-export const breed = (name) => D.models[name];
+/** Породи, що беруть чужу сітку й рухи, але мають свій вигляд. */
+const LIKE = { glowdeer: 'deer' };
+export const breed = (name) => D.models[LIKE[name] ?? name];
+/** Світляк: вицвіла шерсть, крізь яку світиться шкіра, й роги, що світяться самі. */
+const PALE = 'float gl = pN(vObj * 11.) * pN(vObj * 23. + 7.), lum = dot(diffuseColor.rgb, vec3(.33)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .35) * vec3(1.05, 1.2, 1.02); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .7, .25), smoothstep(.42, .75, gl) * .7);';
+function pale(map, horn) { const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9, ...(horn ? { emissive: '#9be04f', emissiveIntensity: 0.9, emissiveMap: map } : {}) }); return horn ? m : detailed(m, `diffuseColor.rgb *= .86 + .26 * ${STRAND};${PALE}`, `.0026 * ${STRAND}`); }
 
 /** Пасма шерсті: два шари шуму навскіс один до одного, щоб не було видно клітинок. */
 const STRAND = '(.55 * pN(vec3(vObj.x * 170. + vObj.z * 31., vObj.y * 150. - vObj.z * 47., vObj.z * 36. + vObj.y * 9.)) + .45 * pN(vec3(vObj.x * 260. - vObj.y * 90., vObj.y * 235. + vObj.x * 80. + vObj.z * 60., vObj.z * 74.)))';
 function material(p) {
   const key = p.tex ?? p.mat; if (mats.has(key)) return mats.get(key); const S = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, ...o });
-  const m = p.mat === 'eye' ? S({ roughness: 0.12, metalness: 0.1 }) : p.mat === 'horn' ? S({ roughness: 0.7, side: THREE.DoubleSide }) : p.mat === 'hair' ? S({ map: maps.get(p.tex) ?? null, alphaTest: 0.42, side: THREE.DoubleSide }) : detailed(S({ map: p.tex ? maps.get(p.tex) ?? null : null }), `diffuseColor.rgb *= ${p.tex ? '.86 + .26' : '.7 + .52'} * ${STRAND};`, `.0026 * ${STRAND}`);
+  const m = p.mat === 'eye' ? S({ roughness: 0.12, metalness: 0.1 }) : p.mat === 'horn' ? S({ roughness: 0.7, side: THREE.DoubleSide }) : p.mat === 'hair' ? S({ map: maps.get(p.tex) ?? null, alphaTest: 0.42, side: THREE.DoubleSide }) : detailed(S({ map: p.tex ? maps.get(p.tex) ?? null : null, ...(p.nor ? { normalMap: maps.get(p.nor) ?? null, normalScale: new THREE.Vector2(1, -1), roughness: 0.8 } : {}) }), `diffuseColor.rgb *= ${p.tex ? '.86 + .26' : '.7 + .52'} * ${STRAND};`, `.0026 * ${STRAND}`);
   mats.set(key, m); return m;
 }
 /** Сітки породи: [{ g, m }]. Їх не міняти. */
 export function hide(name) {
   let l = cache.get(name); if (l) return l;
+  if (LIKE[name]) { // роги лежать в останній третині атласу
+    l = hide(LIKE[name]).flatMap((q) => { if (q.mat !== 'tex') return [q]; const uv = q.g.attributes.uv, x = q.g.index.array, cut = (horn) => { const g = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(q.g.attributes)) g.setAttribute(k, a); const t = []; for (let i = 0; i < x.length; i += 3) if ((uv.getX(x[i]) + uv.getX(x[i + 1]) + uv.getX(x[i + 2]) > 2) === horn) t.push(x[i], x[i + 1], x[i + 2]); g.setIndex(t); g.userData.seams = true; return { g, m: pale(q.m.map, horn), mat: 'tex' }; }; return [cut(false), cut(true)]; }); cache.set(name, l); return l;
+  }
   l = D.models[name].parts.map((p) => {
     let at = D.from + p.at; const take = (T, n) => { const a = new T(D.bin, at, n); at += Math.ceil(a.byteLength / 4) * 4; return a; }, g = new THREE.BufferGeometry(), set = (k, a, n) => g.setAttribute(k, new THREE.BufferAttribute(a, n)), lin = (v) => { const c = v / 255; return c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
     set('position', Float32Array.from(take(Int16Array, p.v * 3), (v) => v / 8000), 3); set('normal', Float32Array.from(take(Int8Array, p.v * 3), (v) => v / 127), 3); set('color', Float32Array.from(take(Uint8Array, p.v * 3), lin), 3); const W = take(Uint8Array, p.v * 4), I = take(Uint8Array, p.v * 4), w = Float32Array.from(W);
@@ -47,7 +55,7 @@ function mix(out, to, k) {
 const soft = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 /** Веде рухи одного звіра. */
 export class Trotter {
-  constructor(name) { this.M = D.models[name]; const S = 3 + this.M.bones.length * 4; this.now = new Float32Array(S); this.from = new Float32Array(S); this.tmp = new Float32Array(S); this.alt = new Float32Array(S); this.name = null; this.at = 0; this.fade = 1; this.step = Math.random(); }
+  constructor(name) { this.M = breed(name); const S = 3 + this.M.bones.length * 4; this.now = new Float32Array(S); this.from = new Float32Array(S); this.tmp = new Float32Array(S); this.alt = new Float32Array(S); this.name = null; this.at = 0; this.fade = 1; this.step = Math.random(); }
   start(name, at) { if (name !== this.name) { this.fade = this.name ? 0 : 1; this.from.set(this.now); this.name = name; this.at = at; } }
   play(name, dt, { rate = 1, loop = true, fade = 0.3, at = null, start = 0 } = {}) { this.start(name, start); this.at = at ?? this.at + dt * rate; this.fade = Math.min(1, this.fade + dt / fade); herdPose(this.M, name, this.at, loop, this.tmp); return this.settle(); }
   /** Крок, рись чи галоп за швидкістю; між ними поза змішується у вузькій смузі. */

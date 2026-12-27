@@ -23,9 +23,12 @@ WOLF=dict(face=-1,pelvis=(0,2.0,2.95),spine=(0,1.1,2.75),chest=(0,.1,2.75),neck1
 COW=dict(face=-1,pelvis=(0,2.3,3.45),spine=(0,1.2,3.2),chest=(0,-.1,3.2),neck1=(0,-1.2,3.25),neck2=(0,-1.9,3.3),head=(0,-2.6,3.3),nose=(0,-3.8,2.3),ear=((.5,-2.65,3.5),(.95,-2.5,3.6)),tail=((0,2.7,3.85),(0,3.05,3.4),(0,3.12,2.5),(0,3.12,1.25)),f=((.52,-1.15,2.75),(.46,-.6,2.05),(.42,-.62,.98),(.42,-.5,.3),(.42,-.78,.02)),b=((.42,2.15,3.2),(.55,1.8,2.15),(.43,2.66,1.4),(.43,2.6,.32),(.42,2.32,.02)))
 HORSE=dict(face=-1,pelvis=(0,3.2,2.2),spine=(0,1.7,1.5),chest=(0,-.5,1.4),neck1=(0,-2.7,1.7),neck2=(0,-4.3,2.6),head=(0,-6.0,3.5),nose=(0,-7.95,1.2),ear=((.35,-6.45,3.75),(.75,-7.0,4.5)),tail=((0,4.6,2.5),(0,5.1,1.3),(0,5.2,-.3),(0,5.1,-2.4)),f=((1.05,-3.0,.5),(1.15,-2.5,-.5),(1.3,-2.15,-2.3),(1.35,-1.9,-4.15),(1.4,-2.45,-4.9)),b=((.85,3.2,1.1),(1.1,2.55,-.35),(1.05,3.45,-2.1),(1.15,2.35,-4.15),(1.2,1.75,-4.85)))
 BEAR=dict(face=1,pelvis=(0,-.95,1.65),spine=(0,-.4,1.5),chest=(0,.2,1.5),neck1=(0,.8,1.5),neck2=(0,1.2,1.38),head=(0,1.55,1.28),nose=(0,2.36,.86),jaw=(0,1.7,1.0),chin=(0,2.2,.76),ear=((.22,1.72,1.42),(.3,1.75,1.55)),tail=((0,-1.38,1.6),(0,-1.45,1.45),(0,-1.5,1.3),(0,-1.52,1.2)),f=((.48,.88,1.38),(.52,.62,.88),(.52,.82,.32),(.52,.95,.1),(.52,1.25,.04)),b=((.44,-.95,1.35),(.55,-.72,.86),(.52,-1.16,.28),(.52,-.92,.09),(.52,-.56,.04)))
-BOAR=dict(face=1,pelvis=(0,-1.0,.5),spine=(0,-.5,.4),chest=(0,0,.38),neck1=(0,.42,.38),neck2=(0,.68,.34),head=(0,.95,.28),nose=(0,1.76,-.14),ear=((.36,1.08,.55),(.42,1.12,.8)),tail=((0,-1.5,.55),(0,-1.56,.3),(0,-1.58,.1),(0,-1.58,-.2)),f=((.4,.24,.3),(.45,.0,-.15),(.47,.07,-.55),(.47,.04,-.85),(.47,.16,-1.0)),b=((.38,-1.0,.25),(.46,-.88,-.12),(.46,-1.2,-.5),(.46,-1.1,-.85),(.46,-.97,-1.0)))
+BOAR=dict(axes=[[1,0,0],[0,1,0],[0,0,1]],pelvis=(0,.62,.36),spine=(0,.62,.08),chest=(0,.62,-.16),neck1=(0,.64,-.36),neck2=(0,.63,-.5),head=(0,.62,-.6),nose=(0,.43,-1.03),ear=((.078,.69,-.62),(.125,.845,-.575)),tail=((0,.62,.52),(0,.54,.55),(0,.46,.575),(0,.33,.59)),f=((.1,.5,-.27),(.108,.3,-.265),(.108,.105,-.285),(.108,.052,-.305),(.108,.01,-.345)),b=((.095,.52,.32),(.112,.33,.27),(.106,.235,.4),(.106,.09,.372),(.106,.01,.32)))
 DOE=dict(face=-1,pelvis=(0,1.0,.75),spine=(0,-.1,.8),chest=(0,-1.1,.7),neck1=(0,-1.95,.6),neck2=(0,-2.6,1.2),head=(0,-3.35,1.95),nose=(0,-4.62,1.62),ear=((.3,-3.4,2.2),(.5,-3.55,2.75)),tail=((0,1.3,1.0),(0,1.42,.7),(0,1.45,.45),(0,1.46,.25)),f=((.46,-2.15,.25),(.42,-1.72,-.45),(.34,-1.86,-1.4),(.34,-1.82,-2.42),(.33,-2.12,-2.83)),b=((.42,.75,.5),(.55,.25,-.35),(.53,1.05,-1.25),(.51,.78,-2.42),(.53,.48,-2.83)))
 DOE={k:(tuple(v[:1])+(v[1]+.65,v[2]+2.84) if isinstance(v,tuple) and not isinstance(v[0],tuple) else tuple((p[0],p[1]+.65,p[2]+2.84) for p in v) if isinstance(v,tuple) else v) for k,v in DOE.items()} # точки скелета файла, посунуті на місце сітки
+
+HOUND=dict(axes=[[-1,0,0],[0,1,0],[0,0,-1]],pelvis=(0,31,-36),spine=(0,57,17),chest=(0,63,70),neck1=(0,84,112),neck2=(0,100,139),head=(0,105,160),nose=(0,89,256),jaw=(0,41,150),chin=(0,-17,224),tail=((0,47,-57),(0,36,-121),(0,52,-185),(0,25,-259)),f=((62,36,100),(76,-33,80),(88,-81,132),(92,-116,123),(98,-129,192)),b=((60,0,-6),(82,-66,54),(82,-72,-36),(88,-116,-31),(98,-134,59)))
+SHELL=dict(face=-1,pelvis=(0,.86,1.36),spine=(0,.2,1.29),chest=(0,-.46,1.29),neck1=(0,-.9,1.14),neck2=(0,-1.19,.92),head=(0,-1.41,.63),nose=(0,-2.07,-.47),jaw=(0,-1.27,.04),chin=(0,-1.85,-.76),tail=((0,1.23,1.29),(0,2.11,.97),(0,3.14,.59),(0,4.09,.32)),f=((.8,-.53,.63),(1.75,-1.05,-1.2),(1.5,-2.59,-.94),(2.2,-2.92,-1.95),(2.55,-2.76,-2.57)),b=((.7,.52,1.14),(1.7,.57,-1.05),(1.5,2.14,-.69),(1.95,2.22,-1.95),(2.2,1.89,-2.57)))
 
 def fur(c,S,top,side,under,legs=None,muzzle=None,mask=None):
     """Загальне забарвлення: спина, боки, черево, ноги, морда."""
@@ -47,6 +50,40 @@ def paint_moose(c):
     C=fur(c,0,'#2a1e17','#3d2c20','#33261d','#8d8069'); p=c['p']; H=c['H']; hd=c['w']('head'); d=np.linalg.norm(p-c['nose'],axis=1)/H; C=lerp(C,hexc('#5b4936'),hd*np.clip((.3-d)*5,0,.8)); y=p[:,1]/H; C=lerp(C,hexc('#17120f'),(.05-y)*80); C*=(.78+.42*noise(p*30/H,5))[:,None]; return nose_(c,C,'#231b17',.045)
 def paint_bear(c):
     C=fur(c,0,'#5a3d27','#472e1d','#2c1d14','#2b1c14'); p=c['p']; H=c['H']; hd=c['w']('head','jaw'); d=np.linalg.norm(p-c['nose'],axis=1)/H; C=lerp(C,hexc('#80603f'),hd*np.clip((.36-d)*5,0,.8)); C*=(.72+.55*noise(p*20/H,5))[:,None]; return nose_(c,C,'#14100e',.065)
+def sores(c,C,k,seed=31):
+    """Облізла шкіра й виразки: k яку частку тіла займають."""
+    p=c['p']; H=c['H']; q=noise(p*6.5/H,seed)*.7+noise(p*17/H,seed+1)*.3-.16*c['w']('head','jaw','neck2'); T=.74-k*.28; C=lerp(C,hexc('#8b7566'),(q-T)*14); C=lerp(C,hexc('#6e3b34'),(q-T-.05)*16); C=lerp(C,hexc('#3d1512'),(q-T-.12)*18); return C
+def paint_twinwolf(c):
+    C=paint_wolf(c)*np.array([.4,.37,.36]); C=lerp(C,hexc('#1f1b19'),(c['n'][:,1]-.2)*.8); return nose_(c,sores(c,C,.42),'#15110f',.055)
+def paint_humpbear(c):
+    C=paint_bear(c)*.62; p=c['p']; H=c['H']; z=(p[:,2]-c['hump'])/H; bare=np.exp(-(z/.2)**2)*np.clip((p[:,1]/H-.86)*5,0,1); C=lerp(C,hexc('#7c6153'),bare*(.45+.8*noise(p*9/H,41))); return nose_(c,sores(c,C,.5),'#14100e',.065)
+def cut_humpbear(P,W,names,J,tip,H):
+    """Горб над лопатками, перекошений праворуч, і гулі на боках."""
+    P=P.copy(); z=(P[:,2]-J['fl1'][2])/H; x=P[:,0]/H; up=np.clip((P[:,1]/H-.62)/.3,0,1); g=np.exp(-((z-.06)/.26)**2-((x-.05)/.3)**2)*up; P[:,1]+=.33*H*g; P[:,0]+=.07*H*g; keep=np.clip(1-W[:,[names.index(b) for b in('head','neck2','jaw') if b in names]].sum(1),0,1)
+    N=noise(P*7/H,17); P[:,1]+=.075*H*np.clip(N-.45,0,1)*up*keep; P[:,0]+=np.sign(P[:,0])*.16*H*np.clip(N-.5,0,1)*keep*(P[:,1]>.35*H); return P
+def spines(P,T,c,n,z0,z1,arc,size,colors,lean,seed=0,wide=.5):
+    """Голки чи кістяні шпичаки, що стирчать зі спини: n штук від z0 до z1, arc: як далеко на боки (рад)."""
+    bv=BVHTree.FromPolygons(P.tolist(),T.tolist()); out=[]; u=lambda i,k:((i+seed)*k)%1
+    for i in range(n):
+        z=z0+(z1-z0)*u(i,.618034); a=(u(i,.377)-.5)*2*arc; d=np.array([np.sin(a),np.cos(a),0.]); h=bv.ray_cast(Vector(c+d*3+np.array([0,0,z])),Vector(-d))[0]
+        if h is None: continue
+        h=np.array(h); L=size*(.7+.6*u(i,.271))*(1-.25*abs(a)/max(arc,.01)); v=d*np.array([.8,.8,0])+np.array([0,0,lean]); v/=np.linalg.norm(v); r=size*wide*.07
+        if len(colors)==1: out.append(tube([h-v*L*.12,h+v*L*.4+np.array([0,-L*.02,0]),h+v*L+np.array([0,-L*.14,0])],[r,r*.8,r*.08],colors[0],'chest',4)); continue
+        out.append(tube([h-v*L*.12,h+v*L*.3,h+v*L*.62+np.array([0,-L*.02,0])],[r,r*.85,r*.6],colors[0],'chest',5)); out.append(tube([h+v*L*.6+np.array([0,-L*.02,0]),h+v*L*.8+np.array([0,-L*.04,0]),h+v*L+np.array([0,-L*.08,0])],[r*.62,r*.36,r*.05],colors[1],'chest',5))
+    return out
+TWIN=('neck2','head','jaw','earL','earR')
+def twin(P,C,W,T,names,J,ends,tip,a,dx,cell):
+    """Друга голова: дві копії тіла розведено від основи шиї й зрощено в одну шкуру; кістки другої голови мають хвіст _b."""
+    o=J['neck1'].copy(); k=W[:,[names.index(b) for b in TWIN if b in names]].sum(1)+.45*W[:,names.index('neck1')]; k=k*k*(3-2*k)
+    def bend(p,k,s): t=-s*a*k; c,q=np.cos(t),np.sin(t); d=p-o; return np.stack([o[0]+d[...,0]*c+d[...,2]*q+s*dx*k,p[...,1],o[2]-d[...,0]*q+d[...,2]*c],-1)
+    A,B=bend(P,k,-1),bend(P,k,1); two=[b for b in TWIN if b in names]; nm=names+[b+'_b' for b in two]; WA=np.concatenate([W,np.zeros((len(P),len(two)))],1); WB=WA.copy()
+    for i,b in enumerate(two): WB[:,len(names)+i]=W[:,names.index(b)]; WB[:,names.index(b)]=0
+    Q,R=fuse(np.concatenate([A,B]),np.concatenate([T,T+len(P)]),cell,.45,2); from mathutils.kdtree import KDTree; kd=KDTree(2*len(P)); src=np.concatenate([A,B])
+    for i,p in enumerate(src): kd.insert(p,i)
+    kd.balance(); near=[kd.find_n(q,3) for q in Q]; cc=np.concatenate([C,C]); ww=np.concatenate([WA,WB]); w=np.array([[1/(d+1e-4) for _,_,d in n] for n in near]); w/=w.sum(1,keepdims=True); I=np.array([[i for _,i,_ in n] for n in near]); C2=(cc[I]*w[...,None]).sum(1); W2=(ww[I]*w[...,None]).sum(1)
+    J2=dict(J); E2=dict(ends)
+    for b in two: J2[b],J2[b+'_b']=bend(J[b],1,-1),bend(J[b],1,1); E2[b],E2[b+'_b']=bend(ends[b],1,-1),bend(ends[b],1,1)
+    return Q,R,C2,smooth(Q,R,W2,1),nm,J2,E2,bend
 def cut_cow(P,W,names,J,tip,H):
     """З тура робить корову: коротші роги, ширша морда."""
     h=W[:,names.index('head')]; x=np.abs(P[:,0])/H; b=J['head']; tipy=(P[:,1]-b[1])/H; k=(h*np.clip((x-.12)/.05,0,1)*(tipy>.0))[:,None]; base=np.stack([np.sign(P[:,0])*.13*H,np.full(len(P),b[1]+.075*H),np.full(len(P),b[2]-.03*H)],1); return P*(1-k)+(base+(P-base)*np.array([.42,.42,.35]))*k
@@ -65,7 +102,15 @@ SPEC=dict(
  moose=dict(file='doe/doe.blend',mesh=['Body','Head'],J=DOE,sub=1,height=1.82,paint=paint_moose,sculpt=cut_moose,eyes='Eyes',style=dict(strike='gore',flex=.05,carry=-.12,rest=.62),mold=dict(head=(1.18,1.3),neck1=(1.12,.95),neck2=(1.05,.85),chest=(1.12,1.0),earL=(1.1,1),earR=(1.1,1)),bend=dict(head=-.32,neck1=-.3),horn='moose'),
  horse=dict(file='horse/riggedHorse.blend',mesh=['Plane'],J=HORSE,sub=0,height=1.34,atlas=['HorseMain4k00.png'],hair=dict(mesh=['BezierCurve','BezierCurve.005'],atlas=['Hair12Main2k.png']),eyes=['Sphere','Sphere.002'],style=dict(tail=.45,strike='gore',flex=.06)),
  bear=dict(file='bear/x/Bear.blend',mesh=['Plane'],J=BEAR,sub=2,fuse=.06,height=1.18,paint=paint_bear,eye=(1.98,1.2,.028,'#1c120b'),style=dict(strike='swipe',flex=.16)),
- boar=dict(file='boar/boar_0.blend',mesh=['boar_mesh.000'],J=BOAR,sub=1,height=.95,atlas=['boar'],style=dict(strike='gore',flex=.08)))
+ # наш кабан: форма з ours.mjs, тут лише кістки, щетина й ікла
+ boar=dict(file='ours/boar.json',J=BOAR,thin=.36,height=.95,eye=(.628,-.79,.0145,'#1a100a'),style=dict(strike='gore',flex=.08),tusks=[((.047,.425,-.905),(.07,.445,-.915),(.09,.485,-.912),(.094,.525,-.89)),((.05,.45,-.925),(.072,.462,-.94),(.084,.485,-.942))],spines=dict(n=330,z=(-.5,.34),arc=.42,size=.115,colors=('#17120e',),lean=1.15,wide=.36)),
+ # мутовані звірі
+ blindboar=dict(file='ours/blindboar.json',J=BOAR,thin=.36,height=1.2,style=dict(strike='gore',flex=.08),tusks=[((.047,.425,-.905),(.07,.445,-.915),(.09,.485,-.912),(.094,.525,-.89)),((.05,.45,-.925),(.072,.462,-.94),(.084,.485,-.942)),((.043,.44,-.86),(.075,.45,-.87),(.112,.475,-.885),(.126,.52,-.9))],spines=dict(n=120,z=(-.55,.42),arc=.5,size=.15,colors=('#3a2d22','#9b8a6c'),lean=.8,wide=.9)),
+ ratwolf=dict(file='rat/rat_2.blend',rec=True,atlas=['rat-body','rat-head'],normal=['rat-body-Normalmap.png','rat-head-Normalmap.png']),
+ twinwolf=dict(file='wolf/x/wolf.blend',mesh=['Wolf'],J=WOLF,sub=2,height=.90,paint=paint_twinwolf,eye=(-2.03,3.2,.046,'#c9a23a'),style=dict(tail=.6,strike='snap'),mold=dict(chest=(1.12,1),neck1=(1.05,.95)),twin=(.40,.085,.0125)),
+ humpbear=dict(file='bear/x/Bear.blend',mesh=['Plane'],J=BEAR,sub=2,fuse=.06,height=1.32,paint=paint_humpbear,sculpt=cut_humpbear,eye=(1.98,1.2,.03,'#c9a23a'),style=dict(strike='swipe',flex=.16),spines=dict(n=26,z=(-.75,.25),arc=.75,size=.17,colors=('#5d4c3a','#a8977a'),lean=.35,wide=1.7)),
+ quilldog=dict(file='hound/final.blend',mesh=['hound.002'],J=HOUND,sub=0,height=.70,atlas=['retopo high_defaultMat_color.png'],normal=['retopo high_defaultMat_nmap.png'],style=dict(strike='snap',tail=.15),spines=dict(n=96,z=(-.42,.34),arc=1.25,size=.24,colors=('#1f1a16','#d9cfb2'),lean=.75,wide=.42)),
+ shellback=dict(file='beast2/x/beast02/chitinous_beast.obj',mesh=['Cube_Beast'],J=SHELL,sub=1,height=1.5,atlas=['chiting_beast_diffuse copy.png'],normal=['chiting_beast_diffuse_NRM.png'],style=dict(strike='gore',flex=.05,tail=.1,sink=.72)))
 
 def grab(o,sub,mir=True):
     """Сітка об'єкта: точки, трикутники, розгортка кута, матеріал трикутника (дзеркало й згладжування застосовано)."""
@@ -125,9 +170,9 @@ def tube(pts,rad,col,bone,n=9):
     for i in range(len(pts)-1):
         for j in range(n): a=i*n+j; b=i*n+(j+1)%n; T+=[[a,b,a+n],[b,b+n,a+n]]
     P.append(pts[-1]); e=len(P)-1; T+=[[(len(pts)-1)*n+j,(len(pts)-1)*n+(j+1)%n,e] for j in range(n)]; return np.array(P),np.array(T),col,bone
-def fuse(P,T,cell):
+def fuse(P,T,cell,thin=1,it=5):
     """Зрощує окремі шматки (ноги, тулуб) в одну шкуру."""
-    me=bpy.data.meshes.new('f'); me.from_pydata(P.tolist(),[],T.tolist()); me.update(); o=bpy.data.objects.new('f',me); bpy.context.scene.collection.objects.link(o); q=o.modifiers.new('r','REMESH'); q.mode='VOXEL'; q.voxel_size=cell; q.adaptivity=0; q=o.modifiers.new('s','SMOOTH'); q.factor=.5; q.iterations=5; bpy.context.view_layer.update()
+    me=bpy.data.meshes.new('f'); me.from_pydata(P.tolist(),[],T.tolist()); me.update(); o=bpy.data.objects.new('f',me); bpy.context.scene.collection.objects.link(o); q=o.modifiers.new('r','REMESH'); q.mode='VOXEL'; q.voxel_size=cell; q.adaptivity=0; q=o.modifiers.new('s','SMOOTH'); q.factor=.5; q.iterations=it; q=o.modifiers.new('d','DECIMATE'); q.ratio=thin; bpy.context.view_layer.update()
     m=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); m.calc_loop_triangles(); r=np.array([v.co for v in m.vertices]),np.array([t.vertices for t in m.loop_triangles]); bpy.data.objects.remove(o); return r
 def horns(kind,H,head):
     out=[]
@@ -150,7 +195,7 @@ def horns(kind,H,head):
 def rest_dict(s):
     J={k:s[k] for k in('pelvis','spine','chest','neck1','neck2','head') }; tip={'nose':s['nose']}; ends={}
     if 'jaw' in s: J['jaw']=s['jaw']; ends['jaw']=s['chin']
-    for k,x in(('L',1),('R',-1)): m=lambda p:(p[0]*x,p[1],p[2]); J['ear'+k]=m(s['ear'][0]); ends['ear'+k]=m(s['ear'][1])
+    for k,x in(('L',1),('R',-1)) if 'ear' in s else (): m=lambda p:(p[0]*x,p[1],p[2]); J['ear'+k]=m(s['ear'][0]); ends['ear'+k]=m(s['ear'][1])
     for i in range(3): J[f'tail{i+1}']=s['tail'][i]; ends[f'tail{i+1}']=s['tail'][i+1]
     for l in('f','b'):
         for k,x in(('l',1),('r',-1)):
@@ -177,13 +222,15 @@ def bleed(a):
     for k in range(1,8):
         z=2**k; n=max(1,a.shape[0]//z); f=lambda x:np.asarray(Image.fromarray(x).resize((n,n),Image.BOX).resize(al.shape[::-1],Image.BILINEAR)); W=f(w); C=np.stack([f(c[...,i]) for i in range(3)],-1); q=(have<.5)&(W>.02); acc[q]=(C/np.maximum(W,1e-4)[...,None])[q]; have[q]=1
     return Image.fromarray(np.dstack([acc.clip(0,255).astype(np.uint8),al]),'RGBA')
-TONE=dict(deer=(.80,.92,.78),doe=(.82,1.0,.84),boar=(1.75,1.6,1.5)) # підправити барву атласу
+TONE=dict(deer=(.80,.92,.78),doe=(.82,1.0,.84),quilldog=(1.2,1.1,1.0,.36),ratwolf=(.95,.9,.85),shellback=(.78,.62,.48,.3)) # підправити барву атласу: множники й насиченість
 def atlas(name,imgs,size):
     L=[]
     for i in imgs:
         m=bpy.data.images[i]; w,h=m.size; a=np.array(m.pixels[:],np.float32).reshape(h,w,-1)[::-1]; a=(np.clip(a,0,1)*255).astype(np.uint8); L.append(bleed(a[...,:4]).resize((size,size),Image.LANCZOS))
-    S=Image.new('RGBA',(size*len(L),size)); [S.paste(m,(size*i,0)) for i,m in enumerate(L)]; al=np.array(S)[...,3]; S=S if name not in TONE else Image.fromarray(np.dstack([(np.asarray(S)[...,:3]*np.array(TONE[name])).clip(0,255).astype(np.uint8),al]),'RGBA'); S=S if (al<250).mean()>.02 and 'hair' in name else S.convert('RGB'); S.save(f'{OUT}/{name}.webp',quality=84,method=6,alpha_quality=80); return f'{name}.webp'
+    S=Image.new('RGBA',(size*len(L),size)); [S.paste(m,(size*i,0)) for i,m in enumerate(L)]; al=np.array(S)[...,3]; S=S if name not in TONE else Image.fromarray(np.dstack([((lambda a:(lambda g:g+(a-g)*(TONE[name]+(1,))[3])(a.mean(-1,keepdims=True))*np.array(TONE[name][:3]))(np.asarray(S)[...,:3].astype(float))).clip(0,255).astype(np.uint8),al]),'RGBA'); S=S if (al<250).mean()>.02 and 'hair' in name else S.convert('RGB'); S.save(f'{OUT}/{name}.webp',quality=84,method=6,alpha_quality=80); return f'{name}.webp'
 
+def norm(name,S,part):
+    if S.get('normal'): part['nor']=atlas(f'{name}_n',S['normal'],1024)
 class Pack:
     def __init__(s): s.b=b''; s.m={}
     def add(s,a): at=len(s.b); s.b+=a.tobytes(); s.b+=b'\0'*(-len(s.b)%4); return at
@@ -196,15 +243,32 @@ class Pack:
         for i in range(1,n): q[i]*=np.where((q[i]*q[i-1]).sum(1,keepdims=True)<0,-1,1)
         at=s.add(np.round(p*8000).astype('<i2')); s.add(np.round(q*32767).astype('<i2')); return dict(at=at,n=n,len=round((n-1)/FPS,4),speed=round(float(speed),3))
 K=Pack(); FILE=f'{OUT}/animals.bin'
+def keep_old():
+    """Коли перезбирають лише названих, решта переноситься зі старого файла без змін."""
+    raw=open(FILE,'rb').read(); n=struct.unpack('<I',raw[:4])[0]; old=json.loads(raw[4:4+n])['models']; B=raw[4+n:]; pad=lambda x:x+(-x%4)
+    for k,m in old.items():
+        if k in ONLY or k not in SPEC: continue
+        for p in m['parts']: z=pad(p['v']*6)+pad(p['v']*3)*2+p['v']*8+(pad(p['v']*4) if p['uv'] else 0)+pad(p['t']*6); p['at']=K.add(np.frombuffer(B[p['at']:p['at']+z],'u1'))
+        for c in m['clips'].values(): z=pad(c['n']*6)+c['n']*len(m['bones'])*8; c['at']=K.add(np.frombuffer(B[c['at']:c['at']+z],'u1'))
+        K.m[k]=m
+if ONLY and os.path.exists(FILE): keep_old()
 from recorded import bake_recorded
 for name,S in SPEC.items():
     if ONLY and name not in ONLY: continue
-    bpy.ops.wm.open_mainfile(filepath=f'{SRC}/{S["file"]}',use_scripts=False)
+    if S['file'].endswith('.obj'):
+        bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.wm.obj_import(filepath=f'{SRC}/{S["file"]}')
+        for q in S['atlas']+S.get('normal',[]): bpy.data.images.load(f'{SRC}/{os.path.dirname(S["file"])}/{q}').name=q
+    elif S['file'].endswith('.json'): bpy.ops.wm.read_factory_settings(use_empty=True)
+    else: bpy.ops.wm.open_mainfile(filepath=f'{SRC}/{S["file"]}',use_scripts=False)
     if bpy.context.mode!='OBJECT': bpy.ops.object.mode_set(mode='OBJECT')
     if S.get('rec'): K.m[name]=bake_recorded(name,S,K,globals()); continue
-    s=S['J']; f=s['face']; G=np.array([[f,0,0],[0,0,1],[0,f,0]],float) if f>0 else np.array([[-1,0,0],[0,0,1],[0,1,0]],float); G=np.array([[1,0,0],[0,0,1],[0,-1,0]],float) if f>0 else G
+    s=S['J']; f=s.get('face',1); G=np.array([[f,0,0],[0,0,1],[0,f,0]],float) if f>0 else np.array([[-1,0,0],[0,0,1],[0,1,0]],float); G=np.array([[1,0,0],[0,0,1],[0,-1,0]],float) if f>0 else G; G=np.array(s['axes'],float) if 'axes' in s else G
     Ps,Ts,Us,Ms=[],[],[],[]; n=0
-    for m in S['mesh']: o=bpy.data.objects[m]; P,T,U,M=grab(o,S['sub']); Ps.append(P@G.T); Ts.append(T+n); Us.append(U); Ms+=M; n+=len(P)
+    if 'thin' in S: # сітка з ours.mjs: проріджуємо, барви беремо з найближчих точок
+        from mathutils.kdtree import KDTree
+        q=json.load(open(f'{SRC}/{S["file"]}')); P0=np.array(q['P']).reshape(-1,3); C0=np.array(q['C']).reshape(-1,3); me=bpy.data.meshes.new('o'); me.from_pydata(P0.tolist(),[],np.array(q['T']).reshape(-1,3).tolist()); o=bpy.data.objects.new('o',me); bpy.context.scene.collection.objects.link(o); d=o.modifiers.new('d','DECIMATE'); d.ratio=S['thin']; bpy.context.view_layer.update()
+        e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles(); P=np.array([v.co for v in e.vertices]); T=np.array([t.vertices for t in e.loop_triangles]); Ps.append(P); Ts.append(T); Us.append(np.zeros((len(T),3,2))); Ms+=['']*len(T); kd=KDTree(len(P0)); [kd.insert(p,i) for i,p in enumerate(P0)]; kd.balance(); S['paint']=lambda c,kd=kd,C0=C0:C0[[kd.find(p/c['k']+c['o'])[1] for p in c['p']]]
+    for m in S.get('mesh',[]): o=bpy.data.objects[m]; P,T,U,M=grab(o,S['sub']); Ps.append(P@G.T); Ts.append(T+n); Us.append(U); Ms+=M; n+=len(P)
     if S.get('fuse'): Ps[0],Ts[0]=fuse(Ps[0],Ts[0],S['fuse']); Us[0]=np.zeros((len(Ts[0]),3,2)); Ms=['']*len(Ts[0])
     P,T,U=np.concatenate(Ps),np.concatenate(Ts),np.concatenate(Us); J,ends,tip=rest_dict(s); g=lambda d:{k:G@np.array(v,float) for k,v in d.items()}; J,ends,tip=g(J),g(ends),g(tip)
     if np.sign(J['fl1'][0])>0: # ліва нога в грі на -x
@@ -217,19 +281,21 @@ for name,S in SPEC.items():
         for sd in(-1,1): z=q[q[:,0]*sd>0]; c=(z.max(0)+z.min(0))/2; eyeP.append((c,np.linalg.norm(z-c,axis=1).max(),'#1a100a'))
     if S.get('eye'):
         y,z,r,col=S['eye']; bv=BVHTree.FromPolygons(P.tolist(),T.tolist()); eyeP=[]
-        for sd in(-1,1): c=fit(G@np.array([0,y,z])); h=bv.ray_cast(Vector((sd*2,c[1],c[2])),Vector((-sd,0,0)))[0]; eyeP.append((np.array(h)-np.array([sd*r*k*.78,0,0]),r*k,col))
+        for sd in(-1,1): c=fit(G@np.array([0,y,z]));  h=bv.ray_cast(Vector((sd*2,c[1],c[2])),Vector((-sd,0,0)))[0]; eyeP.append((np.array(h)-np.array([sd*r*k*.78,0,0]),r*k,col))
     eb=[e[0] for e in eyeP or []]
     if S.get('mold') or S.get('bend'):
         nE=len(eb); Q=np.concatenate([P,np.array(eb)]) if nE else P; WQ=np.concatenate([W,np.eye(len(names))[[names.index('head')]*nE]]) if nE else W; Q,J,ends,tip=bends(Q,WQ,names,J,{b:UP[b] for b in names},ends,tip,S.get('mold',{}),S.get('bend',{})); P=Q[:len(P)]; eb=list(Q[len(P):])
         dz=min(tip[l][1] for l in CHAIN)-.004; 
     if S.get('sculpt'): P=S['sculpt'](P,W,names,J,tip,H)
-    N=normals(P,T); ctx=dict(p=P,n=N,H=H,nose=tip['nose'],ear=J['head'][1],w=lambda *b:W[:,[names.index(x) for x in b if x in names]].sum(1)); w4,i4=top4(W); parts=[]
+    N=normals(P,T); ctx=dict(p=P,n=N,H=H,nose=tip['nose'],hump=J['fl1'][2],k=k,o=np.array([0,low,mid]),ear=J['head'][1],w=lambda *b:W[:,[names.index(x) for x in b if x in names]].sum(1)); w4,i4=top4(W); parts=[]
     if S.get('paint'):
         C=S['paint'](ctx); 
         for c in eb: C=lerp(C,hexc('#120d0a'),(eyeP[0][1]*1.75-np.linalg.norm(P-c,axis=1))/(eyeP[0][1]*.7))
+        if S.get('twin'):
+            P,T,C,W,names,J,ends,bd=twin(P,C,W,T,names,J,ends,tip,*S['twin']); N=normals(P,T); w4,i4=top4(W); eb=[bd(c,1,q) for q in(-1,1) for c in eb]; eyeP=eyeP*2
         parts.append(K.part(P,N,C**(1/2.2),w4,i4,T,None,'fur'))
     else:
-        tex=atlas(name,S['atlas'],1024); parts.append(K.part(*(lambda q:(q[0],q[1],q[2],q[3],q[4],q[5],q[6]))(split(P,N,np.ones_like(P),w4,i4,T,np.stack([U[...,0]%1.0001,1-U[...,1]%1.0001],-1))),'tex',tex))
+        tex=atlas(name,S['atlas'],1024); parts.append(K.part(*(lambda q:(q[0],q[1],q[2],q[3],q[4],q[5],q[6]))(split(P,N,np.ones_like(P),w4,i4,T,np.stack([U[...,0]%1.0001,1-U[...,1]%1.0001],-1))),'tex',tex)); norm(name,S,parts[-1])
     if S.get('hair'):
         L=[]; n=0
         for m in S['hair']['mesh']: p,t,u,_=grab(bpy.data.objects[m],0); L.append((fit(p@G.T),t+n,u)); n+=len(p)
@@ -245,11 +311,19 @@ for name,S in SPEC.items():
             q=slice(o,o+len(x[0])); m=x[0].mean(0)
             if (N[q]*(x[0]-m)).sum()<0: N[q]*=-1; z=(t[:,0]>=o)&(t[:,0]<o+len(x[0])); t[z]=t[z][:,::-1]
         parts.append(K.part(p,N,c,w,i,t,None,mat))
-    if ex: lump(ex,'eye')
+    if ex:
+        if S.get('twin'):
+            for q,x in enumerate(ex): ex[q]=(*x[:3],'head' if x[0].mean(0)[0]<0 else 'head_b')
+        lump(ex,'eye')
+    if S.get('tusks'): lump([tube([fit(np.array([x*sd,y,z])) for x,y,z in t],[.0105*k,.0095*k,.0065*k,.0015*k][-len(t):] if len(t)==4 else [.008*k,.0065*k,.0015*k],'#d6ccb0','head',8) for t in S['tusks'] for sd in(-1,1)],'horn')
+    if S.get('spines'):
+        q=S['spines']; L=spines(P,T,np.array([0,J['spine'][1],0]),q['n'],q['z'][0],q['z'][1],q['arc'],q['size'],q['colors'],q['lean'],wide=q['wide']); kd=BVHTree.FromPolygons(P.tolist(),T.tolist()); body=[names.index(b) for b in('pelvis','spine','chest')]
+        L=[(*x[:3],names[body[int(np.argmax(W[T[kd.find_nearest(Vector(L[i-i%2][0][:5].mean(0)))[2]][0]][body]))]]) for i,x in enumerate(L)]; lump(L,'horn')
     if name=='cow':
         c=np.array([0,P[(np.abs(P[:,2]-J['bl2'][2]+.1*H)<.05*H)&(np.abs(P[:,0])<.06*H)][:,1].min()+.03*H,J['bl2'][2]-.06*H]); u=ball(c,.095*H,'#cdb0a2','pelvis',12); u[0][:]=c+(u[0]-c)*np.array([1,.8,1.15]); lump([u]+[ball(c+np.array([a*.04,-.075,b*.045])*H,.017*H,'#b07f72','pelvis',6) for a in(-1,1) for b in(-1,1)],'horn')
     if S.get('horn')=='moose': lump(horns('moose',H,(eb[0]+eb[1])/2),'horn')
-    w=W[:,[names.index('spine')]].sum(1)>.5; half=float(np.abs(P[w][:,0]).max()) if w.any() else .2*H; b=Beast(J,{x:UP[x] for x in names},names,CHAIN,tip,dict(S.get('style',{}),half=half*.92))
-    K.m[name]=dict(bones=[dict(n=x,up=UP[x],at=[round(float(v),4) for v in J[x]]) for x in names],parts=parts,clips={c:K.clip(ground(v[0],P,w4,i4,J,UP,names,H),v[1]) for c,v in b.clips().items()})
+    w=W[:,[names.index('spine')]].sum(1)>.5; half=float(np.abs(P[w][:,0]).max()) if w.any() else .2*H; up2={x:UP[x] if x in UP else (UP[x[:-2]]+('_b' if UP[x[:-2]] in TWIN else '')) for x in names}; b=Beast(J,up2,names,CHAIN,tip,dict(S.get('style',{}),half=half*.92))
+    soft=W[:,[names.index(q) for q in('head','jaw') if q in names]].sum(1)<.3; still_of=lambda c:(P[soft],w4[soft],i4[soft]) if c=='die' and 'sink' in S['style'] else (P,w4,i4)
+    K.m[name]=dict(bones=[dict(n=x,up=up2[x],at=[round(float(v),4) for v in J[x]]) for x in names],parts=parts,clips={c:K.clip(ground(v[0],*still_of(c),J,up2,names,H),v[1]) for c,v in b.clips().items()})
     print(name,'точок',sum(p['v'] for p in parts),{c:(round(v['len'],2),v['speed']) for c,v in K.m[name]['clips'].items()})
 h=json.dumps(dict(models=K.m)).encode(); h+=b' '*(-len(h)%4); open(FILE,'wb').write(struct.pack('<I',len(h))+h+K.b); print(len(K.b)//1024,'КБ')

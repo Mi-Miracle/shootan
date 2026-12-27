@@ -130,7 +130,7 @@ float aN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix
  * Матеріал: [знімок, метрів на повтор, барва, сила рельєфу]. Чого тут немає, те малюють painters. Поки знімків не завантажено (тести, старі сторінки), теж вони.
  */
 const PHOTO = {
-  plasterW: ['plaster', 2.6, '#e6e0d0', 0.42], plasterY: ['plaster', 2.6, '#e0c078', 0.42], plasterB: ['plaster', 2.6, '#9db4b6', 0.42], brick: ['brick', 1.9, '#ffffff', 1], wood: ['wood', 1.15, '#ffffff', 1], planks: ['planks', 1.7, '#ffffff', 1], stone: ['stone', 1.9, '#ffffff', 1.1],
+  plasterW: ['plaster', 2.6, '#e6e0d0', 0.42], plasterY: ['plaster', 2.6, '#e0c078', 0.42], plasterB: ['plaster', 2.6, '#9db4b6', 0.42], brick: ['brick', 1.35, '#ffffff', 1], wood: ['wood', 1.15, '#ffffff', 1], planks: ['planks', 1.7, '#ffffff', 1], stone: ['stone', 1.9, '#ffffff', 1.1],
   floor: ['floor', 1.9, '#ffe9d2', 0.8], concrete: ['concrete', 3, '#d8d6cc', 0.9], ceil: ['ceil', 2.6, '#d2c9b6', 0.8], dirt: ['dirt', 2.6, '#ffffff', 1], roofR: ['tiles', 1.7, '#ffffff', 1.1], roofB: ['slate', 2.3, '#ffffff', 1], roofG: ['sheet', 2.2, '#9db59c', 1],
   metal: ['sheet', 2.4, '#d4dadb', 1], rust: ['rust', 3, '#ffffff', 1], panel: ['panel', 3, '#f2efe4', 1], balcony: ['balcony', 1.8, '#ffffff', 0.9], tar: ['tar', 4, '#ffffff', 1], asphalt: ['asphalt', 4, '#ffffff', 1],
 }, WALLS = new Map();

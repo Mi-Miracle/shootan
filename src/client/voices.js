@@ -33,6 +33,7 @@ export const VOICES = {
   glowdeer: { f: 178, size: 1.0, rough: 0.12, breath: 0.7, wet: 0, gain: 0.9 },
   ratwolf: { f: 760, size: 1.5, rough: 0.6, breath: 0.45, wet: 0.1, gain: 0.75 },
   humpbear: { f: 44, size: 0.6, rough: 0.85, breath: 0.7, wet: 0.4, gain: 1.2 },
+  shellback: { f: 92, size: 0.7, rough: 0.9, breath: 0.9, wet: 0.6, gain: 1.15 },
   quilldog: { f: 246, size: 1.15, rough: 0.7, breath: 0.8, wet: 0.1, gain: 0.95 },
   man: { f: 112, size: 1, rough: 0.08, breath: 0.1, wet: 0, gain: 1 },
 };
@@ -110,7 +111,7 @@ const CALLS = {
 };
 /* Мутовані звірі кричать як їхні предки, але своїм голосом. Двоголов виє у два горла: дрижання дає друге. */
 const twice = (l, trem) => l.map((q) => ({ ...q, trem: q.trem ?? trem }));
-Object.assign(CALLS, { twinwolf: { ...CALLS.wolf, idle: twice(CALLS.wolf.idle.map((q) => ({ ...q, trem: undefined })), [7.5, 0.09]), angry: twice(CALLS.wolf.angry, [13, 0.12]) }, blindboar: CALLS.boar, glowdeer: { ...CALLS.deer, idle: twice(CALLS.deer.idle, [3.2, 0.05]) }, ratwolf: { idle: CALLS.fox.scared, angry: CALLS.dog.angry.slice(1), scared: CALLS.dog.scared, death: DYING(1.4) }, humpbear: CALLS.bear, quilldog: CALLS.dog });
+Object.assign(CALLS, { twinwolf: { ...CALLS.wolf, idle: twice(CALLS.wolf.idle.map((q) => ({ ...q, trem: undefined })), [7.5, 0.09]), angry: twice(CALLS.wolf.angry, [13, 0.12]) }, blindboar: CALLS.boar, glowdeer: { ...CALLS.deer, idle: twice(CALLS.deer.idle, [3.2, 0.05]) }, ratwolf: { idle: CALLS.fox.scared, angry: CALLS.dog.angry.slice(1), scared: CALLS.dog.scared, death: DYING(1.4) }, humpbear: CALLS.bear, shellback: { ...CALLS.bear, idle: twice(CALLS.bear.idle ?? CALLS.bear.angry, [17, 0.2]), angry: twice(CALLS.bear.angry, [21, 0.24]) }, quilldog: CALLS.dog });
 export const CRIES = Object.keys(CALLS);
 /** Форми голосу на цей настрій: чим більше варіантів, тим менше повторів. */
 const shapes = (kind, mood) => CALLS[kind]?.[mood] ?? (CALLS[kind] ? CALLS[kind].idle ?? CALLS[kind].scared : MOODS[mood] ?? MOODS.idle);

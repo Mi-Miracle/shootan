@@ -15,7 +15,7 @@ class Beast:
         """Положення кісток тулуба за кутами A (світові нахили)."""
         P={}; T={}
         for b in s.order:
-            u=s.up[b]; T[b]=A.get(b,T[u] if u else 0.); P[b]=s.yz(s.J[b])+np.array([lift,fwd]) if not u else P[u]+turn(s.yz(s.J[b])-s.yz(s.J[u]),T[u])
+            u=s.up[b]; T[b]=A.get(b[:-2] if b.endswith('_b') else b,T[u] if u else 0.); P[b]=s.yz(s.J[b])+np.array([lift,fwd]) if not u else P[u]+turn(s.yz(s.J[b])-s.yz(s.J[u]),T[u])
         return P,T
     def leg(s,l,P,T,foot,bend,toe,A):
         """Ставить бабку в точку foot (y,z): bend нахил пʼясті, toe нахил копита."""
@@ -92,7 +92,7 @@ class Beast:
             t=i/(n-1); A=dict(E); m=np.sin(TAU*6*t); A['head']=E['head']+.035*m+.05*np.sin(TAU*t); A[s.neck[-1]]=E[s.neck[-1]]+.03*np.sin(TAU*t)
             if 'jaw' in s.J: A['jaw']=A['head']-.09*(1+m)
             F.append(s.still(A,low,0,{**{b:.16*np.sin(TAU*2*t+.7*k) for k,b in enumerate(s.tail)},'neck1':.12*np.sin(TAU*t)}))
-        out['eat']=(F,0); out['attack']=(s.strike(q.get('strike','snap')),0); out['die']=(s.fall(),0); return out
+        out['eat']=(F,0); out['attack']=(s.strike(q.get('strike','snap')),0); out['die']=(s.sink() if 'sink' in q else s.fall(),0); return out
     def strike(s,kind):
         n=int(.7*FPS)+1; F=[]; H=s.H
         for i in range(n):
@@ -111,6 +111,16 @@ class Beast:
                 for b in s.neck: A[b]=.12*w-.35*h
                 A['head']=.2*w-.12*h; A['jaw']=A['head']-(.55*sm(t/.28)*(1-sm((t-.42)/.08)))
             F.append(s.still({k:v for k,v in A.items() if k in s.J},-.07*H*w,(.07*w-.24*h)*H))
+        return F
+    def sink(s):
+        """Довгоногий не лягає на бік: ноги підламуються, тулуб осідає на землю і хилиться."""
+        n=int(1.1*FPS)+1; F=[]; H=s.H
+        for i in range(n):
+            t=i/(n-1); k=sm(t/.55)**1.4; e=sm((t-.4)/.6); A=dict(pelvis=.1*k,chest=-.12*k,spine=0.)
+            for b in s.neck: A[b]=.15*k+.35*e
+            A['head']=.3*k+.8*e; A['jaw']=.3*k+.45*e
+            for j,b in enumerate(s.tail): A[b]=.12*e*(j+1)
+            F.append(s.frame(A,-s.q['sink']*k+.02*np.exp(-((t-.6)/.05)**2),0,{'neck1':.35*e},.2*e,{l:((-.12 if l[0]=='f' else .16)*k,0,0,0) for l in LEGS}))
         return F
     def fall(s):
         n=int(1.1*FPS)+1; F=[]; H=s.H; half=s.q['half']; G=s.J['pelvis'][1]
@@ -134,7 +144,7 @@ def qrot(q,v): u=q[:3]; t=2*np.cross(u,v); return v+q[3]*t+np.cross(u,t)
 def qmul(a,b): return np.r_[a[3]*b[:3]+b[3]*a[:3]+np.cross(a[:3],b[:3]),a[3]*b[3]-a[:3]@b[:3]]
 def ground(F,P,w,i,J,up,order,H):
     """Піднімає кадри, де шкура провалилася під землю."""
-    s=slice(None,None,max(1,len(P)//900)); P,w,i=P[s],w[s],i[s]; k={b:n for n,b in enumerate(order)}; out=[]
+    s=slice(None,None,max(1,len(P)//4000)); P,w,i=P[s],w[s],i[s]; k={b:n for n,b in enumerate(order)}; out=[]
     for off,q in F:
         X={}; R={}; V=np.zeros_like(P)
         for b in order: u=up[b]; R[b]=q[k[b]] if not u else qmul(R[u],q[k[b]]); X[b]=J[b]+off if not u else X[u]+qrot(R[u],J[b]-J[u])

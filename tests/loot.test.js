@@ -16,6 +16,8 @@ const { MODELS, itemModel } = await import('../src/client/items3d.js');
 const { SUNDRY_HOLD, SUNDRY_LABELS, SUNDRY_MODELS, SUNDRY_POSE } = await import('../src/client/sundries3d.js');
 
 const fresh = () => { const w = new World({ seed: 5 }), p = w.addPlayer(1); w.zombies = []; w.animals = []; w.respawns = []; w.animalRespawns = []; w.storm.t = 1e9; w.weather.rain = 0; w.loot.clear(); return [w, p]; };
+/** Ставить гравця на рівне сухе місце: де він з'явився, залежить від випадку, а пляшка в море не горить. */
+const ashore = (w, p) => { const h = (x, z) => w.map.terrain.height(x, z); for (let i = 0; i < 6000; i++) { const x = p.x + Math.cos(i * 2.4) * i * 0.3, z = p.z + Math.sin(i * 2.4) * i * 0.3; if (h(x, z) > 2 && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => Math.abs(h(x + Math.cos(k) * 9, z + Math.sin(k) * 9) - h(x, z)) < 0.7) && !w.map.col.near(x, z, 9).length) return Object.assign(p, { x, z, y: h(x, z) }); } };
 const run = (w, s, f) => { for (let i = 0; i < s / TICK; i++) { w.step(TICK); f?.(); } };
 const have = (w, p, id, n = 1) => { const it = w.make(id, n); w.giveOrDrop(p, it); return it; };
 const pack = (w, p) => { p.gear.back = w.make('milpack'); p.gear.body = w.make('milcoat'); };
@@ -56,8 +58,8 @@ test('Граната рве, петарда лише гримить, пляшк�
   let [w, p] = fresh(); const far = (o, d) => Object.assign(o, { x: p.x, z: p.z - d, y: w.map.terrain.height(p.x, p.z - d) });
   throwIt(w, p, 'grenade', 0.3); const l = [...w.loot.values()].find((q) => q.it.item === 'grenade'); assert.ok(l?.fuse > 0, 'летить із запалом'); assert.ok(!w.nearbyLoot(p).includes(l), 'її не підібрати'); run(w, BLAST.grenade.fuse + 0.3); assert.ok(w.drainEvents().some((e) => e.type === 'boom' && e.kind === 'grenade')); assert.ok(![...w.loot.values()].some((q) => q.it.item === 'grenade'));
   p.hp = 100; p.cheat = undefined; throwIt(w, p, 'petard', -1.2); run(w, BLAST.petard.fuse + 0.5); assert.ok(p.hp > 95, 'петарда не ранить'); assert.ok(w.drainEvents().some((e) => e.type === 'boom'));
-  [w, p] = fresh(); p.hp = 100; throwIt(w, p, 'molotov', -1.2); run(w, 2); assert.equal(w.blazes.length, 1); Object.assign(p, { x: w.blazes[0].x, z: w.blazes[0].z, y: w.blazes[0].y }); run(w, 1); assert.ok(p.hp < 95, 'у своєму вогні гарячо'); far(p, 60); run(w, BLAST.molotov.burn + 1); assert.equal(w.blazes.length, 0);
-  [w, p] = fresh(); throwIt(w, p, 'smokecan', -1.2); run(w, BLAST.smokecan.fuse + 5); assert.equal(w.smokes.length, 1); const s = w.smokes[0]; assert.ok(smoked(w, { x: s.x - 12, y: s.y, z: s.z }, { x: s.x + 12, y: s.y, z: s.z })); assert.ok(!smoked(w, { x: s.x - 12, y: s.y, z: s.z + 20 }, { x: s.x + 12, y: s.y, z: s.z + 20 })); run(w, BLAST.smokecan.last); assert.equal(w.smokes.length, 0);
+  [w, p] = fresh(); ashore(w, p); p.hp = 100; throwIt(w, p, 'molotov', -1.2); run(w, 2); assert.equal(w.blazes.length, 1); Object.assign(p, { x: w.blazes[0].x, z: w.blazes[0].z, y: w.blazes[0].y }); run(w, 1); assert.ok(p.hp < 95, 'у своєму вогні гарячо'); far(p, 60); run(w, BLAST.molotov.burn + 1); assert.equal(w.blazes.length, 0);
+  [w, p] = fresh(); ashore(w, p); throwIt(w, p, 'smokecan', -1.2); run(w, BLAST.smokecan.fuse + 5); assert.equal(w.smokes.length, 1); const s = w.smokes[0]; assert.ok(smoked(w, { x: s.x - 12, y: s.y, z: s.z }, { x: s.x + 12, y: s.y, z: s.z })); assert.ok(!smoked(w, { x: s.x - 12, y: s.y, z: s.z + 20 }, { x: s.x + 12, y: s.y, z: s.z + 20 })); run(w, BLAST.smokecan.last); assert.equal(w.smokes.length, 0);
 });
 test('Без вогню пляшку не кинути', () => { const [w, p] = fresh(); for (const k of Object.keys(p.gear)) p.gear[k] = null; p.gear.carry = w.make('molotov'); p.held = null; w.step(TICK); w.action(1, { type: 'throw' }); assert.equal(p.gear.carry?.item, 'molotov'); });
 test('Моделі заряджених магазинів будуються для кожного набою', () => { for (const [id, d] of Object.entries(ITEMS)) if (d.cap) assert.ok(itemModel({ item: id, uid: 1, ammo: d.cap, att: {} }), id); });

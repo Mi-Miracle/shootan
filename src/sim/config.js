@@ -95,8 +95,10 @@ export const HUNT = { snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
 // slack: скільки можна не підмотувати; snap: скільки волосіні забирає обрив, wear, wearKg: знос за кожну рибу; net: до якої відстані риба сама йде в садок; trap: секунд, поки верша наловить
 export const FISHING = { bite: [9, 26], bait: 0.45, float: 1.6, window: 1.3, lure: 0.55, snag: 0.05, calm: [1.6, 3.6], run: [0.8, 1.9], reel: 1.25, reach: 22, breath: 9, slack: 3.2, snap: 34, wear: 2.5, wearKg: 5, rod: 7, rodCatch: 0.6, net: 6, trap: [220, 460], trapWear: 14 };
 // Сон: годин щонайбільше вдень, коли вставати, за годину: голод, спрага, здоров'я, кров; quiet: зомбі ближче не дадуть заснути
-/** Побут: дріт генератора дістає на cable м, charge і fridge частка заряду за ігрову годину, gas секунд горить балон, cooler: у сумці-холодильнику їжа старіє вдвічі повільніше, rest: сидячи сили вертаються швидше, очі над сидінням. */
-export const HOUSE = { cable: 14, charge: 0.25, fridge: 0.022, gas: 2700, flame: 60, cooler: 0.5, rest: 1.8, sitEye: 0.72, lieEye: 0.24 };
+/** Дроти: len довжина подовжувача, aim як близько до вилки треба дивитися, gen скільки ват тягне генератор, далі хто скільки бере. */
+export const WIRE = { len: 16, aim: 0.09, gen: 3000, car: 2200, charger: 300, fridge: 150, bulb: 60 };
+/** Побут: charge і fridge частка заряду за ігрову годину, gas секунд горить балон, cooler: у сумці-холодильнику їжа старіє вдвічі повільніше, rest: сидячи сили вертаються швидше, очі над сидінням. */
+export const HOUSE = { charge: 0.25, fridge: 0.022, gas: 2700, flame: 60, cooler: 0.5, rest: 1.8, sitEye: 0.72, lieEye: 0.24 };
 export const SLEEP = { nap: 3, wake: 6.5, food: 2.4, water: 3.1, hp: 7, blood: 4, quiet: 35, fall: 4.5, beds: ['bed', 'cot', 'medbed', 'sofa', 'mattress', 'gurney'] };
 // Куди сягає рука по гілки й каміння: скільки дає один кущ чи камінь, за скільки секунд відростає (знаходиться) знову
 export const FORAGE = { bush: { item: 'stick', n: 1, max: 3, time: 1.7 }, rock: { item: 'stone', n: 2, max: 10, time: 1.5 }, appletree: { item: 'apple', n: 2, max: 8, time: 1.4 }, peartree: { item: 'pear', n: 2, max: 8, time: 1.4 }, cherrytree: { item: 'cherry', n: 5, max: 20, time: 1.6 }, plumtree: { item: 'plum', n: 4, max: 16, time: 1.5 }, wild: 1.3, regrow: 1800 };

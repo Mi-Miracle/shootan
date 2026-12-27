@@ -46,7 +46,7 @@ test('Акумулятор: видно під капотом, знімаєтьс
   const [w, p, v] = yard(); v.open = { hood: true }; const it = v.att.battery; it.charge = 0.4; p.gear.carry = null; look(w, p, v, 'battery'); assert.match(portPlan(p, v, 'battery').sub, /40%/); e(w); wait(w, FLUID.clamp + 0.1); assert.equal(v.att.battery, null); assert.equal(p.gear.carry, it); assert.match(carTrouble(v), /акумулятора/);
   look(w, p, v, 'battery'); e(w); wait(w, FLUID.clamp + 0.1); assert.equal(v.att.battery, it); assert.equal(p.gear.carry, null); assert.equal(carTrouble(v), null); w.action(1, { type: 'cap', uid: v.uid, what: 'battery' }); wait(w, 2); assert.equal(v.att.battery, it);
 });
-test('Електричну Тихоню заряджають: генератор поруч, акумулятор у руках, заправка', async () => {
+test('Електричну Тихоню заряджають: дріт (wires.test.js), акумулятор у руках, заправка', async () => {
   const [w, p, v] = yard('hybrid'), T = VEHICLES.hybrid.tank; v.fuel = 5; assert.equal(look(w, p, v, 'fuel')?.kind, 'port'); assert.equal(portPlan(p, v, 'fuel', w).do, 'none', 'розетки немає'); const b = w.make('battery'); b.charge = 1; p.gear.carry = b; look(w, p, v, 'fuel'); e(w); assert.ok(Math.abs(v.fuel - 5 - T * FLUID.pass) < 0.5, `${v.fuel}`); assert.ok(b.charge < 0.06); p.gear.carry = null;
   const { stepFluids } = await import('../src/sim/fluids.js'); v.plug = true; const f = v.fuel; stepFluids(w, v, 1); assert.equal(v.fuel, f, 'без струму не заряджається'); w.loot.clear(); const hp = v.hp; v.water = 0; v.oil = 0; w.enterCar(p, v); await rev(w, v, 200); assert.ok(!v.boiled && v.hp === hp, 'ні води, ні мастила не треба'); v.cut = false; const g = v.fuel; w.setInput(1, { mz: 1 }); step(w, 400); assert.ok(v.fuel < g, `їзда бере заряд: ${v.speed}`);
 });

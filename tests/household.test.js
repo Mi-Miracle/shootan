@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { ZoneMap } from '../src/sim/zone.js';
-import { HOUSE, TICK } from '../src/sim/config.js';
+import { TICK } from '../src/sim/config.js';
 import { ITEMS } from '../src/sim/items.js';
 import { REST, SPOIL } from '../src/sim/homeware.js';
 import { coldBy, eyeOf, freshFor } from '../src/sim/household.js';
@@ -40,13 +40,13 @@ test('Їжа псується, а в холодильнику зі струмо�
 });
 test('Дім: генератор, холодильник, зарядка й плитка з рук; розібране вертається тією самою річчю', () => {
   const [w, p] = fresh(), b = settle(w, p); assert.ok(b); const gen = place(w, p, 'genset', b), fr = place(w, p, 'minifridge', b), ch = place(w, p, 'charger', b), st = place(w, p, 'gasstove', b); assert.deepEqual([gen, fr, ch, st].map((f) => f.kind), ['gen', 'fridge', 'charger', 'stove']);
-  const box = w.boxes.get(`fort:${fr.id}`); assert.equal(coldBy(w, box), null); gen.fuel = 20; gen.on = true; assert.equal(coldBy(w, box), 'gen'); ch.bat = w.make('battery', 1, { charge: 0.1 }); for (let i = 0; i < 6; i++) { w.time += 1; w.larderIn = 0; run(w, TICK); } assert.ok(ch.bat.charge > 0.8, `${ch.bat.charge}`);
+  const box = w.boxes.get(`fort:${fr.id}`); assert.equal(coldBy(w, box), null); gen.fuel = 20; gen.on = true; assert.equal(coldBy(w, box), null, 'не ввімкнено'); for (const f of [fr, ch]) w.wires.push({ id: w.newId(), a: `f${gen.id}`, b: `f${f.id}`, at: {}, pts: [], len: 30 }); assert.equal(coldBy(w, box), 'gen'); ch.bat = w.make('battery', 1, { charge: 0.1 }); for (let i = 0; i < 6; i++) { w.time += 1; w.larderIn = 0; run(w, TICK); } assert.ok(ch.bat.charge > 0.8, `${ch.bat.charge}`);
   assert.ok(w.fires.some((f) => f.fort === st.id && f.gas)); assert.ok(homeOf(w, p)); put(p, st.x, st.y, st.z); p.gear.back && (p.gear.back.cargo = []); w.action(1, { type: 'raze', id: st.id }); run(w, 5.5); assert.ok(!w.fires.some((f) => f.fort === st.id)); assert.ok([...w.loot.values()].some((l) => l.it.item === 'gasstove') || JSON.stringify(p.gear).includes('gasstove'));
   const v = JSON.parse(JSON.stringify(w.save())), [w2] = fresh(); assert.ok(w2.load(v)); assert.equal(w2.forts.filter((f) => f.item).length, 3);
 });
 test('Сісти, встати, лягти спати; двоє на одне місце не сядуть', () => {
   const [w, p] = fresh(), o = beside(w, p, 'chair') ?? beside(w, p, 'sofa') ?? beside(w, p, 'armchair'); assert.ok(o, 'є на чому сидіти'); const x = p.x, z = p.z; w.interact(p); assert.equal(p.sit?.id, o.id); assert.ok(eyeOf(p) > 0.9 && eyeOf(p) < 1.4); run(w, 1); assert.ok(Math.hypot(p.x - o.x, p.z - o.z) < 1);
   const q = w.addPlayer(2); put(q, x, p.y, z); w.interact(p); assert.ok(p.sit); w.setInput(1, { mz: 1, yaw: p.yaw }); run(w, 0.5); assert.ok(!p.sit); w.setInput(1, {}); w.players.delete(2);
-  const bed = beside(w, p, 'bed'); assert.ok(bed); p.food = p.water = 90; p.warmth = 80; w.weather.rain = 0; w.interact(p); assert.ok(p.sit.lie); assert.equal(p.action?.type, 'sleep'); const t = w.time; run(w, 6); assert.ok(w.time > t + 1, 'проспав'); for (const k of Object.keys(REST)) assert.ok(REST[k].h > 0); assert.ok(HOUSE.cable > 5);
+  const bed = beside(w, p, 'bed'); assert.ok(bed); p.food = p.water = 90; p.warmth = 80; w.weather.rain = 0; w.interact(p); assert.ok(p.sit.lie); assert.equal(p.action?.type, 'sleep'); const t = w.time; run(w, 6); assert.ok(w.time > t + 1, 'проспав'); for (const k of Object.keys(REST)) assert.ok(REST[k].h > 0);
 });
 test('Механік продає побутове й заправляє балон', () => { const [w, p] = fresh(); for (const id of ['gascyl', 'genset', 'charger']) assert.ok(TRADERS.mech.sure.some(([i]) => i === id)); p.gear.carry = w.make('gascyl', 1, { left: 0.2 }); assert.ok(services(w, p, { kind: 'mech', id: 'x', x: p.x, y: p.y, z: p.z }).some((s) => s.id === 'gas' && s.cost > 0)); });

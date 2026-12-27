@@ -5,6 +5,7 @@ import { lit } from '../sim/base.js';
 import { P, ball, box, cyl, merge, torus } from './parts.js';
 import { propMats } from './props3d.js';
 import { HOMEWARE, genset, standStove } from './homeware3d.js';
+import { stripGeo } from './wires3d.js';
 import { itemModel } from './items3d.js';
 
 /* Власний дім на екрані: скриня, дошки на вікнах, двері, ворота, генератор, лампи, побутові речі (моделі в homeware3d.js). Правила в sim/base.js. Світло: сталі два PointLight на найближчі лампи, щоб матеріали не перезбиралися. */
@@ -25,7 +26,7 @@ function boards(w, h, seed) {
 const FIXED = {
   /** Велика дорожня скриня: дошки, залізні пасмуги, замок, ручки. */
   chest: () => merge([...n(4, (i) => b('wood', 0.98, 0.105, 0.56, W[i], [0, 0.09 + i * 0.108, 0], undefined, 0.006)), ...n(7, (i) => { const a = -H + (i + 0.5) * Math.PI / 7; return b('wood', 0.98, 0.135, 0.026, W[(i * 3) % 4], [0, 0.475 + Math.cos(a) * 0.13, Math.sin(a) * 0.265], [a + H, 0, 0], 0.003); }), ...[-0.34, 0.34].flatMap((x) => [b('metal', 0.05, 0.45, 0.575, DK, [x, 0.25, 0], undefined, 0.004), ...n(7, (i) => { const a = -H + (i + 0.5) * Math.PI / 7; return b('metal', 0.05, 0.14, 0.012, DK, [x, 0.48 + Math.cos(a) * 0.14, Math.sin(a) * 0.278], [a + H, 0, 0]); })]), b('metal', 0.11, 0.13, 0.03, '#8d8468', [0, 0.43, 0.292], undefined, 0.006), P('metal', torus(0.03, 0.007, 16, Math.PI), IR, [0, 0.365, 0.306], [0, 0, Math.PI]), b('metal', 0.075, 0.07, 0.03, '#a58c4a', [0, 0.335, 0.308], undefined, 0.006), ...[-1, 1].map((s) => P('metal', torus(0.075, 0.011, 16, Math.PI), IR, [s * 0.505, 0.33, 0], [0, H, Math.PI]))]),
-  gen: () => merge(genset()), stove: () => merge(standStove()), fridge: () => merge(HOMEWARE.minifridge()), charger: () => merge(HOMEWARE.charger()),
+  gen: () => merge(genset()), stove: () => merge(standStove()), fridge: () => merge(HOMEWARE.minifridge()), charger: () => merge(HOMEWARE.charger()), strip: stripGeo,
   /** Охоронний пристрій: польова тринога, зелений ящик із приладом, антена й дріт у землю. */
   ward: () => merge([...[0, 1, 2].map((i) => { const a = i * Math.PI * 2 / 3 + 0.5; return P('metal', cyl(0.014, 0.018, 0.78, 10), DK, [Math.cos(a) * 0.15, 0.36, Math.sin(a) * 0.15], [Math.sin(a) * 0.4, 0, -Math.cos(a) * -0.4]); }), ...[0, 1, 2].map((i) => { const a = i * Math.PI * 2 / 3 + 0.5; return P('matte', cyl(0.035, 0.04, 0.02, 14), '#1c1c1d', [Math.cos(a) * 0.29, 0.01, Math.sin(a) * 0.29]); }), P('metal', cyl(0.05, 0.05, 0.05, 18), DK, [0, 0.71, 0]),
     b('metal', 0.36, 0.3, 0.22, '#4c5638', [0, 0.88, 0], undefined, 0.016), b('metal', 0.37, 0.02, 0.23, '#3b442c', [0, 0.985, 0], undefined, 0.004), b('matte', 0.25, 0.17, 0.012, '#23261f', [-0.035, 0.885, 0.112], undefined, 0.006), b('matte', 0.13, 0.05, 0.006, '#93a56a', [-0.085, 0.94, 0.12], undefined, 0.003), ...n(12, (i) => b('matte', 0.022, 0.017, 0.01, '#c9c3ae', [0.018 + (i % 3) * 0.03, 0.945 - Math.floor(i / 3) * 0.026, 0.121], undefined, 0.002)), ...[0, 1].map((i) => P('metal', cyl(0.013, 0.013, 0.02, 14), '#8d8f8a', [-0.115 + i * 0.05, 0.86, 0.122], [H, 0, 0])), P('metal', cyl(0.017, 0.017, 0.02, 16), '#8f3a24', [0.14, 0.82, 0.115], [H, 0, 0]),
@@ -47,7 +48,7 @@ export class BaseView {
     if (f.kind === 'door' || f.kind === 'gate') {
       const two = f.kind === 'gate', in_ = two ? 0.11 : 0.07, L = (f.w - in_ * 2) / (two ? 2 : 1) - 0.01, T = f.h - (two ? 0.05 : 0.09); root.add(mesh(`j${two}${w}${h}`, () => (two ? post : jamb)(f.w, f.h)));
       v.leaves = (two ? [1, -1] : [1]).map((s) => { const m = mesh(`l${two}${s}${w}${h}`, () => leaf(L, T, s, two)); m.position.set(-s * (f.w / 2 - in_), 0.015, 0); m.userData.s = s; root.add(m); return m; });
-    } else if (f.kind === 'boards') root.add(mesh(`b${w}${h}${f.id % 5}`, () => boards(f.w, f.h, f.id % 5))); else { root.add((v.body = mesh(f.kind, FIXED[f.kind]))); if (f.kind === 'ward') { v.led = new THREE.Mesh(LED, GREEN); v.led.position.set(0.14, 0.945, 0.12); root.add(v.led); } if (f.kind === 'bulb') { v.glass = new THREE.Mesh(GLASS, OFF); root.add(v.glass); } }
+    } else if (f.kind === 'boards') root.add(mesh(`b${w}${h}${f.id % 5}`, () => boards(f.w, f.h, f.id % 5))); else { root.add((v.body = mesh(f.kind, FIXED[f.kind]))); if (f.kind === 'strip') { v.pilot = new THREE.Mesh(LED, DARK); v.pilot.position.set(0.203, 0.058, 0); v.pilot.scale.setScalar(0.7); root.add(v.pilot); } if (f.kind === 'ward') { v.led = new THREE.Mesh(LED, GREEN); v.led.position.set(0.14, 0.945, 0.12); root.add(v.led); } if (f.kind === 'bulb') { v.glass = new THREE.Mesh(GLASS, OFF); root.add(v.glass); } }
     this.scene.add(root); this.live.set(f.id, v); return v;
   }
   /** Коробка коду на дверях чи скрині: з'являється разом із замком. */
@@ -72,6 +73,7 @@ export class BaseView {
       const d = Math.hypot(f.x - cam.x, f.z - cam.z); if (d > 160) continue; ids.add(f.id); const v = this.live.get(f.id) ?? this.build(f);
       if (v.leaves) { v.a += ((f.open ? 1 : 0) - v.a) * Math.min(1, dt * 7); for (const m of v.leaves) m.rotation.y = v.a * 1.75 * (f.side ?? 1) * m.userData.s; }
       if (v.lock !== !!f.lock) { v.lock = !!f.lock; this.pad(v, f); } if (v.led) v.led.material = t % 1.6 < 0.2 ? DARK : f.lock ? GREEN : RED; if (v.locks) for (const q of v.locks) q.children[0].material = f.lock === 'new' ? t % 0.8 < 0.4 ? DARK : GREEN : f.open && f.kind !== 'chest' ? GREEN : RED;
+      if (v.pilot) v.pilot.material = !f.off && lit(world, f) ? RED : DARK;
       if (v.glass) { const l = lit(world, f); v.glass.material = l ? ON : OFF; if (l) on.push([d + Math.abs(f.y - cam.y - 1) * 3, f]); }
       if (f.kind === 'charger' && v.had !== !!f.bat) { v.had = !!f.bat; if (v.bat) { v.root.remove(v.bat); v.bat = null; } if (f.bat) { v.bat = itemModel({ item: 'battery', att: {} }); v.bat.position.set(0.3, 0, 0.02); v.root.add(v.bat); } }
       if (f.kind === 'gen') { v.body.position.set(f.on ? Math.sin(t * 91) * 0.0025 : 0, f.on ? Math.abs(Math.sin(t * 73)) * 0.003 : 0, 0); if (f.on && d < 34 && tick) { const p = { x: f.x, y: f.y + 0.4, z: f.z }; sound.hiss(0.09, 150 + Math.random() * 40, 0.22, { type: 'bandpass', end: 105, pos: p, range: 32 }); if (Math.random() < 0.12) fx.smoke(f.x, f.y + 0.4, f.z, '#8b8c8d', 0.12, 1.2, 0.5, 0.16); } }

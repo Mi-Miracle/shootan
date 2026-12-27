@@ -1,5 +1,6 @@
 /*
- * Ютуб у магнітолі. Програвач це звичайна вбудована сторінка в рамці (iframe): чужий код живе лише в ній і до гри не дістається, а розмовляємо з нею повідомленнями.
+ * Ютуб у магнітолі. У власній програмі гри (window.desktop.tube) це справжня сторінка Ютубу: TubePage, тег webview, правила для нього в tools/app/main.mjs. У браузері сайт показати себе всередині гри не дає, там лише програвач за посиланням: Tube.
+ * Програвач це звичайна вбудована сторінка в рамці (iframe): чужий код живе лише в ній і до гри не дістається, а розмовляємо з нею повідомленнями.
  * Що грає й відколи, лежить у v.radio (vid, t0), тож у всіх, хто сидить в авто, той самий ролик. Чути лише в салоні. Де є монітор (TRIMS.era 'new'), рамка лягає просто на нього, інакше її видно тільки в меню авто.
  * Перелік роликів у кожного гравця свій, лежить у браузері.
  */
@@ -51,5 +52,30 @@ export class Tube {
     if (spot.rect) { const { left, top, width } = spot.rect; S.transform = `translate(${left}px, ${top}px) scale(${width / W})`; } else S.transform = `matrix3d(${warp(W, H, spot.quad).map((n) => +n.toFixed(9)).join()})`;
   }
 }
+/** Що робиться на сторінці: рядок виконує вона сама. full: ролик на весь екран монітора. */
+const LOOK = (vol, full) => `(() => { const v = document.querySelector('video.html5-main-video, #movie_player video, video'), h = document.documentElement; h.classList.toggle('shutan-full', ${!!full} && !!v && /[?&]v=|\\/shorts\\//.test(location.href)); if (v && Math.abs(v.volume - ${vol}) > 0.01) v.volume = ${vol}; return v ? { at: v.currentTime, len: Number.isFinite(v.duration) ? v.duration : 0, still: v.paused, name: document.title.replace(/^\\(\\d+\\) /, '').replace(/ - YouTube$/, '') } : null; })()`;
+const FULL = 'html.shutan-full, html.shutan-full body { overflow: hidden !important; } html.shutan-full #movie_player { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 99999 !important; background: #000 !important; } html.shutan-full #movie_player video { width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: contain !important; } html.shutan-full #masthead-container, html.shutan-full ytd-popup-container { display: none !important; }';
+const HOME = 'https://www.youtube.com/', watch = (id, t = 0) => `${HOME}watch?v=${id}${t > 3 ? `&t=${Math.floor(t)}s` : ''}`;
+export class TubePage {
+  /** act: дія гравця; key: клавіша, яку натиснули, коли курсор був у сторінці. */
+  constructor(root, act, key) { this.box = Object.assign(document.createElement('div'), { className: 'tubebox', hidden: true }); root.append(this.box); this.act = act; this.f = null; this.w = this.h = 0; window.desktop.tube(key); }
+  run(js) { if (this.ready) this.f.executeJavaScript(js).catch(() => {}); }
+  go(what) { if (!this.ready) return; if (what === 'back') { if (this.f.canGoBack()) this.f.goBack(); } else if (what === 'home') this.f.loadURL(HOME).catch(() => {}); else if (what === 'next') this.run('document.querySelector(".ytp-next-button")?.click()'); else if (what === 'play') this.run('(() => { const v = document.querySelector("video"); if (v) v.paused ? v.play() : v.pause(); })()'); }
+  open(vid, from) {
+    this.close(); const f = (this.f = document.createElement('webview')); this.ready = false; this.next = 0; Object.assign(TUBE, { state: 'wait', name: '', at: from, len: 0 }); f.setAttribute('partition', 'persist:tube'); f.setAttribute('src', vid ? watch(vid, from) : HOME); this.at = vid;
+    const seen = (e) => { if (e.isMainFrame === false) return; const id = /[?&]v=|\/shorts\//.test(e.url) ? tubeId(e.url) : null; if (!id || id === this.at) return; this.at = id; if (this.mine) this.act({ type: 'cabin', do: 'radio', what: 'tube', id }); };
+    f.addEventListener('dom-ready', () => { this.ready = true; f.insertCSS(FULL).catch(() => {}); }); f.addEventListener('did-navigate', seen); f.addEventListener('did-navigate-in-page', seen); f.addEventListener('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) TUBE.state = 'mute'; }); f.addEventListener('did-start-loading', () => { if (TUBE.state === 'mute') TUBE.state = 'wait'; }); this.box.replaceChildren(f);
+  }
+  close() { if (!this.f) return; this.f.remove(); this.f = null; this.ready = false; this.box.hidden = true; this.uid = null; TUBE.state = 'off'; }
+  /** Ті самі дані, що й у Tube.update; uid: авто, у якому сидимо. */
+  update(r, ticks, { mine = true, volume = 1, spot = null, uid = 0 } = {}, dt = 0) {
+    if (!r) { if (this.f && this.mine && this.at) this.left = { id: this.at, at: TUBE.at }; return this.close(); } this.mine = mine;
+    if (!this.f || this.uid !== uid) { const back = r.vid && this.left?.id === r.vid ? this.left.at : 0; this.open(r.vid ?? null, mine ? back : Math.max(0, ticks - (r.t0 ?? 0))); this.uid = uid; } else if (r.vid && r.vid !== this.at && !mine) { this.at = r.vid; if (this.ready) this.f.loadURL(watch(r.vid, Math.max(0, ticks - (r.t0 ?? 0)))).catch(() => {}); }
+    const B = this.box, S = B.style, vol = Math.round(Math.max(0, Math.min(1, volume)) * 100) / 100, R = spot?.rect, [w, h] = R ? [Math.round(R.width), Math.round(R.height)] : [960, 540]; B.hidden = false; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; S.width = `${w}px`; S.height = `${h}px`; }
+    if (this.ready && (this.next -= dt) < 0) { this.next = 0.5; const f = this.f; f.executeJavaScript(LOOK(vol, !R)).then((q) => { if (this.f !== f) return; if (!q) { if (TUBE.state !== 'mute') TUBE.state = 'page'; return; } Object.assign(TUBE, { state: q.still ? 'still' : 'on', at: +q.at || 0, len: +q.len || 0, name: String(q.name ?? '').slice(0, 120) }); }).catch(() => {}); }
+    B.classList.toggle('panel', !!R); if (!spot) { S.visibility = 'hidden'; return; } S.visibility = 'visible'; S.transform = R ? `translate(${Math.round(R.left)}px, ${Math.round(R.top)}px)` : `matrix3d(${warp(w, h, spot.quad).map((n) => +n.toFixed(9)).join()})`;
+  }
+}
+export const hasPage = () => typeof globalThis.window?.desktop?.tube === 'function';
 /** Напис про ролик для магнітоли. */
-export const tubeWord = () => ({ off: '', wait: 'Завантажую ролик...', still: 'Зупинено: натисни на ролик у меню авто', bad: 'Цей ролик не дозволяють показувати поза сайтом, вибери інший', mute: 'Немає зв\'язку з Ютубом', on: '' })[TUBE.state] ?? '';
+export const tubeWord = () => ({ off: '', wait: 'Завантажую ролик...', page: 'Вибери ролик на сторінці', still: hasPage() ? 'Пауза' : 'Зупинено: натисни на ролик у меню авто', bad: 'Цей ролик не дозволяють показувати поза сайтом, вибери інший', mute: 'Немає зв\'язку з Ютубом', on: '' })[TUBE.state] ?? '';

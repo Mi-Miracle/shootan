@@ -26,8 +26,10 @@ export const RECIPES = {
   homeboards: { cat: 'home', name: 'Забити вікно', need: { board: 3, nails: 6 }, tool: 'hammer', fort: 'boards', time: 4, about: 'Стань перед вікном. Ні погляд, ні заграва крізь дошки не дістануть' },
   homedoor: { cat: 'home', name: 'Двері на завісах', need: { board: 6, nails: 6, scrap: 1 }, tool: 'hammer', fort: 'door', time: 7, about: 'Стань навпроти прорізу. Зачинені двері зомбі не відчинить' },
   homegate: { cat: 'home', name: 'Ворота', need: { board: 8, scrap: 5, nails: 10 }, tool: 'hammer', fort: 'gate', time: 10, about: 'Для широкого проїзду: у паркані, гаражі чи стодолі. Авто проходить' },
-  homegen: { cat: 'home', name: 'Генератор', need: { gen: 1, plug: 1, scrap: 6, wire: 2 }, tool: 'toolbox', fort: 'gen', time: 12, about: 'Дає світло лампам дому. Пальне з каністри, бак на сорок літрів' },
-  homebulb: { cat: 'home', name: 'Лампа на стелю', need: { bulb: 1, wire: 1 }, fort: 'bulb', time: 3, about: 'Висне над тобою й світить, поки працює генератор' },
+  homegen: { cat: 'home', name: 'Генератор', need: { gen: 1, plug: 1, scrap: 6, wire: 2 }, tool: 'toolbox', fort: 'gen', time: 12, about: 'Дає струм усьому, що ввімкнено в нього дротами. Пальне з каністри, бак на сорок літрів' },
+  homebulb: { cat: 'home', name: 'Лампа на стелю', need: { bulb: 1, wire: 1 }, fort: 'bulb', time: 3, about: 'Висне над тобою, шнур спускається стіною. Увімкни в нього подовжувач від генератора чи розеткового блока' },
+  cable: { cat: 'home', name: 'Подовжувач', need: { wire: 3, tape: 1 }, out: ['cable', 1], time: 5, about: 'Шістнадцять метрів дроту з вилками. Візьми в руки, увімкни в генератор, розетковий блок чи лампу, донеси другий кінець і ввімкни там' },
+  powerstrip: { cat: 'home', name: 'Розетковий блок', need: { board: 1, wire: 2, scrap: 1, tape: 1 }, tool: 'screw', out: ['powerstrip', 1], time: 6, about: 'П\'ять гнізд і вимикач. Постав удома чи на подвір\'ї: так струм розходиться на кілька речей і тягнеться далі' },
   homeward: { cat: 'home', name: 'Охоронний пристрій', need: { circuit: 3, wire: 3, cells: 4, scrap: 4 }, tool: 'screw', fort: 'ward', time: 12, about: 'Робить дім і шість метрів довкола приватними: чужий не зайде, не відчинить і нічого не візьме, зомбі й звірі теж лишаться за межею. Друзів пускає код' },
   // Вогонь і табір
   fire: { cat: 'fire', name: 'Вогнище', need: { wood: 3, matches: 1 }, place: true, time: 3, about: 'Гріє, сушить, відлякує звірів. Далі його можна обкласти камінням, поставити рожен або скласти піч' },

@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { ITEMS, fed, magFor } from '../src/sim/items.js';
 import { LOADING } from '../src/sim/config.js';
 import { Icons, makeEnv, itemModel } from '../src/client/items3d.js';
+import { loadPeople } from '../src/client/people.js';
 import { Human, zombieLook, handGeo, skinMat } from '../src/client/human.js';
+await loadPeople();
 const magIn = (id, ammo = 5) => (ITEMS[id] && fed(id) ? { mag: { item: magFor(id), ammo } } : {});
 const lazy = import.meta.glob('../src/client/{vehicles3d,props3d,animals3d}.js');
 const v = new URLSearchParams(location.search).get('v') ?? 'items', t0 = performance.now();
@@ -32,6 +34,10 @@ if (v === 'women') { // &near=1 обличчя, &z=1 зомбі, &back=1 зі с
 if (v === 'zombies') { // види, тоді роботи; &dead=1: лежать
   const { Body, ZombieView } = await import('../src/client/zombies3d.js'), t1 = performance.now(); new ZombieView(s); console.log('zombies', Math.round(performance.now() - t1)); const A = (o) => Object.fromEntries(Object.entries(o).map(([k, i]) => [k, { item: i }])), dead = new URLSearchParams(location.search).get('dead');
   [['walker', 0, {}], ['runner', 3, {}], ['crawler', 5, {}], ['screamer', 1, {}], ['brute', 4, {}], ['toxic', 2, {}], ['walker', 6, A({ body: 'hoodie', back: 'schoolbag', head: 'cap' })], ['walker', 7, A({ body: 'jacket', back: 'backpack', head: 'beanie' })], ['walker', 8, A({ body: 'milcoat', head: 'helmet', vest: 'platevest', back: 'milpack' })], ['brute', 9, A({ head: 'cap' })], ['walker', 10, A({ face: 'mask' })], ['toxic', 11, A({ face: 'gasmask' })]].forEach(([kind, look, att], i) => { const z = { id: i + 1, kind, look, att, x: ((i % 6) - 2.5) * 1.15, y: 0, z: i > 5 ? -1.6 : 0.9, yaw: i % 2 ? 0.35 : -0.3, state: dead ? 'dead' : i % 6 === 3 ? 'chase' : i % 3 ? 'chase' : 'idle', deadFor: 3, pace: i % 3 ? 2 : 0, stun: 0, attack: 0, screamIn: i === 3 ? 19.5 : 0 }, b = new Body(z); for (let k = 0; k < 20; k++) b.update(z, 0.05, k * 0.05); b.detail(1); s.add(b.root); }); cam.position.set(0, 2.6, -8.6); cam.lookAt(0, 0.75, 0); }
+if (v === 'moves') { // записані рухи покадрово: &one=walk,death (рядок на кліп), &z=1 на мерці, &a=1.57 збоку
+  const { Body } = await import('../src/client/zombies3d.js'), { Mover, clipOf } = await import('../src/client/moves.js'), q = new URLSearchParams(location.search), L = (q.get('one') ?? 'walk,jog,sprint').split(','), K = 9;
+  L.forEach((n, r) => { for (let i = 0; i < K; i++) { const z = { id: 1, kind: 'walker', look: +(q.get('z') ?? 3), att: {}, x: ((K - 1) / 2 - i) * 1.05, y: -r * 2.1, z: 0, yaw: +(q.get('a') ?? 1.2), state: 'idle', pace: 0, stun: 0, attack: 0, screamIn: 0 }, b = new Body(z); b.root.rotation.y = z.yaw; new Mover().play(n, 0, { at: (clipOf(n).len * i) / (K - 1), loop: false }).pose(b.h); b.detail(1); s.add(b.root); } }); cam.position.set(0, 1 - (L.length - 1) * 1.05, -4.1 * L.length - 5); cam.lookAt(0, 0.95 - (L.length - 1) * 1.05, 0);
+}
 if (v === 'mutants') { // &veil=0..1; &dead=1; &act=1: здібності; &one=shade зблизька
   const { Body } = await import('../src/client/zombies3d.js'), q = new URLSearchParams(location.search), one = q.get('one'), act = q.get('act'), l = one ? [one, one, one] : ['shade', 'leaper', 'whisper', 'bloat', 'hurler', 'leaper'];
   l.forEach((kind, i) => { const z = { id: i + 1, kind, look: 0, att: {}, x: ((l.length - 1) / 2 - i) * 1.5, y: 0, z: 0, yaw: one ? [0.2, 1.4, 3][i] : 0.4 - (i % 2) * 0.7, state: q.get('dead') ? 'dead' : 'chase', deadFor: 3, pace: act ? 0 : +(q.get('pace') ?? 1.6), stun: 0, attack: 0, screamIn: 0, veil: +(q.get('veil') ?? 0), ...(act ? { lift: 0.5, cast: 9, leap: 1, windup: i === 5 ? 0.3 : 0, fuse: 0.3 } : {}) }, b = new Body(z); for (let k = 0; k < 26; k++) b.update(z, 0.05, k * 0.05); b.detail(1); s.add(b.root); }); cam.position.set(0, 1.7, one ? -5.2 : -8); cam.lookAt(0, 0.95, 0);

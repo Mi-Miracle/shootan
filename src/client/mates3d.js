@@ -13,11 +13,11 @@ function tag(name) {
 }
 /** Жест тілом. Руки: x уперед угору, z від тіла (ліва від'ємна). */
 function gesture(b, k, t) {
+  if (k === 'dance') return; // танець записаний: moves.js
   const arm = (s, x, z, fore, y = 0) => { b[`arm${s}`].rotation.set(x, y, s === 'R' ? z : -z); b[`fore${s}`].rotation.set(fore, 0, 0); b[`hand${s}`].rotation.set(0, 0, 0); }, low = (s) => arm(s, 0.03, -0.06, 0.2), w = Math.sin(t * 9); low('L'); low('R');
   if (k === 'wave') { arm('R', 2.5, 0.25 + w * 0.3, 0.5); } else if (k === 'point') arm('R', 1.5, 0, 0.05); else if (k === 'come') arm('R', 1.35, 0.1, 0.5 + (Math.sin(t * 6) * 0.5 + 0.5) * 1.3); else if (k === 'halt') arm('R', 1.5, 0.05, 0.35);
   else if (k === 'nod') b.head.rotation.x -= Math.max(0, Math.sin(t * 8)) * 0.35; else if (k === 'nope') b.head.rotation.y = Math.sin(t * 8) * 0.5; else if (k === 'clap') { const c = Math.abs(Math.sin(t * 8)) * 0.3; arm('L', 0.8, c - 0.2, 1.2); arm('R', 0.8, c - 0.2, 1.2); }
   else if (k === 'salute') arm('R', 1.25, 1.1, 2.2); else if (k === 'hands') { arm('L', 2.75, 0.35, 0.25); arm('R', 2.75, 0.35, 0.25); }
-  else if (k === 'dance') { const s = Math.sin(t * 7), c = Math.abs(Math.cos(t * 7)); arm('L', 0.9 + s * 0.5, 0.3, 1.5); arm('R', 0.9 - s * 0.5, 0.3, 1.5); b.hips.position.y -= c * 0.05; b.hips.rotation.y = s * 0.25; b.spine.rotation.z += s * 0.12; b.chest.rotation.y = -s * 0.3; for (const [q, v] of [['L', s], ['R', -s]]) { const f = Math.max(0, v) * 0.5; b[`leg${q}`].rotation.x = f; b[`shin${q}`].rotation.x = -f * 1.8 - 0.1; } }
 }
 class Mate extends Man {
   constructor(p) {
@@ -39,11 +39,11 @@ class Mate extends Man {
   }
   update(me, S, dt, t) {
     const { p, z, h } = this, b = h.b; if (!p.alive) z.deadFor += dt; this.hot = Math.max(0, this.hot - dt); if (this.kick > 0.9) this.hot = 1.2; const aim = !!this.gun && (p.ads || this.hot > 0); z.tx = p.x - Math.sin(p.yaw) * 30; z.tz = p.z - Math.cos(p.yaw) * 30; Object.defineProperty(z, 'vis', { value: aim, configurable: true });
-    super.update(me, S, dt, t); const d = Math.hypot(me.x - p.x, me.y - p.y, me.z - p.z), k = 0.17 + d * 0.012; this.name.visible = d < 90 && p.alive; this.name.scale.set(this.name.userData.k * k, k, 1); if (!p.alive) return; if (this.gun) this.gun.visible = !p.sit; if (p.sit) return this.rest3(p.sit, t); if (this.how) { this.how = undefined; this.root.rotation.set(0, p.yaw, 0); }
-    this.squat(p.crouched ? 1 : 0, dt); const c = this.low3; this.name.position.set(0, 2.02 - c * 0.4, 0);
-    if (p.prone) { this.how = 'prone'; return this.flat(p, dt); } { const q = p.lean ?? 0; b.spine.rotation.z = -q * 0.2; b.chest.rotation.z = -q * 0.14; b.head.rotation.z = q * 0.16; b.hips.rotation.y = 0; b.chest.rotation.y = 0; }
+    this.want = p.emote?.k === 'dance' && !p.sit && !p.prone ? 'dance' : null; super.update(me, S, dt, t); const d = Math.hypot(me.x - p.x, me.y - p.y, me.z - p.z), k = 0.17 + d * 0.012; this.name.visible = d < 90 && p.alive; this.name.scale.set(this.name.userData.k * k, k, 1); if (!p.alive) return; if (this.gun) this.gun.visible = !p.sit; if (p.sit) return this.rest3(p.sit, t); if (this.how) { this.how = undefined; this.root.rotation.set(0, p.yaw, 0); }
+    const c = this.low3; this.name.position.set(0, 2.02 - c * 0.4, 0);
+    if (p.prone) { this.how = 'prone'; return this.flat(p, dt); } { const q = p.lean ?? 0; b.spine.rotation.z = -q * 0.2; b.chest.rotation.z = -q * 0.14; b.head.rotation.z = q * 0.16; }
     if (this.gun) this.gun.visible = !p.emote; if (p.emote) { this.et = (this.et ?? 0) + dt; return gesture(b, p.emote.k, this.et); } this.et = 0;
-    if (!aim) b.head.rotation.x += p.pitch * 0.6; if (this.gun) { const A = this.ready; this.gun.position.y -= c * 0.4; if (A > 0.01) { this.gun.rotation.x += p.pitch * A; this.gun.position.y += Math.sin(p.pitch) * 0.36 * A; b.chest.rotation.x += p.pitch * 0.3 * A; } this.hold(); }
+    if (!aim) b.head.rotation.x += p.pitch * 0.6; if (this.gun) { const A = this.ready; if (A > 0.01) { this.gun.rotation.x += p.pitch * A; this.gun.position.y += Math.sin(p.pitch) * 0.36 * A; b.chest.rotation.x += p.pitch * 0.3 * A; } this.hold(); }
     else if (this.tool) { b.armR.rotation.x = 0.3; b.foreR.rotation.x = 1.05; } if (p.climb) for (const [s, q] of [['L', 0], ['R', Math.PI]]) { const w = Math.sin(p.y * 5 + q); b[`arm${s}`].rotation.x = 2.3 + w * 0.35; b[`fore${s}`].rotation.x = 0.5 - w * 0.3; b[`leg${s}`].rotation.x = 0.7 - w * 0.5; b[`shin${s}`].rotation.x = -1.1 + w * 0.5; }
   }
 }

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { MATS, P, ball, box, cyl, merge, torus } from './parts.js';
-import { clothMat, skinMat } from './human.js';
+import { clothMat, faceMat, skinMat, tinted } from './human.js';
 
 /*
  * Вигляд і рухи мутантів. look: тіло для Human; size: розмах кореня; add(h, mesh): нарости на кістках; tint: колір шкіри; pose: поверх ходи зомбі (або замість неї, коли own).
  * Тінник тане: ghost() міняє матеріали на прозорі копії, лишається легке мерехтіння й очі.
  */
-const H = Math.PI / 2, geos = {}, geo = (k, f) => (geos[k] ??= merge(f())), tint = (m, c) => { const q = m.clone(); q.color.set(c); return q; }, mats = {}, skin = (k, c) => (mats[k] ??= [tint(skinMat, c), tint(clothMat, c)]);
+const H = Math.PI / 2, geos = {}, geo = (k, f) => (geos[k] ??= merge(f())), mats = {}, skin = (k, c) => (mats[k] ??= [tinted(faceMat, c), tinted(clothMat, c), tinted(skinMat, c)]);
 const bald = (top, pants, tone, o = {}) => ({ top, cut: 'bare', pants, leg: 'shorts', hair: null, skin: tone, gore: true, seed: 9, ...o });
 const spike = (p, l, r, rot, c) => P('matte', new THREE.ConeGeometry(r, l, 7), c, p, rot);
 const eyes = (c, r = 0.0068, e = 0.0315, y = 0.098, z = -0.0815) => [-1, 1].map((s) => P('glow', ball(r, 2), c, [s * e, y, z]));
@@ -60,7 +60,7 @@ export const MUT = {
 };
 /** Одягає мутанта в шкіру й нарости. */
 export function mutate(body, kind) {
-  const M = MUT[kind], h = body.h, S = skin(kind, M.tint); h.headMesh.material = S[0]; h.body.material = S[1]; for (const q of h.hands) q.material = S[0]; h.eyes.visible = false; body.extra = [];
+  const M = MUT[kind], h = body.h, S = skin(kind, M.tint); h.headMesh.material = S[0]; h.body.material = S[1]; for (const q of h.hands) q.material = S[2]; h.eyes.visible = false; body.extra = [];
   M.add(h, (bone, key, f) => { const q = new THREE.Mesh(geo(key, f), MATS); q.castShadow = true; h.b[bone].add(q); body.extra.push(q); }); return M;
 }
 /** Прозорість: копії матеріалів, один раз на мутанта. */

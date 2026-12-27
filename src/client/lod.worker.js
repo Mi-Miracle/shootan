@@ -6,13 +6,15 @@ import { MeshoptSimplifier as S } from 'three/addons/libs/meshopt_simplifier.mod
  */
 const HUE = 0.05; // наскільки зміна кольору важить поруч зі зміною форми: інакше кров, обличчя й смуги на авто зникали б
 const FINE = 1e4; // вершини ближче за 0.1 мм вважаємо однією
-function weld(pos) {
+/** seams: сітка з розгорткою. Вершини на швах не зливаємо, бо текстура розтягнеться: спрощувач сам бачить, що вони в одному місці. */
+function weld(pos, seams) {
+  if (seams) return { at: Uint32Array.from({ length: pos.length / 3 }, (_, i) => i), P: pos };
   const n = pos.length / 3, at = new Uint32Array(n), P = [], seen = new Map();
   for (let i = 0; i < n; i++) { const k = `${Math.round(pos[i * 3] * FINE)},${Math.round(pos[i * 3 + 1] * FINE)},${Math.round(pos[i * 3 + 2] * FINE)}`; let v = seen.get(k); if (v === undefined) { seen.set(k, (v = P.length / 3)); P.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); } at[i] = v; }
   return { at, P: new Float32Array(P) };
 }
-function reduce({ pos, nor, col, index, groups, errors }) {
-  const n = pos.length / 3, { at, P } = weld(pos), m = P.length / 3, parts = groups.length ? groups : [{ start: 0, count: index ? index.length : n, materialIndex: 0 }], out = errors.map(() => ({ pick: [], index: [], groups: [] })), used = errors.map(() => new Map()), tint = col && new Float32Array(m * 3); if (col) { const c = new Uint16Array(m); for (let v = 0; v < n; v++) { const q = at[v], k = ++c[q]; for (let i = 0; i < 3; i++) tint[q * 3 + i] += (col[v * 3 + i] ** 0.45 - tint[q * 3 + i]) / k; } }
+function reduce({ pos, nor, col, seams, index, groups, errors }) {
+  const n = pos.length / 3, { at, P } = weld(pos, seams), m = P.length / 3, parts = groups.length ? groups : [{ start: 0, count: index ? index.length : n, materialIndex: 0 }], out = errors.map(() => ({ pick: [], index: [], groups: [] })), used = errors.map(() => new Map()), tint = col && new Float32Array(m * 3); if (col) { const c = new Uint16Array(m); for (let v = 0; v < n; v++) { const q = at[v], k = ++c[q]; for (let i = 0; i < 3; i++) tint[q * 3 + i] += (col[v * 3 + i] ** 0.45 - tint[q * 3 + i]) / k; } }
   for (const g of parts) {
     // У яких вершинах первісної моделі сходиться кожна точка цієї частини
     const head = new Int32Array(m).fill(-1), next = new Int32Array(n).fill(-1), mark = new Uint8Array(n); let now = [];

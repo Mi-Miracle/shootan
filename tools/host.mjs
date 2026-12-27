@@ -18,7 +18,7 @@ import { openGame } from './play.mjs';
 import { TICK } from '../src/sim/config.js';
 import { ZoneMap } from '../src/sim/zone.js';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..'), TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
 export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 'server'), dist = join(root, 'dist'), port, password, music, log = console.log } = {}) {
@@ -34,7 +34,7 @@ export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 's
     const path = decodeURIComponent((q.url ?? '/').split('?')[0].replace(/%(?![0-9a-f]{2})/gi, '%25')); if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405); r.end(); return; }
     if (path === '/net.json') { r.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' }); r.end(JSON.stringify({ online: true, name: cfg.name, players: host.online(), locked: !!cfg.password, pvp: host.world.rules.pvp })); return; }
     const f = normalize(join(dist, path === '/' ? 'index.html' : path)); if (!f.startsWith(dist + sep) || !existsSync(f) || !statSync(f).isFile()) { r.writeHead(404); r.end('Немає такого файлу'); return; }
-    const ext = extname(f), zip = /\bgzip\b/.test(q.headers['accept-encoding'] ?? '') && ['.js', '.css', '.html'].includes(ext); r.writeHead(200, { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', 'x-content-type-options': 'nosniff', ...(zip ? { 'content-encoding': 'gzip' } : {}) });
+    const ext = extname(f), zip = /\bgzip\b/.test(q.headers['accept-encoding'] ?? '') && ['.js', '.css', '.html', '.bin'].includes(ext); r.writeHead(200, { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', 'x-content-type-options': 'nosniff', ...(zip ? { 'content-encoding': 'gzip' } : {}) });
     if (q.method === 'HEAD') { r.end(); return; } const s = createReadStream(f); if (zip) s.pipe(createGzip()).pipe(r); else s.pipe(r);
   });
   const ws = new WebSocketServer({ server: http, path: '/ws', maxPayload: 64 * 1024, perMessageDeflate: { threshold: 600, zlibDeflateOptions: { level: 3 } } });

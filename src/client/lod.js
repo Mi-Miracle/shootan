@@ -24,8 +24,8 @@ export function levels(g) {
   const have = LEVELS.get(g); if (have !== undefined) return have; const A = g.attributes;
   if (typeof Worker === 'undefined' || size(g) < SMALL || g.userData.simple || !A.normal || !A.position || Object.values(A).some((a) => a.isInterleavedBufferAttribute)) { LEVELS.set(g, [g, g, g, g]); return LEVELS.get(g); }
   worker ??= Object.assign(new Worker(new URL('./lod.worker.js', import.meta.url), { type: 'module' }), { onmessage: done, onerror: (e) => console.warn('Спрощення моделей не працює', e.message) });
-  LEVELS.set(g, null); const id = ++serial, pos = new Float32Array(A.position.array), nor = new Float32Array(A.normal.array), col = A.color ? Float32Array.from({ length: pos.length }, (_, i) => A.color.array[Math.floor(i / 3) * A.color.itemSize + i % 3]) : null, index = g.index ? new Uint32Array(g.index.array) : null; JOBS.set(id, new WeakRef(g)); lod.waiting = JOBS.size;
-  worker.postMessage({ id, pos, nor, col, index, groups: g.groups.map((o) => ({ ...o })), errors: BANDS.map(([, e]) => e) }, [pos.buffer, nor.buffer, ...(col ? [col.buffer] : []), ...(index ? [index.buffer] : [])]); return null;
+  LEVELS.set(g, null); const id = ++serial, pos = new Float32Array(A.position.array), nor = new Float32Array(A.normal.array), skin = !!A.uv && !!g.userData.seams, col = A.color ? Float32Array.from({ length: pos.length }, (_, i) => A.color.array[Math.floor(i / 3) * A.color.itemSize + i % 3]) : null, index = g.index ? new Uint32Array(g.index.array) : null; JOBS.set(id, new WeakRef(g)); lod.waiting = JOBS.size;
+  worker.postMessage({ id, pos, nor, col, seams: skin, index, groups: g.groups.map((o) => ({ ...o })), errors: BANDS.map(([, e]) => e) }, [pos.buffer, nor.buffer, ...(col ? [col.buffer] : []), ...(index ? [index.buffer] : [])]); return null;
 }
 /** Який рівень потрібен на відстані d. */
 export const levelAt = (d) => { if (!lod.on) return 0; let k = 0; while (k < BANDS.length && d >= BANDS[k][0] * lod.k) k++; return k; };

@@ -84,6 +84,20 @@ export function fitOut(K) {
   for (const z of S.salon ?? []) for (const s of SIDES) add(...chair(T, s * 0.69, seatY + 0.03, z, floor), b('metal', 0.36, 0.022, 0.022, CH, [s * 0.69, seatY + 0.72, z + 0.42], undefined, 0.01)); // автобус: крісла вздовж вікон із поручнями
   if (S.salon) add(...SIDES.flatMap((s) => [P('metal', cap(0.014, 4.6), '#c9a22c', [s * 0.36, c.roof(0) - 0.2, 0.3], [H, 0, 0]), ...[-0.62, 0.66].map((z) => P('metal', cap(0.014, c.roof(0) - 0.24 - floor), '#c9a22c', [s * 0.36, (c.roof(0) - 0.2 + floor) / 2, z]))]));
 
+  if (S.hold) { // бусик: замість останнього ряду рифлена підлога з рейками й ременями під скриню й діжку
+    const [h0, h1] = S.hold, m = (h0 + h1) / 2, W = w - 0.3; add(b('matte', W, 0.03, h1 - h0, '#5b5a55', [0, floor + 0.012, m], undefined, 0.004), ...Array.from({ length: 9 }, (_, i) => b('metal', 0.014, 0.008, h1 - h0 - 0.06, '#8b8d8b', [(i - 4) * W / 9.6, floor + 0.031, m], undefined, 0.002)), ...SIDES.flatMap((s) => [b('metal', 0.03, 0.03, h1 - h0 - 0.1, '#6b6e6d', [s * (W / 2 - 0.05), floor + 0.3, m], undefined, 0.006), ...[-0.35, 0.35].map((k) => P('metal', torus(0.026, 0.006, 16), CH, [s * (W / 2 - 0.075), floor + 0.3, m + k], [0, H, 0]))])); }
+
+  // ---------- низ панелі ----------
+  if (T.hump || S.split) { // кабіна над передньою віссю: без тунелю під панеллю зяяла б діра аж до переднього щита
+    const y1 = dy - (old ? 0.125 : 0.15), z0 = zp + 0.02, zl = dz - 0.07, low = floor + 0.02, xw = wide - 0.02, mat = dashM === 'paint' ? 'matte' : dashM, lc = T.dash === 'paint' ? T.top : T.dash;
+    add(P(mat, profile(soften([[zl, y1 + 0.02], [zl - 0.03, y1 - 0.08], [zl - 0.16, y1 - 0.24], [z0 + 0.05, low + 0.2], [z0 + 0.03, low], [z0, low], [z0, y1 + 0.02]], 0.015), xw, 0.004), lc, [0, 0, 0]));
+    for (const s of SIDES) add(lining(L.side(s), s, S.F + S.bow + 0.06, S.doors[0][0] + 0.07, () => S.sill, (z) => Math.min(S.belt, c.top(z)) + 0.02, 0.07, lc)); // боковини коло ніг
+    const cz = zl - 0.02, cw = 0.34, ct = y1 + 0.02, cb = Math.min(ct - 0.16, seatY + 0.1); // стояк посередині: пічка, заслінки, поличка
+    add(b(mat, cw, ct - cb, 0.24, T.top, [0, (ct + cb) / 2, cz - 0.1], undefined, 0.02), b('matte', cw - 0.08, 0.09, 0.012, '#111213', [0, ct - 0.09, cz + 0.022], undefined, 0.006), ...Array.from({ length: 5 }, (_, i) => b('matte', cw - 0.1, 0.005, 0.014, '#4a4c4c', [0, ct - 0.122 + i * 0.016, cz + 0.026], [0.5, 0, 0], 0.001)), ...SIDES.flatMap((s) => knob(s * 0.13, ct - 0.09, cz + 0.024, 0.014, '#2a2c2d')));
+    add(b('matte', 0.4, 0.012, 0.16, T.top, [px, y1 - 0.12, zl - 0.06], [0.08, 0, 0], 0.004), b('matte', 0.4, 0.05, 0.012, T.top, [px, y1 - 0.1, zl + 0.02], [0.08, 0, 0], 0.004), ...SIDES.map((s) => b('matte', 0.012, 0.09, 0.16, T.top, [px + s * 0.2, y1 - 0.08, zl - 0.06], undefined, 0.004)));
+    add(b('matte', 0.13, 0.07, 0.01, old ? '#7d8180' : BLK, [sx + side * -0.02, y1 - 0.03, zl + 0.01], [-0.3, 0, 0], 0.004), ...[-0.04, 0, 0.04].map((x) => P('metal', cyl(0.006, 0.006, 0.006, 12), CH, [sx + side * -0.02 + x, y1 - 0.03, zl + 0.017], [H - 0.3, 0, 0]))); // запобіжники під кермом
+  }
+
   // ---------- панель ----------
   const pr = old ? [[zp, dy + 0.045], [dz - 0.06, dy + 0.066], [dz - 0.012, dy + 0.058], [dz, dy + 0.03], [dz - 0.006, dy - 0.1], [dz - 0.03, dy - 0.135], [zp, dy - 0.12]] : mid ? [[zp, dy + 0.05], [dz - 0.07, dy + 0.07], [dz + 0.005, dy + 0.045], [dz + 0.012, dy + 0.005], [dz - 0.02, dy - 0.03], [dz - 0.01, dy - 0.11], [dz - 0.05, dy - 0.17], [zp, dy - 0.15]] : [[zp, dy + 0.05], [dz - 0.09, dy + 0.075], [dz + 0.005, dy + 0.06], [dz + 0.03, dy + 0.035], [dz + 0.022, dy + 0.004], [dz - 0.035, dy - 0.02], [dz - 0.02, dy - 0.1], [dz - 0.07, dy - 0.18], [zp, dy - 0.16]];
   add(P(dashM, profile(soften(pr, 0.02), wide, 0.006), dashC, [0, 0, 0])); // бічний профіль на всю ширину

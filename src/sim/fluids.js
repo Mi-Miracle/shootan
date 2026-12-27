@@ -4,12 +4,14 @@ import { holdsWater } from './camp.js';
 import { FLUID } from './config.js';
 import { ITEMS } from './items.js';
 import { allItems } from './inventory.js';
+import { powered } from './household.js';
 import { PORTS, VEHICLES, carDistance, carTrouble, chargeOf, cooled, frontLid, toLocal, toWorld } from './vehicles.js';
 
 /*
  * Вода, мастило й пальне в авто: v.water і v.oil, частка 0..1 (старе збереження їх не має: вважаємо майже повними), v.fuel у літрах.
  * v.heat: 0 холодний, 1 робочий, вище FLUID.hot перегрів, на FLUID.boil закипає й глухне (v.boiled).
  * Ллють прямо в горловину (PORTS у vehicles.js), на яку дивляться (battery це акумулятор: його знімають і ставлять): спершу кришка на авто (v.cap), далі кришка каністри (it.lid), тоді можна лити з того, що в руках.
+ * Електромобіль (electric у VEHICLES) ні води, ні мастила не має: v.plug кабель у розетці, струм дає генератор поруч (powered), заправка заряджає одразу, акумулятор із рук віддає свій заряд.
  * Воду ллють будь-яку: із фляги, каністри для води, пляшки або антифриз. «Січовику» вода не потрібна: його студить повітря.
  */
 export const levelOf = (v, what) => (what === 'fuel' ? v.fuel / VEHICLES[v.type].tank : v[what] ?? 0.8);
@@ -40,14 +42,21 @@ export function aimPort(world, p, eye, dx, dy, dz) {
   } return best;
 }
 /** Що зробить E на горловині: { do: 'cap' | 'lid' | 'pour', text, sub }. Клієнт бере звідси підказку. */
-export function portPlan(p, v, what) {
+export const electric = (v) => !!VEHICLES[v.type].electric;
+/** Чи дістане кабель до струму. */
+export const socket = (world, v) => powered(world, v.x, v.y, v.z);
+export function portPlan(p, v, what, world) {
+  if (electric(v) && what === 'fuel') {
+    const sub = `Заряд ${amount(v, what)}`, c = p.gear.carry; if (v.plug) return { do: 'unplug', text: 'Вийняти зарядний кабель', sub }; if (v.fuel > VEHICLES[v.type].tank * 0.995) return { do: 'none', text: 'Зарядний порт', sub: 'Батарея повна' };
+    if (c?.item === 'battery' && (c.charge ?? 1) > 0.05) return { do: 'pass', text: 'Віддати заряд акумулятора', sub }; return socket(world, v) ? { do: 'plug', text: 'Увімкнути в розетку', sub } : { do: 'none', text: 'Зарядний порт', sub: `${sub}. Потрібен генератор поруч, заправка або акумулятор у руках` };
+  }
   if (p.action?.type === 'fluid') return { do: 'stop', text: 'Досить лити' }; if (what === 'battery') return p.action ? { do: 'none', text: 'Акумулятор' } : v.att.battery ? { do: 'take', text: 'Зняти акумулятор', sub: `Заряд ${Math.round(chargeOf(v) * 100)}%` } : [...allItems(p)].some((i) => i.item === 'battery') ? { do: 'fit', text: 'Поставити акумулятор' } : { do: 'none', text: 'Порожнє місце під акумулятор', sub: 'потрібен акумулятор: у руках або в сумці' };
   const c = p.gear.carry, close = { do: 'cap', text: `Закрутити кришку ${NAME[what]}` }; if (!v.cap?.[what]) return { do: 'cap', text: `Відкрутити кришку ${NAME[what]}`, sub: `${LEVEL[what]}: ${amount(v, what)}` };
   if (!suits(c, what)) return { ...close, sub: `щоб долити, візьми в руки ${NEED[what]}` }; if (levelOf(v, what) > 0.985) return { ...close, sub: FULL[what].toLowerCase() };
   const name = ITEMS[c.item].name; if (inside(c, what) <= 0) return { ...close, sub: `${name}: порожньо` }; if (lidded(c) && !c.lid) return { do: 'lid', text: `Відкрутити кришку: ${name}`, hold: true };
   return { do: 'pour', text: `Лити ${WHAT[what]}: ${name}`, hold: true };
 }
-const amount = (v, what) => (what === 'fuel' ? `${Math.round(v.fuel)} з ${VEHICLES[v.type].tank} л` : `${Math.round(levelOf(v, what) * 100)}%`);
+const amount = (v, what) => (what === 'fuel' && !electric(v) ? `${Math.round(v.fuel)} з ${VEHICLES[v.type].tank} л` : `${Math.round(levelOf(v, what) * 100)}%`);
 
 /** Крутить кришку каністри, яку тримають у руках. */
 export function startLid(world, p, it) { if (p.action || p.vehicle !== null || p.gear.carry !== it || !lidded(it)) return; world.hold(p, null); p.action = { type: 'lid', uid: it.uid, t: 0, dur: FLUID.lid, label: `${it.lid ? 'Закручую' : 'Відкручую'} кришку: ${ITEMS[it.item].name}` }; world.emit({ type: 'screw', player: p.id }); }
@@ -62,7 +71,10 @@ export function usePort(world, p, v, what, only = null) {
   if (p.action?.type === 'fluid') p.action = null; else if (!p.action) work(world, p, v, what, only);
 }
 function work(world, p, v, what, only) {
-  const plan = only === 'cap' ? { do: 'cap' } : portPlan(p, v, what); if (plan.do === 'none') return world.say(p, plan.sub ?? plan.text); if (plan.do === 'take' || plan.do === 'fit') { world.hold(p, null); p.action = { type: 'cells', car: v.uid, what, on: plan.do === 'fit', t: 0, dur: FLUID.clamp, label: plan.do === 'fit' ? 'Ставлю акумулятор' : 'Знімаю клеми й акумулятор' }; return world.emit({ type: 'screw', player: p.id }); } if (plan.do === 'cap') return startCap(world, p, v, what); if (plan.do === 'lid') return startLid(world, p, p.gear.carry);
+  const plan = only === 'cap' && !(what === 'fuel' && electric(v)) ? { do: 'cap' } : portPlan(p, v, what, world), flap = (on) => { v.cap = { ...v.cap }; if (on) v.cap.fuel = true; else delete v.cap.fuel; world.emit({ type: 'click', player: p.id }); };
+  if (plan.do === 'plug') { v.plug = true; flap(true); return world.say(p, 'Заряджається'); } if (plan.do === 'unplug') { v.plug = false; flap(false); return world.say(p, plan.sub); }
+  if (plan.do === 'pass') { const c = p.gear.carry, V = VEHICLES[v.type]; v.fuel = Math.min(V.tank, v.fuel + V.tank * FLUID.pass * (c.charge ?? 1)); c.charge = 0; world.emit({ type: 'use', player: p.id, kind: 'service' }); return world.say(p, `Заряд ${amount(v, what)}, акумулятор сів`); }
+  if (plan.do === 'none') return world.say(p, plan.sub ?? plan.text); if (plan.do === 'take' || plan.do === 'fit') { world.hold(p, null); p.action = { type: 'cells', car: v.uid, what, on: plan.do === 'fit', t: 0, dur: FLUID.clamp, label: plan.do === 'fit' ? 'Ставлю акумулятор' : 'Знімаю клеми й акумулятор' }; return world.emit({ type: 'screw', player: p.id }); } if (plan.do === 'cap') return startCap(world, p, v, what); if (plan.do === 'lid') return startLid(world, p, p.gear.carry);
   const it = p.gear.carry, n = Math.min(inside(it, what) * (it.item === 'water' ? it.count : 1), (1 - levelOf(v, what)) * litres(v, what)); world.hold(p, null); p.action = { type: 'fluid', car: v.uid, what, uid: it.uid, item: it.item, t: 0, dur: Math.max(1, n / FLUID.rate[what]) + FLUID.tilt, label: `Лию ${WHAT[what]}: ${ITEMS[it.item].name}` };
 }
 /** Акумулятор під капотом: зняти в руки або поставити той, що з собою (спершу з рук). */
@@ -89,11 +101,15 @@ export function stepPour(world, p, dt) {
 export function usePump(world, p, near) {
   const c = p.gear.carry, say = (t) => world.say(p, t), done = () => world.emit({ type: 'use', player: p.id, kind: 'service' });
   if (ITEMS[c?.item]?.fluid === 'fuel' && inside(c, 'fuel') < ITEMS[c.item].litres - 0.1) { if (!c.lid) return startLid(world, p, c); c.left = ITEMS[c.item].litres; say(`${ITEMS[c.item].name}: повна`); return done(); }
-  const v = near[0]; if (!v) return say('Під\'їдь автомобілем до колонки'); const open = near.find((q) => q.cap?.fuel); if (!open) return say('Спершу відкрути кришку бака: вона на борту авто'); open.fuel = VEHICLES[open.type].tank; say(`Повний бак: ${open.fuel} л`); done();
+  const v = near[0]; if (!v) return say('Під\'їдь автомобілем до колонки'); if (electric(v)) { v.fuel = VEHICLES[v.type].tank; say('Швидка зарядка: батарея повна'); return done(); } const open = near.find((q) => q.cap?.fuel); if (!open) return say('Спершу відкрути кришку бака: вона на борту авто'); open.fuel = VEHICLES[open.type].tank; say(`Повний бак: ${open.fuel} л`); done();
 }
 
 /** Чверть секунди роботи двигуна: витрата, нагрів, перегрів. Лише на сервері. */
 export function stepFluids(world, v, step) {
+  if (electric(v)) {
+    const tank = VEHICLES[v.type].tank; v.heat = 0; v.boiled = false; if (!v.plug) return; const stop = v.driver !== null && Math.abs(v.speed) > 0.5; if (!stop && socket(world, v)) v.fuel = Math.min(tank, v.fuel + tank * step / FLUID.plug);
+    if (stop || v.fuel >= tank) { v.plug = false; if (v.cap) { v.cap = { ...v.cap }; delete v.cap.fuel; } } return;
+  }
   const run = running(v), wet = cooled(v.type), who = world.players.get(v.driver), F = FLUID, water = wet ? levelOf(v, 'water') : 1, oil = levelOf(v, 'oil'), C = v.cap ?? {}, tell = (k, on, text) => { const m = (v.told ??= {}); if (on && !m[k] && who) world.say(who, text); m[k] = on; };
   if (!run) { if (v.heat > 0) v.heat = Math.max(0, v.heat - step / (v.heat > 1 ? F.calm : 240)); if (v.boiled && v.heat < F.cool) v.boiled = false; return; }
   const load = 0.35 + Math.abs(v.throttle ?? 0) * 0.65, hurt = v.hp < 40 ? F.leak : 1; if (v.driver !== null || v.idle > 0) { v.oil = Math.max(0, oil - step * load * hurt * (C.oil ? F.spill : 1) / F.oilLife); if (wet) v.water = Math.max(0, water - step * load * hurt * (C.water ? F.spill : 1) * (v.heat > F.hot ? 5 : 1) / F.waterLife); if (C.fuel && Math.abs(v.speed) > 3) v.fuel = Math.max(0, v.fuel - step * F.splash); }

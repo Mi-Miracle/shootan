@@ -151,7 +151,7 @@ test('машина їде, повертає, гальмує, випускає в
   const [w, p, v] = carTest(); assert.equal(carTrouble(v), null); w.enterCar(p, v); const x = v.x, z = v.z, f = v.fuel, yaw = v.yaw;
   w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.hypot(v.x - x, v.z - z) > 6, `${Math.hypot(v.x - x, v.z - z)}`); assert.ok(v.speed > 4 && v.fuel < f); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) < 0.5);
   w.setInput('p', { mz: 0.4, mx: 1 }); run(w, 0.5); assert.ok(v.yaw < yaw, 'праворуч'); w.setInput('p', { jump: true }); run(w, 4); assert.ok(Math.abs(v.speed) < 0.1, `${v.speed}`);
-  w.setInput('p', {}); w.action('p', { type: 'interact' }); assert.equal(p.vehicle, v.uid, 'спершу двері'); assert.ok(v.open.doorL); run(w, 0.5); w.action('p', { type: 'interact' }); assert.equal(p.vehicle, v.uid, 'встає не вмить'); run(w, 1.2); assert.equal(p.vehicle, null); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) > 1); run(w, 2); assert.ok(!v.open?.doorL, 'двері зачинилися самі');
+  w.setInput('p', {}); w.action('p', { type: 'interact' }); assert.equal(p.vehicle, v.uid, 'спершу двері'); assert.ok(v.open.doorL); run(w, 0.5); w.action('p', { type: 'interact', hold: true }); assert.equal(p.vehicle, v.uid, 'встає не вмить'); run(w, 1.2); assert.equal(p.vehicle, null); assert.ok(Math.hypot(p.x - v.x, p.z - v.z) > 1); run(w, 2); assert.ok(!v.open?.doorL, 'двері зачинилися самі');
 });
 test('без деталей не їде, після ремонту їде', () => {
   const [w, p, v] = carTest(); v.att.battery = null; v.fuel = 0; w.enterCar(p, v); w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.abs(v.speed) < 3); w.leaveCar(p); w.setInput('p', {});
@@ -640,7 +640,7 @@ const WET = { rain: 1, film: 1, mud: 1 };
 const stopFrom = (type, w, road, sp) => { const c = drive(type, w, road); c.until(sp); const z = c.v.z; for (let i = 0; i < 600 && c.v.speed > 0.6; i++) c.go(1 / 60, -1); return Math.abs(c.v.z - z); };
 test('кожне авто має свою вдачу, їде рівно й не перекидається', () => {
   assert.deepEqual(Object.keys(DRIVE).sort(), Object.keys(VEHICLES).sort()); const spurt = new Set();
-  for (const t in VEHICLES) { const c = drive(t, {}, true); spurt.add(c.until(9).toFixed(2)); c.go(6, 1); assert.ok(Math.abs(c.v.x) < 0.5, `${t} веде вбік`); c.go(3, 1, 1); c.go(1, 0, -1); assert.ok(Math.abs(c.v.roll) < 0.25 && Number.isFinite(c.v.x), `${t} крен ${c.v.roll}`); }
+  for (const t in VEHICLES) { const c = drive(t, {}, true); spurt.add(c.until(9).toFixed(2)); c.go(6, 1); assert.ok(Math.abs(c.v.x) < Math.abs(c.v.z) * 0.008, `${t} веде вбік`); c.go(3, 1, 1); c.go(1, 0, -1); assert.ok(Math.abs(c.v.roll) < 0.25 && Number.isFinite(c.v.x), `${t} крен ${c.v.roll}`); }
   assert.ok(spurt.size >= 6, 'розгін різний');
 });
 test('дощ: довше гальмування, повільніший поворот, на швидкості авто спливає', () => {

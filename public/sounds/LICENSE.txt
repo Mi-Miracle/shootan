@@ -1,0 +1,12 @@
+Записи звуків. Узято з https://opengameart.org/content/<сторінка>, нарізано й зведено скриптом tools/sounds/bake.py.
+
+CC0 1.0 (суспільне надбання, https://creativecommons.org/publicdomain/zero/1.0/):
+  the-free-firearm-sound-library (Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney): усі постріли
+  gun-reload-sounds (SpringySpringo): mag_out, mag_in, bolt, slide, rack
+  racing-car-engine-sound-loops (domasx2): petrol
+  car-engine-start-up-02 (looneybits): starter
+  cardoorsfx (looneybits): door_open, door_shut
+
+CC-BY 3.0 (потрібно назвати автора, https://creativecommons.org/licenses/by/3.0/):
+  engine-loop-heavy-vehicletank (Nayckron): diesel, вкорочено й перезшито петлю
+  car-tire-squeal-skid-loop (audible-edge, Tom Haigh): skid, вкорочено й перезшито петлю

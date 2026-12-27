@@ -37,6 +37,12 @@ export function trainTrouble(world, t, p) {
 export const looseCargo = (t) => !t.men;
 
 // ---------- рух ----------
+/** Чит-меню: приганяє найближчу машину цього виду туди, де її відрізок колії найближчий до гравця. Повертає потяг або null. */
+export function bringTrain(world, kind, p) {
+  const K = trackOf(world.map); if (!K) return null; let best = null; for (const t of world.trains) { if (t.kind !== kind) continue; const l = stopsOf(world, t), s = clamp(K.near(p.x, p.z), Math.min(...l), Math.max(...l)), [x, z] = K.at(s), d = Math.hypot(x - p.x, z - p.z); if (!best || d < best.d) best = { t, s, d, x, z }; } if (!best) return null;
+  const { t, s } = best, l = stopsOf(world, t); if (t.live) hideCrew(world, t); for (const id of Object.values(t.crew)) { const q = world.players.get(id); if (q) delete q.ride; } if (!t.men || t.hp <= 0) { Object.assign(t, makeTrain(world, LINES.find((q) => q.id === t.line), 0), { uid: t.uid, side: t.side }); delete t.lost; delete t.burn; delete t.foes; }
+  Object.assign(t, { s, v: 0, crew: {}, wait: world.time + 0.15, to: l.reduce((m, q) => (Math.abs(q - s) < Math.abs(m - s) ? q : m)) }); put(world, t); return best;
+}
 const stopsOf = (world, t) => { const K = trackOf(world.map); return (K.stops ??= {})[t.line] ??= LINES.find((l) => l.id === t.line).stops.map(([x, z]) => K.near(x, z)); };
 const put = (world, t) => { const c = trackOf(world.map).pose(t.s, WAGONS[CONSIST[t.kind][0]].l); t.x = c.x; t.y = c.y; t.z = c.z; t.yaw = c.yaw; };
 function makeTrain(world, L, i) {

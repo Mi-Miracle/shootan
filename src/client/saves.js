@@ -18,7 +18,7 @@ export function read(n) { try { return JSON.parse(raw(n)); } catch { return null
 export function write(n, world, me, info) {
   try { localStorage.setItem(key(n), JSON.stringify(world.save())); const I = notes(); I[n] = { ...I[n], ...info, ...sum(world, me), at: Date.now() }; localStorage.setItem(INFO, JSON.stringify(I)); return true; } catch { return false; }
 }
-export function wipe(n) { try { for (const k of n === 1 ? KEYS : [key(n)]) localStorage.removeItem(k); localStorage.removeItem(marksKey(n)); const I = notes(); delete I[n]; localStorage.setItem(INFO, JSON.stringify(I)); } catch { /* сховище недоступне */ } }
+export function wipe(n) { try { for (const k of n === 1 ? KEYS : [key(n)]) localStorage.removeItem(k); localStorage.removeItem(marksKey(n)); localStorage.removeItem(marksKey(n).replace('marks', 'notes')); const I = notes(); delete I[n]; localStorage.setItem(INFO, JSON.stringify(I)); } catch { /* сховище недоступне */ } }
 export function sum(world, me) {
   let place = '', best = Infinity; for (const q of world.map.places ?? []) { const d = Math.hypot(q.x - me.x, q.z - me.z) - (q.r ?? 50); if (q.name && d < best && d < 700) { best = d; place = q.name; } }
   return { day: Math.floor(world.time / 24) + 1, place, near: best > 0, season: SEASONS[seasonAt(world).id].name, she: me.she ? 1 : 0, dead: !me.alive };

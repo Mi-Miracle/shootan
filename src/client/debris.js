@@ -72,7 +72,7 @@ export class Debris {
     const T = this.map.terrain;
     for (const f of this.falls) if (f.hits < 3) {
       f.w += Math.sin(Math.max(0.05, f.a)) * 2.1 * dt; f.a += f.w * dt;
-      if (f.a >= f.end) { f.a = f.end; if (!f.hits) { const p = f.g.position; sound?.thud({ x: p.x, z: p.z }); for (let i = 1; i < 7; i++) { const x = p.x + f.dir[0] * i * f.h / 5, z = p.z + f.dir[1] * i * f.h / 5; this.fx.smoke(x, T.height(x, z) + 0.2, z, '#8f8468', 0.8, 1.8, 0.4, 0.4); if (f.tree) this.fx.matter({ x, y: T.height(x, z) + 0.6, z }, 'leaf', 10); } } f.hits++; f.w *= -0.16; }
+      if (f.a >= f.end) { f.a = f.end; if (!f.hits) { const p = f.g.position; sound?.topple({ x: p.x, z: p.z }); for (let i = 1; i < 7; i++) { const x = p.x + f.dir[0] * i * f.h / 5, z = p.z + f.dir[1] * i * f.h / 5; this.fx.smoke(x, T.height(x, z) + 0.2, z, '#8f8468', 0.8, 1.8, 0.4, 0.4); if (f.tree) this.fx.matter({ x, y: T.height(x, z) + 0.6, z }, 'leaf', 10); } } f.hits++; f.w *= -0.16; }
       f.g.quaternion.setFromAxisAngle(f.ax, -f.a);
     }
     for (let i = this.list.length - 1; i >= 0; i--) {

@@ -14,8 +14,8 @@ import { carsOf, looseCargo, seatAt, trainGap, trainTrouble, trainWord } from '.
  * Поки їдеш, рух живе в гравцеві: p.ride = { uid, kind, seat, v швидкість, yaw, lean, steer, pedal }, тому екран гравця онлайн рахує його сам. seat 1: пасажир.
  */
 export const RIDES = {
-  bicycle: { name: 'Велосипед «Лелека»', grid: [2, 2], seats: 1, max: 6.2, sprint: 9.4, accel: 2.3, brake: 6, off: 0.74, eye: 1.5, sit: 0.92, r: 0.4, turn: 2.4, quiet: 0.35, hp: 40 },
-  moto: { name: 'Мотоцикл «Джміль»', grid: [5, 4], seats: 2, max: 25, accel: 6.4, brake: 9, off: 0.72, eye: 1.42, sit: 0.8, r: 0.48, turn: 2, tank: 13, burn: 0.0075, noise: 46, hp: 90 },
+  bicycle: { name: 'Велосипед «Лелека»', lamp: true, grid: [2, 2], seats: 1, max: 6.2, sprint: 9.4, accel: 2.3, brake: 6, off: 0.74, eye: 1.5, sit: 0.92, r: 0.4, turn: 2.4, quiet: 0.35, hp: 40 },
+  moto: { name: 'Мотоцикл «Джміль»', lamp: true, grid: [5, 4], seats: 2, max: 25, accel: 6.4, brake: 9, off: 0.72, eye: 1.42, sit: 0.8, r: 0.48, turn: 2, tank: 13, burn: 0.0075, noise: 46, hp: 90 },
   trailer: { name: 'Причіп «Равлик»', grid: [10, 8], seats: 0, max: 0, off: 1, eye: 1, sit: 0.5, r: 0.85, hp: 120 },
   rowboat: { name: 'Човен', grid: [6, 5], seats: 3, boat: true, max: 2.5, sprint: 3.3, accel: 1.1, brake: 1.6, eye: 0.95, sit: 0.3, r: 0.7, turn: 0.75, quiet: 0.2, hp: 80 },
   motorboat: { name: 'Моторка', grid: [8, 5], seats: 4, boat: true, max: 9.5, accel: 2.6, brake: 2, eye: 1.05, sit: 0.36, r: 0.85, turn: 0.85, tank: 24, burn: 0.009, noise: 58, hp: 110 },
@@ -67,6 +67,9 @@ export function useRide(world, p, r) {
   if (c?.item === 'toolbox' && r.hp < K.hp) { r.hp = K.hp; world.emit({ type: 'use', player: p.id, kind: 'service' }); return world.say(p, `${K.name}: полагоджено`); } if (r.kind === 'trailer') return useTrailer(world, p, r); mount(world, p, r);
 }
 export const rideWord = (r, p, world) => { const K = RIDES[r.kind], c = p.gear.carry; return K.rail ? trainWord(world, r, p) : r.kind === 'trailer' && !(c?.item === 'toolbox' && r.hp < K.hp) ? trailerWord(world, p, r) : c && ITEMS[c.item].fluid === 'fuel' && K.tank ? `Залити пальне: ${r.fuel.toFixed(0)} з ${K.tank} л` : c?.item === 'toolbox' && r.hp < K.hp ? `Полагодити: ${K.name}` : `${K.boat ? 'Сісти в човен' : 'Сісти'}: ${K.name}`; };
+
+/** F за кермом мотоцикла чи велосипеда: фара. true, якщо вона тут є. */
+export function rideLamp(world, p) { const r = p.ride?.seat === 0 && rideOf(world, p); if (!r || !RIDES[r.kind].lamp) return false; r.lamp = !r.lamp; world.emit({ type: 'click', player: p.id }); return true; }
 
 const mirror = (S, r) => { r.x = S.x; r.y = S.y; r.z = S.z; r.yaw = S.yaw; };
 /** Крок їзди. Виконується і на екрані гравця: без випадкового. */

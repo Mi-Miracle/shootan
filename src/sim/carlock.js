@@ -4,7 +4,7 @@ import { hush, spark, stepCabin } from './cabin.js';
 import { agape, inside, stepDoors } from './seats.js';
 import { stepFluids } from './fluids.js';
 import { allItems, takeItem } from './inventory.js';
-import { VEHICLES, carDistance, carTrouble, live, toLocal } from './vehicles.js';
+import { VEHICLES, carDistance, carTrouble, live } from './vehicles.js';
 
 /*
  * Замок із сигналізацією (річ caralarm), ключ-брелок (keyfob, it.car: номер авто), кришки, вікна й запуск двигуна здалеку.
@@ -24,10 +24,6 @@ export function rattle(world, p, v) { if (ownCar(p, v)) world.say(p, fobFor(p, v
 export function fobCars(world, p) {
   const l = []; for (const v of world.vehicles) { if (!v.alarm) continue; const d = carDistance(v, p.x, p.z), fob = fobFor(p, v); if (fob) l.push({ v, d, ok: d < ALARM.range }); } return l.sort((a, b) => a.d - b.d);
 }
-/** Яка кришка перед гравцем, що стоїть біля авто: hood, trunk або null, якщо він збоку. */
-export function lidAt(v, x, z) {
-  const d = VEHICLES[v.type], [lx, lz] = toLocal(v, x, z); if (Math.abs(lz) < d.len / 2 - 0.15 || Math.abs(lx) > d.wid / 2 + 0.25) return null; const front = lz < 0, s = front === !d.rear ? 'hood' : 'trunk'; return v.att[s] && (s !== 'hood' || d.hood) ? s : null;
-}
 /** Частка неба крізь салон: зачинене авто береже краще. */
 export const cabinSky = (v) => ALARM.sky[v.open?.win || agape(v) || Object.values(v.wear.glass).some(Boolean) ? 1 : 0];
 export const airy = (v) => !!v.open?.win;
@@ -43,7 +39,7 @@ export const jolt = (world, v, by) => { if (locked(v) && !(by?.gear && ownCar(by
 
 /** Кришка: відчинити чи зачинити. */
 function lid(world, v, s) { const O = (v.open ??= {}); if (!v.att[s]) return false; if (O[s]) delete O[s]; else O[s] = true; world.emit({ type: 'lid', ...at(v), part: s, open: !!O[s], big: true }); world.noise(v.x, v.z, 9); return true; }
-export function useLid(world, p, v, s) { if (barred(p, v)) return rattle(world, p, v); if (lid(world, v, s) && s === 'trunk' && v.open.trunk) world.emit({ type: 'boot', player: p.id, uid: v.uid }); }
+export function useLid(world, p, v, s) { if (barred(p, v)) return rattle(world, p, v); lid(world, v, s); }
 
 /** Набір із замком поставлено на авто: перший раз додає брелок, далі ще один. */
 export function fitAlarm(world, p, v) {

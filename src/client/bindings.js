@@ -4,15 +4,15 @@
  */
 export const ACTIONS = [
   ['Голос і рація', [['KeyY', 'голос поруч'], ['Backquote', 'говорити в рацію'], ['KeyK', 'вікно рації'], ['KeyP', 'рація: живлення'], ['BracketLeft', 'рація: канал назад'], ['BracketRight', 'рація: канал уперед'], ['Minus', 'рація: частота нижче'], ['Equal', 'рація: частота вище']]],
-  ['Рух', [['KeyW', 'вперед'], ['KeyS', 'назад'], ['KeyA', 'ліворуч'], ['KeyD', 'праворуч'], ['ShiftLeft', 'біг'], ['KeyC', 'присісти'], ['KeyL', 'лягти'], ['Comma', 'визирнути ліворуч'], ['Period', 'визирнути праворуч'], ['Space', 'стрибок']]],
-  ['Речі', [['KeyE', 'взяти, відчинити, сісти'], ['KeyQ', 'поєднати з рукою'], ['KeyR', 'перезарядити'], ['KeyB', 'глянути набої'], ['KeyU', 'розрядити'], ['KeyZ', 'режим вогню'], ['KeyX', 'прибрати з рук'], ['KeyG', 'викинути'], ['KeyT', 'кинути'], ['KeyF', 'ліхтарик, фари'], ['KeyN', 'нічне бачення']]],
+  ['Рух', [['KeyW', 'вперед'], ['KeyS', 'назад'], ['KeyA', 'ліворуч'], ['KeyD', 'праворуч'], ['ShiftLeft', 'біг, а з піднятою зброєю: від бедра чи від плеча'], ['ControlLeft', 'сісти, а тримати: лягти'], ['Comma', 'визирнути ліворуч'], ['Period', 'визирнути праворуч'], ['Space', 'стрибок']]],
+  ['Речі', [['KeyE', 'взяти, відчинити, тримати: сісти в авто чи вийти'], ['KeyQ', 'поєднати з рукою'], ['KeyR', 'перезарядити, тримати: розрядити; у авто двигун'], ['KeyB', 'глянути набої'], ['KeyZ', 'режим вогню'], ['KeyX', 'прибрати з рук'], ['KeyG', 'викинути'], ['KeyT', 'кинути'], ['KeyF', 'ліхтарик, фари'], ['KeyN', 'нічне бачення']]],
   ['Вікна й авто', [['KeyJ', 'блокнот'], ['KeyM', 'мапа'], ['KeyO', 'жести, гурт, дуель'], ['AltLeft', 'меню авто, а пішки з A чи D: визирнути'], ['KeyH', 'сигнал авто'], ['KeyV', 'камера в авто']]],
 ];
 export const KEYS = ACTIONS.flatMap(([, l]) => l.map(([k]) => k)), FIXED = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'F1', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaRight', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`)];
 const NAMES = { Backquote: '~', BracketLeft: '[', BracketRight: ']', Minus: '−', Equal: '=', Space: 'Пробіл', ShiftLeft: 'Shift', ShiftRight: 'Правий Shift', ControlLeft: 'Ctrl', ControlRight: 'Правий Ctrl', AltLeft: 'Alt', AltRight: 'Правий Alt', CapsLock: 'Caps', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Mouse1: 'Коліщатко', Mouse3: 'Миша 4', Mouse4: 'Миша 5' };
 export const nameOf = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 const SPARE = ['Semicolon', 'Quote', 'Slash', 'Backslash', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'Delete'];
-const SAME = { ShiftRight: 'ShiftLeft', AltRight: 'AltLeft' }; // праві двійники, доки їх не віддали під іншу справу
+const SAME = { ShiftRight: 'ShiftLeft', AltRight: 'AltLeft', ControlRight: 'ControlLeft', KeyC: 'ControlLeft' }; // двійники, доки їх не віддали під іншу справу; C для браузера, де Ctrl+W закриває вкладку
 export class Bindings {
   constructor(own = {}) { this.own = {}; for (const k of KEYS) if (typeof own?.[k] === 'string' && own[k] !== k && !FIXED.includes(own[k])) this.own[k] = own[k]; for (const k of KEYS) if (!this.own[k] && Object.values(this.own).includes(k)) this.own[k] = SPARE.find((c) => !Object.values(this.own).includes(c)) ?? k; this.turn(); } // нова справа гри не відбирає клавішу, яку гравець уже комусь віддав
   turn() { this.back = new Map(KEYS.map((k) => [this.real(k), k])); }

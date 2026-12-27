@@ -1,5 +1,7 @@
 import { tunnelMouths } from './tunnels.js';
-import { RIDES, dismount, makeRide, mount } from './rides.js';
+import { RIDES, makeRide } from './rides.js';
+import { bringTrain } from './railway.js';
+import { sideOf } from './radio.js';
 import { breakLimb } from './wounds.js';
 import { SKILLS, level, needFor } from './skills.js';
 import { buildFort, fortify } from './base.js';
@@ -162,7 +164,12 @@ export function cheat(w, p, a) {
     case 'rain': { const r = clamp(+a.v || 0, 0, 1); Object.assign(w.weather, { kind: r ? 'rain' : 'clear', fall: r, rain: r, to: r, next: 400, film: r, mud: r, fog: 0, fogTo: 0, snowing: 0 }); break; }
     case 'sky': { setWeather(w.weather, a.id, w.rng); Object.assign(w.weather, { next: 400, fall: w.weather.to, fog: w.weather.fogTo, wind: w.weather.windTo, bolt: 2 }); break; }
     case 'season': turnTo(w, a.id); w.say(p, `Тепер ${SEASONS[a.id]?.name ?? ''}, ${Math.round(airAt(w))}°`); break;
-    case 'ride': { if (p.vehicle !== null) { w.say(p, 'Спершу вийди з авто'); break; } if (!RIDES[a.kind]) break; dismount(w, p); let s = null; if (!RIDES[a.kind].boat) { s = spot(w, p, 3, 1); if (!s) { w.say(p, 'Тут немає рівного місця'); break; } } else for (let d = 0; d < 1500 && !s; d += 6) for (let i = 0; i < 24 && !s; i++) { const x = p.x + Math.cos(i * 0.262) * d, z = p.z + Math.sin(i * 0.262) * d; if (w.map.terrain.height(x, z) < -0.9) s = [x, z]; } if (!s) { w.say(p, 'Поруч немає води'); break; } const r = makeRide(w, { kind: a.kind, x: s[0], z: s[1], yaw: p.yaw }); r.hp = RIDES[a.kind].hp; r.fuel = RIDES[a.kind].tank ?? 0; if (a.kind === 'trailer') r.y = w.map.terrain.height(r.x, r.z); w.rides.push(r); if (RIDES[a.kind].boat) { p.x = s[0]; p.z = s[1]; w.life?.visit(p.x, p.z); mount(w, p, r); } break; }
+    case 'ride': {
+      if (!RIDES[a.kind]) break; const K = RIDES[a.kind];
+      if (K.rail) { const b = bringTrain(w, a.kind, p); if (!b) { w.say(p, 'Тут немає залізниці'); break; } w.say(p, `${b.t.name} на колії, ${Math.round(b.d)} м ${b.d > 60 ? `на ${sideOf(b.x - p.x, b.z - p.z)}. Рейки не прокладеш, тож він лише на них` : 'від тебе'}`); break; }
+      if (p.vehicle !== null) { w.say(p, 'Спершу вийди з авто'); break; } let s = null; if (K.boat) for (let d = 3; d < 16 && !s; d += 1.5) for (let i = 0; i < 16 && !s; i++) { const q = near(p, d, (i % 2 ? 1 : -1) * i * 0.2); if (w.map.terrain.height(...q) < -0.9) s = q; } // вода поруч: одразу на неї, інакше на берег, як авто
+      s ??= spot(w, p, 3.4, K.boat ? 1.4 : 1); if (!s) { w.say(p, 'Тут немає рівного місця'); break; } const r = makeRide(w, { kind: a.kind, x: s[0], z: s[1], yaw: p.yaw }); r.hp = K.hp; r.fuel = K.tank ?? 0; w.rides.push(r); w.say(p, `Поруч: ${K.name}${K.boat && r.y > 0 ? '. Біля берега E стягне його на воду' : ''}`); break;
+    }
     case 'bolt': strike(w, true); break;
     case 'go': go(w, p, +a.x, +a.z); break;
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from '../sim/rng.js';
 import { seasonAt } from '../sim/season.js';
+import { PRESS } from './press.js';
 
 /*
  * Пори року на екрані: сніг лежить на всьому, що дивиться вгору, листя жовкне й опадає, дерева гнуться від вітру.
@@ -16,9 +17,9 @@ float sOpen(){ vec2 q = (vSn.xz - uRoofAt.xy) / uRoofAt.z; return q.x < 0. || q.
 export function snowy(m, { leaf = null, ground = false, far = false } = {}) {
   const old = m.onBeforeCompile, key = m.customProgramCacheKey?.call(m) ?? '', tag = `${leaf}${ground}${far}`;
   m.onBeforeCompile = (s, r) => {
-    old?.call(m, s, r); Object.assign(s.uniforms, SEASON);
-    const sway = leaf === 'tree' ? 'float wp = uTime * (1.1 + uWind * 1.7) + SNI[3].x * .31 + SNI[3].z * .23; transformed.xz += (vec2(sin(wp), cos(wp * .83)) + vec2(uWind * .8, uWind * .4)) * uWind * .022 * max(0., position.y - 1.) + vec2(sin(wp * 4.3 + position.y * 3.), cos(wp * 3.7 + position.x * 4.)) * uWind * .03;' : leaf === 'grass' ? 'transformed.y *= 1. - .62 * uSnow; transformed.x += position.y * uWind * .28 * (1. + .6 * sin(uTime * 3.1 + SNI[3].x * .7)); transformed.z += position.y * uWind * .14;' : '';
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSn; uniform float uTime, uWind, uSnow;\n#ifdef USE_INSTANCING\n#define SNI instanceMatrix\n#else\n#define SNI mat4(1.)\n#endif').replace('#include <project_vertex>', `${sway}\nvSn = (modelMatrix * SNI * vec4(transformed, 1.)).xyz;\n#include <project_vertex>`);
+    old?.call(m, s, r); Object.assign(s.uniforms, SEASON, leaf === 'grass' ? PRESS : {});
+    const sway = leaf === 'tree' ? 'float wp = uTime * (1.1 + uWind * 1.7) + SNI[3].x * .31 + SNI[3].z * .23; transformed.xz += (vec2(sin(wp), cos(wp * .83)) + vec2(uWind * .8, uWind * .4)) * uWind * .022 * max(0., position.y - 1.) + vec2(sin(wp * 4.3 + position.y * 3.), cos(wp * 3.7 + position.x * 4.)) * uWind * .03;' : leaf === 'grass' ? 'float prs = texture2D(uPress, SNI[3].xz * uPressAt).r; transformed.y *= (1. - .62 * uSnow) * (1. - prs * .97); transformed.xz *= 1. + .5 * prs - 1.5 * smoothstep(.98, 1., prs); transformed.x += position.y * uWind * .28 * (1. + .6 * sin(uTime * 3.1 + SNI[3].x * .7)); transformed.z += position.y * uWind * .14;' : '';
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSn; uniform float uTime, uWind, uSnow, uPressAt; uniform sampler2D uPress;\n#ifdef USE_INSTANCING\n#define SNI instanceMatrix\n#else\n#define SNI mat4(1.)\n#endif').replace('#include <project_vertex>', `${sway}\nvSn = (modelMatrix * SNI * vec4(transformed, 1.)).xyz;\n#include <project_vertex>`);
     const tint = leaf === 'tree' ? `#include <map_fragment>
 { vec3 tc = diffuseColor.rgb; float leafy = step(tc.r, tc.g * 1.42), one = sH(floor(vSn.xz * .11) + 3.1), lum = dot(tc, vec3(.3, .6, .1));
   vec3 fall = mix(vec3(1.75, 1.02, .16), vec3(1.7, .5, .12), smoothstep(.45, .85, one)) * lum * 1.25; diffuseColor.rgb = mix(tc, fall, leafy * uAutumn * smoothstep(-.1, .35, uAutumn * 1.3 - one * .5) * LEAFY); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.8, 1.22, .72), leafy * uGreen * LEAFY);

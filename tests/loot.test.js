@@ -62,4 +62,8 @@ test('Граната рве, петарда лише гримить, пляшк�
   [w, p] = fresh(); ashore(w, p); throwIt(w, p, 'smokecan', -1.2); run(w, BLAST.smokecan.fuse + 5); assert.equal(w.smokes.length, 1); const s = w.smokes[0]; assert.ok(smoked(w, { x: s.x - 12, y: s.y, z: s.z }, { x: s.x + 12, y: s.y, z: s.z })); assert.ok(!smoked(w, { x: s.x - 12, y: s.y, z: s.z + 20 }, { x: s.x + 12, y: s.y, z: s.z + 20 })); run(w, BLAST.smokecan.last); assert.equal(w.smokes.length, 0);
 });
 test('Без вогню пляшку не кинути', () => { const [w, p] = fresh(); for (const k of Object.keys(p.gear)) p.gear[k] = null; p.gear.carry = w.make('molotov'); p.held = null; w.step(TICK); w.action(1, { type: 'throw' }); assert.equal(p.gear.carry?.item, 'molotov'); });
+test('Кожна річ у грі має модель, яка справді будується: інакше блокнот чи сумка завмирають на ній', async () => {
+  const { readFileSync } = await import('node:fs'), { unpack } = await import('../src/client/people.js'), f = readFileSync(new URL('../public/people/people.bin', import.meta.url)); unpack(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength));
+  const bad = []; for (const id of Object.keys(ITEMS)) try { itemModel({ item: id, att: {}, count: 1, uid: 1 }); } catch (e) { bad.push(`${id}: ${e.message}`); } assert.deepEqual(bad, []);
+});
 test('Моделі заряджених магазинів будуються для кожного набою', () => { for (const [id, d] of Object.entries(ITEMS)) if (d.cap) assert.ok(itemModel({ item: id, uid: 1, ammo: d.cap, att: {} }), id); });

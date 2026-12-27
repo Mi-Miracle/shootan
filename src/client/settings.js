@@ -43,13 +43,11 @@ export const TABS = [
     { k: 'aim', name: 'Чутливість у прицілі', type: 'range', def: 1, min: 0.2, max: 2, step: 0.05, unit: '%' },
     { k: 'invert', name: 'Перевернути миш угору-вниз', type: 'flag', def: false },
     { k: 'raw', name: 'Миша без прискорення Windows', type: 'flag', def: false },
-    { k: 'aimkey', name: 'Приціл', type: 'pick', def: 'hold', opts: [['hold', 'Поки тримаю'], ['tap', 'Натиснув: увімкнув чи вимкнув']] },
+    { k: 'aimkey', name: 'Підняти зброю', type: 'pick', def: 'hold', opts: [['hold', 'Поки тримаю ПКМ'], ['tap', 'Натиснув ПКМ: підняв чи опустив']] },
     { k: 'runkey', name: 'Біг', type: 'pick', def: 'hold', opts: [['hold', 'Поки тримаю'], ['tap', 'Натиснув: біжу, доки не спинюся']] },
-    { k: 'crouchkey', name: 'Присідання', type: 'pick', def: 'tap', opts: [['tap', 'Натиснув: присів чи встав'], ['hold', 'Поки тримаю']] },
   ]],
   ['game', 'Екран і гра', [
     { k: 'hud', name: 'Розмір показників', type: 'range', def: 1, min: 0.7, max: 1.6, step: 0.05, unit: '%' },
-    { k: 'cross', name: 'Приціл посередині екрана', type: 'flag', def: true },
     { k: 'mark', name: 'Позначка влучання', type: 'flag', def: true },
     { k: 'compass', name: 'Компас угорі', type: 'flag', def: true },
     { k: 'bob', name: 'Погойдування під час ходи', type: 'range', def: 1, min: 0, max: 1, step: 0.1, unit: '%' },
@@ -74,7 +72,7 @@ export function change(o, k, v, dpr = 1) { if (k === 'quality') return usePreset
 const fits = (s, v) => (s.type === 'flag' ? typeof v === 'boolean' : s.type === 'pick' ? s.opts.some(([q]) => q === v) : typeof v === 'number' && v >= s.min && v <= s.max);
 /** Збережене → повний набір. Незнайоме й зіпсоване стає звичайним, старе збереження знало лише «якість» із трьох. */
 export function restore(saved, dpr = 1) {
-  const S = saved && typeof saved === 'object' ? saved : {}, o = { v: 2, keys: S.keys && typeof S.keys === 'object' ? S.keys : {}, she: S.she === 1 ? 1 : 0 }; for (const s of ITEMS_OF) o[s.k] = fits(s, S[s.k]) ? S[s.k] : s.def;
+  const S = saved && typeof saved === 'object' ? saved : {}, o = { v: 2, keys: S.keys && typeof S.keys === 'object' ? S.keys : {}, she: S.she === 1 ? 1 : 0, shoulder: S.shoulder !== false }; for (const s of ITEMS_OF) o[s.k] = fits(s, S[s.k]) ? S[s.k] : s.def;
   if (S.v !== 2 || !fits(ITEMS_OF[0], S.quality)) usePreset(o, PRESETS[S.quality] ? S.quality : 'mid', dpr); return o;
 }
 export const reset = (o, tab, dpr = 1) => { for (const s of TABS.find(([id]) => id === tab)[2]) if (s.k) o[s.k] = s.def; if (tab === 'gfx') usePreset(o, 'mid', dpr); return o; };

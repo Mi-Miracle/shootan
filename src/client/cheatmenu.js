@@ -1,3 +1,4 @@
+import { RIDES } from '../sim/rides.js';
 import { SEASONS } from '../sim/season.js';
 import { FLAGS, KITS } from '../sim/cheats.js';
 import { ITEMS } from '../sim/items.js';
@@ -27,6 +28,7 @@ export class CheatMenu {
         <div class="make"><select id="ch-s" aria-label="Чий загін">${opt(SIDES)}</select><button data-make="squad" data-n="3">Загін поруч</button><button data-do="war">Штурм табору</button><button data-do="union">Угруповання</button></div>
         <div class="make"><select id="ch-a" aria-label="Тварина">${opt(SPECIES)}</select><button data-make="animal">Створити</button></div>
         <div class="make"><select id="ch-v" aria-label="Авто">${CLASSES.map((c, i) => `<optgroup label="Клас «${c}»">${opt(Object.fromEntries(Object.entries(VEHICLES).filter(([, d]) => d.cls === i)))}</optgroup>`).join('')}</select><button data-make="car">Створити</button></div>
+        <div class="make"><select id="ch-r" aria-label="Велосипед, мотоцикл, човен">${opt(RIDES)}</select><button data-make="ride">Створити</button></div>
         <div class="make"><select id="ch-e" aria-label="Подія">${opt(EVENTS)}</select><button data-make="happen">Подія поруч</button></div>
         <div class="row"><button data-do="home">Зайняти цей дім</button><button data-do="clear">Прибрати зомбі та хижаків поруч</button></div>
         <h3>Час і погода</h3><div class="row">${[['Світанок', 5.5], ['День', 13], ['Вечір', 19.5], ['Ніч', 0]].map(([n, h]) => `<button data-h="${h}">${n}</button>`).join('')}</div><div class="row"><button data-rain="0">Ясно</button><button data-rain="0.5">Дощ</button><button data-rain="1">Злива</button>${[['thunder', 'Гроза'], ['fog', 'Туман'], ['wind', 'Вітер'], ['blizzard', 'Хуртовина']].map(([k, n]) => `<button data-sky="${k}">${n}</button>`).join('')}<button data-do="bolt">Блискавка поруч</button></div><div class="row">${Object.entries(SEASONS).map(([k, s]) => `<button data-season="${k}">${s.name[0].toUpperCase() + s.name.slice(1)}</button>`).join('')}<button data-do="storm">Заграва</button><button data-do="grow">Дозріти врожай</button></div>
@@ -41,7 +43,7 @@ export class CheatMenu {
       const b = e.target.closest('button'), d = b?.dataset; if (!d) return;
       if ('close' in d) return this.close?.(); if (d.tab) { this.tab = d.tab; $('ch-q').value = ''; return this.list(); }
       if (d.do) this.act({ do: d.do }); else if (d.kit) this.act({ do: 'kit', id: d.kit }); else if (d.h) this.act({ do: 'time', h: +d.h }); else if (d.sky) this.act({ do: 'sky', id: d.sky }); else if (d.season) this.act({ do: 'season', id: d.season }); else if (d.rain) this.act({ do: 'rain', v: +d.rain });
-      else if (d.item) this.act({ do: 'give', item: d.item, n: ITEMS[d.item].stack ?? 1 }); else if (d.make) this.act({ do: d.make, kind: $({ squad: 'ch-s', zombie: 'ch-z', animal: 'ch-a', car: 'ch-v', happen: 'ch-e' }[d.make]).value, n: +(d.n ?? 1) });
+      else if (d.item) this.act({ do: 'give', item: d.item, n: ITEMS[d.item].stack ?? 1 }); else if (d.make) this.act({ do: d.make, kind: $({ squad: 'ch-s', zombie: 'ch-z', animal: 'ch-a', car: 'ch-v', happen: 'ch-e', ride: 'ch-r' }[d.make]).value, n: +(d.n ?? 1) });
       else if ('go' in d) { const p = named[+$('ch-p').value]; this.act({ do: 'go', x: p.x, z: p.z + (p.r ?? 20) * 0.4 }); this.close?.(); }
     });
   }

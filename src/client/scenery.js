@@ -317,7 +317,8 @@ export function lodStep(lods, cam, reach) {
 /** Перекладає речі видимих ділянок за рівнями деталей. Викликати, коли матриці ділянки вже пораховано. */
 export function crowdStep(lods, cam) { for (const l of lods) if (l.on === 0 && l.crowds) for (const c of l.crowds) c.step(cam); }
 export function makeWater(scene, time, size = 4000) {
-  const at = { value: new THREE.Vector2() }, water = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshPhongMaterial({ color: '#3a5f68', transparent: true, opacity: 0.86, shininess: 90, specular: '#8fa6ad' })); water.at = at.value;
+  const disc = new THREE.RingGeometry(0.01, 1, 40, 9), P0 = disc.attributes.position, rings = [0, 3, 8, 20, 60, 200, 700, 2200, 5500, size / 2]; for (let i = 0; i < P0.count; i++) { const a = (i % 41) / 40 * Math.PI * 2, r = rings[Math.floor(i / 41)]; P0.setXYZ(i, Math.cos(a) * r, Math.sin(a) * r, 0); } // дрібніше біля ока: на величезному трикутнику глибина рахується неточно, і вода заливає човен
+  const at = { value: new THREE.Vector2() }, water = new THREE.Mesh(disc, new THREE.MeshPhongMaterial({ color: '#3a5f68', transparent: true, opacity: 0.86, shininess: 90, specular: '#8fa6ad' })); water.at = at.value;
   water.material.onBeforeCompile = (s) => {
     s.uniforms.uT = time; s.uniforms.uAt = at;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP; uniform vec2 uAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = vec2(position.x, -position.y) + uAt;');

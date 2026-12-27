@@ -22,9 +22,10 @@ export class Tracks {
   }
   update(world, cam) {
     const snow = world.weather.snow ?? 0, on = snow > 0.22; for (const s of Object.values(this.sets)) { s.im.visible = on; s.im.material.opacity = Math.min(1, snow * 1.3); if (!on) s.n = s.im.count = 0; } if (!on) { this.last.clear(); return; } const near = (o) => Math.abs(o.x - cam.x) < FAR && Math.abs(o.z - cam.z) < FAR;
-    for (const p of world.players.values()) if (p.alive && p.vehicle === null && p.grounded !== false && near(p)) this.walk(`p${p.id}`, p, 'foot', p.pace > 5 ? 1.15 : 0.72, 0.15, 0.36, 0.1);
+    for (const p of world.players.values()) if (p.alive && p.vehicle === null && !p.ride && p.grounded !== false && near(p)) this.walk(`p${p.id}`, p, 'foot', p.pace > 5 ? 1.15 : 0.72, 0.15, 0.36, 0.1);
     for (const z of world.zombies) if (z.state !== 'dead' && near(z)) this.walk(`z${z.id}`, z, 'foot', 0.68, 0.16, 0.37, 0.12); for (const a of world.animals) if (a.state !== 'dead' && near(a)) this.walk(`a${a.id}`, a, 'paw', 0.4, 0.11, 0.15, 0.1);
     for (const v of world.vehicles) if (near(v) && Math.abs(v.speed) > 0.4 && v.y < this.map.terrain.height(v.x, v.z) + 0.6) { const c = Math.cos(v.yaw), s = Math.sin(v.yaw), a = this.last.get(`v${v.uid}`); if (a && Math.hypot(v.x - a.x, v.z - a.z) < 0.55) continue; this.last.set(`v${v.uid}`, { x: v.x, z: v.z }); for (const k of [-0.72, 0.72]) this.put('tyre', v.x + c * k + s * 1.2, v.z - s * k + c * 1.2, v.yaw, 0.22, 0.62); }
+    for (const r of world.rides) if (r.v && !/boat/.test(r.kind) && near(r)) { const k = `r${r.uid}`, a = this.last.get(k); if (a && Math.hypot(r.x - a.x, r.z - a.z) < 0.55) continue; this.last.set(k, { x: r.x, z: r.z }); this.put('tyre', r.x, r.z, r.yaw, r.kind === 'moto' ? 0.13 : 0.06, 0.62); }
     if (this.last.size > 400) this.last.clear();
   }
 }

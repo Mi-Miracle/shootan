@@ -1,3 +1,4 @@
+import { makeRide, rideSpots } from './rides.js';
 import { SPECIES, freeSpot, makeAnimal } from './animals.js';
 import { HERDS, pickBeast } from './beasts.js';
 import { spotsNear, stainAt } from './radiation.js';
@@ -22,9 +23,9 @@ const BACK = ZOMBIE.respawnTime / TIME.secondsPerHour, BRED = ANIMALS.respawn / 
  * У кожної ділянки свої зомбі, а на багатьох і своє стадо: вбиті вертаються туди ж за пів години.
  */
 export class ZoneLife {
-  constructor(world) { this.world = world; this.map = world.map; this.active = new Map(); this.taken = new Map(); this.slain = []; this.culls = []; this.fallen = new Map(); this.herded = new Set(); this.seen = new Set(); this.wait = 0; this.herdIn = 0; this.fresh = true; }
-  save() { this.sweep(); return { taken: [...this.taken], slain: this.slain, culls: this.culls, fallen: [...this.fallen], seen: [...this.seen] }; }
-  load(d) { this.taken = new Map(d.taken); this.slain = d.slain; this.culls = d.culls ?? []; this.seen = new Set(d.seen); this.fallen = new Map(d.fallen ?? []); }
+  constructor(world) { this.world = world; this.map = world.map; this.active = new Map(); this.taken = new Map(); this.slain = []; this.culls = []; this.fallen = new Map(); this.herded = new Set(); this.seen = new Set(); this.wheels = new Set(); this.wait = 0; this.herdIn = 0; this.fresh = true; }
+  save() { this.sweep(); return { taken: [...this.taken], slain: this.slain, culls: this.culls, fallen: [...this.fallen], seen: [...this.seen], wheels: [...this.wheels] }; }
+  load(d) { this.taken = new Map(d.taken); this.slain = d.slain; this.culls = d.culls ?? []; this.seen = new Set(d.seen); this.fallen = new Map(d.fallen ?? []); this.wheels = new Set(d.wheels ?? []); }
   /** Лут, до якого ніхто не торкався, не зберігаємо: він відтвориться сам. */
   keeps(l) { return l.spot < 0; }
 
@@ -38,6 +39,7 @@ export class ZoneLife {
     const kept = ch.buildings.filter((b) => b.hearth).map((b) => b.hearth); w.fires = w.fires.filter((f) => !f.keep || this.map.index(f.x, f.z) !== ch.ci || kept.some((h) => Math.hypot(f.x - h.x, f.z - h.z) < 1)); // селище переїхало, старе вогнище ні
     for (const b of ch.buildings) if (b.hearth) { let f = w.fires.find((q) => Math.hypot(q.x - b.hearth.x, q.z - b.hearth.z) < 1); if (!f) w.fires.push(f = makeFire(w, b.hearth.x, this.map.terrain.height(b.hearth.x, b.hearth.z), b.hearth.z)); f.level = Math.max(2, f.level); f.keep = true; } // вогнище селища не гасне
     if (!this.seen.has(ch.ci)) { this.seen.add(ch.ci); for (const c of ch.cars) w.vehicles.push(makeCar(w, c, c.ready)); }
+    if (!this.wheels.has(ch.ci)) { this.wheels.add(ch.ci); for (const s of rideSpots(this.map, ch, this.map.cfg.seed)) w.rides.push(makeRide(w, s)); } // велосипеди, мотоцикли, човни; у старих збереженнях теж
   }
 
   step(dt) {

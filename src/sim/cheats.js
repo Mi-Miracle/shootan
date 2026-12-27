@@ -1,3 +1,4 @@
+import { RIDES, dismount, makeRide, mount } from './rides.js';
 import { SKILLS, level, needFor } from './skills.js';
 import { buildFort, fortify } from './base.js';
 import { KINDS as HAPPENINGS, happen } from './happenings.js';
@@ -140,6 +141,7 @@ export function cheat(w, p, a) {
     case 'rain': { const r = clamp(+a.v || 0, 0, 1); Object.assign(w.weather, { kind: r ? 'rain' : 'clear', fall: r, rain: r, to: r, next: 400, film: r, mud: r, fog: 0, fogTo: 0, snowing: 0 }); break; }
     case 'sky': { setWeather(w.weather, a.id, w.rng); Object.assign(w.weather, { next: 400, fall: w.weather.to, fog: w.weather.fogTo, wind: w.weather.windTo, bolt: 2 }); break; }
     case 'season': turnTo(w, a.id); w.say(p, `Тепер ${SEASONS[a.id]?.name ?? ''}, ${Math.round(airAt(w))}°`); break;
+    case 'ride': { if (p.vehicle !== null) { w.say(p, 'Спершу вийди з авто'); break; } if (!RIDES[a.kind]) break; dismount(w, p); let s = null; if (!RIDES[a.kind].boat) { s = spot(w, p, 3, 1); if (!s) { w.say(p, 'Тут немає рівного місця'); break; } } else for (let d = 0; d < 1500 && !s; d += 6) for (let i = 0; i < 24 && !s; i++) { const x = p.x + Math.cos(i * 0.262) * d, z = p.z + Math.sin(i * 0.262) * d; if (w.map.terrain.height(x, z) < -0.9) s = [x, z]; } if (!s) { w.say(p, 'Поруч немає води'); break; } const r = makeRide(w, { kind: a.kind, x: s[0], z: s[1], yaw: p.yaw }); r.hp = RIDES[a.kind].hp; r.fuel = RIDES[a.kind].tank ?? 0; w.rides.push(r); if (RIDES[a.kind].boat) { p.x = s[0]; p.z = s[1]; w.life?.visit(p.x, p.z); mount(w, p, r); } break; }
     case 'bolt': strike(w, true); break;
     case 'go': go(w, p, +a.x, +a.z); break;
   }

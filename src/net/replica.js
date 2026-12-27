@@ -15,7 +15,7 @@ const clone = (v) => (v && typeof v === 'object' ? structuredClone(v) : v);
 export class Replica {
   /** send: шле рядок на сервер; who: { name, token, key }. */
   constructor({ map, send, who }) {
-    this.map = map; this.out = send; this.online = true; this.id = null; this.state = 'join'; this.world = new World({ map, replica: true }); this.world.vehicles = []; this.world.happen.list = [];
+    this.map = map; this.out = send; this.online = true; this.id = null; this.state = 'join'; this.world = new World({ map, replica: true }); this.world.vehicles = []; this.world.rides = []; this.world.happen.list = [];
     this.me = { ...this.world.addPlayer('me', { x: 0, z: 0, y: 0, yaw: 0 }) }; this.world.players.clear(); this.base = null; this.live = Object.fromEntries(Object.keys(KINDS).map((k) => [k, new Map()])); this.pending = []; this.batch = []; this.acts = []; this.n = 0; this.acc = 0; this.input = { mx: 0, mz: 0, yaw: 0, pitch: 0 };
     this.prev = { x: 0, y: 0, z: 0 }; this.off = { x: 0, y: 0, z: 0 }; this.events = []; this.who = []; this.tick = 0; this.clock = 0; this.ping = 0; this.sent = new Map(); this.lost = null; this.since = 0;
     send(JSON.stringify({ hi: PROTO, ...who }));
@@ -50,7 +50,7 @@ export class Replica {
   /** Власний стан: серверний плюс кроки, яких він ще не бачив. */
   own(m, first) {
     const me = this.me; if (m.me) { const [, set, gone] = m.me; this.base ??= { gear: {} }; for (const [k, v] of Object.entries(set)) if (k.startsWith('gear.')) this.base.gear[k.slice(5)] = v; else this.base[k] = v; if (gone) for (const k of gone) { if (k.startsWith('gear.')) this.base.gear[k.slice(5)] = null; else delete this.base[k]; } }
-    if (!this.base) return; const was = { x: me.x, y: me.y, z: me.z }, alive = me.alive; for (const k of Object.keys(me)) if (!(k in this.base) && k !== 'input') delete me[k]; for (const [k, v] of Object.entries(this.base)) me[k] = k === 'gear' ? { ...v } : v; me.input = this.input;
+    if (!this.base) return; const was = { x: me.x, y: me.y, z: me.z }, alive = me.alive; for (const k of Object.keys(me)) if (!(k in this.base) && k !== 'input') delete me[k]; for (const [k, v] of Object.entries(this.base)) me[k] = k === 'gear' || k === 'ride' ? { ...v } : v; me.input = this.input;
     if (first) { this.world.players.set(this.id, me); this.world.life.visit(me.x, me.z); this.state = 'play'; this.prev = { x: me.x, y: me.y, z: me.z }; } this.pending = this.pending.filter((q) => q.n > m.ack); const at = this.sent.get(m.ack); if (at) { this.ping += (performance.now() - at - this.ping) * 0.1; for (const k of this.sent.keys()) if (k <= m.ack) this.sent.delete(k); }
     const v = me.vehicle === null ? null : this.live.v.get(String(me.vehicle)); if (this.car && this.car !== v) { delete this.car.truth; this.car.buf = []; this.car = null; }
     if (v && v.driver === this.id) { if (!v.truth) { v.truth = {}; for (const k of Object.keys(v)) if (k !== 'truth') v.truth[k] = clone(v[k]); const s = v.buf.at(-1); if (s) for (const k of COPY) v.truth[k] = s[k]; } this.car = v; Object.defineProperty(v, 'truth', { enumerable: false, configurable: true, writable: true, value: v.truth }); for (const [k, q] of Object.entries(v.truth)) v[k] = ['susp', 'wear', 'att'].includes(k) ? clone(q) : q; }

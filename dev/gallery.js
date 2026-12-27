@@ -66,6 +66,10 @@ if (v === 'cars') { // &art=wolf&paint=blue: аерографія; &one=niva&a=0
   }
   if (eyes) eyes(); else if (one) { const d = +(q.get('d') ?? 5.4), tx = +(q.get('tx') ?? 0), ty = +(q.get('ty') ?? 0.75); cam.position.set(tx, +(q.get('y') ?? 1.9), -d); cam.lookAt(tx, ty, 0); } else { cam.position.set(0, 4.6, -13); cam.lookAt(0, 0.6, 1.6); }
 }
+if (v === 'rides') { // велосипед, мотоцикл, човни; &one=moto зблизька з трьох боків, &man=1: із сідоком, &tone=0..4
+  const { showRide } = await import('../src/client/rides3d.js'), q = new URLSearchParams(location.search), one = q.get('one'), gear = {}; for (const id of ['milcoat', 'milpants', 'boots']) gear[ITEMS[id].slots[0]] = { item: id, att: {}, uid: id };
+  (one ? [one, one, one] : ['bicycle', 'moto', 'rowboat', 'motorboat']).forEach((k, i) => { const m = showRide(k, +(q.get('tone') ?? i), q.get('man') ? { gear } : null), B = /boat/.test(k); m.position.set(one ? (1 - i) * (B ? 3.6 : 1.9) : [3.2, 1.4, -0.6, -3.4][i], B ? 0.35 : 0, 0); m.rotation.y = one ? [0.5, 1.57, 2.9][i] : 0.8; s.add(m); }); const B = /boat/.test(one ?? 'boat'); cam.position.set(0, B ? 3 : 1.5, B ? -10 : -5); cam.lookAt(0, 0.55, 0);
+}
 if (v === 'props') { const { PROPS, propMats } = await lazy['../src/client/props3d.js'](); Object.keys(PROPS).forEach((k, i) => { const m = new THREE.Mesh(PROPS[k](), propMats); m.castShadow = true; m.position.set((i % 9 - 4) * 2.7, 0, Math.floor(i / 9) * 4); m.rotation.y = Math.PI + 0.4; s.add(m); }); cam.position.set(0, 9, -17); cam.lookAt(0, 0.5, 3); cam.fov = 45; }
 if (v === 'boxes') { // скрині й контейнери на мапі, позаду переносні
   const { STORE_PROPS } = await import('../src/client/boxes3d.js'), { propMats } = await lazy['../src/client/props3d.js'](), put = (geo, x, z, m) => { const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true; q.position.set(x, 0, z); q.rotation.y = Math.PI + 0.45; s.add(q); };

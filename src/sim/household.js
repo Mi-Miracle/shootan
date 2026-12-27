@@ -1,3 +1,4 @@
+import { RIDES } from './rides.js';
 import { HOUSE, PLAYER } from './config.js';
 import { REST, SPOIL } from './homeware.js';
 import { makeFire } from './camp.js';
@@ -91,4 +92,4 @@ export function stepSit(p, I, dt) {
   p.x = s.x; p.z = s.z; p.y = s.fy; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; p.fall = 0; p.stamina = Math.min(100, p.stamina + PLAYER.staminaRegen * HOUSE.rest * dt); return true;
 }
 /** Висота очей над ногами гравця. */
-export const eyeOf = (p) => (p.sit ? p.sit.y - p.y + (p.sit.lie ? HOUSE.lieEye : HOUSE.sitEye) : p.crouched ? PLAYER.crouchEye : PLAYER.eye);
+export const eyeOf = (p) => (p.ride ? RIDES[p.ride.kind].eye : p.sit ? p.sit.y - p.y + (p.sit.lie ? HOUSE.lieEye : HOUSE.sitEye) : p.crouched ? PLAYER.crouchEye : PLAYER.eye);

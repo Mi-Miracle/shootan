@@ -1,5 +1,6 @@
 import { TRESS } from './women.js';
 import { setLevel, steady } from './lod.js';
+import { Mover, clipOf } from './moves.js';
 import * as THREE from 'three';
 import { P, ball, cap, merge, MATS } from './parts.js';
 import { PROPS, propMats } from './props3d.js';
@@ -28,7 +29,7 @@ const GUARDS = [
 ].map((l) => ({ ...l, wear: l.wear.split(' ').filter((id) => ITEMS[id]).join(' ') }));
 const SKINS = [SKIN, '#c69c84', '#b3866c'], num = (id) => [...id].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7) >>> 0, wrap = (a) => ((a + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI;
 /** Де лежить автомат у спокої й біля плеча (місце, нахил, поворот, у координатах тіла), і за що його тримають: точка, вісь кулака, куди від неї зап'ясток, лікоть. */
-const Q = new THREE.Quaternion(), V = (...a) => new THREE.Vector3(...a), REST = [V(0.1, 1.1, -0.25), -0.42, 0.72], AIM = [V(0.115, 1.395, -0.32), 0, 0], M = new THREE.Matrix4(), HANDS = { R: [V(0, -0.055, 0.035), V(0, -1, 0.25), V(0.15, -0.25, 1), V(0.8, -1, 0.3)], L: [V(0, -0.012, -0.27), V(0, 0, 1), V(-0.7, -0.6, 0.5), V(-0.9, -1, 0.1)] };
+const Q = new THREE.Quaternion(), V = (...a) => new THREE.Vector3(...a), REST = [V(0.1, 1.1, -0.25), -0.42, 0.72], AIM = [V(0.115, 1.395, -0.32), 0, 0], M = new THREE.Matrix4(), C = new THREE.Vector3(), CHEST = V(0, 1.24, 0), HANDS = { R: [V(0, -0.055, 0.035), V(0, -1, 0.25), V(0.15, -0.25, 1), V(0.8, -1, 0.3)], L: [V(0, -0.012, -0.27), V(0, 0, 1), V(-0.7, -0.6, 0.5), V(-0.9, -1, 0.1)] };
 /** Зброя охорони: з магазином і прицілом. */
 const rifle = () => itemModel({ item: 'ak', ammo: 5, att: fed('ak') ? { mag: { item: magFor('ak'), ammo: 5, att: {} } } : {} });
 
@@ -65,7 +66,7 @@ export class Folk {
     }
   }
   lie(T) { // на спині, голова на подушці, рука на животі
-    const { b } = this.h; this.root.position.set(this.f.x - Math.sin(this.yaw) * 0.86, this.f.y + 0.13, this.f.z - Math.cos(this.yaw) * 0.86); this.root.rotation.set(Math.PI / 2, this.yaw, 0, 'YXZ'); b.neck.rotation.set(-0.2, 0, 0); b.head.rotation.set(-0.12 + Math.sin(T * 0.5) * 0.02, 0.25, 0); b.chest.rotation.set(Math.sin(T * 1.1) * 0.02, 0, 0); b.hips.rotation.set(0, 0, 0); b.spine.rotation.set(0, 0, 0); b.legR.rotation.set(0, 0, 0.04); b.legL.rotation.set(0, 0, -0.04); b.armR.rotation.set(0.5, 0, 0.1); b.foreR.rotation.set(1.2, 0, -0.9); b.armL.rotation.set(0.08, 0, 0.05); b.foreL.rotation.set(0.15, 0, 0); b.handL.rotation.set(0, 0, 0); b.handR.rotation.set(0, 0, 0); if (this.h.lids) this.h.lids.visible = true;
+    const { b } = this.h; this.root.position.set(this.f.x - Math.sin(this.yaw) * 0.86, this.f.y + 0.13, this.f.z - Math.cos(this.yaw) * 0.86); this.root.rotation.set(Math.PI / 2, this.yaw, 0, 'YXZ'); b.neck.rotation.set(-0.2, 0, 0); b.head.rotation.set(-0.12 + Math.sin(T * 0.5) * 0.02, 0.25, 0); b.chest.rotation.set(Math.sin(T * 1.1) * 0.02, 0, 0); b.hips.rotation.set(0, 0, 0); b.spine.rotation.set(0, 0, 0); b.legR.rotation.set(0, 0, 0.04); b.legL.rotation.set(0, 0, -0.04); for (const n of ['shinL', 'shinR', 'footL', 'footR']) b[n].rotation.set(0, 0, 0); b.hips.position.set(0, this.h.hipY, 0); b.armL.rotation.set(0.08, 0, 0.05); b.foreL.rotation.set(0.15, 0, 0); b.handL.rotation.set(0, 0, 0); this.root.updateMatrixWorld(true); this.root.getWorldQuaternion(this.inv ??= new THREE.Quaternion()).invert(); this.reach('armR', 'foreR', 'handR', V(0.03, 1.12, -0.165 - Math.sin(T * 1.1) * 0.004), V(1, -0.6, 0.6), 1); b.handR.rotation.set(0, 0, 0); if (this.h.lids) this.h.lids.visible = true;
   }
   detail(d) { setLevel(this.root, (this.lv = steady(d, this.lv))); const near = d < 26; if (near === this.near) return; this.near = near; for (const m of [...this.h.hands, ...this.h.shoes, this.h.headMesh]) m.castShadow = near; this.h.eyes.visible = near; }
   /** Обидві кисті на зброї: місце зброї задано, руки тягнуться до неї. */
@@ -81,12 +82,14 @@ export class Folk {
     const { h, f } = this, b = h.b, q = Math.min(1, dt * 5), T = t + this.k * 1.7, dx = me.x - f.x, dz = me.z - f.z, d = Math.hypot(dx, dz), armed = !!this.gun, foe = armed && S?.foe != null;
     const want = foe ? Math.atan2(-(S.x - f.x), -(S.z - f.z)) : f.yaw + (armed && d > 7 && !f.gear ? Math.sin(T * 0.16) * 0.7 : 0); this.yaw += wrap(want - this.yaw) * Math.min(1, dt * (foe ? 7 : f.man ? 6 : 1.6)); this.root.rotation.y = this.yaw;
     const off = wrap(Math.atan2(-dx, -dz) - this.yaw), see = !foe && !f.gear && d < 9 && Math.abs(off) < 1.9; this.turn += ((see ? clamp(off, -1.15, 1.15) : 0) - this.turn) * q; this.nod += ((see ? clamp(Math.atan2(me.y - (f.y + 1.62), Math.max(0.6, d)), -0.5, 0.4) : 0) - this.nod) * q; this.ready += ((foe ? 1 : 0) - this.ready) * Math.min(1, dt * 6); this.kick = Math.max(0, this.kick - dt * 7);
-    if (this.how === 'lie') return this.lie(T); h.alive(T, armed ? null : 0.07); const A = this.ready, B = 1 - A; b.chest.rotation.y = this.turn * 0.22; b.neck.rotation.y = b.neck.rotation.y * B * (see ? 0.3 : 1) + this.turn * 0.3; b.head.rotation.y = b.head.rotation.y * B * (see ? 0.3 : 1) + this.turn * 0.48; b.head.rotation.x += this.nod;
+    if (this.how === 'lie') return this.lie(T); const A = this.ready, B = 1 - A, still = this.lute || this.how === 'sit' || this.how === 'log'; h.alive(T, armed ? null : 0.07); if (!still) this.stance(dt, T, see && d < 4.5); const free = B * (see ? 0.3 : 1); b.chest.rotation.y = b.chest.rotation.y * B + this.turn * 0.22; b.neck.rotation.y = b.neck.rotation.y * free + this.turn * 0.3; b.head.rotation.y = b.head.rotation.y * free + this.turn * 0.48; b.head.rotation.x += this.nod;
     if (armed) { // спокійно тримає впоперек грудей, у бою до плеча
-      const g = this.gun, R = this.low, U = this.up, mix = (i) => R[i] * B + U[i] * A; b.head.rotation.x -= A * 0.12; b.head.rotation.z = -A * 0.14; b.chest.rotation.y -= A * 0.25; g.position.lerpVectors(R[0], U[0], A); g.position.y += Math.sin(T * 1.6) * 0.004; g.position.z += this.kick * 0.025; g.rotation.set(mix(1) + this.kick * 0.03, mix(2), 0, 'YXZ'); this.hold();
-    } else if (this.lute || this.how === 'sit' || this.how === 'log') this.settle(T); else { // торговець час від часу показує рукою на товар
-      const g = see && d < 4.5 ? Math.max(0, Math.sin(T * 0.7)) ** 6 : 0; b.armR.rotation.x += g * 0.5; b.armR.rotation.z -= g * 0.15; b.foreR.rotation.x += g * 0.85; b.armL.rotation.x += 0.12; b.foreL.rotation.x += 0.35;
-    }
+      const g = this.gun, R = this.low, U = this.up, mix = (i) => R[i] * B + U[i] * A; b.head.rotation.x -= A * 0.12; b.head.rotation.z = -A * 0.14; b.chest.rotation.y -= A * 0.25; g.position.lerpVectors(R[0], U[0], A); g.position.y += Math.sin(T * 1.6) * 0.004; g.position.z += this.kick * 0.025; g.rotation.set(mix(1) + this.kick * 0.03, mix(2), 0, 'YXZ'); this.root.updateMatrixWorld(true); g.position.add(this.root.worldToLocal(b.chest.getWorldPosition(C)).sub(CHEST)); this.hold(); // зброя йде за грудьми
+    } else if (still) this.settle(T);
+  }
+  /** Чим зайнятий той, хто стоїть: розмовляє з гравцем, склав руки або переминається; охорона просто дихає. */
+  stance(dt, T, talk) {
+    const m = (this.moves ??= new Mover()), k = this.k % 5, n = this.gun ? 'idle' : talk ? 'talk' : k === 1 || k === 3 ? 'fold' : k === 4 && Math.sin(T * 0.05) > 0.5 ? 'phone' : 'idle'; m.play(n, dt, { fade: 0.5, start: this.k % 9 * 0.27, rate: 0.9 }).pose(this.h, this.gun ? 0.5 * (1 - this.ready) : 1);
   }
 }
 
@@ -103,14 +106,13 @@ export class Man extends Folk {
     const z = this.z, P = this.root.position, b = this.h.b, q = Math.min(1, dt * 18); if (Math.hypot(z.x - P.x, z.z - P.z) > 4) P.set(z.x, z.y, z.z); else P.set(P.x + (z.x - P.x) * q, P.y + (z.y - P.y) * q, P.z + (z.z - P.z) * q);
     if (z.state === 'dead') { this.gun.visible = false; this.root.rotation.y = this.yaw; if (this.h.lids) this.h.lids.visible = true; return Body.prototype.stride.call(this, z, dt, t); }
     const fight = z.state === 'chase' && z.load <= 0; super.update(me, fight && z.vis ? { foe: 1, x: z.tx, z: z.tz } : null, dt, t); if (fight && z.vis) this.yaw += wrap(z.yaw - this.yaw) * Math.min(1, dt * 9);
-    const run = clamp((z.pace - 1.4) / 2.2, 0, 1), amp = clamp(z.pace / 1.2, 0, 1) * (0.36 + run * 0.36), back = z.vx * -Math.sin(this.yaw) + z.vz * -Math.cos(this.yaw) < -0.2 ? -1 : 1; this.phase += dt * (4.4 + run * 5) * (z.pace > 0.15 ? back : 0); const s = Math.sin(this.phase), c = Math.cos(this.phase);
-    const leg = (v) => v * amp * (v > 0 ? 1 : 0.75), knee = (v) => -Math.max(0, v) * amp * 1.4 - 0.06 - run * 0.12; b.legL.rotation.set(leg(s) + 0.03, 0, -0.03); b.legR.rotation.set(leg(-s) + 0.03, 0, 0.03); b.shinL.rotation.x = knee(c); b.shinR.rotation.x = knee(-c); b.footL.rotation.x = -b.legL.rotation.x * 0.4 - b.shinL.rotation.x * 0.45; b.footR.rotation.x = -b.legR.rotation.x * 0.4 - b.shinR.rotation.x * 0.45; P.y -= Math.abs(s) * amp * 0.05;
-    b.spine.rotation.x = -run * 0.16 - (z.stun > 0 ? 0.25 : 0); if (!z.mate) this.squat(z.low ? 1 : 0, dt); if (z.load > 0) { this.gun.rotation.z = Math.sin(t * 5) * 0.12 + 0.35; this.hold(); }
+    if (z.stun > 0) { b.spine.rotation.x -= 0.25; b.head.rotation.x -= 0.2; if (this.gun) this.hold(); } if (z.load > 0) { this.gun.rotation.z = Math.sin(t * 5) * 0.12 + 0.35; this.hold(); }
   }
-  /** Навпочіпки за сховком. want: 0..1. */
-  squat(want, dt) {
-    this.low3 = (this.low3 ?? 0) + (want - (this.low3 ?? 0)) * Math.min(1, dt * 9); const c = this.low3, b = this.h.b; b.hips.position.y = this.h.hipY - c * 0.4; if (c < 0.01) return;
-    for (const s of ['L', 'R']) { const f = s === 'L' ? 1 : 0.55; b[`leg${s}`].rotation.x += c * 1.25 * f; b[`shin${s}`].rotation.x -= c * (2.05 - (1 - f) * 0.2); b[`foot${s}`].rotation.x += c * 0.7; } b.spine.rotation.x -= c * 0.2; if (this.gun && !this.z.mate) { this.gun.position.y -= c * 0.4; this.hold(); }
+  /** Іде, біжить, задкує, сидить навпочіпки за сховком. want: кліп на замовлення (жест друга). */
+  stance(dt, T) {
+    const z = this.z, m = (this.moves ??= new Mover()), low = z.mate ? z.mate.p.crouched : z.low, back = z.vx * -Math.sin(this.yaw) + z.vz * -Math.cos(this.yaw) < -0.2 ? -1 : 1, go = z.pace > 0.15; this.low3 = (this.low3 ?? 0) + ((low ? 1 : 0) - (this.low3 ?? 0)) * Math.min(1, dt * 9);
+    if (this.want) m.play(this.want, dt); else if (low) { if (go) m.play('crouch', dt, { rate: back * Math.min(2.4, z.pace / clipOf('crouch').speed) }); else m.play('low', dt, { start: z.id % 5 * 0.5 }); } else if (go) m.stroll(z.pace * back, dt); else m.play('idle', dt, { fade: 0.3, start: z.id % 7 * 0.3 });
+    m.pose(this.h, this.gun ? (low ? 0.25 : 0.7) * (1 - this.ready) : 1); if (low) this.h.b.hips.position.z -= this.low3 * 0.2;
   }
   detail(d) { super.detail(d); this.h.body.castShadow = d < 70; for (const q of this.gear) q.visible = d < 95; }
 }

@@ -1,0 +1,13 @@
+Готові моделі й рухи людей. Усе в цій теці має ліцензію CC0 1.0 (суспільне надбання):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+people.bin, cloth.webp, bump.webp, face.webp, hair.webp
+  Тіла, обличчя, шкіра, волосся, одяг і взуття з MakeHuman (http://www.makehumancommunity.org),
+  випущені під CC0 1.0 у вересні 2020: Data Collection AB, Joel Palmius, Jonas Hauquier.
+  Частина одягу й зачісок із наборів спільноти MakeHuman, теж CC0 1.0: Margaret Toigo, Elvaerwyn,
+  culturalibre, RehmanPolanski, aethelraed, mindfront, wdg.
+  Узято з пакунка npm ara3d-data 1.4.0, переведено на скелет гри скриптом tools/people/bake.py.
+
+motion.bin
+  Рухи з Universal Animation Library і Universal Animation Library 2 (Standard),
+  Quaternius (https://quaternius.com), CC0 1.0. Переведено на скелет гри скриптом tools/people/motion.py.

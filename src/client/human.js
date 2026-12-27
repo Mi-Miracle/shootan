@@ -2,10 +2,15 @@ import * as THREE from 'three';
 import { capsule, ellipsoid, mesh, rbox, smax, smin } from './sdf.js';
 import { P, ball, box, cap, cyl, detailed, lathe, merge, mergeGeometries, MATS, torus } from './parts.js';
 import { clamp, hash2, lerp, noise2 } from '../sim/rng.js';
-import { NARROW, slender, softFace, tress, wideEyes } from './women.js';
+import { NARROW, slender } from './women.js';
 import { GLOVES, RIGID, WEAR, pattern } from './wardrobe.js';
+import { bumpMap, clothMap, eyeCell, faceMap, hairMap, handJoints, heads, partGeo } from './people.js';
 
-/* Людина зростом ~1,78 м, дивиться в -z, стоїть у розслабленій позі: руки трохи відведені. */
+/*
+ * Людина зростом ~1,78 м, дивиться в -z, стоїть у розслабленій позі: руки трохи відведені.
+ * Тіло, одяг, обличчя, волосся й кисті: готові сітки з people.js (public/people, збирає tools/people/bake.py), тут вони фарбуються і збираються докупи.
+ * Формулами лишилося те, чого там немає: каптур, поли плаща, маскхалат, мірки тулуба й голови для жилетів і масок.
+ */
 const HIP = 0.93, SH = [0.175, 1.44, 0.01], EL = [0.285, 1.17, 0.03], WR = [0.36, 0.92, 0.0], KN = [0.1, 0.5, -0.01], AN = [0.105, 0.085, 0.025];
 const B = { // кістки: [ім'я, батько, положення]
   hips: [null, [0, HIP, 0]], spine: ['hips', [0, 1.08, 0]], chest: ['spine', [0, 1.24, 0]], neck: ['chest', [0, 1.49, 0.01]], head: ['neck', [0, 1.57, 0]],
@@ -58,18 +63,8 @@ function upperShape(kind) {
     return Math.min(top, smin(arms(x, y, z, 0), capsule(x, y, z, [0, 1.42, 0.015], [0, 1.6, 0.004], 0.064, 0.059), 0.03));
   };
 }
-const LEGS = { slim: 0.011, pants: 0.016, cargo: 0.018, wide: 0.026, shorts: 0.02 };
-/** Штани. high: до якої висоти ногу ховає взуття (халява). */
-function lowerShape(kind, boot) {
-  const g = LEGS[kind] ?? 0.016, high = boot === 'high' ? 0.36 : boot === 'mid' ? 0.2 : 0;
-  return (x, y, z) => {
-    const ax = Math.abs(x), f = fold(x, y, z); let d = smin(legs(x, y, z, g) + f, ellipsoid(x, y, z, [0, 0.95, 0.005], [0.17, 0.12, 0.122]), 0.06);
-    if (kind === 'cargo') { const p = Math.max(Math.abs(y - 0.66) - 0.075, Math.abs(z) - 0.062, 0.125 - ax); if (p < 0.004) d -= 0.011 * clamp((0.004 - p) / 0.008, 0, 1) + (p < 0 && y > 0.7 ? 0.004 : 0); }
-    if (kind === 'shorts') d = Math.min(Math.max(d, 0.53 - y), legs(x, y, z, 0));
-    if (high) d = Math.min(Math.max(d - (Math.abs(y - high) < 0.035 ? 0.004 : 0), high - 0.02 - y), Math.max(legs(x, y, z, boot === 'high' ? 0.02 : 0.013) - (y > high - 0.022 ? 0.004 : 0), y - high)); // штани заправлено в халяви
-    return Math.max(d, y - 1.02, 0.085 - y);
-  };
-}
+/** Штани: яка сітка, наскільки ширші. */
+const LEGS = { slim: ['slim', 0], pants: ['pants', 0], cargo: ['cargo', 0.002], wide: ['cargo', 0.009], shorts: ['shorts', 0.002] };
 function weights(x, y) {
   const s = x < 0 ? 'L' : 'R', ax = Math.abs(x), w = {}, blend = (a, b, t) => { t = clamp(t, 0, 1); t = t * t * (3 - 2 * t); w[a] = (w[a] ?? 0) + 1 - t; w[b] = (w[b] ?? 0) + t; };
   const armSide = (ax - 0.15) - (1.36 - y) * 0.28; // праворуч від лінії пахви
@@ -134,34 +129,26 @@ function handBones(curl, side) {
   if (curl > 1.05) { t[1] = [-0.026 * side, -0.052, -0.047]; t[2] = [-0.05 * side, -0.074, -0.037]; t[3] = [-0.053 * side, -0.088, -0.012]; } // справжній кулак: великий палець лягає поверх інших
   return { F, t };
 }
-function handShape(curl, side) {
-  const { F, t } = handBones(curl, side), segs = F.flat();
-  return (x, y, z) => {
-    const back = x * side; let d = smin(rbox(x, y, z, [0, -0.056, 0], [0.0125, 0.036, 0.0365 - clamp((-0.03 - y) * -0.25, 0, 0.012)], 0.0115), ellipsoid(x, y, z, [0, -0.02, 0], [0.0165, 0.035, 0.0275]), 0.02);
-    d = smin(d, ellipsoid(x, y, z, [0, 0.006, 0], [0.0215, 0.042, 0.0275]), 0.02); // зап'ясток плаский, як справжній
-    d = smin(d, ellipsoid(x, y, z, [-0.0065 * side, -0.044, 0.0225], [0.0105, 0.033, 0.0135]), 0.012); // м'яз мізинця
-    let f = 9; for (const [a, b, r0, r1] of segs) f = Math.min(f, capsule(x, y, z, a, b, r0, r1));
-    if (back > -0.002) for (const j of F) { const k = j[0][0]; d = smin(d, capsule(x, y, z, [0.0035 * side, k[1] + 0.045, k[2] * 0.55], [0.0055 * side, k[1] + 0.004, k[2]], 0.0062, 0.0072), 0.007); } // сухожилля й кісточки
-    d = smin(d, f, 0.0085);
-    const thumb = Math.min(capsule(x, y, z, t[1], t[2], 0.0108, 0.0095), capsule(x, y, z, t[2], t[3], 0.0097, 0.0077));
-    return smin(d, smin(capsule(x, y, z, t[0], t[1], 0.0155, 0.0115), thumb, 0.006), 0.013);
-  };
-}
 
 const cache = {}, C = (h) => new THREE.Color(h), memo = (k, f) => (cache[k] ??= f());
 /** Наскільки точка сховалася в западині: 0 відкрита, 1 глибоко. n: нормаль, r: на якій відстані дивитися. */
 const pit = (f, x, y, z, nx, ny, nz, r) => clamp(1 - f(x + nx * r, y + ny * r, z + nz * r) / r, 0, 1);
 export const SKIN = '#bf9279';
-export const handGeo = (curl, side, tint = null, cell = 0.0034) => memo(`h${curl}${side}${tint}${cell}`, () => {
-  const skin = C(tint ?? SKIN), nail = C('#dcb7a4'), warm = C('#b5705a'), dark = C(tint ? '#241f1a' : '#6d3f2e'), f = handShape(curl, side), { F, t } = handBones(curl, side);
-  // нігті: зверху на останній фаланзі
-  const nails = tint ? [] : [...F.map((j) => { const [a, b, , r, ang] = j[2], c = Math.cos(ang), s = Math.sin(ang); return { p: [b[0] + side * c * r * 0.9 + (a[0] - b[0]) * 0.12, b[1] - s * r * 0.9 + (a[1] - b[1]) * 0.12, b[2]], along: [-s * side, -c, 0], w: r }; }), { p: [t[3][0] * 0.98 + 0.001 * side, t[3][1] - 0.002, t[3][2] - 0.0072], along: [0, -1, 0], w: 0.0082 }], knuckles = F.flatMap((j) => [j[0][0], j[1][0], j[2][0]]);
-  return mesh(f, [-0.085, -0.215, -0.09], [0.085, 0.075, 0.065], cell, (x, y, z, c, nx, ny, nz) => {
-    c.copy(skin).multiplyScalar(0.94 + noise2(y * 190, z * 160 + x * 90, 3) * 0.12); const top = nx * side > 0.1;
-    if (!tint) { let k = 9; for (const q of knuckles) k = Math.min(k, Math.hypot(x - q[0], y - q[1], z - q[2])); if (top) c.lerp(warm, clamp(1 - (k - 0.007) / 0.006, 0, 1) * 0.26); else c.lerp(warm, 0.1); }
-    c.lerp(dark, pit(f, x, y, z, nx, ny, nz, 0.009) * (tint ? 0.75 : 0.62));
-    for (const n of nails) { const dx = x - n.p[0], dy = y - n.p[1], dz = z - n.p[2], l = dx * n.along[0] + dy * n.along[1], s = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - l * l)), e = Math.max(Math.abs(l) / (n.w * 0.98), s / (n.w * 0.72)); if (e < 1) c.lerp(nail, 0.85); else if (e < 1.35) c.lerp(dark, 0.22); }
-  });
+/** Поворот, що веде напрям a в b. */
+const Q0 = new THREE.Quaternion(), V0 = new THREE.Vector3(), V1 = new THREE.Vector3();
+/** Кисть: справжня сітка, кожну фалангу поставлено на своє місце з handBones. tint: рукавичка, skin: колір шкіри. */
+export const handGeo = (curl, side, tint = null, cell = 0, skin = SKIN) => memo(`h${curl}${side}${tint ?? skin}`, () => {
+  const src = partGeo('hand'), g = src.clone(), p = g.attributes.position, nr = g.attributes.normal, S = src.attributes.position.array, N = src.attributes.normal.array, I = g.attributes.skinIndex.array, W = g.attributes.skinWeight.array, { F, t } = handBones(curl, 1), J = handJoints(), M = [new THREE.Matrix4()];
+  const goal = [[t[0], t[1]], [t[1], t[2]], [t[2], t[3]], ...F.flatMap((j) => j.map((q) => [q[0], q[1]]))];
+  goal.forEach(([a, b], i) => { const [h, e] = J[i]; V0.set(e[0] - h[0], e[1] - h[1], e[2] - h[2]); V1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const k = V1.length() / V0.length(), u = V0.clone().normalize(), m = new THREE.Matrix4().makeRotationFromQuaternion(Q0.setFromUnitVectors(u, V1.normalize())), s = k - 1, z = new THREE.Matrix4().set(1 + s * u.x * u.x, s * u.x * u.y, s * u.x * u.z, 0, s * u.y * u.x, 1 + s * u.y * u.y, s * u.y * u.z, 0, s * u.z * u.x, s * u.z * u.y, 1 + s * u.z * u.z, 0, 0, 0, 0, 1); M.push(m.multiply(z).multiply(new THREE.Matrix4().makeTranslation(-h[0], -h[1], -h[2])).premultiply(new THREE.Matrix4().makeTranslation(...a))); });
+  const c = C(tint ?? skin), col = g.attributes.color, dark = C('#1f1b17');
+  for (let i = 0; i < p.count; i++) {
+    let x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 0; const a = S[i * 3], b = S[i * 3 + 1], d = S[i * 3 + 2], e = N[i * 3], f = N[i * 3 + 1], h = N[i * 3 + 2];
+    for (let k = 0; k < 4; k++) { const w = W[i * 4 + k]; if (!w) continue; const m = M[I[i * 4 + k]].elements; x += w * (m[0] * a + m[4] * b + m[8] * d + m[12]); y += w * (m[1] * a + m[5] * b + m[9] * d + m[13]); z += w * (m[2] * a + m[6] * b + m[10] * d + m[14]); nx += w * (m[0] * e + m[4] * f + m[8] * h); ny += w * (m[1] * e + m[5] * f + m[9] * h); nz += w * (m[2] * e + m[6] * f + m[10] * h); }
+    const l = Math.hypot(nx, ny, nz) || 1, fat = tint ? 0.0022 : 0; p.setXYZ(i, (x + (nx / l) * fat) * side, y + (ny / l) * fat, z + (nz / l) * fat); nr.setXYZ(i, (nx / l) * side, ny / l, nz / l); const q = tint ? 0.8 + noise2(y * 190, z * 160 + x * 90, 3) * 0.35 : 1; col.setXYZ(i, c.r * q, c.g * q, c.b * q); if (tint && Math.abs(b + 0.012) < 0.004) col.setXYZ(i, dark.r, dark.g, dark.b);
+  }
+  if (tint) g.attributes.uv.array.fill(0); if (side < 0) { const x = g.index.array; for (let i = 0; i < x.length; i += 3) { const q = x[i]; x[i] = x[i + 1]; x[i + 1] = q; } }
+  g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.seams = true; return g;
 });
 
 const LOOKS = [ // [верх, фасон, штани, волосся, шкіра]
@@ -175,45 +162,74 @@ export const LOOK_COUNT = LOOKS.length;
 const BLOOD = C('#3d0d09'), GRIME = C('#29231b');
 
 const soilBody = (o, x, y, z, c, n2) => {
-  const ax = Math.abs(x), n = noise2(x * 13 + 7, y * 13 + z * 9, o.seed), b = clamp((n - 0.56) * 5 * clamp(1.35 - Math.abs(y - 1.28) * 2, 0, 1) * (z < 0.03 ? 1 : 0.35), 0, 0.92), hand = clamp((ax - 0.29) * 9, 0, 0.85) * (0.4 + n);
+  const ax = Math.abs(x), n = noise2(x * 13 + 7, y * 13 + z * 9, o.seed) * 0.72 + noise2(x * 41 + 3, y * 37 + z * 33, o.seed) * 0.28, b = clamp((n - 0.56) * 5 * clamp(1.35 - Math.abs(y - 1.28) * 2, 0, 1) * (z < 0.03 ? 1 : 0.35), 0, 0.92), hand = clamp((ax - 0.29) * 9, 0, 0.85) * (0.4 + n);
   c.lerp(BLOOD, Math.max(b, hand)); c.lerp(GRIME, clamp((0.5 - y) * 0.7 + (n2 - 0.6) * 0.5, 0, 0.5));
 };
-function paintUpper(o) {
-  const top = C(o.top), skin = C(o.skin), K = cutFor(o.cut), long = !!K.long;
+/** Фарба верху: колір, візерунок, бруд. bare: це шкіра. */
+function paintUpper(o, bare) {
+  const top = C(o.top), skin = C(o.skin), K = cutFor(o.cut);
   return (x, y, z, c) => {
-    const ax = Math.abs(x), n2 = noise2(x * 48, y * 48 + z * 41, 8), bare = (y > 0.86 && ax > (K.skirt ? 0.27 : 0.2) && cutOf(ax, y, long) > -0.002) || (y > 1.455 && Math.hypot(x, z - 0.012) < 0.0655);
-    if (bare) c.copy(skin).multiplyScalar(0.9 + n2 * 0.14);
-    else {
-      c.copy(top); pattern(o.tp, x, y, z, c); c.multiplyScalar(0.86 + n2 * 0.2);
-      if (long && !K.shag && o.cut !== 'plain' && ax < 0.01 && z < 0) c.multiplyScalar(ax < 0.005 ? 0.4 : 0.8); if (K.pk && z < 0 && Math.abs(ax - 0.083) < 0.045 && Math.abs(y - 1.332) < 0.007) c.multiplyScalar(0.62);
-      if (K.puff && Math.abs(Math.sin(y * 58)) < 0.25) c.multiplyScalar(0.7);
-    }
+    const n2 = noise2(x * 48, y * 48 + z * 41, 8);
+    if (bare) c.copy(skin); else { c.copy(top); pattern(o.tp, x, y, z, c); c.multiplyScalar(0.9 + n2 * 0.16); if (K.puff && Math.abs(Math.sin(y * 58)) < 0.25) c.multiplyScalar(0.7); }
     if (o.gore) soilBody(o, x, y, z, c, n2);
   };
 }
-function paintLower(o) {
-  const pants = C(o.pants), skin = C(o.skin), shoe = C(o.shoes ?? '#2b2622'), sole = C('#1b1815'), high = o.boot === 'high' ? 0.36 : o.boot === 'mid' ? 0.2 : 0;
+const shaft = (o) => (o.boot === 'high' ? 0.36 : o.boot === 'mid' ? 0.2 : 0);
+function paintLower(o, bare) {
+  const pants = C(o.pants), skin = C(o.skin), shoe = C(o.shoes ?? '#2b2622'), sole = C('#1b1815'), high = shaft(o);
   return (x, y, z, c) => {
     const ax = Math.abs(x), n2 = noise2(x * 48, y * 48 + z * 41, 8);
-    if (y < high) { c.copy(shoe).multiplyScalar(0.82 + n2 * 0.34); if (o.boot === 'mid' && z < 0 && Math.abs(ax - 0.103) < 0.022 && Math.sin(y * 330) > 0.2) c.lerp(sole, 0.7); }
-    else if (o.leg === 'shorts' && y < 0.535) c.copy(skin).multiplyScalar(0.9 + n2 * 0.14);
-    else { c.copy(pants); pattern(o.pp, x, y, z, c); c.multiplyScalar(0.86 + n2 * 0.22); if (y < 0.9 && Math.abs(z) < 0.012 && ax > 0.12) c.multiplyScalar(0.72); } // бічний шов
+    if (y < high && !bare) { c.copy(shoe).multiplyScalar(0.82 + n2 * 0.34); if (o.boot === 'mid' && z < 0 && Math.abs(ax - 0.103) < 0.022 && Math.sin(y * 330) > 0.2) c.lerp(sole, 0.7); }
+    else if (bare) c.copy(y < Math.max(high, 0.13) ? shoe : skin);
+    else { c.copy(pants); pattern(o.pp, x, y, z, c); c.multiplyScalar(0.9 + n2 * 0.16); }
     if (o.gore) soilBody(o, x, y, z, c, n2);
   };
 }
 
-/** Сітка з вагами кісток рахується раз на крій, фарбується щоразу наново. */
-const bodyPart = (key, f, min, max, cell) => memo(`${key}|${cell}`, () => {
-  const g = mesh(f, min, max, cell, () => {}), n = g.attributes.position.count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4);
+/** Крій верху з готових сіток: [сітка, наскільки надута, що домалювати формулами]. */
+const TOPS = { bare: [null, 0], tee: ['tee', 0], long: ['long', 0], plain: ['plain', 0], heavy: ['heavy', 0], suit: ['suit', 0], hood: ['plain', 0.008, 'hood'], puffer: ['heavy', 0.012, 'hood'], coat: ['long', 0.007, 'skirt'], ghillie: [null, 0, 'all'] };
+/** Домальоване формулами: каптур, поли, маскхалат. Рахується раз на крій. */
+const extra = (kind, cut) => memo(`extra${kind}${cut}`, () => {
+  const K = cutFor(cut), full = kind === 'all' ? upperShape(cut) : null, f = kind === 'hood' ? (x, y, z) => Math.max(ellipsoid(x, y, z, [0, 1.475, 0.105], [0.115, 0.075, 0.062]) + fold(x, y, z) * 0.5, -ellipsoid(x, y, z, [0, 1.535, 0.085], [0.075, 0.05, 0.05]))
+    : kind === 'skirt' ? (x, y, z) => { const r = (Math.hypot(x / (0.205 + (1 - y) * 0.09), z / (0.158 + (1 - y) * 0.1)) - 1) * 0.15 + fold(x, y, z) * 0.8; return Math.max(r, y - 1.05, K.skirt - y); } : full;
+  const g = mesh(f, [-0.5, 0.6, -0.27], [0.5, 1.68, 0.27], kind === 'all' ? 0.0165 : 0.014, () => {}), n = g.attributes.position.count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { const w = weights(g.attributes.position.getX(i), g.attributes.position.getY(i)); let s = 0; for (const e of w) s += e[1]; w.forEach(([b, v], k) => { I[i * 4 + k] = BONES.indexOf(b); W[i * 4 + k] = v / s; }); }
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); return g;
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(g.index.array), 1)); return g;
 });
-const parts = (o) => { const cell = o.gore || o.crowd ? 0.0165 : 0.0125, cut = CUTS[o.cut] ? o.cut : 'long', leg = LEGS[o.leg] ? o.leg : 'pants', boot = o.boot === 'high' || o.boot === 'mid' ? o.boot : ''; return [bodyPart(`up${cut}`, upperShape(cut), [-0.5, 0.6, -0.24], [0.5, 1.68, 0.24], cell), bodyPart(`low${leg}${boot}`, lowerShape(leg, boot), [-0.27, 0.05, -0.2], [0.27, 1.06, 0.2], cell)]; };
+/** Ділить довгі ребра, доки всі не коротші за L: дрібному візерунку треба густіших вершин. */
+export function tessellate(src, L) {
+  const A = Object.entries(src.attributes).map(([k, a]) => [k, a.itemSize, Array.from(a.array), a.array.constructor]), P = A.find((a) => a[0] === 'position')[2], W = A.find((a) => a[0] === 'skinWeight'), I = A.find((a) => a[0] === 'skinIndex'); let idx = Array.from(src.index.array);
+  for (let pass = 0; pass < 4; pass++) {
+    const mid = new Map(), out = [], cut = (a, b) => {
+      if (Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]) < L) return -1; const k = a < b ? a * 1e6 + b : b * 1e6 + a; if (mid.has(k)) return mid.get(k); const v = P.length / 3;
+      for (const [n, s, d] of A) if (n !== 'skinIndex' && n !== 'skinWeight') for (let c = 0; c < s; c++) d.push((d[a * s + c] + d[b * s + c]) / 2);
+      const w = {}; for (const q of [a, b]) for (let c = 0; c < 4; c++) if (W[2][q * 4 + c]) w[I[2][q * 4 + c]] = (w[I[2][q * 4 + c]] ?? 0) + W[2][q * 4 + c]; const e = Object.entries(w).sort((x, y) => y[1] - x[1]).slice(0, 4), sum = e.reduce((x, y) => x + y[1], 0); for (let c = 0; c < 4; c++) { I[2].push(+(e[c]?.[0] ?? 0)); W[2].push((e[c]?.[1] ?? 0) / sum); } mid.set(k, v); return v;
+    };
+    for (let i = 0; i < idx.length; i += 3) {
+      let [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]], x = cut(a, b), y = cut(b, c), z = cut(c, a); const n = (x >= 0) + (y >= 0) + (z >= 0); if (!n) { out.push(a, b, c); continue; } if (n === 3) { out.push(a, x, z, x, b, y, z, y, c, x, y, z); continue; }
+      while (n === 1 ? x < 0 : z >= 0) [a, b, c, x, y, z] = [b, c, a, y, z, x]; if (n === 1) out.push(a, x, c, x, b, c); else out.push(a, x, c, x, y, c, x, b, y);
+    }
+    if (out.length === idx.length) break; idx = out;
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, s, d, T] of A) g.setAttribute(k, new THREE.BufferAttribute(new T(d), s)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); return g;
+}
+const bodyOf = (o) => (o.fat ? 'b' : o.she ? 'f' : 'm');
 /** Рахує крої наперед, щоб не затинатися посеред гри. */
-export const warmCuts = (looks) => { for (const o of looks) parts(o); };
+export const warmCuts = (looks) => { for (const o of looks) { const T = TOPS[o.cut]; if (T?.[2]) extra(T[2], o.cut); } };
 function skinned(o) {
-  const G = parts(o), c = new THREE.Color(); const l = G.map((src, i) => { const g = src.clone(), p = g.attributes.position, col = g.attributes.color, paint = (i ? paintLower : paintUpper)(o); for (let k = 0; k < p.count; k++) { paint(p.getX(k), p.getY(k), p.getZ(k), c); col.setXYZ(k, c.r, c.g, c.b); } return g; });
-  return mergeGeometries(l);
+  const s = bodyOf(o), [top, puff, more] = TOPS[o.cut] ?? TOPS.long, [low, wide] = LEGS[o.leg] ?? LEGS.pants, high = shaft(o), c = new THREE.Color(), out = [];
+  const FINE = new Set(['shine', 'denim', 'flora', 'multi', 'quilt', 'yoke', 'panel', 'leaves']), fine = (name, t) => (t && !FINE.has(t[0]) ? memo(`fine${name}`, () => tessellate(partGeo(name), 0.0125)) : partGeo(name));
+  const add = (src, paint, bend) => { const g = src.clone(), p = g.attributes.position, n = g.attributes.normal, col = g.attributes.color; for (let i = 0; i < p.count; i++) { paint(p.getX(i), p.getY(i), p.getZ(i), c); col.setXYZ(i, c.r, c.g, c.b); bend?.(p, n, i); } out.push(g); };
+  const swell = (k, wave) => (p, n, i) => { const y = p.getY(i), d = k + 0.007 * clamp((1.06 - y) / 0.06, 0, 1) + (wave ? Math.abs(Math.sin(y * 58)) * 0.007 - 0.003 : 0); p.setXYZ(i, p.getX(i) + n.getX(i) * d, y + n.getY(i) * d * 0.4, p.getZ(i) + n.getZ(i) * d); };
+  if (top) add(fine(`${s}.${top}`, o.tp), paintUpper(o), swell(puff, cutFor(o.cut).puff)); if (o.cut !== 'ghillie') add(partGeo(top ? `${s}.${top}.skin` : `${s}.bare`), paintUpper(o, true), top ? (p, n, i) => { const x = p.getX(i), y = p.getY(i), d = -0.013 * clamp((0.24 - Math.abs(x)) / 0.05, 0, 1) * clamp(((Math.abs(x) > 0.1 ? 1.53 : 1.475) - y) / 0.03, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, p.getZ(i) + n.getZ(i) * d); } : null);
+  if (more) { const g = extra(more, o.cut); add(o.fat ? fatten(g, null) : o.she ? slender(g, weights, AXES, o.vest) : g, paintUpper(o)); }
+  add(fine(`${s}.${low}`, o.pp ?? (high ? ['boot'] : null)), paintLower(o), (p, n, i) => { // халяви: штани заправлено, гомілка обтягнута; пояс ховається під верх
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (y > 0.86) { const d = -0.014 * clamp((y - 0.86) / 0.06, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y, z + n.getZ(i) * d); return; } if (y > high + 0.05 || !high) { if (wide && y < 0.86) { const d = wide * clamp((0.86 - y) * 6, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y, z + n.getZ(i) * d); } return; }
+    const sd = x < 0 ? -1 : 1, t = clamp((y - AN[1]) / (KN[1] - AN[1]), 0, 1), ax = sd * lerp(AN[0], KN[0], t), az = lerp(AN[2], KN[2], t) + 0.012 * bump(y, 0.32, 0.14), l = Math.hypot(x - ax, z - az) || 1, R = lerp(0.056, 0.07, clamp((y - 0.1) / 0.2, 0, 1)) + (y > high ? 0.012 : y > high - 0.025 ? 0.005 : 0), r = y > high ? Math.max(l, R) : R; p.setXYZ(i, ax + ((x - ax) / l) * r, y, az + ((z - az) / l) * r);
+  });
+  if (low === 'shorts') add(partGeo(`${s}.shorts.skin`), paintLower(o, true)); const g = mergeGeometries(out);
+  if (o.vest) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), k = clamp((y - 1.02) / 0.06, 0, 1) * clamp((1.48 - y) / 0.05, 0, 1) * clamp((0.2 - Math.abs(p.getX(i))) / 0.03, 0, 1), m = 0.1; if (k && Math.abs(z) > m) p.setZ(i, lerp(z, Math.sign(z) * (m + (Math.abs(z) - m) * 0.3), k)); } } // під жилетом одяг притиснуто
+  return g;
 }
 
 /* Огрядне тіло: ті самі вершини, розсунуті від хребта й кісток. Так руки не зростаються з животом, а сітка рахується раз. */
@@ -238,14 +254,6 @@ function fatten(src, skin) {
   }
   g.computeVertexNormals(); return g;
 }
-/** Щоки, друге підборіддя й товста потилиця. */
-function fattenHead(src) {
-  const g = src.clone(), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), low = 1 - clamp((y - 0.03) / 0.09, 0, 1), k = low * low * (3 - 2 * low), nose = clamp((-z - 0.075) / 0.02, 0, 1), chin = bump(y, -0.012, 0.03) * clamp(-z / 0.05, 0, 1); p.setXYZ(i, x * (1 + 0.42 * k * (1 - nose * 0.6)), y - chin * 0.012, z * (1 + 0.12 * k * (1 - nose)) - chin * 0.012); }
-  g.computeVertexNormals(); return g;
-}
-
-const eyeball = (color, iris, wild) => [-1, 1].flatMap((s) => { const [x, y, z] = [s * EYE[0], EYE[1], EYE[2]]; return [P('glass', ball(ER * 1.012, 3), '#ffffff', [x, y, z]), P('matte', ball(ER, 3), color, [x, y, z]), ...(wild ? [P('matte', ball(0.0062, 3), '#1a1614', [x, y, z - 0.00655]), P('matte', ball(0.0057, 3), iris, [x, y, z - 0.00712]), P('matte', ball(0.0027, 2), '#060505', [x, y, z - 0.0104])] : [P('matte', ball(0.008, 3), '#241d18', [x, y, z - 0.00535]), P('matte', ball(0.0075, 3), iris, [x, y, z - 0.00585]), P('matte', ball(0.0029, 2), '#060505', [x, y, z - 0.011])])]; });
 // Лінія волосся: чоло, скроні, бакенбарди, потилиця
 const hairline = (x, y, z) => { const ax = Math.abs(x), s = (a, b) => { const t = clamp((z - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }; return y - lerp(lerp(0.174 - (noise2(x * 70 + 9, 3, 2) - 0.5) * 0.012 + Math.max(0, 0.02 - Math.abs(ax - 0.052)) * 0.35, 0.09, s(-0.052, -0.02)), 0.05, s(0.015, 0.06)) - (Math.hypot(ax - 0.08, y - 0.088, z - 0.012) < 0.036 ? 0.05 : 0); };
 /** Коротка борода з вусами: більше за нуль там, де росте; губи й щоки вільні. */
@@ -253,39 +261,44 @@ const beardline = (x, y, z) => {
   const ax = Math.abs(x), t = clamp((z + 0.078) / 0.07, 0, 1), top = 0.0465 + t * t * 0.034 - Math.max(0, 0.02 - ax) * 0.12, lips = (Math.hypot(ax / 0.0235, (y - 0.0345) / 0.0088) - 1) * 0.0088, bare = Math.hypot(ax - 0.0265, (y - 0.0235) * 0.8) - 0.0055; // боки під губою проріджені
   return Math.min(top - y, y + 0.03, 0.012 - z, lips, Math.max(bare, -0.001) + 0.0012, ax < 0.004 && y > 0.04 ? 0.0012 : 1);
 };
-function headGeo(o) {
-  const skin = C(o.skin), hair = C(o.hair), lip = skin.clone().lerp(C(o.she ? '#a82f3c' : '#8a3a35'), o.gore ? 0.7 : o.she ? 0.7 : 0.42), red = skin.clone().lerp(C('#b5523f'), 0.3), shade = skin.clone().multiplyScalar(0.62), deep = skin.clone().multiplyScalar(0.42).lerp(C('#5a2a1e'), 0.35), base = headShape(o.gore);
-  const strand = (x, y, z) => noise2(Math.atan2(x, z + 0.02) * 26, y * 22 + z * 14, 4), edge = (x, y, z) => hairline(x, y, z) + (strand(x, y, z) - 0.5) * 0.011;
-  const lock = (x, y, z) => noise2(x * 78 + Math.sin(z * 40) * 0.6 + 20, z * 13 + y * 9, 6), brow = (ax, y) => { const by = 0.1185 - Math.max(0, ax - 0.034) * 0.3 + Math.max(0, 0.034 - ax) * 0.02, w = (o.she ? 0.0031 : 0.0046) * clamp((ax - 0.01) / 0.006, 0, 1) * clamp((0.054 - ax) / 0.02, 0, 1); return w > 0 ? clamp((w - Math.abs(y - by)) / 0.002, 0, 1) : 0; };
-  const f = (x, y, z) => { const d = base(x, y, z), h = o.hair ? edge(x, y, z) : -1; if (o.gore || !o.hair) return h > 0 ? d - Math.min(0.004 + clamp((y - 0.14) / 0.07, 0, 1) * 0.0095, h * 0.6) * (0.72 + strand(x, y, z) * 0.55) : d;
-    if (h > 0 && o.she) return d - Math.min(0.0045 + clamp((y - 0.135) / 0.06, 0, 1) * (o.hat ? 0 : 0.0055), h * 0.6) * (0.85 + lock(x, y, z) * 0.28); // гладко зачесане
-    if (h > 0) return d - Math.min(0.0035 + clamp((y - 0.135) / 0.06, 0, 1) * (o.hat ? 0 : 0.013 + clamp((-z - 0.02) / 0.06, 0, 1) * 0.007), h * 0.75) * (0.55 + lock(x, y, z) * 0.8); // зачесане назад, пасмами
-    const g = o.shave || o.she ? 0 : beardline(x, y, z); if (g > 0) return d - Math.min(0.0042, g * 0.55) * (0.6 + strand(x * 1.7, y, z * 1.7) * 0.7);
-    return d - brow(Math.abs(x), y) * (z < -0.05 ? 0.0016 : 0); };
-  return mesh(f, [-0.105, -0.055, -0.13], [0.105, 0.245, 0.13], o.gore ? 0.0052 : o.crowd ? 0.0038 : 0.0028, (x, y, z, c, nx, ny, nz) => {
-    const ax = Math.abs(x), n = noise2(x * 45 + 4, y * 45 + z * 30, 7), lx = ax - EYE[0], ly = y - EYE[1], front = z < -0.045, soft = (dx, dy) => clamp(1 - Math.hypot(dx, dy), 0, 1);
-    const cover = o.hair ? edge(x, y, z) : -1; if (cover > 0.004) { c.copy(hair).multiplyScalar(o.gore ? 0.5 + strand(x * 2.1, y, z * 2.1) * 0.95 : 0.42 + lock(x, y, z) * 0.75 + noise2(x * 420, z * 50 + y * 40, 9) * 0.35); return; }
-    c.copy(skin).multiplyScalar(0.95 + n * 0.1);
-    c.lerp(red, soft((ax - 0.043) / 0.03, (y - 0.065) / 0.025) * 0.55 + (z < -0.094 ? 0.3 : 0) + (ax > 0.077 ? 0.45 : 0)); if (!o.gore) c.lerp(deep, pit(base, x, y, z, nx, ny, nz, 0.011) * 0.5); // щоки, кінчик носа, вуха
-    if (front) {
-      c.lerp(shade, soft(lx / 0.022, (ly - 0.001) / 0.013) * (o.gore ? 1 : 0.45));
-      const slit = lidSlit(lx, ly, o.gore); if (Math.abs(lx) < 0.0135 && slit < 0.0019 && ly > -0.0012) c.multiplyScalar(o.she ? 0.2 : 0.32); // вії
-      const by = 0.1185 + Math.min(0, 0.024 - Math.abs(ax - 0.027)) * 0.18 + (ax - 0.02) * 0.06, bw = 0.0036 * clamp((ax - 0.009) / 0.006, 0, 1) * clamp((0.053 - ax) / 0.018, 0, 1); if (o.hair && bw > 0 && o.gore) c.lerp(hair, clamp((bw - Math.abs(y - by)) / 0.0022 + 0.35, 0, 1) * 0.85); else if (o.hair) c.lerp(hair, brow(ax, y) * (0.7 + noise2(x * 500, y * 160, 3) * 0.3)); // брови
-      if (ax < 0.0215 && z < -0.071) { const up = y > 0.0347 ? (o.she ? 0.0455 : 0.0436) - ax * 0.24 - Math.max(0, 0.003 - ax) * 0.5 : (o.she ? 0.0222 : 0.0243) - (o.gore ? 0.012 : 0) + ax * ax * 14; if (y > 0.0347 ? y < up : y > up) c.lerp(lip, 0.9); if (Math.abs(y - 0.0347 - ax * 0.012) < 0.0013 && !o.gore) c.multiplyScalar(0.55); }
-      if (Math.hypot(ax - 0.0056, (y - 0.055) * 0.8) < 0.0026 && z < -0.09) c.multiplyScalar(0.45);
-    }
-    if (cover > -0.004) c.lerp(hair, clamp((cover + 0.004) / 0.009, 0, 1) * 0.85); // край волосся не різкий
-    if (o.gore) { const m = noise2(x * 26 + 4, y * 26 + z * 18, o.seed ?? 7); c.lerp(shade, clamp((m - 0.5) * 1.6, 0, 0.5)); c.lerp(BLOOD, clamp((n - 0.62) * 4 + soft(ax / 0.034, (y - 0.018) / 0.045) * 1.6, 0, 0.92) * (z < -0.02 ? 1 : 0.15)); }
-    else if (o.hair && !o.shave && !o.she) { const g = beardline(x, y, z) + (strand(x * 1.7, y, z * 1.7) - 0.5) * 0.004; if (g > -0.004) c.lerp(hair.clone().multiplyScalar(0.55 + strand(x * 2.6, y * 1.4, z * 2.6) * 0.85), clamp((g + 0.003) / 0.005, 0, 1) * 0.9); }
-  });
+/** Обличчя: справжня сітка й шкіра, поверх фарба: тон, тінь волосся на черепі, щетина, у зомбі синці й кров. */
+function headGeo(o, name) {
+  const g = partGeo(name).clone(), p = g.attributes.position, col = g.attributes.color, n = g.userData.meta.skin, skin = C(o.skin), hair = C(o.hair ?? '#3a2d22'), shade = skin.clone().multiplyScalar(0.45), c = new THREE.Color(), soft = (dx, dy) => clamp(1 - Math.hypot(dx, dy), 0, 1), cut = hash2(o.seed ?? 1, 5, 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i) - B.head[1][1], z = p.getZ(i), ax = Math.abs(x); if (i >= n) { c.setRGB(1, 1, 1); if (o.gore) c.set('#8a7748'); col.setXYZ(i, c.r, c.g, c.b); continue; } c.copy(skin);
+    if (o.hair) { const k = clamp((hairline(x, y, z) + 0.004) / 0.014, 0, 1); if (y > 0.02) c.lerp(hair, k * (o.hat ? 0.9 : 0.7)); }
+    if (!o.gore && o.hair && !o.shave && !o.she && cut > 0.35) { const b = beardline(x, y, z); c.lerp(hair, clamp((b + 0.004) / 0.008, 0, 1) * 0.3); }
+    if (o.gore) { const m = noise2(x * 26 + 4, y * 26 + z * 18, o.seed ?? 7), q = noise2(x * 45 + 4, y * 45 + z * 30, 7); c.lerp(shade, clamp((m - 0.5) * 1.8, 0, 0.55) + soft((ax - EYE[0]) / 0.026, (y - EYE[1]) / 0.02) * (z < -0.04 ? 0.75 : 0)); c.lerp(BLOOD, clamp((q - 0.62) * 4 + soft(ax / 0.036, (y - 0.02) / 0.05) * 1.5, 0, 0.9) * (z < -0.03 ? 1 : 0.15)); }
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  return g;
 }
-export const boot = (color, sole, kind = 'mid') => memo(`b${color}${sole}${kind}`, () => {
-  const a = C(color), b = C(sole), low = kind === 'low', top = low ? 0.0 : 0.07;
-  return mesh((x, y, z) => Math.max(smin(capsule(x, y, z, [0, 0.05, 0.02], [0, 0.0, 0.035], low ? 0.042 : 0.05, 0.048), smin(ellipsoid(x, y, z, [0, -0.035, -0.1], [0.048, low ? 0.038 : 0.044, 0.1]), rbox(x, y, z, [0, -0.045, -0.02], [0.044, 0.035, 0.09], 0.03), 0.03), 0.04), -0.083 - y, y - top - 0.03), [-0.075, -0.1, -0.225], [0.075, 0.12, 0.105], 0.012, (x, y, z, c) => { c.copy(y < -0.06 ? b : a).multiplyScalar(0.8 + noise2(x * 90, z * 90 + y * 50, 2) * 0.4); if (kind !== 'high' && y > -0.02 && z < -0.02 && Math.sin(z * 260) > 0.3 && Math.abs(x) < 0.02) c.lerp(b, 0.7); if (low && y > -0.052 && Math.abs(z + 0.01) < 0.02 && Math.abs(Math.sin(z * 190)) > 0.7) c.lerp(b, 0.6); });
+const eyeGeo = (name, look, tone) => memo(`eye${name}${look}${tone}`, () => { const g = partGeo(`${name}.eyes`).clone(), u = g.attributes.uv, [a, b, w, h] = eyeCell(look), c = C(tone), col = g.attributes.color; for (let i = 0; i < u.count; i++) { u.setXY(i, a + u.getX(i) * w, b + u.getY(i) * h); col.setXYZ(i, c.r, c.g, c.b); } return g; });
+/** Брови, вії й зачіска однією сіткою. Під шапкою лишається тільки те, що нижче краю. */
+function hairGeo(o, s, i, style) {
+  const tone = C(o.hair ?? '#4a3a2c').multiplyScalar(2.2), dark = C('#17120f').multiplyScalar(2), out = []; { const g = partGeo(`${s}.brow${i}`).clone(), col = g.attributes.color, u = g.attributes.uv; for (let k = 0; k < u.count; k++) { const c = u.getY(k) > 0.833 ? dark : tone; col.setXYZ(k, c.r * 0.8, c.g * 0.8, c.b * 0.8); } out.push(g); }
+  if (o.hair && style) {
+    const g = partGeo(`${s}.${style}`).clone(), p = g.attributes.position, col = g.attributes.color; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), q = (o.gore ? 0.55 : 0.8) + noise2(x * 60, z * 60 + y * 20, 4) * 0.4; col.setXYZ(k, tone.r * q, tone.g * q, tone.b * q); if (o.gore) p.setXYZ(k, x + (noise2(y * 50, z * 50, 2) - 0.5) * 0.012, y, z + (noise2(x * 50, y * 50, 6) - 0.5) * 0.012); }
+    if (o.hat) { const L = B.head[1][1] + 0.1, x = g.index.array, keep = []; for (let k = 0; k < x.length; k += 3) if (Math.min(p.getY(x[k]), p.getY(x[k + 1]), p.getY(x[k + 2])) < L + 0.03 && (o.she || Math.min(p.getZ(x[k]), p.getZ(x[k + 1]), p.getZ(x[k + 2])) > -0.05)) keep.push(x[k], x[k + 1], x[k + 2]); g.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1)); for (let k = 0; k < p.count; k++) { const q = 1 - clamp((p.getY(k) - L + 0.02) / 0.05, 0, 1) * 0.13; p.setX(k, p.getX(k) * q); p.setZ(k, (p.getZ(k) - 0.01) * q + 0.01); } } if (g.index.count) out.push(g);
+  }
+  return mergeGeometries(out);
+}
+const STYLE = { tail: 'ponytail01', bob: 'bob02', plait: 'braid01', bun: 'rehmanpolanski', long: 'long01' }, num = (t) => [...String(t)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** Черевик на кістці стопи: права нога, side -1 дзеркалить. Кеди й тапки з білою підошвою це shoes04, решта шкіряні. */
+export const boot = (color, sole, kind = 'mid', side = 1, s = 'm') => memo(`b${color}${sole}${kind}${side}${s}`, () => {
+  const a = C(color), b = C(sole), sport = kind === 'low' && b.getHSL({}).l > 0.4, g = partGeo(`${s}.${sport ? 'shoes04' : 'shoes01'}`).clone(), p = g.attributes.position, n = g.attributes.normal, col = g.attributes.color, fat = kind === 'low' ? 0 : 0.004;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), c = y < -0.062 ? b : a, q = 0.85 + noise2(p.getX(i) * 60, p.getZ(i) * 60 + y * 40, 4) * 0.3; col.setXYZ(i, c.r * q, c.g * q, c.b * q); const t = kind === 'low' && y > 0.03 ? 0.62 : 1; p.setXYZ(i, (p.getX(i) + n.getX(i) * fat) * side * t, t < 1 ? 0.03 + (y - 0.03) * 0.4 : y, (p.getZ(i) + n.getZ(i) * fat) * t); // халяву низького взуття ховає холоша
+     n.setX(i, n.getX(i) * side); }
+  if (side < 0) { const x = g.index.array; for (let i = 0; i < x.length; i += 3) { const q = x[i]; x[i] = x[i + 1]; x[i + 1] = q; } } g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.seams = true; return g;
 });
 
-export const clothMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), 'diffuseColor.rgb *= .86 + .28 * pN(vObj * vec3(420., 420., 420.));', '.0016 * pN(vObj * 70.) + .0006 * pN(vObj * 330.)');
-export const skinMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), 'diffuseColor.rgb *= .9 + .2 * pN(vObj * 300.);', '.00022 * pN(vObj * 420.) + .0002 * pN(vObj * 120.)');
+const BUMP = { map: clothMap, normalMap: bumpMap, normalScale: new THREE.Vector2(1, -1) };
+export const clothMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, ...BUMP }), 'diffuseColor.rgb *= 1.8 + .4 * pN(vObj * vec3(420., 420., 420.));', '.0004 * pN(vObj * 70.) + .0003 * pN(vObj * 330.)');
+export const skinMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, map: clothMap }), 'diffuseColor.rgb *= 1.9 + .2 * pN(vObj * 300.);', '.00012 * pN(vObj * 420.)');
+export const faceMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, map: faceMap }), 'diffuseColor.rgb *= 1.92 + .16 * pN(vObj * 300.);', '.0001 * pN(vObj * 620.)');
+const eyeMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, map: faceMap }), 'diffuseColor.rgb *= 2.;'), hairMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, map: hairMap, alphaTest: 0.38, side: THREE.DoubleSide });
+/** Копія матеріалу з іншим відтінком: шейдер переходить разом із ним. */
+export const tinted = (m, c) => { const q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.color.set(c); return q; };
 
 /** Скелет із сіткою. look: { top, cut, pants, hair, skin, gore, seed, shoes, fat, shave: без щетини, crowd: грубша сітка для тих, на кого не дивляться впритул } */
 export class Human {
@@ -293,14 +306,14 @@ export class Human {
     const L = look; this.root = new THREE.Group(); this.b = {};
     for (const [n, [parent, p]] of Object.entries(B)) { const q = new THREE.Bone(), o = parent ? B[parent][1] : [0, 0, 0]; q.position.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); q.name = n; this.b[n] = q; if (parent) this.b[parent].add(q); }
     this.root.add(this.b.hips); this.hipY = HIP; if (L.she && !L.fat) { this.b.armL.position.x += NARROW; this.b.armR.position.x -= NARROW; }
-    const thin = memo(`body${key}`, () => skinned(L)); this.she = !!L.she && !L.fat; this.body = new THREE.SkinnedMesh(this.she ? memo(`she${key}${L.vest ? 'v' : ''}`, () => slender(thin, weights, AXES, L.vest)) : L.fat ? memo(`fat${key}`, () => fatten(thin, L.cut === 'long' || L.cut === 'tee' ? L.skin : null)) : thin, clothMat); this.root.add(this.body); this.root.updateMatrixWorld(true);
-    this.body.bind(new THREE.Skeleton(BONES.map((n) => this.b[n]))); this.body.frustumCulled = false; this.body.castShadow = this.body.receiveShadow = true;
-    const add = (geo, mat, bone) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; this.b[bone].add(q); return q; };
-    const headKey = (this.she ? 'w' : '') + (L.head ?? key) + (this.she ? L.hair : '') + (L.hat && !L.gore ? 'hat' : ''), face = memo(`head${headKey}`, () => headGeo(L)); this.headMesh = add(L.fat ? memo(`jowl${headKey}`, () => fattenHead(face)) : this.she ? memo(`soft${headKey}`, () => softFace(face)) : face, skinMat, 'head'); if (this.she) { this.tress = add(memo(`tress${L.tress}${L.hair}${!!L.hat}${!!L.gore}`, () => tress(L.tress ?? 'plait', L.hair, !!L.hat, !!L.gore)), skinMat, 'head'); this.root.scale.set(0.94, 0.955, 0.94); this.b.head.scale.setScalar(1.05); } this.eyes = add(memo(`eye${L.gore}${this.she}`, () => (this.she ? wideEyes : (g) => g)(merge(eyeball(L.gore ? '#c9bd8c' : '#cfc8bd', L.gore ? '#8a8a70' : this.she ? '#5d7350' : '#4f6670', L.gore)))), MATS, 'head');
-    if (!L.gore) { this.lids = add(memo(`lids${L.skin}${this.she}`, () => (this.she ? wideEyes : (g) => g)(merge([-1, 1].map((s) => P('matte', ball(ER * 1.1, 3), C(L.skin).multiplyScalar(0.86).getStyle(), [s * EYE[0], EYE[1], EYE[2]]))))), MATS, 'head'); this.lids.visible = false; } // повіки, якими кліпають
-    if (L.gore) add(memo('teeth', () => merge([-2, -1, 0, 1, 2].flatMap((i) => [P('matte', box(0.0052, 0.007, 0.004), '#b3a67c', [i * 0.0062, 0.0345, -0.0785 + Math.abs(i) * 0.0022]), P('matte', box(0.005, 0.006, 0.004), '#a4966c', [i * 0.006, 0.0205, -0.076 + Math.abs(i) * 0.0022])]))), MATS, 'head');
-    this.hands = ['L', 'R'].map((s) => { const q = add(L.gore ? handGeo(0.45, s === 'L' ? -1 : 1, '#5b4a3a', 0.0066) : handGeo(0.3, s === 'L' ? -1 : 1, null, 0.0066), skinMat, `hand${s}`); q.rotation.z = s === 'L' ? -0.28 : 0.28; return q; });
-    this.shoes = ['L', 'R'].map((s) => add(boot(L.shoes ?? '#2b2622', L.sole ?? '#15130f', L.boot), clothMat, `foot${s}`));
+    const s = bodyOf(L), id = num(L.head ?? key), all = heads(s, L.gore), face = all[id % all.length], name = `${s}.head${face}`; this.she = !!L.she && !L.fat; this.root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(BONES.map((n) => this.b[n]));
+    const wear = (geo, mat) => { geo.userData.seams = true; const q = new THREE.SkinnedMesh(geo, mat); this.root.add(q); q.bind(skeleton); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; return q; }, add = (geo, mat, bone) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; this.b[bone].add(q); return q; };
+    const tone = `${L.skin}${L.hair}${L.seed}${!!L.shave}`, style = this.she ? STYLE[L.tress ?? 'plait'] : L.hair ? `short0${1 + (id >>> 3) % (L.hat ? 2 : 4)}` : null;
+    this.body = wear(memo(`${s}${key}${L.skin}${L.vest ? 'v' : ''}`, () => skinned(L)), clothMat); this.headMesh = wear(memo(`${name}${tone}`, () => headGeo(L, name)), faceMat); this.hair = wear(memo(`hair${name}${style}${tone}${!!L.hat}`, () => hairGeo(L, s, face, style)), hairMat); this.eyes = wear(eyeGeo(name, L.gore ? 'ice' : ['brown', 'blue', 'green', 'grey', 'darkbrown'][id % 5], L.gore ? '#cfc79c' : '#f4f1ec'), eyeMat); this.eyes.castShadow = this.hair.receiveShadow = false;
+    if (this.she) this.root.scale.set(0.94, 0.955, 0.94);
+    if (!L.gore) { this.lids = add(memo(`lids${L.skin}`, () => merge([-1, 1].map((q) => P('matte', ball(ER * 1.12, 3), C(L.skin).multiplyScalar(0.86).getStyle(), [q * EYE[0], EYE[1], EYE[2]])))), MATS, 'head'); this.lids.visible = false; } // повіки, якими кліпають
+    this.tone = L.gore ? '#'.concat(C(L.skin).lerp(BLOOD, 0.35).multiplyScalar(0.6).getHexString()) : L.skin; this.hands = ['L', 'R'].map((q) => { const o = add(handGeo(L.gore ? 0.45 : 0.3, q === 'L' ? -1 : 1, null, 0, this.tone), skinMat, `hand${q}`); o.rotation.z = q === 'L' ? -0.28 : 0.28; return o; });
+    this.shoes = ['L', 'R'].map((q) => add(boot(L.shoes ?? '#2b2622', L.sole ?? '#15130f', L.boot, q === 'L' ? -1 : 1, s), clothMat, `foot${q}`));
   }
   /** Живе тіло стоїть не нерухомо: дихає, переносить вагу, кліпає, роззирається. arms: чи вільні руки (їх поза вже задана). */
   alive(t, arms = null) {
@@ -310,7 +323,7 @@ export class Human {
     if (this.lids) this.lids.visible = (t * 0.27 + Math.sin(t * 0.13)) % 1 < 0.035;
   }
   /** Рукавички: та сама кисть, пофарбована. */
-  glove(color, curl = 0.3) { if (color || curl !== 0.3) this.hands.forEach((q, i) => { q.geometry = handGeo(curl, i ? 1 : -1, color, 0.0055); q.material = color ? clothMat : skinMat; }); }
+  glove(color, curl = 0.3) { if (color || curl !== 0.3) this.hands.forEach((q, i) => { q.geometry = handGeo(curl, i ? 1 : -1, color, 0, this.tone); q.material = color ? clothMat : skinMat; }); }
   attach(obj, bone, abs = null) { if (abs) { const o = B[bone][1]; obj.position.set(abs[0] - o[0], abs[1] - o[1], abs[2] - o[2]); } this.b[bone].add(obj); return obj; }
 }
 

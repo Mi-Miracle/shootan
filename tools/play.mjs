@@ -1,6 +1,7 @@
-// Запускає гру в окремому вікні, як застосунок: без вкладок і рядка адреси.
+// Запускає гру власною програмою (tools/app, Electron). Якщо її не вдалося встановити, відкриває вікно браузера без вкладок.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,19 +23,31 @@ function browser() {
 }
 /** Відкриває вікно гри. false: такого браузера немає, хай відкриє звичайний. */
 export function openWindow(url) {
-  const exe = process.platform === 'win32' ? browser() : null; if (!exe) return false;
+  const exe = process.env.SHUTAN_BROWSER_EXE ?? (process.platform === 'win32' ? browser() : null); if (!exe) return false;
   try { spawn(exe, [`--app=${url}`, '--window-size=1600,900'], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return true; } catch { return false; }
+}
+/** Шлях до програми. Перший раз завантажує її (близько 100 МБ). null: не вдалося, гратимемо в браузері. */
+function shell() {
+  if (process.env.SHUTAN_BROWSER) return null; const need = createRequire(import.meta.url), find = () => { try { const p = need('electron'); return typeof p === 'string' && existsSync(p) ? p : null; } catch { return null; } };
+  let dir; try { dir = dirname(need.resolve('electron/package.json')); } catch { return null; } const have = existsSync(join(dir, 'path.txt')) ? find() : null; if (have) return have;
+  console.log('Завантажую програму гри. Це один раз, близько 100 МБ...'); try { execFileSync(process.execPath, [join(dir, 'install.js')], { stdio: 'inherit', timeout: 15 * 60000 }); } catch { console.log('Не вдалося завантажити, цього разу гра відкриється в браузері.'); return null; } return find();
+}
+/** Відкриває гру своєю програмою, а як не вийде, то вікном браузера. end: коли програму закрито. false: відкрий сам. */
+export function openGame(url, end = () => {}) {
+  const exe = shell(); if (!exe) return openWindow(url) && 'browser'; const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env, t = Date.now();
+  const back = () => { console.log('Програма не запустилася, відкриваю в браузері.'); if (!openWindow(url)) console.log(`Відкрий у браузері: ${url}`); };
+  const p = spawn(exe, [...(process.env.SHUTAN_APP_ARGS?.split(' ') ?? []), join(root, 'tools/app/main.mjs'), url], { cwd: root, env, stdio: 'ignore' }); let over = false; p.on('error', () => { if (!over) { over = true; back(); } }); p.on('exit', (code) => { if (over) return; over = true; if (code && Date.now() - t < 8000) back(); else end(); }); return 'app';
 }
 const running = async () => { try { return (await (await fetch(URL, { signal: AbortSignal.timeout(1500) })).text()).includes('<title>Шутан</title>'); } catch { return false; } };
 
 export async function play() {
   const { createServer } = await import('vite');
   if (await running()) { // гру вже запущено: другий сервер дав би іншу адресу і порожні збереження
-    console.log('Гра вже запущена, відкриваю вікно.'); if (!openWindow(URL)) console.log(`Відкрий у браузері: ${URL}`); return;
+    console.log('Гра вже запущена, відкриваю вікно.'); if (!openGame(URL)) console.log(`Відкрий у браузері: ${URL}`); return;
   }
   const server = await createServer({ root, server: { port: PORT, strictPort: true } });
   try { await server.listen(); } catch (e) { console.log(`Порт ${PORT} зайнятий іншою програмою. Закрий її і спробуй ще раз.`); if (process.env.DEBUG) console.log(e.message); await server.close(); process.exitCode = 1; return; }
-  if (openWindow(URL)) console.log('Гру відкрито в окремому вікні. Це вікно закриється саме, коли закриєш гру.'); else { server.openBrowser(); console.log(`Гра: ${URL}`); }
+  const how = openGame(URL, async () => { await server.close(); process.exit(0); }); if (how) console.log('Гру відкрито. Це вікно закриється саме, коли закриєш гру.'); else { server.openBrowser(); console.log(`Гра: ${URL}`); }
   // Вікно гри закрили: сервер більше не потрібен. Запас часу, щоб пережити перезавантаження сторінки
   let seen = false, idle = 0;
   setInterval(async () => { const on = server.ws.clients.size > 0; seen ||= on; idle = on ? 0 : idle + 1; if (seen && idle >= 12) { await server.close(); process.exit(0); } }, 1000);

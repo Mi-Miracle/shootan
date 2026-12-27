@@ -14,7 +14,7 @@ import { WebSocketServer } from 'ws';
 import { Host } from '../src/net/host.js';
 import { NET } from '../src/net/wire.js';
 import { media } from './media.mjs';
-import { openWindow } from './play.mjs';
+import { openGame } from './play.mjs';
 import { TICK } from '../src/sim/config.js';
 import { ZoneMap } from '../src/sim/zone.js';
 
@@ -61,6 +61,6 @@ function tunnel(port) {
 if (fileURLToPath(import.meta.url).toLowerCase() === process.argv[1]?.toLowerCase()) {
   let S; try { S = await startHost(); } catch (e) { console.log(e.code === 'EADDRINUSE' ? 'Порт зайнятий: мабуть, сервер уже запущено в іншому вікні.' : e.message); process.exit(1); }
   console.log(`\n  Сервер «${S.cfg.name}» працює.\n\n  Ти сам:                 http://localhost:${S.port}/`); for (const a of lan()) console.log(`  Друзям у тій самій мережі: http://${a}:${S.port}/`); if (S.cfg.password) console.log('  Пароль: той, що в server/config.json'); console.log('\n  Щоб зупинити і зберегти світ: Ctrl+C'); const T = process.argv.includes('--local') ? null : tunnel(S.port);
-  if (process.argv.includes('--open') && !openWindow(`http://localhost:${S.port}/`)) console.log(`  Відкрий у браузері: http://localhost:${S.port}/`);
+  if (process.argv.includes('--open') && !openGame(`http://localhost:${S.port}/`)) console.log(`  Відкрий у браузері: http://localhost:${S.port}/`);
   let done = false; const bye = async () => { if (done) return; done = true; console.log('\nЗберігаю світ...'); T?.kill(); await S.stop(); process.exit(0); }; process.on('SIGINT', bye); process.on('SIGTERM', bye); process.on('SIGHUP', bye);
 }

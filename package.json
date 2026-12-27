@@ -16,5 +16,8 @@
   },
   "devDependencies": {
     "vite": "^8.4.5"
+  },
+  "optionalDependencies": {
+    "electron": "^45.8.2"
   }
 }

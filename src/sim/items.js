@@ -1,5 +1,6 @@
 import { HOUSEHOLD, HOUSE_LOOT } from './homeware.js';
 import { FOODS, FOOD_LOOT } from './foods.js';
+import { ARMORY, ARMORY_LOOT, EXTRA_FITS, LEGO_ATT, SIDE } from './armory.js';
 import { rollBlood } from './health.js';
 import { TRAPITEMS, TRAPLOOT } from './trapdata.js';
 import { RADITEMS, RADLOOT } from './radgear.js';
@@ -13,7 +14,7 @@ export const GEAR = {
   shoulder: 'Плече', shoulder2: 'Друге плече', holster: 'Кобура', melee: 'Петля', carry: 'В руках',
 };
 export const ATT = {
-  gas: 'Газовий балон',
+  gas: 'Газовий балон', ...LEGO_ATT,
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
   engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Сидіння',
   pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
@@ -296,6 +297,7 @@ export const ITEMS = {
   ...WEARABLES, ...MODULES, ...WEARCARE,
 };
 
+Object.assign(ITEMS, ARMORY); for (const [id, l] of Object.entries(EXTRA_FITS)) ITEMS[id].fits = [...new Set([...ITEMS[id].fits, ...l])];
 export const FISTS = { name: 'Кулаки', kind: 'weapon', melee: true, damage: 18, rate: 0.5, range: 1.7, noise: 4, tire: 4 };
 
 /** Гостре: точиться каменем. */
@@ -327,7 +329,7 @@ export function weaponStats(it) {
   for (const a of Object.values(it.att ?? {})) {
     if (a && ITEMS[a.item].cap) s.mag = ITEMS[a.item].cap;
     const m = a && ITEMS[a.item].mod; if (!m) continue;
-    for (const k of ['spread', 'kick', 'noise', 'damage', 'reload']) if (m[k] && s[k]) s[k] *= m[k];
+    for (const k of ['spread', 'kick', 'noise', 'damage', 'reload', 'speed']) if (m[k] && s[k]) s[k] *= m[k];
     if (m.zoom) s.zoom = m.zoom;
   }
   return s;
@@ -335,7 +337,7 @@ export function weaponStats(it) {
 
 /** Зброя, що живиться зі змінного магазина, і звичайний магазин до неї. */
 export const fed = (item) => ITEMS[item].load === 'mag';
-export const magFor = (item) => Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item));
+export const magFor = (item) => Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits[0] === item && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item) && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item));
 
 /** Який предмет стоїть у цьому гнізді авто. */
 export const partFor = (slot) => slot.replace(/[1-4LR]$/, '');
@@ -346,7 +348,8 @@ export function fitsAtt(owner, slot, it) {
   if (owner.type && d.kind === 'box') return !!rackFits(owner.type, slot, d);
   if (owner.type) return d.kind === 'part' && slot in owner.att && ITEMS[partFor(slot)] === d; // автомобіль
   if (ITEMS[owner.item].kind === 'wear') return !!ITEMS[owner.item].att?.includes(slot) && (slot === 'sheath' ? d.grip === 'knife' : slot === 'side' ? d.slots?.[0] === 'holster' : d.att === base);
-  return !!ITEMS[owner.item].att?.includes?.(slot) && ['att', 'mag'].includes(d.kind) && d.att === slot && d.fits.includes(owner.item);
+  if (ITEMS[owner.item].modular && ((slot === 'muzzle' && !owner.att.barrel) || (['under', 'side'].includes(slot) && !owner.att.guard))) return false; // нема на чому триматися
+  return !!ITEMS[owner.item].att?.includes?.(slot) && ['att', 'mag'].includes(d.kind) && (d.att === slot || (slot === 'side' && SIDE.includes(it.item))) && d.fits.includes(owner.item);
 }
 
 // [предмет, вага, мін, макс]
@@ -422,7 +425,7 @@ Object.assign(LOOT_TABLES, {
 dress(LOOT_TABLES.clothes, { civ: 60, hunt: 8, work: 10 });
 for (const [t, rows] of Object.entries({ home: [['plasticbox', 1.6, 1, 1], ['cooler', 1.4, 1, 1], ['toolcase', 1, 1, 1], ['chlorine', 3, 2, 8]], shop: [['plasticbox', 2, 1, 1], ['cooler', 2.4, 1, 1], ['roofbox', 0.8, 1, 1]], farm: [['woodchest', 5, 1, 1], ['drumbox', 4, 1, 1], ['plasticbox', 2, 1, 1]], garage: [['toolcase', 5, 1, 1], ['metalchest', 4, 1, 1], ['roofbox', 4, 1, 1], ['drumbox', 3, 1, 1]], military: [['ammocrate', 7, 1, 1], ['toolcase', 2, 1, 1]] })) LOOT_TABLES[t].push(...rows);
 
-for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT), ...Object.entries(HOUSE_LOOT), ...Object.entries(TRAPLOOT)]) LOOT_TABLES[t].push(...rows);
+for (const [t, rows] of [...Object.entries(FOOD_LOOT), ...Object.entries(RADLOOT), ...Object.entries(HOUSE_LOOT), ...Object.entries(TRAPLOOT), ...Object.entries(ARMORY_LOOT)]) LOOT_TABLES[t].push(...rows);
 // Усячина бере сталу частку таблиці, хоч скільки в ній рядків
 const heft = (rows) => rows.reduce((s, r) => s + r[1], 0);
 for (const [t, rows] of Object.entries(SUNDRY_LOOT)) { const q = SUNDRY_SHARE[t], k = heft(LOOT_TABLES[t]) * q / (1 - q) / heft(rows); LOOT_TABLES[t].push(...rows.map(([i, w, a, b]) => [i, w * k, a, b])); }
@@ -452,6 +455,6 @@ export function rollLoot(table, rng) {
   if (def.mag) { if (!fed(row[0]) || rng.chance(0.75)) out.ammo = rng.int(0, def.mag); out.cond = rng.int(table === 'military' ? 55 : 35, 100); }
   if (def.hp) out.cond = rng.int(def.tier > 2 ? 45 : 25, 100); if (def.life && rng.chance(0.45)) out.left = Math.round(def.life * rng.range(0.3, 0.95)); // уживаний фільтр
   if (def.kind === 'wear') out.mods = rollMods(row[0], rng);
-  else if (Array.isArray(def.att)) out.mods = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'att' && ITEMS[k].fits.includes(row[0]) && rng.chance(table === 'military' ? 0.09 : 0.03));
+  else if (Array.isArray(def.att)) out.mods = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'att' && ITEMS[k].fits.includes(row[0]) && !def.modular && rng.chance(table === 'military' ? 0.09 : 0.03));
   return out;
 }

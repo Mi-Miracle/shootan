@@ -51,7 +51,7 @@ export const CAMP = { keeps: 10, hotSip: 14, start: 240, max: 600, roast: 25, fr
 export const RADIO = { min: 1360, max: 1740, step: 0.05, pause: [25, 45], log: 30 };
 // Дрібні речі, секунд: на скільки заводять будильник, скільки він дзвонить і як далеко (м), мелодія на гармошці й скільки сил вона дає біля вогню, фальшфеєр і як далеко його видно, лампа на повному жирі; throwUp: з якою силою кидають річ
 // Що кидають: fuse секунд до спрацювання, r метрів, dmg шкода в центрі, noise як далеко чутно; burn: скільки горить пляшка, dmg і self за секунду зомбі й гравцеві; last: скільки тримається дим
-export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 }, mine: { r: 6.5, dmg: 260, noise: 140 } };
+export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 }, gren40: { fuse: 7, r: 6, dmg: 190, noise: 130 }, mine: { r: 6.5, dmg: 260, noise: 140 } };
 // Відмички: time секунд на замок, snap шанс зламати (замок лишається замкненим), noise як далеко чутно
 export const PICKS = { time: 9, snap: 0.42, noise: 4 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };

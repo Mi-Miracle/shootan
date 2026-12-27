@@ -41,6 +41,7 @@ import { cast, emptyTrap, legacyRod, reel, setTrap, stepFish } from './fishing.j
 import { emptySnare, lieDown, setSnare, wakeUp } from './pastimes.js';
 import { DOWN, TRAP, RIFT, SLEEP, SKILL, BASE, ANIMALS, BEAST, BOXES, RAD, CAMP, FORAGE, GADGET, HAVEN, HANDS, HEAVY, LOADING, MATTER, SENSES, TICK, PLAYER, SURVIVAL, PICKS, ZOMBIE, TAP, TIME, hourLength, LOOT } from './config.js';
 import { drinkRaw, flowing, freshHealth, gaugeWord, limp, medTrouble, numb, quaff, rollBlood, soil, stepDirty, stepHealth, treat } from './health.js';
+import { HOLDS, NEED, lacking } from './armory.js';
 import { ATT, GEAR, ITEMS, FISTS, careTrouble, condWord, fed, fitsAtt, freeSlot, magFor, partFor, rollLoot, roughly, weaponStats } from './items.js';
 import { allItems, bulky, burden, canPlace, cargoSize, containersOf, countItem, findSpace, hasItem, inside, loaded, makeItem, maxStack, mergeInto, putInCargo, search, takeItem, worth } from './inventory.js';
 import { isLabDoor, labDoor, labSwitch, readLab, stepLabs } from './labs.js';
@@ -260,8 +261,14 @@ export class World {
   detach(p, { it, where }) {
     if (where.kind === 'gear') p.gear[where.slot] = null;
     else if (where.kind === 'ground') this.loot.delete(where.loot.id);
-    else if (where.kind === 'att') { where.owner.att[where.slot] = null; if (where.slot === 'mag') { it.ammo = where.owner.ammo; where.owner.ammo = 0; } }
+    else if (where.kind === 'att') { where.owner.att[where.slot] = null; if (where.slot === 'mag') { it.ammo = where.owner.ammo; where.owner.ammo = 0; } else this.loosen(p, where.owner, where.slot); }
     else where.owner.cargo.splice(where.owner.cargo.indexOf(it), 1);
+  }
+
+  /** «Конструктор»: із частиною сходить усе, що на ній тримається, а без набору калібру це знов порожня коробка. */
+  loosen(p, gun, slot) {
+    if (!ITEMS[gun.item]?.modular) return; const l = (HOLDS[slot] ?? []).map((s) => [s, gun.att[s]]).filter(([, a]) => a);
+    for (const [s, a] of l) { gun.att[s] = null; if (s === 'mag') { a.ammo = gun.ammo; gun.ammo = 0; } } if (slot === 'kit') { gun.item = 'konst'; gun.mode = 0; gun.ammo = 0; gun.jam = false; } for (const [, a] of l) this.giveOrDrop(p, a);
   }
 
   /** Забирає з землі все, що влазить у сумки. Рук не займає. */
@@ -370,7 +377,7 @@ export class World {
       if (own.fire && !fireSlots(own).includes(to.slot)) return;
       if (own.box !== undefined) own.mine = true; const old = own.att[to.slot];
       if (own.fire && !ITEMS[it.item].cook && it.count > 1) { if (old) return; it.count--; own.att[to.slot] = this.make(it.item); this.emit({ type: 'sizzle', x: own.x, y: own.y, z: own.z }); return done(); } // на рожен по шматку
-      if (d.kind === 'tackle' && it.count > 1) { it.count--; own.att[to.slot] = this.make(it.item); } else { this.detach(p, src); own.att[to.slot] = it; }
+      if (d.kind === 'tackle' && it.count > 1) { it.count--; own.att[to.slot] = this.make(it.item); } else { if (old) this.loosen(p, own, to.slot); this.detach(p, src); own.att[to.slot] = it; if (d.makes && ITEMS[own.item].modular) { own.item = d.makes; own.mode = 0; } }
       if (old) this.giveOrDrop(p, old);
       if (d.kind === 'camp') this.emit({ type: 'build', x: own.x, y: own.y, z: own.z }); else this.emit({ type: 'click', player: p.id });
       return done();
@@ -938,7 +945,7 @@ export class World {
     const c0 = burden(p) ?? this.toss(p); if (c0) {
       if (bulky(c0)) { this.say(p, 'Завелике, щоб кинути'); return; } if (ITEMS[c0.item].blast && !light(this, p, c0)) return; const own = c0 === p.gear.carry, one = own && c0.count > 1 ? this.make(c0.item) : c0; if (one !== c0) c0.count--; else if (own) p.gear.carry = null;
       const k = Math.cos(p.pitch + 0.2), v = GADGET.throwUp, l = this.placeLoot(one, p.x, p.y + 1, p.z); p.cool = 0.9; if (one.lit) one.left ??= burnOf(one);
-      Object.assign(l, { y: p.y + eyeOf(p) - 0.1, vx: -Math.sin(p.yaw) * k * v + p.vx, vy: Math.sin(p.pitch + 0.2) * v, vz: -Math.cos(p.yaw) * k * v + p.vz, grounded: false, fly: true, thrown: true }); if (ITEMS[one.item].blast) arm(p, l); this.tidy(p); this.emit({ type: 'throw', player: p.id }); return;
+      Object.assign(l, { y: p.y + eyeOf(p) - 0.1, vx: -Math.sin(p.yaw) * k * v + p.vx, vy: Math.sin(p.pitch + 0.2) * v, vz: -Math.cos(p.yaw) * k * v + p.vz, grounded: false, fly: true, thrown: true }); if (ITEMS[one.item].blast && ITEMS[one.item].kind !== 'ammo') arm(p, l); this.tidy(p); this.emit({ type: 'throw', player: p.id }); return;
     }
     p.cool = 0.9; const c = Math.cos(p.pitch + 0.12), eye = p.y + eyeOf(p);
     this.stones.push({ id: this.newId(), x: p.x, y: eye - 0.1, z: p.z, vx: -Math.sin(p.yaw) * c * 17 + p.vx, vy: Math.sin(p.pitch + 0.12) * 17, vz: -Math.cos(p.yaw) * c * 17 + p.vz, grounded: false, t: 0, hits: 0 });
@@ -1176,7 +1183,7 @@ export class World {
     if (p.haven && forbids(this, p)) { p.cool = 0.3; p.burst = 0; return; }
     const mode = def.auto ? modeOf(this.heldItem(p)) : null; if (fresh) p.burst = mode === 'burst' ? 3 : 0;
     if (!def.melee && !fresh && mode !== 'auto' && !(mode === 'burst' && p.burst > 0)) return; if (p.burst) p.burst--;
-    const s = this.heldItem(p);
+    const s = this.heldItem(p); if (def.modular) { const q = lacking(s, def); if (q) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.say(p, `Не складено: бракує частини «${NEED[q]}»`); } return; } }
     if (def.mag) {
       if (s.jam) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.say(p, 'Заклинило: натисни R'); } return; }
       if (s.ammo <= 0) { if (fresh) { this.emit({ type: 'empty', player: p.id }); this.startReload(p, true); } return; }
@@ -1188,6 +1195,10 @@ export class World {
     if (def.melee) { p.strike = { t: p.cool * (def.wind ?? 0.28), hard, def: hard ? { ...def, damage: def.damage * HEAVY.damage, range: def.range + HEAVY.reach, noise: def.noise * 1.4, hard } : def, item: s && def.name !== FISTS.name ? s.item : 'fists', uid: s?.uid }; this.emit({ type: 'windup', player: p.id, item: p.strike.item, hard, long: p.cool }); return; } // удар влучає після замаху
 
     const eye = p.y + eyeOf(p);
+    if (def.lob) { // граната летить дугою й рветься, щойно торкнеться землі
+      const k = Math.cos(p.pitch + 0.06), l = this.placeLoot(this.make(def.ammo), p.x, p.y + 1, p.z); Object.assign(l, { y: eye - 0.08, vx: -Math.sin(p.yaw) * k * def.lob + p.vx, vy: Math.sin(p.pitch + 0.06) * def.lob, vz: -Math.cos(p.yaw) * k * def.lob + p.vz, grounded: false, fly: true, thrown: true }); arm(p, l);
+      this.emit({ type: 'shot', player: p.id, item: s.item, quiet: false, kick: def.kick * shaky(p) ** 0.5, x: p.x, y: eye, z: p.z, hits: [] }); return this.noise(p.x, p.z, def.noise, p);
+    }
     let spread = def.spread;
     if (!def.fixedSpread) spread *= (I.ads ? 1 : 1.9) * (sprint ? 2 : p.pace > 1 ? 1.5 : 1) * (p.prone ? 0.5 : p.crouched ? 0.75 : 1);
     if (def.mag && !I.ads && !def.fixedSpread) spread = Math.max(spread, 0.65);
@@ -1258,7 +1269,7 @@ export class World {
     else if (victim) {
       // Удар у спину тому, хто не помітив, вбиває одразу
       const sneak = def.melee && def.name !== FISTS.name && victim.state !== 'chase' && victim.aware < 0.6 && -Math.sin(victim.yaw) * dx - Math.cos(victim.yaw) * dz > 0.3; if (sneak) { dmg = 999; this.say(p, 'Тихе вбивство'); }
-      this.hurtZombie(victim, dmg, p, dx, dz, def.hard ? HEAVY.stun : def.melee ? 1 : 0, head);
+      this.hurtZombie(victim, dmg, p, dx, dz, def.hard ? HEAVY.stun : def.melee ? 1 : 0, head); if (def.shock) victim.stun = Math.max(victim.stun ?? 0, def.shock);
     } else if (car && t < max) { if (def.name !== FISTS.name) kind = hitCar(this, car, x + dx * (t + 0.01), y + dy * (t + 0.01), z + dz * (t + 0.01), def, p); jolt(this, car, p); }
     else if (wall?.col?.brk !== undefined && !(wall.col.tree && def.melee)) {
       const c = wall.col, left = def.melee ? 0 : MATTER[matterOf(c)].pierce * power; wound(this, c.brk, def.damage * power * (def.chop && kind === 'wood' ? 1.6 : 1), dx, dz, p);

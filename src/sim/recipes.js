@@ -5,10 +5,21 @@
  */
 import { TRAPRECIPES } from './trapdata.js';
 import { SUNDRY_RECIPES } from './sundries.js';
+import { ARMORY_RECIPES } from './armory.js';
 
 export const CATS = { fire: 'Вогонь, табір, столи', home: 'Дім', food: 'Їжа', garden: 'Город', mat: 'Матеріали', tool: 'Знаряддя', med: 'Медицина', melee: 'Холодна зброя', gun: 'Вогнепальна зброя', ammo: 'Набої', wear: 'Одяг і взуття', gear: 'Модулі й сумки', care: 'Догляд за речами', car: 'Авто', strip: 'Розбирання мотлоху' };
 export const RECIPES = {
-  ...SUNDRY_RECIPES, ...TRAPRECIPES,
+  scraphelm: { cat: 'wear', name: 'Шолом із відра', need: { scrap: 4, wire: 1, cloth: 1 }, tool: 'hammer', out: ['scraphelm', 1], time: 7, about: 'Дзвенить, зате тримає удар. Стає й ліхтар' },
+  scrapvest: { cat: 'wear', name: 'Жилет зі швелера', need: { scrap: 9, rope: 1, wire: 2 }, tool: 'toolbox', out: ['scrapvest', 1], time: 13, about: 'Важкий саморобний бронежилет' },
+  tyrevest: { cat: 'wear', name: 'Обладунок із шин', need: { rubber: 6, wire: 3 }, tool: 'knife', out: ['tyrevest', 1], time: 10, about: 'Зубам зомбі не по зубах' },
+  tyrepads: { cat: 'wear', name: 'Щитки з покришки', need: { rubber: 2, wire: 1 }, tool: 'knife', out: ['tyrepads', 1], time: 4, about: 'Стають у гніздо для колін' },
+  scrapplate: { cat: 'wear', name: 'Плита зі сковорідки', need: { pan: 1, wire: 1, cloth: 1 }, tool: 'pliers', out: ['scrapplate', 1], time: 4, about: 'Грубенька плита в бронежилет' },
+  hidearmor: { cat: 'wear', name: 'Шкіряний обладунок', need: { tanned: 5, thread: 2, scrap: 2 }, tool: 'knife', bench: 'sew', out: ['hidearmor', 1], time: 16, about: 'Варена шкіра в кілька шарів' },
+  hidepants: { cat: 'wear', name: 'Шкіряні поножі', need: { tanned: 3, thread: 2 }, tool: 'knife', bench: 'sew', out: ['hidepants', 1], time: 11, about: 'Ікла ковзають по шкірі' },
+  furcoat: { cat: 'wear', name: 'Кожух', need: { hide: 5, thread: 2 }, tool: 'knife', bench: 'sew', out: ['furcoat', 1], time: 15, about: 'Найтепліше, що можна пошити самому' },
+  furboots: { cat: 'wear', name: 'Унти', need: { hide: 2, tanned: 1, thread: 1 }, tool: 'knife', out: ['furboots', 1], time: 9, about: 'Теплі й тихі' },
+  wolfhat: { cat: 'wear', name: 'Шапка з вовчої голови', need: { hide: 2, thread: 1 }, tool: 'knife', out: ['wolfhat', 1], time: 7, about: 'Гріє і трохи ховає в кущах' },
+  ...SUNDRY_RECIPES, ...TRAPRECIPES, ...ARMORY_RECIPES,
   // Дім: ставиться просто на місці (base.js)
   homechest: { cat: 'home', name: 'Скриня дому', need: { board: 6, nails: 8 }, tool: 'hammer', fort: 'chest', time: 7, about: 'З неї починається дім. Постав у хаті, квартирі чи кімнаті багатоповерхівки: зомбі там більше не з\'являться, а після смерті можна повернутися' },
   homeboards: { cat: 'home', name: 'Забити вікно', need: { board: 3, nails: 6 }, tool: 'hammer', fort: 'boards', time: 4, about: 'Стань перед вікном. Ні погляд, ні заграва крізь дошки не дістануть' },

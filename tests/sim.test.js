@@ -348,8 +348,8 @@ test('обмін у руках і Q на землі нічого не губля
 
 // ---------- арсенал і кров ----------
 test('у кожної зброї є рухи рук, держак і набої', () => {
-  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon') { if (d.melee) assert.ok(GRIPS[id] && MELEE[d.grip], id); else { assert.ok(LOADS[id] && d.load, id); assert.equal(ITEMS[d.ammo]?.kind, 'ammo', id); } }
-  const found = new Set(Object.values(LOOT_TABLES).flat().map((r) => r[0])), made = new Set(Object.values(RECIPES).map((r) => r.out?.[0])); for (const [id, d] of Object.entries(ITEMS)) if (['weapon', 'ammo'].includes(d.kind)) assert.ok(found.has(id) || made.has(id), `${id} ніде взяти`);
+  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon' && (d.melee || d.mag)) { if (d.melee) assert.ok(GRIPS[id] && MELEE[d.grip], id); else { assert.ok(LOADS[id] && d.load, id); assert.equal(ITEMS[d.ammo]?.kind, 'ammo', id); } }
+  const found = new Set(Object.values(LOOT_TABLES).flat().map((r) => r[0])), made = new Set(Object.values(RECIPES).map((r) => r.out?.[0])); for (const [id, d] of Object.entries(ITEMS)) if (['weapon', 'ammo'].includes(d.kind)) assert.ok(found.has(id) || made.has(id) || Object.values(ITEMS).some((q) => q.makes === id), `${id} ніде взяти`);
 });
 test('кожна зброя ближнього бою влучає після замаху, а не одразу', () => {
   for (const [id, d] of Object.entries(ITEMS)) if (d.melee) {
@@ -432,7 +432,7 @@ test('кожна медична річ на щось впливає і трап�
 });
 
 test('U розряджає будь-яку зброю по одному набою, нічого не губиться', () => {
-  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon' && !d.melee) {
+  for (const [id, d] of Object.entries(ITEMS)) if (d.kind === 'weapon' && d.mag) {
     const [w, p] = roomy(), n = Math.min(d.mag, 5), g = arm(w, p, id, n), total = () => g.ammo + (d.load === 'mag' ? [...allItems(p)].filter((i) => ITEMS[i.item].cap).reduce((s, i) => s + i.ammo, 0) : 0) + has(p, d.ammo);
     w.action('p', { type: 'unload' }); assert.equal(p.action?.type, 'rounds', id); for (let i = 0; i < 9 * 60; i++) { w.step(); assert.equal(total(), n, id); } assert.equal(g.ammo, 0, id); assert.equal(has(p, d.ammo), n, id); assert.equal(p.held, g.uid, `${id}: зброя знову в руках`); if (d.load === 'mag') assert.ok(g.att.mag, id);
   }

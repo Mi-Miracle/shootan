@@ -1,3 +1,4 @@
+import { ARMORY_PRICE } from './armory.js';
 import { giveFob, myAlarms, stripAlarm } from './carlock.js';
 import { TRADE } from './config.js';
 import { dayRng, forbids, havenAt, havensOf } from './haven.js';
@@ -21,7 +22,7 @@ import { countItem, inside, takeItem } from './inventory.js';
 const KEEP = Object.fromEntries(KEEPSAKES.map((k) => [k, 90]));
 /** Ціни, які не вгадати з властивостей речі. */
 export const PRICE = {
-  coupon: 1, ...KEEP, silvercoin: 220, medal: 260, pocketwatch: 240, ring: 300, porcelain: 130, badge: 60, stamps: 80,
+  coupon: 1, ...KEEP, ...ARMORY_PRICE, silvercoin: 220, medal: 260, pocketwatch: 240, ring: 300, porcelain: 130, badge: 60, stamps: 80,
   pistol: 900, tt: 1000, cobalt: 1100, glock: 1700, uzi: 2200, mp5: 2900, borz: 420, ppsh: 2700, aksu: 3600, ak: 4400, akm: 5200, sks: 3400, vss: 8200, rifle: 4000, svd: 7600, mosincut: 2200, shotgun: 1500, sawnoff: 1000, pump: 2600, saiga: 4200, pipegun: 120, pipeshot: 220, crossbow: 800,
   ammo9: 3, ammo25: 3, ammo12: 6, ammo545: 4, ammo39: 5, ammo762: 8, ammo939: 10, bolt: 12,
   reddot: 700, scope: 1300, holo: 900, longscope: 1900, laser: 450, silencer: 1500, bottlesil: 25, pipesil: 260, brake: 420, grip: 320, stock: 260, gunlight: 340, gunlight2: 650,
@@ -67,14 +68,14 @@ export function value(it) {
 const TRADERS = {
   general: { name: 'Крамниця в підвалі', text: 'Усього потроху, для початку вистачить. Бере все', any: true, buys: ['food', 'drink', 'tool', 'junk', 'keep', 'book', 'light', 'camp', 'cookware', 'optic', 'box', 'material'], cash: 5000, n: 18, fix: ['wear'],
     sure: [['water', 4], ['stew', 4], ['bandage', 6], ['matches', 20], ['cells', 6], ['ammo9', 30], ['ammo12', 10], ['pistol', 1], ['magpm', 1], ['tossbolt', 8], ['rope', 1]],
-    pool: ['bread', 'chocolate', 'canfish', 'noodles', 'cookies', 'map', 'compass', 'lighter', 'penlight', 'canteen', 'radio', 'schoolbag', 'sportbag', 'backpack', 'raincoat', 'sweater', 'jacket', 'workjacket', 'hiking', 'cargopants', 'leathergloves', 'woolgloves', 'ushanka', 'gasmask', 'tinpot', 'snare', 'screwdriver', 'lockpick', 'tape', 'nails', 'cloth', 'plasticbox', 'fishhook', 'rod', 'sewkit', 'axe', 'shovel', 'jerrycan', 'soap', 'iodine', 'charcoal', 'painkillers', 'dosstrip', 'filter', 'sawnoff', 'ammo25', 'knife', 'cleankit', 'codelock'] },
+    pool: ['bread', 'chocolate', 'canfish', 'noodles', 'cookies', 'map', 'compass', 'lighter', 'penlight', 'canteen', 'radio', 'schoolbag', 'sportbag', 'backpack', 'raincoat', 'sweater', 'jacket', 'workjacket', 'hiking', 'cargopants', 'leathergloves', 'woolgloves', 'ushanka', 'gasmask', 'tinpot', 'snare', 'screwdriver', 'lockpick', 'tape', 'nails', 'cloth', 'plasticbox', 'fishhook', 'rod', 'sewkit', 'axe', 'shovel', 'jerrycan', 'soap', 'iodine', 'charcoal', 'painkillers', 'dosstrip', 'filter', 'sawnoff', 'ammo25', 'knife', 'cleankit', 'codelock', 'pilotka', 'toolbelt', 'framepack', 'bikergloves', 'skullmask'] },
   arms: { name: 'Зброяр', text: 'Просте й надійне. Серйозного тут не буває', buys: ['weapon', 'att', 'mag', 'ammo', 'throw', 'care', 'optic', 'armor'], cash: 6000, n: 12, fix: ['weapon'],
     sure: [['ammo9', 60], ['ammo12', 24], ['ammo545', 30], ['magpm', 2], ['cleankit', 1], ['pistol', 1]],
-    pool: ['tt', 'sawnoff', 'shotgun', 'borz', 'mosincut', 'aksu', 'crossbow', 'ammo25', 'ammo39', 'ammo762', 'bolt', 'magtt', 'magborz', 'magak', 'brake', 'grip', 'gunlight', 'bottlesil', 'gunoil', 'whetstone', 'petard', 'chestrig', 'policevest', 'softplate', 'magpouch', 'machete', 'knife', 'bat'] },
+    pool: ['tt', 'sawnoff', 'shotgun', 'borz', 'mosincut', 'aksu', 'crossbow', 'ammo25', 'ammo39', 'ammo762', 'bolt', 'magtt', 'magborz', 'magak', 'brake', 'grip', 'gunlight', 'bottlesil', 'gunoil', 'whetstone', 'petard', 'chestrig', 'policevest', 'softplate', 'magpouch', 'machete', 'knife', 'bat', 'step', 'osa', 'shershen', 'magosa', 'magshershen', 'dagger', 'tomahawk', 'bipod', 'comp', 'gripwood', 'stockwire', 'barshort', 'guardshort', 'bandolier', 'gunbelt'] },
   medic: { name: 'Медпункт', text: 'Ліки й перев\'язка. Лікує на місці', buys: ['medical', 'herb'], cash: 3000, n: 9, heal: true, sure: [['bandage', 10], ['iodine', 1], ['charcoal', 4], ['painkillers', 6], ['pills', 2], ['splint', 1]],
     pool: ['suture', 'tourniquet', 'saline', 'bloodkit', 'bloodtest', 'spirit', 'ointment', 'sponge', 'plaster', 'syrup', 'vitamins', 'salts', 'glucose', 'heatpack', 'iodide', 'settler', 'chlorine', 'gauze', 'respirator', 'medpouch', 'bookmedic', 'thermometer', 'soap'] },
   mech: { name: 'Механік', text: 'Запчастини, пальне, ремонт авто', buys: ['part', 'home', 'service', 'tool', 'junk', 'metal'], cash: 4000, n: 10, car: true, sure: [['jerrycan', 1], ['motoroil', 1], ['coolant', 1], ['toolbox', 1], ['wheel', 2], ['plug', 2], ['battery', 1], ['gascyl', 2], ['charger', 1], ['genset', 1], ['airbrush', 1]],
-    pool: ['carb', 'gen', 'rad', 'door', 'hood', 'trunk', 'seat', 'wheel', 'wire', 'scrap', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'pliers', 'handsaw', 'screwdriver', 'wrench', 'crowbar', 'hammer', 'roofbox', 'drumbox', 'workpants', 'workboots', 'hardhat', 'bookauto', 'cells', 'caralarm', 'codelock', 'gasstove', 'minifridge'] },
+    pool: ['carb', 'gen', 'rad', 'door', 'hood', 'trunk', 'seat', 'wheel', 'wire', 'scrap', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'pliers', 'handsaw', 'screwdriver', 'wrench', 'crowbar', 'hammer', 'roofbox', 'drumbox', 'workpants', 'workboots', 'hardhat', 'bookauto', 'cells', 'caralarm', 'codelock', 'gasstove', 'minifridge', 'nailgun', 'dowels', 'nailmag', 'toolbelt', 'fireaxe'] },
   sci: { name: 'Науковець', text: 'Знахідки, трофеї мутантів, прилади', buys: ['find', 'trophy', 'gadget', 'book', 'medical'], cash: 9000, n: 8, wash: true, sure: [['dosimeter', 1], ['filter', 2], ['iodide', 3], ['tossbolt', 12], ['dosstrip', 5]],
     pool: ['tuner', 'beeper', 'gasmask', 'respirator', 'filterdust', 'liquidcoat', 'liquidpants', 'sealgloves', 'sealboots', 'sorbent', 'flush', 'tacbelt', 'spark1', 'leadcase', 'cells', 'lens', 'circuit', 'bookgarden'] },
   bar: { name: 'Шинок', text: 'Гаряча їжа, напої, чутки', buys: ['food', 'drink', 'cookware', 'keep', 'seed'], cash: 2500, n: 10, meal: true, sure: [['water', 6], ['bread', 4], ['stew', 4], ['meat', 2], ['kvass', 2]],

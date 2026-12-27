@@ -18,7 +18,7 @@ export function arm(p, l) { const B = BLAST[ITEMS[l.it.item].blast]; l.by = p.id
 
 /** Крок запалу. true, якщо речі вже немає. */
 export function stepFuse(world, l, dt) {
-  const kind = ITEMS[l.it.item].blast, B = BLAST[kind], landed = kind === 'molotov' && l.grounded; if ((l.fuse -= dt) > 0 && !landed) return false;
+  const kind = ITEMS[l.it.item].blast, B = BLAST[kind], landed = (kind === 'molotov' || kind === 'gren40') && l.grounded; if ((l.fuse -= dt) > 0 && !landed) return false;
   world.loot.delete(l.id); const by = world.players.get(l.by);
   if (kind === 'molotov') pourFire(world, l.x, l.y, l.z, by); else if (kind === 'smokecan') { (world.smokes ??= []).push({ id: l.id, x: l.x, y: l.y, z: l.z, t: 0 }); world.emit({ type: 'fizz', x: l.x, y: l.y, z: l.z }); world.noise(l.x, l.z, B.noise, null); } else explode(world, l.x, l.y + 0.15, l.z, B, by, kind);
   return true;

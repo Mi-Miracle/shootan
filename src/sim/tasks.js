@@ -1,8 +1,9 @@
-import { TASKS } from './config.js';
+import { MATES, TASKS } from './config.js';
 import { dayRng, havensOf } from './haven.js';
 import { allItems, countItem, takeItem } from './inventory.js';
 import { ITEMS } from './items.js';
 import { deed } from './journal.js';
+import { partners } from './mates.js';
 import { BOSSES, SIDES, SQUADS, addRep, folkBy } from './people.js';
 import { buildingAt } from './senses.js';
 import { payOut, price, vendorNear } from './trade.js';
@@ -108,9 +109,14 @@ export function taskAct(world, p, a) {
   if (a.do !== 'finish') return; const t = p.tasks.find((q) => q.id === a.id && q.by === f.id); if (!t) return; if (!ready(p, t)) return say('Ще не все зроблено');
   if (t.kind === 'bring') { if (t.kindOf) { const it = [...allItems(p)].filter((i) => ITEMS[i.item].kind === t.kindOf).sort((x, y) => price(x.item) - price(y.item))[0]; world.detach(p, world.locate(p, it.uid)); } else takeItem(p, t.item, t.n); }
   if (t.kind === 'fetch') { const it = [...allItems(p)].find((i) => i.task === t.id); world.detach(p, world.locate(p, it.uid)); }
-  p.tasks.splice(p.tasks.indexOf(t), 1); if (t.story) p.story[f.id] = (p.story[f.id] ?? 0) + 1; else p.done[t.id] = world.time; world.tidy(p); let fits = payOut(world, p, t.pay);
+  const l = partners(world, p, t); for (const q of [p, ...l]) reward(world, q, q.tasks.find((k) => k.id === t.id), f, l.length > 0, q === p ? null : p.name);
+}
+/** Розрахунок із кожним, хто робив справу. by: хто з гурту її здав. */
+function reward(world, p, t, f, joint, by) {
+  const say = (x) => { world.say(p, x); world.emit({ type: 'tasked', player: p.id, ok: true, text: x }); }, sum = joint && !t.story ? round(t.pay * MATES.cut) : t.pay; p.story ??= {}; p.done ??= {};
+  p.tasks.splice(p.tasks.indexOf(t), 1); if (t.story) { if (t.id === `${t.by}:${p.story[t.by] ?? 0}`) p.story[t.by] = (p.story[t.by] ?? 0) + 1; p.done[t.id] = world.time; } else p.done[t.id] = world.time; world.tidy(p); let fits = payOut(world, p, sum);
   for (const [id, n] of t.gift ?? []) { const d = ITEMS[id], m = d.stack ?? 1; for (let k = n; k > 0; k -= m) { const it = world.make(id, Math.min(m, k), d.cap || d.mag ? { ammo: d.cap ?? d.mag } : {}); if (!world.stow(p, it, true, false)) { world.dropNear(p, it); fits = false; } } }
-  p.trust = (p.trust ?? 0) + t.pay * 2; if (f.side && p.union?.side === f.side) p.union.done++; const side = t.rep ?? (f.side ? [f.side, 6] : null); if (side) addRep(p, ...side); deed(world, p, 'task'); world.tidy(p); world.emit({ type: 'goal', player: p.id }); say(`Готово: ${t.title}. ${t.pay} купонів${t.gift ? ' і дещо на додачу' : ''}${fits ? '' : '. Не все влізло, решта на землі'}`, true);
+  p.trust = (p.trust ?? 0) + sum * 2; if (f.side && p.union?.side === f.side) p.union.done++; const side = t.rep ?? (f.side ? [f.side, 6] : null); if (side) addRep(p, ...side); deed(world, p, 'task'); world.tidy(p); world.emit({ type: 'goal', player: p.id }); say(`Готово: ${t.title}${by ? `, здає ${by}` : ''}. ${sum} купонів${t.gift ? ' і дещо на додачу' : ''}${fits ? '' : '. Не все влізло, решта на землі'}`);
 }
 
 /** Кладе пакунок там, де його шукати: у найближчій будівлі або просто неба біля цілі. */
@@ -124,8 +130,8 @@ export function stepTasks(world, p, dt) {
   if (!p.tasks?.length || (p.taskIn = (p.taskIn ?? 0) - dt) > 0) return; p.taskIn = 0.5;
   for (const t of [...p.tasks]) {
     if (t.due && world.time > t.due) { p.tasks.splice(p.tasks.indexOf(t), 1); p.done[t.id] = world.time; world.say(p, `Час вийшов: ${t.title}`); continue; }
-    const d = t.at ? Math.hypot(p.x - t.at.x, p.z - t.at.z) : Infinity; if (t.kind === 'visit' && !t.got && d < Math.max(30, t.at.r * 0.8)) { t.got = 1; world.say(p, `${t.at.name}: побачене розкажи. ${t.who} чекає`); world.emit({ type: 'goal', player: p.id }); }
-    if (t.kind === 'fetch' && !t.put && d < t.at.r + 60 && world.map.chunkAt(t.at.x, t.at.z)) lay(world, t);
+    const d = t.at ? Math.hypot(p.x - t.at.x, p.z - t.at.z) : Infinity; if (t.kind === 'visit' && !t.got && d < Math.max(30, t.at.r * 0.8)) { t.got = 1; for (const q of partners(world, p, t)) q.tasks.find((k) => k.id === t.id).got = 1; world.say(p, `${t.at.name}: побачене розкажи. ${t.who} чекає`); world.emit({ type: 'goal', player: p.id }); }
+    if (t.kind === 'fetch' && !t.put && d < t.at.r + 60 && world.map.chunkAt(t.at.x, t.at.z)) { lay(world, t); for (const q of partners(world, p, t)) Object.assign(q.tasks.find((k) => k.id === t.id), { put: t.put, spot: t.spot }); }
     if (!t.told && ready(p, t)) { t.told = true; if (t.kind !== 'visit') world.say(p, `${t.title}: зроблено. Повертайся: ${t.who}`); } else if (t.told && !ready(p, t)) t.told = false;
   }
   for (const [id, at] of Object.entries(p.done ?? {})) if (world.time - at > 30) delete p.done[id];

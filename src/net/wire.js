@@ -8,7 +8,7 @@ export const PROTO = 7, NET = { every: 3, delay: 7, port: 5180, max: 8, far: 90,
 export const KINDS = { z: ['zombies'], a: ['animals'], v: ['vehicles', 'uid'], f: ['fires'], d: ['beds'], o: ['forts'], h: ['homes'], l: ['loot', 'map'], b: ['boxes', 'map'], p: ['players', 'map'], e: ['happen', 'list'], r: ['rides', 'uid'] };
 export const MOVES = { z: 1, a: 1, v: 1, p: 1 };
 /** Що світ шле цілим шматком, щойно воно змінилось: ключ → раз на скільки знімків перевіряти. */
-export const WHOLE = { time: 10, weather: 5, storm: 5, clouds: 2, smokes: 2, blazes: 2, stones: 1, glow: 3, watch: 3, spent: 3, flares: 3, picked: 5, riftTaken: 10, trade: 10, camps: 10, yearAt: 20, labs: 6 };
+export const WHOLE = { time: 10, weather: 5, storm: 5, clouds: 2, smokes: 2, blazes: 2, stones: 1, glow: 3, watch: 3, spent: 3, flares: 3, picked: 5, riftTaken: 10, trade: 10, camps: 10, yearAt: 20, labs: 6, rules: 30 };
 
 const FLAGS = ['jump', 'sprint', 'crouch', 'fire', 'ads', 'prone', 'leanL', 'leanR'], fine = (v) => Math.round(v * 1e4) / 1e4;
 export const packInput = (I) => [I.mx, I.mz, fine(I.yaw), fine(I.pitch), FLAGS.reduce((s, k, i) => s | ((k === 'leanL' ? I.lean < 0 : k === 'leanR' ? I.lean > 0 : I[k]) ? 1 << i : 0), 0)];

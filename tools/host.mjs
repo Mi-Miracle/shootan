@@ -1,7 +1,7 @@
 /*
  * Сервер для гри з друзями. Запуск: host.bat або npm run host. Роздає зібрану гру (dist) і тримає спільний світ.
  * Звичайна програма Node без прив'язки до цього комп'ютера: на орендованому сервері досить теки гри, npm install, npm run build і npm run host.
- * Налаштування в server/config.json (з'являється сам): port, password, name. Світ зберігається в server/world.json.
+ * Налаштування в server/config.json (з'являється сам): port, password, name, pvp (duel: лише дуель за згодою, on: гравці можуть нападати, off: ніколи). Світ зберігається в server/world.json.
  */
 import { spawn } from 'node:child_process';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
@@ -22,17 +22,17 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..'), TYPES = { '.ht
 const read = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
 export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 'server'), dist = join(root, 'dist'), port, password, music, log = console.log } = {}) {
-  mkdirSync(dir, { recursive: true }); const conf = join(dir, 'config.json'), file = join(dir, 'world.json'), had = read(conf), cfg = { port: NET.port, password: '', name: 'Шутан', ...had }; if (!had && !existsSync(conf)) writeFileSync(conf, JSON.stringify(cfg, null, 2)); if (port !== undefined) cfg.port = port; if (password !== undefined) cfg.password = password;
+  mkdirSync(dir, { recursive: true }); const conf = join(dir, 'config.json'), file = join(dir, 'world.json'), had = read(conf), cfg = { port: NET.port, password: '', name: 'Шутан', pvp: 'duel', ...had }; if (!had && !existsSync(conf)) writeFileSync(conf, JSON.stringify(cfg, null, 2)); if (port !== undefined) cfg.port = port; if (password !== undefined) cfg.password = password;
   if (!existsSync(join(dist, 'index.html'))) throw new Error('Гру ще не зібрано: спершу npm run build');
   log('Складаю світ...'); let saved = read(file); if (!saved && existsSync(file)) { copyFileSync(file, `${file}.bad`); saved = read(`${file}.old`); log('Збереження пошкоджене. Беру попереднє, пошкоджене лежить поруч: world.json.bad'); }
-  const host = new Host({ map: new ZoneMap(), saved, key: cfg.password, name: cfg.name, log: (s) => log(`${new Date().toLocaleTimeString('uk')}  ${s}`) });
+  const host = new Host({ map: new ZoneMap(), saved, key: cfg.password, name: cfg.name, pvp: cfg.pvp, log: (s) => log(`${new Date().toLocaleTimeString('uk')}  ${s}`) });
   const save = () => { try { const tmp = `${file}.tmp`; writeFileSync(tmp, JSON.stringify(host.save())); if (existsSync(file)) copyFileSync(file, `${file}.old`); renameSync(tmp, file); } catch (e) { log(`Не вдалося зберегти світ: ${e.message}`); } };
 
   const M = media(music);
   const http = createServer((q, r) => {
     if (M.handle(q, r)) return;
     const path = decodeURIComponent((q.url ?? '/').split('?')[0].replace(/%(?![0-9a-f]{2})/gi, '%25')); if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405); r.end(); return; }
-    if (path === '/net.json') { r.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' }); r.end(JSON.stringify({ online: true, name: cfg.name, players: host.online(), locked: !!cfg.password })); return; }
+    if (path === '/net.json') { r.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' }); r.end(JSON.stringify({ online: true, name: cfg.name, players: host.online(), locked: !!cfg.password, pvp: host.world.rules.pvp })); return; }
     const f = normalize(join(dist, path === '/' ? 'index.html' : path)); if (!f.startsWith(dist + sep) || !existsSync(f) || !statSync(f).isFile()) { r.writeHead(404); r.end('Немає такого файлу'); return; }
     const ext = extname(f), zip = /\bgzip\b/.test(q.headers['accept-encoding'] ?? '') && ['.js', '.css', '.html'].includes(ext); r.writeHead(200, { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', 'x-content-type-options': 'nosniff', ...(zip ? { 'content-encoding': 'gzip' } : {}) });
     if (q.method === 'HEAD') { r.end(); return; } const s = createReadStream(f); if (zip) s.pipe(createGzip()).pipe(r); else s.pipe(r);

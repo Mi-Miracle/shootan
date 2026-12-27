@@ -1,6 +1,7 @@
 import { TICK, VOICE } from '../sim/config.js';
 import { World } from '../sim/world.js';
 import { havensOf } from '../sim/haven.js';
+import { PVP } from '../sim/mates.js';
 import { BYTES, DOWN, MARK, RADIO, UP, loudness, numOf, routes, unfold } from './voice.js';
 import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
 
@@ -13,7 +14,7 @@ const HIDE = {
   z: new Set(['foe', 'squad', 'pack', 'homeX', 'homeZ', 'timer', 'sense', 'stuck', 'dodge', 'dodgeSide', 'cool', 'growl', 'shift', 'step', 'lost', 'chunk', 'landing', 'grounded', 'speed', 'aware', 'uid2', 'no', 'path', 'ammo', 'pockets', 'nav', 'navIn', 'post', 'postIn', 'prey', 'preyIn', 'preyT', 'rob', 'robbed', 'rest', 'role', 'wing', 'fear', 'duck', 'patch', 'hide', 'meds', 'nades', 'nadeAt', 'burst', 'ready']),
   a: new Set(['homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz']), v: new Set(['shutIn', 'settled', 'bump', 'hornT', 'wailT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
 };
-const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'prone', 'lean', 'pace', 'vehicle', 'seat', 'board', 'sit', 'ride', 'climb', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
+const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'prone', 'lean', 'pace', 'vehicle', 'seat', 'board', 'sit', 'ride', 'climb', 'emote', 'team', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */
 const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'thrash', 'landed', 'reel']);
 /** Річ на іншому гравцеві: без вмісту й без частот його рації, їх не підгледіти навіть у самих повідомленнях. */
@@ -35,9 +36,9 @@ class Track {
 
 export class Host {
   /** map: ZoneMap; saved: збереження; key: пароль або порожньо; log: куди писати. */
-  constructor({ map, saved = null, key = '', name = 'Шутан', log = () => {} }) {
+  constructor({ map, saved = null, key = '', name = 'Шутан', log = () => {}, pvp = 'duel' }) {
     this.map = map; this.key = key; this.name = name; this.log = log; this.clients = new Set(); this.tick = 0; this.track = new Track(); this.past = []; this.accounts = new Map(saved?.accounts ?? []); this.kept = null;
-    this.world = new World({ map }); this.world.online = true; if (saved?.world && !this.world.load(saved.world)) this.log('Збереження не підійшло, починаємо новий світ');
+    this.world = new World({ map }); this.world.online = true; this.world.rules = { pvp: Object.hasOwn(PVP, pvp) ? pvp : 'duel' }; if (saved?.world && !this.world.load(saved.world)) this.log('Збереження не підійшло, починаємо новий світ');
     for (const id of [...this.world.players.keys()]) this.world.leave(id); this.world.rewind = (p, fn) => this.rewind(p, fn);
   }
   save() { return { accounts: [...this.accounts], world: this.world.save() }; }
@@ -85,10 +86,10 @@ export class Host {
     for (const c of this.clients) { if (c.id === null) continue; if (own && e.player === c.id) { c.ev.push(e); continue; } if (!all) continue; const p = this.world.players.get(c.id); if (e.x === undefined || (p && Math.hypot(e.x - p.x, (e.z ?? p.z) - p.z) < (e.type === 'boom' || e.type === 'shot' ? 900 : 180)) || e.type === 'plane' || e.far) c.ev.push(e); }
   }
   /** Де хто стояв на останніх знімках: щоб куля летіла в те, що стрілець бачив на екрані. */
-  remember() { const w = this.world; this.past.push([this.tick, [...w.zombies, ...w.animals].map((o) => [o, o.x, o.y, o.z])]); if (this.past.length > 24) this.past.shift(); }
+  remember() { const w = this.world; this.past.push([this.tick, [...w.zombies, ...w.animals, ...w.players.values()].map((o) => [o, o.x, o.y, o.z])]); if (this.past.length > 24) this.past.shift(); }
   rewind(p, fn) {
     const saw = Math.max(this.tick - 40, Math.min(this.tick, p.saw ?? this.tick)); let i = this.past.length - 1; while (i > 0 && this.past[i][0] > saw) i--; const A = this.past[i], B = this.past[i + 1]; if (!A || saw >= this.tick - 1) return fn();
-    const k = B ? (saw - A[0]) / (B[0] - A[0]) : 0, to = B && new Map(B[1].map((q) => [q[0], q])), was = []; for (const [o, x, y, z] of A[1]) { if (o.state === 'dead' || Math.hypot(o.x - x, o.z - z) > 6) continue; const b = to?.get(o); was.push([o, o.x, o.y, o.z, o.x = b ? x + (b[1] - x) * k : x, o.y = b ? y + (b[2] - y) * k : y, o.z = b ? z + (b[3] - z) * k : z]); }
+    const k = B ? (saw - A[0]) / (B[0] - A[0]) : 0, to = B && new Map(B[1].map((q) => [q[0], q])), was = []; for (const [o, x, y, z] of A[1]) { if (o === p || o.state === 'dead' || o.alive === false || Math.hypot(o.x - x, o.z - z) > 6) continue; const b = to?.get(o); was.push([o, o.x, o.y, o.z, o.x = b ? x + (b[1] - x) * k : x, o.y = b ? y + (b[2] - y) * k : y, o.z = b ? z + (b[3] - z) * k : z]); }
     fn(); for (const [o, x, y, z, a, b, c] of was) if (o.x === a && o.y === b && o.z === c) { o.x = x; o.y = y; o.z = z; } else { o.x += x - a; o.y += y - b; o.z += z - c; }
   }
 

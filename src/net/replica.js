@@ -15,7 +15,7 @@ const clone = (v) => (v && typeof v === 'object' ? structuredClone(v) : v);
 export class Replica {
   /** send: шле рядок на сервер; who: { name, token, key }. */
   constructor({ map, send, who }) {
-    this.map = map; this.out = send; this.online = true; this.id = null; this.state = 'join'; this.world = new World({ map, replica: true }); this.world.vehicles = []; this.world.rides = []; this.world.happen.list = [];
+    this.map = map; this.out = send; this.online = true; this.id = null; this.state = 'join'; this.world = new World({ map, replica: true }); this.world.vehicles = []; this.world.rides = []; this.world.happen.list = []; this.world.online = true;
     this.me = { ...this.world.addPlayer('me', { x: 0, z: 0, y: 0, yaw: 0 }) }; this.world.players.clear(); this.base = null; this.live = Object.fromEntries(Object.keys(KINDS).map((k) => [k, new Map()])); this.pending = []; this.batch = []; this.acts = []; this.n = 0; this.acc = 0; this.input = { mx: 0, mz: 0, yaw: 0, pitch: 0 };
     this.prev = { x: 0, y: 0, z: 0 }; this.off = { x: 0, y: 0, z: 0 }; this.events = []; this.who = []; this.tick = 0; this.clock = 0; this.ping = 0; this.sent = new Map(); this.lost = null; this.since = 0;
     send(JSON.stringify({ hi: PROTO, ...who }));

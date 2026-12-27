@@ -157,6 +157,8 @@ export const RIDE = { bikes: 0.34, moto: 0.36, boats: 0.9, motor: 0.3, fall: 6.5
  */
 export const PEOPLE = { sight: 85, active: 190, shout: 55, hp: [90, 125], damage: 0.42, bleed: 0.3, aim: 0.7, lose: 16, enemy: -20, hurtRep: 6, killRep: 25, thankRep: 3, ambush: 0.055, roam: 0.06, back: 14 };
 /** Завдання. most: скільки можна взяти разом, hours: ігрових годин на виконання. */
+/** Гравці між собою: ask відстань запрошення, wait секунд на відповідь, count відлік дуелі, ring радіус дуелі, mercy здоров'я після програшу, wound множник шкоди від гравця, head межа влучання в голову, near де справа одного рахується гурту, cut частка плати за спільне завдання. */
+export const MATES = { ask: 14, wait: 30, count: 5, ring: 70, mercy: 25, wound: 0.75, head: 95, bleed: 0.45, team: 6, tasks: 5, near: 250, cut: 0.7 };
 export const TASKS = { most: 5, hours: 72, daily: 3 };
 /** Безпечні зони: охорона стріляє по зомбі за reach метрів, хибить кожен третій раз; push: на скільки метрів углиб межа ще відпихає зомбі. */
 export const HAVEN = { reach: 52, rim: 20, aim: [0.7, 1.5], hit: 0.66, damage: 60, push: 4, scold: 2.5, seen: 230, bank: [10, 7] };

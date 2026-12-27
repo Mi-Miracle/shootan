@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { MATS, P, lathe, merge } from './parts.js';
 import { GUN, LID_AT, OPTIC_LINE, itemKey, itemModel, magMouth } from './items3d.js';
 import { SUNDRY_HOLD } from './sundries3d.js';
-import { CHORES, choreOf } from './chores.js';
+import { CHORES, choreOf, gestOf } from './chores.js';
 import { SKIN, WEAR, clothMat, gloveOf, handGeo, skinMat } from './human.js';
 import { pattern } from './wardrobe.js';
 import { ITEMS, weaponStats } from '../sim/items.js';
@@ -212,7 +212,7 @@ export class ViewModel {
    */
   freeHands(dt, me, pace) {
     this.guard = Math.max(0, (this.guard ?? 0) - dt); this.fight = lerp(this.fight ?? 0, this.guard > 0 ? 1 : 0, Math.min(1, dt * (this.guard > 0 ? 16 : 4))); this.stride = lerp(this.stride ?? 0, me.grounded && pace > 0.3 ? 1 : 0, Math.min(1, dt * 6)); this.fly = lerp(this.fly ?? 0, me.grounded ? 0 : 1, Math.min(1, dt * 7)); this.idle = (this.idle ?? 0) + dt;
-    const act = choreOf(me.action), job = CHORES[act] ? act : null; if (job) { this.chore = job; this.toil = me.action.t; this.done = me.action.t / me.action.dur; } this.busy = this.chore ? lerp(this.busy ?? 0, job ? 1 : 0, Math.min(1, dt * 9)) : 0;
+    const act = choreOf(me.action), gest = act ? null : gestOf(me), job = gest ?? (CHORES[act] ? act : null); if (job) { if (gest && this.chore !== job) this.gt = 0; this.gt = (this.gt ?? 0) + dt; this.chore = job; this.toil = gest ? this.gt : me.action.t; this.done = gest ? 0 : me.action.t / me.action.dur; } this.busy = this.chore ? lerp(this.busy ?? 0, job ? 1 : 0, Math.min(1, dt * 9)) : 0;
     const { L, R, run } = this, w = this.fight, breath = Math.sin(this.idle * 1.5) * 0.004, tmp = (this.tmp ??= { p: new THREE.Vector3(), q: new THREE.Quaternion() });
     for (const [h, q] of [[R, 1], [L, -1]]) {
       const sw = Math.sin(this.bob) * q * this.stride, front = Math.max(0, sw), slow = Math.sin(this.idle * 0.7 + q) * 0.004, f = this.side === q ? punch(this.swing) : 0, g = Math.max(0, f);

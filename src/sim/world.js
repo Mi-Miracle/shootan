@@ -26,6 +26,7 @@ import { closed, gateway, hang, hold, lockAct, onLock, passes, stepGuard } from 
 import { cabinAct, running, spark } from './cabin.js';
 import { aimSide, board, exitAt, exitDoor, getOut, keepRunning, seatOf, sitter, stepBoard, swingDoor } from './seats.js';
 import { headX, headZ, leanStep } from './stance.js';
+import { emote, forfeit, hitMate, mateAct, rayMate, stepMates, yielded } from './mates.js';
 import { TRAPS, disarm, finishDisarm, finishTrap, setTrapDown, stepTraps } from './traps.js';
 import { RIDES, dismount, gripping, nearbyRides, stepRide, stepRides, useRide } from './rides.js';
 import { barred, carAct, fitAlarm, jolt, lidAt, rattle, stepCars, useLid } from './carlock.js';
@@ -83,7 +84,7 @@ export class World {
     for (const o of Object.values(map.breakables)) for (const c of o.cols) { c.gone = false; c.chops = 0; }
     this.trade = new Map(); this.watch = new Map(); // прилавки торговців і куди дивиться охорона
     this.lootTimer = LOOT.respawnEvery;
-    this.rides = []; this.vehicles = map.carSpots.map((s) => makeCar(this, s, s.ready));
+    this.rules = { pvp: 'duel' }; this.rides = []; this.vehicles = map.carSpots.map((s) => makeCar(this, s, s.ready));
     this.life = map.zone ? new ZoneLife(this) : null; this.war = map.zone && !replica ? makeWar(this, makeRng(seed + 131)) : null; if (this.war) this.camps = Object.fromEntries(Object.entries(this.war.camps).map(([k, c]) => [k, c.side])); if (this.life) return; // велика мапа оживає навколо гравців
     map.lootSpots.forEach((s, i) => { if (this.rng.chance(s.chance)) this.spawnLootAt(i); });
     for (let i = 0; i < ZOMBIE.hordes; i++) if (this.spawnZombie()) { const b = this.zombies.at(-1), n = this.rng.int(...ZOMBIE.horde); b.pack = makePack(this, b.x, b.z); for (let k = 1; k < n; k++) if (this.spawnZombie(b.pack)) this.zombies.at(-1).pack = b.pack; }
@@ -122,7 +123,7 @@ export class World {
   }
 
   /** Гравець вийшов із гри онлайн: речі й місце чекають на нього. */
-  leave(id) { const p = this.players.get(id); if (!p) return; if (p.vehicle !== null) this.leaveCar(p); dismount(this, p); p.action = null; delete p.queue; this.players.delete(id); this.away.set(id, p); }
+  leave(id) { const p = this.players.get(id); if (!p) return; if (p.duel) forfeit(this, p); p.emote = null; p.asks = []; if (p.vehicle !== null) this.leaveCar(p); dismount(this, p); p.action = null; delete p.queue; this.players.delete(id); this.away.set(id, p); }
   /** Повернувся: стає там, де вийшов. */
   comeBack(id) { const p = this.away.get(id); if (!p) return null; this.away.delete(id); Object.assign(p, { input: { ...NO_INPUT }, vehicle: null, action: null, board: null }); this.players.set(id, p); this.life?.visit(p.x, p.z); return p; }
 
@@ -225,7 +226,7 @@ export class World {
       case 'cabin': cabinAct(this, p, a); break;
       case 'interact': this.interact(p); break;
       case 'labcode': { const o = this.map.breakables[a.id]; if (o && isLabDoor(o.kind) && Math.hypot(o.x - p.x, o.z - p.z) < 4 && /^\d{4}$/.test(a.code)) labDoor(this, p, o, a.code); break; }
-      case 'lock': lockAct(this, p, a); break;
+      case 'lock': lockAct(this, p, a); break; case 'mate': mateAct(this, p, a); break; case 'emote': emote(this, p, a.k); break;
       case 'car': carAct(this, p, a); break;
       case 'paint': startPaint(this, p, a); break;
       case 'cap': { const v = this.nearbyCars(p).find((q) => q.uid === a.uid && q.driver === null); if (v && ['water', 'oil', 'fuel'].includes(a.what)) usePort(this, p, v, a.what, 'cap'); break; }
@@ -1032,9 +1033,9 @@ export class World {
 
   // ---------- шкода ----------
   hurt(p, dmg, cause, bleed = false, from = null) {
-    if (!p.alive || p.cheat?.god) return; if (p.haven && (cause === 'zombie' || cause === 'quill' || cause === 'bullet' || SPECIES[cause])) return;
-    if (cause === 'zombie' || cause === 'quill' || cause === 'bullet' || SPECIES[cause]) {
-      const v = cause === 'bullet' ? null : this.carOf(p); if (v) { const had = v.att.doorL; if (!maul(this, v, from?.x ?? v.x, from?.z ?? v.z, dmg)) { if (had && !v.att.doorL) this.say(p, 'Твої двері вибито!'); return; } } // у кабіні дістають лише крізь вибиті двері водія
+    if (!p.alive || p.cheat?.god) return; if (p.haven && (cause === 'zombie' || cause === 'quill' || cause === 'bullet' || cause === 'player' || SPECIES[cause])) return;
+    if (cause === 'zombie' || cause === 'quill' || cause === 'bullet' || cause === 'player' || SPECIES[cause]) {
+      const v = cause === 'bullet' || cause === 'player' ? null : this.carOf(p); if (v) { const had = v.att.doorL; if (!maul(this, v, from?.x ?? v.x, from?.z ?? v.z, dmg)) { if (had && !v.att.doorL) this.say(p, 'Твої двері вибито!'); return; } } // у кабіні дістають лише крізь вибиті двері водія
       const a = this.armorOf(p);
       for (const g of struck(p, this.rng.next(), SPECIES[cause]?.h < 1.2)) { for (const n of batter(g, dmg * 0.8)) this.say(p, `${n}: подерто вщент`); if (guardOf(g) > 0.12) break; } // броня не пускає удар далі
       if (SPECIES[cause]?.dirt) p.dust = Math.min(100, (p.dust ?? 0) + SPECIES[cause].dirt * (1 - a)); dmg *= (1 - a) * (p.gift?.hurt ?? 1) * (p.meds.stone ? 0.6 : 1); if (bleed && this.rng.chance(a)) bleed = false;
@@ -1042,12 +1043,12 @@ export class World {
     p.hp -= dmg;
     if (bleed) { p.bleeding = Math.min(3, p.bleeding + 1); p.blood = Math.max(0, p.blood - PLAYER.bloodHit); soil(p, cause === 'zombie' ? this.rng.range(20, 45) : SPECIES[cause] ? 25 : 8); }
     this.emit({ type: 'hurt', player: p.id, dmg, x: from?.x, z: from?.z });
-    if (p.hp <= 0) this.kill(p, cause);
+    if (p.hp <= 0 && !yielded(this, p)) this.kill(p, cause);
   }
 
   kill(p, cause) {
     if (p.vehicle !== null) this.leaveCar(p);
-    dismount(this, p); standUp(p); p.hp = 0; p.alive = false; p.strike = null; p.climb = null; p.snag = 0; p.board = null; p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
+    dismount(this, p); standUp(p); p.hp = 0; p.alive = false; p.strike = null; p.climb = null; p.snag = 0; p.board = null; p.emote = null; if (p.duel) forfeit(this, p); p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
     for (const [slot, g] of Object.entries(p.gear)) {
       p.gear[slot] = null;
       if (g) this.placeLoot(g, p.x + this.rng.range(-0.9, 0.9), p.y + 0.6, p.z + this.rng.range(-0.9, 0.9));
@@ -1133,7 +1134,7 @@ export class World {
   /** Решта життя: чуття, хвороби, голод, справи, зброя. */
   livePlayer(p, sprint, dt) {
     const c = PLAYER;
-    if ((p.senseIn = (p.senseIn ?? 0) - dt) < 0) { p.senseIn = 0.1; stepHaven(this, p); stepTasks(this, p, 0.1); stepLight(this, p, 0.1); p.exposure = exposure(this, p) * ease(p, 'stealth', 'seen'); sneak(this, p, 0.1); p.watched = this.zombies.reduce((m, z) => Math.max(m, z.state === 'chase' && z.target === p.id && z.lost < 1 ? 2 : z.state === 'alert' && Math.hypot(z.x - p.x, z.z - p.z) < 40 ? Math.min(1, z.aware) : 0), 0); }
+    if ((p.senseIn = (p.senseIn ?? 0) - dt) < 0) { p.senseIn = 0.1; stepHaven(this, p); stepTasks(this, p, 0.1); stepMates(this, p); stepLight(this, p, 0.1); p.exposure = exposure(this, p) * ease(p, 'stealth', 'seen'); sneak(this, p, 0.1); p.watched = this.zombies.reduce((m, z) => Math.max(m, z.state === 'chase' && z.target === p.id && z.lost < 1 ? 2 : z.state === 'alert' && Math.hypot(z.x - p.x, z.z - p.z) < 40 ? Math.min(1, z.aware) : 0), 0); }
     p.loud = Math.max(0, (p.loud ?? 0) - (6 + p.loud * 1.6) * dt);
     if ((p.stepIn = (p.stepIn ?? 0) - dt) < 0) { p.stepIn = 0.4; const n = footNoise(this, p); if (n) this.noise(p.x, p.z, n, p); }
     if (p.sit && this.broken.has(p.sit.id)) standUp(p);
@@ -1238,12 +1239,14 @@ export class World {
       const s = Math.sin(b.yaw), c = Math.cos(b.yaw), low = b.bend ? 0.45 : 1;
       for (const [f, hh, r, hd] of SPECIES[b.type].parts) { const q = raySphere(x, y, z, dx, dy, dz, b.x - s * f, b.y + hh * (hd ? low : 1), b.z - c * f, r + (def.melee ? 0.25 : 0)); if (q !== null && q < t) { t = q; beast = b; victim = null; head = !!hd; kind = 'flesh'; } }
     }
+    const mate = p.gear && this.players.size > 1 ? rayMate(this, p, x, y, z, dx, dy, dz, !!def.melee, t) : null; if (mate) { t = mate.t; victim = beast = null; head = mate.head; kind = 'flesh'; }
     const fall = def.melee ? 1 : clamp(1.15 - (gone + t) / (def.pellets ? 45 : 400), 0.25, 1); let dmg = def.damage * power * fall * (head ? 3 : 1);
     for (const q of panesOnRay(this, x, y, z, dx, dy, dz, t)) { // шибки сиплються, двері тримаються довше й послаблюють кулю
       this.through.push({ x: x + dx * q.t, y: y + dy * q.t, z: z + dz * q.t, kind: q.mat });
       if (q.mat === 'glass') { smash(this, q.id, dx, dz, 6, p); if (def.name === FISTS.name && this.rng.chance(0.5)) { this.say(p, 'Порізався об скло'); this.hurt(p, 4, 'bleed', true); } }
       else { wound(this, q.id, def.damage * power * (def.chop ? 1.6 : 1), dx, dz, p); dmg *= MATTER[q.mat].pierce; }
     }
+    if (mate) { hitMate(this, p, mate.who, dmg, head, def.name !== FISTS.name); return { x: x + dx * t, y: y + dy * t, z: z + dz * t, kind, head, dead: !mate.who.alive }; }
     if (!beast && !victim && !car && wall?.col?.folk) insult(this, p, wall.col.folk);
     if (beast) this.hurtAnimal(beast, dmg, p, dx, dz);
     else if (victim) {

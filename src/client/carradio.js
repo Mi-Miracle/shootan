@@ -12,6 +12,11 @@ import { SONGS, TUNE_RATE, onAir, render } from './tunes.js';
  * Що грає, залежить лише від годинника, тож у всіх гравців те саме. Теку й справжні станції (media.js) грає звичайний <audio>, пропущений крізь той самий кузов.
  */
 const WAIL = 420, MOST = 3, KEEP = 10, NEAR = 12, RETRY = 3000, TONES = { niva: [392, 0], zaz: [440, 0], uaz: [330, 0], zhiguli: [415, 0], bus: [349, 0], volga: [330, 415], lanos: [392, 494], golf: [415, 523], van: [349, 440], pickup: [311, 392], raptor: [277, 349], raptor2: [185, 233], raptor3: [294, 370], coach: [262, 330], hybrid: [440, 554], truck: [147, 185] };
+/** Яким доходить до вуха звук із салону: k гучність 0..1, cut до якої частоти чути, pan бік. ear: { x, z, yaw }, wall: чи є між ними стіна. */
+export function heard(ear, v, range, inside, open, wall = false) {
+  const dx = v.x - ear.x, dz = v.z - ear.z, d = Math.hypot(dx, dz); if (inside) return { k: 1, cut: 9000, pan: 0 };
+  return { k: Sound.fall(d, range) * (wall ? 0.6 : 1), cut: Math.max(260, (open ? 6500 : 900) / (1 + d / 45)) * (wall ? 0.4 : 1), pan: d < 0.6 ? 0 : 0.85 * (dx * Math.cos(ear.yaw) - dz * Math.sin(ear.yaw)) / d };
+}
 const now = () => Date.now() / 1000, mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, DECKS = new Map(); // DECKS: чи справді звучить кожне авто поблизу
 export class CarRadio {
   constructor(sound) { this.sound = sound; this.decks = new Map(); this.horns = new Map(); this.wails = new Map(); this.tapes = new Map(); this.job = null; this.asked = new Set(); this.warmIn = 0; try { this.worker = Object.assign(new Worker(new URL('./tunes.worker.js', import.meta.url), { type: 'module' }), { onmessage: ({ data: { key, pcm } }) => { this.asked.delete(key); this.keep(key, pcm); }, onerror: () => { this.worker = null; this.asked.clear(); } }); } catch { this.worker = null; } }
@@ -31,10 +36,11 @@ export class CarRadio {
     if (!this.job) return; const t0 = performance.now(); let s; do s = this.job.gen.next(); while (!s.done && performance.now() - t0 < 5); if (!s.done) return;
     this.keep(this.job.key, s.value); this.job = null;
   }
+  hear(v, range, inside, open) { const S = this.sound, e = S.ear ?? v, d = Math.hypot(v.x - e.x, v.z - e.z); return heard(e, v, range, inside, open, !inside && d > 3 && !!S.wall?.({ x: v.x, y: v.y, z: v.z })); }
   /** Гучність, бік і глухість: у салоні чисто, надворі крізь кузов лишаються самі баси. */
   place(o, v, range, inside, vol, open) {
-    const e = this.sound.ear, dx = v.x - e.x, dz = v.z - e.z, d = Math.hypot(dx, dz), t = this.sound.ctx.currentTime, wall = !inside && d > 3 && this.sound.wall?.({ x: v.x, y: v.y, z: v.z }) ? 1 : 0;
-    o.g.gain.setTargetAtTime(inside ? vol : vol * 1.2 * Sound.fall(d, range) * (wall ? 0.6 : 1), t, 0.08); o.f.frequency.setTargetAtTime(inside ? 9000 : Math.max(260, (open ? 6500 : 900) / (1 + d / 45)) * (wall ? 0.4 : 1), t, 0.1); o.p.pan.setTargetAtTime(inside || d < 0.6 ? 0 : 0.85 * (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / d, t, 0.08);
+    const t = this.sound.ctx.currentTime, h = this.hear(v, range, inside, open);
+    o.g.gain.setTargetAtTime(vol * h.k * (inside ? 1 : 1.2), t, 0.08); o.f.frequency.setTargetAtTime(h.cut, t, 0.1); o.p.pan.setTargetAtTime(h.pan, t, 0.08);
   }
   /** Запис із теки або потік станції. Файл тримаємо в ногу з рештою: розійшлося більш як на дві секунди, підганяємо. */
   file(o, url, at) {

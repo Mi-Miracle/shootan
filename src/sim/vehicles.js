@@ -26,7 +26,7 @@ export const VEHICLES = {
   uaz: { mass: 1650, name: 'Лісник', cls: 1, len: 4.1, wid: 1.76, h: 1.9, base: 2.38, track: 1.45, wheelR: 0.39, max: 21, accel: 5.4, off: 0.92, belt: 1.15, cabin: [-0.68, 1.9], hood: true, cargo: [8, 6], tank: 78, seat: [-0.4, 1.45, 0.06], lamp: [0.55, 0.87] },
   raptor: { mass: 2600, name: 'Хижак', cls: 3, len: 6, wid: 2.1, h: 2, base: 3.66, track: 1.8, wheelR: 0.45, max: 38, accel: 9.4, off: 0.95, belt: 1.34, cabin: [-1.34, 1.06], hood: true, cargo: [12, 8], tank: 98, seat: [-0.46, 1.6, -0.36], lamp: [0.8, 0.99] },
   raptor2: { mass: 2750, name: 'Сапсан', cls: 4, remote: true, len: 5.95, wid: 2.2, h: 2.05, base: 3.69, track: 1.88, wheelR: 0.46, max: 42, accel: 10.6, off: 0.97, belt: 1.42, cabin: [-1.36, 1.08], hood: true, cargo: [12, 8], tank: 110, seat: [-0.48, 1.67, -0.34], lamp: [0.8, 1.12] },
-  raptor3: { mass: 2150, name: 'Яструб', cls: 4, remote: true, len: 5.2, wid: 2.04, h: 2.14, base: 3.42, track: 1.74, wheelR: 0.47, max: 48, accel: 12.4, off: 0.98, belt: 1.49, cabin: [-1.2, 1.02], hood: true, cargo: [11, 7], tank: 80, seat: [-0.44, 1.74, -0.24], lamp: [0.72, 1.19] },
+  raptor3: { mass: 2150, name: 'Яструб', cls: 4, remote: true, len: 5.2, wid: 2.04, h: 2.14, base: 3.42, track: 1.74, wheelR: 0.45, max: 48, accel: 12.4, off: 0.98, belt: 1.49, cabin: [-1.2, 1.02], hood: true, cargo: [11, 7], tank: 80, seat: [-0.44, 1.74, -0.24], lamp: [0.72, 1.19] },
   coach: { mass: 4300, name: 'Маршрутка', cls: 2, len: 6.6, wid: 2.16, h: 2.62, base: 3.6, track: 1.78, wheelR: 0.42, max: 22, accel: 4, off: 0.5, belt: 1.42, cabin: [-3.08, 3.12], hood: false, cargo: [12, 9], tank: 105, seat: [-0.55, 1.76, -2.18], lamp: [0.76, 0.92] },
   hybrid: { mass: 1380, name: 'Тихоня', cls: 4, remote: true, electric: true, len: 4.5, wid: 1.78, h: 1.52, base: 2.7, track: 1.53, wheelR: 0.32, max: 45, accel: 12, off: 0.42, belt: 0.95, cabin: [-1.16, 1.95], hood: true, cargo: [9, 5], tank: 60, seat: [-0.37, 1.1, -0.1], lamp: [0.62, 0.7] },
   truck: { mass: 8200, name: 'Велет', cls: 4, remote: true, len: 7, wid: 2.5, h: 2.86, base: 4, track: 2.06, wheelR: 0.62, max: 30, accel: 5.6, off: 0.9, belt: 1.9, cabin: [-3.24, -1.52], hood: false, cargo: [12, 12], tank: 210, seat: [-0.62, 2.24, -2.3], lamp: [0.9, 1.24] },
@@ -39,7 +39,7 @@ export const PORTS = {
   van: { battery: [0.6, 0.861, -1.858], water: [0.18, 0.865, -1.98], oil: [0.05, 0.813, -1.671], fuel: [0.892, 0.76, 1.93] }, zaz: { battery: [0.6, 0.742, -1.032], oil: [0.05, 0.709, 1.705], fuel: [0.734, 0.579, -1.555] },
   golf: { battery: [0.6, 0.772, -1.076], water: [0.18, 0.746, -1.685], oil: [0.05, 0.694, -1.133], fuel: [0.804, 0.702, 1.655] }, uaz: { battery: [0.6, 0.986, -0.896], water: [0.18, 1.011, -1.685], oil: [0.05, 0.959, -1.056], fuel: [0.836, 0.915, 1.77] },
   raptor: { battery: [0.6, 1.1, -1.555], water: [0.18, 1.134, -2.526], oil: [0.05, 1.082, -1.84], fuel: [0.99, 1.118, 2.53] }, raptor2: { battery: [0.6, 1.235, -1.54], water: [0.18, 1.261, -2.518], oil: [0.05, 1.209, -1.83], fuel: [1.02, 1.198, 2.575] },
-  raptor3: { battery: [0.6, 1.325, -1.401], water: [0.18, 1.322, -2], oil: [0.05, 1.27, -1.453], fuel: [0.947, 1.278, 2.2] },
+  raptor3: { battery: [0.6, 1.29, -1.401], water: [0.18, 1.322, -2], oil: [0.05, 1.27, -1.453], fuel: [0.947, 1.278, 2.2] },
   coach: { water: [0.3, 1.12, -3.2], oil: [-0.3, 1.12, -3.2], fuel: [1.063, 1.19, 2.45] }, hybrid: { battery: [0.6, 0.804, -1.371], fuel: [0.854, 0.748, 1.64] }, truck: { water: [0.3, 1.66, -3.329], oil: [-0.3, 1.66, -3.329], fuel: [1.213, 1.79, 2.89] },
 };
 /**
@@ -69,11 +69,13 @@ export const DRIVE = {
 /** Хід підвіски: м'які пружини (soft менше 1) просідають і випрямляються більше. */
 export const travel = (type) => { const k = DRIVE[type].soft ?? 1; return { sag: SAG / k, stop: Math.min(DRIVE[type].ride?.deep ?? 0.2, 0.13 / k ** 0.6), stiff: STIFF * k }; };
 export const DRIVES = { awd: 'повний', rwd: 'задній', fwd: 'передній' };
-/** Що під колесами. mu: зчеплення, soft: наскільки розкисло. Мокрий асфальт слизький, земля після довгого дощу стає багном. */
+/** У скільки разів чіпкіше за саме зчеплення тримають шини вбік: на асфальті, поза дорогою, скільки забирають вода й багно. Зі справжніми числами авто на полі майже не повертає, і гравця просто несе далі. */
+const BITE = { road: 1.6, wet: 0.2, off: 2.1, mud: 0.5 };
+/** Що під колесами. mu: зчеплення, bite: у скільки разів міцніше тримає вбік, soft: наскільки розкисло. Мокрий асфальт слизький, земля після довгого дощу стає багном. */
 export const surface = (world, v) => surfaceAt(world, v.type, world.map.isRoad(v.x, v.z));
 function surfaceAt(world, type, road) {
   const w = world.weather, D = DRIVE[type], film = Math.max(w.film ?? 0, (w.rain ?? 0) * 0.6), mud = w.mud ?? 0, snow = w.snow ?? 0, slick = 1 - snow * YEAR.grip * (1 - D.tread * 0.5);
-  return road ? { road, film, soft: 0, mu: 0.95 * (1 - film * 0.27) * slick } : { road, film, soft: mud, mu: (0.5 + D.tread * 0.2) * (1 - film * 0.1) * (1 - mud * (0.52 - D.tread * 0.34)) * (0.5 + slick * 0.5) };
+  const bite = road ? BITE.road - film * BITE.wet : BITE.off - mud * BITE.mud; return road ? { road, film, soft: 0, bite, mu: 0.95 * (1 - film * 0.27) * slick } : { road, film, soft: mud, bite, mu: (0.5 + D.tread * 0.2) * (1 - film * 0.1) * (1 - mud * (0.52 - D.tread * 0.34)) * (0.5 + slick * 0.5) };
 }
 /** Коротка підказка водієві, або порожньо. */
 export function footing(world, v) {
@@ -256,13 +258,13 @@ export function stepCar(world, v, dt) {
 
   let fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); const rx = -fz, rz = fx;
   let vf = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz;
-  const { road, film, soft, mu: mu0 } = surface(world, v), pace = Math.abs(vf), mu = mu0 * (1 - blown * 0.09), max = d.max * (road ? 1 : d.off * (1 - soft * (0.5 - D.tread * 0.32))) * (v.hp < 25 ? 0.6 : 1) * (1 - blown * 0.13);
+  const { road, film, soft, bite, mu: mu0 } = surface(world, v), pace = Math.abs(vf), mu = mu0 * (1 - blown * 0.09), max = d.max * (road ? 1 : d.off * (1 - soft * (0.5 - D.tread * 0.32))) * (v.hp < 25 ? 0.6 : 1) * (1 - blown * 0.13);
   // На глибокій воді передні колеса спливають: важчі авто тримаються довше
   v.float = road && film > 0.35 ? lim(Math.max(0, pace - 13 - d.mass / 500) / 8, 1) * film : 0;
 
   // Кермо: руки крутять його з певною швидкістю, і що швидше їдеш, то менший кут узагалі має сенс: рівно до межі зчеплення
   const pull = p && pace > 1 ? v.wear.bent + ((flats[1] ? 1 : 0) - (flats[0] ? 1 : 0)) * 0.035 : 0; // погнута підвіска або спущене переднє колесо
-  const caster = p && vf > 3 ? lim(Math.atan2(vs, vf) * 0.7, 0.45) : 0, peak = road ? 0.13 : 0.22, lock = Math.min(0.6 * D.turn, Math.atan(d.base * mu * G / Math.max(1, vf * vf)) * 1.05 + peak * (0.75 + D.turn * 0.35)); // caster: колеса самі довертають у бік зносу, як руки водія
+  const caster = p && vf > 3 ? lim(Math.atan2(vs, vf) * 0.7, 0.45) : 0, peak = road ? 0.13 : 0.22, lock = Math.min(0.6 * D.turn, Math.atan(d.base * mu * bite * G / Math.max(1, vf * vf)) * 1.05 + peak * (0.75 + D.turn * 0.35)); // caster: колеса самі довертають у бік зносу, як руки водія
   const aim = lim((I?.mx ?? 0) * lock + pull + caster, 0.62), home = Math.abs(aim) < Math.abs(v.steer), reel = D.quick * (0.2 + (home ? Math.min(0.2, pace * 0.012) : 0)); // reel: рад/с; відпущене кермо на ходу вертається саме
   v.steer += lim((aim - v.steer) * Math.min(1, dt * D.quick * 1.9), reel * dt);
 
@@ -282,11 +284,11 @@ export function stepCar(world, v, dt) {
     const F = i < 2, lx = WHEELS[i][0] * t, lz = F ? -bF : bR, q = load[i], ui = vf + v.w * lx, si = vs + v.w * lz, u = F ? ui * cs + si * sn : ui, s = F ? si * cs - ui * sn : si; if (!F) slipR += s / 2; if (q < 0.02) continue;
     const S = spots[i], m = S.mu * (flats[i] ? 0.64 : 1) * lim(1.06 - 0.06 * q / (G / 4), 1.1) * (1 - v.float * (F ? 0.75 : 0.3)), top = m * q, stop = stiffWhole * Math.hypot(u, s);
     const share = braking ? push * (F ? 0.64 : 0.36) / 2 : drives(i) && held > 0 ? push * q / held : 0; let X = share, Y;
-    const jam = (hand && p && !F) || (braking && !D.abs && Math.abs(share) > top * 1.02 && pace > 1.5); // заблоковане колесо ковзає й уже не керує
+    const jam = (hand && p && !F) || (braking && !D.abs && !I?.mx && Math.abs(share) > top * 1.02 && pace > 1.5); // заблоковане колесо ковзає й уже не керує; хто крутить кермо, той трохи відпускає гальма, і колеса не блокуються
     if (jam) { const l = Math.hypot(u, s) || 1, k = Math.min(top * (S.soft > 0.3 ? 0.9 : 0.8), stop); X = -u / l * k; Y = -s / l * k; skid = Math.max(skid, Math.min(1, l / 4)); }
     else {
       X = lim(X, Math.max(top, braking ? 0 : top * 1.7)); const a = Math.atan2(s, Math.abs(u) + 0.6), busy = Math.min(1, Math.abs(X) / Math.max(0.01, top * (braking ? 1 : 1.15))), side = Math.sqrt(1 - busy * busy * (drives(i) || braking ? braking ? 0.4 : D.drive === 'awd' ? 0.35 : D.drive === 'rwd' ? 0.55 : 0.7 : 0));
-      const C = S.road ? 1.42 + film * 0.12 : 1.3, B = Math.tan(Math.PI / 2 / C) / (S.road ? 0.13 : 0.22); Y = -lim(Math.sin(C * Math.atan(B * a)) * top * side, stop * Math.abs(s) / (Math.hypot(u, s) || 1)); if (pace > 3) skid = Math.max(skid, lim(Math.abs(a) * B / 2.1 - 1.1, 1));
+      const C = S.road ? 1.42 + film * 0.12 : 1.3, B = Math.tan(Math.PI / 2 / C) / (S.road ? 0.13 : 0.22); Y = -lim(Math.sin(C * Math.atan(B * a)) * top * side * S.bite, stop * Math.abs(s) / (Math.hypot(u, s) || 1)); if (pace > 3) skid = Math.max(skid, lim(Math.abs(a) * B / 2.1 - 1.1, 1));
     }
     const Xb = F ? X * cs - Y * sn : X, Yb = F ? Y * cs + X * sn : Y; af += Xb; as += Yb; turn += Yb * lz + Xb * lx - (on[i] ? 0 : (0.25 + S.soft * 0.6) * Math.sign(vf) * Math.min(1, pace / 6) * q / G * 4 * lx * (paved > 0 && paved < 1 ? 1 : 0)); // колесо на узбіччі тягне туди ж
   }
@@ -295,7 +297,7 @@ export function stepCar(world, v, dt) {
   vf += (af - G * 0.75 * lim(slope, 0.8) * total) * dt; vs += (as - G * 0.75 * lim(side, 0.8) * total * (pace + Math.abs(vs) > 0.6 ? 1 : 0)) * dt;
   const drag = ((hand ? (p ? 1.6 : 9) * mu : 0.35) + pace * (road ? 0.022 : 0.07) + vf * vf * 0.0008 + (road ? film * 0.25 : soft * (1.15 - D.tread) * 0.8) + (v.bog ?? 0) * 3) * total + (v.y < -0.25 ? 12 : 0);
   vf = Math.sign(vf) * Math.max(0, Math.abs(vf) - drag * dt);
-  v.w += turn / ((d.len ** 2 + d.wid ** 2) / 12) * dt; v.w *= 1 - 0.35 * dt;
+  v.w += turn / ((d.len ** 2 + d.wid ** 2) / 12) * dt; v.w *= 1 - 0.35 * dt; if (braking && !hand) { const cap = Math.max(0.25, Math.min(pace * Math.tan(lock) / d.base, mu * bite * G / Math.max(pace, 2))) * 1.05; if (Math.abs(v.w) > cap) v.w -= (v.w - Math.sign(v.w) * cap) * Math.min(1, dt * 14); } // гальма в повороті не розвертають авто дзиґою
   if (Math.abs(vf) + Math.abs(vs) < 0.25 && !gas) { v.w *= 1 - Math.min(1, dt * 10); vs *= 1 - Math.min(1, dt * 10); }
   v.slip = total > 0.2 ? Math.abs(slipR) + (hand && p ? Math.abs(vf) * 0.3 : 0) + v.spinout * 4 : 0;
   v.vx = fx * vf + rx * vs; v.vz = fz * vf + rz * vs;
@@ -304,7 +306,7 @@ export function stepCar(world, v, dt) {
 
   // Кузов: гальмування клює носом, поворот кренить назовні
   const fall = v.vy; v.vy = (v.vy ?? 0) + (up - G) * dt; v.y += v.vy * dt;
-  v.pv += (tp + lim(af, 12) * h * 0.8 * D.sway * (R?.dive ?? 1)) / (d.len ** 2 / 10) * dt; v.rv += (tr + lim(as, 12) * h * 0.75 * D.sway) / (d.wid ** 2 / 4.2) * dt;
+  v.pv += (tp + lim(af, 12) * h * 0.8 * D.sway * (R?.dive ?? 1)) / (d.len ** 2 / 10) * dt; v.rv += (tr + lim(as / bite, 12) * h * 0.75 * D.sway) / (d.wid ** 2 / 4.2) * dt;
   v.pv *= 1 - Math.min(1, 1.2 * (R?.calm ?? 1) * dt); v.rv *= 1 - Math.min(1, 1.6 * (R?.calm ?? 1) * dt);
   v.pitch = lim(v.pitch + v.pv * dt, 0.85); v.roll = lim(v.roll + v.rv * dt, 0.75);
   const g0 = T.height(v.x, v.z); if (v.y < g0 - 0.3) { v.y = g0 - 0.3; v.vy = Math.max(0, v.vy); }

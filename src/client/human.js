@@ -337,7 +337,7 @@ export function wearMesh(id) {
   const g = new THREE.Group(); for (const [geo, mat] of memo(`w${id}`, () => RIGID[id][1]())) { const q = new THREE.Mesh(geo, mat === 'cloth' ? clothMat : MATS); q.castShadow = true; g.add(q); } if (SNUG.has(id)) { g.scale.set(1.085, 1.15, 1.085); g.position.y = -0.0135; } return g;
 }
 /** Вигляд тіла з того, що вдягнено. base: що під одягом. */
-export const dressed = (base, gear) => { const look = { ...base }; for (const s of ['body', 'legs', 'feet']) Object.assign(look, WEAR[gear[s]?.item]); look.hat = !!gear.head; look.vest = !!gear.vest; return look; };
+export const dressed = (base, gear) => { const look = { ...base }; for (const g of [gear.body ?? gear.under, gear.legs, gear.feet]) Object.assign(look, WEAR[g?.item]); look.hat = !!gear.head; look.vest = !!gear.vest; return look; };
 export const gloveOf = (it) => (it ? GLOVES[it.item] ?? '#94713f' : null);
 /** Складений одяг для землі й іконок. */
 export const foldedGeo = (id) => memo(`f${id}`, () => {

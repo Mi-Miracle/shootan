@@ -7,12 +7,12 @@ import { itemKey, putOn } from './items3d.js';
  * Тіло водія в кабіні: сидить на сидінні, руки тримають кермо й перехоплюють його, права нога на газі або гальмі.
  * Той самий одяг, що й на гравцеві. Зсередини голову сховано, бо там камера.
  */
-const BASE = { top: '#8f8d80', cut: 'tee', pants: '#4b4a46', hair: '#3a2a1e', skin: SKIN, seed: 1, shoes: '#b98566' }, WORN = ['head', 'face', 'body', 'vest', 'legs', 'feet'];
+const BASE = { top: '#8f8d80', cut: 'tee', pants: '#4b4a46', hair: '#3a2a1e', skin: SKIN, seed: 1, shoes: '#b98566' }, WORN = ['head', 'face', 'under', 'body', 'vest', 'legs', 'feet'];
 const V = () => new THREE.Vector3(), a = V(), t = V(), d = V(), e = V(), n = V(), x = V(), z = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), GRIP = 0.028; // GRIP: від осі кисті до осі обода
 export class Driver {
   constructor(p) {
-    this.key = Driver.key(p); const g = p.gear, h = (this.h = new Human({ ...dressed(p.she ? { ...BASE, she: 1, tress: 'bob' } : BASE, g), head: 'doll' }, `p${['body', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join()}`)); this.root = h.root; this.gas = 0; this.brake = 0; this.turn = 0;
-    for (const s of WORN) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands), 0.85); for (const q of h.hands) q.rotation.z = 0; const b = h.b; this.rest = Object.fromEntries(['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'].map((k) => [k, b[k].position.clone()]));
+    this.key = Driver.key(p); const g = p.gear, h = (this.h = new Human({ ...dressed(p.she ? { ...BASE, she: 1, tress: 'bob' } : BASE, g), head: 'doll' }, `p${[g.body ?? g.under, g.legs, g.feet].map((q) => q?.item ?? '').join()}`)); this.root = h.root; this.gas = 0; this.brake = 0; this.turn = 0;
+    for (const s of WORN) if (g[s] && !(s === 'under' && g.body)) putOn(h, g[s]); h.glove(gloveOf(g.hands), 0.85); for (const q of h.hands) q.rotation.z = 0; const b = h.b; this.rest = Object.fromEntries(['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'].map((k) => [k, b[k].position.clone()]));
   }
   static key(p) { return WORN.concat('hands').map((s) => (p.gear[s] ? itemKey(p.gear[s]) : '')).join('|') + (p.she ? 'w' : ''); }
   /** Повертає кістку так, щоб її продовження йшло вздовж dir, а вісь згину дивилася вздовж hinge (координати тіла). */

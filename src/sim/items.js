@@ -11,14 +11,14 @@ import { PLACES, SUNDRIES, SUNDRY_LOOT, SUNDRY_SHARE } from './sundries.js';
 import { MODULES, WEARABLES, WEARCARE, dress } from './wear.js';
 // size: [ширина, висота] у клітинках. slots: куди можна вдягнути. cargo: власна сітка.
 export const GEAR = {
-  head: 'Голова', face: 'Обличчя', body: 'Верх', vest: 'Жилет', hands: 'Руки', legs: 'Штани', feet: 'Взуття', back: 'Спина', waist: 'Ремінь',
-  shoulder: 'Плече', shoulder2: 'Друге плече', holster: 'Кобура', melee: 'Петля', carry: 'В руках',
+  head: 'Голова', face: 'Обличчя', under: 'Під низ', body: 'Верх', vest: 'Груди', hands: 'Руки', legs: 'Штани', feet: 'Взуття', back: 'Спина', waist: 'Ремінь',
+  shoulder: 'Плече 1', shoulder2: 'Плече 2', holster: 'Кобура', melee: 'Піхви', carry: 'В руках',
 };
 export const ATT = {
   gas: 'Газовий балон', ...LEGO_ATT,
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
   engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Сидіння',
-  pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
+  bag1: 'Сумка', bag2: 'Сумка', bag3: 'Сумка', bag4: 'Сумка', pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
   plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр', oxy: 'Кисень', airtank: 'Балон',
   lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', line: 'Волосінь', hook: 'Гачок, блешня', float: 'Поплавець', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
   fover: 'Над вогнем', fgrate: 'Решітка', fside1: 'Поруч', fside2: 'Поруч', froof: 'Навіс',
@@ -114,9 +114,14 @@ export const ITEMS = {
 
   // ---------- модулі на одяг ----------
   // att: гніздо без номера; only: які види речей туди влазять
-  magpouch: { name: 'Підсумок для магазинів', kind: 'module', att: 'pouch', size: [2, 2], cargo: [3, 3], only: ['mag'] },
-  medpouch: { name: 'Медичний підсумок', kind: 'module', att: 'pouch', size: [2, 2], cargo: [3, 2], only: ['medical'] },
-  utilpouch: { name: 'Універсальний підсумок', kind: 'module', att: 'pouch', size: [2, 2], cargo: [3, 2] },
+  // cells: не сітка, а комірки: у кожну лягає одна річ будь-якого розміру
+  magpouch: { name: 'Підсумок для магазина', kind: 'module', att: 'pouch', size: [1, 2], cells: true, cargo: [1, 1], only: ['mag'] },
+  magpouch2: { name: 'Здвоєний підсумок', kind: 'module', att: 'pouch', size: [2, 2], cells: true, cargo: [2, 1], only: ['mag'] },
+  magpouch3: { name: 'Потрійний підсумок', kind: 'module', att: 'pouch', size: [2, 2], cells: true, cargo: [3, 1], only: ['mag'] },
+  ammobag1: { name: 'Гаманець для набоїв', kind: 'module', att: 'pouch', size: [1, 1], cells: true, cargo: [1, 1], only: ['ammo'] },
+  ammobag2: { name: 'Сумка для набоїв', kind: 'module', att: 'pouch', size: [2, 1], cells: true, cargo: [2, 1], only: ['ammo'] },
+  ammobag3: { name: 'Велика сумка для набоїв', kind: 'module', att: 'pouch', size: [2, 2], cells: true, cargo: [3, 1], only: ['ammo'] },
+  medpouch: { name: 'Медичний підсумок', kind: 'module', att: 'pouch', size: [2, 2], cells: true, cargo: [3, 1], only: ['medical'] },
   radio: { name: 'Рація', kind: 'module', att: 'clip', size: [1, 2] },
   canteen: { name: 'Армійська фляга', kind: 'drink', boils: true, att: 'flask', size: [1, 2], vol: 4, time: 1.5 },
   waterskin: { name: 'Бурдюк зі шкіри', kind: 'drink', att: 'flask', size: [2, 2], vol: 5, time: 1.5 },
@@ -349,7 +354,7 @@ export function fitsAtt(owner, slot, it) {
   if (!owner.type && !owner.item) return false; // тіло: на нього нічого не вдягнеш
   if (owner.type && d.kind === 'box') return !!rackFits(owner.type, slot, d);
   if (owner.type) return d.kind === 'part' && slot in owner.att && ITEMS[partFor(slot)] === d; // автомобіль
-  if (ITEMS[owner.item].kind === 'wear') return !!ITEMS[owner.item].att?.includes(slot) && (slot === 'sheath' ? d.grip === 'knife' : slot === 'side' ? d.slots?.[0] === 'holster' : d.att === base);
+  if (ITEMS[owner.item].kind === 'wear') return !!ITEMS[owner.item].att?.includes(slot) && d.att === base && (base !== 'bag' || d.tier <= ITEMS[owner.item].tier);
   if (ITEMS[owner.item].modular && ((slot === 'muzzle' && !owner.att.barrel) || (['under', 'side'].includes(slot) && !owner.att.guard))) return false; // нема на чому триматися
   return !!ITEMS[owner.item].att?.includes?.(slot) && ['att', 'mag'].includes(d.kind) && (d.att === slot || (slot === 'side' && SIDE.includes(it.item))) && d.fits.includes(owner.item);
 }
@@ -375,7 +380,7 @@ export const LOOT_TABLES = {
     ['crowbar', 9, 1, 1], ['hammer', 8, 1, 1], ['sledge', 4, 1, 1], ['jerrycan', 14, 1, 1], ['toolbox', 11, 1, 1], ['plug', 13, 1, 1], ['wheel', 13, 1, 1], ['battery', 11, 1, 1], ['bat', 5, 1, 1], ['cola', 6, 1, 1], ['bandage', 5, 1, 1], ['gunlight', 2, 1, 1],
     ['scrap', 15, 1, 4], ['engine', 4, 1, 1], ['carb', 8, 1, 1], ['gen', 8, 1, 1], ['rad', 6, 1, 1], ['door', 7, 1, 1], ['hood', 4, 1, 1], ['trunk', 4, 1, 1], ['seat', 5, 1, 1],
   ],
-  military: [ ['magpouch', 7, 1, 1], ['medpouch', 3, 1, 1], ['utilpouch', 4, 1, 1], ['radio', 5, 1, 1], ['canteen', 5, 1, 1], ['compass', 4, 1, 1], ['map', 4, 1, 1], ['gunoil', 5, 1, 1], ['gunkit', 3, 1, 1],
+  military: [ ['magpouch', 3, 1, 1], ['magpouch2', 4, 1, 1], ['magpouch3', 2, 1, 1], ['ammobag1', 2, 1, 1], ['ammobag2', 2, 1, 1], ['ammobag3', 1, 1, 1], ['medpouch', 3, 1, 1], ['utilpouch', 4, 1, 1], ['radio', 5, 1, 1], ['canteen', 5, 1, 1], ['compass', 4, 1, 1], ['map', 4, 1, 1], ['gunoil', 5, 1, 1], ['gunkit', 3, 1, 1],
     ['ak', 7, 1, 1], ['aksu', 6, 1, 1], ['tt', 4, 1, 1], ['ppsh', 2.5, 1, 1], ['pump', 3, 1, 1], ['ammo25', 9, 12, 35], ['ammo12', 5, 4, 10], ['shovel', 3, 1, 1], ['mp5', 6, 1, 1], ['svd', 2.5, 1, 1], ['pistol', 5, 1, 1], ['ammo545', 15, 15, 40], ['ammo762', 8, 5, 14], ['ammo9', 9, 10, 26], ['medkit', 6, 1, 1], ['bandage', 6, 1, 3], ['stew', 5, 1, 2], ['cleankit', 5, 1, 1], ['pills', 2, 1, 2], ['tourniquet', 4, 1, 1], ['morphine', 3, 1, 2], ['adrenaline', 2, 1, 1], ['chlorine', 3, 4, 10], ['saline', 1.5, 1, 1], ['ivset', 2, 1, 1],
     ['magak', 9, 1, 1], ['magmp5', 4, 1, 1], ['magsvd', 3, 1, 1], ['magpm', 4, 1, 1], ['magtt', 3, 1, 1], ['drumppsh', 2, 1, 1],
     ['reddot', 4, 1, 1], ['scope', 3, 1, 1], ['silencer', 3.5, 1, 1], ['brake', 4, 1, 1], ['grip', 4, 1, 1], ['gunlight', 4, 1, 1], ['bigmag', 4, 1, 1], ['stock', 4, 1, 1],
@@ -388,7 +393,7 @@ Object.assign(LOOT_TABLES, {
   pockets: [['map', 1.5, 1, 1], ['compass', 1, 1, 1], ['tape', 2, 1, 1], ['matches', 9, 2, 8], ['chocolate', 6, 1, 1], ['apple', 4, 1, 2], ['cola', 4, 1, 1], ['bandage', 8, 1, 2], ['painkillers', 5, 1, 3], ['charcoal', 3, 1, 2], ['vitamins', 3, 1, 3], ['ammo9', 8, 2, 9], ['ammo12', 3, 1, 4], ['knife', 2, 1, 1], ['pistol', 0.8, 1, 1], ['magpm', 1.5, 1, 1], ['beans', 3, 1, 1], ['plug', 1.5, 1, 1], ['chlorine', 2, 2, 5]],
   hunter: [['compass', 4, 1, 1], ['map', 3, 1, 1], ['canteen', 4, 1, 1], ['whetstone', 3, 1, 1], ['rope', 4, 1, 2], ['gunoil', 3, 1, 1], ['ammo12', 14, 2, 7], ['ammo762', 7, 2, 6], ['knife', 6, 1, 1], ['matches', 8, 3, 9], ['bolt', 3, 1, 4], ['stew', 6, 1, 1], ['bandage', 6, 1, 2], ['hide', 3, 1, 1], ['machete', 2, 1, 1], ['sawnoff', 1, 1, 1], ['water', 3, 1, 1]],
   worker: [['tape', 9, 1, 2], ['rope', 4, 1, 1], ['scrap', 6, 1, 2], ['hammer', 5, 1, 1], ['plug', 5, 1, 1], ['matches', 8, 2, 8], ['beans', 5, 1, 1], ['cola', 4, 1, 1], ['bandage', 6, 1, 2], ['crowbar', 1.5, 1, 1], ['carb', 1, 1, 1], ['ammo9', 3, 2, 8]],
-  soldier: [['compass', 3, 1, 1], ['map', 3, 1, 1], ['canteen', 4, 1, 1], ['gunoil', 4, 1, 1], ['radio', 2, 1, 1], ['magpouch', 2, 1, 1], ['ammo545', 16, 6, 24], ['magak', 7, 1, 1], ['ammo9', 5, 4, 12], ['ammo762', 5, 3, 8], ['ammo25', 4, 6, 16], ['bandage', 9, 1, 3], ['tourniquet', 5, 1, 1], ['morphine', 2, 1, 1], ['stew', 6, 1, 1], ['cleankit', 3, 1, 1], ['pistol', 2, 1, 1], ['magpm', 3, 1, 1], ['aksu', 0.7, 1, 1], ['reddot', 0.6, 1, 1], ['gunlight', 1, 1, 1], ['matches', 5, 3, 8]],
+  soldier: [['compass', 3, 1, 1], ['map', 3, 1, 1], ['canteen', 4, 1, 1], ['gunoil', 4, 1, 1], ['radio', 2, 1, 1], ['magpouch', 1, 1, 1], ['magpouch2', 1, 1, 1], ['ammobag1', 1, 1, 1], ['ammobag2', 0.6, 1, 1], ['ammo545', 16, 6, 24], ['magak', 7, 1, 1], ['ammo9', 5, 4, 12], ['ammo762', 5, 3, 8], ['ammo25', 4, 6, 16], ['bandage', 9, 1, 3], ['tourniquet', 5, 1, 1], ['morphine', 2, 1, 1], ['stew', 6, 1, 1], ['cleankit', 3, 1, 1], ['pistol', 2, 1, 1], ['magpm', 3, 1, 1], ['aksu', 0.7, 1, 1], ['reddot', 0.6, 1, 1], ['gunlight', 1, 1, 1], ['matches', 5, 3, 8]],
   medic: [['bandage', 14, 1, 3], ['pills', 8, 1, 2], ['painkillers', 8, 1, 3], ['iodine', 7, 1, 1], ['tourniquet', 5, 1, 1], ['ivset', 5, 1, 1], ['bloodtest', 6, 1, 2], ['morphine', 3, 1, 1], ['saline', 3, 1, 1], ['suture', 2, 1, 1],],
   lab: [['bloodtest', 10, 1, 2], ['charcoal', 8, 1, 4], ['pills', 7, 1, 2], ['chlorine', 7, 3, 8], ['adrenaline', 4, 1, 1], ['salts', 5, 1, 2], ['saline', 3, 1, 1], ['vitamins', 5, 1, 3]],
 });
@@ -440,8 +445,8 @@ export const freeSlot = (owner, it) => ITEMS[owner.item].att?.find?.((s) => !own
 /** Чим доповнена знайдена річ: модулі з тих самих місць, де її носили. */
 export function rollMods(id, rng, k = 1) {
   const d = ITEMS[id], g = Object.keys(d.from ?? {}); return (d.att ?? []).flatMap((s) => {
-    const base = s.replace(/\d$/, ''); if (base === 'pouch') return rng.chance(0.18 * k) ? [rng.pick(['magpouch', 'magpouch', 'medpouch', 'utilpouch'])] : []; if (base === 'clip') return d.slots[0] === 'vest' && rng.chance(0.08 * k) ? ['radio'] : [];
-    const l = Object.keys(MODULES).filter((m) => MODULES[m].att === base && g.some((q) => MODULES[m].from[q])); return l.length && rng.chance((base === 'filter' ? 0.55 : 0.13) * k) ? [rng.pick(l)] : [];
+    const base = s.replace(/\d$/, ''); if (base === 'pouch') return rng.chance(0.18 * k) ? [rng.pick(['magpouch', 'magpouch2', 'magpouch2', 'magpouch3', 'medpouch', 'ammobag1', 'ammobag2', 'ammobag3'])] : []; if (base === 'clip') return d.slots[0] === 'vest' && rng.chance(0.08 * k) ? ['radio'] : [];
+    const l = Object.keys(MODULES).filter((m) => MODULES[m].att === base && (base !== 'bag' || MODULES[m].tier <= d.tier) && g.some((q) => MODULES[m].from[q])); return l.length && rng.chance(({ filter: 0.55, side: 0.3, sheath: 0.3 }[base] ?? 0.13) * k) ? [rng.pick(l)] : [];
   });
 }
 /** Що випало: { item, count, ammo?, mods? }. Унікальний номер додає світ. */

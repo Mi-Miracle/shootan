@@ -1,3 +1,4 @@
+import { POUCH_MODELS } from './pouches3d.js';
 import * as THREE from 'three';
 import { capsule, ellipsoid, mesh, rbox, smax, smin } from './sdf.js';
 import { P, ball, box, cap, cyl, lathe, merge, torus } from './parts.js';
@@ -229,6 +230,7 @@ const leadBox = (n, m, c) => {
     ...[-1, 1].flatMap((q) => [P('metal', box(0.012, 0.026, 0.004, 0.0015), '#2e3032', [q * w * 0.32, 0.042, l / 2 + 0.003]), P('metal', cyl(0.004, 0.004, 0.012, 12), '#2e3032', [q * w * 0.36, 0.05, -l / 2 - 0.002], [0, 0, H])]), P('matte', torus(0.017, 0.003, 18, Math.PI), '#26282a', [w / 2 + 0.001, 0.028, 0], [0, H, 0])];
 };
 export const GEAR_MODELS = {
+  ...POUCH_MODELS,
   steelplate: () => plate('#6b6f70', '#4a4d4e', 0.014), ceramic: () => plate('#2c302a', '#c9c4a4', 0.026), softplate: () => plate('#22304a', '#8b93a2', 0.018), scrapplate: () => [P('metal', cyl(0.125, 0.105, 0.022, 34), '#2a2b2c', [0, 0.15, 0], [H, 0, 0]), P('metal', torus(0.124, 0.004, 34), '#4a4d50', [0, 0.15, 0.011]), P('matte', box(0.03, 0.03, 0.02, 0.005), '#17181a', [0, 0.02, 0.004]), P('metal', cyl(0.004, 0.004, 0.026, 10), '#8d8a80', [0.0, 0.034, 0], [H, 0, 0]), ...both((s) => [P('matte', box(0.016, 0.24, 0.028, 0.003), '#8c8368', [s * 0.06, 0.15, 0])])],
   collar: () => [P('matte', torus(0.1, 0.03, 28, Math.PI * 1.45), '#33382d', [0, 0, 0], [H, 0, H - Math.PI * 0.725 + Math.PI], [1, 1, 1.5])], groin: () => [P('matte', box(0.19, 0.2, 0.024, 0.01), '#33382d', [0, -0.1, 0]), P('matte', box(0.13, 0.07, 0.022, 0.01), '#33382d', [0, -0.215, 0]), ...[0, 1, 2].map((i) => P('matte', box(0.17, 0.012, 0.004), '#23261f', [0, -0.05 - i * 0.04, -0.014]))],
   visor: () => [P('glass', new THREE.CylinderGeometry(0.128, 0.122, 0.12, 36, 1, true, Math.PI * 0.66, Math.PI * 0.68), '#9db0ab', [0, 0, 0.11]), P('metal', new THREE.TorusGeometry(0.128, 0.006, 8, 30, Math.PI * 0.7), '#23282a', [0, 0.06, 0.11], [-H, 0, Math.PI * 0.15])],

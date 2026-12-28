@@ -42,7 +42,8 @@ export class Folk {
   /** Однаковий ключ: однакове обличчя й одяг. */
   static guise(f) { const k = num(f.id); return `${k % GUARDS.length}|${k % 3}`; }
   constructor(f) {
-    const guard = f.kind === 'guard', k = num(f.id), L = guard ? GUARDS[k % GUARDS.length] : f.look ?? LOOK[f.id] ?? LOOK.sirnyk, gear = {}; if (f.gear) { for (const s of ['head', 'face', 'body', 'vest', 'legs', 'feet', 'waist', 'back', 'hands']) if (f.gear[s]) gear[s] = f.gear[s]; } else for (const id of L.wear.split(' ')) gear[ITEMS[id].slots[0]] = { item: id, uid: 0, att: {}, cond: 100 };
+    const guard = f.kind === 'guard', k = num(f.id), L = guard ? GUARDS[k % GUARDS.length] : f.look ?? LOOK[f.id] ?? LOOK.sirnyk, gear = {}; if (f.gear) { for (const s of ['head', 'face', 'under', 'body', 'vest', 'legs', 'feet', 'waist', 'back', 'hands']) if (f.gear[s]) gear[s] = f.gear[s]; } else for (const id of L.wear.split(' ')) gear[ITEMS[id].slots[0]] = { item: id, uid: 0, att: {}, cond: 100 };
+    gear.body ??= gear.under; delete gear.under; if (!gear.body) delete gear.body; // під курткою сорочки не видно
     const face = guard ? `folk${k % 3}` : L.face !== undefined ? `folk${L.face}` : `folk-${f.id}`, base = { top: '#8f8d80', cut: 'tee', pants: '#4b4a46', shoes: '#4a3a2c', hair: L.hair, skin: SKINS[k % 3], she: !!L.she, tress: L.tress ?? TRESS[k % TRESS.length], crowd: true, seed: k % 9, head: face };
     if (guard) { base.hair = ['#2a231d', '#4a3826', '#6a5a48'][k % 3]; } const h = (this.h = new Human(dressed(base, gear), `${face}${['body', 'legs', 'feet'].map((s) => gear[s]?.item).join()}`)); this.root = h.root; this.gear = []; this.f = f; this.k = k % 97;
     for (const it of Object.values(gear)) if (it !== gear.hands) this.gear.push(...putOn(h, it)); h.glove(gloveOf(gear.hands)); if (!L.she) this.root.scale.setScalar(0.98 + (k % 5) * 0.011);

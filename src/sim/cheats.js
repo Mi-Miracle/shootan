@@ -35,12 +35,12 @@ export const FLAGS = {
 };
 /** Готові набори: що вдягнути й що покласти. */
 export const KITS = {
-  combat: { name: 'Штурмовик', wear: ['opscore', 'warmask', 'ubacs', 'tacgloves', 'combatpants', 'assaultboots', 'carrier', 'raidpack'], mods: ['nvg', 'headset', 'ceramic', 'ceramic', 'magpouch', 'magpouch', 'magpouch', 'medpouch', 'kneepads', 'elbowpads', 'radio'], items: [['ak'], ['reddot'], ['silencer'], ['magak'], ['magak'], ['magak'], ['ammo545', 60], ['bandage', 4], ['medkit']] },
+  combat: { name: 'Штурмовик', wear: ['opscore', 'warmask', 'ubacs', 'tacgloves', 'combatpants', 'assaultboots', 'carrier', 'raidpack'], mods: ['nvg', 'headset', 'ceramic', 'ceramic', 'magpouch3', 'magpouch2', 'ammobag3', 'medpouch', 'cargobag', 'cargobag', 'sidebag', 'utilpouch', 'gunholster', 'knifesheath', 'kneepads', 'elbowpads', 'radio'], items: [['ak'], ['reddot'], ['silencer'], ['magak'], ['magak'], ['magak'], ['ammo545', 60], ['bandage', 4], ['medkit']] },
   lego: { name: 'Зброя «Конструктор»', wear: ['raidpack', 'gunnerrig'], items: [['konst'], ['kit545'], ['kit39'], ['kit762'], ['kit939'], ['kit12'], ['barshort'], ['barmid'], ['barlong'], ['barheavy'], ['guardshort'], ['guardlight'], ['guardlong'], ['gripmold'], ['gripwood'], ['gripergo'], ['stockwire'], ['stockfold'], ['stocksniper'], ['lpvo'], ['reddot'], ['comp'], ['tacsil'], ['anglegrip'], ['gunlight2'], ['laser'], ['magak'], ['drumhrab'], ['magakm'], ['magtur'], ['magvss'], ['drumburia'], ['ammo545', 60], ['ammo39', 60]] },
   heavy: { name: 'Кулемети й гранатомет', wear: ['raidpack'], items: [['dosh'], ['hrab'], ['zhban'], ['berkut'], ['boxdosh'], ['maghrab'], ['magberkut'], ['bipod'], ['lpvo'], ['ammo762', 60], ['ammo545', 60], ['ammo127', 10], ['gren40', 4], ['gren40', 4]] },
   guns2: { name: 'Нова зброя', wear: ['raidpack'], items: [['tur'], ['yastrub'], ['step'], ['buria'], ['osa'], ['shershen'], ['stryzh'], ['hetman'], ['magtur'], ['magak'], ['drumburia'], ['magosa'], ['magshershen'], ['magstryzh'], ['ammo39', 40], ['ammo12', 24], ['ammo9', 60], ['ammo25', 60], ['ammo762', 40]] },
   homeguns: { name: 'Саморобна зброя', wear: ['raidpack'], items: [['bow'], ['nailgun'], ['pipecarb'], ['mlyn'], ['quad'], ['bolt', 12], ['nailmag'], ['dowels', 60], ['ammo39', 20], ['ammo12', 24], ['springsword'], ['rebarclub'], ['chainclub'], ['discaxe'], ['glaive'], ['shocker'], ['tomahawk'], ['longblade'], ['fireaxe'], ['dagger']] },
-  ox: { name: 'Екзокостюм «Віл»', wear: ['bastion', 'irongrin', 'exosuit', 'mur', 'exogloves', 'exolegs', 'mercboots', 'framepack', 'gunbelt'], mods: ['visor', 'headset', 'ceramic', 'ceramic', 'magpouch', 'magpouch', 'kneepads', 'elbowpads'], items: [] },
+  ox: { name: 'Екзокостюм «Віл»', wear: ['bastion', 'irongrin', 'exosuit', 'mur', 'exogloves', 'exolegs', 'mercboots', 'framepack', 'gunbelt'], mods: ['visor', 'headset', 'ceramic', 'ceramic', 'magpouch3', 'magpouch3', 'ammobag3', 'cargobag', 'cargobag', 'knifesheath', 'kneepads', 'elbowpads'], items: [] },
   merc: { name: 'Найманець', wear: ['pilotka', 'skullmask', 'mercjacket', 'gunnerrig', 'bikergloves', 'mercpants', 'mercboots', 'framepack', 'toolbelt'], items: [] },
   scrap: { name: 'Саморобна броня', wear: ['scraphelm', 'hidearmor', 'scrapvest', 'hidepants', 'furboots', 'basket'], items: [['wolfhat'], ['tyrevest'], ['furcoat'], ['scrapplate'], ['tyrepads']] },
   dive: { name: 'Пірнання', wear: ['divemask', 'wetsuit', 'wetpants', 'flippers', 'scuba'], mods: ['airtank'], items: [['airtank'], ['penlight']] },
@@ -59,6 +59,7 @@ export const KITS = {
   eco: { name: 'Костюм «Еколог»', wear: ['chemhood', 'panomask', 'ecosuit', 'sealgloves', 'ecopants', 'sealboots'], mods: ['filtercombo', 'filterdust', 'leadlining'], items: [['radiometer']] },
   barrier: { name: 'Костюм «Бар\'єр»', wear: ['chemhood', 'panomask', 'barrier', 'sealgloves', 'barrierpants', 'sealboots'], mods: ['filtercombo', 'filtercombo', 'leadlining'], items: [['spectro']] },
   sarco: { name: 'Костюм «Саркофаг»', wear: ['chemhood', 'rebreather', 'sarcophag', 'sealgloves', 'sarcopants', 'sealboots', 'leadapron'], mods: ['oxycell', 'filtercombo', 'leadlining'], items: [['spectro']] },
+  pouches: { name: 'Підсумки, сумки, кобура', wear: ['ubacs', 'milcoat', 'cargopants', 'tacbelt', 'chestrig', 'milpack'], mods: ['gunholster', 'knifesheath', 'magpouch', 'magpouch2', 'magpouch3', 'ammobag3', 'ammobag1', 'cargobag', 'sidebag', 'utilpouch', 'sidebag'], items: [['pistol'], ['knife'], ['magpm'], ['magak'], ['magak'], ['ammo545', 60], ['ammo9', 40], ['toolloop'], ['axe']] },
   light: { name: 'Світло й ніч', wear: ['opscore'], mods: ['nvg3'], items: [['penlight'], ['torchlight'], ['searchlight'], ['cells', 8], ['headlamp'], ['helmlamp'], ['helmlamp2'], ['nvg1'], ['nvg'], ['gunlight2'], ['bandlamp']] },
   wild: { name: 'Сильця, сон, ночівля', items: [['snare', 3], ['bedroll'], ['matches', 5], ['wood', 6], ['spit'], ['fish', 2]] },
   fishing: { name: 'Рибалка', items: [['spinrod'], ['rod'], ['keepnet'], ['tacklebox'], ['fishtrap'], ['fishline'], ['braidline'], ['fishhook', 6], ['spoonlure', 3], ['bobber', 2], ['worm', 20], ['maggot', 10], ['knife']] },
@@ -122,7 +123,7 @@ function nearestRift(w, p, kind) { for (const d of [150, 500, 1500]) { const l =
 export function cheat(w, p, a) {
   if (!w.cheats) return; const f = (p.cheat ??= {});
   switch (a.do) {
-    case 'set': if (FLAGS[a.key]) { f[a.key] = !!a.on; if (a.key === 'fly' && !a.on) f.soft = true; if (a.key === 'fly' && a.on) p.climb = null; if (a.key === 'ghost' && a.on) for (const b of [...w.zombies, ...w.animals]) if (b.target === p.id && b.state !== 'dead') { b.state = SPECIES[b.type] ? 'graze' : 'idle'; b.target = null; b.timer = 3; b.aware = 0; } } break;
+    case 'set': if (FLAGS[a.key]) { f[a.key] = !!a.on; if (a.key === 'fly' && !a.on) f.soft = true; if (a.key === 'fly' && a.on) p.climb = p.mantle = null; if (a.key === 'ghost' && a.on) for (const b of [...w.zombies, ...w.animals]) if (b.target === p.id && b.state !== 'dead') { b.state = SPECIES[b.type] ? 'graze' : 'idle'; b.target = null; b.timer = 3; b.aware = 0; } } break;
     case 'heal': heal(w, p); w.say(p, 'Здоров\'я відновлено'); break;
     case 'hurt': { const god = f.god; f.god = false; w.hurt(p, 25, 'bleed', true); f.god = god; break; }
     case 'give': give(w, p, a.item, a.n); break;
@@ -183,5 +184,5 @@ export function stepFly(w, p, dt) {
   const I = p.input, v = I.sprint ? 60 : 14, cp = Math.cos(p.pitch), s = Math.sin(p.yaw), c = Math.cos(p.yaw), oldX = p.x, oldZ = p.z, H = w.map.cfg.size / 2 - 5;
   p.x = clamp(p.x + (I.mx * c - I.mz * s * cp) * v * dt, -H, H); p.z = clamp(p.z + (-I.mx * s - I.mz * c * cp) * v * dt, -H, H);
   p.y = clamp(p.y + (I.mz * Math.sin(p.pitch) + (I.jump ? 1 : 0) - (I.crouch ? 1 : 0)) * v * dt, Math.max(-0.5, w.map.terrain.height(p.x, p.z)), 400);
-  p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = p.prone = false; p.vault = 0; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);
+  p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = p.prone = false; p.mantle = null; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);
 }

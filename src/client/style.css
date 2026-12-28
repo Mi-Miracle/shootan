@@ -250,3 +250,14 @@ canvas.nv1 { filter: grayscale(1) sepia(1) hue-rotate(48deg) saturate(3.6) brigh
 .cabin.page { grid-template-columns: minmax(150px, .56fr) 1.9fr minmax(150px, .56fr); } .cabin.page .screen { max-height: calc(100vh - 330px); width: 100%; max-width: calc((100vh - 330px) * 16 / 9); margin: 0 auto; } .cabin.page .web { grid-template-columns: repeat(5, 1fr); } .cabin.page .row, .cabin.page .seg { grid-template-columns: repeat(2, 1fr); }
 
 .note .skills .perks { grid-column: 1 / -1; list-style: none; margin: 3px 0 2px; padding: 0; display: grid; gap: 2px; font-size: 13px; } .note .skills .perks li { display: block; padding: 0; border: 0; opacity: .62; } .note .skills .perks li b { font-size: 13px; color: inherit; } .note .skills .perks li.ok { opacity: 1; color: var(--pen); }
+
+/* Місця довкола фігури, кишені й комірки */
+.inv { grid-template-columns: minmax(290px, 1fr) minmax(460px, 560px) minmax(380px, 1fr); }
+.me { grid-template-columns: 142px 1fr 142px; } .me .gear { gap: 8px; } .me canvas { border-radius: 6px; border: 1px solid transparent; } .me canvas.ok { border-color: #8fae6a; background: rgba(110, 140, 76, .22); } .me canvas.no { border-color: var(--red); background: rgba(140, 40, 28, .18); }
+.zone { flex: 0 1 100px; min-height: 58px; display: flex; flex-direction: column; } .zone > div { flex: 1; min-height: 0; display: flex; } .zone .gs { flex: 1 1 100%; min-height: 0; min-width: 0; height: 100%; } .zone .two { gap: 6px; } .zone .two .gs { flex: 1 1 0; }
+.zone h5, .pch h5 { margin: 0 0 3px; font-size: 12px; font-weight: 400; color: var(--dim); white-space: nowrap; }
+.gs.fits, .att.fits { border-color: #c9a45a; box-shadow: inset 0 0 0 1px rgba(201, 164, 90, .55); }
+.pockets { display: flex; flex-direction: column; gap: 7px; } .pockets > div { display: flex; gap: 7px; } .pockets .grid { border-radius: 0 0 5px 5px; box-shadow: 0 -3px 0 -1px rgba(230, 225, 210, .3); }
+.pch .atts { margin: 0; flex-wrap: nowrap; } .pch .att em { position: absolute; left: 3px; top: 1px; font: 11px/1.3 Bahnschrift, sans-serif; color: var(--dim); } .hands .pch .atts { flex: none; }
+@media (max-width: 1240px) { .inv { grid-template-columns: 250px 1fr 330px; } .me { grid-template-columns: 104px 1fr 104px; } }
+.att .lvl { position: static; }

@@ -3,21 +3,21 @@ import { Human, SKIN, dressed, gloveOf } from './human.js';
 import { PACKS } from './wardrobe.js';
 import { ITEMS } from '../sim/items.js';
 import { bulky, burden } from '../sim/inventory.js';
-import { itemKey, itemModel, putOn, upright } from './items3d.js';
+import { arm, itemKey, itemModel, putOn, upright } from './items3d.js';
 
 const BASE = { top: '#8f8d80', cut: 'tee', pants: '#4b4a46', hair: '#3a2a1e', skin: SKIN, seed: 1, shoes: '#b98566' };
 /** Фігура гравця для екрана інвентарю: одягнена в те, що справді вдягнено. */
 export class Doll {
   constructor(icons) { this.r = icons.r; this.scene = new THREE.Scene(); this.scene.environment = icons.scene.environment; this.scene.environmentIntensity = 0.7; this.cam = new THREE.PerspectiveCamera(24, 0.5, 0.1, 20); const a = new THREE.DirectionalLight('#ffe9cc', 2.8), b = new THREE.DirectionalLight('#9fbbe0', 1.4); a.position.set(-2, 3, -3); b.position.set(3, 1.5, 1.5); this.scene.add(a, b); this.yaw = 0.35; }
   set(p) {
-    const g = p.gear, key = ['body', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join(), full = key + Object.entries(g).map(([s, i]) => (i ? s + itemKey(i) : '')).join() + p.held + p.she; if (full === this.full) return; this.full = full;
+    const g = p.gear, key = [g.body ? 'body' : 'under', 'legs', 'feet'].map((s) => g[s]?.item ?? '').join(), full = key + Object.entries(g).map(([s, i]) => (i ? s + itemKey(i) : '')).join() + p.held + p.she; if (full === this.full) return; this.full = full;
     if (this.h) this.scene.remove(this.h.root);
     const h = (this.h = new Human({ ...dressed(p.she ? { ...BASE, she: 1, tress: 'bob' } : BASE, g), head: 'doll' }, `p${key}`)); this.scene.add(h.root);
-    for (const s of ['head', 'face', 'body', 'vest', 'legs', 'feet', 'waist', 'back']) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands));
+    for (const s of ['head', 'face', g.body ? 'body' : 'under', 'vest', 'legs', 'feet', 'waist', 'back']) if (g[s]) putOn(h, g[s]); h.glove(gloveOf(g.hands));
     const put = (it, bone, abs, rot) => { const m = itemModel(it); m.rotation.set(...rot); h.attach(m, bone, abs); return m; }, back = g.back ? 0.19 + (PACKS[g.back.item]?.[2] ?? 0.13) : 0.17;
     for (const [s, x, t] of [['shoulder', 0.1, 0.16], ['shoulder2', -0.1, -0.16]]) if (g[s] && g[s].uid !== p.held) { const m = upright(g[s].item); put(g[s], 'chest', [x, 1.22, back + (x > 0 ? 0 : 0.03)], m ? [0, Math.PI / 2, t] : [Math.PI / 2, t, 0]); }
-    if (g.holster && g.holster.uid !== p.held) put(g.holster, 'hips', [0.2, 0.93, 0.0], [-1.45, 0, 0]);
-    if (g.melee && g.melee.uid !== p.held) put(g.melee, 'hips', [-0.2, 0.9, 0.02], upright(g.melee.item) ? [0.15, Math.PI / 2, 0] : [-1.5, 0, 0]);
+    if (g.holster && g.holster.uid !== p.held && !arm(h, g.holster, 'holster')) put(g.holster, 'hips', [0.2, 0.93, 0.0], [-1.45, 0, 0]);
+    if (g.melee && g.melee.uid !== p.held && !arm(h, g.melee, 'melee')) put(g.melee, 'hips', [-0.2, 0.9, 0.02], upright(g.melee.item) ? [0.15, Math.PI / 2, 0] : [-1.5, 0, 0]);
     h.b.armL.rotation.set(0.05, 0, 0.06); h.b.armR.rotation.set(0.05, 0, -0.06); h.b.foreL.rotation.x = h.b.foreR.rotation.x = 0.18;
     const held = Object.values(g).find((i) => i && i.uid === p.held); if (held) { h.b.armR.rotation.x = 0.25; h.b.foreR.rotation.x = 1.15; const m = itemModel(held), D = ITEMS[held.item], two = !!D.melee; m.position.set(-0.03, -0.09, two ? 0 : 0.0); m.rotation.set(two ? 0 : -1.4, 0, 0); h.b.handR.add(m); if (!two && D.slots[0] !== 'holster') { h.b.armL.rotation.set(0.75, 0, 0.35); h.b.foreL.rotation.x = 1.0; } }
     const load = burden(p); this.free = !held && !load; if (load) { // річ у руках: велика перед грудьми, мала в долоні

@@ -1,7 +1,7 @@
 import { runWinch } from './tow.js';
 import { ALARM } from './config.js';
 import { hush, spark, stepCabin } from './cabin.js';
-import { agape, inside, stepDoors } from './seats.js';
+import { agape, inside } from './seats.js';
 import { stepFluids } from './fluids.js';
 import { allItems, takeItem } from './inventory.js';
 import { VEHICLES, carDistance, carTrouble, live } from './vehicles.js';
@@ -80,7 +80,7 @@ export function carAct(world, p, a) {
 export function stepCars(world, dt) {
   if ((world.alarmIn = (world.alarmIn ?? 0) - dt) > 0) return; const step = 0.25; world.alarmIn += step;
   for (const v of world.vehicles) {
-    stepCabin(world, v, step); stepDoors(world, v, step); if (v.flash > 0) v.flash = Math.max(0, v.flash - step);
+    stepCabin(world, v, step); if (v.flash > 0) v.flash = Math.max(0, v.flash - step);
     if (v.siren > 0) { const was = v.siren; v.siren = !live(v) ? 0 : Math.max(0, was - step); if (Math.floor(was / 3) !== Math.floor(v.siren / 3)) world.noise(v.x, v.z, ALARM.noise); }
     if (v.idle > 0) { const was = v.idle; v.idle = Math.max(0, was - step); v.fuel = Math.max(0, v.fuel - ALARM.burn * step); if (v.driver !== null) v.idle = 0; else if (!v.idle || carTrouble(v)) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } else if (Math.floor(was) !== Math.floor(v.idle)) world.noise(v.x, v.z, 14); }
     stepFluids(world, v, step);

@@ -1,3 +1,4 @@
+import { pushLeaf } from './doors.js';
 import { chorePlace, yardOf } from './yards.js';
 import { onRail } from './railway.js';
 import { SPECIES } from './animals.js';
@@ -182,7 +183,7 @@ export function stepPerson(world, z, dt) {
   if (speed && world.map.terrain.height(z.x + dx * 1.5, z.z + dz * 1.5) < 0.5) { speed = 0; z.timer = -1; if (z.squad?.way !== undefined) { z.squad.way += 1.6; z.squad.next = 0; z.squad.tx = z.x; z.squad.tz = z.z; } } // у воду не лізе
   if (z.dodge > 0) { const s = z.dodgeSide; [dx, dz] = [dx * 0.25 - dz * s, dz * 0.25 + dx * s]; }
   const face = m.face ?? (speed ? Math.atan2(-dx, -dz) : null); if (face !== null) z.yaw = wrap(z.yaw + wrap(face - z.yaw) * Math.min(1, dt * (z.state === 'chase' ? 9 : 4)));
-  const k = Math.min(1, dt * 8), ox = z.x, oz = z.z; z.vx += (dx * speed - z.vx) * k; z.vz += (dz * speed - z.vz) * k; col.move(z, 0.3, 1.75, 0.45, PLAYER.gravity, dt); fence(world, z); if (z.y < -1.2) z.y = -1.2; z.pace = Math.hypot(z.x - ox, z.z - oz) / dt;
+  const k = Math.min(1, dt * 8), ox = z.x, oz = z.z; z.vx += (dx * speed - z.vx) * k; z.vz += (dz * speed - z.vz) * k; col.move(z, 0.3, 1.75, 0.45, PLAYER.gravity, dt); fence(world, z); if (z.y < -1.2) z.y = -1.2; z.pace = Math.hypot(z.x - ox, z.z - oz) / dt; if (speed > 0.5 && z.pace < speed * 0.6) pushLeaf(world, z, dx, dz, dt, 0);
   if (speed > 0.5 && z.pace < speed * 0.3 && z.dodge < 0) { if ((z.stuck += dt) > 0.35) { z.stuck = 0; z.dodge = world.rng.range(0.4, 1.1); z.dodgeSide = -z.dodgeSide; } } else z.stuck = 0;
 }
 /** Почув звук. Ворог гравця йде глянути, решті байдуже. */

@@ -10,7 +10,7 @@ const G = new Float32Array(N * N), FROM = new Int32Array(N * N), SHUT = new Uint
 function raster(world, cx, cz, y) {
   const T = world.map.terrain, x0 = cx - N * CELL / 2, z0 = cz - N * CELL / 2, deep = y < T.height(cx, cz) - 1.2; SHUT.fill(0);
   for (const c of world.map.col.near(cx, cz, N * CELL * 0.72)) {
-    if (c.maxY <= y + 0.5 || c.minY >= y + 1.6) continue; if (CELL !== FINE && c.cyl && c.r < 0.7) continue; const a = c.cyl ? [c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r] : [c.minX, c.minZ, c.maxX, c.maxZ], e = CELL === FINE ? 0.5 : 1; // груба клітинка закрита, якщо стіна її хоч зачепила
+    if (c.leaf || c.maxY <= y + 0.5 || c.minY >= y + 1.6) continue; if (CELL !== FINE && c.cyl && c.r < 0.7) continue; const a = c.cyl ? [c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r] : [c.minX, c.minZ, c.maxX, c.maxZ], e = CELL === FINE ? 0.5 : 1; // груба клітинка закрита, якщо стіна її хоч зачепила
     const i0 = Math.max(0, Math.ceil((a[0] - R - x0) / CELL - e)), i1 = Math.min(N - 1, Math.floor((a[2] + R - x0) / CELL - 1 + e)), j0 = Math.max(0, Math.ceil((a[1] - R - z0) / CELL - e)), j1 = Math.min(N - 1, Math.floor((a[3] + R - z0) / CELL - 1 + e));
     for (let j = j0; j <= j1; j++) SHUT.fill(1, j * N + i0, j * N + Math.max(i0, i1 + 1));
   }

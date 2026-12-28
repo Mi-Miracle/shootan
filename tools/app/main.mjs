@@ -35,7 +35,7 @@ async function bring(win) {
 /** Сторінка Ютубу в магнітолі (src/client/tube.js): єдиний webview, який пускаємо. Своя тека даних, жодних дозволів, ходить лише сайтом Ютубу й сторінками його згоди та входу. */
 const YT = 'persist:tube', ours = (to) => { try { const u = new URL(to); return u.protocol === 'https:' && (/(^|\.)youtube\.com$/.test(u.hostname) || ['accounts.google.com', 'consent.google.com'].includes(u.hostname)); } catch { return false; } };
 function tube(c) {
-  const S = session.fromPartition(YT); S.setPermissionRequestHandler((w, what, ok) => ok(false)); S.setPermissionCheckHandler(() => false); S.on('will-download', (e) => e.preventDefault());
+  const S = session.fromPartition(YT); S.setUserAgent(S.getUserAgent().replace(/ (?!Chrome|Safari|AppleWebKit)[^\s()/]+\/[\d.]+/g, '')); /* інакше Ютуб Мюзік каже, що браузер застарий */ S.setPermissionRequestHandler((w, what, ok) => ok(false)); S.setPermissionCheckHandler(() => false); S.on('will-download', (e) => e.preventDefault());
   c.on('will-attach-webview', (e, prefs, params) => { if (params.partition !== YT || !ours(params.src)) return e.preventDefault(); delete prefs.preload; Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, webviewTag: false, autoplayPolicy: 'no-user-gesture-required' }); });
   c.on('did-attach-webview', (e, g) => {
     const stay = (q, to) => { if (!ours(to)) q.preventDefault(); }; g.on('will-navigate', stay); g.on('will-redirect', (q, to, same, main) => { if (main) stay(q, to); }); g.setWindowOpenHandler(({ url: to }) => { if (ours(to)) g.loadURL(to).catch(() => {}); return { action: 'deny' }; });

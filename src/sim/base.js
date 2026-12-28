@@ -1,3 +1,4 @@
+import { ajar } from './doors.js';
 import { BASE, GUARD } from './config.js';
 import { raise } from './guests.js';
 import { askAt, claims, kin, passes, wardOf, welcome } from './guard.js';
@@ -42,7 +43,8 @@ function windowOf(world, p) {
   for (const o of b) for (const q of o.panes) { const dx = q.x - p.x, dy = q.y - eye, dz = q.z - p.z; if (Math.abs(dx) > BASE.reach || Math.abs(dz) > BASE.reach || Math.abs(dy) > 2) continue; const l = Math.hypot(dx, dy, dz) || 1, k = (-Math.sin(p.yaw) * cp * dx + Math.sin(p.pitch) * dy - Math.cos(p.yaw) * cp * dz) / l; if (l < BASE.reach && k > score) { score = k; best = q; } } return best;
 }
 /** Проріз у стіні перед гравцем: { x, y, z, rot, w, h } або null. Міряється променями вбік, тож годиться і дверний отвір, і проїзд у паркані. */
-export function openingOf(world, p) {
+export const openingOf = (world, p) => ajar(world, p, () => gapOf(world, p));
+function gapOf(world, p) {
   const ax = Math.abs(Math.sin(p.yaw)) > Math.abs(Math.cos(p.yaw)), n = ax ? [-Math.sign(Math.sin(p.yaw)), 0] : [0, -Math.sign(Math.cos(p.yaw))], s = [n[1], n[0]], col = world.map.col, y = p.y + 1.15; let best = null;
   const thin = (c) => c && !c.cyl && c.maxY > p.y + 1.45 && c.minY < p.y + 0.5 && (n[0] ? c.maxX - c.minX : c.maxZ - c.minZ) < 0.46, own = (c) => world.map.guests && [...world.map.guests.values()].some((l) => l.includes(c));
   for (let d = 0.2; d <= BASE.reach; d += 0.1) {

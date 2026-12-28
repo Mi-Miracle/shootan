@@ -1,3 +1,4 @@
+import { hash2 } from './rng.js';
 import { DOOR, WIN, barrel, bed, crate, fridge, shelf, stove, table, wardrobe, watchtower, workbench } from './worldgen.js';
 import { FURNISH, Room } from './rooms.js';
 
@@ -18,7 +19,8 @@ export function facade(b, axis, fixed, from, to, y, h, holes, mat, t = 0.25) {
   for (const o of list) {
     const a = o.at - o.w / 2, c = o.at + o.w / 2; if (one) seg(cur, a, o.y0, o.y1); else { seg(cur, a, 0, h); seg(a, c, 0, o.y0); seg(a, c, o.y1, h); }
     if (!o.bare && o.y0 > 0) { const [x, z] = axis === 'x' ? b.rotXZ(o.at, fixed) : b.rotXZ(fixed, o.at); b.b.panes.push({ x, y: b.b.y + y + (o.y0 + o.y1) / 2, z, w: o.w, h: o.y1 - o.y0, rot: b.b.rot * Math.PI / 2 + (axis === 'x' ? 0 : Math.PI / 2) }); }
-    if (o.leaf) { const [x, z] = axis === 'x' ? b.rotXZ(a + 0.03, fixed) : b.rotXZ(fixed, a + 0.03); b.b.leaves.push({ x, y: b.b.y + y, z, rot: b.b.rot * Math.PI / 2 + (axis === 'x' ? 0 : -Math.PI / 2) - 1.75, w: o.w - 0.06, h: 2.06, inner: true }); }
+    const late = !o.leaf && !o.bare && o.y0 === 0 && o.w <= 1.6 && o.y1 <= 2.3 && hash2(b.b.x + a * 3.1 + y, b.b.z + fixed * 5.3, 77) < (o.door ? 0.9 : 0.6); // цих стулок раніше не було: їхні номери йдуть останніми
+    if (o.leaf || late) { const [x, z] = axis === 'x' ? b.rotXZ(a + 0.03, fixed) : b.rotXZ(fixed, a + 0.03); b.b.leaves.push({ x, y: b.b.y + y, z, rot: b.b.rot * Math.PI / 2 + (axis === 'x' ? 0 : -Math.PI / 2) - 1.75, w: o.w - 0.06, h: 2.06, inner: !o.door, ...(late && { late }) }); }
     cur = c;
   }
   if (one) seg(cur, to, list[0].y0, list[0].y1); else seg(cur, to, 0, h);

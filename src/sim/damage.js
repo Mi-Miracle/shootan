@@ -34,7 +34,7 @@ export function wound(world, id, dmg, dx, dz, by) {
 export function panesOnRay(world, x, y, z, dx, dy, dz, max) {
   const out = [];
   for (const p of world.map.panes) {
-    if (Math.abs(p.x - x) > max + 1 || Math.abs(p.z - z) > max + 1 || world.broken.has(p.id)) continue;
+    if (Math.abs(p.x - x) > max + 1 || Math.abs(p.z - z) > max + 1 || p.shut || world.broken.has(p.id)) continue; /* зачинені двері це справжня перешкода, їх знаходить raycast */
     const nx = Math.sin(p.rot), nz = Math.cos(p.rot), k = dx * nx + dz * nz; if (Math.abs(k) < 1e-4) continue;
     const t = ((p.x - x) * nx + (p.z - z) * nz) / k; if (t < 0 || t > max) continue;
     if (Math.abs(y + dy * t - p.y) < p.h / 2 && Math.abs((x + dx * t - p.x) * nz - (z + dz * t - p.z) * nx) < p.w / 2) out.push({ id: p.id, t, mat: p.mat });

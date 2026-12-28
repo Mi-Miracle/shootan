@@ -5,8 +5,9 @@ import { World } from '../src/sim/world.js';
 import { ZoneMap } from '../src/sim/zone.js';
 import { ITEMS } from '../src/sim/items.js';
 import { TICK, RIFT, HUNT } from '../src/sim/config.js';
-import { RIFTS, dazed, fieldAt, nestsNear, startStorm } from '../src/sim/rift.js';
-import { RELICS, traits } from '../src/sim/relics.js';
+import { RIFTS, dazed, fieldAt, gifts, nestsNear, startStorm } from '../src/sim/rift.js';
+import { RECIPES } from '../src/sim/recipes.js';
+import { RELICS, harm, traits } from '../src/sim/relics.js';
 import { findSpace, putInCargo, takeItem } from '../src/sim/inventory.js';
 
 const fresh = (map) => { const w = new World({ seed: 5, ...(map ? { map } : {}) }), p = w.addPlayer(1); w.zombies = []; w.animals = []; w.respawns = []; w.storm.t = 1e9; return [w, p]; };
@@ -39,7 +40,7 @@ test('Камертон гуде біля знахідки й виводить ї
   const [w, p] = fresh(), a = rift(w, 'frost', (q) => q.find?.item === 'frostbead'); p.gear.carry = w.make('tuner'); p.held = null; stand(p, a.find.x + 15, a.y, a.find.z); run(w, 0.5); const far = p.hum; assert.ok(far > 0);
   stand(p, a.find.x + 6, a.y, a.find.z); run(w, 0.5); assert.ok(p.hum > far); stand(p, a.find.x + 1, a.y, a.find.z); run(w, 0.5);
   const l = [...w.loot.values()].find((q) => q.it.item === 'frostbead'); assert.ok(l, 'з\'явилася'); assert.ok(w.riftTaken.has(a.id));
-  run(w, 1); assert.equal([...w.loot.values()].filter((q) => q.it.item === 'frostbead').length, 1); p.gear.carry = null; w.action(1, { type: 'take', uid: l.it.uid }); run(w, 0.5); assert.equal(p.gift.bleed, 1, 'у кишені не діє'); assert.ok(p.gift.rad > 0, 'але фонить');
+  run(w, 1); assert.equal([...w.loot.values()].filter((q) => q.it.item === 'frostbead').length, 1); p.gear.carry = null; w.action(1, { type: 'take', uid: l.it.uid }); run(w, 0.5); assert.equal(p.gift.bleed, 1, 'у кишені не діє'); assert.ok(p.gift.cold > 0 && p.gift.speed < 1, 'але студить і сковує');
   p.gear.waist = w.make('leadbelt'); p.gear.waist.att.activator = w.make('spark2'); const on = p.gear.waist.att.activator; w.action(1, { type: 'put', uid: l.it.uid, to: { kind: 'cargo', owner: on.uid, cx: 0, cy: 0 } }); run(w, 0.5); assert.ok(p.gift.bleed < 1 && p.gift.rad > 0, 'в активаторі діє');
   const c = w.make('leadcase'); assert.ok(c.cargo); w.dropNear(p, c); w.action(1, { type: 'put', uid: l.it.uid, to: { kind: 'cargo', owner: c.uid, cx: 0, cy: 0 } }); assert.equal(c.cargo[0]?.item, 'frostbead'); run(w, 0.5); assert.equal(p.gift.bleed, 1); assert.equal(p.gift.rad, 0);
 });
@@ -79,4 +80,12 @@ test('Сон: переводить годинник, лікує, забирає 
 });
 test('Зона: зсуви є, не в дорогах, гарячі місця фонять', () => {
   const map = new ZoneMap(), w = new World({ map, seed: 5 }), p = w.addPlayer(1), a = nestsNear(w, p.x, p.z, 1500, true).flatMap((q) => q.list); assert.ok(a.length > 5, `${a.length}`); for (const r of a) assert.ok(!map.isRoad(r.x, r.z)); const npp = map.places.find((q) => q.kind === 'npp'); assert.ok(fieldAt(w, npp.x, npp.z) > 0.3);
+});
+
+test('Знахідки: гола або фонить, або псує тіло; є активатори на 1..5 і контейнери на 1..10, повний контейнер лягає в сумку', () => {
+  for (const [id, d] of Object.entries(RELICS)) { assert.ok(!!d.raw !== !!d.curse, id); assert.ok(harm(id).length > 5 && !harm(id).includes('#'), id); }
+  const M = Object.entries(ITEMS).filter(([, d]) => d.kind === 'module' && d.only?.includes('find')), size = ([, d]) => d.cargo[0] * d.cargo[1], order = (l) => l.map(size).sort((a, b) => a - b); assert.deepEqual(order(M.filter(([, d]) => d.att === 'activator')), [1, 2, 3, 4, 5]); assert.deepEqual(order(M.filter(([, d]) => d.shield)), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  for (const [id] of M) assert.ok(RECIPES[id], `${id}: як зробити`);
+  const [w, p] = fresh(); p.gear.back = w.make('backpack'); const c = w.make('leadten'); for (let i = 0; i < 10; i++) { const it = w.make('suncore'), f = findSpace(c, it); putInCargo(c, it, f.x, f.y, f.r); } assert.equal(findSpace(c, w.make('suncore')), null); assert.ok(w.stow(p, c, false), 'повний лягає в сумку'); assert.deepEqual(gifts(p).rad, 0);
+  const one = c.cargo[0]; p.gear.carry = one; c.cargo.shift(); assert.ok(gifts(p).rad >= RELICS.suncore.rad * 2, 'гола фонить дужче'); p.gear.carry = null; assert.ok(w.stow(p, one, false)); assert.ok(c.cargo.includes(one), 'сама лягає в контейнер'); w.action(1, { type: 'put', uid: one.uid, to: { kind: 'gear', slot: 'carry' } }); assert.equal(p.gear.carry?.uid, one.uid, 'з контейнера в сумці можна дістати');
 });

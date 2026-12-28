@@ -10,7 +10,7 @@ export const W = 2048, SIDE = 512, TOP = 704, H = SIDE + TOP, Y1 = 2.05, Y0 = 0.
  */
 export const FRAME = {
   raptor2: { F: -2.98, R: 2.98, hood: [-2.75, -1.42], roof: [-0.5, 1.0], door: [-1.2, 1.05], ax: 1.845, belt: 1.41, num: '24', scoop: true },
-  raptor3: { F: -2.42, R: 2.68, hood: [-2.2, -1.28], roof: [-0.38, 0.88], door: [-1.06, 0.95], ax: 1.71, belt: 1.33, num: '77' },
+  raptor3: { up: 0.16, F: -2.42, R: 2.68, hood: [-2.2, -1.28], roof: [-0.38, 0.88], door: [-1.06, 0.95], ax: 1.71, belt: 1.33, num: '77' },
   hybrid: { s: 0.87, up: -0.267, F: -2.64, R: 2.64, hood: [-2.24, -1.44], roof: [-0.11, 1.15], door: [-1.03, 1.12], ax: 1.55, belt: 1.4, num: '05' },
   truck: { s: 1.35, up: 0.056, F: -2.58, R: 2.6, hood: [-2.22, -1.2], roof: [-2.22, -1.2], door: [-0.82, 0.86], ax: 1.48, belt: 1.37, num: '502' },
 };

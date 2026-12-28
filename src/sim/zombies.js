@@ -1,9 +1,10 @@
+import { pushLeaf } from './doors.js';
 import { fence } from './haven.js';
 import { hash2 } from './rng.js';
 import { fillPerson, stepPerson } from './people.js';
 import { dazed } from './rift.js';
 import { fury } from './storm.js';
-import { ZOMBIE, PLAYER } from './config.js';
+import { DOORS, ZOMBIE, PLAYER } from './config.js';
 import { fallIll, soil } from './health.js';
 import { findSpace, putInCargo } from './inventory.js';
 import { ITEMS, freeSlot, rollLoot, rollMods } from './items.js';
@@ -192,6 +193,8 @@ export function stepZombie(world, z, dt) {
   col.move(z, ZOMBIE.radius, K.low ? 0.6 : ZOMBIE.height, 0.45, PLAYER.gravity, dt); fence(world, z);
   if (z.y < -1.2) z.y = -1.2;
   z.pace = Math.hypot(z.x - ox, z.z - oz) / dt;
+  if (speed > 0.5 && z.pace < speed * 0.6 && (z.state === 'chase' || z.state === 'search') && pushLeaf(world, z, dx, dz, dt, rng.range(...DOORS.claw) * (K.mutant ? 1.7 : 1))) { z.stuck = 0; z.lost = Math.max(0, z.lost - 1); } // чує за дверима й не відступає
+  if (z.knock > 0 && speed > 0.5 && z.pace < speed * 0.6) z.stuck = 0; // біля дверей не топчеться, а б'є
   if (speed > 0.5 && z.pace < speed * 0.3 && z.dodge < 0 && z.attack <= 0) {
     z.stuck += dt;
     if (z.stuck > 0.35) { z.stuck = 0; z.dodge = rng.range(0.4, 1.1); z.dodgeSide = -z.dodgeSide; }

@@ -1,5 +1,5 @@
 import { LAB_SITES, codeOf } from '../sim/labdata.js';
-import { SKILLS, TOP, level, needFor } from '../sim/skills.js';
+import { PERKS, SKILLS, mastery, TOP, level, needFor } from '../sim/skills.js';
 import { SKILL } from '../sim/config.js';
 import { CATS, RECIPES, canCraft, cargoCount, clothOf, hasTool } from '../sim/survival.js';
 import { nearItems, toolName } from '../sim/combine.js';
@@ -60,7 +60,7 @@ export class NotebookUI {
     this.$('n-cats').innerHTML = Object.entries(TABS).map(([k, [n]]) => `<button data-tab="${k}" class="${T === k ? 'on' : ''}">${n}${count[k] ? `<i>${count[k]}</i>` : ''}</button>`).join('');
     const said = T === 'log' ? [...new Set((me.log ?? []).map((q) => q.name || 'Нерозбірливо'))] : [], list = T === 'log' ? said.length > 1 ? [['', 'Усе'], ...said.map((n) => [n, n])] : [] : Object.entries(TABS[T][1]), have = (k) => (T !== 'craft' || k === 'all' || k === 'fav' ? 0 : Object.keys(RECIPES).filter((id) => RECIPES[id].cat === k && ok[id]).length);
     this.$('n-subs').innerHTML = list.map(([k, n]) => `<button data-sub="${esc(k)}" class="${sub === k ? 'on' : ''}">${esc(n)}${have(k) ? `<i>${have(k)}</i>` : ''}</button>`).join(''); this.$('n-can').classList.toggle('on', this.can); this.el.classList.toggle('log', T !== 'craft'); this.el.classList.toggle('ink', T === 'own');
-    if (T === 'skills') { L.innerHTML = this.skills(me); P.innerHTML = '<h2>Навички</h2><p>Їх не обирають: що робиш, те й виходить дедалі краще. Після смерті пам\'ять рук слабшає на третину.</p><p>Книги додають своє поверх навичок.</p>'; return; }
+    if (T === 'skills') { L.innerHTML = this.skills(me); P.innerHTML = '<h2>Навички</h2><p>Їх не обирають: що робиш, те й виходить дедалі краще. На четвертому й восьмому рівнях відкривається вміння. Після смерті пам\'ять рук слабшає на третину.</p><p>Книги додають своє поверх навичок.</p>'; return; }
     if (T === 'tasks') { const a = this.tasks(world, me), b = this.sides(me); L.innerHTML = sub === 'sides' ? b : a; P.innerHTML = sub === 'sides' ? `<h2>Взяті завдання</h2>${a}` : b; return; }
     if (T === 'deeds') { L.innerHTML = sub === 'goals' ? this.goals(me) : this.deeds(world, me, sub); P.innerHTML = sub === 'goals' ? `<h2>Журнал</h2>${this.deeds(world, me, 'life')}` : this.goals(me); return; }
     if (T === 'log') { L.innerHTML = this.log(me, said.includes(sub) ? sub : ''); P.innerHTML = '<h2>Почуте в рації</h2><p>Сюди потрапляє все, що вдалося почути: погода, орди, криниці, покинуті авто, координати числової станції. Закладки згори розділяють почуте за станціями.</p><p><kbd>K</kbd>рація</p>'; return; }
@@ -101,7 +101,7 @@ export class NotebookUI {
   }
   /** Навички: рівень, скільки до наступного, що це дає зараз. */
   skills(me) {
-    return `<ul class="skills">${Object.entries(SKILLS).map(([k, S]) => { const l = level(me, k), xp = me.skills?.[k] ?? 0, a = needFor(l), z = needFor(l + 1), part = l >= TOP ? 1 : (xp - a) / (z - a); return `<li><b>${S.name}</b><i>${l} з ${TOP}</i><div class="bar" role="progressbar" aria-valuenow="${Math.round(part * 100)}" aria-label="${S.name}: до наступного рівня"><span style="width:${Math.round(part * 100)}%"></span></div><p>${l ? `Зараз ${S.gives(l / TOP, SKILL.gain).join(', ')}.` : 'Поки без користі.'}</p><small>${S.how}</small></li>`; }).join('')}</ul>`;
+    return `<ul class="skills">${Object.entries(SKILLS).map(([k, S]) => { const l = level(me, k), xp = me.skills?.[k] ?? 0, a = needFor(l), z = needFor(l + 1), part = l >= TOP ? 1 : (xp - a) / (z - a); return `<li><b>${S.name}</b><i>${l} з ${TOP}</i><div class="bar" role="progressbar" aria-valuenow="${Math.round(part * 100)}" aria-label="${S.name}: до наступного рівня"><span style="width:${Math.round(part * 100)}%"></span></div><p>${l ? `Зараз ${S.gives(mastery(l), SKILL.gain).join(', ')}.` : `Перший рівень дасть: ${S.gives(mastery(1), SKILL.gain).join(', ')}.`}</p><ul class="perks">${PERKS[k].map(([at, , name, text]) => `<li class="${l >= at ? 'ok' : ''}"><b>${name}</b> ${l >= at ? 'є' : `з ${at} рівня`}: ${text}</li>`).join('')}</ul><small>${S.how}</small></li>`; }).join('')}</ul>`;
   }
   goals(me) {
     const got = new Map((me.goals ?? []).map((g) => [g.name, g.t])), D = me.deeds ?? {}; return `<h2>Віхи</h2><p>Досягнуто ${got.size} з ${GOALS.length}. Рахуються за одне життя.</p><ul class="tally goals">${GOALS.map(([k, n, name]) => { const per = DEEDS[k][2] ?? 1, at = Math.min(D[k] ?? 0, n) / per, t = n / per, f = (v) => (Number.isInteger(v) ? v : v.toFixed(1).replace('.', ',')); return `<li class="${got.has(name) ? 'ok' : ''}"><span>${name}<small>${DEEDS[k][0].toLowerCase()}</small></span><b>${got.has(name) ? 'є' : `${f(at)} з ${f(t)}`}</b></li>`; }).join('')}</ul>`;

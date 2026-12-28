@@ -155,7 +155,7 @@ export const ITEMS = {
   tacklebox: { name: 'Скринька для снастей', kind: 'module', att: 'pouch', size: [2, 2], cargo: [4, 3], only: ['tackle'] },
   fishtrap: { name: 'Верша', kind: 'gadget', size: [4, 2], hp: 40 },
   snare: { name: 'Сильце', kind: 'gadget', stack: 3, size: [1, 1] },
-  leadcase: { name: 'Свинцевий футляр', kind: 'module', att: 'pouch', size: [2, 2], cargo: [2, 2], only: ['find'], shield: true },
+  leadcase: { name: 'Контейнер на 4 «Футляр»', kind: 'module', att: 'pouch', size: [2, 2], cargo: [2, 2], only: ['find'], shield: true },
   ...RELICS, ...RADITEMS, ...SUNDRIES,
   alarm: { name: 'Будильник', kind: 'gadget', size: [1, 1] },
   harmonica: { name: 'Губна гармошка', kind: 'gadget', size: [2, 1] },

@@ -1,3 +1,4 @@
+import { SWING } from '../sim/doors.js';
 import { snowy } from './season.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -178,7 +179,7 @@ const EXTRA = {
 /** Модель за назвою. Назва з двокрапкою має параметри: sign:ЯНІВ, stack:130:5. */
 export const propGeo = (type) => { if (GEOS[type]) return GEOS[type]; const [name, ...a] = type.split(':'); return (GEOS[type] = (PROPS[name] ?? WILD_PROPS[name] ?? ZONE_PROPS[name] ?? EXTRA[name])(...a)); };
 /** Меблі, стовпи, човни, двері, шибки, паркани: інстанси за ділянками, далекі не малюємо. */
-function* details(map, group, lods, note) {
+function* details(map, group, lods, note, breakables) {
   const CH = map.zone ? 64 : 90, ROOM = 32, ox = map.ox ?? 0, oz = map.oz ?? 0, sets = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1);
   // room: річ у кімнаті, її видно лише зблизька й на сусідніх поверхах
   const put = (type, x, y, z, rot, scale = one, brk, after = false, room = false) => { const c = room ? ROOM : CH, k = `${Math.floor(x / c)}|${Math.floor(z / c)}|${type}|${room ? Math.floor(y / 6) : ''}`; if (!sets.has(k)) sets.set(k, []); const m = m4.compose(V(x - ox, y, z - oz), q.setFromAxisAngle(up, rot), scale).clone(); m.brk = brk; m.after = after; sets.get(k).push(m); };
@@ -187,7 +188,7 @@ function* details(map, group, lods, note) {
   for (const b of map.buildings) {
     const I = b.slim && b.inside, room = (x, z) => !!I && x > I.minX && x < I.maxX && z > I.minZ && z < I.maxZ;
     for (const p of b.props) if (!p.far) put(p.type, p.x, p.y, p.z, p.rot, one, p.brk, false, !TALL.test(p.type) && room(p.x, p.z) && p.y < b.y + b.h - 0.9);
-    for (const l of b.leaves) put('doorleaf', l.x, l.y, l.z, l.rot, V(l.w, l.h, 1), l.brk, false, !!l.inner);
+    for (const l of b.leaves) put('doorleaf', l.x, l.y, l.z, l.rot + (breakables?.[l.brk]?.shut ? SWING : 0), V(l.w, l.h, 1), l.brk, false, !!l.inner);
     for (const p of b.panes) { if (p.whole) put('pane', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk); put('shards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk, p.whole); if (p.nailed) put('winboards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); if (b.slim) put('winframe', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); } // друге видно, коли шибку вибито
     if (b.fence) {
       const f = b.fence, L = Math.hypot(f.x1 - f.x0, f.z1 - f.z0), a = -Math.atan2(f.z1 - f.z0, f.x1 - f.x0), wood = f.mat === 'wood', step = wood ? PICKET : PANEL, n = Math.round(L / step), at = (t) => { const x = f.x0 + (f.x1 - f.x0) * t, z = f.z0 + (f.z1 - f.z0) * t; return [x, map.terrain.height(x, z), z]; };
@@ -293,14 +294,16 @@ export function* buildPatch(map, ground, breakables, cardsOf) {
   // Де намальовано кожну крихку річ: номер з map.breakables дає список інстансів
   const seen = new Map(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), show = (r, on) => { if (r.im.crowd) { r.im.crowd.set(r.i, on ? r.m : null); return; } r.im.setMatrixAt(r.i, on ? r.m : HIDE); r.im.instanceMatrix.needsUpdate = true; };
   const note = (id, im, i, m, near, after = false) => { if (id === undefined) return; if (!seen.has(id)) seen.set(id, []); const r = { im, i, m: m.clone(), near, after }; seen.get(id).push(r); if (after) show(r, false); };
-  yield* plants(map, group, lods, note, cardsOf); const cutWires = yield* details(map, group, lods, note), stumps = new Map();
+  yield* plants(map, group, lods, note, cardsOf); const cutWires = yield* details(map, group, lods, note, breakables), stumps = new Map();
   const flip = (id, gone, broken) => {
     for (const r of seen.get(id) ?? []) show(r, r.after ? gone : !gone); const o = typeof id === 'string' ? null : breakables[id]; if (isFruit(o?.kind)) flip(`f${id}`, gone);
     if (o?.kind === 'tree') { if (gone) { const m = new THREE.Mesh(propGeo('stump'), propMats); m.position.set(o.x - ox, o.y - 0.02, o.z - oz); m.rotation.y = o.rot; m.scale.setScalar(o.s * 0.85); m.castShadow = m.receiveShadow = true; group.add(m); m.updateMatrixWorld(true); stumps.set(id, m); } else { group.remove(stumps.get(id)); stumps.delete(id); } }
     if (o?.kind === 'pole') cutWires(broken);
   };
+  /** Стулка дверей на своєму місці: k = 0 зачинена, 1 відчинена. */
+  const turn = new THREE.Quaternion(), swing = (o, k) => { const l = o.leaf; for (const r of seen.get(o.id) ?? []) { r.m.compose(V(l.x - ox, l.y, l.z - oz), turn.setFromAxisAngle(V(0, 1, 0), l.rot + SWING * (1 - k)), V(l.w, l.h, 1)); show(r, true); } };
   const look = (id) => (seen.get(id) ?? []).filter((r) => r.near && !r.after).map((r) => ({ geo: r.im.geometry, mat: r.im.material, m: move.clone().multiply(r.m) }));
-  return { group, lods, flip, look };
+  return { group, lods, flip, swing, look };
 }
 export function lodStep(lods, cam, reach) {
   for (const l of lods) {

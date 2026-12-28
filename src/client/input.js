@@ -2,15 +2,16 @@
 const LONG = 0.32, typing = (e) => e.target.matches?.('input, textarea, select'); // LONG: з якої миті натиск уже «тримає»
 /**
  * Ctrl: коротко присісти чи встати, довго лягти чи встати. Зброю тримають опущеною: ПКМ підіймає, Shift тим часом міняє «від бедра» й «від плеча» (shoulder пам'ятається).
+ * drive: за кермом Shift і Ctrl міняють передачі, а не сідають і не біжать.
  * gun: у руках вогнепальна зброя, wet: у воді чи в польоті Ctrl лише пірнає. Обидва поля щокадру ставить main.js.
  */
 export class Input {
   constructor(el, on, binds) {
     this.binds = binds; this.el = el; this.on = on; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.dx = 0; this.dy = 0; this.fire = false; this.ads = false; this.crouch = this.prone = false; this.sens = 1; this.aim = 1; this.flip = 1; this.raw = false; this.tapAim = this.tapRun = this.running = false; this.active = false; this.locked = false; this.dragLook = false; this.zoom = 1; this.wheel = false; // wheel: відкрито меню авто, але кермо й педалі слухаються
-    this.gun = this.wet = false; this.shoulder = true; this.duck = null; this.since = 0; this.retry = 0; this.esc = false; this.ever = false; this.tries = 0;
+    this.gun = this.wet = this.drive = false; this.shoulder = true; this.duck = null; this.since = 0; this.retry = 0; this.esc = false; this.ever = false; this.tries = 0;
     addEventListener('keydown', (e) => {
       if (e.code === 'Escape') this.esc = true; if (on.playing() && !typing(e) && (['Tab', 'F1', 'AltLeft', 'AltRight'].includes(e.code) || e.altKey || e.ctrlKey || (e.code === 'Space' && !e.target.matches?.('button')))) e.preventDefault();
-      if (e.repeat) return; const c = binds.logic(e.code); if (!c) return; if (['Tab', 'F1', 'AltLeft', 'Space'].includes(c) && on.playing() && !e.target.matches?.('input, select, button')) e.preventDefault(); if (!typing(e)) this.keys.add(c); on.key(c); if (!this.active) return;
+      if (e.repeat) return; const c = binds.logic(e.code); if (!c) return; if (['Tab', 'F1', 'AltLeft', 'Space'].includes(c) && on.playing() && !e.target.matches?.('input, select, button')) e.preventDefault(); if (!typing(e)) this.keys.add(c); on.key(c); if (!this.active || this.drive) return;
       if (c === 'ControlLeft') { if (this.wet) this.crouch = !this.crouch; else this.duck = performance.now(); } if (c === 'ShiftLeft') { if (this.raised) { this.shoulder = !this.shoulder; on.style?.(this.shoulder); } else this.running = !this.running; }
     });
     addEventListener('keyup', (e) => { if (e.code === 'Escape') this.esc = false; if (e.code.startsWith('Alt') && on.playing()) e.preventDefault(); const c = binds.logic(e.code); if (c) { this.keys.delete(c); if (c === 'ControlLeft') this.squat(false); on.up?.(c); } });
@@ -37,6 +38,8 @@ export class Input {
   get raised() { return this.active && this.gun && this.ads; }
   /** Цілиться: зі зброєю лише від плеча, з біноклем і холодною зброєю завжди. */
   get aiming() { return this.active && this.ads && (!this.gun || this.shoulder); }
+  /** Примружився: картинка трохи ближча. */
+  get squint() { return this.active && this.keys.has('Mouse1'); }
   async lock() {
     this.retry = performance.now() + 220;
     try { if (this.raw) await this.el.requestPointerLock({ unadjustedMovement: true }).catch(() => this.el.requestPointerLock()); else await this.el.requestPointerLock(); this.dragLook = false; }

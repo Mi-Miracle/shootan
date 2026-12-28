@@ -1,3 +1,4 @@
+import { can } from './skills.js';
 import { lostBeast, penned } from './yards.js';
 import { fence, havenAt } from './haven.js';
 import { deed } from './journal.js';
@@ -64,8 +65,9 @@ export function stepAnimal(world, a, dt) {
     a.sense = 0.25;
     const k = a.pen ? 0 : S.blind ? p.cheat?.ghost ? 0 : hears(p, d) : sees(world, a, p, d, S.see, !S.home, S.h * 0.9), fire = flames(world).find((f) => Math.hypot(f.x - a.x, f.z - a.z) < 13);
     if (S.hunter) {
+      const kin = a.state !== 'attack' && a.hp >= SPECIES[a.type].hp && can(p, 'packkin'); // свій у лісі: спокійні хижаки не нападають перші
       if (fire) flee(fire.x, fire.z, 4); // хижаки бояться вогню
-      else if (k > 0 && a.state !== 'attack' && a.state !== 'flee') for (const b of world.animals) if (b.type === a.type && b.state !== 'dead' && Math.hypot(b.x - a.x, b.z - a.z) < 25) { if (b.state !== 'attack') b.call = r.range(0, 1.2); b.state = 'attack'; b.target = p.id; b.timer = 9; }
+      else if (k > 0 && !kin && a.state !== 'attack' && a.state !== 'flee') for (const b of world.animals) if (b.type === a.type && b.state !== 'dead' && Math.hypot(b.x - a.x, b.z - a.z) < 25) { if (b.state !== 'attack') b.call = r.range(0, 1.2); b.state = 'attack'; b.target = p.id; b.timer = 9; }
       if (k > 0 && a.state === 'attack') a.timer = 9;
     } else if (S.guard && k > 0 && d < S.guard && p.vehicle === null && a.state !== 'flee') { if (a.state !== 'attack') world.emit({ type: 'call', id: a.id, kind: a.type, x: a.x, y: a.y, z: a.z, mood: 'angry' }); a.state = 'attack'; a.target = p.id; a.timer = 6; }
     else if (a.state !== 'attack' && k > (a.state === 'flee' ? 0 : 0.12)) flee(p.x, p.z, r.range(3, 6));

@@ -1,3 +1,4 @@
+import { settleDoors } from './doors.js';
 import { makeRide, rideSpots } from './rides.js';
 import { SPECIES, freeSpot, makeAnimal } from './animals.js';
 import { HERDS, pickBeast } from './beasts.js';
@@ -35,7 +36,7 @@ export class ZoneLife {
   meet() { for (const ch of this.map.chunks.values()) if (ch.life !== this) { ch.life = this; this.arrive(ch); } }
   // Ділянку щойно складено: прибрати зламане, поставити авто
   arrive(ch) {
-    const w = this.world; for (const o of ch.breakables) if (w.broken.has(o.id)) for (const c of o.cols) c.gone = true; if (w.replica) return; // решту надішле сервер
+    const w = this.world; for (const o of ch.breakables) if (w.broken.has(o.id)) for (const c of o.cols) c.gone = true; settleDoors(w, ch.breakables); if (w.replica) return; // решту надішле сервер
     const kept = ch.buildings.filter((b) => b.hearth).map((b) => b.hearth); w.fires = w.fires.filter((f) => !f.keep || this.map.index(f.x, f.z) !== ch.ci || kept.some((h) => Math.hypot(f.x - h.x, f.z - h.z) < 1)); // селище переїхало, старе вогнище ні
     for (const b of ch.buildings) if (b.hearth) { let f = w.fires.find((q) => Math.hypot(q.x - b.hearth.x, q.z - b.hearth.z) < 1); if (!f) w.fires.push(f = makeFire(w, b.hearth.x, this.map.terrain.height(b.hearth.x, b.hearth.z), b.hearth.z)); f.level = Math.max(2, f.level); f.keep = true; } // вогнище селища не гасне
     if (!this.seen.has(ch.ci)) { this.seen.add(ch.ci); for (const c of ch.cars) w.vehicles.push(makeCar(w, c, c.ready)); }

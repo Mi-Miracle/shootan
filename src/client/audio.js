@@ -6,7 +6,7 @@ import { RATE, voice } from './voices.js';
 // Постріли, двигуни, двері авто, стартер і шини мають справжні записи (samples.js), решта звуків синтезується на льоту.
 /** Види звуків з окремою гучністю. OF: який метод до якого виду належить, решта це fx. Вид береться від найпершого виклику: клацання під час перезарядки це зброя. */
 export const BUSES = ['guns', 'beasts', 'steps', 'fx', 'cars', 'radio', 'amb', 'ui'];
-const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung'], cars: ['toot', 'clatter', 'carDoor', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'clank', 'twang', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle', 'bubbles'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
+const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung', 'haul'], cars: ['toot', 'clatter', 'carDoor', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'clank', 'twang', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle', 'bubbles'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
 export class Sound {
   constructor() { this.voices = {}; this.samples = new Samples(); this.motors = new Motors(this); this.mix = {}; this.cat = null; this.ctx = null; this.volume = 0.7; this.ear = { x: 0, y: 0, z: 0, yaw: 0 }; }
   start() {
@@ -162,6 +162,8 @@ export class Sound {
   /** Крикун кличе решту. */
   scream(pos, id = 0) { this.speak('screamer', 'scream', id, 2, { pos, range: 130 }); this.hiss(1.8, 2600, 0.09, { type: 'bandpass', q: 1.2, end: 1500, pos, range: 120 }); }
   /** Щабель драбини під ногою. */
+  /** Підтягнувся на руках: шурхіт одягу, долоні об край, поштовх черевиком. */
+  haul(up = 1, pos = null) { const o = { pos, range: 22 }; this.hiss(0.05, 900, 0.16, { type: 'bandpass', q: 1.2, ...o }); this.hiss(0.32 + up * 0.12, 1500, 0.07, { type: 'bandpass', q: 0.7, end: 700, delay: 0.06, ...o }); this.tone(0.07, 105, 70, 0.16, { delay: 0.16 + up * 0.16, ...o }); this.hiss(0.09, 520, 0.13, { type: 'bandpass', q: 0.9, delay: 0.18 + up * 0.16, ...o }); }
   rung(loud = 1) { this.tone(0.16, 520 + Math.random() * 130, 430, 0.045 * loud, { type: 'triangle' }); this.hiss(0.05, 1900, 0.07 * loud, { type: 'bandpass', q: 2 }); this.tone(0.06, 120, 80, 0.09 * loud); }
   /** Голоси тварин: на скільки метрів чути, гучність і скільки разів повторює короткий звук у спокої, від люті, з переляку. */
   static BEASTS = { wolf: [150, 1, 1, 2, 2], dog: [80, 1.1, 4, 3, 2], fox: [60, 0.8, 2, 1, 2], bear: [90, 1.3, 1, 1, 3], boar: [45, 1, 5, 2, 1], deer: [80, 1.1, 1, 1, 3], moose: [90, 1.2, 1, 2, 1], horse: [95, 1.1, 1, 1, 1], cow: [90, 1.1, 1, 1, 1], chicken: [32, 0.6, 5, 1, 5], hare: [30, 0.7, 1, 1, 1] };

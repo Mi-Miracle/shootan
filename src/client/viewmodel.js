@@ -1,3 +1,4 @@
+import { HANGERS, POUCHES } from './pouches3d.js';
 import { TIPS } from './armory-moves.js';
 import { FOODS } from '../sim/foods.js';
 import { FISH } from '../sim/fishing.js';
@@ -52,7 +53,7 @@ const PALM = 0.0145, UP = { turn: [-H, 0, 0] }, HOLD = {
   // довге в кулаку, як смолоскип: up: наскільки кисть нижча за середину, dir: куди дивиться верх
   stick: ['rod', { up: 0.2, dir: [-0.35, 0.75, -0.75] }], torch: ['rod', { up: 0.24, dir: [-0.12, 0.93, -0.3] }], ...Object.fromEntries(['skewraw', 'skewer', 'skewburnt'].map((k) => [k, ['rod', { up: 0.34, dir: [-0.22, 0.2, -1] }]])),
   bottlesil: ['wrap', UP], pipesil: ['wrap', UP], towrope: ['wrap'], cable: ['wrap'], powerstrip: ['wrap'], radio: ['wrap', { up: 0.12, turn: [0, Math.PI, 0] }], canteen: ['wrap', { up: 0.02 }], bottle: ['wrap', { up: 0.05 }], tin: ['wrap'], gunoil: ['wrap', { up: 0.1 }], whetstone: ['tray'], tape: ['tray'], rope: ['tray'], stone: ['tray'], charred: ['tray'], map: ['tray'], compass: ['tray'],
-  magpouch: ['hug', { low: 0.1, turn: [0, Math.PI, 0] }], medpouch: ['hug', { low: 0.1, turn: [0, Math.PI, 0] }], utilpouch: ['hug', { low: 0.1, turn: [0, Math.PI, 0] }], pot: ['hug', { low: 0.05, near: 0, tilt: 0.12 }], tinpot: ['hug', { low: 0.05, near: 0, tilt: 0.12 }], gunkit: ['hug', { low: 0.1 }],
+  ...Object.fromEntries(POUCHES.map((k) => [k, ['hug', { low: 0.1, turn: [0, Math.PI, 0] }]])), ...Object.fromEntries(HANGERS.map((k) => [k, ['wrap']])), pot: ['hug', { low: 0.05, near: 0, tilt: 0.12 }], tinpot: ['hug', { low: 0.05, near: 0, tilt: 0.12 }], gunkit: ['hug', { low: 0.1 }],
   ...Object.fromEntries([...Object.keys(RELICS), 'veilgland', 'springtendon', 'thirdeye', 'bilesac', 'floatbone', 'beeper', 'seeker', 'oracle', 'tossbolt', 'spark1', 'spark2', 'spark3', 'spark4', 'spark5', 'leadshell', 'leadtwin', 'leadtri', 'leadfive', 'leadsix', 'leadseven', 'leadeight', 'leadnine', 'leadten'].map((k) => [k, ['tray']])),
   penlight: ['rod', { up: 0.12, dir: [-0.12, 0.2, -1], at: [0.17, -0.15, -0.42] }], torchlight: ['rod', { up: 0.12, dir: [-0.12, 0.2, -1], at: [0.17, -0.16, -0.42] }], searchlight: ['handle'], cells: ['tray'], ...Object.fromEntries(['shadebrew', 'springbrew', 'calmbrew', 'stonebrew'].map((k) => [k, ['wrap', { up: 0.05 }]])),
   ...Object.fromEntries(Object.keys(FOODS).map((k) => [k, ['tray']])), digstick: ['rod', { up: 0.1, dir: [-0.35, 0.75, -0.75], at: [0.16, -0.14, -0.44] }], ...Object.fromEntries(['tonic', 'energy', 'coffee'].map((k) => [k, ['wrap', { up: 0.05 }]])), cabbage: ['hug'], pumpkin: ['hug'], pie: ['hug'], mre: ['hug'],
@@ -83,8 +84,8 @@ export class ViewModel {
     this.models = {}; this.jolt = [0, 0]; this.twist = 0; this.cyc = 9; this.part = {}; this.kick = 0; this.swing = 1; this.ads = 0; this.sway = [0, 0]; this.draw = 0; this.fl = 0; this.bob = 0; this.run = 0; this.kind = 'fists'; this.gear = '';
   }
   set(it, gear) {
-    const g = `${gear.body?.item}|${gear.hands?.item}`;
-    if (g !== this.gear) { this.gear = g; for (const h of [this.L, this.R]) { h.userData.c.geometry = cuff(gear.body?.item); h.userData.c.material = naked(gear.body?.item) ? skinMat : clothMat; h.userData.tint = gloveOf(gear.hands); h.userData.curl = null; } }
+    const g = `${(gear.body ?? gear.under)?.item}|${gear.hands?.item}`;
+    if (g !== this.gear) { this.gear = g; for (const h of [this.L, this.R]) { h.userData.c.geometry = cuff((gear.body ?? gear.under)?.item); h.userData.c.material = naked((gear.body ?? gear.under)?.item) ? skinMat : clothMat; h.userData.tint = gloveOf(gear.hands); h.userData.curl = null; } }
     const key = it ? itemKey(it) : null; if (key === this.key) { this.it = it; return; }
     this.key = key; if (!it || this.it?.uid !== it.uid) this.draw = 0; this.swing = 1; this.gun.clear(); this.kind = it ? (ITEMS[it.item].kind === 'weapon' ? it.item : it === gear.carry && bulky(it) ? 'carry' : 'item') : 'fists'; this.def = it ? ITEMS[it.item] : null; this.loot = !!it && it === gear.carry; this.att = it?.att ?? {};
     this.short = !!this.def && this.def.slots?.[0] === 'holster' && this.kind !== 'sawnoff'; this.hold = null; this.part = {}; this.cyc = 9; this.it = it; this.round.visible = false; for (const h of [this.L, this.R]) h.userData.c.quaternion.identity(); if (it) { const m = (this.models[key] ??= itemModel(it)); m.removeFromParent(); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1); this.gun.add(m); if (this.def.grip === 'knife') m.rotation.x = H; this.m = m; this.part = Object.fromEntries(['mag', 'bolt', 'barrel', 'arrow', 'taut', 'slack'].map((n) => [n, m.getObjectByName(n)]).filter(([, q]) => q)); for (const q of Object.values(this.part)) { q.position.set(0, 0, 0); q.rotation.set(0, 0, 0); q.visible = true; } if (this.part.mag && this.def.load === 'mag') this.part.mag.visible = !!it.att?.mag; if (this.kind === 'item' || this.kind === 'carry') this.grab(it, m); }
@@ -126,6 +127,16 @@ export class ViewModel {
       const odd = s > 0 ? 1 : 0, top = last - 1 - ((last - 1 - odd) & 1), i = Math.floor((u - odd) / 2) * 2 + odd, f = (u - i) / 2, a = clamp(i - 2, odd, top), b = clamp(i, odd, top), m = clamp(f / 0.3, 0, 1), e = m * m * (3 - 2 * m), out = a === b ? 0 : Math.sin(m * Math.PI) * 0.09, side = s * 0.13;
       orient(h, s, dir(tx * s * 0.22 + l.nx * 0.5, -0.84, tz * s * 0.22 + l.nz * 0.5), dir(-l.nx, 0, -l.nz)); this.curl(h, a !== b && m > 0.1 && m < 0.85 ? 0.35 : 0.9); h.visible = true;
       w.set(l.x + tx * side + l.nx * out, y0 + lerp(a, b, e) * step, l.z + tz * side + l.nz * out).sub(cam.position).applyQuaternion(Q); h.position.copy(w).sub(new THREE.Vector3(-s * (PALM + 0.013), -0.09, 0).applyQuaternion(h.quaternion));
+    }
+  }
+  /** Долоні лежать на краю, за який підтягується: m стан p.mantle. Коли тіло вже нагорі, руки відходять униз. */
+  edge(m, cam) {
+    const k = clamp(m.t / m.dur, 0, 1), l = Math.hypot(m.x - m.sx, m.z - m.sz) || 1, fx = (m.x - m.sx) / l, fz = (m.z - m.sz) / l, Q = cam.quaternion.clone().invert(), w = new THREE.Vector3(), dir = (x, y, z) => w.set(x, y, z).applyQuaternion(Q).toArray(), smooth3 = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+    this.pivot.position.set(0, 0, 0); this.pivot.rotation.set(0, 0, 0); this.cam.fov = cam.fov;
+    for (const [h, s] of [[this.L, -1], [this.R, 1]]) {
+      const grab = smooth3((k - (s > 0 ? 0 : 0.05)) / 0.14), leave = smooth3((k - (s > 0 ? 0.74 : 0.68)) / 0.22), side = s * 0.23, press = smooth3((k - 0.3) / 0.3);
+      orient(h, s, dir(-fx * 0.8 - fz * s * 0.25, -0.55 + press * 0.95, -fz * 0.8 + fx * s * 0.25), dir(fx * 0.35, -0.94, fz * 0.35)); this.curl(h, 0.42 - press * 0.3); h.visible = k < 0.98;
+      w.set(m.ex - fz * side + fx * 0.2, m.ey + 0.03 - (1 - grab) * 0.45 - leave * 0.5, m.ez + fx * side + fz * 0.2).sub(cam.position).applyQuaternion(Q); h.position.copy(w).sub(new THREE.Vector3(-s * (PALM + 0.013), -0.09, 0).applyQuaternion(h.quaternion));
     }
   }
   /** Куди на екрані припадає точка зброї at: те саме місце перед камерою гри cam на відстані far. */
@@ -314,7 +325,7 @@ export class ViewModel {
     if (this.hasDot) { P0.updateMatrixWorld(true); PA.copy(this.lens).applyMatrix4(P0.matrixWorld); this.dot.position.set(0, 0, PA.z); this.dot.visible = a > 0.3 && Math.hypot(PA.x, PA.y) < 0.0195; } // марка світить туди, куди полетить куля, а не туди, куди хитнуло приціл
     this.muzzle.visible = this.fl > 0; this.flash.intensity = this.fl > 0 ? 3 : 0; this.flash.position.set(0.1, 0, -0.9); this.scene.environmentIntensity = light.env; this.pivot.visible = !(this.scope && a > 0.82);
     this.hemi.color.copy(light.hemi.color); this.hemi.intensity = light.hemi.intensity * 0.85 + (me.flashlight ? 0.35 : 0); this.sun.color.copy(light.sun.color); this.sun.intensity = light.sun.intensity * 0.7; this.sun.position.set(0.6, 1, 0.5);
-    this.cam.fov = 58; if (me.climb && look.cam && this.kind === 'fists') this.rungs(me.climb, look.cam);
+    this.cam.fov = 58; if (me.climb && look.cam && this.kind === 'fists') this.rungs(me.climb, look.cam); if (me.mantle && look.cam && this.kind === 'fists') this.edge(me.mantle, look.cam);
     this.cam.aspect = aspect; this.cam.updateProjectionMatrix();
   }
 }

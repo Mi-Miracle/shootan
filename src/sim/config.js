@@ -6,7 +6,7 @@ export const PLAYER = {
   radius: 0.35, height: 1.8, crouchHeight: 1.15, proneHeight: 0.62, proneEye: 0.36, crawl: 0.8, lean: 0.46, leanDrop: 0.09, eye: 1.65, crouchEye: 1.0,
   walk: 3.9, sprint: 6.8, crouch: 1.8, swim: 1.9, jump: 5.2, gravity: 15, step: 0.45,
   climb: 1.7, climbFast: 2.6, climbTire: 7, // драбина: м/с, швидко (Shift) і скільки витривалості на це йде
-  hotbar: 8, start: { body: 'hoodie', legs: 'jeans', feet: 'sneakers', shoulder: 'ak', melee: 'knife' },
+  hotbar: 8, start: { under: 'tshirt', body: 'hoodie', legs: 'jeans', feet: 'sneakers', waist: 'ropebelt', shoulder: 'ak', melee: 'knife' }, fitted: { waist: ['knifesheath'] }, // fitted: модулі на стартовому одязі
   pockets: [['magak', 1, 30], ['ammo545', 30], ['bandage', 2], ['matches', 8], ['apple', 2], ['map', 1], ['compass', 1], ['penlight', 1], ['cells', 2]], trunk: ['axe', 'jerrycan', 'toolbox', 'water', 'stew'],
   foodPerSec: 100 / (30 * 60), waterPerSec: 100 / (22 * 60),
   starvePerSec: 0.45,
@@ -48,6 +48,9 @@ export const SURVIVAL = { comfort: 9, coldAt: 25, coldPerSec: 0.3 };
 // rest: здоров'я за секунду на колоді біля вогню; dry: м'ясо й шкура на сушарці; boil: вода чиста, soup: юшка готова; rich: наскільки юшка ситніша; sip: ковток води; dirty: шанс холери з брудного ковтка
 export const CAMP = { keeps: 10, hotSip: 14, start: 240, max: 600, roast: 25, fry: 18, burn: 60, stick: 13, stickBurn: 32, stickReach: 2.1, boil: 20, soup: 35, rich: 1.25, sip: 22, dirty: 0.35, torch: 180, rest: 0.3, dry: 75 };
 // Рація: межі частот у десятих МГц, пауза між передачами, скільки почутого пам'ятає блокнот
+// Залазання: high звідки дістають руки з землі, air у стрибку; look на яку відстань шукати край; room, slim: скільки місця треба зігнутому тілу; thin: тонше за це перелазять, drop: якщо за перешкодою глибше, лишаються зверху;
+// base + per × висота: секунди; tire + tireUp × висота: витривалість; oneArm: висота, на яку вилізе й зламана рука; loud: шум від приземлення; shake: на якій швидкості авто скидає з даху, м/с
+export const CLIMB = { high: 2.25, air: 1.75, look: [0.5, 0.75, 1], room: 1.05, slim: 0.24, thin: 0.75, drop: 3.4, base: 0.3, per: 0.36, tire: 4, tireUp: 6, oneArm: 1.1, loud: 0.6, shake: 3 };
 export const RADIO = { min: 1360, max: 1740, step: 0.05, pause: [25, 45], log: 30 };
 // Дрібні речі, секунд: на скільки заводять будильник, скільки він дзвонить і як далеко (м), мелодія на гармошці й скільки сил вона дає біля вогню, фальшфеєр і як далеко його видно, лампа на повному жирі; throwUp: з якою силою кидають річ
 // Що кидають: fuse секунд до спрацювання, r метрів, dmg шкода в центрі, noise як далеко чутно; burn: скільки горить пляшка, dmg і self за секунду зомбі й гравцеві; last: скільки тримається дим

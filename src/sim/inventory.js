@@ -10,6 +10,23 @@ export const cargoSize = (o) => o.pockets ?? (o.type ? VEHICLES[o.type].cargo : 
 export const maxStack = (it) => ITEMS[it.item].stack ?? 1;
 export const sizeOf = (it, r = it.cr) => { const [w, h] = ITEMS[it.item].size; return r ? [h, w] : [w, h]; };
 
+/** Комірки: кожна річ займає одну, хоч яка завбільшки. */
+export const cellular = (o) => !!(o.item && ITEMS[o.item].cells);
+/** Скільки місця річ займає саме в цьому сховищі. */
+export const sizeIn = (o, it, r = it.cr) => (cellular(o) ? [1, 1] : sizeOf(it, r));
+
+/* Кишені: одяг ховає речі не в одну сітку, а в кілька малих. Координати спільні, та річ мусить уміститися в одну кишеню. */
+const WIDE = [[], [1], [2], [3], [2, 2], [3, 2], [3, 3], [2, 3, 2], [3, 2, 3], [3, 3, 3]], HIGH = [[], [1], [2], [2, 1], [2, 2]], POCKETS = {};
+const cuts = (l) => l.reduce((o, n) => [...o, [o.length ? o.at(-1)[0] + o.at(-1)[1] : 0, n]], []);
+/** Кишені речі: [[x, y, ширина, висота]]; null: одна суцільна сітка (рюкзак, багажник, скриня). */
+export const pocketsOf = (o) => { const d = o.item && ITEMS[o.item]; if (d?.kind !== 'wear' || !d.cargo || !['under', 'body', 'legs'].includes(d.slots[0])) return null; return (POCKETS[o.item] ??= cuts(HIGH[d.cargo[1]]).flatMap(([y, h]) => cuts(WIDE[d.cargo[0]]).map(([x, w]) => [x, y, w, h]))); };
+
+/** Що дає вдягнене: 'holster' кобуру, 'knife' піхви, 'loop' петлю під будь-яку холодну зброю. */
+const gives = (p, what) => Object.entries(p.gear).some(([s, g]) => g && s !== 'carry' && ITEMS[g.item].kind === 'wear' && (ITEMS[g.item].gives === what || Object.values(g.att ?? {}).some((a) => a && ITEMS[a.item].gives === what)));
+/** Чи є на тілі місце для речі. Пістолет носять лише в кобурі, ніж у піхвах або петлі. Без it: чи є таке місце взагалі. */
+export const wearable = (p, slot, it = null) => (slot === 'holster' ? gives(p, 'holster') : slot === 'melee' ? gives(p, 'loop') || (gives(p, 'knife') && (!it || ITEMS[it.item].grip === 'knife')) : true);
+export const lackWord = (slot, it) => (slot === 'holster' ? 'Потрібна кобура: причепи її на ремінь, штани або жилет' : ITEMS[it.item].grip === 'knife' ? 'Потрібні піхви: причепи їх на ремінь, штани, взуття або жилет' : 'Потрібна петля для інструменту: причепи її там, де піхви');
+
 export function makeItem(uid, item, count = 1, extra = {}) {
   const d = ITEMS[item], it = { uid, item, count };
   if (d.mag || d.cap) it.ammo = 0; if (d.vol) it.water = 0;
@@ -25,14 +42,15 @@ export const loaded = (it) => (!!it.cargo?.length && !ITEMS[it.item].shield) || 
 
 export function canPlace(owner, it, x, y, r) {
   const size = cargoSize(owner); if (!size || !accepts(owner, it)) return false;
-  const [w, h] = sizeOf(it, r);
+  const [w, h] = sizeIn(owner, it, r), pockets = pocketsOf(owner);
   if (x < 0 || y < 0 || x + w > size[0] || y + h > size[1]) return false;
-  return owner.cargo.every((o) => { if (o === it) return true; const [ow, oh] = sizeOf(o); return x >= o.cx + ow || o.cx >= x + w || y >= o.cy + oh || o.cy >= y + h; });
+  if (pockets && !pockets.some(([a, b, c, d]) => x >= a && y >= b && x + w <= a + c && y + h <= b + d)) return false;
+  return owner.cargo.every((o) => { if (o === it) return true; const [ow, oh] = sizeIn(owner, o); return x >= o.cx + ow || o.cx >= x + w || y >= o.cy + oh || o.cy >= y + h; });
 }
 
 export function findSpace(owner, it) {
   const size = cargoSize(owner); if (!size || !accepts(owner, it)) return null;
-  const [w, h] = ITEMS[it.item].size;
+  const [w, h] = sizeIn(owner, it, 0);
   for (const r of w === h ? [0] : [0, 1]) for (let y = 0; y < size[1]; y++) for (let x = 0; x < size[0]; x++) if (canPlace(owner, it, x, y, r)) return { x, y, r };
   return null;
 }
@@ -42,7 +60,7 @@ export function putInCargo(owner, it, x, y, r) { it.cx = x; it.cy = y; it.cr = r
 /** Контейнери знахідок, що лежать у сумках. */
 const cased = (worn, pouch) => [...worn, ...pouch].flatMap((g) => g.cargo ?? []).filter((a) => a.cargo && ITEMS[a.item].shield);
 /** Кишені й сумки гравця. Підсумки з призначенням ідуть першими: магазин сам лягає у свій. */
-export const containersOf = (p) => { const worn = ['body', 'legs', 'vest', 'back', 'waist'].map((s) => p.gear[s]).filter(Boolean), pouch = worn.flatMap((g) => Object.values(g.att ?? {})).filter((a) => a?.cargo && ITEMS[a.item].kind === 'module'); const live = (a) => ITEMS[a.item].att === 'activator'; return [...pouch.filter((a) => ITEMS[a.item].only && !live(a)), ...cased(worn, pouch), ...worn.filter((g) => g.cargo), ...pouch.filter((a) => !ITEMS[a.item].only), ...pouch.filter(live)]; };
+export const containersOf = (p) => { const worn = ['under', 'body', 'legs', 'vest', 'back', 'waist'].map((s) => p.gear[s]).filter(Boolean), pouch = worn.flatMap((g) => Object.values(g.att ?? {})).filter((a) => a?.cargo && ITEMS[a.item].kind === 'module'); const live = (a) => ITEMS[a.item].att === 'activator'; return [...pouch.filter((a) => ITEMS[a.item].only && !live(a)), ...cased(worn, pouch), ...worn.filter((g) => g.cargo), ...pouch.filter((a) => !ITEMS[a.item].only), ...pouch.filter(live)]; };
 
 /** Велика річ займає обидві руки й заважає бігти. */
 export const bulky = (it) => { const d = ITEMS[it.item]; return d.kind !== 'weapon' && (!!d.slots?.includes('carry') || d.size[0] * d.size[1] >= HANDS.heavy || (loaded(it) && d.kind !== 'cookware')); };

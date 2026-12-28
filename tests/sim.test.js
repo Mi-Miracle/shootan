@@ -554,7 +554,7 @@ test('мапа й компас: старе збереження отримує �
 
 // ---------- одяг, спорядження, модулі ----------
 const put = (w, p, id, cond = 100) => { const it = w.make(id, 1, { cond }); p.gear[ITEMS[id].slots[0]] = it; return it; };
-const strip = (p) => { for (const s of ['head', 'face', 'body', 'vest', 'hands', 'legs', 'feet', 'back']) p.gear[s] = null; };
+const strip = (p) => { for (const s of ['head', 'face', 'under', 'body', 'vest', 'hands', 'legs', 'feet', 'back']) p.gear[s] = null; };
 const plug = (w, o, slot, id, cond = 100) => (o.att[slot] = w.make(id, 1, { cond }));
 
 test('одяг: усе має вигляд, міцність, місце й десь трапляється', () => {
@@ -563,7 +563,7 @@ test('одяг: усе має вигляд, міцність, місце й де
     assert.ok(WEAR[id] || RIGID[id] || GLOVES[id] || PACKS[id], `нема вигляду: ${id}`); assert.ok(d.hp > 0 && d.tier >= 1 && d.tier <= 4 && d.size, id); assert.ok(found.has(id) || made.has(id) || JSON.stringify(RECIPES).includes(`"${id}"`), `ніде не взяти: ${id}`);
   }
   for (const id of [...Object.keys(MODULES), 'sewkit', 'armorkit']) { assert.ok(GEAR_MODELS[id], `нема моделі: ${id}`); assert.ok(found.has(id), `ніде не взяти: ${id}`); }
-  for (const s of ['head', 'face', 'body', 'vest', 'hands', 'legs', 'feet', 'back']) assert.ok(Object.values(WEARABLES).filter((d) => d.slots[0] === s).length >= 6, `мало вибору: ${s}`);
+  for (const s of ['head', 'face', 'under', 'body', 'vest', 'hands', 'legs', 'feet', 'back']) assert.ok(Object.values(WEARABLES).filter((d) => d.slots[0] === s).length >= 6, `мало вибору: ${s}`);
 });
 test('модулі: кращий рівень має більше гнізд, і до кожного гнізда щось підходить', () => {
   for (const s of ['head', 'body', 'vest', 'legs', 'back']) { const n = [1, 2, 3, 4].map((t) => { const l = Object.values(WEARABLES).filter((d) => d.slots[0] === s && d.tier === t); return l.length ? l.reduce((q, d) => q + (d.att?.length ?? 0), 0) / l.length : null; }).filter((v) => v !== null); for (let i = 1; i < n.length; i++) assert.ok(n[i] > n[i - 1], `${s}: ${n}`); }

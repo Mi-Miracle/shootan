@@ -16,7 +16,7 @@ test('Смертельна рана кладе на землю, а не вбив
 });
 test('Занадто сильний удар, голод чи хвороба вбивають одразу', () => { const [w, p] = make(); w.hurt(p, 200, 'blast'); assert.ok(!p.alive); const [v, q] = make(); q.hp = 0.01; q.food = 0; run(v, 1); assert.ok(!q.alive && !q.down); });
 test('Поранений може вжити аптечку й пістолет, але не автомат; здатися теж може', () => {
-  const [w, p] = make(); const kit = w.make('medkit'); p.gear.back = null; w.stow(p, kit); w.hurt(p, 110, 'bullet'); const ak = p.gear.shoulder; w.action('a', { type: 'use', uid: ak.uid }); assert.notEqual(p.held, ak.uid); w.action('a', { type: 'use', uid: kit.uid }); assert.ok(p.action); run(w, 6); assert.ok(p.alive && !p.down && p.hp >= DOWN.self);
+  const [w, p] = make(); const kit = w.make('medkit'); p.gear.back = null; p.gear.body.cargo = []; w.stow(p, kit); w.hurt(p, 110, 'bullet'); const ak = p.gear.shoulder; w.action('a', { type: 'use', uid: ak.uid }); assert.notEqual(p.held, ak.uid); w.action('a', { type: 'use', uid: kit.uid }); assert.ok(p.action); run(w, 6); assert.ok(p.alive && !p.down && p.hp >= DOWN.self);
   w.hurt(p, 50, 'bullet'); assert.ok(p.down > 0); w.action('a', { type: 'yield' }); assert.ok(!p.alive);
 });
 test('Друг тягне пораненого й ставить на ноги; бинт спиняє кров', () => {

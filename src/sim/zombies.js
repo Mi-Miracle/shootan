@@ -78,7 +78,7 @@ export function fillBody(world, z) {
   if (z.body) { z.cargo ??= []; return; } // встав із мертвих: усе своє вже на ньому
   if (z.side) return fillPerson(world, z);
   const r = world.rng, table = JOBS[z.job].table, add = (o, n) => { for (let i = 0; i < n; i++) { const l = rollLoot(table, r), it = world.make(l.item, l.count, l), s = findSpace(o, it); if (s) putInCargo(o, it, s.x, s.y, s.r); } };
-  const vest = z.att.vest, room = (it) => freeSlot(vest, it); if (vest && ITEMS[vest.item].att) { const m = world.make('magpouch'), s = r.chance(0.5) && room(m); if (s) { vest.att[s] = m; if (r.chance(0.6)) putInCargo(m, world.make('magak', 1, { ammo: r.int(3, 30) }), 0, 0, 0); } const q = world.make('radio'), c = r.chance(0.12) && room(q); if (c) vest.att[c] = q; }
+  const vest = z.att.vest, room = (it) => freeSlot(vest, it); if (vest && ITEMS[vest.item].att) { const m = world.make(r.pick(['magpouch', 'magpouch2'])), s = r.chance(0.5) && room(m); if (s) { vest.att[s] = m; if (r.chance(0.6)) putInCargo(m, world.make('magak', 1, { ammo: r.int(3, 30) }), 0, 0, 0); } const q = world.make('radio'), c = r.chance(0.12) && room(q); if (c) vest.att[c] = q; }
   z.pockets = [6, 3]; z.cargo = []; trophy(world, z); if (KINDS[z.kind].mutant) return; if (r.chance(COINS[z.job] ?? 0.4)) { const c = world.make('coupon', r.int(3, z.job === 'soldier' ? 60 : 35)); putInCargo(z, c, 5, 2, 0); } add(z, r.pick([0, 1, 1, 2, 3])); for (const [s, it] of Object.entries(z.att)) if (it?.cargo) add(it, s === 'back' ? r.int(1, 4) : r.chance(0.35) ? 1 : 0);
 }
 /** Орда тримається разом і час від часу йде далі. */

@@ -132,6 +132,7 @@ const TALKS = { KeyY: 'near', Backquote: 'radio' }; // клавіші голос
 const input = new Input(canvas, {
   playing: () => mode === 'play', blur: () => voice.release(), up: (c) => { if (TALKS[c]) voice.key(TALKS[c], false); if (c === 'KeyE') useKey(false); if (c === 'KeyR') loadKey(false); if (c === 'KeyH' && conn.me.vehicle !== null) conn.act({ type: 'cabin', do: 'horn', n: 0 }); },
   style: (v) => { opts.shoulder = v; keep(); hud.say(v ? 'Від плеча' : 'Від бедра'); sound.click(0, 0.08); },
+  alt: () => { const it = conn.me.gear.carry; if (mode !== 'play' || open || it?.item !== 'keyfob' || conn.me.vehicle !== null) return false; useFob(it.car); return true; },
   unlock: () => { if (mode === 'play' && !open && conn.me.alive) setMode('menu'); },
   wheel: (d) => { // лише зброя зі швидких комірок
     const me = conn.me, l = me.hotbar.map((u, i) => [u, i]).filter(([u]) => u && ITEMS[hasItem(me, u)?.item]?.kind === 'weapon'); if (!l.length || me.vehicle !== null) return;
@@ -171,7 +172,7 @@ function posing(w) {
   const { yaw, lift } = hud.paint, D = VEHICLES[v.type], y = v.y + D.h * 0.55, cy = Math.cos(lift), dx = Math.sin(yaw) * cy, dy = Math.sin(lift), dz = Math.cos(yaw) * cy, far = D.len * 1.12, hit = w.map.col.raycast(v.x, y + 0.6, v.z, dx, dy, dz, far), l = Math.max(2.6, hit ? hit.t - 0.3 : far);
   camera.position.set(v.x + dx * l, y + dy * l, v.z + dz * l); camera.position.y = Math.max(camera.position.y, w.map.terrain.height(camera.position.x, camera.position.z) + 0.3); camera.lookAt(v.x, y, v.z); camera.fov = 52; camera.setViewOffset(innerWidth, innerHeight, -Math.min(200, innerWidth * 0.13), 0, innerWidth, innerHeight);
 }
-/** Пульт брелка: ЛКМ, коли він у руках. */
+/** Пульт брелка: ПКМ, коли він у руках (ЛКМ одразу замикає чи відмикає). */
 function useFob(uid = null) { const me = conn.me, w = conn.world; if (!fobCars(w, me).length) { hud.say('Ключа-брелока немає. Його дає замок із сигналізацією, поставлений на авто'); return; } if (uid !== null) hud.keys.sel = uid; setOpen('fob'); sound.click(0, 0.12); }
 /** E: коротко кладе в інвентар (тіло: обшук, вогнище: підкинути чи смажити), довго бере в руки (тіло: розбирає ножем, вогнище: відкриває його вікно). true, якщо чекаємо на відпускання. */
 function useKey(down) {
@@ -398,7 +399,7 @@ function handle(e) {
     case 'keypad': if (mine) { const f = w0().forts.find((q) => q.id === e.id); if (f) { hud.keys.aim(w0(), me, f); setOpen('lock'); sound.key(); } } break;
     case 'locked': if (mine) { sound.code(e.ok); if (e.ok && open === 'lock') setOpen(null); } break;
     case 'asked': if (mine) { sound.click(0, 0.16); hud.say(`${e.name} ${TITLES[e.kind]}. Відповісти: ${binds.name('KeyO')}`); } break; case 'duel': if (mine) { sound.click(0, 0.2); if (e.do === 'start') { setOpen(null); hud.say(`${e.name}: готуйся! До бою ${e.in} секунд`); setTimeout(() => { hud.say('Бій!'); sound.horn?.(); }, e.in * 1000); } else hud.say(e.win ? 'Перемога!' : 'Поразка. Живий, і то добре'); } break;
-    case 'fob': if (mine) useFob(e.uid); break;
+    case 'fobbeep': if (mine) sound.pager(); break;
     case 'paintbox': if (mine) { const v = w0().vehicles.find((q) => q.uid === e.uid); if (v) { hud.paint.aim(v, Math.atan2(me.x - v.x, me.z - v.z)); setOpen('paint'); sound.click(0, 0.12); } } break;
     case 'rig': if (mine && !open) { setOpen('radio'); sound.click(0, 0.12); } break;
     case 'buzz': sound.buzz(e, e.loud); if (Math.hypot(e.x - me.x, e.z - me.z) < 3) shake = Math.min(1, shake + 0.12); break;

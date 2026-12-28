@@ -1,4 +1,5 @@
 import { BREAK, CRASH, MATTER, MAUL } from './config.js';
+import { jolt } from './carlock.js';
 import { shielded } from './guard.js';
 import { lookOf } from './paints.js';
 import { VEHICLES, STURDY, frontLid, sturdy, toLocal, toWorld } from './vehicles.js';
@@ -116,7 +117,7 @@ export function maul(world, v, x, z, dmg) {
   const d = VEHICLES[v.type], W = v.wear, [lx, lz] = toLocal(v, x, z), hx = d.wid / 2, hz = d.len / 2, over = Math.abs(lx) - hx > Math.abs(lz) - hz, q = Math.sign(lx) || 1, near = over && lz > d.seat[2] - 0.95 && lz < d.seat[2] + 0.75, slot = q < 0 ? 'doorL' : 'doorR', door = v.att[slot];
   if (near && q === Math.sign(d.seat[0]) && (!door || v.open?.[slot])) return true;
   const X = over ? q * hx : Math.max(-hx + 0.2, Math.min(hx - 0.2, lx)), Z = over ? Math.max(-hz + 0.2, Math.min(hz - 0.2, lz)) : Math.sign(lz) * hz, deep = Math.min(MAUL.dent, dmg * 0.0016), [gx, gz] = toWorld(v, X, Z);
-  world.emit({ type: 'thump', x: gx, y: v.y + 0.8, z: gz, car: true }); world.noise(gx, gz, 16);
+  world.emit({ type: 'thump', x: gx, y: v.y + 0.8, z: gz, car: true }); world.noise(gx, gz, 16); jolt(world, v, null);
   const same = W.dents.find((o) => Math.hypot(o[0] - X, o[2] - Z) < 0.4); if (same) same[5] = Math.max(same[5], Math.min(MAUL.dent, same[5] + deep)); else if (W.dents.length < CRASH.dents) W.dents.push([X, d.belt * world.rng.range(0.55, 0.85), Z, over ? -q : 0, over ? 0 : -Math.sign(lz), deep, 0.3]); W.rev = (W.rev ?? 0) + 1;
   if (over) {
     const side = q < 0 ? 'left' : 'right'; W.beat ??= {}; W.beat[side] = (W.beat[side] ?? 0) + dmg; if (W.beat[side] > MAUL.glass && lz > d.cabin[0] - 0.2 && lz < d.cabin[1] + 0.2) glassGone(world, v, side, q * hx, d.belt + 0.25, Z);

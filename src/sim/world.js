@@ -528,7 +528,7 @@ export class World {
     }
     if (it.item === 'chlorine') return this.purify(p);
     if (it.item === 'stashnote') return readNote(this, p, f); if (it.item === 'labnote') return readLab(this, p, it);
-    if (it.item === 'keyfob') { this.emit({ type: 'fob', player: p.id, uid: it.car }); return; }
+    if (it.item === 'keyfob') { carAct(this, p, { do: 'lock', uid: it.car }); return; }
     if (it.item === 'airbrush') return openPaint(this, p);
     if (it.item === 'codelock') { hang(this, p); return; }
     if (it.item === 'map') { this.emit({ type: 'map', player: p.id }); return; }

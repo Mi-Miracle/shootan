@@ -34,6 +34,8 @@ export class Sound {
     if (this.hushed !== hushed) { this.hushed = hushed; this.out.gain.setTargetAtTime(this.volume * (hushed ? 0.1 : 1), this.ctx.currentTime, 0.25); }
   }
   /** Радіометр попереджає: три короткі сигнали. */
+  /** Брелок у кишені: авто кличе. */
+  pager() { for (let i = 0; i < 4; i++) this.tone(0.075, i % 2 ? 2950 : 2500, i % 2 ? 2950 : 2500, 0.075, { type: 'square', top: 7000, delay: i * 0.12 }); }
   alarm3() { for (let i = 0; i < 3; i++) this.tone(0.09, 2350, 2350, 0.09, { type: 'square', top: 6000, delay: i * 0.15 }); }
   /** Подих у протигазі: вдих крізь фільтр, клапан, видих. k: наскільки важко дихати. */
   mask(k, dt, pace) { if (!this.ctx || !k) { this.breathIn = 0.4; return; } if ((this.breathIn -= dt * (1 + pace * 0.22)) > 0) return; this.breathOut = !this.breathOut; this.breathIn = this.breathOut ? 1.9 : 1.5; if (this.breathOut) this.hiss(1.0, 620, 0.05 + k * 0.05, { type: 'bandpass', q: 0.9, end: 380 }); else { this.hiss(0.9, 1500, 0.035 + k * 0.05, { type: 'bandpass', q: 1.6, end: 2300 }); this.hiss(0.03, 900, 0.07, { type: 'bandpass', q: 3 }); } }

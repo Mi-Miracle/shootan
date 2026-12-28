@@ -5,7 +5,8 @@ import { rollBlood } from './health.js';
 import { TRAPITEMS, TRAPLOOT } from './trapdata.js';
 import { DIVELOOT } from './divegear.js';
 import { RADITEMS, RADLOOT } from './radgear.js';
-import { rackFits } from './racks.js';
+import { isChair } from './chairs.js';
+import { rackFits, rackFree } from './racks.js';
 import { RELICS } from './relics.js';
 import { PLACES, SUNDRIES, SUNDRY_LOOT, SUNDRY_SHARE } from './sundries.js';
 import { MODULES, WEARABLES, WEARCARE, dress } from './wear.js';
@@ -17,7 +18,7 @@ export const GEAR = {
 export const ATT = {
   gas: 'Газовий балон', ...LEGO_ATT,
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
-  engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Сидіння',
+  engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Водія', pass: 'Поруч', r1L: 'Заднє ліве', r1R: 'Заднє праве', r2L: '2 ряд ліве', r2R: '2 ряд праве', r3L: '3 ряд ліве', r3R: '3 ряд праве', r4L: '4 ряд ліве', r4R: '4 ряд праве',
   bag1: 'Сумка', bag2: 'Сумка', bag3: 'Сумка', bag4: 'Сумка', pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
   plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр', oxy: 'Кисень', airtank: 'Балон',
   lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', line: 'Волосінь', hook: 'Гачок, блешня', float: 'Поплавець', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
@@ -347,12 +348,12 @@ export const fed = (item) => ITEMS[item].load === 'mag';
 export const magFor = (item) => Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits[0] === item && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item) && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item));
 
 /** Який предмет стоїть у цьому гнізді авто. */
-export const partFor = (slot) => slot === 'spare' ? 'wheel' : slot.replace(/[1-4LR]$/, '');
+export const partFor = (slot) => slot === 'spare' ? 'wheel' : isChair(slot) ? 'seat' : slot.replace(/[1-4LR]$/, '');
 export function fitsAtt(owner, slot, it) {
   const d = ITEMS[it.item], base = slot.replace(/\d$/, ''); if (slot === 'gas') return !!owner.gas && !!d.gas; if (owner.box !== undefined) return slot === 'battery' && slot in owner.att && it.item === 'battery';
   if (owner.fire) { const meat = (!!d.cooked || !!d.burns) && !d.onStick; return d.kind === 'camp' ? d.att === base : base === 'pot' ? !!d.cook || !!d.boils : base === 'grill' ? !!d.cook || meat : base === 'spit' ? meat : base === 'dry' && !!d.dried; }
   if (!owner.type && !owner.item) return false; // тіло: на нього нічого не вдягнеш
-  if (owner.type && d.kind === 'box') return !!rackFits(owner.type, slot, d);
+  if (owner.type && d.kind === 'box') return (rackFree(owner, slot) || owner.att[slot] === it) && !!rackFits(owner.type, slot, d);
   if (owner.type) return d.kind === 'part' && slot in owner.att && ITEMS[partFor(slot)] === d; // автомобіль
   if (ITEMS[owner.item].kind === 'wear') return !!ITEMS[owner.item].att?.includes(slot) && d.att === base && (base !== 'bag' || d.tier <= ITEMS[owner.item].tier);
   if (ITEMS[owner.item].modular && ((slot === 'muzzle' && !owner.att.barrel) || (['under', 'side'].includes(slot) && !owner.att.guard))) return false; // нема на чому триматися

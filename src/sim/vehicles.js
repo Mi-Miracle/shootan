@@ -2,6 +2,7 @@ import { BATTERY, CRASH, MATTER, YEAR } from './config.js';
 import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash } from './damage.js';
 import { partFor } from './items.js';
 import { hash2 } from './rng.js';
+import { chairsOf, isChair } from './chairs.js';
 import { racksOf } from './racks.js';
 import { jolt } from './carlock.js';
 import { can, ease } from './skills.js';
@@ -86,7 +87,7 @@ export const CAR_SLOTS = ['engine', 'carb', 'gen', 'rad', 'battery', 'plug', 'ho
 /** Де є кріплення під запаску: у «Січовика» в багажнику спереду, у «Лісника» на задніх дверях, у «Велета» за кабіною. Модель у vehicles3d.js. */
 export const SPARE = ['zaz', 'uaz', 'truck'];
 /** Гнізда цієї моделі: у «Запорожця» немає радіатора, у «Буханки» капота. */
-export const slotsOf = (type) => CAR_SLOTS.filter((s) => !(s === 'spare' && !SPARE.includes(type)) && !(s === 'rad' && VEHICLES[type].rear) && !(VEHICLES[type].electric && ['carb', 'gen', 'rad', 'plug'].includes(s)) && !(s === 'hood' && !VEHICLES[type].hood));
+export const slotsOf = (type) => [...CAR_SLOTS, ...chairsOf(type)].filter((s) => !(s === 'spare' && !SPARE.includes(type)) && !(s === 'rad' && VEHICLES[type].rear) && !(VEHICLES[type].electric && ['carb', 'gen', 'rad', 'plug'].includes(s)) && !(s === 'hood' && !VEHICLES[type].hood));
 /** Гніздо кришки спереду: у «Запорожця» там багажник. */
 export const frontLid = (type) => (VEHICLES[type].rear ? 'trunk' : 'hood');
 const NEED = { engine: 'двигуна', carb: 'карбюратора', gen: 'генератора', rad: 'радіатора', battery: 'акумулятора', plug: 'свічки запалювання', seat: 'сидіння водія' };
@@ -160,6 +161,7 @@ export function mountTrouble(v, slot, part, putting) {
   const has = (s) => v.att[s];
   if (v.driver !== null || Object.keys(v.riders ?? {}).length || Math.abs(v.speed) > 0.5) return 'Спершу зупини авто й вийди';
   if (putting && v.att[slot]) return 'Спершу зніми стару деталь';
+  if (putting && isChair(slot) && v.att[`bay_${slot}`]) return 'Спершу забери те, що стоїть на місці крісла';
   if (putting && part.on && !has(part.on)) return 'Спершу постав двигун';
   if (!putting && slot === 'engine' && (has('carb') || has('gen'))) return 'Спершу зніми карбюратор і генератор';
   if (slot === 'engine' && v.att.hood && !v.open?.hood) return VEHICLES[v.type].rear ? 'Спершу відчини кришку двигуна' : 'Спершу відчини капот';

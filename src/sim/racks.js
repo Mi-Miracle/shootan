@@ -2,6 +2,8 @@
  * Багажні місця авто: куди стає скриня, ящик чи діжка. Свої для кожної моделі: у легковика дах, у пікапа кузов, у бусика два місця на даху й два всередині за сидіннями.
  * [гніздо, назва, x, y, z, найбільша ширина, висота, довжина]; y: на чому стоїть. Гнізда живуть у v.att поруч із деталями, але деталями не рахуються.
  */
+import { bayOf, baysOf } from './chairs.js';
+
 const roof = (y, l, w = 1.05) => l.map((z, i) => [`rack${i + 1}`, l.length > 1 ? `Дах ${i + 1}` : 'Дах', 0, y, z, w, 1, 1.4]);
 export const RACKS = {
   niva: roof(1.7, [0.56]), volga: roof(1.53, [0.28]), zhiguli: roof(1.49, [0.3]), lanos: roof(1.48, [0.34]), zaz: roof(1.45, [0.22], 0.85), golf: roof(1.47, [0.34]),
@@ -13,8 +15,13 @@ export const RACKS = {
   truck: [...[-0.44, 0.76, 1.96].flatMap((z, i) => [-1, 1].map((s) => [`rack${i * 2 + (s < 0 ? 1 : 2)}`, `Кузов ${i * 2 + (s < 0 ? 1 : 2)}`, s * 0.53, 1.45, z, 1, 1.2, 1.14])), ['rack7', 'Кузов, край', 0, 1.45, 2.88, 2, 1.2, 0.62]],
   raptor2: [['rack1', 'Кузов 1', -0.43, 0.98, 1.64, 0.82, 1, 0.9], ['rack2', 'Кузов 2', 0.43, 0.98, 1.64, 0.82, 1, 0.9], ['rack3', 'Кузов, край', 0, 0.98, 2.4, 1.55, 1, 0.58], ['rack4', 'Дах', 0, 2.08, 0.22, 1.1, 0.7, 1.4]],
 };
-export const racksOf = (type) => (RACKS[type] ?? []).map((r) => r[0]);
-export const rackAt = (type, slot) => RACKS[type]?.find((r) => r[0] === slot) ?? null;
+const all = {};
+/** Усі місця моделі: багажні й ті, що звільняють зняті крісла (chairs.js). */
+export const placesOf = (type) => (all[type] ??= [...RACKS[type] ?? [], ...baysOf(type)]);
+export const racksOf = (type) => placesOf(type).map((r) => r[0]);
+export const rackAt = (type, slot) => placesOf(type).find((r) => r[0] === slot) ?? null;
+/** Чи можна зараз сюди ставити: замість крісла лише тоді, як його знято. */
+export const rackFree = (v, slot) => { const c = bayOf(slot); return v.att[slot] === null && (!c || v.att[c] === null); };
 /** Як стане ящик: 'along' довшим боком уздовж авто, 'across' упоперек, null: завеликий. */
 export function rackFits(type, slot, d) {
   const R = rackAt(type, slot); if (!R || !d.dim) return null; const [w, h, l] = d.dim, [, , , , , W, H, L] = R; if (h > H) return null;

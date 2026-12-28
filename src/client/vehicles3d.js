@@ -3,14 +3,16 @@ import { airAt } from '../sim/season.js';
 import * as THREE from 'three';
 import { ITEMS } from '../sim/items.js';
 import { LEAVES, inside as inside_, seatsOf, sitter } from '../sim/seats.js';
-import { DRIVE, PORTS, VEHICLES, live, travel } from '../sim/vehicles.js';
+import { DRIVE, PORTS, VEHICLES, live, slotsOf, travel } from '../sim/vehicles.js';
 import { MATS, detailed, P, ball, box, cap, carPaint, cyl, lathe, merge, profile, torus } from './parts.js';
 import { bead, clamp, grid, loft, mix, oval, rect, round, shell, skin, sweep, trace, wall } from './carbody.js';
 import { SPEC, carColor } from './carspecs.js';
 import { topPaint } from './airbrush.js';
 import { lookOf } from '../sim/paints.js';
 import { itemGeo, itemKey, itemModel } from './items3d.js';
-import { RACKS, rackFits } from '../sim/racks.js';
+import { bayOf, chairsOf, isChair } from '../sim/chairs.js';
+import { PARTSPOTS } from '../sim/partspots.js';
+import { RACKS, placesOf, rackFits } from '../sim/racks.js';
 import { Driver } from './driver.js';
 import { boarding } from './boarding.js';
 import { TRIMS, fitOut, wheelGeo } from './cabin3d.js';
@@ -289,7 +291,7 @@ function build(type) {
 
   // ---------- салон ----------
   zone = 'inner'; const [sx, sy, sz] = V.seat, dz = sz - 0.62, dy = sy - 0.36, zp = Math.max(dz - 0.34, zf(S.belt) + 0.08);
-  if (S.benches) for (const s of SIDES) add(b('matte', 0.4, 0.12, 1.9, IN, [s * 0.66, 0.92, 0.7], undefined, 0.04), b('matte', 0.05, 0.3, 1.9, IN, [s * 0.84, 1.14, 0.7], undefined, 0.02));
+  if (S.benches) for (const s of SIDES) for (const [i, z] of [0.225, 1.175].entries()) to(`r${i + 1}${s < 0 ? 'L' : 'R'}`, b('matte', 0.4, 0.12, 0.94, IN, [s * 0.66, 0.92, z], undefined, 0.04), b('matte', 0.05, 0.3, 0.94, IN, [s * 0.84, 1.14, z], undefined, 0.02), ...[-0.36, 0.36].flatMap((k) => [b('metal', 0.03, 0.86 - S.sill - 0.07, 0.03, '#3a3d3c', [s * 0.52, (0.86 + S.sill + 0.07) / 2, z + k]), b('metal', 0.03, 0.86 - S.sill - 0.07, 0.03, '#3a3d3c', [s * 0.8, (0.86 + S.sill + 0.07) / 2, z + k])])); // лави вздовж бортів: кожна з двох половин
   const FIT = fitOut({ type, V, S, L, c, w, dz, dy, zp, wt, add, to, arch: A + 0.045, cabEnd: S.bed ? S.bed[0] : Math.min(rb, S.R - 0.2) });
   { // верх панелі тягнеться до самого скла, а підвіконня закриває верх дверей
     const zd = Math.max(dz - 0.11, zf(S.belt) + 0.09), yd = dy + 0.06, k = c.gw(S.belt) - 0.03 - (open ? 0 : S.rg * 0.5), z = (x) => c.front(S.belt) + S.bowG * (x / hw) ** 2 + 0.012, shelf = [...span(-k, k, 12).map((x) => [x, z(x)]), [k, zd], [-k, zd]], flat = (x, q) => [x, mix(Math.max(S.belt + 0.028, B.lid(x, z(x)) + 0.014), yd, clamp((q - z(x)) / (zd - z(x)))), q, 0, 1, 0];
@@ -319,8 +321,9 @@ function build(type) {
   const names = [...new Set(out.map((g) => g.userData.part))], part = Object.fromEntries(names.map((n) => [n, merge(out.filter((g) => g.userData.part === n))])), panes = Object.fromEntries(['front', 'rear', 'left', 'right', 'leftD', 'rightD', 'leftB', 'rightB'].filter((n) => glass.some((g) => g.userData.part === n)).map((n) => [n, merge(glass.filter((g) => g.userData.part === n))]));
   const rim = wheelGeo(type);
   const lean = {}; { const tilt = (map, a, q) => { const [p0, p1, p2] = [map(a, q), map(a + 0.04, q), map(a, q + 0.04)].map((k) => new THREE.Vector3(k[0], k[1], k[2])), n = p1.sub(p0).cross(p2.sub(p0)).normalize(); return n; }, turn = (n, out) => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n.dot(out) < 0 ? n.negate() : n); const z = (V.rear ? -1 : 1) * Math.min(ax + A + 0.15, (V.rear ? -S.F : S.R) - S.bow - S.rc - 0.13), y = c.top(z) - (S.rail ? 0.36 : 0.21); ports.fuel = [L.side(1)(z, y)[0], y, z]; lean.fuel = turn(tilt(L.side(1), z, y), new THREE.Vector3(1, 0, 0)); if (!open) { const py = S.portY ?? 1.12; ports.water = [0.3, py, L.front(0.3, py)[2]]; ports.oil = [-0.3, py, L.front(-0.3, py)[2]]; for (const [k, x] of [['water', 0.3], ['oil', -0.3]]) lean[k] = turn(tilt(L.front, x, S.portY ?? 1.12), new THREE.Vector3(0, 0, -1)); } }
+  if (import.meta.env?.DEV) setTimeout(() => { const B = partBoxes(type); for (const [k, o] of Object.entries(B)) if (!k.startsWith('wheel') && o.some((q, i) => Math.abs(q - (PARTSPOTS[type]?.[k]?.[i] ?? 9)) > 0.03)) { console.warn('LOG', type, k, 'partspots.js не збігається з моделлю:', JSON.stringify(B)); break; } });
   if (import.meta.env?.DEV) for (const k of Object.keys(ports)) if (Math.hypot(...ports[k].map((q, i) => q - (PORTS[type][k]?.[i] ?? 9))) > 0.02) console.warn('LOG', type, k, 'PORTS не збігається з моделлю:', ports[k].map((q) => +q.toFixed(3)));
-  return (cache[type] = { run: chassis, roofAt: [0, U.top(0, mix(wt, rt, 0.42))[1], mix(wt, rt, 0.42)], ports, lean, whole: () => merge(out.filter((g) => ['body', 'inner', 'doorL', 'doorR', 'rearL', 'rearR', 'seat', 'spare', BACK].includes(g.userData.part))), part, panes, lampL: lampOf(-1), lampR: lampOf(1), tailL: tailOf(-1), tailR: tailOf(1), lid: LID, back: BACK, bed: !!S.bed, hatch: !S.trunk && !S.bed, lidded: open, hinge: [0, c.top(hr) + 0.01, hr], rim, rimAt: FIT.rimAt, screens: [FIT.cluster, FIT.deck], wheel: merge(wheelOf(S.wheel, V.wheelR, S.width)), lampAt: [LP.x, LP.y, L.front(LP.x, LP.y)[2]],
+  return (cache[type] = { run: chassis, roofAt: [0, U.top(0, mix(wt, rt, 0.42))[1], mix(wt, rt, 0.42)], ports, lean, whole: () => merge(out.filter((g) => ['body', 'inner', 'doorL', 'doorR', 'rearL', 'rearR', 'seat', 'spare', BACK].includes(g.userData.part) || isChair(g.userData.part))), part, panes, lampL: lampOf(-1), lampR: lampOf(1), tailL: tailOf(-1), tailR: tailOf(1), lid: LID, back: BACK, bed: !!S.bed, hatch: !S.trunk && !S.bed, lidded: open, hinge: [0, c.top(hr) + 0.01, hr], rim, rimAt: FIT.rimAt, screens: [FIT.cluster, FIT.deck], wheel: merge(wheelOf(S.wheel, V.wheelR, S.width)), lampAt: [LP.x, LP.y, L.front(LP.x, LP.y)[2]],
     bars: Object.fromEntries((RACKS[type] ?? []).filter(([, name]) => name.startsWith('Дах') && !S.rack).map(([slot, , , y, z]) => [slot, merge([-0.17, 0.17].flatMap((d) => { const k = c.gw(yRoof) - 0.06; return [b('metal', 2 * k + 0.06, 0.025, 0.04, DK, [0, y - 0.014, z + d]), ...SIDES.map((q) => b('metal', 0.05, y - roofY + 0.05, 0.05, DK, [q * k, (y + roofY) / 2 - 0.03, z + d]))]; }))])) });
 }
 const RU = '#5d3a26';
@@ -462,7 +465,7 @@ export function carModel(v) {
   const part = {}, web = Array.from({ length: 8 }, () => new THREE.Vector3()), panes = {}, skin = [];
   for (const [n, g] of Object.entries(G.part)) { // деталі на власних осях, щоб могли відвиснути
     const pivot = new THREE.Group(), q = add(g, M, true, pivot), B = g.boundingBox, c = n === G.lid && G.lidded ? G.hinge : /^(door|rear)[LR]$/.test(n) ? [n.endsWith('L') ? B.min.x + 0.06 : B.max.x - 0.06, 0, B.min.z + 0.03] : n === G.back ? [0, G.bed ? B.min.y + 0.02 : B.max.y - 0.02, G.bed ? (B.min.z + B.max.z) / 2 : B.min.z + 0.02] : B.getCenter(new THREE.Vector3()).toArray(); if (n.startsWith('bumper')) c[0] = V.wid / 2 - 0.2;
-    pivot.position.set(...c); q.position.set(-c[0], -c[1], -c[2]); body.add(pivot); part[n] = pivot; pivot.mesh = q; pivot.home = c; skin.push(q); if (NOCAST.has(n)) q.castShadow = false;
+    pivot.position.set(...c); q.position.set(-c[0], -c[1], -c[2]); body.add(pivot); part[n] = pivot; pivot.mesh = q; pivot.home = c; skin.push(q); if (NOCAST.has(n) || isChair(n)) q.castShadow = false;
   }
   if (part.spare && SPEC[v.type].spare) { const T = part.trunk, q = part.spare; q.position.set(...q.home.map((k, i) => k - T.home[i])); T.add(q); } // запаска на задніх дверях відчиняється разом із ними
   const wind = webMat(web); for (const [n, g] of Object.entries(G.panes)) { const with_ = n === 'rear' && G.hatch ? part[G.back] : part[Object.keys(GLASS).find((d) => GLASS[d] === n)] ?? null, q = panes[n] = add(g, n === 'front' ? wind : glassMat, false, with_ ?? body); if (with_) { q.position.set(...with_.home.map((k) => -k)); q.userData.y = q.position.y; } q.renderOrder = 2; skin.push(q); }
@@ -504,7 +507,7 @@ export function applyWear(m, v) {
   const bumps = JSON.stringify(W.dents), sig = bumps + JSON.stringify([W.web, W.holes, W.glass, W.off, Object.entries(v.att).map(([s, a]) => [s, !!a, a?.dye])]); if (sig === m.sig) return; m.sig = sig;
   if (bumps !== m.bumps) { m.bumps = bumps; m.dents = W.dents; for (const q of m.skin) { forget(q); const base = q.userData.base, old = q.geometry === base ? null : q.geometry; if (W.dents.length) q.geometry = dented(base, W.dents, old); else { old?.dispose(); q.geometry = base; } } }
   const none = (n) => v.att[n] === null; m.gone = { leftD: none('doorL'), rightD: none('doorR'), rear: none('trunk') && !SPEC[v.type].trunk && !SPEC[v.type].bed };
-  for (const n of [...PANELS, ...UNDER, 'seat', 'spare']) { const q = m.part[n]; if (!q) continue; q.visible = !none(n); const dye = String(v.att[n]?.dye ?? ''); if (PANELS.includes(n) && m.dyes[n] !== dye && (dye || m.dyes[n])) { m.dyes[n] = dye; m.spare?.[n]?.dispose(); if (dye) { const M = [...MATS]; M[5] = carPaint(carColor(v.att[n].dye), 0.24); (m.spare ??= {})[n] = M[5]; q.mesh.material = M; } else q.mesh.material = m.part.body.mesh.material; } }
+  for (const n of [...PANELS, ...UNDER, 'seat', ...chairsOf(v.type), 'spare']) { const q = m.part[n]; if (!q) continue; q.visible = !none(n); const dye = String(v.att[n]?.dye ?? ''); if (PANELS.includes(n) && m.dyes[n] !== dye && (dye || m.dyes[n])) { m.dyes[n] = dye; m.spare?.[n]?.dispose(); if (dye) { const M = [...MATS]; M[5] = carPaint(carColor(v.att[n].dye), 0.24); (m.spare ??= {})[n] = M[5]; q.mesh.material = M; } else q.mesh.material = m.part.body.mesh.material; } }
   for (const n of OFF) { const q = m.part[n]; if (!q) continue; const s = W.off[n] ?? 0, lid = n === m.lid; q.visible = s < 2 && !none(n === 'mirrorL' ? 'doorL' : n === 'mirrorR' ? 'doorR' : n); q.rotation.set(lid && s ? 0.3 : 0, lid && s ? 0.03 : 0, n.startsWith('bumper') && s ? 0.13 : 0); }
   for (const [n, q] of Object.entries(m.panes)) q.visible = !m.gone[n] && !v.raw; for (const q of [...m.lamps, ...m.tail]) q.visible = !v.raw;
   W.web.concat(Array(8).fill([0, 0, 0])).slice(0, 8).forEach((h, i) => m.web[i].set(...h));
@@ -533,9 +536,9 @@ export function swingOpen(m, v) {
 }
 /** Скрині, ящики й діжки на багажних місцях. Модель міняється, лише коли міняється те, що стоїть. */
 export function stock(m, v) {
-  for (const [slot, , x, y, z] of RACKS[v.type] ?? []) {
+  for (const [slot, , X, Y, Z] of placesOf(v.type)) {
     const it = v.att[slot], key = it ? itemKey(it) : '', old = (m.racks ??= {})[slot]; if ((old?.key ?? '') === key) continue; if (old) m.body.remove(old.g); delete m.racks[slot]; if (!it) continue;
-    const g = new THREE.Group(), q = itemModel(it); q.position.set(x, y, z); q.rotation.y = rackFits(v.type, slot, ITEMS[it.item]) === 'along' ? (x < 0 ? -H : H) : 0; g.add(q); const bars = build(v.type).bars[slot]; if (bars) { const e = new THREE.Mesh(bars, MATS); e.castShadow = true; g.add(e); } m.body.add(g); m.racks[slot] = { key, g };
+    const c = bayOf(slot), h = c && m.part[c]?.home, [x, y, z] = h ? [Math.sign(h[0]) * Math.max(0.36, Math.abs(h[0])), m.floor + 0.01, h[2] - 0.02] : [X, Y, Z], g = new THREE.Group(), q = itemModel(it); q.position.set(x, y, z); q.rotation.y = rackFits(v.type, slot, ITEMS[it.item]) === 'along' ? (x < 0 ? -H : H) : 0; g.add(q); const bars = build(v.type).bars[slot]; if (bars) { const e = new THREE.Mesh(bars, MATS); e.castShadow = true; g.add(e); } m.body.add(g); m.racks[slot] = { key, g };
   }
 }
 /** Хто саме зараз сідає на це місце. */
@@ -549,7 +552,7 @@ export class CarView {
       if (!m && Math.hypot(v.x - cam.x, v.z - cam.z) > 300) continue; // на великій мапі авто десятки: моделі лише для ближніх
       if (!m) { m = carModel(v); m.type = v.type; m.raw = !!v.raw; this.map.set(v.uid, m); this.scene.add(m.root); }
       const d = Math.hypot(v.x - cam.x, v.z - cam.z); m.root.visible = d < 260; if (!m.root.visible) continue;
-      const V = VEHICLES[v.type], look = this.trial?.uid === v.uid && this.trial.c ? this.trial : lookOf(v); relook(m, v.type, look); { const c = beacon(m, v); if (c && d < flashNear) { flashNear = d; flash = m; tone = c; } } const mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; detailCar(m, (m.lv = steady(Math.max(0, d - V.len / 2), m.lv))); applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; for (const o of m.screens) o.visible = d < 55 && !v.raw; if (m.part.ambient) m.part.ambient.visible = d < 30 && inside_(v) && live(v); { const live = mine && !v.raw, I = idleMats(v.type); if (live) this.gauges.update(v, world.hour, Math.round(airAt(world)), world.nightness(), dt, world.ticks); m.screens[0].material = live ? this.gauges.mat : I[0]; m.screens[1].material = live ? this.gauges.deck(v.type).mat : I[1]; } if (v.dome && (mine || d < near)) { near = mine ? -1 : d; glow = m; } if (m.part.seat) m.part.seat.visible = d < 55 && v.att.seat !== null; const A = m.swing, O = v.open ?? {}; for (const k of ['hood', 'trunk', 'win', ...LEAVES]) A[k] += clamp((O[k] ? 1 : 0) - A[k], -dt * (k === 'win' ? 0.55 : 2.6), dt * (k === 'win' ? 0.55 : 2.4)); const bay = d < 40 && !(v.att.hood && !W.off.hood && A.hood < 0.02); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk && A.trunk < 0.02) : bay); // здалеку салону не видно, а мотор лише без капота
+      const V = VEHICLES[v.type], look = this.trial?.uid === v.uid && this.trial.c ? this.trial : lookOf(v); relook(m, v.type, look); { const c = beacon(m, v); if (c && d < flashNear) { flashNear = d; flash = m; tone = c; } } const mine = v.uid === mineUid, P0 = mine && pos ? pos : v, W = v.wear; detailCar(m, (m.lv = steady(Math.max(0, d - V.len / 2), m.lv))); applyWear(m, v); if (d < 120) stock(m, v); m.part.inner.visible = d < 55; for (const o of m.screens) o.visible = d < 55 && !v.raw; if (m.part.ambient) m.part.ambient.visible = d < 30 && inside_(v) && live(v); { const live = mine && !v.raw, I = idleMats(v.type); if (live) this.gauges.update(v, world.hour, Math.round(airAt(world)), world.nightness(), dt, world.ticks); m.screens[0].material = live ? this.gauges.mat : I[0]; m.screens[1].material = live ? this.gauges.deck(v.type).mat : I[1]; } if (v.dome && (mine || d < near)) { near = mine ? -1 : d; glow = m; } for (const s of ['seat', ...chairsOf(v.type)]) if (m.part[s]) m.part[s].visible = d < 55 && v.att[s] !== null; const A = m.swing, O = v.open ?? {}; for (const k of ['hood', 'trunk', 'win', ...LEAVES]) A[k] += clamp((O[k] ? 1 : 0) - A[k], -dt * (k === 'win' ? 0.55 : 2.6), dt * (k === 'win' ? 0.55 : 2.4)); const bay = d < 40 && !(v.att.hood && !W.off.hood && A.hood < 0.02); for (const n of UNDER) if (m.part[n]) m.part[n].visible = v.att[n] !== null && (n === 'battery' && m.lid === 'trunk' ? d < 40 && !(v.att.trunk && !W.off.trunk && A.trunk < 0.02) : bay); // здалеку салону не видно, а мотор лише без капота
       for (const c of Object.values(m.caps)) c.g.visible = false; if (d < 45) showCaps(m, v, bay, dt);
       m.root.position.set(P0.x, P0.y, P0.z); m.root.rotation.set(v.pitch, v.yaw, v.roll);
       m.body.position.y = (v.driver !== null || v.idle > 0) && v.fuel > 0 ? Math.sin(performance.now() * 0.09) * 0.0016 : 0; // дрижання двигуна
@@ -577,3 +580,7 @@ export class CarView {
 export const wreckGeo = () => { const g = build('volga').whole(); g.translate(0, -0.2, 0); return g; };
 export const wreckMats = () => { const M = [...MATS]; M[5] = carPaint('#6e6a5c', 0.62); return M; };
 export { itemGeo };
+/** Габарити деталей моделі для src/sim/partspots.js: { деталь: [x0, x1, y0, y1, z0, z1] }. Звіряє dev/gallery.html?v=cars, перезаписує tools/partspots.mjs. */
+export function partBoxes(type) {
+  const G = build(type), out = {}; for (const n of slotsOf(type)) { const g = G.part[n]; if (!g) continue; g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox; out[n] = [a.x, b.x, a.y, b.y, a.z, b.z].map((v) => Math.round(v * 100) / 100); } return out;
+}

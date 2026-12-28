@@ -1,3 +1,4 @@
+import { ROWS, noChair } from './chairs.js';
 import { CABIN, SEATS } from './config.js';
 import { VEHICLES, carTrouble, toLocal, toWorld } from './vehicles.js';
 
@@ -8,9 +9,8 @@ import { VEHICLES, carTrouble, toLocal, toWorld } from './vehicles.js';
  * Місця: seat (водій), pass (поруч), r1L, r1R, r2L… (ззаду). Хто де сидить: v.driver і v.riders { місце: гравець }, у гравця p.vehicle і p.seat.
  * Двері: doorL, doorR знімні (гнізда), rearL, rearR задні, їх не знімають. Самі вони не зачиняються ніколи, і на ходу теж: лише E, меню авто або брелок.
  * Сідають і встають не вмить: p.board { car, seat, door, out, t } (board, stepBoard), вихід теж через відчинені двері (getOut). На ходу так само: довге E відчиняє двері, ще одне це стрибок (p.board.fast, швидше), а авто котиться далі саме (v.coast). Миттєві enterCar і leaveCar у world.js лишилися для смерті, відключення й чит-меню.
- * ROWS: z задніх сидінь, DOORS: проріз кожних дверей [z0, z1]; обидва мають збігатися з rows (в автобуса salon) і doors у src/client/carspecs.js. Нове авто потребує запису.
+ * ROWS (chairs.js): z задніх сидінь, DOORS: проріз кожних дверей [z0, z1]; обидва мають збігатися з rows (в автобуса salon) і doors у src/client/carspecs.js. Нове авто потребує запису.
  */
-const ROWS = { niva: [0.92], volga: [1], bus: [0.25, 1.15], zhiguli: [0.86], lanos: [0.86], pickup: [0.46], van: [0.42], zaz: [0.72], golf: [0.86], uaz: [0.86], raptor: [0.6], raptor2: [0.62], raptor3: [0.55], coach: [-1.05, 0.98, 1.74, 2.5], hybrid: [0.88], truck: [] };
 export const DOORS = {
   niva: [[-0.6, 0.48]], volga: [[-0.66, 0.34], [0.34, 1.22]], bus: [[-1.9, -0.76], [0.14, 1.08]], zhiguli: [[-0.68, 0.28], [0.28, 1.12]], lanos: [[-0.76, 0.26], [0.26, 1.125]], pickup: [[-0.92, 0.08], [0.08, 0.88]], van: [[-1.46, -0.34], [-0.34, 0.92]],
   zaz: [[-0.72, 0.36]], golf: [[-0.72, 0.28], [0.28, 1.16]], uaz: [[-0.62, 0.3], [0.3, 1.1]], raptor: [[-1.2, -0.09], [-0.09, 0.98]], raptor2: [[-1.22, -0.09], [-0.09, 1.02]], raptor3: [[-1.08, -0.03], [-0.03, 0.92]],
@@ -45,7 +45,7 @@ function slab(o, d, B) {
 const SWING = 1.12; // на скільки відходять двері, як у моделі
 /** Найближче до дверей місце, куди можна сісти: перше вільне. */
 export function seatBy(v, door) {
-  const side = door.endsWith('L') ? -1 : 1, [a, b] = span(v.type, door), l = seatsOf(v.type).filter((q) => q.doors.includes(door) && sitter(v, q.id) === null && (!AISLE[v.type] || !door.startsWith('rear') || q.stand)), far = (q) => Math.abs(q.at[2] - (a + b) / 2) + (q.at[0] * side < 0 ? 0.6 : 0); return l.sort((p, q) => far(p) - far(q))[0]?.id ?? null;
+  const side = door.endsWith('L') ? -1 : 1, [a, b] = span(v.type, door), l = seatsOf(v.type).filter((q) => q.doors.includes(door) && sitter(v, q.id) === null && !noChair(v, q.id) && (!AISLE[v.type] || !door.startsWith('rear') || q.stand)), far = (q) => Math.abs(q.at[2] - (a + b) / 2) + (q.at[0] * side < 0 ? 0.6 : 0); return l.sort((p, q) => far(p) - far(q))[0]?.id ?? null;
 }
 /** На що дивиться гравець біля авто: { part: 'hood' | 'trunk' } кришка, { door } двері, { door, seat } сидіння крізь відчинені двері, {} просто кузов; null: повз авто. (dx, dy, dz) погляд. */
 export function aimCar(v, x, eye, z, dx, dy, dz, reach = 2.6) {
@@ -62,17 +62,17 @@ export function aimCar(v, x, eye, z, dx, dy, dz, reach = 2.6) {
   if (axis === 1 && best.low) { const q = at[2] < c0 + 0.1 ? front : at[2] > c1 - 0.1 ? back : null; if (q) return has(q) ? { part: q } : {}; } // згори на капот чи кришку
   if (!out) return {}; let door = null, far = 0.3; for (const q of doorsOf(v.type)) { if ((q.endsWith('L') ? -1 : 1) !== side) continue; const [a, b] = span(v.type, q), w = Math.max(a - at[2], at[2] - b); if (w < far) { far = w; door = q; } }
   if (!door) { const q = at[2] < c0 - 0.15 && at[1] > V.belt * 0.62 ? front : at[2] > c1 && at[1] > V.belt * 0.62 ? back : null; return q && has(q) ? { part: q } : {}; } if (!doorOpen(v, door)) return { door };
-  let seat = null, near = V.len > 6 ? 0.6 : 0.42; for (const q of seatsOf(v.type)) { if (!q.doors.includes(door) || q.stand) continue; const p = [q.at[0] - o[0], q.at[1] - 0.5 - o[1], q.at[2] + 0.1 - o[2]], k = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], w = Math.hypot(p[0] - d[0] * k, p[1] - d[1] * k, p[2] - d[2] * k) + (sitter(v, q.id) !== null ? 0.12 : 0); if (k > 0 && w < near) { near = w; seat = q.id; } }
+  let seat = null, near = V.len > 6 ? 0.6 : 0.42; for (const q of seatsOf(v.type)) { if (!q.doors.includes(door) || q.stand || noChair(v, q.id)) continue; const p = [q.at[0] - o[0], q.at[1] - 0.5 - o[1], q.at[2] + 0.1 - o[2]], k = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], w = Math.hypot(p[0] - d[0] * k, p[1] - d[1] * k, p[2] - d[2] * k) + (sitter(v, q.id) !== null ? 0.12 : 0); if (k > 0 && w < near) { near = w; seat = q.id; } }
   if (AISLE[v.type] && door.startsWith('rear')) seat = null; return seat ? { door, seat } : { door };
 }
 /** Маршрутка: на яке вільне крісло дивиться пасажир із салону. */
 export function aimSeat(v, p) {
   if (!AISLE[v.type] || !/^(stand|r)/.test(p.seat ?? '')) return null; const me = seatOf(v.type, p.seat).at, a = p.yaw - v.yaw, cp = Math.cos(p.pitch), d = [-Math.sin(a) * cp, Math.sin(p.pitch), -Math.cos(a) * cp]; let best = null, score = 0.9;
-  for (const q of seatsOf(v.type)) { if (q.stand || q.id === 'seat' || q.id === 'pass' || q.id === p.seat) continue; const w = [q.at[0] - me[0], q.at[1] - 0.55 - me[1], q.at[2] + 0.05 - me[2]], l = Math.hypot(...w), k = (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / l; if (k > score) { score = k; best = q.id; } } return best;
+  for (const q of seatsOf(v.type)) { if (q.stand || q.id === 'seat' || q.id === 'pass' || q.id === p.seat || noChair(v, q.id)) continue; const w = [q.at[0] - me[0], q.at[1] - 0.55 - me[1], q.at[2] + 0.05 - me[2]], l = Math.hypot(...w), k = (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / l; if (k > score) { score = k; best = q.id; } } return best;
 }
 /** Пересісти в салоні. */
 export function switchSeat(world, p, v, id) {
-  if (sitter(v, id) !== null) return world.say(p, 'Місце зайняте'); delete v.riders?.[p.seat]; (v.riders ??= {})[id] = p.id; p.seat = id; world.noise(v.x, v.z, 4);
+  if (noChair(v, id)) return world.say(p, 'Крісла тут немає'); if (sitter(v, id) !== null) return world.say(p, 'Місце зайняте'); delete v.riders?.[p.seat]; (v.riders ??= {})[id] = p.id; p.seat = id; world.noise(v.x, v.z, 4);
 }
 
 const at = (v, more) => ({ x: v.x, y: v.y + 0.9, z: v.z, ...more });

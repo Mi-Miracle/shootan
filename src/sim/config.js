@@ -96,7 +96,7 @@ export const FLUID = { water: 7, oil: 4, unit: 0.5, bottle: 0.5, rate: { water: 
 export const VOICE = { near: 48, over: 16, radio: [4500, 11000], noise: [5, 34], gate: 0.09, lag: 0.1, tap: 260 };
 // left: скільки секунд двигун крутиться після того, як водій вийшов (доки є пальне). Акумулятор: gain заряд за секунду з двигуном, start за один запуск, low: менше не заведеться, drain: розряд за секунду без двигуна
 export const BATTERY = { gain: 0.0025, start: 0.015, low: 0.06, drain: { radio: 0.00006, lights: 0.0007, high: 0.0011, dome: 0.00012, blink: 0.0002, siren: 0.0006, horn: 0.0012 } };
-export const CABIN = { left: 36000, horn: 8, hornNoise: 110, wail: 240, near: 8, loud: 12, shut: 0.55, lure: 0.6, every: 1.5, news: 13, track: 200 };
+export const CABIN = { left: 36000, horn: 8, hornNoise: 110, wail: 240, near: 8, loud: 12, shut: 0.55, lure: 0.6, every: 1.5, news: 13, track: 200, queue: 40 };
 export const HUNT = { snare: [200, 480], away: 16, luck: 0.75, wear: 0.3 };
 // Риболовля. bite: секунд до клювання, bait і float: множники від наживки й поплавця; calm, run: скільки секунд риба йде спокійно й скільки рветься; reel: метрів за секунду; breath: скільки сил у риби;
 // slack: скільки можна не підмотувати; snap: скільки волосіні забирає обрив, wear, wearKg: знос за кожну рибу; net: до якої відстані риба сама йде в садок; trap: секунд, поки верша наловить

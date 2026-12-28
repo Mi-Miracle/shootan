@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cabinAct, deckOf, radioRange } from '../src/sim/cabin.js';
+import { cabinAct, deckOf, hush, onTape, radioRange } from '../src/sim/cabin.js';
 import { makeCar } from '../src/sim/vehicles.js';
 import { World } from '../src/sim/world.js';
 import { generateZone } from '../src/sim/zone.js';
-import { TUBE, dropTube, keepTube, nextTube, tubeId, warp } from '../src/client/tube.js';
+import { LIST, dropList, newList, songsFrom, toggleSong } from '../src/client/openmusic.js';
+import { TUBE, dropTube, keepTube, nextTube, tubeId, warp, whoseTube } from '../src/client/tube.js';
 
 const ID = 'aB3_-9xYz01';
 test('Номер ролика дістається з будь-якого посилання, а чуже не проходить', () => {
@@ -21,4 +22,18 @@ test('Рамка лягає кутами на кути монітора', () => 
 test('Магнітола грає ролик: лише справжній номер, а коли всі вийшли, вона грає далі', () => {
   const w = new World({ map: generateZone(), seed: 2 }), p = w.addPlayer(1), v = makeCar(w, { type: 'raptor', x: 900, z: 8200, yaw: 0 }, true); w.vehicles = [v]; w.enterCar(p, v, 'pass', true); const put = (id) => cabinAct(w, p, { do: 'radio', what: 'tube', id });
   put('<script>'); put(5); put(null); assert.ok(!v.radio?.vid); put(ID); assert.deepEqual([v.radio.src, v.radio.vid, v.radio.on], [3, ID, true]); assert.ok(radioRange(v) > 0); w.leaveCar(p); for (let i = 0; i < 60; i++) w.step(0.05); assert.ok(v.radio.on && v.radio.src === 3, 'вийшли: не вимкнулась'); w.enterCar(p, v, 'pass', true); cabinAct(w, p, { do: 'radio', what: 'src', n: 0 }); assert.ok(radioRange(v) > 0); assert.equal(deckOf(v).vid, ID, 'пам\'ятає ролик');
+});
+test('Вийшов і відійшов: наступний ролик ставить лише той, хто його ввімкнув; замкнене авто грає далі', () => {
+  const w = new World({ map: generateZone(), seed: 2 }), p = w.addPlayer(1), q = w.addPlayer(2), v = makeCar(w, { type: 'raptor', x: 900, z: 8200, yaw: 0 }, true), two = 'ccccccccccc'; w.vehicles = [v]; w.enterCar(p, v, 'pass', true); cabinAct(w, p, { do: 'radio', what: 'tube', id: ID }); w.leaveCar(p); p.x += 900;
+  cabinAct(w, q, { do: 'radio', what: 'tube', id: two, uid: v.uid }); assert.equal(v.radio.vid, ID, 'чужий здалеку не керує'); cabinAct(w, p, { do: 'radio', what: 'power', uid: v.uid }); assert.ok(v.radio.on); cabinAct(w, p, { do: 'radio', what: 'tube', id: two, uid: v.uid }); assert.equal(v.radio.vid, two); hush(v, false); assert.ok(v.radio.on, 'замкнули: музика лишилась'); hush(v); assert.ok(!v.radio.on);
+});
+test('Чий ролик у вухах: своє авто, те саме здалеку, а тоді найближче', () => {
+  const a = { uid: 1, d: 5, range: 40, vid: ID }, b = { uid: 2, d: 30, range: 40, vid: ID }, far = { uid: 3, d: 500, range: 40, vid: ID };
+  assert.equal(whoseTube([a, b], 2, 1), 2); assert.equal(whoseTube([a, b], null, null), 1); assert.equal(whoseTube([a, b], null, 2), 2); assert.equal(whoseTube([far], null, 3), 3, 'відійшов: не вимикається'); assert.equal(whoseTube([], null, 3), 3); assert.equal(whoseTube([a, far], null, 3), 1); assert.equal(whoseTube([far], null, null), null); assert.equal(whoseTube([{ ...a, vid: null }], null, null), null);
+});
+test('Черга вільної музики лежить у магнітолі й приймає лише справжні пісні', () => {
+  const w = new World({ map: generateZone(), seed: 2 }), p = w.addPlayer(1), v = makeCar(w, { type: 'raptor', x: 900, z: 8200, yaw: 0 }, true); w.vehicles = [v]; w.enterCar(p, v, 'pass', true); const put = (list, n = 0) => cabinAct(w, p, { do: 'radio', what: 'open', list, n });
+  put('x'); put([{ id: '../x', name: 'a' }]); assert.ok(!v.radio?.q); const l = songsFrom({ data: [{ id: 'D7KyD', title: 'Пісня', duration: 61.4, user: { name: 'Гурт' } }, { id: 'abc12', title: 'Б', duration: 30 }, { id: 'zzz99', title: 'Платна', duration: 9, is_stream_gated: true }, { id: '<b>', title: 'x', duration: 5 }] }); assert.deepEqual(l, [{ id: 'D7KyD', name: 'Гурт - Пісня', len: 61 }, { id: 'abc12', name: 'Б', len: 30 }]);
+  put(l, 1); assert.deepEqual([v.radio.src, v.radio.tr, v.radio.q.length], [4, 1, 2]); assert.equal(onTape(v.radio, v.radio.q, v.radio.t0 + 35).i, 0, 'далі по колу'); cabinAct(w, p, { do: 'radio', what: 'song', n: 99 }); assert.equal(v.radio.tr, 1); put(Array(99).fill(l[0])); assert.equal(v.radio.q.length, 40);
+  const i = newList('Дорога'); assert.ok(toggleSong(i, l[0])); assert.equal(LIST.all[i].list.length, 1); assert.ok(!toggleSong(i, l[0])); dropList(i); assert.equal(LIST.all.length, i);
 });

@@ -78,7 +78,7 @@ import { deckOf, radioRange, srcOf } from '../sim/cabin.js';
 import { live as juiced } from '../sim/vehicles.js';
 import { TRIMS } from './cabin3d.js';
 import { CarRadio } from './carradio.js';
-import { Tube, TubePage, hasPage } from './tube.js';
+import { Film, Tube, TubePage, hasPage, whoseTube } from './tube.js';
 import { Voice } from './voice.js';
 import { ACTIONS, Bindings, KEYS, nameOf } from './bindings.js';
 import { Governor, SHADOWS, restore } from './settings.js';
@@ -279,17 +279,22 @@ function begin(turn) { started = true; if (turn) { face(); hud.sig = {}; } sound
 function setMode(m) {
   mode = m; waiting = null; if (m === 'menu') pausedAt = performance.now(); if (tuning) closeSettings(); menu.hidden = m !== 'menu'; hud.hud.hidden = m === 'menu'; if (m === 'menu') { open = null; hud.open(null); sound.motors.update(conn.world, null, null, false); sound.road(0, true, 0, 0, false); hud.$('dead').hidden = true; hud.sig = {}; input.setActive(false); if (started) conn.save(); drawMenu(); } else input.setActive(conn.me.alive);
 }
-const tube = hasPage() ? new TubePage(document.body, (a) => conn.act(a), (k) => { if (k === 'F11') window.desktop.full(); else if (open === 'car') { setOpen(null); document.activeElement?.blur?.(); } }) : new Tube(document.body, (a) => conn.act(a)), CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]], corner = new THREE.Vector3(); ui.before(tube.box); hud.car.web = (w) => tube.go?.(w);
-let tubeCar = null; const loudness = (r) => opts.volume * (opts.v_radio ?? 1) * (0.06 + 0.94 * (r.vol / 10) ** 1.5); // tubeCar: у чиїй магнітолі зараз ютуб
-/** Ролик із магнітоли: у меню авто на місці екрана, а в авто з монітором лежить просто на ньому. */
+const tube = hasPage() ? new TubePage(document.body, (a) => conn.act(a), (k) => { if (k === 'F11') window.desktop.full(); else if (open === 'car') { setOpen(null); document.activeElement?.blur?.(); } }) : new Tube(document.body, (a) => conn.act(a)), CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]], corner = new THREE.Vector3(); ui.before(tube.box); hud.car.web = (w, text) => tube.go?.(w, text); const film = new Film(document.body); ui.before(film.box);
+let tubeCar = null, tubeLast = null; const loudness = (r) => opts.volume * (opts.v_radio ?? 1) * (0.06 + 0.94 * (r.vol / 10) ** 1.5); // tubeCar: у чиїй магнітолі зараз ютуб
+/** Кути монітора авто на екрані або null, коли його не видно. */
+function monitor(car, me, third) {
+  const m = cars.get(car.uid); if (mode !== 'play' || open || third || me.board || !m || TRIMS[car.type].era !== 'new') return null; const s = m.screens[1]; s.updateWorldMatrix(true, false); const { width, height } = s.geometry.parameters, W = innerWidth, H = innerHeight;
+  const quad = CORNERS.map(([x, y]) => { corner.set(x * width / 2, y * height / 2, 0.001).applyMatrix4(s.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (corner.z > -0.06) return null; corner.applyMatrix4(camera.projectionMatrix); return [(corner.x + 1) / 2 * W, (1 - corner.y) / 2 * H]; }), on = (i, a, b) => quad.some((q) => q && q[i] > a && q[i] < b); return quad.includes(null) || !on(0, 0, W) || !on(1, 0, H) ? null : quad;
+}
+/** Ролик із магнітоли чують усі поруч, хто б його не ввімкнув. У салоні його видно: у меню авто на місці екрана, а в авто з монітором просто на ньому. Відійшли далеко: сторінка грає далі без звуку, доки магнітолу не вимкнуть. */
 function clip(w, me, car, third, dt) {
-  if (!car && started && tubeCar !== null) { // вийшли: ролик у магнітолі грає далі, доки її не вимкнуть, і тихшає з відстанню
-    const v = w.vehicles.find((q) => q.uid === tubeCar), r = v && juiced(v) ? deckOf(v) : null; if (!r?.on || srcOf(r) !== 'tube') { tubeCar = null; return tube.update(null); } const wide = !!(agape(v) || v.open?.win), h = radio.hear(v, radioRange(v), false, wide);
-    return tube.update(r, w.ticks ?? 0, { mine: tube.mine, volume: opts.away && !document.hasFocus() ? 0 : loudness(r) * h.k * (wide ? 1 : 0.75), air: h, uid: v.uid }, dt);
-  }
-  const r = started && me.alive && car && juiced(car) ? deckOf(car) : null; if (!r?.on || srcOf(r) !== 'tube') { tubeCar = null; return tube.update(null); } tubeCar = car.uid; const m = cars.get(car.uid), rect = mode === 'play' && open === 'car' ? hud.car.screen() : null; let quad = null;
-  if (!rect && mode === 'play' && !open && !third && !me.board && m && TRIMS[car.type].era === 'new') { const s = m.screens[1]; s.updateWorldMatrix(true, false); const { width, height } = s.geometry.parameters, W = innerWidth, H = innerHeight; quad = CORNERS.map(([x, y]) => { corner.set(x * width / 2, y * height / 2, 0.001).applyMatrix4(s.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (corner.z > -0.06) return null; corner.applyMatrix4(camera.projectionMatrix); return [(corner.x + 1) / 2 * W, (1 - corner.y) / 2 * H]; }); const on = (i, a, b) => quad.some((q) => q && q[i] > a && q[i] < b); if (quad.includes(null) || !on(0, 0, W) || !on(1, 0, H)) quad = null; }
-  const mine = car.driver === me.id || (car.driver === null && Object.values(car.riders ?? {})[0] === me.id); tube.update(r, w.ticks ?? 0, { mine, volume: opts.away && !document.hasFocus() ? 0 : loudness(r), spot: rect ? { rect } : quad ? { quad } : null, uid: car.uid }, dt);
+  const ear = sound.ear ?? me, on = started ? w.vehicles.filter((v) => v.radio?.on && srcOf(v.radio) === 'tube' && juiced(v)).map((v) => ({ v, uid: v.uid, d: Math.hypot(v.x - ear.x, v.z - ear.z), range: radioRange(v), vid: v.radio.vid })) : [], inside = me.alive && car ? car.uid : null;
+  const rect = inside !== null && mode === 'play' && open === 'car' ? hud.car.screen() : null, el = inside !== null ? CarRadio.film(inside) : null, quad = !rect && inside !== null && (el || on.some((q) => q.uid === inside)) ? monitor(car, me, third) : null, spot = rect ? { rect } : quad ? { quad } : null; film.update(el, spot);
+  if (!started) { tubeCar = tubeLast = null; return tube.update(null); }
+  if (tubeCar !== null && !on.some((q) => q.uid === tubeCar) && w.vehicles.some((v) => v.uid === tubeCar)) tubeCar = null; tubeCar = whoseTube(on, inside, tubeCar); if (tubeCar === null) { tubeLast = null; return tube.update(null); }
+  const v = on.find((q) => q.uid === tubeCar)?.v, quiet = opts.away && !document.hasFocus(); if (!v) return tube.update(tubeLast, w.ticks ?? 0, { mine: false, volume: 0, uid: tubeCar }, dt); // авто вже так далеко, що його немає у світі гравця
+  const r = (tubeLast = v.radio), first = Object.values(v.riders ?? {})[0]; if (v.uid === inside) return tube.update(r, w.ticks ?? 0, { mine: v.driver === me.id || (v.driver === null && first === me.id), volume: quiet ? 0 : loudness(r), spot, uid: v.uid }, dt);
+  const wide = !!(agape(v) || v.open?.win), h = radio.hear(v, radioRange(v), false, wide); tube.update(r, w.ticks ?? 0, { mine: r.by === me.id && v.driver === null && first === undefined, volume: quiet ? 0 : loudness(r) * h.k * (wide ? 1 : 0.75), air: h, uid: v.uid }, dt);
 }
 function setOpen(o) { if (o === 'radio' && !myRadio(conn.me)) o = open; if (o === 'map' && !has(conn.me, 'map')) o = open; open = o; hud.open(o); input.wheel = o === 'car'; input.setActive(!o && conn.me.alive); }
 /** Справжній розмір кадру: чіткість із налаштувань і те, на скільки її зараз знизив governor. */

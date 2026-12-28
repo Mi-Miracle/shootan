@@ -66,7 +66,7 @@ export function carAct(world, p, a) {
     case 'lock': {
       if (!own) return say('На цьому авто немає твого замка'); if (v.siren > 0) { v.siren = 0; chirp(1); return say(`${name}: сирену вимкнено`); }
       if (!v.alarm.on && !sits && inside(v)) return say('У салоні хтось сидить'); if (!v.alarm.on && v.att[driverDoor(v)] === null) return say('Без дверей водія не замкнути');
-      v.alarm.on = !v.alarm.on; if (v.alarm.on && v.open) v.open = {}; const ran = v.alarm.on && !sits && v.idle > 0; if (ran) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } if (v.alarm.on && !sits) hush(v); chirp(v.alarm.on ? 1 : 2); say(`${name}: ${v.alarm.on ? `замкнено${ran ? ', двигун заглушено' : ', вікна й двері зачинено'}` : 'відімкнено'}`); return;
+      v.alarm.on = !v.alarm.on; if (v.alarm.on && v.open) v.open = {}; const ran = v.alarm.on && !sits && v.idle > 0; if (ran) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } if (v.alarm.on && !sits) hush(v, false); chirp(v.alarm.on ? 1 : 2); say(`${name}: ${v.alarm.on ? `замкнено${ran ? ', двигун заглушено' : ', вікна й двері зачинено'}` : 'відімкнено'}`); return;
     }
     case 'win': { if (v.att.doorL === null && v.att.doorR === null) return say('Немає дверей із вікнами'); if (!live(v)) return say('Склопідіймачам потрібен заряджений акумулятор'); const O = (v.open ??= {}); if (O.win) delete O.win; else O.win = true; world.emit({ type: 'window', ...at(v), open: !!O.win }); if (far) chirp(1); return; }
     case 'reel': return runWinch(world, p, v, a.n === 1 ? 1 : a.n === -1 ? -1 : 0);

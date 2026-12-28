@@ -4,6 +4,7 @@ import { VEHICLES, live } from '../sim/vehicles.js';
 import { Sound } from './audio.js';
 import { MEDIA, askMedia, standBy, titleOf } from './media.js';
 import { at as here, serverAt } from './net.js';
+import { streamOf } from './openmusic.js';
 import { TUBE, hasPage, tubeWord } from './tube.js';
 import { SONGS, TUNE_RATE, onAir, render } from './tunes.js';
 
@@ -44,7 +45,7 @@ export class CarRadio {
   }
   /** Запис із теки або потік станції. Файл тримаємо в ногу з рештою: розійшлося більш як на дві секунди, підганяємо. */
   file(o, url, at) {
-    if (o.url !== url) { this.unplug(o); const el = new Audio(), g = this.sound.ctx.createGain(), src = this.sound.ctx.createMediaElementSource(el); g.gain.value = 0.75; src.connect(g).connect(o.f); Object.assign(o, { url, el, g2: g, bad: 0 }); if (serverAt()) el.crossOrigin = 'anonymous'; el.src = here(url); el.preload = 'auto'; const go = () => el.play().catch(() => {}); el.onloadedmetadata = () => { if (at !== null && Number.isFinite(o.want)) el.currentTime = Math.min(o.want, el.duration || 0); go(); }; el.onerror = () => { o.bad = performance.now(); }; go(); }
+    if (o.url !== url) { this.unplug(o); const el = Object.assign(document.createElement('video'), { playsInline: true }), g = this.sound.ctx.createGain(), src = this.sound.ctx.createMediaElementSource(el); g.gain.value = 0.75; src.connect(g).connect(o.f); Object.assign(o, { url, el, g2: g, bad: 0 }); const far = url.startsWith('https:'); if (far || serverAt()) el.crossOrigin = 'anonymous'; el.src = far ? url : here(url); el.preload = 'auto'; const go = () => el.play().catch(() => {}); el.onloadedmetadata = () => { if (at !== null && Number.isFinite(o.want)) el.currentTime = Math.min(o.want, el.duration || 0); go(); }; el.onerror = () => { o.bad = performance.now(); }; go(); }
     const el = o.el; o.want = at; if (o.bad && performance.now() - o.bad > RETRY) { o.url = null; return false; }
     if (el.paused && !el.ended && !o.bad && performance.now() - (o.woke ?? 0) > 1000) { o.woke = performance.now(); el.play().catch(() => {}); } // браузер міг приспати звук, поки вікно було без фокуса
     if (at === null && el.ended) { o.url = null; return false; }
@@ -53,7 +54,7 @@ export class CarRadio {
   }
   /** На скільки секунд запис випередив світ, поки той стояв у меню. */
   lull(o, r, dt) { const k = `${r.t0},${r.tr},${r.mix}`; if (o.of !== k) { o.of = k; o.lull = 0; } return (o.lull += dt); }
-  unplug(o) { if (!o.el) return; const el = o.el; el.onerror = el.onloadedmetadata = null; el.pause(); el.removeAttribute('src'); el.load(); o.g2.disconnect(); o.el = o.url = null; o.bad = 0; }
+  unplug(o) { if (!o.el) return; const el = o.el; el.onerror = el.onloadedmetadata = null; el.pause(); el.remove(); el.removeAttribute('src'); el.load(); o.g2.disconnect(); o.el = o.url = null; o.bad = 0; }
   chain(bus = 'radio') { const c = this.sound.ctx, g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 900; f.connect(g).connect(p).connect(this.sound.buses[bus].in); return { g, f, p }; }
   stop(o) { const t = this.sound.ctx.currentTime; o.g.gain.setTargetAtTime(0, t, 0.04); for (const s of [o.src, o.air, ...(o.osc ?? [])]) s?.stop(t + 0.3); setTimeout(() => { this.unplug(o); o.p.disconnect(); }, 300); }
   /** inside: номер авто, у салоні якого вухо. on: чи почато гру: у меню музика грає далі. still: світ стоїть, а запис із теки ні. */
@@ -64,10 +65,10 @@ export class CarRadio {
     for (const [v, range] of near) {
       const r = deckOf(v), from = srcOf(r), id = WAVES[r.st].id, air = from === 'fm' ? onAir(id, now()) : null, key = from !== 'fm' ? from : air ? `${id}${air.i}` : id; let o = this.decks.get(v.uid); if (from !== 'fm') askMedia();
       if (!o) { this.decks.set(v.uid, (o = this.chain())); o.air = c.createBufferSource(); o.air.buffer = S.noise; o.air.loop = true; o.hiss = c.createGain(); o.hiss.gain.value = 0; o.air.connect(o.hiss).connect(o.f); o.air.start(); }
-      if (o.key !== key) { o.src?.stop(c.currentTime + 0.02); o.src = null; o.key = key; if (from === 'fm' || from === 'tube') this.unplug(o); } const buf = air && !o.src ? this.tape(id, air.i) : null, T = from === 'tape' ? onTape(r, MEDIA.tracks, (world.ticks ?? 0) + this.lull(o, r, still ? dt : 0)) : null;
+      if (o.key !== key) { o.src?.stop(c.currentTime + 0.02); o.src = null; o.key = key; if (from === 'fm' || from === 'tube') this.unplug(o); } const buf = air && !o.src ? this.tape(id, air.i) : null, T = from === 'tape' || from === 'open' ? onTape(r, from === 'open' ? r.q ?? [] : MEDIA.tracks, (world.ticks ?? 0) + this.lull(o, r, still ? dt : 0)) : null;
       if (buf) { o.src = c.createBufferSource(); o.src.buffer = buf; o.src.connect(o.f); o.src.start(0, Math.min(buf.duration - 0.05, air.at)); }
-      const sounds = from === 'tape' ? !!T && this.file(o, `/music/${T.i}`, T.at) : from === 'net' ? (r.net ?? 0) < MEDIA.stations.length && this.file(o, `/radio/${r.net ?? 0}`, null) : !!o.src; if (from === 'tape' && !T) this.unplug(o); DECKS.set(v.uid, { sounds, bad: !!o.bad, lull: o.lull ?? 0 });
-      o.hiss.gain.setTargetAtTime(from === 'tape' || from === 'tube' ? 0 : sounds ? 0.004 : air || from === 'net' ? 0.06 : 0.02, c.currentTime, 0.05);
+      const sounds = from === 'tape' ? !!T && this.file(o, `/music/${T.i}`, T.at) : from === 'open' ? !!T && this.file(o, streamOf(r.q[T.i].id), T.at) : from === 'net' ? (r.net ?? 0) < MEDIA.stations.length && this.file(o, `/radio/${r.net ?? 0}`, null) : !!o.src; if ((from === 'tape' || from === 'open') && !T) this.unplug(o); DECKS.set(v.uid, { film: from === 'tape' && o.el?.videoWidth > 0 ? o.el : null, sounds, bad: !!o.bad, lull: o.lull ?? 0 });
+      o.hiss.gain.setTargetAtTime(from === 'tape' || from === 'open' || from === 'tube' ? 0 : sounds ? 0.004 : air || from === 'net' ? 0.06 : 0.02, c.currentTime, 0.05);
       this.place(o, v, range || 1, v.uid === inside, range ? 0.05 + 0.5 * (r.vol / 10) ** 1.5 : 0, range > (CABIN.near + r.vol * CABIN.loud) * 0.9);
     }
     // Сигнали: тон тримається, доки натиснуто
@@ -84,10 +85,13 @@ export class CarRadio {
     for (const uid of this.wails.keys()) if (!world.vehicles.some((v) => v.uid === uid)) { this.stop(this.wails.get(uid)); this.wails.delete(uid); }
     for (const uid of this.horns.keys()) if (!world.vehicles.some((v) => v.uid === uid)) { this.stop(this.horns.get(uid)); this.horns.delete(uid); }
   }
+  /** Картинка запису, який грає в авто, або null. */
+  static film(uid) { return DECKS.get(uid)?.film ?? null; }
   /** Що написати на екрані магнітоли. ticks: годинник світу. */
   static label(v, ticks = 0) {
     const r = deckOf(v), from = srcOf(r), on = r.on && live(v), L = { from, on, vol: r.vol, st: r.st, mix: !!r.mix, unit: 'FM' }, D = DECKS.get(v.uid);
-    if (from === 'tape') { if (on) askMedia(); const T = onTape(r, MEDIA.tracks, ticks + (D?.lull ?? 0)), t = T && MEDIA.tracks[T.i]; return { ...L, unit: `з ${MEDIA.tracks.length}`, freq: T ? String(T.i + 1).padStart(2, '0') : '--', station: 'Тека', st: T?.i ?? -1, k: T?.k, song: t ? t.name : 'Порожньо: поклади файли в теку music біля гри', time: t ? `${mmss(T.at)}${t.len ? ` / ${mmss(t.len)}` : ''}` : '', done: t?.len ? Math.round(T.at / t.len * 100) / 100 : 0 }; }
+    if (from === 'tape') { if (on) askMedia(); const T = onTape(r, MEDIA.tracks, ticks + (D?.lull ?? 0)), t = T && MEDIA.tracks[T.i]; return { ...L, film: on && !!D?.film, unit: `з ${MEDIA.tracks.length}`, freq: T ? String(T.i + 1).padStart(2, '0') : '--', station: 'Тека', st: T?.i ?? -1, k: T?.k, song: t ? t.name : 'Порожньо: поклади файли в теку music біля гри', time: t ? `${mmss(T.at)}${t.len ? ` / ${mmss(t.len)}` : ''}` : '', done: t?.len ? Math.round(T.at / t.len * 100) / 100 : 0 }; }
+    if (from === 'open') { const q = r.q ?? [], T = onTape(r, q, ticks + (D?.lull ?? 0)), t = T && q[T.i]; return { ...L, unit: `з ${q.length}`, freq: T ? String(T.i + 1).padStart(2, '0') : '--', station: 'Програвач', st: T?.i ?? -1, k: T?.k, id: t?.id ?? null, song: !t ? 'Вибери пісню в меню авто' : on && D?.bad ? 'Пісня не вантажиться: перевір інтернет або вибери іншу' : t.name, time: t ? `${mmss(T.at)} / ${mmss(t.len)}` : '', done: t ? Math.round(T.at / t.len * 100) / 100 : 0 }; }
     if (from === 'tube') { const i = TUBE.list.findIndex((q) => q.id === r.vid), same = on && TUBE.state !== 'off'; return { ...L, unit: 'ролик', freq: i < 0 ? '--' : String(i + 1).padStart(2, '0'), station: TUBE.music && hasPage() ? 'Ютуб Мюзік' : 'Ютуб', st: i, vid: r.vid ?? null, song: !r.vid ? (hasPage() ? tubeWord() || 'Вибери ролик у меню авто' : 'Встав посилання на ролик у меню авто') : (same && (tubeWord() || TUBE.name)) || TUBE.list[i]?.name || 'Ролик', time: same && TUBE.len > 0 ? `${mmss(TUBE.at)} / ${mmss(TUBE.len)}` : '', done: same && TUBE.len > 0 ? Math.round(TUBE.at / TUBE.len * 100) / 100 : 0 }; }
     if (from === 'net') { if (on) askMedia(); const n = Math.min(r.net ?? 0, Math.max(0, MEDIA.stations.length - 1)), s = MEDIA.stations[n]; return { ...L, unit: 'WEB', freq: s ? String(n + 1).padStart(2, '0') : '--', station: s?.name ?? 'Станцій немає', st: s ? n : -1, song: !s ? 'Додай їх у music/stations.txt' : !on ? '' : D?.bad ? 'Станція не відповідає: перевір інтернет або вибери іншу' : !D?.sounds ? 'Ловлю хвилю...' : titleOf(n) || 'У прямому ефірі' }; }
     const w = WAVES[r.st], a = onAir(w.id, now()); return { ...L, freq: (w.f / 10).toFixed(1).replace('.', ','), station: w.name, song: a ? `${a.song.name}, ${a.song.by}` : 'Новини, погода, попередження' };

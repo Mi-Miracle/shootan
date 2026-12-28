@@ -36,7 +36,7 @@ export class Tube {
   hear(m) {
     const i = m.info; this.heard = true; if (m.event === 'onError') { TUBE.state = 'bad'; return; } if (m.event !== 'infoDelivery' && m.event !== 'initialDelivery' || !i || typeof i !== 'object') return;
     if (Number.isFinite(i.currentTime)) TUBE.at = i.currentTime; if (Number.isFinite(i.duration)) TUBE.len = i.duration; if (typeof i.videoData?.title === 'string' && i.videoData.title) { TUBE.name = i.videoData.title; if (this.mine) keepTube(this.vid, TUBE.name); }
-    if (Number.isFinite(i.playerState)) { if (i.playerState === 0 && !this.over) { this.over = true; const n = nextTube(this.vid); if (this.mine && n !== this.vid) this.act({ type: 'cabin', do: 'radio', what: 'tube', id: n }); else { this.over = false; this.say('seekTo', 0, true); this.say('playVideo'); } } TUBE.state = i.playerState === 1 ? 'on' : i.playerState === 2 ? 'still' : TUBE.state === 'on' ? 'on' : 'wait'; }
+    if (Number.isFinite(i.playerState)) { if (i.playerState === 0 && !this.over) { this.over = true; const n = nextTube(this.vid); if (this.mine && n !== this.vid) this.act({ type: 'cabin', do: 'radio', what: 'tube', id: n, uid: this.uid }); else { this.over = false; this.say('seekTo', 0, true); this.say('playVideo'); } } TUBE.state = i.playerState === 1 ? 'on' : i.playerState === 2 ? 'still' : TUBE.state === 'on' ? 'on' : 'wait'; }
   }
   open(vid, from) {
     this.close(); this.vid = vid; this.over = this.heard = false; this.since = performance.now(); this.vol = -1; Object.assign(TUBE, { state: 'wait', name: TUBE.list.find((q) => q.id === vid)?.name ?? '', at: from, len: 0 });
@@ -45,8 +45,8 @@ export class Tube {
   }
   close() { if (!this.f) return; this.f.remove(); this.f = null; this.key = null; this.box.hidden = true; TUBE.state = 'off'; }
   /** r: стан магнітоли (грає ютуб) або null. mine: чи цей гравець крутить магнітолу; spot: де показати ({ quad } кути монітора, { rect } місце в меню або null). */
-  update(r, ticks, { mine = true, volume = 1, spot = null } = {}, dt = 0) {
-    if (!r?.vid) return this.close(); this.mine = mine; const key = `${r.vid},${r.t0}`; if (key !== this.key) { this.open(r.vid, Math.max(0, ticks - (r.t0 ?? 0)) < 3 ? 0 : ticks - r.t0); this.key = key; }
+  update(r, ticks, { mine = true, volume = 1, spot = null, uid = 0 } = {}, dt = 0) {
+    if (!r?.vid) return this.close(); this.mine = mine; this.uid = uid; const key = `${r.vid},${r.t0}`; if (key !== this.key) { this.open(r.vid, Math.max(0, ticks - (r.t0 ?? 0)) < 3 ? 0 : ticks - r.t0); this.key = key; }
     if (!this.heard && performance.now() - this.since > QUIET) TUBE.state = 'mute'; else if (!this.heard && (this.knock = (this.knock ?? 0) - dt) < 0) { this.knock = 0.5; this.f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), FROM); }
     const v = Math.round(Math.max(0, Math.min(1, volume)) * 100); if (v !== this.vol && this.heard) { this.vol = v; this.say('unMute'); this.say('setVolume', v); } if (this.back > 0 && (this.back -= dt * 1000) <= 0) { this.f.blur(); window.focus(); }
     const B = this.box, S = B.style; B.hidden = false; if (!spot) { S.visibility = 'hidden'; return; } S.visibility = 'visible'; B.classList.toggle('panel', !!spot.rect);
@@ -73,21 +73,35 @@ export class TubePage {
   constructor(root, act, key) { this.box = Object.assign(document.createElement('div'), { className: 'tubebox', hidden: true }); root.append(this.box); this.act = act; this.f = null; this.w = this.h = 0; window.desktop.tube(key); }
   site(music) { if (TUBE.music === music) return; TUBE.music = music; try { store()?.setItem(`${KEY}-music`, music ? '1' : '0'); } catch { /* сховище зайняте */ } }
   run(js) { if (this.ready) this.f.executeJavaScript(js).catch(() => {}); }
-  go(what) { if (!this.ready) return; if (what === 'back') { if (this.f.canGoBack()) this.f.goBack(); } else if (what === 'home' || what === 'music') { this.site(what === 'music'); this.f.loadURL(home()).catch(() => {}); } else if (what === 'next') this.run('document.querySelector("ytmusic-player-bar .next-button, .ytp-next-button")?.click()'); else if (what === 'play') this.run('(() => { const v = document.querySelector("video"); if (v) v.paused ? v.play() : v.pause(); })()'); }
+  /** Вхід у власний акаунт в окремому вікні: у рамці всередині гри Google увійти не дає. Дані лишаються в теці програми, гра їх не бачить. */
+  sign() { window.desktop.signin?.().then((ok) => { if (ok && this.ready) this.f.loadURL(home()).catch(() => {}); }).catch(() => {}); }
+  go(what, text = '') { if (what === 'sign') return this.sign(); if (!this.ready) return; if (what === 'find') { const q = encodeURIComponent(String(text).trim().slice(0, 100)); if (q) this.f.loadURL(TUBE.music ? `${MUSIC}search?q=${q}` : `${HOME}results?search_query=${q}`).catch(() => {}); return; } if (what === 'back') { if (this.f.canGoBack()) this.f.goBack(); } else if (what === 'home' || what === 'music') { this.site(what === 'music'); this.f.loadURL(home()).catch(() => {}); } else if (what === 'next') this.run('document.querySelector("ytmusic-player-bar .next-button, .ytp-next-button")?.click()'); else if (what === 'play') this.run('(() => { const v = document.querySelector("video"); if (v) v.paused ? v.play() : v.pause(); })()'); }
   open(vid, from) {
-    this.close(); const f = (this.f = document.createElement('webview')); this.ready = false; this.still = null; this.next = 0; Object.assign(TUBE, { state: 'wait', name: '', at: from, len: 0 }); f.setAttribute('partition', 'persist:tube'); f.setAttribute('src', vid ? watch(vid, from) : home()); this.at = vid;
-    const seen = (e) => { if (e.isMainFrame === false) return; if (/^https:\/\/(music|www)\.youtube\.com\//.test(e.url)) this.site(e.url.startsWith(MUSIC)); const id = /[?&]v=|\/shorts\//.test(e.url) ? tubeId(e.url) : null; if (!id || id === this.at) return; this.at = id; if (this.mine) this.act({ type: 'cabin', do: 'radio', what: 'tube', id }); };
+    this.close(); const f = (this.f = document.createElement('webview')); this.ready = false; this.still = null; this.next = 0; Object.assign(TUBE, { state: 'wait', name: '', at: from, len: 0 }); f.setAttribute('partition', 'persist:tube'); f.setAttribute('src', vid ? watch(vid, from) : home()); this.at = this.want = vid;
+    const seen = (e) => { if (e.isMainFrame === false) return; if (/^https:\/\/(music|www)\.youtube\.com\//.test(e.url)) this.site(e.url.startsWith(MUSIC)); const id = /[?&]v=|\/shorts\//.test(e.url) ? tubeId(e.url) : null; if (!id || id === this.at) return; this.at = id; if (this.mine) this.act({ type: 'cabin', do: 'radio', what: 'tube', id, uid: this.uid }); };
     f.addEventListener('dom-ready', () => { this.ready = true; f.insertCSS(FULL).catch(() => {}); }); f.addEventListener('did-navigate', seen); f.addEventListener('did-navigate-in-page', seen); f.addEventListener('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) TUBE.state = 'mute'; }); f.addEventListener('did-start-loading', () => { if (TUBE.state === 'mute') TUBE.state = 'wait'; }); this.box.replaceChildren(f);
   }
   close() { if (!this.f) return; this.f.remove(); this.f = null; this.ready = false; this.box.hidden = true; this.uid = null; TUBE.state = 'off'; }
   /** Ті самі дані, що й у Tube.update; uid: авто, у якому сидимо. */
   update(r, ticks, { mine = true, volume = 1, air = null, spot = null, uid = 0 } = {}, dt = 0) {
     if (!r) { if (this.f && this.mine && this.at) this.left = { id: this.at, at: TUBE.at }; return this.close(); } this.mine = mine;
-    if (!this.f || this.uid !== uid) { const back = r.vid && this.left?.id === r.vid ? this.left.at : 0; this.open(r.vid ?? null, mine ? back : Math.max(0, ticks - (r.t0 ?? 0))); this.uid = uid; } else if (r.vid && r.vid !== this.at && !mine) { this.at = r.vid; if (this.ready) this.f.loadURL(watch(r.vid, Math.max(0, ticks - (r.t0 ?? 0)))).catch(() => {}); }
+    if (!this.f || this.uid !== uid) { const back = r.vid && this.left?.id === r.vid ? this.left.at : 0; this.open(r.vid ?? null, mine ? back : Math.max(0, ticks - (r.t0 ?? 0))); this.uid = uid; } else if (r.vid && r.vid !== this.want) { this.want = r.vid; if (r.vid !== this.at && this.ready && (this.at = r.vid)) this.f.loadURL(watch(r.vid, Math.max(0, ticks - (r.t0 ?? 0)))).catch(() => {}); }
     const B = this.box, S = B.style, vol = Math.round(Math.max(0, Math.min(1, volume)) * 1000) / 1000, R = spot?.rect, [w, h] = PAGE; B.hidden = false; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; S.width = `${w}px`; S.height = `${h}px`; }
     if (this.ready && this.still !== (vol < 0.004)) { this.still = vol < 0.004; try { this.f.setAudioMuted(this.still); } catch { this.still = null; } } // далі, ніж чути: мовчить уся сторінка
     if (this.ready && (this.next -= dt) < 0) { this.next = air ? 0.12 : 0.4; const f = this.f; f.executeJavaScript(LOOK({ k: vol, cut: Math.round(air?.cut ?? 20000), pan: +(air?.pan ?? 0).toFixed(2) }, !R)).then((q) => { if (this.f !== f) return; if (!q) { if (TUBE.state !== 'mute') TUBE.state = 'page'; return; } Object.assign(TUBE, { state: q.still ? 'still' : 'on', at: +q.at || 0, len: +q.len || 0, name: String(q.name ?? '').slice(0, 120) }); }).catch(() => {}); }
     B.classList.toggle('panel', !!R); if (!spot) { S.visibility = 'hidden'; return; } S.visibility = 'visible'; S.transform = R ? `translate(${Math.round(R.left)}px, ${Math.round(R.top)}px) scale(${R.width / w})` : `matrix3d(${warp(w, h, spot.quad).map((n) => +n.toFixed(9)).join()})`;
+  }
+}
+/** Чия магнітола грає ролик у вухах: авто, де сидимо; те, що вже грало (не замовкає, хоч би як далеко відійшли); інакше найближче, яке чути. cars: [{ uid, d відстань, range, vid }], у яких увімкнено ютуб. */
+export function whoseTube(cars, inside, kept) {
+  if (cars.some((q) => q.uid === inside)) return inside; const near = cars.filter((q) => q.vid && q.d < q.range).sort((a, b) => a.d - b.d); if (kept === null) return near[0]?.uid ?? null; return near.some((q) => q.uid === kept) || !near.length ? kept : near[0].uid;
+}
+/** Кліп із теки music на моніторі авто або в меню: картинка того самого запису, який звучить. */
+export class Film {
+  constructor(root) { this.box = Object.assign(document.createElement('div'), { className: 'tubebox film', hidden: true }); root.append(this.box); }
+  update(el, spot) {
+    const B = this.box; if (!el || !spot) { B.hidden = true; return; } if (el.parentNode !== B) B.replaceChildren(el); B.hidden = false; const R = spot.rect;
+    B.style.transform = R ? `translate(${Math.round(R.left)}px, ${Math.round(R.top)}px) scale(${R.width / W})` : `matrix3d(${warp(W, H, spot.quad).map((n) => +n.toFixed(9)).join()})`; B.classList.toggle('panel', !!R);
   }
 }
 export const hasPage = () => typeof globalThis.window?.desktop?.tube === 'function';

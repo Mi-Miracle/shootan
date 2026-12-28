@@ -32,9 +32,9 @@ test('Салон: без акумулятора нічого не світить
 test('Сигнал: тримається, доки натиснуто, сам не довше за межу, і кличе зомбі', () => {
   const [w, , , v] = drive(), z = makeZombie(w, v.x + 70, v.z); z.mine = true; z.state = 'idle'; w.zombies = [z]; const d = Math.hypot(z.x - v.x, z.z - v.z); cab(w, 'horn', { n: 1 }); assert.ok(v.horn); run(w, 1); assert.ok(v.horn); cab(w, 'horn', { n: 0 }); assert.ok(!v.horn); cab(w, 'horn', { n: 1 }); run(w, CABIN.horn + 0.6); assert.ok(!v.horn, 'залиплу клавішу відпускає'); assert.ok(z.state !== 'idle' || Math.hypot(z.x - v.x, z.z - v.z) < d - 1, 'зомбі почув'); cab(w, 'horn', { n: 1 }); w.leaveCar(w.players.get(1)); assert.ok(!v.horn);
 });
-test('Магнітола: гучність і вікна міняють відстань, грає й без водія, замок її вимикає', () => {
+test('Магнітола: гучність і вікна міняють відстань, грає й без водія, замок її не вимикає', () => {
   const [w, p, , v] = drive(); cab(w, 'radio', { what: 'st', n: 2 }); cab(w, 'radio', { what: 'vol', n: 2 }); const low = radioRange(v); cab(w, 'radio', { what: 'vol', n: 10 }); const shut = radioRange(v); w.action(1, { type: 'car', do: 'win' }); const open = radioRange(v); assert.ok(low < shut && shut < open); assert.ok(open > 100, 'на повну чути далеко');
-  const noises = []; w.noise = (x, z, r) => noises.push(r); w.leaveCar(p); run(w, 3.2); assert.ok(v.radio.on, 'грає далі'); assert.ok(noises.filter((r) => Math.abs(r - open * CABIN.lure) < 1).length >= 2, 'зомбі чують'); fitAlarm(w, p, v); w.action(1, { type: 'car', do: 'lock', uid: v.uid }); assert.ok(v.alarm.on && !v.radio.on);
+  const noises = []; w.noise = (x, z, r) => noises.push(r); w.leaveCar(p); run(w, 3.2); assert.ok(v.radio.on, 'грає далі'); assert.ok(noises.filter((r) => Math.abs(r - open * CABIN.lure) < 1).length >= 2, 'зомбі чують'); fitAlarm(w, p, v); w.action(1, { type: 'car', do: 'lock', uid: v.uid }); assert.ok(v.alarm.on && v.radio.on, 'замкнене авто грає далі');
 });
 test('Вісті Зони: диктор говорить про погоду й небезпеку', () => {
   const [w, , , v] = drive(); cab(w, 'radio', { what: 'st', n: 0 }); const l = []; for (let i = 0; i < 4; i++) { run(w, CABIN.news); l.push(...w.drainEvents().filter((e) => e.type === 'carnews')); } assert.ok(l.length >= 3); assert.ok(l.every((e) => e.uid === v.uid && e.text.length > 5 && e.range > 0));

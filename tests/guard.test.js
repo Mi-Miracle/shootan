@@ -5,12 +5,12 @@ import { ZoneMap } from '../src/sim/zone.js';
 import { ALARM, GUARD, SKILL, TICK } from '../src/sim/config.js';
 import { FORTS, buildFort, homeOf } from '../src/sim/base.js';
 import { claims, closed, lockSpot, passes, wardOf } from '../src/sim/guard.js';
-import { barred, cabinSky, fitAlarm, fobCars, locked } from '../src/sim/carlock.js';
+import { barred, cabinSky, fitAlarm, fobCars, jolt, locked, stepCars } from '../src/sim/carlock.js';
 import { allItems } from '../src/sim/inventory.js';
 import { CLASSES, VEHICLES, makeCar, slotsOf, toWorld } from '../src/sim/vehicles.js';
 import { makeZombie } from '../src/sim/zombies.js';
 import { openSky } from '../src/sim/storm.js';
-import { smash } from '../src/sim/damage.js';
+import { maul, smash } from '../src/sim/damage.js';
 import { SKILLS, needFor } from '../src/sim/skills.js';
 
 const map = new ZoneMap(), town = map.places.find((q) => q.kind === 'city') ?? map.places[0], village = map.places.find((q) => q.kind === 'village');
@@ -68,4 +68,11 @@ test('Капот, багажник, вікна: руками й з брелка;
 test('Нові навички ростуть від справ', () => {
   const [w, p] = fresh(900, 8200); w.vehicles = []; w.setInput(1, { mx: 0, mz: 1, yaw: 0, pitch: 0, sprint: true }); run(w, 6); assert.ok(p.skills.endure > 0); w.setInput(1, {}); const z = makeZombie(w, p.x, p.z - 1.1); z.mine = true; w.zombies = [z]; for (let i = 0; i < 60 && !(p.skills.force > 0); i++) { Object.assign(p, { stamina: 100, held: null }); z.hp = 100; z.x = p.x; z.z = p.z - 1.1; z.y = p.y; w.setInput(1, { yaw: 0, pitch: -0.25, fire: i % 2 === 0 }); run(w, 0.4); } assert.ok(p.skills.force > 0);
   assert.equal(Object.keys(SKILLS).length, 11); const drain = (l) => { p.skills = { endure: needFor(l) }; p.stamina = 100; w.zombies = []; p.meds = {}; w.setInput(1, { mz: 1, sprint: true, yaw: 2 }); run(w, 2); return 100 - p.stamina; }; const a = drain(0), b = drain(10); assert.ok(b < a * (1.05 - SKILL.gain.drain), `${a} → ${b}`);
+});
+test('Брелок: ЛКМ замикає, удар і чужа рука кличуть, брелок пищить; сигналізацію можна вимкнути', () => {
+  const [w, p, q, v] = garage('niva'); fitAlarm(w, p, v); const heard = []; const emit = w.emit.bind(w); w.emit = (e) => { heard.push(e); return emit(e); };
+  const fob = [...allItems(p)].find((i) => i.item === 'keyfob'); w.action(1, { type: 'use', uid: fob.uid }); assert.ok(v.alarm.on, 'замкнено'); jolt(w, v, p); assert.ok(v.siren > 0, 'удар господаря теж чути'); assert.ok(heard.some((e) => e.type === 'fobbeep' && e.player === p.id));
+  heard.length = 0; for (let i = 0; i < 150; i++) stepCars(w, 1 / 30); assert.ok(heard.filter((e) => e.type === 'fobbeep').length >= 2, 'брелок пищить і далі');
+  w.action(1, { type: 'car', do: 'lock', uid: v.uid }); assert.equal(v.siren, 0); assert.ok(v.alarm.on, 'спершу тихо, замок лишився'); maul(w, v, v.x + 1, v.z, 5); assert.ok(v.siren > 0, 'зомбі');
+  w.action(1, { type: 'car', do: 'guard', uid: v.uid }); assert.ok(v.alarm.mute && v.siren === 0); jolt(w, v, q); assert.equal(v.siren, 0); w.action(1, { type: 'car', do: 'guard', uid: v.uid }); jolt(w, v, q); assert.ok(v.siren > 0);
 });

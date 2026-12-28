@@ -55,6 +55,8 @@ import { allItems, bulky, burden, canPlace, cargoSize, containersOf, countItem, 
 import { finned, stepDive, swimMove, swimState } from './dive.js';
 import { isLabDoor, labDoor, labSwitch, readLab, stepLabs } from './labs.js';
 import { STORES, TAPS, aimAt, openStore, spill, stuff, tapWater } from './boxes.js';
+import { isChair } from './chairs.js';
+import { usePart } from './mechanic.js';
 import { racksOf } from './racks.js';
 import { hitCar, freshWear, matterOf, mend, paintOf, panesOnRay, smash, maul, wound } from './damage.js';
 import { rayCylinder, raySphere } from './physics.js';
@@ -229,6 +231,7 @@ export class World {
       case 'don': this.don(p, a.uid); break;
       case 'take': { const f = this.locate(p, a.uid); if (f && f.where.kind !== 'gear') this.takeItem(p, f); break; }
       case 'mount': this.mount(p, a.owner, a.slot); break;
+      case 'part': usePart(this, p); break;
       case 'sort': this.sortCargo(p, a.uid); break;
       case 'stow': { const f = this.locate(p, a.uid), o = this.locate(p, a.to)?.it ?? [...this.nearbyCars(p), ...this.nearbyBodies(p), ...this.nearbyFires(p), ...this.nearbyBoxes(p)].find((q) => q.uid === a.to), s = f && o?.cargo && findSpace(o, f.it); if (s) this.put(p, a.uid, { kind: 'cargo', owner: o.uid, ...s }); else if (f) this.say(p, 'Немає місця'); break; }
       case 'gather': this.gather(p); break;
@@ -525,7 +528,7 @@ export class World {
     }
     if (it.item === 'chlorine') return this.purify(p);
     if (it.item === 'stashnote') return readNote(this, p, f); if (it.item === 'labnote') return readLab(this, p, it);
-    if (it.item === 'keyfob') { this.emit({ type: 'fob', player: p.id, uid: it.car }); return; }
+    if (it.item === 'keyfob') { carAct(this, p, { do: 'lock', uid: it.car }); return; }
     if (it.item === 'airbrush') return openPaint(this, p);
     if (it.item === 'codelock') { hang(this, p); return; }
     if (it.item === 'map') { this.emit({ type: 'map', player: p.id }); return; }
@@ -1028,14 +1031,14 @@ export class World {
   /** Двері, на які дивиться гравець: коротке E відчиняє й зачиняє, довге (hold) сідає. */
   useSide(p, v, f, hold) {
     if (barred(p, v)) return rattle(this, p, v); if (Math.abs(v.speed) > 1.5) return this.say(p, 'Авто їде');
-    if (hold || (f.seat && v.att[f.door] === null)) { const seat = f.seat ?? seatBy(v, f.door); if (!seat || sitter(v, seat) !== null) return this.say(p, 'Місце зайняте'); if (seat === 'seat' && v.att.seat === null) return this.say(p, 'Немає сидіння водія'); swingDoor(this, v, f.door, true); return board(this, p, v, seat, f.door); }
+    if (hold || (f.seat && v.att[f.door] === null)) { const seat = f.seat ?? seatBy(v, f.door); if (!seat || sitter(v, seat) !== null) return this.say(p, 'Місце зайняте'); if (v.att[seat] === null) return this.say(p, seat === 'seat' ? 'Немає сидіння водія' : 'Крісла тут немає'); swingDoor(this, v, f.door, true); return board(this, p, v, seat, f.door); }
     if (v.att[f.door] === null) return this.say(p, 'Дверей немає'); swingDoor(this, v, f.door, !v.open?.[f.door]);
   }
   /** Миттєво в салон. calm: двигун сам не заводиться (так сідає гравець), без нього одразу працює (тести й чит-меню). */
   enterCar(p, v, seat = 'seat', calm = false) {
     standUp(p);
     if (sitter(v, seat) !== null) return; if (barred(p, v)) return rattle(this, p, v); const drives = seat === 'seat'; p.board = null;
-    if (drives && v.att.seat === null) { this.say(p, 'Немає сидіння водія'); return; }
+    if (drives && v.att.seat === null) { this.say(p, 'Немає сидіння водія'); return; } if (v.att[seat] === null) return this.say(p, 'Крісла тут немає');
     const c = p.gear.carry; if (c) { p.gear.carry = null; if (!this.stow(p, c, true, false)) { if (bulky(c)) this.dropNear(p, c); else p.gear.carry = c; } } p.action = null;
     p.seat = seat; if (drives) { v.driver = p.id; v.cut = calm && !(v.idle > 0); v.settled = false; v.sel = 1; } else (v.riders ??= {})[seat] = p.id; p.vehicle = v.uid; p.crouched = p.prone = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
     const ran = v.idle > 0; this.emit({ type: 'enter', player: p.id, x: v.x, y: v.y, z: v.z, ran: ran || !drives || v.cut }); if (!drives) return; const t = carTrouble(v); if (!t && !ran && !v.cut) spark(v); this.say(p, t ?? `${VEHICLES[v.type].name}: ${DRIVES[DRIVE[v.type].drive]} привід${v.cut ? '. R: завести двигун' : ''}`); if (v.idle > 0) v.idle = 0;
@@ -1466,7 +1469,7 @@ export class World {
       if (data.v < 6) for (const i of ['map', 'compass']) { const it = this.make(i); if (!this.stow(q, it, false)) this.lost = [...this.lost ?? [], [it, q]]; } // раніше мапа й компас були завжди
     }
     for (const v of this.vehicles) if (VEHICLES[v.type].electric) for (const s of ['carb', 'gen', 'rad', 'plug']) delete v.att[s]; // колись «Тихоня» була гібридом
-    for (const v of this.vehicles) for (const s of slotsOf(v.type)) if (v.att[s] === undefined) v.att[s] = this.make(partFor(s)); for (const v of this.vehicles) for (const s of racksOf(v.type)) v.att[s] ??= null; // раніше двері, капот і двигун не були окремими речами
+    for (const v of this.vehicles) for (const s of slotsOf(v.type)) if (v.att[s] === undefined) v.att[s] = v.raw && isChair(s) ? null : this.make(partFor(s)); for (const v of this.vehicles) for (const s of racksOf(v.type)) v.att[s] ??= null; // раніше двері, капот і двигун не були окремими речами
     if (!this.life && (data.fleet ?? 0) < 6) for (const s of this.map.carSpots) if ((s.late === 6 || (s.late === 4 && (data.fleet ?? 0) < 5) || (s.late === 3 && (data.fleet ?? 0) < 4) || (s.late && (data.fleet ?? 0) < 3 && (!data.fleet || s.late === 2))) && !this.vehicles.some((v) => Math.hypot(v.x - s.x, v.z - s.z) < 7) && this.farFromPlayers(s.x, s.z, 7)) this.vehicles.push(makeCar(this, s, s.ready)); // збереження до появи нових авто
     this.yards = data.yards ?? {}; this.trains = (data.trains ?? []).map((t) => ({ ...t, live: false, crew: {} })); this.rides = (data.rides ?? []).filter((r) => RIDES[r.kind] && !RIDES[r.kind].rail); /* чит колись клав дрезину просто на землю, і гра зависала */ for (const q of [...this.players.values(), ...this.away.values()]) if (q.ride) dismount(this, q); for (const r of this.rides) r.crew = {};
     for (const [it, q] of this.lost ?? []) this.dropNear(q, it); delete this.lost;

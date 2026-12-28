@@ -78,7 +78,7 @@ import { deckOf, radioRange, srcOf } from '../sim/cabin.js';
 import { live as juiced } from '../sim/vehicles.js';
 import { TRIMS } from './cabin3d.js';
 import { CarRadio } from './carradio.js';
-import { Tube, TubePage, hasPage } from './tube.js';
+import { Film, Tube, TubePage, hasPage, whoseTube } from './tube.js';
 import { Voice } from './voice.js';
 import { ACTIONS, Bindings, KEYS, nameOf } from './bindings.js';
 import { Governor, SHADOWS, restore } from './settings.js';
@@ -87,6 +87,7 @@ import { portPlan } from '../sim/fluids.js';
 import { mhz } from '../sim/radio.js';
 import { HOWLERS } from '../sim/geography.js';
 import { fobCars, fobFor, ownCar, barred } from '../sim/carlock.js';
+import { aimPart, partWord } from '../sim/mechanic.js';
 import { agape, doorOpen, seatBy, seatOf, sitter } from '../sim/seats.js';
 import { kin } from '../sim/guard.js';
 import { myRadio } from './radio-ui.js';
@@ -131,6 +132,7 @@ const TALKS = { KeyY: 'near', Backquote: 'radio' }; // клавіші голос
 const input = new Input(canvas, {
   playing: () => mode === 'play', blur: () => voice.release(), up: (c) => { if (TALKS[c]) voice.key(TALKS[c], false); if (c === 'KeyE') useKey(false); if (c === 'KeyR') loadKey(false); if (c === 'KeyH' && conn.me.vehicle !== null) conn.act({ type: 'cabin', do: 'horn', n: 0 }); },
   style: (v) => { opts.shoulder = v; keep(); hud.say(v ? 'Від плеча' : 'Від бедра'); sound.click(0, 0.08); },
+  alt: () => { const it = conn.me.gear.carry; if (mode !== 'play' || open || it?.item !== 'keyfob' || conn.me.vehicle !== null) return false; useFob(it.car); return true; },
   unlock: () => { if (mode === 'play' && !open && conn.me.alive) setMode('menu'); },
   wheel: (d) => { // лише зброя зі швидких комірок
     const me = conn.me, l = me.hotbar.map((u, i) => [u, i]).filter(([u]) => u && ITEMS[hasItem(me, u)?.item]?.kind === 'weapon'); if (!l.length || me.vehicle !== null) return;
@@ -151,7 +153,7 @@ const input = new Input(canvas, {
     if (open && !(open === 'car' && ['KeyF', 'KeyH', 'KeyV', 'KeyE'].includes(c))) { if (open === 'inv') hud.inv.key(c); return; }
     if (/^Digit[1-8]$/.test(c)) conn.act({ type: 'hot', i: +c[5] - 1 }); else if (c === 'KeyV' && (conn.me.vehicle !== null || conn.me.ride)) third = !third;
     else if (c === 'KeyH') { if (conn.me.vehicle !== null) conn.act({ type: 'cabin', do: 'horn', n: 1 }); }
-    else { if (c === 'KeyE' && useKey(true)) return; if (c === 'KeyR') return loadKey(true); const a = { KeyE: 'interact', KeyF: 'light', KeyG: 'drop', KeyT: 'throw', KeyX: 'holster', KeyB: 'check', KeyN: 'nv', KeyZ: 'mode' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
+    else { if (c === 'KeyE' && useKey(true)) return; if (c === 'KeyR') return loadKey(true); const a = { KeyE: 'interact', KeyF: 'light', KeyG: 'drop', KeyT: 'throw', KeyX: 'holster', KeyB: 'check', KeyN: 'nv', KeyZ: 'mode', KeyU: 'part' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
   },
 }, binds);
 voice.onMode = (m) => { opts.voice = m; keep(); };
@@ -170,7 +172,7 @@ function posing(w) {
   const { yaw, lift } = hud.paint, D = VEHICLES[v.type], y = v.y + D.h * 0.55, cy = Math.cos(lift), dx = Math.sin(yaw) * cy, dy = Math.sin(lift), dz = Math.cos(yaw) * cy, far = D.len * 1.12, hit = w.map.col.raycast(v.x, y + 0.6, v.z, dx, dy, dz, far), l = Math.max(2.6, hit ? hit.t - 0.3 : far);
   camera.position.set(v.x + dx * l, y + dy * l, v.z + dz * l); camera.position.y = Math.max(camera.position.y, w.map.terrain.height(camera.position.x, camera.position.z) + 0.3); camera.lookAt(v.x, y, v.z); camera.fov = 52; camera.setViewOffset(innerWidth, innerHeight, -Math.min(200, innerWidth * 0.13), 0, innerWidth, innerHeight);
 }
-/** Пульт брелка: ЛКМ, коли він у руках. */
+/** Пульт брелка: ПКМ, коли він у руках (ЛКМ одразу замикає чи відмикає). */
 function useFob(uid = null) { const me = conn.me, w = conn.world; if (!fobCars(w, me).length) { hud.say('Ключа-брелока немає. Його дає замок із сигналізацією, поставлений на авто'); return; } if (uid !== null) hud.keys.sel = uid; setOpen('fob'); sound.click(0, 0.12); }
 /** E: коротко кладе в інвентар (тіло: обшук, вогнище: підкинути чи смажити), довго бере в руки (тіло: розбирає ножем, вогнище: відкриває його вікно). true, якщо чекаємо на відпускання. */
 function useKey(down) {
@@ -277,17 +279,22 @@ function begin(turn) { started = true; if (turn) { face(); hud.sig = {}; } sound
 function setMode(m) {
   mode = m; waiting = null; if (m === 'menu') pausedAt = performance.now(); if (tuning) closeSettings(); menu.hidden = m !== 'menu'; hud.hud.hidden = m === 'menu'; if (m === 'menu') { open = null; hud.open(null); sound.motors.update(conn.world, null, null, false); sound.road(0, true, 0, 0, false); hud.$('dead').hidden = true; hud.sig = {}; input.setActive(false); if (started) conn.save(); drawMenu(); } else input.setActive(conn.me.alive);
 }
-const tube = hasPage() ? new TubePage(document.body, (a) => conn.act(a), (k) => { if (k === 'F11') window.desktop.full(); else if (open === 'car') { setOpen(null); document.activeElement?.blur?.(); } }) : new Tube(document.body, (a) => conn.act(a)), CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]], corner = new THREE.Vector3(); ui.before(tube.box); hud.car.web = (w) => tube.go?.(w);
-let tubeCar = null; const loudness = (r) => opts.volume * (opts.v_radio ?? 1) * (0.06 + 0.94 * (r.vol / 10) ** 1.5); // tubeCar: у чиїй магнітолі зараз ютуб
-/** Ролик із магнітоли: у меню авто на місці екрана, а в авто з монітором лежить просто на ньому. */
+const tube = hasPage() ? new TubePage(document.body, (a) => conn.act(a), (k) => { if (k === 'F11') window.desktop.full(); else if (open === 'car') { setOpen(null); document.activeElement?.blur?.(); } }) : new Tube(document.body, (a) => conn.act(a)), CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]], corner = new THREE.Vector3(); ui.before(tube.box); hud.car.web = (w, text) => tube.go?.(w, text); const film = new Film(document.body); ui.before(film.box);
+let tubeCar = null, tubeLast = null; const loudness = (r) => opts.volume * (opts.v_radio ?? 1) * (0.06 + 0.94 * (r.vol / 10) ** 1.5); // tubeCar: у чиїй магнітолі зараз ютуб
+/** Кути монітора авто на екрані або null, коли його не видно. */
+function monitor(car, me, third) {
+  const m = cars.get(car.uid); if (mode !== 'play' || open || third || me.board || !m || TRIMS[car.type].era !== 'new') return null; const s = m.screens[1]; s.updateWorldMatrix(true, false); const { width, height } = s.geometry.parameters, W = innerWidth, H = innerHeight;
+  const quad = CORNERS.map(([x, y]) => { corner.set(x * width / 2, y * height / 2, 0.001).applyMatrix4(s.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (corner.z > -0.06) return null; corner.applyMatrix4(camera.projectionMatrix); return [(corner.x + 1) / 2 * W, (1 - corner.y) / 2 * H]; }), on = (i, a, b) => quad.some((q) => q && q[i] > a && q[i] < b); return quad.includes(null) || !on(0, 0, W) || !on(1, 0, H) ? null : quad;
+}
+/** Ролик із магнітоли чують усі поруч, хто б його не ввімкнув. У салоні його видно: у меню авто на місці екрана, а в авто з монітором просто на ньому. Відійшли далеко: сторінка грає далі без звуку, доки магнітолу не вимкнуть. */
 function clip(w, me, car, third, dt) {
-  if (!car && started && tubeCar !== null) { // вийшли: ролик у магнітолі грає далі, доки її не вимкнуть, і тихшає з відстанню
-    const v = w.vehicles.find((q) => q.uid === tubeCar), r = v && juiced(v) ? deckOf(v) : null; if (!r?.on || srcOf(r) !== 'tube') { tubeCar = null; return tube.update(null); } const wide = !!(agape(v) || v.open?.win), h = radio.hear(v, radioRange(v), false, wide);
-    return tube.update(r, w.ticks ?? 0, { mine: tube.mine, volume: opts.away && !document.hasFocus() ? 0 : loudness(r) * h.k * (wide ? 1 : 0.75), air: h, uid: v.uid }, dt);
-  }
-  const r = started && me.alive && car && juiced(car) ? deckOf(car) : null; if (!r?.on || srcOf(r) !== 'tube') { tubeCar = null; return tube.update(null); } tubeCar = car.uid; const m = cars.get(car.uid), rect = mode === 'play' && open === 'car' ? hud.car.screen() : null; let quad = null;
-  if (!rect && mode === 'play' && !open && !third && !me.board && m && TRIMS[car.type].era === 'new') { const s = m.screens[1]; s.updateWorldMatrix(true, false); const { width, height } = s.geometry.parameters, W = innerWidth, H = innerHeight; quad = CORNERS.map(([x, y]) => { corner.set(x * width / 2, y * height / 2, 0.001).applyMatrix4(s.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (corner.z > -0.06) return null; corner.applyMatrix4(camera.projectionMatrix); return [(corner.x + 1) / 2 * W, (1 - corner.y) / 2 * H]; }); const on = (i, a, b) => quad.some((q) => q && q[i] > a && q[i] < b); if (quad.includes(null) || !on(0, 0, W) || !on(1, 0, H)) quad = null; }
-  const mine = car.driver === me.id || (car.driver === null && Object.values(car.riders ?? {})[0] === me.id); tube.update(r, w.ticks ?? 0, { mine, volume: opts.away && !document.hasFocus() ? 0 : loudness(r), spot: rect ? { rect } : quad ? { quad } : null, uid: car.uid }, dt);
+  const ear = sound.ear ?? me, on = started ? w.vehicles.filter((v) => v.radio?.on && srcOf(v.radio) === 'tube' && juiced(v)).map((v) => ({ v, uid: v.uid, d: Math.hypot(v.x - ear.x, v.z - ear.z), range: radioRange(v), vid: v.radio.vid })) : [], inside = me.alive && car ? car.uid : null;
+  const rect = inside !== null && mode === 'play' && open === 'car' ? hud.car.screen() : null, el = inside !== null ? CarRadio.film(inside) : null, quad = !rect && inside !== null && (el || on.some((q) => q.uid === inside)) ? monitor(car, me, third) : null, spot = rect ? { rect } : quad ? { quad } : null; film.update(el, spot);
+  if (!started) { tubeCar = tubeLast = null; return tube.update(null); }
+  if (tubeCar !== null && !on.some((q) => q.uid === tubeCar) && w.vehicles.some((v) => v.uid === tubeCar)) tubeCar = null; tubeCar = whoseTube(on, inside, tubeCar); if (tubeCar === null) { tubeLast = null; return tube.update(null); }
+  const v = on.find((q) => q.uid === tubeCar)?.v, quiet = opts.away && !document.hasFocus(); if (!v) return tube.update(tubeLast, w.ticks ?? 0, { mine: false, volume: 0, uid: tubeCar }, dt); // авто вже так далеко, що його немає у світі гравця
+  const r = (tubeLast = v.radio), first = Object.values(v.riders ?? {})[0]; if (v.uid === inside) return tube.update(r, w.ticks ?? 0, { mine: v.driver === me.id || (v.driver === null && first === me.id), volume: quiet ? 0 : loudness(r), spot, uid: v.uid }, dt);
+  const wide = !!(agape(v) || v.open?.win), h = radio.hear(v, radioRange(v), false, wide); tube.update(r, w.ticks ?? 0, { mine: r.by === me.id && v.driver === null && first === undefined, volume: quiet ? 0 : loudness(r) * h.k * (wide ? 1 : 0.75), air: h, uid: v.uid }, dt);
 }
 function setOpen(o) { if (o === 'radio' && !myRadio(conn.me)) o = open; if (o === 'map' && !has(conn.me, 'map')) o = open; open = o; hud.open(o); input.wheel = o === 'car'; input.setActive(!o && conn.me.alive); }
 /** Справжній розмір кадру: чіткість із налаштувань і те, на скільки її зараз знизив governor. */
@@ -397,7 +404,7 @@ function handle(e) {
     case 'keypad': if (mine) { const f = w0().forts.find((q) => q.id === e.id); if (f) { hud.keys.aim(w0(), me, f); setOpen('lock'); sound.key(); } } break;
     case 'locked': if (mine) { sound.code(e.ok); if (e.ok && open === 'lock') setOpen(null); } break;
     case 'asked': if (mine) { sound.click(0, 0.16); hud.say(`${e.name} ${TITLES[e.kind]}. Відповісти: ${binds.name('KeyO')}`); } break; case 'duel': if (mine) { sound.click(0, 0.2); if (e.do === 'start') { setOpen(null); hud.say(`${e.name}: готуйся! До бою ${e.in} секунд`); setTimeout(() => { hud.say('Бій!'); sound.horn?.(); }, e.in * 1000); } else hud.say(e.win ? 'Перемога!' : 'Поразка. Живий, і то добре'); } break;
-    case 'fob': if (mine) useFob(e.uid); break;
+    case 'fobbeep': if (mine) sound.pager(); break;
     case 'paintbox': if (mine) { const v = w0().vehicles.find((q) => q.uid === e.uid); if (v) { hud.paint.aim(v, Math.atan2(me.x - v.x, me.z - v.z)); setOpen('paint'); sound.click(0, 0.12); } } break;
     case 'rig': if (mine && !open) { setOpen('radio'); sound.click(0, 0.12); } break;
     case 'buzz': sound.buzz(e, e.loud); if (Math.hypot(e.x - me.x, e.z - me.z) < 3) shake = Math.min(1, shake + 0.12); break;
@@ -588,7 +595,8 @@ function frame(now) {
     const mix = f?.kind === 'loot' ? combos(w, me, f.ref.it)[0] : null;
     const chair = car && !open && !third && !me.board && !me.action && me.held === null && car.driver !== me.id ? w.findInteract(me)?.seat : null;
     const prompt = chair ? `<kbd>E</kbd>Пересісти: ${seatOf(car.type, chair).name}` : me.swim === 2 && f?.kind === 'pond' ? '' : me.haul ? '<kbd>E</kbd>Відпустити' : f?.kind === 'mate' ? `<kbd>E</kbd>Поставити на ноги: ${esc(f.ref.name ?? 'друг')}${has(me, 'bandage') ? '' : ', без бинта рана кровитиме'}</span><span class="sub">тримай <kbd>E</kbd>тягти в укриття` : me.action?.type === 'fish' ? me.action.fight ? '' : `<kbd>E</kbd>${me.action.on ? 'Підсікти!' : 'Змотати вудку'}${me.action.spin && !me.action.on ? '</span><span class="sub">тримай ЛКМ: вести блешню' : ''}` : !f ? me.wire ? `Дроту лишилося ${Math.floor(leftOf(w, me))} м` : climbWord(w, me) : f.kind === 'car' && f.ref.att.seat === null ? `<kbd>Tab</kbd>Збирати: ${VEHICLES[f.ref.type].name}` : `<kbd>E</kbd>${f.kind === 'folk' ? TRADERS[f.ref.kind] && !f.ref.man ? `Торгувати: ${f.ref.name}, ${TRADERS[f.ref.kind].name.toLowerCase()}` : `Поговорити: ${f.ref.name}${f.ref.side ? `, ${SIDES[f.ref.side].one.toLowerCase()}` : ''}` : f.kind === 'loot' && f.ref.it.armed ? trapWord(f.ref.it, me) : f.kind === 'ride' ? rideWord(f.ref, me, w) : f.kind === 'tow' ? towWord(w, me, f) : f.kind === 'wire' ? wireWord(w, me, f) : f.kind === 'bank' ? 'Особистий сховок' : f.kind === 'leaf' ? (f.ref.shut ? 'Відчинити двері' : 'Зачинити двері') : f.kind === 'lab' ? labWord(w, me, f.ref) : f.kind === 'fort' ? `${fortWord(w, f.ref)}${ours(w, f.ref) ? `</span><span class="sub">тримай <kbd>E</kbd>розібрати` : ''}` : f.kind === 'lock' ? f.ref.lock === 'new' ? 'Кодовий замок: задати код' : 'Кодовий замок' : f.kind === 'ward' ? 'Приватна територія: набрати код' : f.kind === 'crate' ? `Відкрити: ${f.ref.name.toLowerCase()}` : f.kind === 'animal' ? `Розібрати: ${SPECIES[f.ref.type].name}` : f.kind === 'body' ? `Обшукати: ${f.ref.body ? bodyName(f.ref, me) : `${f.ref.name ?? KINDS[f.ref.kind].name}, ${jobName(f.ref)}`}${f.ref.side || f.ref.body ? '' : '</span><span class="sub">тримай <kbd>E</kbd>розібрати ножем'}` : f.kind === 'fire' && f.ref.gas ? `${hobWord(f.ref)}</span><span class="sub">тримай <kbd>E</kbd>балон, посуд` : f.kind === 'fire' ? `${f.ref.fuel > 0 ? w.rawFood(me) ? `Смажити: ${ITEMS[w.rawFood(me).item].name}` : 'Підкинути у вогонь' : 'Розпалити'}</span><span class="sub">тримай <kbd>E</kbd>посуд, модулі, каміння` : f.kind === 'bush' ? w.pickedOf(f.ref.id) >= FORAGE.bush.max ? 'Кущ обламано' : 'Зламати палицю' : f.kind === 'rock' ? w.pickedOf(f.ref.id) >= FORAGE.rock.max ? 'Дрібного каміння вже немає' : 'Набрати каміння' : f.kind === 'stash' ? `Копати: ${STASHES[f.ref.kind].name.toLowerCase()}` : f.kind === 'yard' ? yardAction(w, me, f.ref).text : f.kind === 'plot' ? plotAction(me, f.ref.bed, f.ref.i, airAt(w) < 1).text : f.kind === 'wild' ? `Зібрати: ${ITEMS[f.ref.item].name.toLowerCase()}` : isFruit(f.kind) ? w.bare(f.ref.id) ? 'Плоди вже зібрано' : `Зірвати: ${ITEMS[FORAGE[f.kind].item].name.toLowerCase()}` : f.kind === 'well' ? (w.canFill(me) ? 'Набрати води' : 'Пити з криниці') : f.kind === 'bed' ? me.sit ? 'Заснути тут</span><span class="sub"><kbd>W</kbd>встати' : REST[f.ref.kind].lie ? 'Лягти спати' : 'Сісти' : f.kind === 'pond' && ITEMS[me.gear.carry?.item]?.test ? 'Закинути вудку' : f.kind === 'pond' ? (true ? has(me, 'chlorine') ? 'Знезаразити воду й напитися' : 'Напитися: вода брудна' : 'Морська вода солона') : f.kind === 'ladder' ? 'Лізти драбиною</span><span class="sub"><kbd>W</kbd>вгору <kbd>S</kbd>вниз <kbd>Пробіл</kbd>відпустити' : f.kind === 'box' ? `${w.boxes.has(f.ref.id) ? 'Відчинити' : 'Обшукати'}: ${boxTitle(f.ref)}${TAPS[f.ref.kind] && !f.ref.ruin ? '</span><span class="sub">тримай <kbd>E</kbd>відкрити кран' : ''}` : f.kind === 'tap' ? `${TAPS[f.ref.kind]}: ${w.canFill(me) ? 'набрати води' : 'напитися'}` : f.kind === 'pump' ? 'Заправити авто поруч' : f.kind === 'port' ? portWord(me, f) : f.kind === 'car' ? carWord(f) : `${ITEMS[f.ref.it.item].kind === 'box' ? 'Відкрити: ' : ''}${name(f.ref)}</span><span class="sub">тримай <kbd>E</kbd>в руки${mix ? ` <kbd>Q</kbd>${mix.ok ? mix.name : `${mix.name}. ${mix.why}`}` : ''}`}`; hud.$('prompt').style.setProperty('--hold', Math.max(holdKey(dt), holdLoad(dt)));
-    hud.holding = me.down > 0 && !open && input.keys.has('Space'); hud.inside = !!car && !third; hud.update(w, me, dt, { prompt: binds.text(f?.kind === 'car' && prompt.includes('class="sub"') && climbWord(w, me) ? `${prompt} <kbd>Space</kbd>залізти` : prompt), scope: scoped, t, car, lastCar });
+    const spot = me.alive && !open && !car && !me.action && !me.ride ? aimPart(w, me) : null, job = spot && !barred(me, spot.v) ? partWord(w, me, spot) : null, wrenchWord = job ? `</span><span class="sub"><kbd>U</kbd>${job.on ? 'поставити' : 'зняти'}: ${job.name.toLowerCase()}${job.bad ? `. ${job.bad}` : ''}` : '';
+    hud.holding = me.down > 0 && !open && input.keys.has('Space'); hud.inside = !!car && !third; hud.update(w, me, dt, { prompt: binds.text(f?.kind === 'car' && prompt.includes('class="sub"') && climbWord(w, me) ? `${prompt} <kbd>Space</kbd>залізти` : prompt) + binds.text(wrenchWord), scope: scoped, t, car, lastCar });
   }
 }
 map.focus([VIEW], 99); scenery.build(9e9); // перший краєвид складаємо, поки видно напис

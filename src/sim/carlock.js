@@ -8,7 +8,9 @@ import { VEHICLES, carDistance, carTrouble, live } from './vehicles.js';
 
 /*
  * Замок із сигналізацією (річ caralarm), ключ-брелок (keyfob, it.car: номер авто), кришки, вікна й запуск двигуна здалеку.
- * v.alarm: { on, owner }: on замкнено. Замкнене не відчинити нікому, і господарю теж, доки не натиснеш на брелок: двері, кришки й nearbyCars питають barred(). Новий брелок робить механік (trade.js).
+ * v.alarm: { on, owner, mute }: on замкнено, mute: замок без сигналізації (кнопка «Сигналізація» на пульті).
+ * Замкнене авто кричить від кожного удару й кожної спроби відчинити, байдуже чиєї, а брелок пищить, доки кричить сирена, хоч би де був господар. Брелок у руках: ЛКМ замикає й відмикає, ПКМ відкриває пульт.
+ * Замкнене не відчинити нікому, і господарю теж, доки не натиснеш на брелок: двері, кришки й nearbyCars питають barred(). Новий брелок робить механік (trade.js).
  * v.siren: скільки ще кричить, v.flash: блимає поворотами, v.idle: скільки ще крутиться двигун без водія, v.open: { hood, trunk, win } що відчинено.
  * Дія car: { do, uid }: uid авто з брелка; без uid те, у якому сидиш чи біля якого стоїш. Дорогі авто з remote у VEHICLES заводяться з брелка.
  */
@@ -30,12 +32,14 @@ export const airy = (v) => !!v.open?.win;
 
 const at = (v, more) => ({ x: v.x, y: v.y + 0.9, z: v.z, ...more });
 /** Сирена: чує вся околиця, а господар дізнається, де б він не був. */
-export function trip(world, v, p = null) {
-  if (!v.alarm || !live(v)) return; const fresh = !(v.siren > 0); v.siren = ALARM.siren; if (!fresh) return; world.emit({ type: 'siren', ...at(v) }); world.noise(v.x, v.z, ALARM.noise, p);
-  for (const o of world.players.values()) if (o !== p && ownCar(o, v)) { world.say(o, `Сигналізація: ${VEHICLES[v.type].name}, ${Math.round(Math.hypot(o.x - v.x, o.z - v.z))} м`); world.emit({ type: 'geiger', player: o.id }); }
+export function trip(world, v, p = null, force = false) {
+  if (!v.alarm || !live(v) || (v.alarm.mute && !force)) return; const fresh = !(v.siren > 0); v.siren = ALARM.siren; if (!fresh) return; world.emit({ type: 'siren', ...at(v) }); world.noise(v.x, v.z, ALARM.noise, p);
+  for (const o of world.players.values()) if (o !== p && ownCar(o, v)) world.say(o, `Сигналізація: ${VEHICLES[v.type].name}, ${Math.round(Math.hypot(o.x - v.x, o.z - v.z))} м`); page(world, v);
 }
+/** Брелоки цього авто пищать у кишенях господарів. */
+function page(world, v) { for (const o of world.players.values()) if (fobFor(o, v)) world.emit({ type: 'fobbeep', player: o.id }); }
 /** Удар або влучання в замкнене авто. */
-export const jolt = (world, v, by) => { if (locked(v) && !(by?.gear && ownCar(by, v))) trip(world, v, by?.gear ? by : null); };
+export const jolt = (world, v, by) => { if (locked(v)) trip(world, v, by?.gear && !ownCar(by, v) ? by : null); };
 
 /** Кришка: відчинити чи зачинити. */
 function lid(world, v, s) { const O = (v.open ??= {}); if (!v.att[s]) return false; if (O[s]) delete O[s]; else O[s] = true; world.emit({ type: 'lid', ...at(v), part: s, open: !!O[s], big: true }); world.noise(v.x, v.z, 9); return true; }
@@ -62,13 +66,14 @@ export function carAct(world, p, a) {
     case 'lock': {
       if (!own) return say('На цьому авто немає твого замка'); if (v.siren > 0) { v.siren = 0; chirp(1); return say(`${name}: сирену вимкнено`); }
       if (!v.alarm.on && !sits && inside(v)) return say('У салоні хтось сидить'); if (!v.alarm.on && v.att[driverDoor(v)] === null) return say('Без дверей водія не замкнути');
-      v.alarm.on = !v.alarm.on; if (v.alarm.on && v.open) v.open = {}; const ran = v.alarm.on && !sits && v.idle > 0; if (ran) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } if (v.alarm.on && !sits) hush(v); chirp(v.alarm.on ? 1 : 2); say(`${name}: ${v.alarm.on ? `замкнено${ran ? ', двигун заглушено' : ', вікна й двері зачинено'}` : 'відімкнено'}`); return;
+      v.alarm.on = !v.alarm.on; if (v.alarm.on && v.open) v.open = {}; const ran = v.alarm.on && !sits && v.idle > 0; if (ran) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } if (v.alarm.on && !sits) hush(v, false); chirp(v.alarm.on ? 1 : 2); say(`${name}: ${v.alarm.on ? `замкнено${ran ? ', двигун заглушено' : ', вікна й двері зачинено'}` : 'відімкнено'}`); return;
     }
     case 'win': { if (v.att.doorL === null && v.att.doorR === null) return say('Немає дверей із вікнами'); if (!live(v)) return say('Склопідіймачам потрібен заряджений акумулятор'); const O = (v.open ??= {}); if (O.win) delete O.win; else O.win = true; world.emit({ type: 'window', ...at(v), open: !!O.win }); if (far) chirp(1); return; }
     case 'reel': return runWinch(world, p, v, a.n === 1 ? 1 : a.n === -1 ? -1 : 0);
     case 'hood': case 'trunk': if (a.do === 'hood' && !VEHICLES[v.type].hood) return say('Двигун у цього авто під сидінням'); if (Math.abs(v.speed) > 1) return say('Спершу зупинись'); if (!lid(world, v, a.do)) say(a.do === 'hood' ? 'Капота немає' : 'Кришки немає'); else if (far) v.flash = 0.5; return;
     case 'find': if (!own) return; v.flash = 3; world.emit({ type: 'chirp', ...at(v), n: 3, loud: true }); world.noise(v.x, v.z, ALARM.find, p); return say(`${name}: ${Math.round(d)} м`);
-    case 'panic': if (!own) return; if (v.siren > 0) { v.siren = 0; chirp(1); } else trip(world, v, p); return;
+    case 'panic': if (!own) return; if (v.siren > 0) { v.siren = 0; chirp(1); } else trip(world, v, p, true); return;
+    case 'guard': if (!own) return; v.alarm.mute = !v.alarm.mute; if (v.alarm.mute) v.siren = 0; else v.flash = 1; if (!v.alarm.mute) chirp(1); return say(`${name}: сигналізацію ${v.alarm.mute ? 'вимкнено, замок лишився' : 'увімкнено: діє, коли авто замкнено'}`);
     case 'engine': {
       if (!own) return; if (v.idle > 0) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); return say(`${name}: двигун заглушено`); }
       const bad = remoteTrouble(v); if (bad) return say(`${name}: ${bad.replace(/^./, (c) => c.toLowerCase())}`); v.idle = ALARM.idle; spark(v); v.flash = 1; world.emit({ type: 'start', ...at(v), kind: v.type }); world.noise(v.x, v.z, 30, p); return say(`${name}: двигун працює, салон гріється`);
@@ -81,7 +86,7 @@ export function stepCars(world, dt) {
   if ((world.alarmIn = (world.alarmIn ?? 0) - dt) > 0) return; const step = 0.25; world.alarmIn += step;
   for (const v of world.vehicles) {
     stepCabin(world, v, step); if (v.flash > 0) v.flash = Math.max(0, v.flash - step);
-    if (v.siren > 0) { const was = v.siren; v.siren = !live(v) ? 0 : Math.max(0, was - step); if (Math.floor(was / 3) !== Math.floor(v.siren / 3)) world.noise(v.x, v.z, ALARM.noise); }
+    if (v.siren > 0) { const was = v.siren; v.siren = !live(v) ? 0 : Math.max(0, was - step); if (Math.floor(was / 3) !== Math.floor(v.siren / 3)) world.noise(v.x, v.z, ALARM.noise); if (v.siren > 0 && Math.floor(was / ALARM.page) !== Math.floor(v.siren / ALARM.page)) page(world, v); }
     if (v.idle > 0) { const was = v.idle; v.idle = Math.max(0, was - step); v.fuel = Math.max(0, v.fuel - ALARM.burn * step); if (v.driver !== null) v.idle = 0; else if (!v.idle || carTrouble(v)) { v.idle = 0; world.emit({ type: 'stall', ...at(v) }); } else if (Math.floor(was) !== Math.floor(v.idle)) world.noise(v.x, v.z, 14); }
     stepFluids(world, v, step);
     if (v.open && Math.abs(v.speed) > ALARM.shut) for (const s of ['hood', 'trunk']) if (v.open[s]) lid(world, v, s);

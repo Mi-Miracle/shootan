@@ -25,7 +25,7 @@ export class Input {
     // коліщатко й бокові кнопки миші теж можуть бути клавішами
     const side = (e) => (e.button === 1 || e.button > 2 ? binds.back.get(`Mouse${e.button}`) : null);
     addEventListener('mousedown', (e) => { const c = side(e); if (!c || !on.playing()) return; e.preventDefault(); this.keys.add(c); on.key(c); }); addEventListener('mouseup', (e) => { const c = side(e); if (!c) return; if (on.playing()) e.preventDefault(); this.keys.delete(c); on.up?.(c); });
-    addEventListener('mousedown', (e) => { if (!this.active) return; if (!this.locked && !this.dragLook) { this.lock(); if (performance.now() - this.since > 1500) return; } if (e.button === 0) this.fire = true; if (e.button === 2) this.ads = this.tapAim ? !this.ads : true; });
+    addEventListener('mousedown', (e) => { if (!this.active) return; if (!this.locked && !this.dragLook) { this.lock(); if (performance.now() - this.since > 1500) return; } if (e.button === 0) this.fire = true; if (e.button === 2 && !on.alt?.()) this.ads = this.tapAim ? !this.ads : true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false; if (e.button === 2 && !this.tapAim) this.ads = false; });
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('wheel', (e) => this.active && on.wheel(Math.sign(e.deltaY)), { passive: true });

@@ -17,7 +17,11 @@ export const WAVES = [
   { id: 'news', f: 884, name: 'Вісті Зони' }, { id: 'folk', f: 912, name: 'Поліська хвиля' }, { id: 'synth', f: 956, name: 'Траса 80' },
   { id: 'rock', f: 991, name: 'Бункер рок' }, { id: 'dance', f: 1034, name: 'Дискач' }, { id: 'quiet', f: 1070, name: 'Тихий ефір' },
 ];
-export const SOURCES = ['fm', 'tape', 'net', 'tube'];
+export const SOURCES = ['fm', 'tape', 'net', 'tube', 'open'];
+/** Черга вільної музики (джерело open): лежить у самій магнітолі, тому грає всім однаково й тоді, коли в авто нікого немає. Назви чужі: на екран лише як текст. */
+export function queueOf(list) {
+  if (!Array.isArray(list)) return []; return list.filter((q) => q && typeof q.id === 'string' && /^[A-Za-z0-9]{3,16}$/.test(q.id)).slice(0, CABIN.queue).map((q) => ({ id: q.id, name: String(q.name ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 90), len: Math.max(1, Math.min(7200, Math.round(+q.len) || CABIN.track)) }));
+}
 /** Стан магнітоли; доки її не чіпали, станція залежить від авто. */
 export const deckOf = (v) => v.radio ?? { on: false, st: 1 + Math.floor((v.color ?? 0) * 997) % (WAVES.length - 1), vol: 4 };
 export const srcOf = (r) => SOURCES[r.src ?? 0] ?? 'fm';
@@ -39,7 +43,8 @@ export const odometer = (v) => 21000 + Math.floor((v.color ?? 0) * 260000) + (v.
 
 const at = (v, more) => ({ x: v.x, y: v.y + 0.9, z: v.z, ...more });
 export function cabinAct(world, p, a) {
-  const v = world.carOf(p); if (!v || (v.driver !== p.id && !['radio', 'dome'].includes(a.do))) return; const say = (t) => world.say(p, t), power = live(v), click = () => world.emit({ type: 'click', player: p.id });
+  // Хто ввімкнув ролик, той і далі ним керує, навіть коли вийшов: наступний ролик має дійти до всіх
+  const v = world.carOf(p) ?? (a.do === 'radio' && a.what === 'tube' ? world.vehicles.find((q) => q.uid === a.uid && q.radio?.on && q.radio.by === p.id && srcOf(q.radio) === 'tube') : null); if (!v || (v.driver !== p.id && !['radio', 'dome'].includes(a.do))) return; const say = (t) => world.say(p, t), power = live(v), click = () => world.emit({ type: 'click', player: p.id });
   if (a.do === 'horn') { if (a.n && power && !v.horn) { v.horn = true; v.hornT = CABIN.horn; world.noise(v.x, v.z, CABIN.hornNoise, p); } else if (!a.n && v.horn) v.horn = false; return; }
   if (a.do === 'engine') {
     if (v.cut) { const bad = carTrouble(v); if (bad) return say(bad); v.cut = false; spark(v); world.emit({ type: 'start', ...at(v), kind: v.type }); world.noise(v.x, v.z, 30, p); } else { if (carTrouble(v)) return say(carTrouble(v)); v.cut = true; v.throttle = 0; world.emit({ type: 'stall', ...at(v) }); } return;
@@ -56,14 +61,15 @@ export function cabinAct(world, p, a) {
       const r = (v.radio ??= deckOf(v)), n = Number.isFinite(a.n) ? Math.round(a.n) : 0;
       if (a.what === 'power') { r.on = !r.on; r.t0 = world.ticks ?? 0; } else if (a.what === 'vol') r.vol = Math.max(1, Math.min(10, n)); else if (a.what === 'st') { r.st = Math.max(0, Math.min(WAVES.length - 1, n)); r.src = 0; r.on = true; }
       else if (a.what === 'src') { r.src = Math.max(0, Math.min(SOURCES.length - 1, n)); r.t0 = world.ticks ?? 0; r.on = true; } else if (a.what === 'tape') { r.src = 1; r.tr = Math.max(0, Math.min(1999, n)); r.t0 = world.ticks ?? 0; r.on = true; } else if (a.what === 'net') { r.src = 2; r.net = Math.max(0, Math.min(499, n)); r.on = true; }
-      else if (a.what === 'tube') { if (typeof a.id !== 'string' || !/^[\w-]{11}$/.test(a.id)) return; r.src = 3; r.vid = a.id; r.t0 = world.ticks ?? 0; r.on = true; } // ролик: лише номер
+      else if (a.what === 'tube') { if (typeof a.id !== 'string' || !/^[\w-]{11}$/.test(a.id)) return; r.src = 3; r.vid = a.id; r.by = p.id; r.t0 = world.ticks ?? 0; r.on = true; } // ролик: лише номер
+      else if (a.what === 'open') { const q = queueOf(a.list); if (!q.length) return; r.src = 4; r.q = q; r.tr = Math.max(0, Math.min(q.length - 1, n)); r.mix = 0; r.t0 = world.ticks ?? 0; r.on = true; } else if (a.what === 'song') { if (!r.q?.length) return; r.src = 4; r.tr = Math.max(0, Math.min(r.q.length - 1, n)); r.t0 = world.ticks ?? 0; r.on = true; }
       else if (a.what === 'mix') { r.mix = r.mix ? 0 : 1 + Math.floor((world.ticks ?? 0) * 60) % 9973; r.tr = Math.max(0, Math.min(1999, n)); r.t0 = world.ticks ?? 0; } else if (a.what === 'step') { r.st = (r.st + (n < 0 ? -1 : 1) + WAVES.length) % WAVES.length; r.on = true; } else return;
       if (a.what !== 'vol') v.newsT = 1.5; return click();
     }
   }
 }
-/** Знову сів за кермо чи замкнув авто: що скидається. */
-export function hush(v) { v.horn = false; v.blink = v.blink === 'H' ? 'H' : null; if (v.radio) v.radio.on = false; v.lights = v.high = v.dome = false; if (v.beacon) v.beacon = 0; }
+/** Сів акумулятор або авто замкнули: що скидається. Замкнене грає далі (music: false), доки магнітолу не вимкнуть. */
+export function hush(v, music = true) { v.horn = false; v.blink = v.blink === 'H' ? 'H' : null; if (v.radio && music) v.radio.on = false; v.lights = v.high = v.dome = false; if (v.beacon) v.beacon = 0; }
 
 /** Стартер забирає трохи заряду. */
 export const spark = (v) => { if (v.att.battery) v.att.battery.charge = Math.max(0, chargeOf(v) - BATTERY.start); };

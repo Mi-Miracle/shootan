@@ -8,7 +8,7 @@ import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileS
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HERE = dirname(fileURLToPath(import.meta.url)), AUDIO = { '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.wav': 'audio/wav', '.webm': 'audio/webm' };
+const HERE = dirname(fileURLToPath(import.meta.url)), AUDIO = { '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.opus': 'audio/ogg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.wav': 'audio/wav', '.webm': 'video/webm', '.mp4': 'video/mp4', '.m4v': 'video/mp4' };
 const FRESH = 4000, KEEP = 512 * 1024, LISTENERS = 24, WARM = 24, IDLE = 90000, MOST = 2000;
 
 // ---------- тривалість ----------
@@ -36,7 +36,7 @@ function mp4(at, size) {
 /** Скільки секунд триває запис. 0: не розібрали. */
 export function lengthOf(file) {
   let fd; try {
-    fd = openSync(file, 'r'); const size = statSync(file).size, at = (o, n) => { const b = Buffer.alloc(n); const k = readSync(fd, b, 0, n, o); return k < n && n > 1000 ? b.subarray(0, k) : b; }, read = { '.mp3': mp3, '.wav': wav, '.ogg': ogg, '.oga': ogg, '.opus': ogg, '.flac': flac, '.m4a': mp4 }[extname(file).toLowerCase()];
+    fd = openSync(file, 'r'); const size = statSync(file).size, at = (o, n) => { const b = Buffer.alloc(n); const k = readSync(fd, b, 0, n, o); return k < n && n > 1000 ? b.subarray(0, k) : b; }, read = { '.mp3': mp3, '.wav': wav, '.ogg': ogg, '.oga': ogg, '.opus': ogg, '.flac': flac, '.m4a': mp4, '.mp4': mp4, '.m4v': mp4 }[extname(file).toLowerCase()];
     const s = read ? read(at, size) : 0; return Number.isFinite(s) && s > 0 && s < 86400 ? Math.round(s * 100) / 100 : 0;
   } catch { return 0; } finally { if (fd !== undefined) closeSync(fd); }
 }

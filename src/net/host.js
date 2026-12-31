@@ -4,6 +4,7 @@ import { ITEMS } from '../sim/items.js';
 import { hasItem } from '../sim/inventory.js';
 import { havensOf } from '../sim/haven.js';
 import { PVP } from '../sim/mates.js';
+import { deedOf } from '../sim/deeds.js';
 import { BYTES, DOWN, MARK, RADIO, UP, loudness, numOf, routes, unfold } from './voice.js';
 import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
 
@@ -18,7 +19,7 @@ const HIDE = {
 };
 const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'prone', 'swim', 'lean', 'pace', 'vehicle', 'seat', 'aisle', 'on', 'room', 'board', 'sit', 'ride', 'climb', 'mantle', 'emote', 'team', 'hauled', 'haul', 'line', 'wire', 'cart', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */
-const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'mantle', 'thrash', 'landed', 'reel', 'vomit']);
+const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'mantle', 'thrash', 'landed', 'reel', 'vomit', 'windup', 'throw']);
 /** Річ на іншому гравцеві: без вмісту й без частот його рації, їх не підгледіти навіть у самих повідомленнях. */
 const bare = (it) => ({ ...it, cargo: undefined, mem: undefined, ch: undefined, att: it.att && Object.fromEntries(Object.entries(it.att).map(([s, a]) => [s, a && bare(a)])) });
 /** Місце в осях транспорту: йде щознімка, бо з нього екран рахує, де людина. */
@@ -99,7 +100,7 @@ export class Host {
 
   // ---------- знімок ----------
   view(kind, o) {
-    if (kind === 'p') return [...LOOKS.map((k) => [k, o[k]]), ['act', o.action?.type], ['down', Math.ceil(o.down ?? 0)], ['ads', !!o.input?.ads || (o.input?.low === false && o.held !== null && !!hasItem(o, o.held) && !!ITEMS[hasItem(o, o.held).item].mag)], ...Object.entries(o.gear).map(([s, it]) => [`gear.${s}`, it && bare(it)])];
+    if (kind === 'p') return [...LOOKS.map((k) => [k, o[k]]), ['act', o.action?.type], ['deed', deedOf(o)], ['down', Math.ceil(o.down ?? 0)], ['ads', !!o.input?.ads || (o.input?.low === false && o.held !== null && !!hasItem(o, o.held) && !!ITEMS[hasItem(o, o.held).item].mag)], ...Object.entries(o.gear).map(([s, it]) => [`gear.${s}`, it && bare(it)])];
     if (kind === 'z') return Object.entries(o).filter(([k]) => !HIDE.z.has(k) && ((k !== 'cargo' && k !== 'pockets') || o.state === 'dead') && (o.side || (k !== 'tx' && k !== 'tz' && k !== 'vx' && k !== 'vz'))).map(([k, v]) => (k === 'face' ? [k, v && { id: v.id, name: v.name }] : k === 'attack' || k === 'load' || k === 'stun' ? [k, Math.round(Math.max(0, v) * 20) / 20] : k === 'deadFor' ? [k, Math.min(6, Math.round(v * 5) / 5)] : [k, v]));
     const H = HIDE[kind]; return Object.entries(o).filter(([k]) => !H?.has(k));
   }

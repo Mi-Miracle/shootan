@@ -1,3 +1,4 @@
+import { choreOfMan } from './deeds.js';
 import { pushLeaf } from './doors.js';
 import { chorePlace, yardOf } from './yards.js';
 import { onRail } from './railway.js';
@@ -179,7 +180,7 @@ export function stepPerson(world, z, dt) {
   else if (z.state === 'alert') { z.timer -= dt; if (z.timer < 0) { z.state = 'idle'; z.timer = 1; } m = { gx: z.x, gz: z.z, speed: 0, face: Math.atan2(-(z.tx - z.x), -(z.tz - z.z)) }; }
   else if (z.state === 'search') { z.timer -= dt; const l = Math.hypot(z.tx - z.x, z.tz - z.z); m = { gx: z.tx, gz: z.tz, speed: l > 2 ? 2 : 0, face: l > 2 ? undefined : z.yaw + Math.sin(z.timer * 1.2) * 0.8 }; if (z.timer < 0) { z.state = 'idle'; z.timer = 1; z.tx = z.homeX; z.tz = z.homeZ; if (z.squad?.kind !== 'walk') z.timer = 9; } }
   else m = wander(world, z, dt);
-  let { gx, gz, speed } = m; if (z.stun > 0) speed *= 0.3; if (speed > 0) [gx, gz] = guide(world, z, gx, gz); if (z.low) speed = Math.min(speed, 1.5);
+  z.deed = choreOfMan(z); let { gx, gz, speed } = m; if (z.stun > 0) speed *= 0.3; if (speed > 0) [gx, gz] = guide(world, z, gx, gz); if (z.low) speed = Math.min(speed, 1.5);
   let dx = gx - z.x, dz = gz - z.z; const l = Math.hypot(dx, dz); if (l > 0.15) { dx /= l; dz /= l; } else { dx = dz = 0; speed = 0; }
   if (speed && world.map.terrain.height(z.x + dx * 1.5, z.z + dz * 1.5) < 0.5) { speed = 0; z.timer = -1; if (z.squad?.way !== undefined) { z.squad.way += 1.6; z.squad.next = 0; z.squad.tx = z.x; z.squad.tz = z.z; } } // у воду не лізе
   if (z.dodge > 0) { const s = z.dodgeSide; [dx, dz] = [dx * 0.25 - dz * s, dz * 0.25 + dx * s]; }

@@ -1011,11 +1011,11 @@ export class World {
     const c0 = burden(p) ?? this.toss(p); if (c0) {
       if (bulky(c0)) { this.say(p, 'Завелике, щоб кинути'); return; } if (ITEMS[c0.item].blast && !light(this, p, c0)) return; const own = c0 === p.gear.carry, one = own && c0.count > 1 ? this.make(c0.item) : c0; if (one !== c0) c0.count--; else if (own) p.gear.carry = null;
       const [dx, dz] = drift(this, p), k = Math.cos(p.pitch + 0.2), v = GADGET.throwUp, l = this.placeLoot(one, p.x, p.y + 1, p.z); p.cool = 0.9; if (one.lit) one.left ??= burnOf(one);
-      Object.assign(l, { y: p.y + eyeOf(p) - 0.1, vx: -Math.sin(p.yaw) * k * v + p.vx + dx, vy: Math.sin(p.pitch + 0.2) * v, vz: -Math.cos(p.yaw) * k * v + p.vz + dz, grounded: false, fly: true, thrown: true }); if (ITEMS[one.item].blast && ITEMS[one.item].kind !== 'ammo') arm(p, l); this.tidy(p); this.emit({ type: 'throw', player: p.id }); return;
+      Object.assign(l, { y: p.y + eyeOf(p) - 0.1, vx: -Math.sin(p.yaw) * k * v + p.vx + dx, vy: Math.sin(p.pitch + 0.2) * v, vz: -Math.cos(p.yaw) * k * v + p.vz + dz, grounded: false, fly: true, thrown: true }); if (ITEMS[one.item].blast && ITEMS[one.item].kind !== 'ammo') arm(p, l); this.tidy(p); this.emit({ type: 'throw', player: p.id, x: p.x, y: p.y, z: p.z }); return;
     }
     p.cool = 0.9; const [dx, dz] = drift(this, p), c = Math.cos(p.pitch + 0.12), eye = p.y + eyeOf(p);
     this.stones.push({ id: this.newId(), x: p.x, y: eye - 0.1, z: p.z, vx: -Math.sin(p.yaw) * c * 17 + p.vx + dx, vy: Math.sin(p.pitch + 0.12) * 17, vz: -Math.cos(p.yaw) * c * 17 + p.vz + dz, grounded: false, t: 0, hits: 0 });
-    this.emit({ type: 'throw', player: p.id });
+    this.emit({ type: 'throw', player: p.id, x: p.x, y: p.y, z: p.z });
   }
   stepThings(dt) {
     const col = this.map.col;
@@ -1261,7 +1261,7 @@ export class World {
       if (!free && !def.sub && s.cond < 75 && this.rng.chance(((75 - s.cond) / 75) ** 2 * 0.07 * (def.tough ?? 1) * ease(p, 'aim', 'jam'))) s.jam = true;
     } else if (p.stamina < (hard ? def.tire * HEAVY.tire : 6)) return; else p.stamina -= def.tire * (hard ? HEAVY.tire : 1) * ease(p, 'force', 'tire');
     p.cool = def.rate * (hard ? HEAVY.rate : 1);
-    if (def.melee) { p.strike = { t: p.cool * (def.wind ?? 0.28), hard, def: hard ? { ...def, damage: def.damage * HEAVY.damage, range: def.range + HEAVY.reach, noise: def.noise * 1.4, hard } : def, item: s && def.name !== FISTS.name ? s.item : 'fists', uid: s?.uid }; this.emit({ type: 'windup', player: p.id, item: p.strike.item, hard, long: p.cool }); return; } // удар влучає після замаху
+    if (def.melee) { p.strike = { t: p.cool * (def.wind ?? 0.28), hard, def: hard ? { ...def, damage: def.damage * HEAVY.damage, range: def.range + HEAVY.reach, noise: def.noise * 1.4, hard } : def, item: s && def.name !== FISTS.name ? s.item : 'fists', uid: s?.uid }; this.emit({ type: 'windup', player: p.id, item: p.strike.item, hard, long: p.cool, x: p.x, y: p.y, z: p.z }); return; } // удар влучає після замаху
 
     const eye = from ? from[1] : p.y + eyeOf(p), fx = from ? from[0] : headX(p), fz = from ? from[2] : headZ(p);
     if (def.lob) { // граната летить дугою й рветься, щойно торкнеться землі

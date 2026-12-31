@@ -41,7 +41,7 @@ function hole(world, z, F) { let best = null, bd = 99; for (let i = 0; i < 14; i
 /** Граната в того, хто засів. */
 function lob(world, z, x, y, q, d) {
   const l = world.placeLoot(world.make(world.rng.chance(0.75) ? 'rgd' : 'flashbang'), z.x, z.y + 1, z.z), t = clamp(d / 11, 0.7, 1.7); Object.assign(l, { y: z.y + 1.6, vx: (x - z.x) / t * 0.92, vz: (q - z.z) / t * 0.92, vy: (y - z.y - 1.4) / t + 6 * t, grounded: false, fly: true, thrown: true }); arm({ id: null }, l); z.nades--; z.nadeAt = world.ticks + 14; z.cool = 1.2;
-  world.emit({ type: 'shout', x: z.x, y: z.y + 1.5, z: z.z, she: z.she, mood: 'rage' }); for (const p of world.players.values()) if (Math.hypot(p.x - z.x, p.z - z.z) < 40) world.say(p, `${z.name}: Граната!`);
+  world.emit({ type: 'throw', folk: z.face.id, x: z.x, y: z.y, z: z.z }); world.emit({ type: 'shout', x: z.x, y: z.y + 1.5, z: z.z, she: z.she, mood: 'rage' }); for (const p of world.players.values()) if (Math.hypot(p.x - z.x, p.z - z.z) < 40) world.say(p, `${z.name}: Граната!`);
 }
 /** Кулі поруч: притискають до землі. */
 export function pinned(world, z, k) { if (!z.side || z.state === 'dead') return; z.fear = Math.min(1, (z.fear ?? 0) + k); if (z.post?.low || z.fear > 0.6) z.duck = Math.max(z.duck ?? 0, 0.6 + z.fear * 1.6); }

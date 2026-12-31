@@ -41,6 +41,7 @@ export class Body {
   stride(z, dt, t) {
     const b = this.h.b, m = (this.moves ??= new Mover()), human = z.kind === 'human', T = t + z.id * 1.37;
     if (KINDS[z.kind].low) return this.crawl(z, dt, t);
+    if (this.getup > 0) { this.getup -= dt; m.play('rise', dt, { loop: false, fade: 0.01, rate: 0.95 }).pose(this.h); return; }
     if (z.state === 'dead') { // падає навзнак: одразу або спершу похитнувшись
       const n = z.id % 3 ? 'death' : 'knock', late = z.deadFor > 1 && m.name !== n; m.play(n, dt, { at: z.deadFor * (n === 'knock' ? 0.85 : 1.15), loop: false, fade: late ? 0.001 : 0.18 }).pose(this.h); const e = clamp(z.deadFor / 1.2, 0, 1), s = this.tilt * e;
       b.head.rotation.y += s * 0.9; b.armL.rotation.z -= 0.25 * e * (s + 0.5); b.armR.rotation.z += 0.3 * e * (0.5 - s); b.legR.rotation.z += 0.12 * e; b.hips.position.y += this.fat * 0.07 * e; if (z.deadFor > ZOMBIE.corpseTime - 8) b.hips.position.y -= (z.deadFor - ZOMBIE.corpseTime + 8) * 0.05; return;
@@ -78,8 +79,8 @@ export class ZombieView {
     for (const z of world.zombies) {
       if (z.side) continue; // живих людей малює folk3d.js
       const d = Math.hypot(z.x - cam.x, z.z - cam.z); if (d > this.range) continue;
-      seen.add(z.id); let b = this.map.get(z.id); if (b && b.wear !== wearKey(z)) { this.drop(b); b = null; }
-      if (!b) { b = new Body(z); this.map.set(z.id, b); this.scene.add(b.root); if (z.state === 'dead') b.update(z, 1, t); }
+      seen.add(z.id); let b = this.map.get(z.id); const up = b && z.risen && !b.wear.endsWith('!'); if (b && b.wear !== wearKey(z)) { this.drop(b); b = null; }
+      if (!b) { b = new Body(z); if (up) b.getup = 1.55; this.map.set(z.id, b); this.scene.add(b.root); if (z.state === 'dead') b.update(z, 1, t); }
       // Позаду камери далеких не анімуємо
       b.root.visible = d < 6 || (z.x - cam.x) * cam.fx + (z.z - cam.z) * cam.fz > -d * 0.25 || d < 60; b.detail(d); if (b.root.visible) b.update(z, dt, t);
     }

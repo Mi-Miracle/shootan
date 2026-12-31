@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { ITEMS } from '../sim/items.js';
-import { burden } from '../sim/inventory.js';
+import { bulky, burden } from '../sim/inventory.js';
+import { gloveOf } from './human.js';
 import { GUN, itemKey, itemModel } from './items3d.js';
-import { Man } from './folk3d.js';
+import { Man, hurl } from './folk3d.js';
+import { PART, blow, lay } from './moves.js';
 
 /* Друзі онлайн: те саме тіло, що в людей Зони, але в справжніх речах гравця. У руках те, що він тримає; ім'я над головою. */
 const num = (id) => [...String(id)].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7) >>> 0;
@@ -23,9 +25,10 @@ class Mate extends Man {
   constructor(p) {
     const n = num(p.id), held = heldOf(p), gun = held && GUN[held.item] && ITEMS[held.item].kind === 'weapon' ? held : null;
     super({ id: n % 1e6, face: { id: p.id, name: p.name }, mate: { p, gun }, look: 0, side: null, get x() { return p.x; }, get y() { return p.y; }, get z() { return p.z; }, get yaw() { return p.sit ? p.sit.yaw : p.yaw; }, get pace() { return p.pace ?? 0; }, get vx() { return p.vx ?? 0; }, get vz() { return p.vz ?? 0; }, att: p.gear, stun: 0, tx: 0, tz: 0, get state() { return p.alive ? 'chase' : 'dead'; }, get load() { return p.act === 'reload' || p.act === 'rounds' ? 1 : 0; }, get vis() { return true; }, deadFor: 0 });
-    this.p = p; this.full = keyOf(p); this.hot = 0; if (held && !gun) { const m = itemModel(held), two = !!ITEMS[held.item].melee; m.position.set(-0.03, -0.09, 0); m.rotation.set(two ? 0 : -1.4, 0, 0); this.h.b.handR.add(m); this.tool = m; }
+    this.p = p; this.full = keyOf(p); this.hot = 0; this.held = held; if (held && !gun && bulky(held)) { const m = itemModel(held), box = new THREE.Box3().setFromObject(m), s = box.getSize(new THREE.Vector3()), g = (this.big = new THREE.Group()); m.position.sub(box.getCenter(new THREE.Vector3())); g.add(m); g.scale.setScalar(Math.min(1, 0.7 / Math.max(s.x, s.y, s.z))); g.position.set(0, 1.02, -0.34 - Math.min(0.2, s.z / 2 * g.scale.x)); this.root.add(g); } else if (held && !gun) { const m = itemModel(held), two = !!ITEMS[held.item].melee; m.position.set(-0.03, -0.09, 0); m.rotation.set(two ? -1.85 : -1.4, 0, 0); this.h.b.handR.add(m); if (two) this.fist(0.9); this.tool = m; }
     this.name = tag(p.name ?? ''); this.name.position.y = 2.02; this.root.add(this.name);
   }
+  fist(curl) { this.h.glove(gloveOf(this.p.gear.hands), curl); }
   /** Сидить (руки між колін) або лежить на спині. */
   rest3(s, t) {
     const b = this.h.b; this.yaw = s.yaw; this.how = s.lie ? 'lie' : 'log'; if (s.lie) { const f = this.f; this.f = { x: s.x - Math.sin(s.yaw) * 0.55, y: s.y + 0.05, z: s.z - Math.cos(s.yaw) * 0.55 }; this.lie(t); this.f = f; this.name.position.y = 1.2; return; }
@@ -38,26 +41,28 @@ class Mate extends Man {
     if (p.down > 0) { b.neck.rotation.x = 0.1; b.head.rotation.set(-0.05, 0.7, 0); b.chest.rotation.x = 0.05 + s * 0.1; b.legR.rotation.z = 0.32; b.shinR.rotation.x = -0.9; b.armL.rotation.set(2.4 + s * 0.35, 0, -0.35); b.foreL.rotation.set(0.7, 0, 0); b.armR.rotation.set(0.35, 0, 0.3); b.foreR.rotation.set(1.5, 0, -0.5); if (this.gun) this.gun.visible = false; return; }
     if (this.gun) { this.gun.position.set(0.09, 1.86, 0.07); this.gun.rotation.set(Math.PI / 2 + p.pitch, 0, 0); this.hold(); } else for (const [q, i] of [['L', 1], ['R', -1]]) { b[`arm${q}`].rotation.set(2.5 + s * i * 0.3, 0, i * -0.35); b[`fore${q}`].rotation.set(0.9 - s * i * 0.3, 0, 0); }
   }
-  /** Пливе: тіло похиле, руки гребуть, ноги б'ють по воді. На місці тримається майже сторч. */
-  swim(p, dt, t) {
-    const b = this.h.b, y = p.yaw, go = (this.wet = (this.wet ?? 0) + (Math.min(1, (p.pace ?? 0) / 0.8) - (this.wet ?? 0)) * Math.min(1, dt * 4)), a = 0.25 + go * 0.95, c = ((this.crawl = (this.crawl ?? 0) + dt * (0.45 + go * 0.4)) % 1), s = Math.sin(c * Math.PI * 2); if (this.gun) this.gun.visible = false;
-    this.root.rotation.set(-a, y, 0, 'YXZ'); const l = 1.5; this.root.position.set(p.x + Math.sin(y) * Math.sin(a) * l, p.y + 1.42 - Math.cos(a) * l, p.z + Math.cos(y) * Math.sin(a) * l); b.hips.position.y = this.h.hipY; b.spine.rotation.set(0.1, 0, 0); b.chest.rotation.set(0.15, 0, 0); b.neck.rotation.set(a * 0.4, 0, 0); b.head.rotation.set(a * 0.45 + p.pitch * 0.4, 0, 0);
-    for (const [q, i] of [['L', 1], ['R', -1]]) { b[`arm${q}`].rotation.set(1.9 + s * 0.75 * go, 0, i * -(0.75 - Math.cos(c * Math.PI * 2) * 0.6 * go)); b[`fore${q}`].rotation.set(0.55 - s * 0.45 * go, 0, 0); const w = Math.sin(t * (3 + go * 4) + i * Math.PI / 2); b[`leg${q}`].rotation.set(0.05 + w * 0.32, 0, i * -0.08); b[`shin${q}`].rotation.set(-0.3 - w * 0.25, 0, 0); b[`foot${q}`].rotation.set(-0.8, 0, 0); }
+  /** Пливе: на місці стоїть у воді сторч, у русі лягає на воду; під водою тягнеться туди, куди дивиться. */
+  swim(p, dt) {
+    const deep = p.swim === 2, go = (this.wet = (this.wet ?? 0) + ((deep || p.pace > 0.35 ? 1 : 0) - (this.wet ?? 0)) * Math.min(1, dt * 3)), y = p.yaw, a = deep ? p.pitch : 0; if (this.gun) this.gun.visible = false;
+    this.moves.pose(this.h); const mid = deep ? 0.7 : 1.2, l = 0.55 * go, up = go + 0.02; // up: де стегна над коренем лежачого тіла
+    this.root.rotation.set(a, y, 0, 'YXZ'); const Y0 = deep ? p.y + mid - Math.cos(a) * up - Math.sin(a) * l : p.y + (mid - 1.32) * (1 - go) + (mid - 1) * go, b0 = l * Math.cos(a) - Math.sin(a) * up * (deep ? 1 : 0); this.root.position.set(p.x + Math.sin(y) * b0, Y0, p.z + Math.cos(y) * b0); this.h.b.head.rotation.x += p.pitch * 0.3; this.name.position.y = 1.4 + (1 - go) * 0.5;
   }
   update(me, S, dt, t) {
     const { p, z, h } = this, b = h.b; if (!p.alive) z.deadFor += dt; this.hot = Math.max(0, this.hot - dt); if (this.kick > 0.9) this.hot = 1.2; const aim = !!this.gun && (p.ads || this.hot > 0); z.tx = p.x - Math.sin(p.yaw) * 30; z.tz = p.z - Math.cos(p.yaw) * 30; Object.defineProperty(z, 'vis', { value: aim, configurable: true });
     this.want = p.emote?.k === 'dance' && !p.sit && !p.prone ? 'dance' : null; super.update(me, S, dt, t); const d = Math.hypot(me.x - p.x, me.y - p.y, me.z - p.z), k = 0.17 + d * 0.012; this.name.visible = d < (p.down > 0 ? 160 : 90) && p.alive; this.name.material.color.set(p.down > 0 ? '#ff6a50' : '#ffffff'); this.name.scale.set(this.name.userData.k * k, k, 1); if (!p.alive) return; if (this.gun) this.gun.visible = !p.sit; if (p.sit) return this.rest3(p.sit, t); if (this.how) { this.how = undefined; this.root.rotation.set(0, p.yaw, 0); }
-    const c = this.low3; this.name.position.set(0, 2.02 - c * 0.4, 0);
-    if (p.swim === 1 && !aim) { this.how = 'swim'; return this.swim(p, dt, t); } if (p.prone || p.swim === 2) { this.how = 'prone'; this.flat(p, dt); if (p.swim === 2) { if (this.gun) this.gun.visible = false; for (const [s, q] of [['L', 0], ['R', Math.PI]]) { const w = Math.sin(t * 5 + q); b[`leg${s}`].rotation.x += w * 0.3; b[`shin${s}`].rotation.x = -0.25 - w * 0.25; } } return; } { const q = p.lean ?? 0; b.spine.rotation.z = -q * 0.2; b.chest.rotation.z = -q * 0.14; b.head.rotation.z = q * 0.16; }
-    if (this.gun) this.gun.visible = !p.emote; if (p.emote) { this.et = (this.et ?? 0) + dt; return gesture(b, p.emote.k, this.et); } this.et = 0; if (this.sick > 0) { this.sick -= dt; const k = Math.min(1, this.sick * 3, (1.6 - this.sick) * 4), w = Math.sin((1.6 - this.sick) * 7.5) * 0.12; b.spine.rotation.x -= (0.45 + w) * k; b.chest.rotation.x -= 0.4 * k; b.head.rotation.x -= 0.25 * k; }
-    if (!aim) b.head.rotation.x += p.pitch * 0.6; if (this.gun) { const A = this.ready; if (A > 0.01) { this.gun.rotation.x += p.pitch * A; this.gun.position.y += Math.sin(p.pitch) * 0.36 * A; b.chest.rotation.x += p.pitch * 0.3 * A; } this.hold(); }
-    else if (this.tool) { b.armR.rotation.x = 0.3; b.foreR.rotation.x = 1.05; } if (p.mantle) { const k = Math.min(1, p.mantle.t / p.mantle.dur), up = 1 - Math.min(1, k / 0.6), kn = Math.sin(k * Math.PI); b.spine.rotation.x -= kn * 0.35; for (const [s, q] of [['L', 0], ['R', 1]]) { b[`arm${s}`].rotation.x = 0.5 + up * 2.3; b[`fore${s}`].rotation.x = 0.3 + kn * 0.5; b[`leg${s}`].rotation.x = kn * (q ? 1.5 : 0.7); b[`shin${s}`].rotation.x = -kn * (q ? 1.7 : 0.9); } } if (p.climb) for (const [s, q] of [['L', 0], ['R', Math.PI]]) { const w = Math.sin(p.y * 5 + q); b[`arm${s}`].rotation.x = 2.3 + w * 0.35; b[`fore${s}`].rotation.x = 0.5 - w * 0.3; b[`leg${s}`].rotation.x = 0.7 - w * 0.5; b[`shin${s}`].rotation.x = -1.1 + w * 0.5; }
+    if (this.bare && !this.trick) { this.bare = false; this.fist(0.3); } const c = this.low3; this.name.position.set(0, 2.02 - c * 0.4, 0);
+    if (p.swim && !aim && !(p.down > 0)) { this.how = 'swim'; return this.swim(p, dt); } if (p.prone || p.swim === 2) { this.how = 'prone'; this.flat(p, dt); if (p.swim === 2) { if (this.gun) this.gun.visible = false; for (const [s, q] of [['L', 0], ['R', Math.PI]]) { const w = Math.sin(t * 5 + q); b[`leg${s}`].rotation.x += w * 0.3; b[`shin${s}`].rotation.x = -0.25 - w * 0.25; } } return; } { const q = p.lean ?? 0; b.spine.rotation.z = -q * 0.2; b.chest.rotation.z = -q * 0.14; b.head.rotation.z = q * 0.16; }
+    if (p.emote) { this.et = (this.et ?? 0) + dt; return gesture(b, p.emote.k, this.et); } this.et = 0; if (this.sick > 0) { this.sick -= dt; const k = Math.min(1, this.sick * 3, (1.6 - this.sick) * 4), w = Math.sin((1.6 - this.sick) * 7.5) * 0.12; b.spine.rotation.x -= (0.45 + w) * k; b.chest.rotation.x -= 0.4 * k; b.head.rotation.x -= 0.25 * k; }
+    if (!aim) b.head.rotation.x += p.pitch * 0.6; if (this.gun) { const A = this.off ? 0 : this.ready; if (A > 0.01) { this.gun.rotation.x += p.pitch * A; this.gun.position.y += Math.sin(p.pitch) * 0.36 * A; b.chest.rotation.x += p.pitch * 0.3 * A; } if (!this.off) this.hold(); }
+    else if (this.big) { lay(h, 'carry', t, 1, { loop: true, part: PART.arms }); this.big.position.y = 1.02 - this.low3 * 0.42; } else if (this.tool) { const it = this.held, w = 1 - Math.max(this.trick?.w ?? 0, this.hands3 ?? 0, this.off ? 1 : 0); if (it.lit) lay(h, 'torch', t, w, { loop: true, part: PART.right }); else { b.armR.rotation.x += (0.3 - b.armR.rotation.x) * w; b.foreR.rotation.x += (1.05 - b.foreR.rotation.x) * w; } } if (p.cart) lay(h, 'carry', t, 1, { loop: true, part: PART.arms }); if (p.climb) for (const [s, q] of [['L', 0], ['R', Math.PI]]) { const w = Math.sin(p.y * 5 + q); b[`arm${s}`].rotation.x = 2.3 + w * 0.35; b[`fore${s}`].rotation.x = 0.5 - w * 0.3; b[`leg${s}`].rotation.x = 0.7 - w * 0.5; b[`shin${s}`].rotation.x = -1.1 + w * 0.5; }
   }
 }
 export class MateView {
   constructor(scene) { this.scene = scene; this.map = new Map(); this.next = 0; }
   retch(id) { const m = this.map.get(id); if (m) m.sick = 1.6; }
   shot(id) { const m = this.map.get(id); if (m) m.kick = 1; }
+  strike(e) { const m = this.map.get(e.player); if (!m) return; if (e.item === 'fists' && !m.gun && !m.tool) { m.fist(1); m.bare = true; } m.stunt(blow(e.item === 'fists' ? 'fists' : ITEMS[e.item]?.grip, e.hard, (m.blows = (m.blows ?? -1) + 1), e.long)); }
+  toss(id) { this.map.get(id)?.stunt(hurl()); }
   update(world, self, cam, dt, t) {
     const seen = new Set(); for (const p of world.players.values()) {
       if (p.id === self || p.x === undefined || !p.gear) continue; const d = Math.hypot(p.x - cam.x, p.z - cam.z); if (d > 260) continue; let m = this.map.get(p.id); if (m && (m.p !== p || m.full !== keyOf(p))) { if (t < this.next) { seen.add(p.id); m.update(cam, null, dt, t); continue; } this.drop(p.id); m = null; }

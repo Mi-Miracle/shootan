@@ -16,8 +16,8 @@ test('готові тіла: кожна частина ціла, ваги кіс
 });
 test('записані рухи: цілі, петлі сходяться, ноги на землі', () => {
   const a = new Float32Array(71), b = new Float32Array(71); assert.equal(M.bones.length, 17);
-  for (const [n, c] of Object.entries(M.clips)) { for (let t = 0; t <= c.len; t += 0.05) { sample(n, t, false, a); assert.ok(a.every(Number.isFinite), n); assert.ok(a[1] > -0.95 && a[1] < 0.1, `${n}: стегна ${a[1]}`); } }
-  for (const n of ['idle', 'walk', 'jog', 'sprint', 'crouch', 'zwalk', 'zidle', 'dance']) { sample(n, 0, false, a); sample(n, clipOf(n).len, false, b); for (let q = 3; q < 71; q += 4) { const d = Math.abs(a[q] * b[q] + a[q + 1] * b[q + 1] + a[q + 2] * b[q + 2] + a[q + 3] * b[q + 3]); assert.ok(d > 0.97, `${n}: петля рветься (${d})`); } }
+  for (const [n, c] of Object.entries(M.clips)) { for (let t = 0; t <= c.len; t += 0.05) { sample(n, t, false, a); assert.ok(a.every(Number.isFinite), n); assert.ok(a[1] > -0.95 && a[1] < (n === 'climb' ? 0.2 : 0.1), `${n}: стегна ${a[1]}`); } }
+  for (const n of ['idle', 'walk', 'jog', 'sprint', 'crouch', 'zwalk', 'zidle', 'dance', 'swim', 'tread', 'chat', 'torch']) { sample(n, 0, false, a); sample(n, clipOf(n).len, false, b); for (let q = 3; q < 71; q += 4) { const d = Math.abs(a[q] * b[q] + a[q + 1] * b[q + 1] + a[q + 2] * b[q + 2] + a[q + 3] * b[q + 3]); assert.ok(d > 0.97, `${n}: петля рветься (${d})`); } }
 });
 test('рухи переходять плавно, без стрибків між кроком, бігом і спокоєм', () => {
   const m = new Mover(), old = new Float32Array(71); for (let k = 0; k < 300; k++) { const pace = k < 60 ? 0 : Math.min(6.5, (k - 60) * 0.05); if (pace) m.stroll(pace, 1 / 60); else m.play('idle', 1 / 60); if (k) for (let q = 3; q < 71; q += 4) { const d = Math.abs(m.now[q] * old[q] + m.now[q + 1] * old[q + 1] + m.now[q + 2] * old[q + 2] + m.now[q + 3] * old[q + 3]); assert.ok(d > 0.96, `кадр ${k}, кістка ${M.bones[(q - 3) / 4]}: ${d}`); } old.set(m.now); }

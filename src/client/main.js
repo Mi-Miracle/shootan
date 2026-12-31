@@ -103,7 +103,7 @@ const binds = new Bindings(opts.keys);
 
 await Promise.all([loadPeople(), loadHerd(), loadGhouls(), loadWalls()]); load.textContent = 'Створюю Зону…'; await new Promise((r) => setTimeout(r, 40));
 const map = generateZone();
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.aa > 0, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, /* крізь виріз видно сторінку в магнітолі: post.hole */ antialias: opts.aa > 0, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, 7000); camera.rotation.order = 'YXZ'; scene.add(camera);
 const env = makeEnv(renderer); scene.environment = env;
@@ -150,6 +150,7 @@ const input = new Input(canvas, {
     if (open === 'mates' && hud.mates.key(c)) return; if (c === 'KeyO' && (!open || open === 'mates')) { setOpen(open ? null : 'mates'); return; }
     if (c === 'Tab' || c === 'KeyI') setOpen(open === 'inv' ? null : 'inv'); else if (c === 'KeyJ') { setOpen(open === 'notes' ? null : 'notes'); sound.paper(); return; } else if (c === 'KeyK') { if (open !== 'radio' && !myRadio(conn.me)) hud.say('Рації немає. Трапляється у військових, у крамницях і в бродяг'); else setOpen(open === 'radio' ? null : 'radio'); return; } else if (hud.rig.key(c, conn.me)) return; else if (c === 'KeyM') { if (open === 'map') setOpen(null); else openMap(); }
     if ((c === 'ShiftLeft' || c === 'ControlLeft') && (!open || open === 'car') && conn.world.carOf(conn.me)?.driver === conn.me.id) { conn.act({ type: 'cabin', do: 'shift', n: c === 'ShiftLeft' ? 1 : -1 }); return; }
+    if ((c === 'KeyX' || c === 'KeyZ') && (!open || open === 'car') && conn.world.carOf(conn.me)?.driver === conn.me.id) { conn.act({ type: 'cabin', do: c === 'KeyX' ? 'park' : 'neutral' }); return; }
     if (open && !(open === 'car' && ['KeyF', 'KeyH', 'KeyV', 'KeyE'].includes(c))) { if (open === 'inv') hud.inv.key(c); return; }
     if (/^Digit[1-8]$/.test(c)) conn.act({ type: 'hot', i: +c[5] - 1 }); else if (c === 'KeyV' && (conn.me.vehicle !== null || conn.me.ride)) third = !third;
     else if (c === 'KeyH') { if (conn.me.vehicle !== null) conn.act({ type: 'cabin', do: 'horn', n: 1 }); }
@@ -281,13 +282,15 @@ function setMode(m) {
 }
 const tube = hasPage() ? new TubePage(document.body, (a) => conn.act(a), (k) => { if (k === 'F11') window.desktop.full(); else if (open === 'car') { setOpen(null); document.activeElement?.blur?.(); } }) : new Tube(document.body, (a) => conn.act(a)), CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]], corner = new THREE.Vector3(); ui.before(tube.box); hud.car.web = (w, text) => tube.go?.(w, text); const film = new Film(document.body); ui.before(film.box);
 let tubeCar = null, tubeLast = null; const loudness = (r) => opts.volume * (opts.v_radio ?? 1) * (0.06 + 0.94 * (r.vol / 10) ** 1.5); // tubeCar: у чиїй магнітолі зараз ютуб
-/** Кути монітора авто на екрані або null, коли його не видно. */
+let pane = null; // екран авто, під яким зараз лежить ролик
+/** Кути монітора авто на екрані або null, коли його не видно. Сторінка трохи ширша за екран: краї ховає виріз, тож на ямах не з'являється щілина. */
 function monitor(car, me, third) {
   const m = cars.get(car.uid); if (mode !== 'play' || open || third || me.board || !m || TRIMS[car.type].era !== 'new') return null; const s = m.screens[1]; s.updateWorldMatrix(true, false); const { width, height } = s.geometry.parameters, W = innerWidth, H = innerHeight;
-  const quad = CORNERS.map(([x, y]) => { corner.set(x * width / 2, y * height / 2, 0.001).applyMatrix4(s.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (corner.z > -0.06) return null; corner.applyMatrix4(camera.projectionMatrix); return [(corner.x + 1) / 2 * W, (1 - corner.y) / 2 * H]; }), on = (i, a, b) => quad.some((q) => q && q[i] > a && q[i] < b); return quad.includes(null) || !on(0, 0, W) || !on(1, 0, H) ? null : quad;
+  const quad = CORNERS.map(([x, y]) => { corner.set(x * width * 0.507, y * height * 0.507, 0.001).applyMatrix4(s.matrixWorld).applyMatrix4(camera.matrixWorldInverse); if (corner.z > -0.06) return null; corner.applyMatrix4(camera.projectionMatrix); return [(corner.x + 1) / 2 * W, (1 - corner.y) / 2 * H]; }), on = (i, a, b) => quad.some((q) => q && q[i] > a && q[i] < b); if (quad.includes(null) || !on(0, 0, W) || !on(1, 0, H)) return null; pane = s; return quad;
 }
 /** Ролик із магнітоли чують усі поруч, хто б його не ввімкнув. У салоні його видно: у меню авто на місці екрана, а в авто з монітором просто на ньому. Відійшли далеко: сторінка грає далі без звуку, доки магнітолу не вимкнуть. */
 function clip(w, me, car, third, dt) {
+  pane = null;
   const ear = sound.ear ?? me, on = started ? w.vehicles.filter((v) => v.radio?.on && srcOf(v.radio) === 'tube' && juiced(v)).map((v) => ({ v, uid: v.uid, d: Math.hypot(v.x - ear.x, v.z - ear.z), range: radioRange(v), vid: v.radio.vid })) : [], inside = me.alive && car ? car.uid : null;
   const rect = inside !== null && mode === 'play' && open === 'car' ? hud.car.screen() : null, el = inside !== null ? CarRadio.film(inside) : null, quad = !rect && inside !== null && (el || on.some((q) => q.uid === inside)) ? monitor(car, me, third) : null, spot = rect ? { rect } : quad ? { quad } : null; film.update(el, spot);
   if (!started) { tubeCar = tubeLast = null; return tube.update(null); }
@@ -430,6 +433,7 @@ function handle(e) {
     case 'hurt': if (mine) { sound.hurt(); shake = Math.min(1, shake + e.dmg / 22); hud.hurt(e.x === undefined ? null : Math.atan2(e.x - me.x, -(e.z - me.z)) + me.yaw); } break;
     case 'say': if (mine) hud.say(e.text); break;
     case 'reload': { const g = w0().heldItem(me), d = g && ITEMS[g.item]; sound.reload(e.dur, !d || !('mag' in (g.att ?? {})) ? null : me.action?.type === 'eject' ? 'eject' : d.size[0] * d.size[1] <= 4 ? 'slide' : 'mag'); break; }
+    case 'ratchet': for (let i = 0; i < (e.on ? 5 : 1); i++) setTimeout(() => sound.click(0, 0.13), i * 55); break;
     case 'gear': sound.click(0, 0.16); sound.thud(0.12); break;
     case 'empty': case 'click': case 'equip': sound.click(); break;
     case 'pickup': case 'goal': sound.pickup(); break;
@@ -578,7 +582,7 @@ function frame(now) {
   scenery.update(camera.position); const f0 = camera.getWorldDirection(new THREE.Vector3()); zombies.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, go ? dt : 0, t); folk.update(w, { x: camera.position.x, y: camera.position.y, z: camera.position.z, fx: f0.x, fz: f0.z }, go ? dt : 0, t); animals.update(w, { x: camera.position.x, z: camera.position.z, fx: f0.x, fz: f0.z }, go ? dt : 0, t); extra.update(w, camera.position, dt, t, fx); events.update(w, camera.position, go ? dt : 0, t, fx, sound); mates.update(w, conn.id, camera.position, go ? dt : 0, t); hud.mapv.mates = conn.online ? conn.who.filter((q) => q.id !== conn.id) : null; base.update(w, camera.position, go ? dt : 0, t, fx, sound, me); if (go) hearCars(w, camera.position, dt); down = extra.cellar(camera.position, dt, t); sky.deep = labs.update(w, camera.position, dt, t); sky.lit = labs.on; sky.wet = deeps.update(w, me, { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: input.yaw }, dt, sound, started && mode === 'play'); sky.clear = deeps.clear; down = Math.max(down, sky.deep); rifts.update(w, camera.position, sky, dt, t, camera.fov, renderer.domElement.height); { const on = started && mode === 'play' && me.alive; sound.howl(HOWLERS, on && map.zone && (w.storm.phase === 'warn' || (w.storm.phase === 'peak' && w.storm.t > RIFT.peak - 5)) ? 1 : 0, sky.deep || down > 0.5 ? 0.1 : roof ? 0.45 : car ? 0.65 : 1); sound.rifts(on && !car ? rifts.near : QUIET, on && me.gear.carry?.item === 'tuner' ? me.hum ?? 0 : 0, on && meterOf(me) ? 0.35 + (me.dose ?? 0) * 34 : null, on ? w.storm.k * (roof ? 0.45 : 1) : 0, dt, on && me.riftKind === 'hush' && me.rift !== null, on && me.hum > 0 && BEEPS[me.gear.carry?.item] ? { k: me.hum, f: BEEPS[me.gear.carry.item] } : null); drawScan(me, on, t); } fx.update(dt); debris.update(go ? dt : 0, sound);
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 
-  if (frames % shadowEvery === 0) renderer.shadowMap.needsUpdate = true; renderer.info.reset(); post.render(scene, camera, sky);
+  if (frames % shadowEvery === 0) renderer.shadowMap.needsUpdate = true; renderer.info.reset(); post.render(scene, camera, sky); if (pane) post.hole(pane, camera);
   const shooter = !!car && !third && !!gunner(w, me) && (me.held !== null || !!me.gear.carry || ['rounds', 'reload', 'eject', 'check', 'unjam'].includes(me.action?.type)); if (started && me.alive && (!car || shooter) && !me.board && open !== 'paint' && !gripping(me) && !(me.ride && (third || (me.ride.seat === 0 && me.ride.pedal)))) {
     const chore = choreOf(me.action) ?? gestOf(me); vm.set(me.climb || me.mantle || me.swim === 2 || (me.swim && me.pace > 0.35 && !me.action && !input.raised) ? null : chore ? choreItem(me, chore) : me.action?.type === 'use' ? hasItem(me, me.action.uid) : me.action?.type === 'rounds' ? hasItem(me, me.action.uid) : me.gear.carry ?? w.heldItem(me), me.gear); vm.update(go ? dt : 0, me, { dx, dy, ads: input.aiming, low: input.gun && !input.raised, cam: camera }, sky, camera.aspect);
     extra.tip = vm.tip ? vm.toWorld(vm.tip, camera) : null; { const A = me.action, r = A?.type === 'fish' && A.reeling ? A.fight ? 9 + A.fight.pull * 8 : 7 : 0; if (r && (reelIn -= dt * r) < 0) { reelIn = 1; sound.hiss(0.014, 2300 + (A.fight?.pull ?? 0) * 1500, 0.07, { type: 'bandpass', q: 4 }); } }

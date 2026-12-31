@@ -1,7 +1,7 @@
 import { MATTER, TOW } from './config.js';
 import { ITEMS } from './items.js';
 import { barred, rattle } from './carlock.js';
-import { VEHICLES, carTrouble, chargeOf, live, pushFromCar, rayCar, toLocal, toWorld } from './vehicles.js';
+import { VEHICLES, carTrouble, chargeOf, live, parked, pushFromCar, wheelCount, rayCar, toLocal, toWorld } from './vehicles.js';
 import { matterOf } from './damage.js';
 
 /*
@@ -12,8 +12,12 @@ import { matterOf } from './damage.js';
  */
 const lim = (v, m) => Math.max(-m, Math.min(m, v)), inertia = (d) => (d.len ** 2 + d.wid ** 2) / 12;
 export const hasWinch = (v) => VEHICLES[v.type].cls === 4 && !v.raw;
+/** За що чіпляють трос: [висота й z спереду (у «Топ» це гак лебідки), висота й z ззаду]. Мають збігатися з бамперами в carspecs.js: тест. */
+const HOOK = { niva: [0.5, -1.88, 0.5, 1.88], volga: [0.43, -2.38, 0.43, 2.38], bus: [0.53, -2.2, 0.53, 2.2], zhiguli: [0.42, -2.07, 0.42, 2.07], lanos: [0.38, -2.05, 0.38, 2.03], pickup: [0.6, -2.54, 0.6, 2.54], van: [0.43, -2.39, 0.43, 2.39], zaz: [0.4, -1.9, 0.4, 1.9], golf: [0.4, -2.06, 0.4, 2.03], uaz: [0.6, -2.06, 0.6, 2.06], raptor: [0.68, -3.05, 0.68, 3.03], raptor2: [0.67, -3.23, 0.74, 3.05], raptor3: [0.79, -2.65, 0.88, 2.76], coach: [0.57, -3.28, 0.57, 3.28], hybrid: [0.32, -2.44, 0.4, 2.27], truck: [0.84, -3.67, 0.94, 3.54] };
+/** Гак у мірках авто: [x, y, z]. */
+export const hookSpot = (type, end) => { const h = HOOK[type]; return end < 0 ? [0, h[0], h[1]] : [0, h[2], h[3]]; };
 /** Точка на бампері у світі: end -1 перед, 1 зад. */
-export const bumper = (v, end) => { const d = VEHICLES[v.type], [x, z] = toWorld(v, 0, end * (d.len / 2 + 0.04)); return [x, v.y + TOW.height * d.wheelR - end * (d.len / 2) * v.pitch, z]; };
+export const bumper = (v, end) => { const [, y, l] = hookSpot(v.type, end), [x, z] = toWorld(v, 0, l); return [x, v.y + y - l * v.pitch, z]; };
 export const hitchOf = (v) => bumper(v, 1);
 const carBy = (world, uid) => world.vehicles.find((v) => v.uid === uid) ?? null;
 /** Другий кінець лебідки у світі. */
@@ -30,7 +34,7 @@ export function towSpot(world, p, eye, dx, dy, dz) {
   const held = p.gear.carry?.item === 'towrope', L = p.line; let best = 3, v = null; for (const q of world.vehicles) if (Math.abs(q.x - p.x) < 8 && Math.abs(q.z - p.z) < 8) { const t = rayCar(q, p.x, eye, p.z, dx, dy, dz); if (t !== null && t < best) { best = t; v = q; } }
   if (v) {
     const d = VEHICLES[v.type], [, lz] = toLocal(v, p.x + dx * best, p.z + dz * best), end = lz < 0 ? -1 : 1, y = eye + dy * best - v.y; if (Math.abs(lz) < d.len / 2 - 0.5) return null;
-    if (L) return { kind: 'tow', ref: v, end, do: v.uid === L.uid ? (end === L.end ? 'stow' : null) : 'join' }; if (held) return ropeOn(world, v, end) ? null : { kind: 'tow', ref: v, end, do: 'start' }; if (y > Math.min(0.8, d.belt * 0.62) + (d.wheelR > 0.5 ? 0.3 : 0)) return null;
+    if (L) return { kind: 'tow', ref: v, end, do: v.uid === L.uid ? (end === L.end ? 'stow' : null) : 'join' }; if (held) return ropeOn(world, v, end) ? null : { kind: 'tow', ref: v, end, do: 'start' }; if (y > Math.max(Math.min(0.8, d.belt * 0.62), hookSpot(v.type, end)[1] + 0.12)) return null;
     if (ropeOn(world, v, end)) return { kind: 'tow', ref: v, end, do: 'untie' }; if (end < 0 && hasWinch(v)) return { kind: 'tow', ref: v, end, do: v.winch ? 'unhook' : 'pull' };
     for (const o of world.vehicles) if (o.winch?.to === v.uid && o.winch.at === end) return { kind: 'tow', ref: o, end, do: 'unhook' }; return null;
   }
@@ -94,8 +98,23 @@ function pull(world, A, a, B, b, len, dt, most, back = 0) {
 /** Кермо авто без водія дивиться вздовж троса. */
 function lead(v, end, to) { if (v.driver !== null) return; v.led = 1; if (end > 0) return; const [x, , z] = bumper(v, end), a = Math.atan2(-(to[0] - x), -(to[2] - z)), k = Math.atan2(Math.sin(v.yaw - a), Math.cos(v.yaw - a)); v.steer += (lim(k, 0.55) - v.steer) * 0.2; }
 function snap(world, v, a, b) { delete v.rope; const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2; world.emit({ type: 'twang', x, y: v.y + 0.6, z }); world.noise(x, z, 24); const p = world.players.get(v.driver); if (p) world.say(p, 'Трос порвався'); }
+/** Штовхати авто руками: пішки, впритул до переду чи заду, обличчям до нього й уперед. На ручнику не зрушить, на нейтралі йде найлегше. Стоїш збоку від середини: авто завертає в інший бік. */
+const wait = new WeakMap(); // скільки гравець уже впирається в авто, яке не рушить
+function heave(world, p, dt) {
+  const I = p.input; if (!(I?.mz > 0.3) || !p.alive || p.down > 0 || p.vehicle !== null || p.ride || p.climb || p.mantle || p.swim || p.prone || p.cart || !(p.stamina > 4)) return;
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  for (const v of world.vehicles) {
+    if (Math.abs(v.x - p.x) > 7 || Math.abs(v.z - p.z) > 7 || Math.abs(v.y - p.y) > 1) continue; const d = VEHICLES[v.type], [lx, lz] = toLocal(v, p.x, p.z), end = Math.sign(lz), cx = -Math.sin(v.yaw), cz = -Math.cos(v.yaw), along = fx * cx + fz * cz;
+    if (Math.abs(lx) > d.wid / 2 || Math.abs(lz) < d.len / 2 - 0.1 || Math.abs(lz) > d.len / 2 + 0.6 || along * end < 0.6) continue;
+    if (parked(v) || wheelCount(v) < 4) { const t = wait.get(p) ?? 0; wait.set(p, t + dt); if (t < 0.7 && t + dt >= 0.7) world.say(p, parked(v) ? 'Не зрушити: ручник затягнуто' : 'Без коліс не зрушити'); return; }
+    wait.delete(p); v.settled = false; const go = (v.vx * cx + v.vz * cz) * end; p.stamina = Math.max(0, p.stamina - TOW.sweat * dt); if (go > TOW.brisk) return;
+    const a = TOW.shove * (p.arm ? 0.5 : 1) / (d.mass + (v.lug ?? 0)) * end, t = (v.pulls ??= [0, 0, 0]); v.vx += cx * a * dt; v.vz += cz * a * dt; t[0] += cx * a; t[1] += cz * a; if (v.bog) v.bog = Math.max(0, v.bog - dt * 0.12); if (v.driver === null) v.steer += (-lx / (d.wid / 2) * 0.3 - v.steer) * 0.2; return;
+  }
+  wait.delete(p);
+}
 export function stepTow(world, dt) {
   for (const v of world.vehicles) { v.led = 0; if (v.pulls) v.pulls = null; }
+  for (const p of world.players.values()) heave(world, p, dt);
   for (const v of world.vehicles) {
     const R = v.rope, W = v.winch; if (R) { const o = carBy(world, R.to); if (!o || o === v) { delete v.rope; continue; } if (!(v.settled && o.settled && v.driver === null && o.driver === null)) { const a = bumper(v, R.end), b = bumper(o, R.at), d = Math.hypot(b[0] - a[0], b[2] - a[2]); if (d > R.len - 0.35) { lead(v, R.end, b); lead(o, R.at, a); } const dv = pull(world, v, a, o, b, R.len, dt, TOW.hold); R.pain = Math.max(0, (R.pain ?? 0) + (d > R.len + 0.9 ? dt * 2 : -dt)); if (d > R.len + 2.2 || R.pain > 1 || dv > 9) snap(world, v, a, b); } }
     if (W) {

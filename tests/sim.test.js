@@ -658,6 +658,22 @@ test('задній привід на мокрому зносить корму, �
   const slide = (t) => { const c = drive(t, WET, true); c.until(9); let m = 0; for (let i = 0; i < 20; i++) { c.go(0.1, 1, 1); m = Math.max(m, c.v.slip); } return [m, c]; }; const [a, c] = slide('zhiguli'), [b] = slide('niva'); assert.ok(a > b * 1.5, `${a} ${b}`); c.go(4, 0, 0); assert.ok(Math.abs(c.v.w) < 0.3 && c.v.slip < 2);
 });
 
+test('Кермо: авто помітно повертає й не гальмує саме в повороті', () => {
+  for (const t of ['niva', 'golf', 'volga', 'raptor3']) {
+    const c = drive(t, {}, true); c.until(9); const s0 = c.v.speed, y0 = c.v.yaw; c.go(1, 1, 1);
+    assert.ok(Math.abs(c.v.yaw - y0) > 0.5, `${t} ледь повертає: ${(c.v.yaw - y0).toFixed(2)}`);
+    assert.ok(c.v.speed > s0 * 0.78, `${t} гальмує в повороті: ${s0.toFixed(1)}/${c.v.speed.toFixed(1)}`);
+  }
+});
+
+test('Ручник тримає на схилі, у передачі котиться потроху, на нейтралі легше', () => {
+  const roll = (set) => { const W = { players: new Map(), vehicles: [], zombies: [], animals: [], weather: { rain: 0, film: 0, mud: 0 }, emit() {}, noise() {}, hurt() {}, newId: () => 1, rng: { int: () => 50, range: () => 0.3, chance: () => false }, make: (item) => ({ item, uid: 1, count: 1, att: {} }), map: { terrain: { height: (x, z) => 5 - z * 0.14, half: 1e6 }, isRoad: () => true, col: { near: () => [] }, soft: { near: () => [] } } }; const v = makeCar(W, { type: 'niva', x: 0, z: 0, yaw: 0 }, true); v.hp = 100; v.fuel = 30; W.vehicles.push(v); set(v); for (let i = 0; i < 4 * 60; i++) { v.fuel = 30; stepCar(W, v, 1 / 60); } return v.z; };
+  const held = roll((v) => { v.park = true; }), gear = roll((v) => { v.park = false; }), neut = roll((v) => { v.park = false; v.neut = true; });
+  assert.ok(Math.abs(held) < 0.3, `ручник не тримає: ${held.toFixed(2)}`);
+  assert.ok(gear > 1, `у передачі не котиться: ${gear.toFixed(2)}`);
+  assert.ok(neut > gear * 1.2, `на нейтралі не легше: ${gear.toFixed(2)} / ${neut.toFixed(2)}`);
+});
+
 // ---------- голоси ----------
 test('голоси зомбі: чистий звук без тріску, кожен вид і кожен зомбі свій', () => {
   const rms = (s) => Math.sqrt(s.reduce((q, v) => q + v * v, 0) / s.length);

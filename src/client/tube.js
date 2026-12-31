@@ -5,6 +5,8 @@
  * Сторінка завжди намальована в тому самому розмірі PAGE, у меню її лише зменшує scale: нічого не розгортається й не перескладається. Ютуб Мюзік це та сама сторінка з іншою адресою (MUSIC), TUBE.music каже, котра відкрита. Щоразу гра починає зі звичайного Ютубу: у Мюзіку замість кліпів здебільшого самі обкладинки.
  * Перелік роликів у кожного гравця свій, лежить у браузері.
  */
+import { Cast } from './cast.js';
+
 const KEY = 'shutan-tube', FROM = 'https://www.youtube-nocookie.com', MOST = 60, W = 640, H = 360, QUIET = 14000;
 /** Номер ролика з посилання будь-якого виду або null. */
 export function tubeId(text) {
@@ -13,7 +15,7 @@ export function tubeId(text) {
 }
 const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 /** Перелік роликів гравця: [{ id, name }]. */
-export const TUBE = { list: (() => { try { const l = JSON.parse(store()?.getItem(KEY) ?? '[]'); return Array.isArray(l) ? l.filter((q) => tubeId(q?.id) === q?.id && q.id).map((q) => ({ id: q.id, name: String(q.name ?? '').slice(0, 120) })).slice(0, MOST) : []; } catch { return []; } })(), state: 'off', name: '', at: 0, len: 0, music: false, tip: '' };
+export const TUBE = { list: (() => { try { const l = JSON.parse(store()?.getItem(KEY) ?? '[]'); return Array.isArray(l) ? l.filter((q) => tubeId(q?.id) === q?.id && q.id).map((q) => ({ id: q.id, name: String(q.name ?? '').slice(0, 120) })).slice(0, MOST) : []; } catch { return []; } })(), state: 'off', name: '', at: 0, len: 0, music: false, tip: '', cast: false };
 const save = () => { try { store()?.setItem(KEY, JSON.stringify(TUBE.list)); } catch { /* сховище зайняте: перелік лишиться до кінця гри */ } };
 export function keepTube(id, name = '') { const q = TUBE.list.find((o) => o.id === id); if (q) { if (!name || q.name === name) return; q.name = name.slice(0, 120); } else { TUBE.list.push({ id, name: name.slice(0, 120) }); if (TUBE.list.length > MOST) TUBE.list.shift(); } save(); }
 export function dropTube(id) { TUBE.list = TUBE.list.filter((q) => q.id !== id); save(); }
@@ -77,13 +79,13 @@ const FULL = 'html.shutan-full .shutan-up { transform: none !important; translat
 const PAGE = [960, 540], HOME = 'https://www.youtube.com/', MUSIC = 'https://music.youtube.com/', home = () => (TUBE.music ? MUSIC : HOME), watch = (id, t = 0) => `${home()}watch?v=${id}${t > 3 ? `&t=${Math.floor(t)}s` : ''}`;
 export class TubePage {
   /** act: дія гравця; key: клавіша, яку натиснули, коли курсор був у сторінці. */
-  constructor(root, act, key) { this.box = Object.assign(document.createElement('div'), { className: 'tubebox', hidden: true }); root.append(this.box); this.act = act; this.f = null; this.w = this.h = 0; this.past = []; this.ahead = []; window.desktop.tube(key); window.desktop.link?.((t) => this.link(t)); }
+  constructor(root, act, key, ctx = () => null) { this.cast = new Cast(ctx); this.box = Object.assign(document.createElement('div'), { className: 'tubebox', hidden: true }); root.append(this.box); this.act = act; this.f = null; this.w = this.h = 0; this.past = []; this.ahead = []; window.desktop.tube(key); window.desktop.want?.(() => { if (!this.cast.seek) this.own(); }); }
   site(music) { TUBE.music = music; }
   run(js) { if (this.ready) this.f.executeJavaScript(js).catch(() => {}); }
-  /** Свій акаунт: Google пускає лише у звичайний браузер, тож його й відкриваємо. Що гравець там скопіює (ролик чи перелік), те гра відкриє сама: приходить сюди через desktop.link. */
-  own() { window.desktop.browse?.(); TUBE.tip = 'Відкрив твій браузер. Скопіюй там адресу ролика або переліку, і гра сама його ввімкне'; }
+  /** Свій акаунт: Google пускає лише у звичайний браузер, тож Ютуб грає там, а вкладку він передає сюди (cast.js). Ще раз: від'єднати. */
+  own() { if (this.cast.on || this.cast.seek) { this.cast.stop(); TUBE.tip = ''; return; } this.cast.listen(); window.desktop.browse?.(); }
   link(text) {
-    const q = tubeLink(text); if (!q) return false; TUBE.tip = ''; if (!this.ready) return false;
+    const q = tubeLink(text); if (!q) return false; if (!this.ready) return false;
     this.site(q.music); this.f.loadURL(q.id ? `${watch(q.id)}${q.list ? `&list=${q.list}` : ''}` : `${home()}playlist?list=${q.list}`).catch(() => {}); return true;
   }
   /** Стрибок до ролика зі своєї історії: seen не запише його як новий. */
@@ -94,7 +96,7 @@ export class TubePage {
     this.hop = '*'; const f = this.f; this.run('(() => { const v = document.querySelector("video"); if (v) v.currentTime = 0; document.querySelector("ytmusic-player-bar .previous-button")?.click(); })()'); setTimeout(() => { if (this.hop === '*') this.hop = null; if (this.f === f && this.ready && this.at === was) back(); }, 2500);
   }
   go(what, text = '') {
-    if (what === 'own') return this.own(); if (!this.ready) return; const f = this.f;
+    if (what === 'own') return this.own(); if (this.cast.on) { if (['prev', 'play', 'next'].includes(what)) window.desktop.media?.(what); return; } if (!this.ready) return; const f = this.f;
     if (what === 'find') { if (this.link(text)) return; const q = encodeURIComponent(String(text).trim().slice(0, 100)); if (q) f.loadURL(TUBE.music ? `${MUSIC}search?q=${q}` : `${HOME}results?search_query=${q}`).catch(() => {}); return; }
     if (what === 'page') { if (f.canGoBack()) f.goBack(); } else if (what === 'prev') this.prev(); else if (what === 'next') { const id = this.ahead.pop(); if (id) { if (this.at) this.past.push(this.at); this.jump(id); } else this.run('document.querySelector("ytmusic-player-bar .next-button, .ytp-next-button")?.click()'); }
     else if (what === 'home' || what === 'music') { const clip = what === 'home' && TUBE.music && TUBE.state === 'on' && this.at; this.site(what === 'music'); f.loadURL(clip ? watch(this.at, TUBE.at) : home()).catch(() => {}); } // із Мюзіку: той самий запис, але вже з відео
@@ -105,14 +107,21 @@ export class TubePage {
     const seen = (e) => { if (e.isMainFrame === false) return; if (/^https:\/\/(music|www)\.youtube\.com\//.test(e.url)) this.site(e.url.startsWith(MUSIC)); const id = /[?&]v=|\/shorts\//.test(e.url) ? tubeId(e.url) : null; if (!id || id === this.at) return; if (this.hop === id || this.hop === '*') this.hop = null; else { if (this.at) this.past.push(this.at); if (this.past.length > 50) this.past.shift(); this.ahead = []; } this.at = id; if (this.mine) this.act({ type: 'cabin', do: 'radio', what: 'tube', id, uid: this.uid }); };
     f.addEventListener('dom-ready', () => { this.ready = true; f.insertCSS(FULL).catch(() => {}); }); f.addEventListener('did-navigate', seen); f.addEventListener('did-navigate-in-page', seen); f.addEventListener('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) TUBE.state = 'mute'; }); f.addEventListener('did-start-loading', () => { if (TUBE.state === 'mute') TUBE.state = 'wait'; }); this.box.replaceChildren(f);
   }
-  close() { if (!this.f) return; this.f.remove(); this.f = null; this.ready = false; this.box.hidden = true; this.uid = null; TUBE.state = 'off'; }
+  close() { if (!this.f) { this.box.hidden = true; TUBE.state = 'off'; return; } this.f.remove(); this.f = null; this.ready = false; this.box.hidden = true; this.uid = null; TUBE.state = 'off'; }
   /** Ті самі дані, що й у Tube.update; uid: авто, у якому сидимо. */
   update(r, ticks, { mine = true, volume = 1, air = null, spot = null, uid = 0 } = {}, dt = 0) {
+    const C = this.cast; TUBE.cast = C.on; TUBE.tip = C.on ? 'Грає вкладка твого браузера. Ролики вибирай там, F розгортає ролик на весь екран' : C.seek ? 'У браузері відкрилася сторінка гри: вибери на ній вкладку з Ютубом' : ''; C.sound(r && C.on ? Math.max(0, Math.min(1, volume)) : 0, air);
+    if (r && C.on) { if (this.f) this.close(); if (C.el.parentNode !== this.box) this.box.replaceChildren(C.el); this.box.hidden = false; Object.assign(TUBE, { state: 'on', name: 'Твій браузер', at: 0, len: 0 }); return this.lay(spot); }
     if (!r) { if (this.f && this.mine && this.at) this.left = { id: this.at, at: TUBE.at }; return this.close(); } this.mine = mine;
     if (!this.f || this.uid !== uid) { const back = r.vid && this.left?.id === r.vid ? this.left.at : 0; this.open(r.vid ?? null, mine ? back : Math.max(0, ticks - (r.t0 ?? 0))); this.uid = uid; } else if (r.vid && r.vid !== this.want) { this.want = r.vid; if (r.vid !== this.at && this.ready && (this.at = r.vid)) this.f.loadURL(watch(r.vid, Math.max(0, ticks - (r.t0 ?? 0)))).catch(() => {}); }
-    const B = this.box, S = B.style, vol = Math.round(Math.max(0, Math.min(1, volume)) * 1000) / 1000, R = spot?.rect, [w, h] = PAGE; B.hidden = false; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; S.width = `${w}px`; S.height = `${h}px`; }
+    const vol = Math.round(Math.max(0, Math.min(1, volume)) * 1000) / 1000, R = spot?.rect; this.box.hidden = false;
     if (this.ready && this.still !== (vol < 0.004)) { this.still = vol < 0.004; try { this.f.setAudioMuted(this.still); } catch { this.still = null; } } // далі, ніж чути: мовчить уся сторінка
     if (this.ready && (this.next -= dt) < 0) { this.next = air ? 0.12 : 0.4; const f = this.f; f.executeJavaScript(LOOK({ k: vol, cut: Math.round(air?.cut ?? 20000), pan: +(air?.pan ?? 0).toFixed(2) }, !R)).then((q) => { if (this.f !== f) return; if (!q) { if (TUBE.state !== 'mute') TUBE.state = 'page'; return; } Object.assign(TUBE, { state: q.still ? 'still' : 'on', at: +q.at || 0, len: +q.len || 0, name: String(q.name ?? '').slice(0, 120) }); }).catch(() => {}); }
+    this.lay(spot);
+  }
+  /** Кладе сторінку чи вкладку на монітор або в меню. */
+  lay(spot) {
+    const B = this.box, S = B.style, R = spot?.rect, [w, h] = PAGE; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; S.width = `${w}px`; S.height = `${h}px`; }
     B.classList.toggle('panel', !!R); B.classList.toggle('under', !!spot?.quad); if (!spot) { S.visibility = 'hidden'; return; } S.visibility = 'visible'; S.transform = R ? `translate(${Math.round(R.left)}px, ${Math.round(R.top)}px) scale(${R.width / w})` : `matrix3d(${warp(w, h, spot.quad).map((n) => +n.toFixed(9)).join()})`;
   }
 }

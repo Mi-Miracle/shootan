@@ -14,6 +14,7 @@ import { Host } from '../src/net/host.js';
 import { NET, PROTO } from '../src/net/wire.js';
 import { answer, lan } from './lan.mjs';
 import { fetchTunnel, hasTunnel, tunnel } from './tunnel.mjs';
+import { cast } from './cast.mjs';
 import { media } from './media.mjs';
 import { openGame } from './play.mjs';
 import { TICK } from '../src/sim/config.js';
@@ -31,10 +32,10 @@ export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 's
   const host = new Host({ map: new ZoneMap(), saved, key: cfg.password, name: cfg.name, pvp: cfg.pvp, log: (s) => log(`${new Date().toLocaleTimeString('uk')}  ${s}`) });
   const save = () => { try { const tmp = `${file}.tmp`; writeFileSync(tmp, JSON.stringify(host.save())); if (existsSync(file)) copyFileSync(file, `${file}.old`); renameSync(tmp, file); } catch (e) { log(`Не вдалося зберегти світ: ${e.message}`); } };
 
-  const M = media(music);
+  const M = media(music), C = cast();
   const id = randomBytes(8).toString('hex'), http = createServer((q, r) => {
     if (local(q.headers.origin)) { r.setHeader('access-control-allow-origin', q.headers.origin); r.setHeader('vary', 'origin'); if (q.method === 'OPTIONS') { r.writeHead(204, { 'access-control-allow-headers': 'range', 'access-control-allow-private-network': 'true' }); r.end(); return; } }
-    if (M.handle(q, r)) return;
+    if (M.handle(q, r) || C.handle(q, r)) return;
     const path = decodeURIComponent((q.url ?? '/').split('?')[0].replace(/%(?![0-9a-f]{2})/gi, '%25')); if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405); r.end(); return; }
     if (path === '/net.json') { r.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' }); r.end(JSON.stringify({ online: true, name: cfg.name, players: host.online(), locked: !!cfg.password, pvp: host.world.rules.pvp, proto: PROTO })); return; }
     const f = normalize(join(dist, path === '/' ? 'index.html' : path)); if (!f.startsWith(dist + sep) || !existsSync(f) || !statSync(f).isFile()) { r.writeHead(404); r.end('Немає такого файлу'); return; }

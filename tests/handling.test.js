@@ -125,3 +125,10 @@ test('рульові колеса тягнуть у поворот, а не су
     assert.ok(a > need * (VEHICLES[t].len > 5.6 ? 0.9 : 1), `${t} ${way}: за півтори секунди лише ${a.toFixed(0)}`); assert.ok(side < 20, `${t} ${way}: корму зносить на ${side.toFixed(0)}`);
   }
 });
+test('задня на ходу: авто сповільнюється без ривка, стає і їде назад, рівно', () => {
+  for (const t of Object.keys(VEHICLES)) for (const way of [ROAD, DIRT]) for (const man of [false, true]) {
+    const c = track(t, way), sp = Math.min(16, VEHICLES[t].max * 0.6); c.until(sp); c.v.man = man; const y = c.v.yaw, v0 = c.v.speed; c.v.sel = -1; c.go(0.5, 0); const free = c.v.speed; let was = free, jolt = 0;
+    c.go(12, 1, 0, () => { jolt = Math.max(jolt, Math.abs(c.v.speed - was) * 60); was = c.v.speed; });
+    assert.ok(free < v0 - 0.4 && free > 0, `${t} ${way}: без газу ${v0} → ${free}`); assert.ok(c.v.speed < -1.5, `${t} ${way} ${man}: ${c.v.speed}`); assert.ok(jolt < 14, `${t} ${way}: ривок ${jolt.toFixed(1)}`); assert.ok(Math.abs(c.v.yaw - y) < 0.35, `${t} ${way}: крутнуло на ${c.v.yaw - y}`);
+  }
+});

@@ -56,7 +56,7 @@ export function cabinAct(world, p, a) {
     if (v.cut) { const bad = carTrouble(v); if (bad) return say(bad); v.cut = false; spark(v); world.emit({ type: 'start', ...at(v), kind: v.type }); world.noise(v.x, v.z, 30, p); } else { if (carTrouble(v)) return say(carTrouble(v)); v.cut = true; v.throttle = 0; world.emit({ type: 'stall', ...at(v) }); } return;
   }
   if (a.do === 'park') { v.park = !parked(v); v.settled = false; world.emit({ type: 'ratchet', ...at(v), on: v.park }); return say(v.park ? 'Ручник затягнуто' : 'Ручник відпущено'); }
-  if (a.do === 'neutral') { v.neut = !v.neut; if (!v.neut && v.sel < 0 && v.speed > 1) v.sel = 1; if (!v.neut && v.sel > 0 && v.speed < -1) v.sel = -1; v.settled = false; world.emit({ type: 'gear', player: p.id, n: 0 }); return say(v.neut ? 'Нейтраль: авто котиться вільно' : 'Передачу ввімкнено'); }
+  if (a.do === 'neutral') { v.neut = !v.neut; v.settled = false; world.emit({ type: 'gear', player: p.id, n: 0 }); return say(v.neut ? 'Нейтраль: авто котиться вільно' : 'Передачу ввімкнено'); }
   if (a.do === 'gearbox') { v.man = !!a.n; v.sel = v.gear || (v.sel < 0 ? -1 : 1); return; }
   if (a.do === 'shift') { const no = pickGear(v, a.n > 0 ? 1 : -1); if (no) return say(no); world.emit({ type: 'gear', player: p.id, n: v.neut ? 0 : v.sel }); return; }
   if (!power) return say(v.att.battery ? 'Акумулятор сів: у салоні все мертве' : 'Немає акумулятора: у салоні все мертве');

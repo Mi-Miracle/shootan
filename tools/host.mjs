@@ -42,7 +42,8 @@ export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 's
     const ext = extname(f), zip = /\bgzip\b/.test(q.headers['accept-encoding'] ?? '') && ['.js', '.css', '.html', '.bin'].includes(ext); r.writeHead(200, { 'content-type': TYPES[ext] ?? 'application/octet-stream', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', 'x-content-type-options': 'nosniff', ...(zip ? { 'content-encoding': 'gzip' } : {}) });
     if (q.method === 'HEAD') { r.end(); return; } const s = createReadStream(f); if (zip) s.pipe(createGzip()).pipe(r); else s.pipe(r);
   });
-  const ws = new WebSocketServer({ server: http, path: '/ws', maxPayload: 64 * 1024, perMessageDeflate: { threshold: 600, zlibDeflateOptions: { level: 3 } } });
+  const ws = new WebSocketServer({ noServer: true, path: '/ws', maxPayload: 64 * 1024, perMessageDeflate: { threshold: 600, zlibDeflateOptions: { level: 3 } } });
+  http.on('upgrade', (q, so, h) => { if (!C.upgrade(q, so, h)) { if (ws.shouldHandle(q)) ws.handleUpgrade(q, so, h, (s) => ws.emit('connection', s, q)); else so.destroy(); } });
   ws.on('connection', (s, q) => {
     try { if (q.headers.origin && !local(q.headers.origin) && new URL(q.headers.origin).host !== q.headers.host) { s.close(); return; } } catch { s.close(); return; } // чужі сторінки сюди не під'єднуються
     s.alive = true; let bad = 0; const c = host.connect((m) => { if (s.readyState === 1) { if (s.bufferedAmount > 4e6) s.terminate(); else s.send(m); } }, () => s.close());
@@ -54,7 +55,7 @@ export async function startHost({ dir = process.env.SHUTAN_DATA ?? join(root, 's
   let last = performance.now(), acc = 0, errs = 0; const beat = setInterval(() => { const now = performance.now(); acc = Math.min(0.2, acc + (now - last) / 1000); last = now; while (acc >= TICK) { acc -= TICK; try { host.step(); } catch (e) { if (errs++ < 5) log(`Помилка світу: ${e.stack}`); } } }, 1000 / 120);
   const keep = setInterval(() => { if (host.online()) save(); }, 60000), ping = setInterval(() => { for (const s of ws.clients) { if (!s.alive) { s.terminate(); continue; } s.alive = false; s.ping(); } }, 15000);
   // Перед закриттям коротка пауза: прощальне слово має дійти до гравців
-  const stop = async () => { clearInterval(beat); clearInterval(keep); clearInterval(ping); hush(); M.stop(); for (const c of [...host.clients]) host.leave(c, 'Сервер зупинено'); save(); if (ws.clients.size) await new Promise((ok) => setTimeout(ok, 300)); for (const s of ws.clients) s.terminate(); await new Promise((ok) => http.close(ok)); }; return { host, cfg, port: port1, save, stop };
+  const stop = async () => { clearInterval(beat); clearInterval(keep); clearInterval(ping); hush(); M.stop(); C.stop(); for (const c of [...host.clients]) host.leave(c, 'Сервер зупинено'); save(); if (ws.clients.size) await new Promise((ok) => setTimeout(ok, 300)); for (const s of ws.clients) s.terminate(); await new Promise((ok) => http.close(ok)); }; return { host, cfg, port: port1, save, stop };
 }
 /** Адреса для інтернету в чорному вікні host.bat. */
 const openly = (port) => tunnel(port, { on: (url) => console.log(`\n  Друзям через інтернет:  ${url}\n  (адреса діє, поки відкрите це вікно)\n`), off: (none) => { if (none) console.log('\n  Щоб кликати друзів через інтернет, запусти сервер із самої гри (Грати з друзями) і натисни там «Адреса для інтернету»,\n  або один раз встанови cloudflared:\n    winget install Cloudflare.cloudflared\n'); } });

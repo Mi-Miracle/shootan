@@ -9,10 +9,10 @@
 <p id="t" role="status">Ще нічого не передається.</p><p><small>Гра бачить лише вибрану вкладку, доки ти її показуєш. Пароль і вхід лишаються в браузері. Цю сторінку не закривай: разом із нею закінчиться й передача.</small></p>
 <script type="module">
 /* Друга половина: src/client/cast.js у грі, знайомить їх tools/cast.mjs. */
-const $ = (i) => document.getElementById(i), say = (t) => { $('t').textContent = t; }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); let pc = null, S = null, chan = null, over = null, hand = false, told = null;
+const $ = (i) => document.getElementById(i), say = (t) => { $('t').textContent = t; }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); let pc = null, S = null, chan = null, over = null, hand = false, told = null, straight = true;
 /* Розширення tools/remote: клацає у вкладці, яку показуємо. Яка це вкладка, каже її мітка. */
 const tab = () => { const h = S?.getVideoTracks()[0]?.getCaptureHandle?.()?.handle; return /^shutan-\d+$/.test(h ?? '') ? h : null; }, pass = (m) => window.postMessage({ shutan: 'hand', m }, location.origin);
-function able() { const on = hand && !!tab(); $('ok').textContent = hand ? 'Готово' : ''; if (chan?.readyState === 'open' && on !== told) chan.send(JSON.stringify({ hand: (told = on) })); }
+function able() { const on = hand && !!tab(); $('ok').textContent = hand ? 'Готово' : ''; if (['open', 1].includes(chan?.readyState) && on !== told) chan.send(JSON.stringify({ hand: (told = on) })); }
 addEventListener('message', (e) => { if (e.source !== window || e.data?.shutan !== 'ear') return; const m = e.data.m ?? {}; if (m.here) hand = true; if (m.gone) hand = false; if (m.bad) say(`Клік не пройшов: ${m.bad}`); able(); }); pass({ k: 'here' }); setInterval(able, 1000);
 if (/Edg\//.test(navigator.userAgent)) $('ext').textContent = 'edge://extensions'; else if (/OPR\//.test(navigator.userAgent)) $('ext').textContent = 'opera://extensions'; fetch('/cast/where').then((r) => r.json()).then((q) => { if (q.dir) $('dir').textContent = q.dir; }).catch(() => {}); for (const b of document.querySelectorAll('.cp')) b.onclick = () => navigator.clipboard.writeText($(b.dataset.of).textContent).then(() => { b.textContent = 'Скопійовано'; }).catch(() => {});
 function cut() { told = null; const p = pc, c = chan; pc = chan = null; c?.close(); p?.close(); over?.(); over = null; }
@@ -27,20 +27,42 @@ $('go').onclick = async () => {
   const v = S.getVideoTracks()[0], a = S.getAudioTracks()[0]; if (v.getSettings().displaySurface !== 'browser') return end('Треба вибрати саме вкладку, а не вікно чи весь екран.'); if (!a) return end('Звуку немає. Вибери вкладку ще раз і ввімкни «Також надати доступ до аудіо вкладки».');
   v.contentHint = 'motion'; a.contentHint = 'music'; v.onended = () => { if (S) end('Передачу зупинено.'); }; $('go').textContent = 'Зупинити'; peers.postMessage('mine'); say('Шукаю гру...'); hold(S);
 };
-/** Одна спроба: true, коли з'єднались і вже роз'єднались; false, коли гра не відповіла. Немає сервера гри: помилка. */
+/** Слово від гри: клік чи прощання. */
+function heard(data) { let m; try { m = JSON.parse(data); } catch { return null; } if (m.k === 'bye') { end('Гра від\'єднала браузер.'); return null; } if (m.k === 'ready' || m.k === 'key') return m; const t = tab(); if (t) pass({ ...m, tab: t }); return null; }
+/** Одна спроба: true, коли з'єднались і вже роз'єднались; false, коли гра не відповіла; null, коли відповіла, а пряме з'єднання не вийшло. Немає сервера гри: помилка. */
 async function meet() {
   const p = (pc = new RTCPeerConnection()), gone = new Promise((ok) => { over = ok; }), lost = () => { if (pc === p) cut(); }; chan = p.createDataChannel('c'); chan.onopen = able; chan.onclose = lost;
-  chan.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.k === 'bye') return end('Гра від\'єднала браузер.'); const t = tab(); if (t) pass({ ...m, tab: t }); };
-  for (const q of S.getTracks()) p.addTrack(q, S); p.onconnectionstatechange = () => { if (pc !== p) return; if (p.connectionState === 'connected') say('Грає в авто. Вертайся в гру.'); else if (p.connectionState === 'failed') lost(); };
+  chan.onmessage = (e) => { heard(e.data); }; let good = false;
+  for (const q of S.getTracks()) p.addTrack(q, S); p.onconnectionstatechange = () => { if (pc !== p) return; if (p.connectionState === 'connected') good = !!say('Грає в авто. Вертайся в гру.'); else if (p.connectionState === 'failed') lost(); };
   await p.setLocalDescription(await p.createOffer()); for (let i = 0; i < 50 && p.iceGatheringState !== 'complete'; i++) await wait(50); if (pc !== p) return false; await fetch('/cast/offer', { method: 'POST', body: p.localDescription.sdp });
   let sdp; for (let i = 0; i < 40 && !sdp && pc === p; i++) { await wait(500); sdp = (await (await fetch('/cast/answer')).json()).sdp; } if (pc !== p || !sdp) return false;
-  await p.setRemoteDescription({ type: 'answer', sdp }); const s = p.getSenders().find((q) => q.track?.kind === 'video'), P = s.getParameters(); P.degradationPreference = 'maintain-resolution'; for (const e of P.encodings ?? []) e.maxBitrate = 25e6; await s.setParameters(P).catch(() => {}); await gone; return true;
+  await p.setRemoteDescription({ type: 'answer', sdp }); const s = p.getSenders().find((q) => q.track?.kind === 'video'), P = s.getParameters(); P.degradationPreference = 'maintain-resolution'; for (const e of P.encodings ?? []) e.maxBitrate = 25e6; await s.setParameters(P).catch(() => {}); setTimeout(() => { if (!good) lost(); }, 7000); const t0 = Date.now(); await gone; return good && Date.now() - t0 > 15000 ? true : null;
+}
+/** Запасний шлях: кадри стискаємо самі й шлемо вебсокетом крізь сервер гри. Приймає Cast.pipe у src/client/cast.js; порядок кодеків той самий. Відповідає як meet. */
+const CODECS = ['avc1.640028', 'vp8', 'vp09.00.40.08'];
+async function pipe() {
+  const mine = S, ws = (chan = new WebSocket(`ws://${location.host}/cast/pipe?tab`)), gone = new Promise((ok) => { over = ok; }), readers = []; let live = true, ready = null, key = true, enc = null; ws.binaryType = 'arraybuffer';
+  pc = { close() { live = false; for (const r of readers) r.cancel().catch(() => {}); if (enc && enc.state !== 'closed') enc.close(); } }; const me = pc, lost = () => { if (pc === me) cut(); }; let dead = false; ws.onerror = () => { dead = true; }; ws.onclose = lost;
+  const began = new Promise((ok) => { ready = ok; }); ws.onmessage = (e) => { const m = heard(e.data); if (m?.k === 'ready') ready(m.can); else if (m?.k === 'key') key = true; }; const can = await Promise.race([began, gone, wait(20000)]); if (dead) throw new Error('pipe'); if (!can || pc !== me) return false;
+  /* Заголовок 16 байтів: вид (1 повний кадр, 2 зміни, 3 звук), номер кодека або канали, частота звуку, час. */
+  const send = (kind, n, rate, t, size, fill) => { const b = new ArrayBuffer(16 + size), D = new DataView(b); D.setUint8(0, kind); D.setUint8(1, n); D.setUint32(4, rate); D.setFloat64(8, t); fill(new Uint8Array(b, 16)); if (ws.readyState === 1) ws.send(b); };
+  const read = async (track, f) => { const r = new MediaStreamTrackProcessor({ track }).readable.getReader(); readers.push(r); try { while (live) { const { value, done } = await r.read(); if (done) return; try { await f(value); } finally { value.close(); } } } catch { lost(); } };
+  /* Апаратний кодек спершу: гра на тому ж комп'ютері, і процесор потрібен їй. */
+  const pick = async (width, height) => { for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) for (const [n, codec] of CODECS.entries()) { if (!can.includes(codec)) continue; const c = { codec, width, height, bitrate: 12e6, framerate: 30, latencyMode: 'realtime', hardwareAcceleration, ...(n === 0 ? { avc: { format: 'annexb' } } : {}) }; if ((await VideoEncoder.isConfigSupported(c).catch(() => null))?.supported) return [n, c]; } throw new Error('codec'); };
+  let W = 0, H = 0, count = 0; const [v, a] = [S.getVideoTracks()[0].clone(), S.getAudioTracks()[0].clone()]; told = null; able(); // сказане до приходу гри нікуди не дійшло
+  say('Грає в авто. Вертайся в гру.');
+  read(v, async (f) => {
+    const w = f.displayWidth & ~1, h = f.displayHeight & ~1; if (w !== W || h !== H || enc?.state === 'closed') { const [n, c] = await pick((W = w), (H = h)); if (!live) return; if (enc && enc.state !== 'closed') enc.close(); enc = new VideoEncoder({ output: (q) => send(q.type === 'key' ? 1 : 2, n, 0, q.timestamp, q.byteLength, (b) => q.copyTo(b)), error: () => { key = true; } }); enc.configure(c); key = true; }
+    if (enc.encodeQueueSize > 2 || ws.bufferedAmount > 3e6) return; const keyFrame = key || count % 150 === 0; key = false; count++; enc.encode(f, { keyFrame });
+  });
+  read(a, (q) => { const n = Math.min(2, q.numberOfChannels), one = q.numberOfFrames * 4; if (ws.bufferedAmount < 3e6) send(3, n, q.sampleRate, q.timestamp, one * n, (b) => { for (let i = 0; i < n; i++) q.copyTo(b.subarray(one * i, one * (i + 1)), { planeIndex: i, format: 'f32-planar' }); }); });
+  await gone; v.stop(); a.stop(); return S === mine;
 }
 /** Вкладку вибрано: тримаємо її, доки гравець не зупинить. Гру перезапустили чи зв'язок урвався: під'єднуємось самі, вибирати вкладку вдруге не треба. */
 async function hold(mine) {
   let none = 0; while (S === mine) {
-    let was = false; try { was = await meet(); none = 0; } catch { none ||= Date.now(); if (S === mine && Date.now() - none > 180000) return end('Гру закрито. Запусти її й натисни «Показати в грі» ще раз.'); }
-    if (S !== mine) return; cut(); say(was || none ? 'Зв\'язок із грою урвався. Під\'єднуюсь знову сам, нічого не натискай.' : 'Гра поки не відповідає. Сядь в авто й увімкни в магнітолі «Ютуб»: картинка з\'явиться сама.'); await wait(1000);
+    let was = false; try { was = await (straight ? meet() : pipe()); none = 0; } catch { none ||= Date.now(); if (S === mine && Date.now() - none > 180000) return end('Гру закрито. Запусти її й натисни «Показати в грі» ще раз.'); }
+    if (S !== mine) return; cut(); if (was === null) { straight = false; say('Браузер не пускає прямого з\'єднання. Передаю інакше, через саму гру...'); continue; } say(was || none ? 'Зв\'язок із грою урвався. Під\'єднуюсь знову сам, нічого не натискай.' : 'Гра поки не відповідає. Сядь в авто й увімкни в магнітолі «Ютуб»: картинка з\'явиться сама.'); await wait(1000);
   }
 }
 </script></html>

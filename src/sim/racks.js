@@ -24,7 +24,7 @@ export const RACKS = {
  * «Бархан» возить їх у бокових виїмках за дверима: lean, на скільки радіанів верх нахилено всередину.
  */
 const SPARES = { dune: { lean: 0.1, spare1: [-0.68, 1.33, 0.74], spare2: [0.68, 1.33, 0.74], clash: {} }, ...Object.fromEntries(Object.entries({
-  pickup: [0.165, 1.12, 1.51], raptor: [0.2, 1.38, 1.64], raptor2: [0.215, 1.44, 1.66], raptor3: [0.205, 1.57, 1.605], rhino: [0.22, 1.37, 1.605], nomad: [0.21, 1.5, 1.615, 'rack3', 'rack4'],
+  pickup: [0.165, 1.12, 1.51], raptor: [0.2, 1.38, 1.64], raptor2: [0.215, 1.44, 1.66], raptor3: [0.205, 1.57, 1.605], rhino: [0.21, 1.34, 1.63], nomad: [0.21, 1.5, 1.615, 'rack3', 'rack4'],
 }).map(([t, [x, y, z, l = 'rack1', r = 'rack2']]) => [t, { spare1: [-x, y, z], spare2: [x, y, z], clash: { spare1: [l], spare2: [r] } }])) };
 export const bedSpares = (type) => SPARES[type] ?? null;
 /** Чи зайняте місце запаски скринею. */

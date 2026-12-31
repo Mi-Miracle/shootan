@@ -20,7 +20,7 @@ const face = (p, x, z, c) => { Object.assign(p, { x, z, y: 5 }); const y = 5 + e
 const mid = (type, slot) => { const B = spotOf(type, slot); return [(B[0] + B[1]) / 2, (B[2] + B[3]) / 2, (B[4] + B[5]) / 2]; };
 
 test('Носоріг: клас «Топ», розміри з плану, важчий і повільніший за інші пікапи', () => {
-  const d = VEHICLES.rhino; assert.equal(d.cls, 4); assert.ok(Math.abs(d.len - 5.5) < 0.05 && Math.abs(d.wid - 2.1) < 0.05 && Math.abs(d.h - 2) < 0.05); assert.ok(Math.abs(d.wheelR * 2 - 0.9) < 0.07);
+  const d = VEHICLES.rhino; assert.equal(d.cls, 4); assert.ok(Math.abs(d.len - 5.5) < 0.05 && Math.abs(d.wid - 2.1) < 0.05 && Math.abs(d.h - 2) < 0.05); assert.ok(Math.abs(d.wheelR * 2 - 0.9) < 0.01);
   for (const o of ['raptor2', 'raptor3']) { assert.ok(d.mass > VEHICLES[o].mass && d.max < VEHICLES[o].max); assert.ok(DRIVE.rhino.thirst > DRIVE[o].thirst); }
   const looks = new Set(Array.from({ length: 30 }, (_, i) => { const l = lookOf({ type: 'rhino', color: i / 30 }); return `${l.c} ${l.art}`; })); assert.deepEqual([...looks].sort(), ['olive forest', 'olive none', 'sand desert']);
 });

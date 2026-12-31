@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cabinAct, deckOf, hush, onTape, radioRange } from '../src/sim/cabin.js';
-import { makeCar } from '../src/sim/vehicles.js';
+import { cabinAct, deckOf, hush, onTape, radioRange, stepCabin, wideDeck } from '../src/sim/cabin.js';
+import { VEHICLES, makeCar } from '../src/sim/vehicles.js';
 import { World } from '../src/sim/world.js';
 import { generateZone } from '../src/sim/zone.js';
 import { LIST, dropList, newList, songsFrom, toggleSong } from '../src/client/openmusic.js';
-import { TUBE, dropTube, keepTube, nextTube, tubeId, warp, whoseTube } from '../src/client/tube.js';
+import { TRIMS } from '../src/client/cabin3d.js';
+import { TUBE, dropTube, keepTube, nextTube, tubeId, tubeLink, warp, whoseTube } from '../src/client/tube.js';
 
 const ID = 'aB3_-9xYz01';
 test('Номер ролика дістається з будь-якого посилання, а чуже не проходить', () => {
@@ -36,4 +37,13 @@ test('Черга вільної музики лежить у магнітолі 
   put('x'); put([{ id: '../x', name: 'a' }]); assert.ok(!v.radio?.q); const l = songsFrom({ data: [{ id: 'D7KyD', title: 'Пісня', duration: 61.4, user: { name: 'Гурт' } }, { id: 'abc12', title: 'Б', duration: 30 }, { id: 'zzz99', title: 'Платна', duration: 9, is_stream_gated: true }, { id: '<b>', title: 'x', duration: 5 }] }); assert.deepEqual(l, [{ id: 'D7KyD', name: 'Гурт - Пісня', len: 61 }, { id: 'abc12', name: 'Б', len: 30 }]);
   put(l, 1); assert.deepEqual([v.radio.src, v.radio.tr, v.radio.q.length], [4, 1, 2]); assert.equal(onTape(v.radio, v.radio.q, v.radio.t0 + 35).i, 0, 'далі по колу'); cabinAct(w, p, { do: 'radio', what: 'song', n: 99 }); assert.equal(v.radio.tr, 1); put(Array(99).fill(l[0])); assert.equal(v.radio.q.length, 40);
   const i = newList('Дорога'); assert.ok(toggleSong(i, l[0])); assert.equal(LIST.all[i].list.length, 1); assert.ok(!toggleSong(i, l[0])); dropList(i); assert.equal(LIST.all.length, i);
+});
+test('Ютуб лише в «Потужних» і «Топ», і саме там є екран', () => {
+  for (const type of Object.keys(VEHICLES)) assert.equal(wideDeck({ type }), TRIMS[type].era === 'new', type);
+  const w = new World({ map: generateZone(), seed: 2 }), p = w.addPlayer(1), v = makeCar(w, { type: 'niva', x: 900, z: 8200, yaw: 0 }, true); w.vehicles = [v]; w.enterCar(p, v, 'pass', true); cabinAct(w, p, { do: 'radio', what: 'tube', id: ID }); cabinAct(w, p, { do: 'radio', what: 'src', n: 3 }); assert.notEqual(v.radio?.src, 3);
+  cabinAct(w, p, { do: 'radio', what: 'src', n: 4 }); assert.equal(v.radio.src, 4); v.radio = { on: true, src: 3, vid: ID, st: 1, vol: 4 }; stepCabin(w, v, 0.25); assert.deepEqual([v.radio.src, v.radio.on], [0, false], 'старе збереження');
+});
+test('Посилання з браузера: ролик, перелік, Мюзік; чужі сайти ні', () => {
+  assert.deepEqual(tubeLink(`https://www.youtube.com/watch?v=${ID}&list=PLabc_1-2&index=3`), { id: ID, list: 'PLabc_1-2', music: false }); assert.deepEqual(tubeLink('https://music.youtube.com/playlist?list=RDx12'), { id: null, list: 'RDx12', music: true }); assert.deepEqual(tubeLink(`youtu.be/${ID}`), { id: ID, list: null, music: false });
+  for (const s of ['', 'пісня', ID, 'https://youtube.com/', `https://youtube.com.evil.org/watch?v=${ID}`, 'https://www.youtube.com/playlist?list=%22%3E', 'javascript:1']) assert.equal(tubeLink(s), null, s);
 });

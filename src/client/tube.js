@@ -2,7 +2,7 @@
  * Ютуб у магнітолі. У власній програмі гри (window.desktop.tube) це справжня сторінка Ютубу: TubePage, тег webview, правила для нього в tools/app/main.mjs. У браузері сайт показати себе всередині гри не дає, там лише програвач за посиланням: Tube.
  * Програвач це звичайна вбудована сторінка в рамці (iframe): чужий код живе лише в ній і до гри не дістається, а розмовляємо з нею повідомленнями.
  * Що грає й відколи, лежить у v.radio (vid, t0), тож у всіх, хто сидить в авто, той самий ролик. Водій вийшов, а ролик грає далі, лише тихіше з відстанню (clip у main.js), доки магнітолу не вимкнуть. Де є монітор (TRIMS.era 'new'), рамка лягає просто на нього, інакше її видно тільки в меню авто.
- * Сторінка завжди намальована в тому самому розмірі PAGE, у меню її лише зменшує scale: нічого не розгортається й не перескладається. Ютуб Мюзік це та сама сторінка з іншою адресою (MUSIC), TUBE.music пам'ятає вибір.
+ * Сторінка завжди намальована в тому самому розмірі PAGE, у меню її лише зменшує scale: нічого не розгортається й не перескладається. Ютуб Мюзік це та сама сторінка з іншою адресою (MUSIC), TUBE.music каже, котра відкрита. Щоразу гра починає зі звичайного Ютубу: у Мюзіку замість кліпів здебільшого самі обкладинки.
  * Перелік роликів у кожного гравця свій, лежить у браузері.
  */
 const KEY = 'shutan-tube', FROM = 'https://www.youtube-nocookie.com', MOST = 60, W = 640, H = 360, QUIET = 14000;
@@ -13,12 +13,18 @@ export function tubeId(text) {
 }
 const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 /** Перелік роликів гравця: [{ id, name }]. */
-export const TUBE = { list: (() => { try { const l = JSON.parse(store()?.getItem(KEY) ?? '[]'); return Array.isArray(l) ? l.filter((q) => tubeId(q?.id) === q?.id && q.id).map((q) => ({ id: q.id, name: String(q.name ?? '').slice(0, 120) })).slice(0, MOST) : []; } catch { return []; } })(), state: 'off', name: '', at: 0, len: 0, music: store()?.getItem(`${KEY}-music`) === '1' };
+export const TUBE = { list: (() => { try { const l = JSON.parse(store()?.getItem(KEY) ?? '[]'); return Array.isArray(l) ? l.filter((q) => tubeId(q?.id) === q?.id && q.id).map((q) => ({ id: q.id, name: String(q.name ?? '').slice(0, 120) })).slice(0, MOST) : []; } catch { return []; } })(), state: 'off', name: '', at: 0, len: 0, music: false, tip: '' };
 const save = () => { try { store()?.setItem(KEY, JSON.stringify(TUBE.list)); } catch { /* сховище зайняте: перелік лишиться до кінця гри */ } };
 export function keepTube(id, name = '') { const q = TUBE.list.find((o) => o.id === id); if (q) { if (!name || q.name === name) return; q.name = name.slice(0, 120); } else { TUBE.list.push({ id, name: name.slice(0, 120) }); if (TUBE.list.length > MOST) TUBE.list.shift(); } save(); }
 export function dropTube(id) { TUBE.list = TUBE.list.filter((q) => q.id !== id); save(); }
 /** Наступний після цього в переліку; один ролик грає по колу. */
 export function nextTube(id, d = 1) { const l = TUBE.list, i = l.findIndex((q) => q.id === id); return l.length ? l[(Math.max(i, d > 0 ? -1 : 0) + d + l.length) % l.length].id : id; }
+
+/** Посилання на ролик або перелік: { id, list, music } чи null. Адресу сторінки складаємо самі, з чужого рядка беремо лише номери. */
+export function tubeLink(text) {
+  const s = String(text ?? '').trim(); let u; try { u = new URL(/^https?:/i.test(s) ? s : `https://${s}`); } catch { return null; } const h = u.hostname.toLowerCase(); if (!/^((www|m|music)\.)?youtube\.com$|^youtu\.be$/.test(h)) return null;
+  const id = tubeId(s), l = u.searchParams.get('list'), list = /^[\w-]{2,64}$/.test(l ?? '') ? l : null; return id || list ? { id, list, music: h === 'music.youtube.com' } : null;
+}
 
 /** Чотири кути рамки w×h на чотирьох точках екрана (зліва згори за годинниковою) як matrix3d. */
 export function warp(w, h, [a, b, c, d]) {
@@ -65,20 +71,38 @@ export const WIRE_IN = `(() => { if (window.__shutan) return; const M = HTMLMedi
   S.tune = (q) => { S.q = q; for (const el of document.querySelectorAll('video, audio')) S.set.add(el); for (const el of S.set) { if (!el.isConnected && el.paused) { S.set.delete(el); continue; } S.level(el); if (!el.paused) route(el); S.level(el); } if (S.ctx) { const t = S.ctx.currentTime; S.g.gain.setTargetAtTime(q.k, t, 0.07); S.f.frequency.setTargetAtTime(q.cut, t, 0.08); S.p.pan.setTargetAtTime(q.pan, t, 0.07); } };
   M.play = function () { S.set.add(this); S.level(this); return play.call(this); }; })();`;
 /** Що робиться на сторінці: рядок виконує вона сама. q: { k, cut, pan } звук, full: ролик на весь екран монітора. */
-const LOOK = (q, full) => `${WIRE_IN} (() => { window.__shutan.tune(${JSON.stringify(q)}); const all = [...document.querySelectorAll('video')], v = all.find((o) => !o.paused && o.currentTime > 0) ?? document.querySelector('video.html5-main-video, #movie_player video, video'), h = document.documentElement; h.classList.toggle('shutan-full', ${!!full} && !!v && location.hostname !== 'music.youtube.com' && /[?&]v=|\\/shorts\\//.test(location.href)); return v ? { at: v.currentTime, len: Number.isFinite(v.duration) ? v.duration : 0, still: v.paused, name: document.title.replace(/^\\(\\d+\\) /, '').replace(/ [-|] YouTube( Music)?$/, '') } : null; })()`;
-const FULL = 'html.shutan-full, html.shutan-full body { overflow: hidden !important; } html.shutan-full #movie_player { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 99999 !important; background: #000 !important; } html.shutan-full #movie_player video { width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: contain !important; } html.shutan-full #masthead-container, html.shutan-full ytd-popup-container { display: none !important; }';
+const LOOK = (q, full) => `${WIRE_IN} (() => { window.__shutan.tune(${JSON.stringify(q)}); const all = [...document.querySelectorAll('video')], v = all.find((o) => !o.paused && o.currentTime > 0) ?? document.querySelector('video.html5-main-video, #movie_player video, video'), h = document.documentElement; const on = ${!!full} && !!v && (location.hostname === 'music.youtube.com' ? v.videoWidth > 16 && !v.paused : /[?&]v=|\\/shorts\\//.test(location.href)), box = on ? v.closest('#movie_player') : null; h.classList.toggle('shutan-full', !!box); if (box ? !box.parentElement.classList.contains('shutan-up') : document.querySelector('.shutan-up')) { for (const e of document.querySelectorAll('.shutan-up')) e.classList.remove('shutan-up'); for (let e = box?.parentElement; e && e !== h; e = e.parentElement) e.classList.add('shutan-up'); } return v ? { at: v.currentTime, len: Number.isFinite(v.duration) ? v.duration : 0, still: v.paused, name: document.title.replace(/^\\(\\d+\\) /, '').replace(/ [-|] YouTube( Music)?$/, '') } : null; })()`;
+// Ролик на весь монітор. .shutan-up це все, у що вкладено програвач: transform чи contain на будь-якому з них замкнули б його у своєму кутку, і замість ролика видно було б порожнє
+const FULL = 'html.shutan-full .shutan-up { transform: none !important; translate: none !important; filter: none !important; backdrop-filter: none !important; perspective: none !important; contain: none !important; container-type: normal !important; content-visibility: visible !important; will-change: auto !important; clip-path: none !important; opacity: 1 !important; visibility: visible !important; overflow: visible !important; z-index: 99999 !important; } html.shutan-full, html.shutan-full body { overflow: hidden !important; } html.shutan-full #movie_player { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 99999 !important; background: #000 !important; } html.shutan-full #movie_player video { width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: contain !important; } html.shutan-full #masthead-container, html.shutan-full ytd-popup-container { display: none !important; }';
 const PAGE = [960, 540], HOME = 'https://www.youtube.com/', MUSIC = 'https://music.youtube.com/', home = () => (TUBE.music ? MUSIC : HOME), watch = (id, t = 0) => `${home()}watch?v=${id}${t > 3 ? `&t=${Math.floor(t)}s` : ''}`;
 export class TubePage {
   /** act: дія гравця; key: клавіша, яку натиснули, коли курсор був у сторінці. */
-  constructor(root, act, key) { this.box = Object.assign(document.createElement('div'), { className: 'tubebox', hidden: true }); root.append(this.box); this.act = act; this.f = null; this.w = this.h = 0; window.desktop.tube(key); }
-  site(music) { if (TUBE.music === music) return; TUBE.music = music; try { store()?.setItem(`${KEY}-music`, music ? '1' : '0'); } catch { /* сховище зайняте */ } }
+  constructor(root, act, key) { this.box = Object.assign(document.createElement('div'), { className: 'tubebox', hidden: true }); root.append(this.box); this.act = act; this.f = null; this.w = this.h = 0; this.past = []; this.ahead = []; window.desktop.tube(key); window.desktop.link?.((t) => this.link(t)); }
+  site(music) { TUBE.music = music; }
   run(js) { if (this.ready) this.f.executeJavaScript(js).catch(() => {}); }
-  /** Вхід у власний акаунт в окремому вікні: у рамці всередині гри Google увійти не дає. Дані лишаються в теці програми, гра їх не бачить. */
-  sign() { window.desktop.signin?.().then((ok) => { if (ok && this.ready) this.f.loadURL(home()).catch(() => {}); }).catch(() => {}); }
-  go(what, text = '') { if (what === 'sign') return this.sign(); if (!this.ready) return; if (what === 'find') { const q = encodeURIComponent(String(text).trim().slice(0, 100)); if (q) this.f.loadURL(TUBE.music ? `${MUSIC}search?q=${q}` : `${HOME}results?search_query=${q}`).catch(() => {}); return; } if (what === 'back') { if (this.f.canGoBack()) this.f.goBack(); } else if (what === 'home' || what === 'music') { this.site(what === 'music'); this.f.loadURL(home()).catch(() => {}); } else if (what === 'next') this.run('document.querySelector("ytmusic-player-bar .next-button, .ytp-next-button")?.click()'); else if (what === 'play') this.run('(() => { const v = document.querySelector("video"); if (v) v.paused ? v.play() : v.pause(); })()'); }
+  /** Свій акаунт: Google пускає лише у звичайний браузер, тож його й відкриваємо. Що гравець там скопіює (ролик чи перелік), те гра відкриє сама: приходить сюди через desktop.link. */
+  own() { window.desktop.browse?.(); TUBE.tip = 'Відкрив твій браузер. Скопіюй там адресу ролика або переліку, і гра сама його ввімкне'; }
+  link(text) {
+    const q = tubeLink(text); if (!q) return false; TUBE.tip = ''; if (!this.ready) return false;
+    this.site(q.music); this.f.loadURL(q.id ? `${watch(q.id)}${q.list ? `&list=${q.list}` : ''}` : `${home()}playlist?list=${q.list}`).catch(() => {}); return true;
+  }
+  /** Стрибок до ролика зі своєї історії: seen не запише його як новий. */
+  jump(id) { this.hop = id; this.f.loadURL(watch(id)).catch(() => {}); }
+  /** Попередній ролик. У Мюзіку спершу його власна кнопка: там своя черга. Історії немає: ролик спочатку. */
+  prev() {
+    const was = this.at, back = () => { const id = this.past.pop(); if (id) { this.ahead.push(this.at); this.jump(id); } return !!id; }; if (!TUBE.music) { if (!back()) this.run('(() => { const v = document.querySelector("video"); if (v) { v.currentTime = 0; v.play(); } })()'); return; }
+    this.hop = '*'; const f = this.f; this.run('(() => { const v = document.querySelector("video"); if (v) v.currentTime = 0; document.querySelector("ytmusic-player-bar .previous-button")?.click(); })()'); setTimeout(() => { if (this.hop === '*') this.hop = null; if (this.f === f && this.ready && this.at === was) back(); }, 2500);
+  }
+  go(what, text = '') {
+    if (what === 'own') return this.own(); if (!this.ready) return; const f = this.f;
+    if (what === 'find') { if (this.link(text)) return; const q = encodeURIComponent(String(text).trim().slice(0, 100)); if (q) f.loadURL(TUBE.music ? `${MUSIC}search?q=${q}` : `${HOME}results?search_query=${q}`).catch(() => {}); return; }
+    if (what === 'page') { if (f.canGoBack()) f.goBack(); } else if (what === 'prev') this.prev(); else if (what === 'next') { const id = this.ahead.pop(); if (id) { if (this.at) this.past.push(this.at); this.jump(id); } else this.run('document.querySelector("ytmusic-player-bar .next-button, .ytp-next-button")?.click()'); }
+    else if (what === 'home' || what === 'music') { const clip = what === 'home' && TUBE.music && TUBE.state === 'on' && this.at; this.site(what === 'music'); f.loadURL(clip ? watch(this.at, TUBE.at) : home()).catch(() => {}); } // із Мюзіку: той самий запис, але вже з відео
+    else if (what === 'play') this.run('(() => { const v = document.querySelector("video"); if (v) v.paused ? v.play() : v.pause(); })()');
+  }
   open(vid, from) {
     this.close(); const f = (this.f = document.createElement('webview')); this.ready = false; this.still = null; this.next = 0; Object.assign(TUBE, { state: 'wait', name: '', at: from, len: 0 }); f.setAttribute('partition', 'persist:tube'); f.setAttribute('src', vid ? watch(vid, from) : home()); this.at = this.want = vid;
-    const seen = (e) => { if (e.isMainFrame === false) return; if (/^https:\/\/(music|www)\.youtube\.com\//.test(e.url)) this.site(e.url.startsWith(MUSIC)); const id = /[?&]v=|\/shorts\//.test(e.url) ? tubeId(e.url) : null; if (!id || id === this.at) return; this.at = id; if (this.mine) this.act({ type: 'cabin', do: 'radio', what: 'tube', id, uid: this.uid }); };
+    const seen = (e) => { if (e.isMainFrame === false) return; if (/^https:\/\/(music|www)\.youtube\.com\//.test(e.url)) this.site(e.url.startsWith(MUSIC)); const id = /[?&]v=|\/shorts\//.test(e.url) ? tubeId(e.url) : null; if (!id || id === this.at) return; if (this.hop === id || this.hop === '*') this.hop = null; else { if (this.at) this.past.push(this.at); if (this.past.length > 50) this.past.shift(); this.ahead = []; } this.at = id; if (this.mine) this.act({ type: 'cabin', do: 'radio', what: 'tube', id, uid: this.uid }); };
     f.addEventListener('dom-ready', () => { this.ready = true; f.insertCSS(FULL).catch(() => {}); }); f.addEventListener('did-navigate', seen); f.addEventListener('did-navigate-in-page', seen); f.addEventListener('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) TUBE.state = 'mute'; }); f.addEventListener('did-start-loading', () => { if (TUBE.state === 'mute') TUBE.state = 'wait'; }); this.box.replaceChildren(f);
   }
   close() { if (!this.f) return; this.f.remove(); this.f = null; this.ready = false; this.box.hidden = true; this.uid = null; TUBE.state = 'off'; }

@@ -2,6 +2,7 @@
  * Музика для автомагнітоли: тека music і справжні радіостанції. Однаково працює у грі наодинці (vite.config.js) і на сервері (host.mjs).
  * /media.json: { tracks: [{ name, len }], stations: [{ name }] }; /music/<номер>: файл; /radio/<номер>: потік станції; /radio/<номер>.json: { title, bad }.
  * /radio/<номер>.json?warm: заразом під'єднатися до станції наперед, щоб вона озвалася одразу. Гра нагадує про всі станції, доки її відкрито: сервер тримає їхні останні секунди напоготові.
+ * /open/<номер>: пісня з відкритого каталогу Audius (src/client/openmusic.js). Теж через нас і з тієї ж причини; приймаємо лише номер пісні.
  * Потік іде через нас, бо сторінці браузер чужого звуку не дає обробити. Просити можна лише станції зі списку, адрес у запиті немає.
  */
 import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -85,9 +86,18 @@ export function media({ dir = join(HERE, '..', 'music'), list = join(HERE, 'stat
     function done() { L.ears.delete(r); rest(L); } r.on('close', done);
     r.writeHead(200, { 'content-type': L.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); if (q.method === 'HEAD') { r.end(); return; } for (const b of L.past) r.write(b); L.ears.add(r);
   }
+  let songs = 0;
+  async function song(q, r, id) {
+    if (songs >= LISTENERS) return no(r, 503); songs++; const stop = new AbortController(), late = setTimeout(() => stop.abort(), 15000); r.on('close', () => { songs--; stop.abort(); });
+    try {
+      const range = /^bytes=\d*-\d*$/.test(q.headers.range ?? '') ? { range: q.headers.range } : {}, a = await get(`https://api.audius.co/v1/tracks/${id}/stream?app_name=game`, { signal: stop.signal, headers: { accept: 'audio/*', ...range } }); clearTimeout(late); const type = (a.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+      if (!a.ok || !a.body || !/^(audio\/|application\/octet-stream)/.test(type)) { stop.abort(); return no(r, 502); } const H = { 'content-type': type === 'application/octet-stream' ? 'audio/mpeg' : type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }; for (const k of ['content-length', 'content-range', 'accept-ranges']) if (a.headers.get(k)) H[k] = a.headers.get(k);
+      r.writeHead(a.status === 206 ? 206 : 200, H); if (q.method === 'HEAD') return r.end(); for await (const b of a.body) if (!r.write(b)) await new Promise((ok) => { r.once('drain', ok); r.once('close', ok); }); r.end();
+    } catch { clearTimeout(late); if (r.headersSent) r.destroy(); else no(r, 502); }
+  }
   /** true, якщо запит наш. */
   function handle(q, r) {
-    const path = (q.url ?? '').split('?')[0], m = /^\/(music|radio)\/(\d{1,4})(\.json)?$/.exec(path); if (path !== '/media.json' && !m) return false; if (q.method !== 'GET' && q.method !== 'HEAD') return no(r, 405); look();
+    const path = (q.url ?? '').split('?')[0], m = /^\/(music|radio)\/(\d{1,4})(\.json)?$/.exec(path), O = /^\/open\/([A-Za-z0-9]{3,16})$/.exec(path); if (path !== '/media.json' && !m && !O) return false; if (q.method !== 'GET' && q.method !== 'HEAD') return no(r, 405); if (O) { song(q, r, O[1]); return true; } look();
     if (!m) return json(r, { tracks: tracks.map(({ name, len }) => ({ name, len })), stations: stations.map(({ name }) => ({ name })) }); const i = +m[2]; if (m[1] === 'music') return m[3] ? no(r) : file(q, r, i);
     const S = stations[i]; if (!S) return no(r); if (m[3]) { if (/\?warm$/.test(q.url) && (live.has(S.url) || live.size < WARM)) rest(tuneIn(S));  const L = live.get(S.url); return json(r, { title: L?.title ?? '', bad: !!L?.bad }); } radio(q, r, S).catch(() => r.destroy()); return true;
   }

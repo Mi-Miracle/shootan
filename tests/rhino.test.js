@@ -23,9 +23,9 @@ test('Носоріг: клас «Топ», розміри з плану, важ�
   const looks = new Set(Array.from({ length: 30 }, (_, i) => { const l = lookOf({ type: 'rhino', color: i / 30 }); return `${l.c} ${l.art}`; })); assert.deepEqual([...looks].sort(), ['olive forest', 'olive none', 'sand desert']);
 });
 test('Кожен топовий пікап возить дві запаски, решта ні', () => {
-  for (const t in VEHICLES) assert.equal(slotsOf(t).includes('spare1') && slotsOf(t).includes('spare2'), ['raptor2', 'raptor3', 'rhino'].includes(t), t);
+  for (const t in VEHICLES) assert.equal(slotsOf(t).includes('spare1') && slotsOf(t).includes('spare2'), ['raptor2', 'raptor3', 'rhino', 'nomad'].includes(t), t);
 });
-for (const type of ['raptor2', 'raptor3', 'rhino']) test(`${type}: запаску зняти з кузова й поставити замість пробитого колеса`, () => {
+for (const type of ['raptor2', 'raptor3', 'rhino', 'nomad']) test(`${type}: запаску зняти з кузова й поставити замість пробитого колеса`, () => {
   const { w, p, v } = start(type), V = VEHICLES[type], top = v.att.spare2.uid; v.att.wheel1.flat = true; const c = mid(type, 'spare2');
   face(p, V.wid / 2 + 0.45, c[2], c); assert.equal(aimPart(w, p)?.slot, 'spare2'); w.action('p', { type: 'part' }); run(w, 16); assert.equal(v.att.spare2, null, 'знято');
   assert.equal(p.gear.carry?.uid, top, 'запаска в руках'); const old = v.att.wheel1.uid; face(p, -V.wid / 2 - 0.75, -V.base / 2, mid(type, 'wheel1')); assert.ok(partWord(w, p, aimPart(w, p)).swap); w.action('p', { type: 'part' });
@@ -33,7 +33,7 @@ for (const type of ['raptor2', 'raptor3', 'rhino']) test(`${type}: запаск�
   face(p, V.wid / 2 + 0.45, c[2], c); w.action('p', { type: 'part' }); run(w, 16); assert.equal(v.att.spare2?.uid, old, 'пробите назад у кузов');
 });
 test('Запаска й скриня не стоять на одному місці', () => {
-  for (const type of ['raptor2', 'raptor3', 'rhino']) { const { w, v } = start(type), S = bedSpares(type); for (const s of S.clash.spare1) assert.ok(!rackFree(v, s)); v.att.spare1 = v.att.spare2 = null; for (const s of S.clash.spare1) assert.ok(rackFree(v, s)); v.att[S.clash.spare1[0]] = w.make('woodchest'); assert.ok(mountTrouble(v, 'spare1', {}, true)); }
+  for (const type of ['raptor2', 'raptor3', 'rhino', 'nomad']) { const { w, v } = start(type), S = bedSpares(type); for (const s of S.clash.spare1) assert.ok(!rackFree(v, s)); v.att.spare1 = v.att.spare2 = null; for (const s of S.clash.spare1) assert.ok(rackFree(v, s)); v.att[S.clash.spare1[0]] = w.make('woodchest'); assert.ok(mountTrouble(v, 'spare1', {}, true)); }
 });
 test('Старе збереження: «Сапсан» без запасок не дістає дармових коліс і лишає скрині', () => {
   const { w, v } = start('raptor2'); delete v.att.spare1; delete v.att.spare2; v.att.rack1 = w.make('woodchest'); const data = JSON.parse(JSON.stringify(w.save())), u = new World({ map, seed: 5 }); u.load(data); const n = u.vehicles.find((q) => q.type === 'raptor2'); assert.equal(n.att.spare1, null); assert.equal(n.att.spare2, null); assert.equal(n.att.rack1?.item, 'woodchest');
@@ -53,5 +53,5 @@ test('Броня: скло й кузов тримають довше, пасаж
   const q = start('rhino').v; bareFrame(q); assert.equal(q.att.spare1, null);
 });
 test('Носороги стоять у Зоні й не чіпають решти авто', () => {
-  const cars = new ZoneMap().plan.cars, l = cars.filter((c) => c.type === 'rhino'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-4), l);
+  const cars = new ZoneMap().plan.cars, l = cars.filter((c) => c.type === 'rhino'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-8, -4), l);
 });

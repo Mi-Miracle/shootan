@@ -2,12 +2,13 @@
  * Вікно гри: власна програма (Electron) замість браузера. Запускає її openGame() з tools/play.mjs, адресу дає першим аргументом.
  * Сторінку роздає той самий локальний сервер, тут лише вікно: повний екран без Esc, F11, вихід, ярлик, одноразове перенесення збережень із браузера.
  */
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BrowserWindow, Menu, app, clipboard, ipcMain, nativeImage, session, shell } from 'electron';
+import { BrowserWindow, Menu, app, ipcMain, nativeImage, session, shell } from 'electron';
 import { openWindow } from '../play.mjs';
 import { ico } from './ico.mjs';
 
@@ -15,7 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..')
 const { origin, port } = new URL(url);
 app.setName('Шутан'); app.setPath('userData', process.env.SHUTAN_APP_DATA ?? join(app.getPath('appData'), 'Shutan', port === '5173' ? 'solo' : `online-${port}`)); // гра наодинці й сервер можуть бути відкриті разом
 app.setAppUserModelId('ua.shutan.game');
-app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('disable-background-timer-throttling'); app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,WebRtcHideLocalIpsWithMdns'); // друге: браузер гравця на цьому ж ПК має знайти гру (cast.js)
 const file = (n) => join(app.getPath('userData'), n), read = (n, or) => { try { return { ...or, ...JSON.parse(readFileSync(file(n), 'utf8')) }; } catch { return or; } }, write = (n, v) => { try { writeFileSync(file(n), JSON.stringify(v)); } catch { /* не критично */ } };
 
 /** Просить колишній браузер віддати збереження цієї адреси. null: не відповів. */
@@ -36,17 +37,16 @@ async function bring(win) {
 const YT = 'persist:tube', ours = (to) => { try { const u = new URL(to); return u.protocol === 'https:' && (/(^|\.)youtube\.com$/.test(u.hostname) || /^(accounts|consent)\.google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(u.hostname)); } catch { return false; } };
 /** Чи адреса веде на сторінку входу (а не тихо поновлює вхід). */
 const signing = (to) => { try { const u = new URL(to); return u.hostname === 'accounts.google.com' && u.searchParams.get('passive') !== 'true'; } catch { return false; } };
-/** Свій акаунт Ютубу: у вікно всередині гри Google не пускає, тому відкриваємо звичайний браузер, де гравець уже ввійшов. Чверть години після цього дивимося, чи не скопіював він посилання на Ютуб: лише його й віддаємо грі, решту буфера не чіпаємо. */
-const LINK = /^https:\/\/(((www|m|music)\.)?youtube\.com|youtu\.be)\/\S{1,400}$/; let peek = null;
-async function browse(c) {
-  const read = async () => { try { return String(await clipboard.readText()).slice(0, 500).trim(); } catch { return ''; } }, end = Date.now() + 15 * 60000; clearInterval(peek); let was = await read(); clearInterval(peek); shell.openExternal('https://www.youtube.com/').catch(() => {});
-  const mine = (peek = setInterval(async () => { if (Date.now() > end || c.isDestroyed()) return clearInterval(mine); const t = await read(); if (t === was || peek !== mine || c.isDestroyed()) return; was = t; if (LINK.test(t)) c.send('tubelink', t); }, 700));
-}
+/** Свій акаунт Ютубу: у вікно всередині гри Google не пускає, тому Ютуб грає у звичайному браузері, а сторінка cast.html передає його вкладку в гру. */
+const browse = () => { shell.openExternal(`${origin}/cast.html`).catch(() => {}); };
+/** Пауза, наступний, попередній для браузера: звичайні медіаклавіші Windows, як на клавіатурі. Самій грі вони не потрібні (HardwareMediaKeyHandling вимкнено), інакше перехоплювала б їх у браузера. */
+const MEDIA = { play: 179, next: 176, prev: 177 };
+const media = (what) => { if (process.platform === 'win32' && Object.hasOwn(MEDIA, what)) execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(New-Object -ComObject WScript.Shell).SendKeys([string][char]${MEDIA[what]})`], { windowsHide: true, timeout: 8000 }, () => {}); };
 function tube(c) {
   const S = session.fromPartition(YT); S.setUserAgent(S.getUserAgent().replace(/ (?!Chrome|Safari|AppleWebKit)[^\s()/]+\/[\d.]+/g, '')); /* інакше Ютуб Мюзік каже, що браузер застарий */ S.setPermissionRequestHandler((w, what, ok) => ok(false)); S.setPermissionCheckHandler(() => false); S.on('will-download', (e) => e.preventDefault());
   c.on('will-attach-webview', (e, prefs, params) => { if (params.partition !== YT || !ours(params.src)) return e.preventDefault(); delete prefs.preload; Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, webviewTag: false, autoplayPolicy: 'no-user-gesture-required' }); });
   c.on('did-attach-webview', (e, g) => {
-    const stay = (q, to) => { if (!ours(to)) q.preventDefault(); }; g.on('will-navigate', (q, to) => { if (signing(to)) { q.preventDefault(); browse(c); } else stay(q, to); }); g.on('will-redirect', (q, to, same, main) => { if (main) stay(q, to); }); g.setWindowOpenHandler(({ url: to }) => { if (signing(to)) browse(c); else if (ours(to)) g.loadURL(to).catch(() => {}); return { action: 'deny' }; });
+    const stay = (q, to) => { if (!ours(to)) q.preventDefault(); }; g.on('will-navigate', (q, to) => { if (signing(to)) { q.preventDefault(); c.send('tubewant'); } else stay(q, to); }); g.on('will-redirect', (q, to, same, main) => { if (main) stay(q, to); }); g.setWindowOpenHandler(({ url: to }) => { if (signing(to)) c.send('tubewant'); else if (ours(to)) g.loadURL(to).catch(() => {}); return { action: 'deny' }; });
     g.on('before-input-event', (q, k) => { if (k.type !== 'keyDown' || !['Escape', 'AltLeft', 'F11'].includes(k.code)) return; q.preventDefault(); c.focus(); if (!k.isAutoRepeat) c.send('tubekey', k.code); }); // Esc і Alt закривають меню авто й тоді, коли клацнули в сторінку
   });
 }
@@ -66,7 +66,7 @@ async function start() {
   if (process.env.DEBUG) { const tell = (t) => process.send?.(`[page] ${t}`); c.on('console-message', (e) => tell(`${e.level} ${String(e.message).slice(0, 300)}`)); c.on('did-fail-load', (e, code, why, at) => tell(`${why} ${at}`)); c.on('did-finish-load', () => tell(`є ${c.getURL()}`)); c.on('render-process-gone', (e, d) => tell(`${d.reason} ${d.exitCode}`)); } // журнал сторінки для перевірки
   c.on('before-input-event', (e, k) => { if (k.type !== 'keyDown') return; if (k.code === 'F11') { e.preventDefault(); if (!k.isAutoRepeat) turn(); } else if (k.code === 'F12' && k.control && k.shift) c.toggleDevTools(); }); // меню немає, тож немає й комбінацій браузера: Ctrl+W чи Ctrl+R нічого не закриють
   c.on('render-process-gone', () => { if (!win.isDestroyed()) win.loadURL(url); }); win.on('resize', () => { if (!win.isFullScreen() && !win.isMaximized()) [W.width, W.height] = win.getSize(); }); win.on('close', () => write('window.json', W));
-  const mine = (e) => e.senderFrame && new URL(e.senderFrame.url).origin === origin; ipcMain.on('quit', (e) => { if (mine(e)) win.close(); }); ipcMain.on('browse', (e) => { if (mine(e)) browse(c); }); ipcMain.handle('full', (e) => (mine(e) ? turn() : null)); ipcMain.handle('isFull', () => win.isFullScreen());
+  const mine = (e) => e.senderFrame && new URL(e.senderFrame.url).origin === origin; ipcMain.on('quit', (e) => { if (mine(e)) win.close(); }); ipcMain.on('browse', (e) => { if (mine(e)) browse(); }); ipcMain.on('media', (e, what) => { if (mine(e)) media(what); }); ipcMain.handle('full', (e) => (mine(e) ? turn() : null)); ipcMain.handle('isFull', () => win.isFullScreen());
   const lnk = join(app.getPath('desktop'), port === '5173' ? 'Шутан.lnk' : 'Шутан з друзями.lnk'), link = () => { if (process.platform !== 'win32') return false; writeFileSync(file('game.ico'), ico(icon.resize({ width: 256, height: 256 }).toPNG())); const solo = port === '5173'; return shell.writeShortcutLink(lnk, 'create', { ...(solo ? { target: process.execPath, args: `"${join(root, 'tools/app/splash.mjs')}"` } : { target: process.env.ComSpec ?? 'C:\\Windows\\System32\\cmd.exe', args: `/c start "" /min "${join(root, 'host.bat')}"` }), cwd: root, icon: file('game.ico'), iconIndex: 0, description: 'Шутан' }); }; ipcMain.handle('shortcut', (e) => (mine(e) ? link() : false));
   if (process.env.SHUTAN_INSTALL) { try { link(); } catch { /* ярлик можна зробити і з меню */ } if (!existsSync(file('moved.json'))) write('moved.json', { [port]: true }); } // щойно встановлено через Shutan.bat: збережень у браузері ще немає
   else if (port === '5173' && process.platform === 'win32' && existsSync(lnk)) { try { const l = shell.readShortcutLink(lnk); if (l.target.toLowerCase() !== process.execPath.toLowerCase() && `${l.args} ${l.cwd}`.toLowerCase().includes(root.toLowerCase())) link(); } catch { /* не критично */ } } // колишній ярлик відкривав консоль

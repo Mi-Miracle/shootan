@@ -1,0 +1,26 @@
+<!doctype html><html lang="uk"><meta charset="utf-8"><title>Шутан: Ютуб в авто</title><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width">
+<style>body{background:#12130f;color:#ece3cc;font:18px/1.45 system-ui;max-width:640px;margin:7vh auto;padding:0 20px}h1{font-size:26px}button{font:inherit;padding:10px 20px;border:0;border-radius:6px;background:#d99a3a;color:#14160f;cursor:pointer}button:disabled{opacity:.5;cursor:default}li{margin:16px 0}#t{padding:12px 16px;border-radius:6px;background:#22241d}small{color:#a9a48f}</style>
+<h1>Твій Ютуб на екрані авто</h1>
+<ol><li>Відкрий Ютуб у сусідній вкладці й увійди в акаунт, якщо ще не ввійшов.<br><button id="yt" type="button">Відкрити Ютуб</button></li>
+<li>Натисни кнопку, вибери вкладку з Ютубом і залиш увімкненим звук вкладки.<br><button id="go" type="button">Показати в грі</button></li>
+<li>Щоб ролик зайняв увесь екран авто, натисни на ньому F і вертайся в гру.</li></ol>
+<p id="t" role="status">Ще нічого не передається.</p><p><small>Гра бачить лише вибрану вкладку, доки ти її показуєш. Пароль і вхід лишаються в браузері. Цю сторінку не закривай: разом із нею закінчиться й передача.</small></p>
+<script type="module">
+/* Друга половина: src/client/cast.js у грі, знайомить їх tools/cast.mjs. */
+const $ = (i) => document.getElementById(i), say = (t) => { $('t').textContent = t; }, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); let pc = null, S = null, chan = null;
+function end(t) { S?.getTracks().forEach((q) => q.stop()); chan?.close(); pc?.close(); S = pc = chan = null; $('go').textContent = 'Показати в грі'; say(t); }
+$('yt').onclick = () => window.open('https://www.youtube.com/', '_blank', 'noopener');
+if (!navigator.mediaDevices?.getDisplayMedia || !/Chrome\//.test(navigator.userAgent)) { $('go').disabled = true; say('Цей браузер не вміє передавати вкладку зі звуком. Відкрий цю адресу в Chrome, Edge, Opera або Brave: ' + location.href); }
+$('go').onclick = async () => {
+  if (S) return end('Передачу зупинено.'); const focus = window.CaptureController ? new CaptureController() : undefined;
+  try { S = await navigator.mediaDevices.getDisplayMedia({ controller: focus, video: { displaySurface: 'browser', width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 30 } }, audio: { suppressLocalAudioPlayback: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false }, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'exclude' }); } catch { return say('Вкладку не вибрано. Спробуй ще раз.'); }
+  const v = S.getVideoTracks()[0], a = S.getAudioTracks()[0]; if (v.getSettings().displaySurface !== 'browser') return end('Треба вибрати саме вкладку, а не вікно чи весь екран.'); if (!a) return end('Звуку немає. Вибери вкладку ще раз і ввімкни «Також надати доступ до аудіо вкладки».');
+  v.contentHint = 'motion'; a.contentHint = 'music'; v.onended = () => { if (S) end('Передачу зупинено.'); }; $('go').textContent = 'Зупинити'; say('Шукаю гру...');
+  try {
+    const p = (pc = new RTCPeerConnection()); chan = p.createDataChannel('c'); for (const q of S.getTracks()) p.addTrack(q, S); p.onconnectionstatechange = () => { if (pc !== p) return; if (p.connectionState === 'connected') say('Грає в авто. Вертайся в гру.'); else if (p.connectionState === 'failed') end('Зв\'язок із грою урвався. Натисни «Показати в грі» ще раз.'); }; chan.onclose = () => { if (pc === p) end('Гра від\'єдналась.'); };
+    await p.setLocalDescription(await p.createOffer()); for (let i = 0; i < 50 && p.iceGatheringState !== 'complete'; i++) await wait(50); await fetch('/cast/offer', { method: 'POST', body: p.localDescription.sdp });
+    let sdp; for (let i = 0; i < 40 && !sdp && pc === p; i++) { await wait(500); sdp = (await (await fetch('/cast/answer')).json()).sdp; } if (pc !== p) return; if (!sdp) return end('Гра не відповіла. У меню авто відкрий «Ютуб», натисни «Мій акаунт» і спробуй ще раз.');
+    await p.setRemoteDescription({ type: 'answer', sdp }); const s = p.getSenders().find((q) => q.track?.kind === 'video'), P = s.getParameters(); for (const e of P.encodings ?? []) e.maxBitrate = 8e6; await s.setParameters(P).catch(() => {});
+  } catch { end('Не вдалося з\'єднатися з грою. Перевір, чи вона відкрита.'); }
+};
+</script></html>

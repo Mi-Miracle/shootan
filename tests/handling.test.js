@@ -1,7 +1,7 @@
 // Вдача авто: кут коліс, зчеплення за класом, пробуксовка на ґрунті, ґрунтівки в Зоні
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DRIVE, VEHICLES, makeCar, gearTop, rubOf, stepCar } from '../src/sim/vehicles.js';
+import { DRIVE, VEHICLES, makeCar, gearTop, helmAt, lockOf, rubOf, stepCar, travel } from '../src/sim/vehicles.js';
 import { kmh } from '../src/sim/cabin.js';
 import { ZoneMap } from '../src/sim/zone.js';
 
@@ -91,5 +91,19 @@ test('на швидкості колеса ще помітно повертаю�
   for (const t of Object.keys(VEHICLES)) {
     const c = track(t, ROAD); c.until(16.7); const y = c.v.yaw; let a = 0; for (let i = 0; i < 90; i++) { c.go(1 / 60, c.v.speed < 16.7 ? 0.5 : 0, 1); if (i === 40) a = Math.abs(c.v.steer) * 57.3; } const turned = Math.abs(c.v.yaw - y) * 57.3;
     assert.ok(a > 13, `${t}: колеса лише на ${a.toFixed(0)}`); assert.ok(turned > 40, `${t}: за півтори секунди ${turned.toFixed(0)}`);
+  }
+});
+test('кут коліс меншає зі швидкістю плавно, без сходинок, і в повороті не стрибає', () => {
+  for (const t of Object.keys(VEHICLES)) {
+    let was = helmAt(t, 0); for (let s = 1; s <= 50; s++) { const a = helmAt(t, s); assert.ok(a <= was, `${t} ${s}`); assert.ok(was - a < lockOf(t) * 0.07, `${t}: сходинка на ${s} м/с`); was = a; }
+    assert.ok(helmAt(t, 8.3) > lockOf(t) * 0.6 && helmAt(t, 27.8) < lockOf(t) * 0.4, t);
+    const c = track(t, ROAD); c.until(Math.min(24, VEHICLES[t].max * 0.8)); const sp = c.v.speed; let n = 0, top = 0, dip = 0; c.go(1.5, 0.6, 1, () => { if (n++ > 40) { top = Math.max(top, Math.abs(c.v.steer)); dip = Math.max(dip, top - Math.abs(c.v.steer)); } }); assert.ok(dip < 0.05, `${t}: кермо смикнулось на ${(dip * 57.3).toFixed(1)}`); assert.ok(sp > 15);
+  }
+});
+test('у повітрі авто важке: падає швидше за камінь, хилить ніс і не перекидається', () => {
+  for (const t of Object.keys(VEHICLES)) {
+    const c = track(t, ROAD); c.until(18); const v = c.v, z = v.z; v.y += 6; v.vy = 3; v.susp = [-1, -1, -1, -1]; let s = 0; while (v.susp.every((q) => q <= 1e-6 - travel(t).sag) && s < 300) { c.go(1 / 60); s++; }
+    const free = (3 + Math.sqrt(9 + 2 * 9.8 * 6)) / 9.8; assert.ok(s / 60 < free * 0.87, `${t}: летів ${(s / 60).toFixed(2)} с із ${free.toFixed(2)}`); assert.ok(Math.abs(v.z - z) > 10, `${t}: летить уперед`); assert.ok(v.pitch < -0.08 && v.pitch > -0.6, `${t}: ніс ${(v.pitch * 57.3).toFixed(0)}`);
+    let kick = 0; c.go(4, 0, 0, () => { kick = Math.max(kick, v.pitch); }); assert.ok(kick < 0.36, `${t}: після приземлення задирає на ${(kick * 57.3).toFixed(0)}`); assert.ok(Math.abs(v.pitch) < 0.05 && Math.abs(v.roll) < 0.05, `${t}: став рівно`);
   }
 });

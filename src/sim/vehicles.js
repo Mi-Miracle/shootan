@@ -209,6 +209,9 @@ export function makeCar(world, spot, ready) {
 /** У скільки разів більше за колеса крутиться саме кермо на екрані. */
 export const RIM = 2;
 export const LOCK = 0.78, lockOf = (type) => LOCK * DRIVE[type].turn; // найбільший кут передніх коліс, рад (45°), для авто з turn 1
+/** Найбільший кут коліс на ходу: повний до HELM.from м/с, далі плавно меншає (на HELM.half м/с понад це рівно вдвічі); на слизькому меншає раніше. */
+const HELM = { from: 2.5, half: 13, bend: 1.3 };
+export const helmAt = (type, pace, mu = 1) => lockOf(type) / (1 + (Math.max(0, pace - HELM.from) / (HELM.half * Math.sqrt(Math.max(0.3, Math.min(1.5, mu))))) ** HELM.bend);
 const G = 9.8, SAG = 0.085, STIFF = G / (4 * SAG), DAMP = 2.0;
 const WHEELS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 const lerp = (a, b, k) => a + (b - a) * k, lim = (v, m) => Math.max(-m, Math.min(m, v));
@@ -286,10 +289,16 @@ const ROLL = { free: 0.08, gear: 0.26 };
 /**
  * Шина. Сила росте, доки колесо ледь ковзає, має вершину (k = 1) і спадає до slide, коли гума зірвалась. rear: задні тримають трохи міцніше, щоб авто саме не розвертало;
  * wheel і motor: маховик колеса й двигуна з трансмісією, у частках маси авто: через них колеса розкручуються й спиняються не вмить; steps: кроків шин на секунду.
- * lat: убік гума тримає міцніше, ніж уздовж; turn: на скільки вершин ковзання вивернуто колеса в крутому повороті (більше 1: передок уже трохи скрегоче, а кут коліс видно й на швидкості);
+ * lat: убік гума тримає міцніше, ніж уздовж; hold: як швидко гасне дуга, крутіша за хватку гуми;
  * loose: скільки хватки вбік втрачає зірвана корма, heal: за скільки секунд вона вертається, calm: як занос гасне об землю.
  */
-const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 1, sides: 1.05, lat: 1.25, turn: 1.5, loose: 0.34, heal: 1.1, calm: 1.1 };
+const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 1, sides: 1.05, lat: 1.38, loose: 0.34, heal: 1.1, calm: 1.1, hold: 5 };
+/**
+ * Вага в повітрі, коли колеса відірвались. pull: у скільки разів дужче тягне вниз (heft: ще трохи за кожні 1000 кг понад 1200), drag: як опір повітря з'їдає хід за секунду,
+ * nose: як швидко ніс хилиться туди, куди летить авто, front: наскільки важчий перед тягне його ще нижче, tilt: як гасне обертання; swing: з якої частки втраченої ваги все це діє; fall: м/с падіння без шкоди;
+ * kick: найбільша швидкість, з якою пружини підкидають ніс після приземлення на передні колеса, рад/с, sit: як важкий перед гасить цей рух.
+ */
+const AIR = { pull: 1.6, heft: 0.12, drag: 0.09, nose: 5, front: 1.3, tilt: 1.8, swing: 0.35, fall: 7.8, kick: 1.4, sit: 9 };
 const curve = (k, slide) => (k < 1 ? k * (2 - k) : slide + (1 - slide) / (1 + (k - 1) * (k - 1) * 0.5));
 /** Скільки ковзає під колесом: [уздовж, убік] у частках вершини. ws: швидкість обода, u і q: швидкість самого колеса вздовж і вбік. */
 const slipOf = (S, F, ws, u, q) => { const d = Math.max(Math.abs(u), Math.abs(ws) * 0.5, TYRE.low); return [(ws - u) / d / S.along, -q / Math.max(Math.abs(u), TYRE.low) / (S.side * (F ? 1 : TYRE.stiff)), d]; };
@@ -337,8 +346,9 @@ export function stepCar(world, v, dt) {
 
   // Кермо: руки крутять його з певною швидкістю. Кут, більший за межу зчеплення, лише зриває передок, тож на ходу кермо дають рівно стільки, скільки візьме гума
   const cs0 = b * 2 * (1 - D.front), pull = p && pace > 1 ? v.wear.bent + ((flats[1] ? 1 : 0) - (flats[0] ? 1 : 0)) * 0.035 : 0; // погнута підвіска або спущене переднє колесо
-  const turnIn = I?.mx ?? 0, way = vf > 1 ? Math.atan2(vs - v.w * cs0, vf) : 0, tail = vs + v.w * b * 2 * D.front, drift = lim(Math.max(0, Math.abs(Math.atan2(tail, Math.max(vf, 0.1))) - 0.1) / 0.2, 1), most = lockOf(v.type), roam = lim((pace - 3) / 5, 1); // tail: як швидко корма їде вбік; tight: дуга вже крутіша, ніж тримає гума, тож кермо попускають; way: куди насправді їде передок; у заносі колеса самі тягне туди, як і в житті
-  const kin = Math.atan(d.base * mu * TYRE.lat * G / Math.max(1, vf * vf)), tight = lim(Math.max(0, Math.abs(v.w * vf) / (mu * TYRE.lat * G) - 1) / 0.25, 1), far = (1 - tight * 0.4) * Math.min(most, kin * (1 - drift * 0.7) + sidePeak * TYRE.turn * (1 - (v.loose ?? 0) * 0.6)), caster = p ? way * roam * (0.35 + drift * 0.5) : 0;
+  const turnIn = I?.mx ?? 0, way = vf > 1 ? Math.atan2(vs - v.w * cs0, vf) : 0, tail = vs + v.w * b * 2 * D.front, drift = lim(Math.max(0, Math.abs(Math.atan2(tail, Math.max(vf, 0.1))) - 0.16) / 0.2, 1), roam = lim((pace - 3) / 5, 1); // tail: як швидко корма їде вбік; way: куди насправді їде передок; у заносі колеса самі тягне туди, як і в житті
+  // Кут коліс залежить лише від швидкості (і трохи від ґрунту): меншає плавно, без сходинок, і в самому повороті не стрибає. Дуга, крутіша за хватку гуми, гасне в самому кузові (tight), а не смиканням керма
+  const far = helmAt(v.type, pace, mu), tight = lim(Math.max(0, Math.abs(v.w * vf) / (mu * TYRE.lat * G) - 0.92) / 0.3, 1), caster = p ? way * roam * (0.35 + drift * 0.5) : 0;
   const aim = lim(turnIn * far + (turnIn ? way * drift * roam : caster) + pull + (p ? stray(v, D, pace) : 0), LOCK * 1.13), home = Math.abs(aim) < Math.abs(v.steer), reel = D.quick * (home ? 0.5 : 0.36) / (1 + pace / 38);
   v.steer += lim((aim - v.steer) * Math.min(1, dt * D.quick * 2.2), reel * dt);
 
@@ -376,6 +386,7 @@ export function stepCar(world, v, dt) {
     v.w += N0 / inert * hs; const turned = v.w * hs, c1 = Math.cos(turned), s1 = Math.sin(turned), a = vf + (X0 + gx) * hs, e = vs + (Y0 + gs) * hs; vf = a * c1 - e * s1; vs = e * c1 + a * s1; yaw += turned; af += X0 / n; as += Y0 / n;
   }
   if (loose) v.w -= v.w * Math.min(1, dt * TYRE.calm * loose);
+  if (tight && !hand) v.w -= v.w * Math.min(1, dt * TYRE.hold * tight);
   if (D.abs && p && !hand && pace > 6) v.w -= v.w * Math.min(1, dt * 5 * lim((Math.abs((vs + v.w * bR) / Math.max(1, vf)) - 0.12) / 0.2, 1)); // стабілізація: притримує корму
   { const askew = Math.abs(Math.atan2(vs, Math.abs(vf) + 0.1)); if (p) v.w -= v.w * Math.min(1, dt * 1.6 * lim(Math.max(0, askew - 0.35) / 0.5, 1)); } // розвернуте боком авто гребе всіма шинами, і дзиґою не крутиться
   v.spinout = lerp(v.spinout ?? 0, Math.max(0, burn), Math.min(1, dt * 14)); v.skid = Math.round(Math.max(0, skid) * 20) / 20; v.yaw = yaw; fx = -Math.sin(yaw); fz = -Math.cos(yaw); const rx1 = -fz, rz1 = fx;
@@ -393,12 +404,18 @@ export function stepCar(world, v, dt) {
   v.x += v.vx * dt; v.z += v.vz * dt;
 
   // Кузов: гальмування клює носом, поворот кренить назовні
-  const fall = v.vy; v.vy = (v.vy ?? 0) + (up - G) * dt; v.y += v.vy * dt;
+  const fall = v.vy, air = Math.max(0, 1 - total / AIR.swing); // air: 1 усі колеса в повітрі
+  const heavy = 1 + air * (AIR.pull - 1 + lim((d.mass - 1200) / 1000, 2) * AIR.heft); v.vy = (v.vy ?? 0) + (up - G * heavy) * dt; v.y += v.vy * dt;
+  if (air && pace > 2) { // у польоті ніс іде за дугою й хилиться вниз під вагою двигуна, а розгін потроху з'їдає повітря
+    const k = 1 - Math.min(1, AIR.drag * air * dt); v.vx *= k; v.vz *= k;
+    if (vf > 2) { const aim = lim(Math.atan2(Math.min(0, v.vy), vf) - (D.front - 0.35) * 0.25 * AIR.front * lim(Math.max(0, -v.vy) / 3, 1), 0.5); v.pv += ((aim - v.pitch) * AIR.nose - v.pv * AIR.tilt) * air * dt; }
+  }
   v.pv += (tp + lim(af, 12) * h * 1.5 * D.sway * (R?.dive ?? 1)) / (d.len ** 2 / 10) * dt; v.rv += (tr + lim(lim(as * 1.15, 12) * h * D.sway, G * t * 0.42)) / (d.wid ** 2 / 4.2) * dt;
   v.pv *= 1 - Math.min(1, 1.2 * (R?.calm ?? 1) * dt); v.rv *= 1 - Math.min(1, 1.6 * (R?.calm ?? 1) * dt);
+  if (v.pv > 0) { const rear = v.pitch - lim(slope, 0.8), hung = Math.max(v.susp[0], v.susp[1], v.susp[2], v.susp[3]) > -spring.sag && Math.min(v.susp[2], v.susp[3]) <= -spring.sag; if (hung) v.pv = Math.min(v.pv, AIR.kick); if (rear > 0) v.pv *= 1 - Math.min(1, AIR.sit * lim(rear / 0.1, 1) * dt); } // приземлився носом: важкий перед не дає пружинам закинути його вгору
   v.pitch = lim(v.pitch + v.pv * dt, 0.85); v.roll = lim(v.roll + v.rv * dt, 0.75);
   const g0 = T.height(v.x, v.z); if (v.y < g0 - 0.3) { v.y = g0 - 0.3; v.vy = Math.max(0, v.vy); }
-  if (fall < -5.5 && total > 1.5 && !(v.bump > 0)) { v.bump = 1; v.hp = Math.max(0, v.hp + (fall + 5.5) * 3 / sturdy(v)); world.emit({ type: 'crash', x: v.x, y: v.y, z: v.z, hit: -fall }); }
+  if (fall < -AIR.fall && total > 1.5 && !(v.bump > 0)) { v.bump = 1; v.hp = Math.max(0, v.hp + (fall + AIR.fall) * 3 / sturdy(v)); world.emit({ type: 'crash', x: v.x, y: v.y, z: v.z, hit: -fall }); }
   v.bump = Math.max(0, (v.bump ?? 0) - dt);
 
   // Удари об світ та інші машини

@@ -60,6 +60,8 @@ export class ZoneMap {
   /** Середина ділянки. */
   origin(ci) { const s = this.cfg.chunk; return { x: (ci % this.n + 0.5) * s - this.cfg.size / 2, z: (Math.floor(ci / this.n) + 0.5) * s - this.cfg.size / 2 }; }
 
+  /** 0 поле, 1 асфальт чи бетон, 2 ґрунтівка. */
+  wayAt(x, z) { const ch = this.chunkAt(x, z); return ch ? ch.mask[Math.floor(z - ch.z0) * 256 + Math.floor(x - ch.x0)] : 0; }
   isRoad(x, z) { const ch = this.chunkAt(x, z); if (!ch) return false; return !!ch.mask[Math.floor(z - ch.z0) * 256 + Math.floor(x - ch.x0)]; }
   /** Споруда в точці. Підземелля (deep) знаходиться лише для того, хто справді внизу: y треба передавати, інакше йдеться про поверхню. */
   buildingAt(x, z, y) { const cx = this.cell(x), cz = this.cell(z); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of this.chunks.get((cz + j) * this.n + cx + i)?.rooms ?? []) { const I = b.inside; if (x >= I.minX && x < I.maxX && z > I.minZ && z < I.maxZ && !(b.deep && !(y < this.terrain.height(x, z) - 1.4))) return b; } return undefined; }
@@ -68,7 +70,7 @@ export class ZoneMap {
     const O = this.origin(ci), T = this.terrain, bin = this.bins.get(ci) ?? { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], mines: [], roads: [], pads: [] }, x0 = O.x - 128, z0 = O.z - 128, rng = makeRng(Math.floor(hash2(ci, 7, this.cfg.seed) * 2 ** 31));
     const ch = { ci, base: ci * STEP, x: O.x, z: O.z, x0, z0, ox: O.x, oz: O.z, terrain: T, buildings: [], trees: [], bushes: [], rocks: [], props: [], wells: [], pumps: [], wires: [], cols: [], softs: [], roads: bin.roads, pads: bin.pads, cars: bin.cars, mines: bin.mines, isRoad: (x, z) => this.isRoad(x, z), zone: true };
     const mask = ch.mask = new Uint8Array(256 * 256);
-    for (const { a, b, w, kind } of bin.roads) { if (kind === 'rail') continue; const minX = Math.max(0, Math.floor(Math.min(a[0], b[0]) - w - x0)), maxX = Math.min(255, Math.ceil(Math.max(a[0], b[0]) + w - x0)), minZ = Math.max(0, Math.floor(Math.min(a[1], b[1]) - w - z0)), maxZ = Math.min(255, Math.ceil(Math.max(a[1], b[1]) + w - z0)); for (let j = minZ; j <= maxZ; j++) for (let i = minX; i <= maxX; i++) if (segDistance(x0 + i + 0.5, z0 + j + 0.5, a, b) < w) mask[j * 256 + i] = 1; }
+    for (const { a, b, w, kind } of bin.roads) { if (kind === 'rail') continue; const minX = Math.max(0, Math.floor(Math.min(a[0], b[0]) - w - x0)), maxX = Math.min(255, Math.ceil(Math.max(a[0], b[0]) + w - x0)), minZ = Math.max(0, Math.floor(Math.min(a[1], b[1]) - w - z0)), maxZ = Math.min(255, Math.ceil(Math.max(a[1], b[1]) + w - z0)); for (let j = minZ; j <= maxZ; j++) for (let i = minX; i <= maxX; i++) if (segDistance(x0 + i + 0.5, z0 + j + 0.5, a, b) < w && mask[j * 256 + i] !== 1) mask[j * 256 + i] = kind === 'dirt' ? 2 : 1; }
 
     for (const p of bin.pads) for (let j = Math.max(0, Math.round(p.z - p.d - z0)); j < Math.min(256, p.z + p.d - z0); j++) mask.fill(1, j * 256 + Math.max(0, Math.min(255, Math.round(p.x - p.w - x0))), j * 256 + Math.max(0, Math.min(256, Math.round(p.x + p.w - x0))));
 

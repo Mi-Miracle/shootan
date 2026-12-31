@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VEHICLES } from '../sim/vehicles.js';
+import { RIM, VEHICLES } from '../sim/vehicles.js';
 import { Human, SKIN, dressed, gloveOf } from './human.js';
 import { itemKey, putOn } from './items3d.js';
 
@@ -59,7 +59,7 @@ export class Driver {
     b.neck.getWorldPosition(a); this.root.worldToLocal(a); b.hips.position.set(sx - a.x, sy - 0.17 - a.y - (inside ? 0.05 : 0), sz + 0.1 - a.z + (inside ? 0.06 : 0)); this.root.updateMatrixWorld(true);
     if (ride && stand) return this.stand_(m, sx, sy, sz, pace, dt); if (ride) return this.rest_(m, sx, sy, sz);
     // Кисті на ободі: повертаються з кермом, далеко за півоберту перехоплюють
-    const spin = -this.turn * 2.6, hold = Math.max(-0.95, Math.min(0.95, spin)), R = m.rim.position;
+    const spin = -this.turn * RIM, hold = Math.max(-0.95, Math.min(0.95, spin)), R = m.rim.position;
     for (const [s, side] of [['L', -1], ['R', 1]]) {
       const g = (side < 0 ? Math.PI - 0.32 : 0.32) + hold, X = Math.cos(g) * 0.19, Y = Math.sin(g) * 0.19, c = Math.cos(-0.55), q = Math.sin(-0.55), at = V().set(R.x + X, R.y + Y * c, R.z + Y * q);
       // Обід лежить у кулаку: вісь кулака вздовж дотичної, зап'ясток позаду обода, з боку водія

@@ -3,13 +3,14 @@ import { broadcast } from './radio.js';
 import { patrol } from './paints.js';
 import { hash2 } from './rng.js';
 import { agape } from './seats.js';
-import { VEHICLES, carTrouble, chargeOf, gearsOf, live, manual, pickGear, rpmOf } from './vehicles.js';
+import { VEHICLES, carTrouble, chargeOf, gearsOf, live, manual, parked, pickGear, rpmOf } from './vehicles.js';
 
 /*
  * Усе, що водій робить за кермом: світло, повороти, сигнал, магнітола, двигун. Дія cabin: { do, n }, лише для того, хто сидить за кермом.
  * v.lights ближнє, v.high дальнє, v.blink: 'L' | 'R' | 'H' (аварійка), v.dome світло в салоні, v.horn сигнал натиснуто, v.cut двигун заглушено, v.km пробіг за гру.
  * v.beacon: блимавки поліцейського авто, 1 лише світло, 2 разом із сиреною (вигляд police у paints.js).
  * v.man: ручна коробка (do: 'gearbox', так каже налаштування водія), v.sel вибрана передача, Shift вища й Ctrl нижча (do: 'shift', n: 1 або -1).
+ * v.park ручник (do: 'park', X): false відпущено, інакше тримає; рушаючи з місця, відпускається сам. v.neut нейтраль (do: 'neutral', Z, а на ручній коробці ще й між першою та задньою).
  * v.radio: { on, src: звідки грає, st: номер станції Зони, vol: 1..10, tr: з якого запису теки, t0: коли його ввімкнено (world.ticks), mix: зерно мішанки, net: номер справжньої станції }.
  * Музику складає src/client/tunes.js, теку й потоки роздає tools/media.mjs, тут лише хто й на скільки метрів її чує.
  */
@@ -37,7 +38,7 @@ export const radioRange = (v) => { const r = deckOf(v); return r.on && live(v) ?
 /** Чи крутиться двигун. */
 export const running = (v) => v.idle > 0 || (v.driver !== null && !v.cut && !carTrouble(v));
 /** Передача й оберти 0..1: для стрілки тахометра і для звуку. */
-export function revs(v) { if (!running(v)) return { gear: 0, rpm: 0 }; return { gear: v.gear ?? 0, rpm: Math.min(1, Math.max(VEHICLES[v.type].electric ? 0 : 0.13, rpmOf(v) * 0.86) + (v.spinout ?? 0) * 0.25 + (Math.abs(v.speed) < 1 ? Math.abs(v.throttle ?? 0) * 0.2 : 0)) }; }
+export function revs(v) { if (!running(v)) return { gear: 0, rpm: 0 }; return { gear: v.gear ?? 0, rpm: Math.min(1, Math.max(VEHICLES[v.type].electric ? 0 : 0.13, (v.neut ? 0 : rpmOf(v)) * 0.86) + (v.spinout ?? 0) * 0.25 + (v.neut ? Math.abs(v.throttle ?? 0) * 0.62 : Math.abs(v.speed) < 1 ? Math.abs(v.throttle ?? 0) * 0.2 : 0)) }; }
 /** Пробіг на одометрі, км: у кожного авто за плечима своє життя. */
 export const odometer = (v) => 21000 + Math.floor((v.color ?? 0) * 260000) + (v.km ?? 0);
 
@@ -49,8 +50,10 @@ export function cabinAct(world, p, a) {
   if (a.do === 'engine') {
     if (v.cut) { const bad = carTrouble(v); if (bad) return say(bad); v.cut = false; spark(v); world.emit({ type: 'start', ...at(v), kind: v.type }); world.noise(v.x, v.z, 30, p); } else { if (carTrouble(v)) return say(carTrouble(v)); v.cut = true; v.throttle = 0; world.emit({ type: 'stall', ...at(v) }); } return;
   }
+  if (a.do === 'park') { v.park = !parked(v); v.settled = false; world.emit({ type: 'ratchet', ...at(v), on: v.park }); return say(v.park ? 'Ручник затягнуто' : 'Ручник відпущено'); }
+  if (a.do === 'neutral') { v.neut = !v.neut; if (!v.neut) v.sel = 1; v.settled = false; world.emit({ type: 'gear', player: p.id, n: 0 }); return say(v.neut ? 'Нейтраль: авто котиться вільно' : 'Передачу ввімкнено'); }
   if (a.do === 'gearbox') { v.man = !!a.n; v.sel = v.gear > 0 ? v.gear : 1; return; }
-  if (a.do === 'shift') { if (!manual(v)) return gearsOf(v.type) > 1 ? undefined : say('У цього авто одна передача'); const no = pickGear(v, a.n > 0 ? 1 : -1); if (no) return say(no); world.emit({ type: 'gear', player: p.id, n: v.sel }); return; }
+  if (a.do === 'shift') { if (!manual(v)) return gearsOf(v.type) > 1 ? undefined : say('У цього авто одна передача'); const no = pickGear(v, a.n > 0 ? 1 : -1); if (no) return say(no); world.emit({ type: 'gear', player: p.id, n: v.neut ? 0 : v.sel }); return; }
   if (!power) return say(v.att.battery ? 'Акумулятор сів: у салоні все мертве' : 'Немає акумулятора: у салоні все мертве');
   switch (a.do) {
     case 'lights': { const n = a.n === undefined ? (!v.lights ? 1 : v.high ? 0 : 2) : a.n | 0; v.lights = n > 0; v.high = n > 1; return click(); }

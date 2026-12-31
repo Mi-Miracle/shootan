@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ITEMS } from '../sim/items.js';
 import { LEAVES, inside as inside_, seatsOf, sitter } from '../sim/seats.js';
 import { DRIVE, PORTS, VEHICLES, live, slotsOf, travel } from '../sim/vehicles.js';
-import { MATS, detailed, P, ball, box, cap, carPaint, cyl, lathe, merge, profile, torus } from './parts.js';
+import { BODY_MATS, MATS, detailed, P, ball, box, cap, carPaint, cyl, lathe, merge, profile, torus } from './parts.js';
 import { bead, clamp, grid, loft, mix, oval, rect, round, shell, skin, sweep, trace, wall } from './carbody.js';
 import { SPEC, carColor } from './carspecs.js';
 import { topPaint } from './airbrush.js';
@@ -92,6 +92,10 @@ function build(type) {
     const [a, q] = S.bed, k = hw - 0.18, xq = wTop(q), ek = (wT(yT) / hw) ** 2, lip = (p) => [[p[0], p[1] - 0.05, p[2], ...p.slice(3)], p]; add(skin(L.top, cap2(zA, a, wTop, S.bow, 0, hw), cut));
     for (const s of SIDES) add(loft(span(a - 0.01, q, 18).map((z) => [...lip(L.top(s * k, z)), ...span(k, wTop(z), 7).slice(1).map((x) => L.top(s * x, z)), L.side(s)(z, sideTop(z)), L.side(s)(z, sideTop(z) - 0.02)])));
     add(loft(span(-xq, xq, 26).map((x) => { const ze = Math.max(q + 0.01, zB - S.bow * ((x / hw) ** 2 - (xq / hw) ** 2) - S.bow * (xq / hw) ** 2), y = yT + S.crown * (ek - (x / hw) ** 2); return [...lip(L.top(x, q - 0.012)), ...span(q - 0.012, ze, 6).slice(1).map((z) => L.top(x, z)), L.rear(x, y), L.rear(x, y - 0.02)]; })));
+    for (const s of SIDES) { // кут між бортом і лядою: від кінця їхніх полиць до краю зовнішньої обшивки
+      const ze = Math.max(q + 0.01, zB - S.bow * ek), edge = [...span(q, tz(yT), 9).map((z) => L.side(s)(z, sideTop(z))), ...span(wT(yT) + 0.012, xq, 5).map((x) => L.rear(s * Math.min(x, wT(yT)), yT))], n = edge.length - 1;
+      add(loft(edge.map((e, i) => [...span(0, 1, 5).slice(0, -1).map((u) => L.top(mix(s * xq, e[0], u), mix(mix(q, ze, i / n), e[2], u))), e, [e[0], e[1] - 0.02, e[2], ...e.slice(3)]])));
+    }
   } else add(skin(L.top, cap2(zA, zB, wTop, S.bow, S.bow, hw), cut));
 
   // ---------- кабіна: боковини з вікнами, рамки скла, дах ----------
@@ -460,7 +464,7 @@ export function moveGear(m) {
 }
 export function carModel(v) {
   const G = build(v.type), V = VEHICLES[v.type], root = new THREE.Group(), body = new THREE.Group(), color = carColor(v.raw ? ['raw', 0] : [v.type, v.color]); root.rotation.order = 'YXZ'; root.add(body);
-  const look = lookOf(v), rust = v.raw ? 0.42 : 0.16 + (v.color * 13 % 1) * 0.12, paint = look ? topPaint(v.type, look, rust) : carPaint(color, rust), M = [...MATS]; M[5] = paint;
+  const look = lookOf(v), rust = v.raw ? 0.42 : 0.16 + (v.color * 13 % 1) * 0.12, paint = look ? topPaint(v.type, look, rust) : carPaint(color, rust), M = [...BODY_MATS]; M[5] = paint;
   const add = (g, m, sh = true, at = body) => { const q = new THREE.Mesh(g, m); q.castShadow = sh; q.receiveShadow = true; q.userData.base = g; at.add(q); return q; };
   const part = {}, web = Array.from({ length: 8 }, () => new THREE.Vector3()), panes = {}, skin = [];
   for (const [n, g] of Object.entries(G.part)) { // деталі на власних осях, щоб могли відвиснути

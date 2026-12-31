@@ -150,6 +150,7 @@ const input = new Input(canvas, {
     if (open === 'mates' && hud.mates.key(c)) return; if (c === 'KeyO' && (!open || open === 'mates')) { setOpen(open ? null : 'mates'); return; }
     if (c === 'Tab' || c === 'KeyI') setOpen(open === 'inv' ? null : 'inv'); else if (c === 'KeyJ') { setOpen(open === 'notes' ? null : 'notes'); sound.paper(); return; } else if (c === 'KeyK') { if (open !== 'radio' && !myRadio(conn.me)) hud.say('Рації немає. Трапляється у військових, у крамницях і в бродяг'); else setOpen(open === 'radio' ? null : 'radio'); return; } else if (hud.rig.key(c, conn.me)) return; else if (c === 'KeyM') { if (open === 'map') setOpen(null); else openMap(); }
     if ((c === 'ShiftLeft' || c === 'ControlLeft') && (!open || open === 'car') && conn.world.carOf(conn.me)?.driver === conn.me.id) { conn.act({ type: 'cabin', do: 'shift', n: c === 'ShiftLeft' ? 1 : -1 }); return; }
+    if ((c === 'KeyX' || c === 'KeyZ') && (!open || open === 'car') && conn.world.carOf(conn.me)?.driver === conn.me.id) { conn.act({ type: 'cabin', do: c === 'KeyX' ? 'park' : 'neutral' }); return; }
     if (open && !(open === 'car' && ['KeyF', 'KeyH', 'KeyV', 'KeyE'].includes(c))) { if (open === 'inv') hud.inv.key(c); return; }
     if (/^Digit[1-8]$/.test(c)) conn.act({ type: 'hot', i: +c[5] - 1 }); else if (c === 'KeyV' && (conn.me.vehicle !== null || conn.me.ride)) third = !third;
     else if (c === 'KeyH') { if (conn.me.vehicle !== null) conn.act({ type: 'cabin', do: 'horn', n: 1 }); }
@@ -430,6 +431,7 @@ function handle(e) {
     case 'hurt': if (mine) { sound.hurt(); shake = Math.min(1, shake + e.dmg / 22); hud.hurt(e.x === undefined ? null : Math.atan2(e.x - me.x, -(e.z - me.z)) + me.yaw); } break;
     case 'say': if (mine) hud.say(e.text); break;
     case 'reload': { const g = w0().heldItem(me), d = g && ITEMS[g.item]; sound.reload(e.dur, !d || !('mag' in (g.att ?? {})) ? null : me.action?.type === 'eject' ? 'eject' : d.size[0] * d.size[1] <= 4 ? 'slide' : 'mag'); break; }
+    case 'ratchet': for (let i = 0; i < (e.on ? 5 : 1); i++) setTimeout(() => sound.click(0, 0.13), i * 55); break;
     case 'gear': sound.click(0, 0.16); sound.thud(0.12); break;
     case 'empty': case 'click': case 'equip': sound.click(); break;
     case 'pickup': case 'goal': sound.pickup(); break;

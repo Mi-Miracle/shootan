@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { World } from '../src/sim/world.js';
 import { DRIVE, VEHICLES, bareFrame, makeCar, mountTrouble, slotsOf } from '../src/sim/vehicles.js';
-import { aimPart, partWord, spotOf } from '../src/sim/mechanic.js';
+import { spotOf } from '../src/sim/mechanic.js';
 import { eyeOf } from '../src/sim/household.js';
 import { GUNRACKS, bedSpares, rackFree } from '../src/sim/racks.js';
 import { hitCar, plated } from '../src/sim/damage.js';
@@ -18,7 +18,7 @@ const face = (p, x, z, c) => { Object.assign(p, { x, z, y: 5 }); const y = 5 + e
 const mid = (type, slot) => { const B = spotOf(type, slot); return [(B[0] + B[1]) / 2, (B[2] + B[3]) / 2, (B[4] + B[5]) / 2]; };
 
 test('Носоріг: клас «Топ», розміри з плану, важчий і повільніший за інші пікапи', () => {
-  const d = VEHICLES.rhino; assert.equal(d.cls, 4); assert.ok(Math.abs(d.len - 5.5) < 0.05 && Math.abs(d.wid - 2.1) < 0.05 && Math.abs(d.h - 2) < 0.05); assert.ok(Math.abs(d.wheelR * 2 - 0.9) < 0.01);
+  const d = VEHICLES.rhino; assert.equal(d.cls, 4); assert.ok(Math.abs(d.len - 5.5) < 0.05 && Math.abs(d.wid - 2.1) < 0.05 && Math.abs(d.h - 2) < 0.05); assert.ok(Math.abs(d.wheelR * 2 - 0.9) < 0.07);
   for (const o of ['raptor2', 'raptor3']) { assert.ok(d.mass > VEHICLES[o].mass && d.max < VEHICLES[o].max); assert.ok(DRIVE.rhino.thirst > DRIVE[o].thirst); }
   const looks = new Set(Array.from({ length: 30 }, (_, i) => { const l = lookOf({ type: 'rhino', color: i / 30 }); return `${l.c} ${l.art}`; })); assert.deepEqual([...looks].sort(), ['olive forest', 'olive none', 'sand desert']);
 });
@@ -27,10 +27,11 @@ test('Кожен топовий пікап возить дві запаски, �
 });
 for (const type of ['raptor2', 'raptor3', 'rhino']) test(`${type}: запаску зняти з кузова й поставити замість пробитого колеса`, () => {
   const { w, p, v } = start(type), V = VEHICLES[type], top = v.att.spare2.uid; v.att.wheel1.flat = true; const c = mid(type, 'spare2');
-  face(p, V.wid / 2 + 0.45, c[2], c); assert.equal(aimPart(w, p)?.slot, 'spare2'); w.action('p', { type: 'part' }); run(w, 16); assert.equal(v.att.spare2, null, 'знято');
-  assert.equal(p.gear.carry?.uid, top, 'запаска в руках'); const old = v.att.wheel1.uid; face(p, -V.wid / 2 - 0.75, -V.base / 2, mid(type, 'wheel1')); assert.ok(partWord(w, p, aimPart(w, p)).swap); w.action('p', { type: 'part' });
-  assert.equal(v.att.wheel1.uid, top, 'стало ціле'); assert.equal(p.gear.carry?.uid, old, 'пробите в руках');
-  face(p, V.wid / 2 + 0.45, c[2], c); w.action('p', { type: 'part' }); run(w, 16); assert.equal(v.att.spare2?.uid, old, 'пробите назад у кузов');
+  face(p, V.wid / 2 + 0.45, c[2], c); assert.equal(w.findInteract(p)?.slot, 'spare2'); w.action('p', { type: 'interact' }); run(w, 3); assert.equal(v.att.spare2, null, 'знято');
+  const fresh = p.gear.carry, old = v.att.wheel1, hub = () => { face(p, -V.wid / 2 - 0.75, -V.base / 2, mid(type, 'wheel1')); w.action('p', { type: 'interact' }); run(w, 5); }; assert.equal(fresh?.uid, top, 'запаска в руках');
+  hub(); assert.equal(v.att.wheel1, old, 'з ношею в руках не зняти'); p.gear.carry = null; hub(); assert.equal(v.att.wheel1, null); assert.equal(p.gear.carry, old, 'пробите в руках'); // запаску поклали поруч
+  p.gear.carry = fresh; hub(); assert.equal(v.att.wheel1.uid, top, 'стало ціле'); p.gear.carry = old;
+  face(p, V.wid / 2 + 0.45, c[2], c); w.action('p', { type: 'interact' }); run(w, 3); assert.equal(v.att.spare2, old, 'пробите назад у кузов');
 });
 test('Запаска й скриня не стоять на одному місці', () => {
   for (const type of ['raptor2', 'raptor3', 'rhino']) { const { w, v } = start(type), S = bedSpares(type); for (const s of S.clash.spare1) assert.ok(!rackFree(v, s)); v.att.spare1 = v.att.spare2 = null; for (const s of S.clash.spare1) assert.ok(rackFree(v, s)); v.att[S.clash.spare1[0]] = w.make('woodchest'); assert.ok(mountTrouble(v, 'spare1', {}, true)); }

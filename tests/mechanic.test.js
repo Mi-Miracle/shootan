@@ -19,13 +19,22 @@ const look = (p, v, slot, from) => { const B = spotOf(v.type, slot), c = [(B[0] 
 test('Кожне авто має габарити своїх деталей, а кожне крісло гніздо', () => {
   for (const t in VEHICLES) { for (const s of ['seat', ...chairsOf(t), 'doorL', 'doorR', 'trunk']) assert.ok(PARTSPOTS[t]?.[s], `${t} ${s}`); assert.ok(slotsOf(t).includes('pass')); assert.equal(new Set(slotsOf(t)).size, slotsOf(t).length); }
 });
-test('Деталь під прицілом: колесо, двері, двигун під капотом, крісло; U знімає й ставить', () => {
+test('Деталь під прицілом: двері, двигун під капотом, крісло; U знімає й ставить', () => {
   for (const t of ['niva', 'raptor3', 'golf', 'zaz']) {
-    const { w, p, v } = start(t); p.world = w; for (const s of ['wheel1', 'wheel4', 'doorL']) assert.equal(look(p, v, s)?.slot, s, `${t} ${s}`);
+    const { w, p, v } = start(t); p.world = w; for (const s of ['doorL', 'doorR']) assert.equal(look(p, v, s)?.slot, s, `${t} ${s}`);
     assert.notEqual(look(p, v, 'r1L')?.slot, 'r1L', 'крізь зачинені двері крісла не дістати'); v.open = { doorL: true, rearL: true }; assert.equal(look(p, v, 'r1L')?.slot, 'r1L', `${t} крісло`);
     if (t !== 'zaz') { const B = spotOf(t, 'battery'), at = [VEHICLES[t].wid / 2 + 0.4, B[4] - 0.2]; assert.notEqual(look(p, v, 'battery', at)?.slot, 'battery'); v.open.hood = true; assert.equal(look(p, v, 'battery', at)?.slot, 'battery', t); assert.equal(look(p, v, 'gen', at)?.slot, 'gen', t); }
   }
-  const { w, p, v } = start('niva'); p.world = w; look(p, v, 'wheel1'); w.action('p', { type: 'part' }); run(w, 14); assert.equal(v.att.wheel1, null); look(p, v, 'wheel1'); assert.equal(aimPart(w, p)?.it, null); w.action('p', { type: 'part' }); run(w, 14); assert.equal(v.att.wheel1?.item, 'wheel');
+  const { w, p, v } = start('niva'); p.world = w; look(p, v, 'wheel1'); assert.notEqual(aimPart(w, p)?.slot, 'wheel1', 'колеса без U'); w.action('p', { type: 'part' }); run(w, 14); assert.ok(v.att.wheel1);
+});
+test('Колесо руками: E знімає в руки, E ставить назад; двері й кришки E не краде', () => {
+  for (const t in VEHICLES) {
+    const { w, p, v } = start(t); p.world = w; for (const slot of ['wheel1', 'wheel4']) { look(p, v, slot); const f = w.findInteract(p); assert.deepEqual([f?.kind, f?.slot], ['wheel', slot], `${t} ${slot}`); }
+    const own = v.att.wheel1.uid; look(p, v, 'wheel1'); w.action('p', { type: 'interact' }); assert.ok(v.att.wheel1, 'не миттєво'); run(w, 5); assert.equal(v.att.wheel1, null, t); assert.equal(p.gear.carry?.uid, own, 'у руках, не в сумці');
+    look(p, v, 'wheel4'); w.action('p', { type: 'interact' }); run(w, 5); assert.ok(v.att.wheel4, 'руки зайняті'); look(p, v, 'wheel1'); w.action('p', { type: 'interact' }); run(w, 5); assert.equal(v.att.wheel1?.uid, own); assert.ok(!p.gear.carry);
+    look(p, v, 'doorL'); assert.equal(w.findInteract(p)?.kind, 'car', `${t} двері`);
+  }
+  const { w, p, v } = start('golf'); p.world = w; v.att.wheel1 = null; look(p, v, 'wheel1'); assert.notEqual(w.findInteract(p)?.kind, 'wheel', 'без колеса в руках ставити нічого');
 });
 test('Знято заднє крісло: сісти нема куди, а на його місце стає діжка', () => {
   const { w, p, v } = start('niva'); p.world = w; v.open = { doorL: true }; const drum = w.make('drumbox'); assert.ok(racksOf('niva').includes('bay_r1L')); assert.equal(rackFree(v, 'bay_r1L'), false);

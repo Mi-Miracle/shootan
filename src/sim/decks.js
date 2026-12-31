@@ -1,4 +1,3 @@
-import { CLIMB } from './config.js';
 import { VEHICLES, pushFromCar, toLocal, toWorld } from './vehicles.js';
 import { pushFromTrailer } from './tow.js';
 
@@ -47,14 +46,11 @@ function land(b, h, was, vy) {
 }
 /** Найвище місце кузова на крок уперед чи назад: крута шибка для ніг така ж стіна, як і борт. */
 const steep = (v, lx, lz, h) => { for (const d of [-0.25, 0.25]) { const [x, z] = toWorld(v, lx, lz + d), q = carTop(v, x, z); if (q > h) h = q; } return h; };
-/** Авто проти гравця: стоїть зверху, їде разом із ним, поки те повзе, впирається в кабіну з капота або не проходить крізь борт. was, vy: чи стояв і як падав до кроку. */
-export function meetCar(v, b, r, step, dt, was, vy) {
+/** Авто проти гравця: стоїть зверху (їхати разом із авто дає aboard.js), впирається в кабіну з капота або не проходить крізь борт. was, vy: чи стояв і як падав до кроку. */
+export function meetCar(v, b, r, step, was, vy) {
   let h = carTop(v, b.x, b.z); const [lx, lz] = toLocal(v, b.x, b.z);
   if (h !== null && b.y >= steep(v, lx, lz, h) - step) {
-    if (b.y > h + 0.4) return false; land(b, h, was, vy); if (!b.grounded || b.y !== h) return false;
-    b.x += v.vx * dt; b.z += v.vz * dt;
-    if (Math.hypot(v.vx, v.vz) > CLIMB.shake) { const s = Math.sign(lx || 1) * 2.4; b.vx = v.vx * 0.8 + Math.cos(v.yaw) * s; b.vz = v.vz * 0.8 - Math.sin(v.yaw) * s; b.vy = 2.6; b.grounded = false; } // авто рушило: на даху не втриматись
-    return true;
+    if (b.y > h + 0.4) return false; land(b, h, was, vy); return b.grounded && b.y === h;
   }
   if (h !== null && b.y > v.y + 0.5) { // стоїть на капоті чи в кузові й уперся в кабіну
     for (let k = 1; k < 9; k++) for (const [dx, dz] of [[0, k], [0, -k], [-Math.sign(lx) * k, 0]]) { const X = lx + dx * 0.06, Z = lz + dz * 0.06, [x, z] = toWorld(v, X, Z), q = carTop(v, x, z); if (q !== null && b.y >= steep(v, X, Z, q) - step && b.y < q + 0.4) { b.x = x; b.z = z; land(b, q, was, vy); return true; } }

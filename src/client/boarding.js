@@ -1,5 +1,5 @@
 import { SEATS } from '../sim/config.js';
-import { exitAt, seatOf } from '../sim/seats.js';
+import { exitAt, seatOf, spotOf } from '../sim/seats.js';
 import { VEHICLES, toLocal } from '../sim/vehicles.js';
 
 /*
@@ -10,7 +10,7 @@ const ease = (t) => t * t * (3 - 2 * t), sat = (v) => Math.max(0, Math.min(1, v)
 const clocks = new Map();
 /** Скільки вже минуло для цього гравця (0..1) і звідки він почав. */
 function clock(p, v, dt) {
-  let c = clocks.get(p.id); const b = p.board; if (!c || c.car !== b.car || c.out !== b.out || c.seat !== b.seat || b.t < c.last - 0.3) { const s = seatOf(v.type, b.seat), side = s.at[0] < 0 ? -1 : 1; clocks.set(p.id, (c = { car: b.car, seat: b.seat, out: b.out, t: 0, side, S: s.at, at: b.out ? [side * (VEHICLES[v.type].wid / 2 + 0.55), 0, exitAt(v, b.seat)] : (([x, z]) => [x, p.y - v.y, z])(toLocal(v, p.x, p.z)) })); }
+  let c = clocks.get(p.id); const b = p.board; if (!c || c.car !== b.car || c.out !== b.out || c.seat !== b.seat || b.t < c.last - 0.3) { const s = { at: b.out ? spotOf(v, p) : seatOf(v.type, b.seat).at }, side = s.at[0] < 0 ? -1 : 1; clocks.set(p.id, (c = { car: b.car, seat: b.seat, out: b.out, t: 0, side, S: s.at, at: b.out ? [side * (VEHICLES[v.type].wid / 2 + 0.55), 0, exitAt(v, b.seat)] : (([x, z]) => [x, p.y - v.y, z])(toLocal(v, p.x, p.z)) })); }
   c.last = b.t; c.t += dt; return c;
 }
 export const settle = (id) => clocks.delete(id);

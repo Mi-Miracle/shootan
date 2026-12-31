@@ -2,7 +2,7 @@ import { levels, setLevel, steady } from './lod.js';
 import { airAt } from '../sim/season.js';
 import * as THREE from 'three';
 import { ITEMS } from '../sim/items.js';
-import { LEAVES, inside as inside_, seatsOf, sitter } from '../sim/seats.js';
+import { LEAVES, inside as inside_, seatsOf, sitter, spotOf } from '../sim/seats.js';
 import { DRIVE, PORTS, VEHICLES, live, slotsOf, travel } from '../sim/vehicles.js';
 import { BODY_MATS, MATS, detailed, P, ball, box, cap, carPaint, cyl, lathe, merge, profile, torus } from './parts.js';
 import { bead, clamp, grid, loft, mix, oval, rect, round, shell, skin, sweep, trace, wall } from './carbody.js';
@@ -690,6 +690,8 @@ export function hangGuns(m, v) {
     const g = new THREE.Group(), q = itemModel(it), along = !!SPEC[v.type].home; q.rotation.y = along ? 0 : H; BOX.setFromObject(q); if (along) q.position.set(x, y, z - (BOX.min.z + BOX.max.z) / 2); else q.position.set(x - (BOX.min.x + BOX.max.x) / 2, y, z); g.add(q); m.body.add(g); m.racks[slot] = { key, g };
   }
 }
+/** Стоячий пасажир плавно йде туди, де він тепер у проході. */
+function walkTo(o, to, dt) { const at = (o.at ??= [...to]), k = Math.min(1, dt * 14); for (let i = 0; i < 3; i++) at[i] += (to[i] - at[i]) * k; return at; }
 /** Хто саме зараз сідає на це місце. */
 function comer(world, v, id) { for (const p of world.players.values()) if (p.board && !p.board.out && p.board.car === v.uid && p.board.seat === id && p.alive) return p; return null; }
 export class CarView {
@@ -711,7 +713,7 @@ export class CarView {
       swingOpen(m, v);
       for (const [n, k] of [['bumperF', 1], ['bumperR', -1]]) if (W.off[n] === 1) m.part[n].rotation.z = 0.13 + Math.sin(performance.now() * 0.013 * k) * Math.min(0.04, Math.abs(v.speed) * 0.004);
       m.wheels.forEach((w, i) => { const t = v.att[`wheel${i + 1}`]; w.visible = !!t; w.position.y = V.wheelR + Math.max(-m.travel.sag, Math.min(m.travel.stop, v.susp?.[i] ?? 0)) - (t?.flat ? 0.065 : 0); w.rotation.set(i > 1 && v.locked ? 0 : -v.spin, 0, t?.flat ? 0.05 * (i % 2 ? 1 : -1) : 0); w.rotation.order = 'YZX'; if (i < 2) w.rotation.y = -v.steer; }); m.run.g.visible = d < 45; if (d < 45) moveGear(m);
-      m.rim.rotation.z = -v.steer * 2.6; for (const seat of seatsOf(v.type)) { const who = d < 90 ? (world.players.get(sitter(v, seat.id)) ?? comer(world, v, seat.id)) : null, old = m.men[seat.id]; if (who) { let o = old; if (o?.key !== Driver.key(who)) { if (o) m.body.remove(o.root); o = m.men[seat.id] = new Driver(who); m.body.add(o.root); } m.root.updateMatrixWorld(true); if (who.board?.car === v.uid) { const B = boarding(who, v, dt); B.drives = seat.id === 'seat'; o.board(v, m, inside && who.id === self, B); } else o.update(v, m, mine && inside && who.id === self, dt, seat.id === 'seat' ? null : seat.at, !!seat.stand); } else if (old) { m.body.remove(old.root); delete m.men[seat.id]; } } m.lamps.forEach((q, i) => { q.material = W.off[i ? 'lampR' : 'lampL'] ? lampDead : v.lights ? lampOn : lampOff; }); m.tail.forEach((q, i) => { q.material = W.off[i ? 'tailR' : 'tailL'] ? lampDead : v.lights || (mine && v.throttle < 0) ? tailOn : tailOff; }); if ((v.flash > 0 || v.siren > 0) && Math.floor(performance.now() / 260) % 2 === 0) { m.lamps.forEach((q, i) => { if (!W.off[i ? 'lampR' : 'lampL']) q.material = blinkOn; }); m.tail.forEach((q, i) => { if (!W.off[i ? 'tailR' : 'tailL']) q.material = blinkOn; }); }
+      m.rim.rotation.z = -v.steer * 2.6; for (const seat of seatsOf(v.type)) { const who = d < 90 ? (world.players.get(sitter(v, seat.id)) ?? comer(world, v, seat.id)) : null, old = m.men[seat.id]; if (who) { let o = old; if (o?.key !== Driver.key(who)) { if (o) m.body.remove(o.root); o = m.men[seat.id] = new Driver(who); m.body.add(o.root); } m.root.updateMatrixWorld(true); if (who.board?.car === v.uid) { const B = boarding(who, v, dt); B.drives = seat.id === 'seat'; o.board(v, m, inside && who.id === self, B); } else o.update(v, m, mine && inside && who.id === self, dt, seat.id === 'seat' ? null : seat.stand ? walkTo(o, spotOf(v, who), dt) : seat.at, !!seat.stand, who.pace ?? 0); } else if (old) { m.body.remove(old.root); delete m.men[seat.id]; } } m.lamps.forEach((q, i) => { q.material = W.off[i ? 'lampR' : 'lampL'] ? lampDead : v.lights ? lampOn : lampOff; }); m.tail.forEach((q, i) => { q.material = W.off[i ? 'tailR' : 'tailL'] ? lampDead : v.lights || (mine && v.throttle < 0) ? tailOn : tailOff; }); if ((v.flash > 0 || v.siren > 0) && Math.floor(performance.now() / 260) % 2 === 0) { m.lamps.forEach((q, i) => { if (!W.off[i ? 'lampR' : 'lampL']) q.material = blinkOn; }); m.tail.forEach((q, i) => { if (!W.off[i ? 'tailR' : 'tailL']) q.material = blinkOn; }); }
       if (v.blink && Math.floor(performance.now() / 380) % 2 === 0) for (const i of v.blink === 'H' ? [0, 1] : [v.blink === 'L' ? 0 : 1]) { if (!W.off[i ? 'lampR' : 'lampL']) m.lamps[i].material = blinkOn; if (!W.off[i ? 'tailR' : 'tailL']) m.tail[i].material = blinkOn; }
       if (m.high) m.high.material = v.lights && v.high ? lampOn : lampOff;
       m.beam = v.lights ? (W.off.lampL ? 0 : 1) + (W.off.lampR ? 0 : 1) : 0; m.beamX = m.beam === 1 ? (W.off.lampL ? 0.6 : -0.6) : 0;

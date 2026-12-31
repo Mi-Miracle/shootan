@@ -35,11 +35,11 @@ test('Під стелею й крізь стіну не лізе, у вікно 
 test('Зламана нога, рука, важка річ і втома не пускають', () => {
   for (const [set, h] of [[(p) => { p.broken = 1; }, 1.3], [(p) => { p.arm = 1; }, 1.6], [(p) => { p.stamina = 2; }, 1.3], [(p, w) => { p.gear.carry = w.make('engine'); }, 1.3]]) { const [w, p] = start(); box(-3, 3, -5, -0.5, h); set(p, w); run(w, p, 0.6, hop); assert.ok(p.y - G < h - 0.1 || !p.grounded, String(set)); assert.ok(p.z > -0.5); }
 });
-test('Авто: з капота на дах, стоїть, сходить; рушило, то скидає', () => {
+test('Авто: з капота на дах, стоїть, сходить; рушило, то їде разом із ним', () => {
   const [w, p] = start(), v = car(w, 'niva', 0, -2.6, Math.PI); run(w, p, 1, {}); p.x = 0; p.z = v.z + VEHICLES.niva.len / 2 + 0.5; run(w, p, 1.4, hop); const hood = p.y - G; assert.ok(hood > 0.8 && hood < 1.05, `капот ${hood}`); assert.ok(p.grounded);
   run(w, p, 1, {}); assert.ok(Math.abs(p.y - G - hood) < 0.02, 'стоїть'); run(w, p, 1.6, (t) => ({ mz: t < 0.5 ? 0.6 : 0, jump: t > 0.4 && t < 0.5 })); assert.ok(p.y - G > 1.4, `дах ${p.y - G}`); assert.ok(p.grounded);
   run(w, p, 2.5, { mz: 1 }); assert.ok(Math.abs(p.y - G) < 0.02, 'зійшов'); assert.ok(p.hp > 90);
-  const [u, q] = start(), a = car(u, 'uaz', 0, 0); q.y = G + 1.84; q.z = 0.5; run(u, q, 0.5, {}); assert.ok(q.y - G > 1.7); for (let i = 0; i < 90; i++) { a.vx = 0; a.vz = -6; a.z -= 0.1; a.settled = false; u.step(1 / 60); } assert.ok(q.y - G < 0.1, `скинуло ${q.y - G}`);
+  const [u, q] = start(), a = car(u, 'uaz', 0, 0); q.y = G + 1.84; q.z = 0.5; run(u, q, 0.5, {}); assert.ok(q.y - G > 1.7); for (let i = 0; i < 90; i++) { a.vx = 0; a.vz = -6; a.z -= 0.1; a.settled = false; u.step(1 / 60); } assert.ok(q.y - G > 1.7 && Math.abs(q.z - a.z - 0.5) < 0.05, `тримається ${q.y - G} ${q.z - a.z}`);
 });
 test('На дах кожного авто можна вилізти збоку', () => {
   for (const type of Object.keys(DECKS)) { const [w, p] = start(), v = car(w, type, 0, 0), z = type === 'truck' ? 1 : 0.3; run(w, p, 0.6, {}); p.x = VEHICLES[type].wid / 2 + 0.45; p.z = z; p.y = G; p.vx = p.vz = 0; p.grounded = true; run(w, p, 2, (t) => ({ yaw: Math.PI / 2, jump: t < 1, mz: 1 * (t < 0.9) })); assert.ok(p.y - G > (['coach', 'chumak'].includes(type) ? -1 : 0.4), `${type}: ${p.y - G}`); assert.ok(Math.abs(p.y - (carTop(v, p.x, p.z) ?? G)) < 0.05, `${type}: не висить і не в кузові`); }

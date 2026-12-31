@@ -1,11 +1,12 @@
 import { ROWS, noChair } from './chairs.js';
-import { CABIN, SEATS } from './config.js';
+import { CABIN, PLAYER, SEATS } from './config.js';
 import { VEHICLES, carTrouble, toLocal, toWorld } from './vehicles.js';
 
 /*
  * Місця й двері авто. Коротке E відчиняє чи зачиняє двері, на які дивишся (v.open.doorL…), довге сідає: на сидіння під прицілом або на найближче до цих дверей. Усередині так само: коротко двері, довго вийти. Замкнене брелком не відчинити нікому.
  * Що саме під прицілом, каже aimCar: промінь об борт, капот, багажник, відчинені стулки й сидіння.
  * У маршрутку пасажир спершу заходить (місця stand1.. у проході), а тоді дивиться на вільне крісло й сідає (switchSeat).
+ * Проходом ходять на ходу: p.aisle { x, z } в осях авто (stepAisle, межі SALON), W чи S у задньому кріслі це встати в прохід. Де саме очі пасажира, каже spotOf.
  * Місця: seat (водій), pass (поруч), r1L, r1R, r2L… (ззаду). Хто де сидить: v.driver і v.riders { місце: гравець }, у гравця p.vehicle і p.seat.
  * Двері: doorL, doorR знімні (гнізда), rearL, rearR задні, їх не знімають. Самі вони не зачиняються ніколи, і на ходу теж: лише E, меню авто або брелок.
  * Сідають і встають не вмить: p.board { car, seat, door, out, t } (board, stepBoard), вихід теж через відчинені двері (getOut). На ходу так само: довге E відчиняє двері, ще одне це стрибок (p.board.fast, швидше), а авто котиться далі саме (v.coast). Миттєві enterCar і leaveCar у world.js лишилися для смерті, відключення й чит-меню.
@@ -21,6 +22,8 @@ export const LEAVES = ['doorL', 'doorR', 'rearL', 'rearR'];
 export const doorsOf = (type) => (DOORS[type].length > 1 ? LEAVES : LEAVES.slice(0, 2));
 /** Де стоять у проході маршрутки: z. */
 const AISLE = { coach: [-0.35, 0.55, 1.35, 2.1] }, STANDING = 2.16;
+/** Куди можна зайти проходом: z від і до, x пів ширини між кріслами, біля дверей (door z) ширше. */
+const SALON = { coach: { z: [-1.35, 2.5], x: 0.15, door: [-0.36, 0.4], wide: 0.55 } };
 const span = (type, d) => DOORS[type][d.startsWith('rear') ? 1 : 0];
 const made = {};
 /** Місця моделі: { id, at: очі [x, y, z], doors: крізь які двері сідають, name }. */
@@ -31,6 +34,15 @@ export function seatsOf(type) {
   })());
 }
 export const seatOf = (type, id) => seatsOf(type).find((s) => s.id === id) ?? seatsOf(type)[0];
+/** Очі саме цього пасажира: у проході він там, куди дійшов. */
+export const spotOf = (v, p) => { const s = seatOf(v.type, p.seat); return s.stand && p.aisle ? [p.aisle.x, s.at[1], p.aisle.z] : s.at; };
+/** Крок у салоні: хто стоїть у проході, ходить ним разом з автобусом; хто сидить ззаду, встає, щойно рушив. Виконується і в гравця онлайн. */
+export function stepAisle(world, p, v, I, dt) {
+  const S = SALON[v.type], l = Math.hypot(I.mx, I.mz); if (!S || p.board || l < 0.1 || !/^(stand|r)/.test(p.seat ?? '')) return; const at = seatOf(v.type, p.seat);
+  if (!at.stand) { if (world.replica) return; const q = seatsOf(v.type).find((o) => o.stand && sitter(v, o.id) === null); if (q) { switchSeat(world, p, v, q.id); p.aisle = { x: 0, z: Math.max(S.z[0], Math.min(S.z[1], at.at[2])) }; } return; }
+  const a = p.yaw - v.yaw, k = PLAYER.walk * SEATS.pace * (p.broken ? 0.5 : 1) * dt / Math.max(1, l), sn = Math.sin(a), cs = Math.cos(a), was = p.aisle ?? { x: at.at[0], z: at.at[2] }, lim = (q, m, n) => Math.max(m, Math.min(n, q)), by = (z) => z > S.door[0] && z < S.door[1];
+  let x = was.x + (I.mx * cs - I.mz * sn) * k, z = lim(was.z + (-I.mx * sn - I.mz * cs) * k, ...S.z); if (Math.abs(was.x) > S.x && !by(z)) { z = lim(z, S.door[0] + 1e-3, S.door[1] - 1e-3); } const w = by(z) ? S.wide : S.x; x = lim(x, -w, w); p.aisle = { x, z }; p.pace = Math.hypot(x - was.x, z - was.z) / dt;
+}
 export const sitter = (v, id) => (id === 'seat' ? v.driver : v.riders?.[id] ?? null);
 /** Чи відчинено (або знято) ці двері. */
 export const doorOpen = (v, d) => v.att[d] === null || !!v.open?.[d];
@@ -67,12 +79,12 @@ export function aimCar(v, x, eye, z, dx, dy, dz, reach = 2.6) {
 }
 /** Маршрутка: на яке вільне крісло дивиться пасажир із салону. */
 export function aimSeat(v, p) {
-  if (!AISLE[v.type] || !/^(stand|r)/.test(p.seat ?? '')) return null; const me = seatOf(v.type, p.seat).at, a = p.yaw - v.yaw, cp = Math.cos(p.pitch), d = [-Math.sin(a) * cp, Math.sin(p.pitch), -Math.cos(a) * cp]; let best = null, score = 0.9;
+  if (!AISLE[v.type] || !/^(stand|r)/.test(p.seat ?? '')) return null; const me = spotOf(v, p), a = p.yaw - v.yaw, cp = Math.cos(p.pitch), d = [-Math.sin(a) * cp, Math.sin(p.pitch), -Math.cos(a) * cp]; let best = null, score = 0.9;
   for (const q of seatsOf(v.type)) { if (q.stand || q.id === 'seat' || q.id === 'pass' || q.id === p.seat || noChair(v, q.id)) continue; const w = [q.at[0] - me[0], q.at[1] - 0.55 - me[1], q.at[2] + 0.05 - me[2]], l = Math.hypot(...w), k = (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / l; if (k > score) { score = k; best = q.id; } } return best;
 }
 /** Пересісти в салоні. */
 export function switchSeat(world, p, v, id) {
-  if (noChair(v, id)) return world.say(p, 'Крісла тут немає'); if (sitter(v, id) !== null) return world.say(p, 'Місце зайняте'); delete v.riders?.[p.seat]; (v.riders ??= {})[id] = p.id; p.seat = id; world.noise(v.x, v.z, 4);
+  if (noChair(v, id)) return world.say(p, 'Крісла тут немає'); if (sitter(v, id) !== null) return world.say(p, 'Місце зайняте'); delete v.riders?.[p.seat]; (v.riders ??= {})[id] = p.id; p.seat = id; p.aisle = null; world.noise(v.x, v.z, 4);
 }
 
 const at = (v, more) => ({ x: v.x, y: v.y + 0.9, z: v.z, ...more });

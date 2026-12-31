@@ -8,6 +8,8 @@ import { bedSpares, rackFits, rackFree } from '../src/sim/racks.js';
 import { ARTS, lookOf } from '../src/sim/paints.js';
 import { chairsOf } from '../src/sim/chairs.js';
 import { hasWinch } from '../src/sim/tow.js';
+import { spotOf } from '../src/sim/mechanic.js';
+import { eyeOf } from '../src/sim/household.js';
 import { ITEMS } from '../src/sim/items.js';
 import { ZoneMap } from '../src/sim/zone.js';
 import { SPEC } from '../src/client/carspecs.js';
@@ -32,4 +34,12 @@ test('«Бархан»: запаски в бокових виїмках, не з
 test('«Бархан»: завжди у своїй лівреї, стоїть у Зоні останнім у списку авто', () => {
   assert.ok(ARTS.raid); for (let uid = 1; uid < 12; uid++) assert.equal(lookOf({ type: 'dune', uid, color: uid * 0.09 }).art, 'raid');
   const cars = new ZoneMap().plan.cars, l = cars.filter((c) => c.type === 'dune'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-4), l);
+});
+test('«Бархан»: обидві запаски беруть у руки й кладуть назад через E, кожну зі свого боку', () => {
+  const { w, p, v } = start(), V = VEHICLES.dune, run = (sec) => { for (let i = 0; i < sec * 30; i++) { w.zombies = []; w.animals = []; w.step(1 / 30); } };
+  for (const [slot, s] of [['spare1', -1], ['spare2', 1]]) for (const z of [0.2, 0.74, 1.3]) {
+    const B = spotOf('dune', slot), x = s * (V.wid / 2 + 0.5), dx = (B[0] + B[1]) / 2 - x, dz = 0.74 - z, it = v.att[slot], look = () => { Object.assign(p, { x, z, y: 5, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(1.33 - eyeOf(p), Math.hypot(dx, dz)) }); p.input = { mx: 0, mz: 0, yaw: p.yaw, pitch: p.pitch }; };
+    look(); assert.equal(w.findInteract(p)?.slot, slot); w.action('p', { type: 'interact' }); run(3); assert.equal(v.att[slot], null); assert.equal(p.gear.carry, it);
+    look(); w.action('p', { type: 'interact' }); run(3); assert.equal(v.att[slot], it); assert.equal(p.gear.carry, null);
+  }
 });

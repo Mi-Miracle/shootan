@@ -56,7 +56,7 @@ import { finned, stepDive, swimMove, swimState } from './dive.js';
 import { isLabDoor, labDoor, labSwitch, readLab, stepLabs } from './labs.js';
 import { STORES, TAPS, aimAt, openStore, spill, stuff, tapWater } from './boxes.js';
 import { isChair } from './chairs.js';
-import { usePart } from './mechanic.js';
+import { aimWheel, finishWheel, usePart, useWheel } from './mechanic.js';
 import { racksOf } from './racks.js';
 import { aimGun, useGun } from './gunrack.js';
 import { hitCar, freshWear, matterOf, mend, paintOf, panesOnRay, smash, maul, wound } from './damage.js';
@@ -662,6 +662,7 @@ export class World {
     if (a.type === 'eject') return this.finishEject(p, a.uid); if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id);
     if (a.type === 'trap') return finishTrap(this, p, a); if (a.type === 'disarm') return finishDisarm(this, p, a); if (a.type === 'unsnag') { p.snag = 0; return; } if (a.type === 'dig') return finishDig(this, p, a.id);
     if (a.type === 'cap') return finishCap(this, p, a); if (a.type === 'cells') return finishCells(this, p, a); if (a.type === 'paint') return finishPaint(this, p, a); if (a.type === 'lid') return finishLid(this, p, a);
+    if (a.type === 'wheel') { grow(this, p, 'repair', SKILL.xp.wrench); return finishWheel(this, p, a); }
     if (a.type === 'wrench') { grow(this, p, 'repair', SKILL.xp.wrench); return this.finishWrench(p, a); }
     if (a.type === 'skin') return this.finishSkin(p, a.id);
     if (a.type === 'forage') return a.wild ? this.finishWild(p, a) : this.finishForage(p, a.id);
@@ -753,6 +754,7 @@ export class World {
     for (const t of this.trains) if (Math.abs(t.x - p.x) < 40 && Math.abs(t.z - p.z) < 40 && trainGap(this.map, t, p) < 1.5 && trainGap(this.map, t, { x: p.x + dx * 1.6, z: p.z + dz * 1.6 }) < 0.3) return { kind: 'ride', ref: t };
     { let t = 3.2, ref = null; for (const r of this.rides) if (Math.abs(r.x - p.x) < 5 && Math.abs(r.z - p.z) < 5 && Math.abs(r.y - p.y) < 2) { const cart = r.kind === 'trailer', L = RIDES[r.kind].boat ? 1.5 : cart ? 1 : 0.55, sn = Math.sin(r.yaw), cs = Math.cos(r.yaw); for (const d of cart ? [0, 0.5, -0.5, 1, -1, -1.5, -1.95] : [0, L / 2, -L / 2, L, -L]) for (const h of [0.4, 0.8]) { const vx = r.x + sn * d - p.x, vy = r.y + h - eye, vz = r.z + cs * d - p.z, k = vx * dx + vy * dy + vz * dz; if (k > 0 && k < t && Math.hypot(vx - dx * k, vy - dy * k, vz - dz * k) < (RIDES[r.kind].boat || cart ? 0.75 : 0.35)) { t = k; ref = r; } } } if (ref) return { kind: 'ride', ref }; }
     { const g = aimGun(this, p, eye, dx, dy, dz); if (g) return { kind: 'gunrack', ref: g.v, slot: g.slot }; }
+    { const g = aimWheel(this, p, eye, dx, dy, dz); if (g) return { kind: 'wheel', ref: g.v, slot: g.slot }; }
     for (const v of this.vehicles) { if (Math.abs(v.x - p.x) > 7 || Math.abs(v.z - p.z) > 7) continue; const a = aimCar(v, p.x, eye, p.z, dx, dy, dz); if (a) return { kind: 'car', ref: v, ...(v.att.seat === null ? {} : a) }; }
     const far = ITEMS[p.gear.carry?.item]?.test ? ITEMS[p.gear.carry.item].throw : 0; if (dy < (far ? -0.09 : -0.25) && eye < 3 + far * 0.4) { const t = eye / -dy, x = p.x + dx * t, z = p.z + dz * t; if (t < Math.max(3.4, far) && this.map.terrain.height(x, z) < -0.1) return { kind: 'pond', ref: { x, z } }; }
     for (const c of [...this.map.soft.near(p.x, p.z, 1.6), ...this.map.col.near(p.x, p.z, 1.6)]) { // кущ, з якого ламають палиці, і каміння під ногами
@@ -783,7 +785,7 @@ export class World {
     if (f.kind === 'bed') { const same = p.sit?.id === f.ref.id; if (!same && !sitDown(this, p, f.ref)) return; if (SLEEP.beds.includes(f.ref.kind) && (same || REST[f.ref.kind].lie)) lieDown(this, p); return; }
     if (f.kind === 'exit') return getOut(this, p, hold); if (f.kind === 'off') return Math.abs(p.ride.v) > 4.5 && !RIDES[p.ride.kind].rail ? this.say(p, 'Спершу загальмуй') : dismount(this, p); if (f.kind === 'ride') return useRide(this, p, f.ref);
     if (f.kind === 'car') return f.part ? useLid(this, p, f.ref, f.part) : f.door ? this.useSide(p, f.ref, f, hold) : barred(p, f.ref) ? rattle(this, p, f.ref) : this.say(p, 'Глянь на двері, капот або багажник');
-    if (f.kind === 'gunrack') return useGun(this, p, f); if (f.kind === 'tow') return useTow(this, p, f); if (f.kind === 'wire') return useWire(this, p, f);
+    if (f.kind === 'gunrack') return useGun(this, p, f); if (f.kind === 'wheel') return useWheel(this, p, f); if (f.kind === 'tow') return useTow(this, p, f); if (f.kind === 'wire') return useWire(this, p, f);
     if (f.kind === 'port') return usePort(this, p, f.ref, f.what);
     if (f.kind === 'ladder') return this.grabLadder(p, f.ref);
     if (f.kind === 'well') return this.drinkAt(p, false);

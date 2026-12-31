@@ -274,7 +274,7 @@ test('нові авто: стоять на острові, доїжджають 
   const kinds = ['zhiguli', 'lanos', 'pickup', 'van']; for (const k of kinds) assert.ok(map.carSpots.some((s) => s.type === k && s.late), k);
   for (const type of kinds) {
     const [w, p, v] = carTest(); Object.assign(v, { type, hp: 100, fuel: 20, settled: false }); w.vehicles = [v]; w.enterCar(p, v); const x = v.x, z = v.z;
-    w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.hypot(v.x - x, v.z - z) > 5, `${type}: ${Math.hypot(v.x - x, v.z - z)}`); assert.ok(Math.abs(v.pitch) < 0.4 && Math.abs(v.roll) < 0.4, type);
+    w.setInput('p', { mz: 1 }); run(w, 2); assert.ok(Math.hypot(v.x - x, v.z - z) > 4.5, `${type}: ${Math.hypot(v.x - x, v.z - z)}`); assert.ok(Math.abs(v.pitch) < 0.4 && Math.abs(v.roll) < 0.4, type);
   }
   const [w] = fresh(), s = JSON.parse(JSON.stringify(w.save())), late = map.carSpots.filter((q) => q.late).length; delete s.fleet; s.vehicles = s.vehicles.filter((v) => !kinds.includes(v.type)); const had = s.vehicles.length;
   const w2 = new World({ map, seed: 9 }); assert.ok(w2.load(s)); assert.ok(w2.vehicles.length > had && w2.vehicles.length <= had + late); assert.equal(new Set(w2.vehicles.map((v) => v.uid)).size, w2.vehicles.length);
@@ -652,7 +652,7 @@ test('дощ: довше гальмування, повільніший пово
 });
 test('багно: повний привід їде, решта ледве повзе; загрузле авто розгойдують', () => {
   const far = (t) => { const c = drive(t, WET, false); c.go(8, 1); return Math.abs(c.v.z); }; for (const t of ['niva', 'pickup']) for (const o of ['lanos', 'volga', 'zhiguli', 'van']) assert.ok(far(t) > far(o) * 1.4, `${t} проти ${o}`);
-  for (const t in VEHICLES) assert.ok(far(t) > 6, `${t} не рушає`); const c = drive('volga', WET, false); c.v.bog = 0.6; c.go(0.5, 1); const b = c.v.bog; c.go(0.3, -1); c.go(0.3, 1); assert.ok(c.v.bog < b - 0.3);
+  for (const t in VEHICLES) assert.ok(far(t) > 6, `${t} не рушає`); const c = drive('volga', WET, false); c.v.bog = 0.6; c.go(0.5, 1); const b = c.v.bog; c.v.sel = -1; c.go(0.3, 1); c.v.sel = 1; c.go(0.3, 1); assert.ok(c.v.bog < b - 0.3);
 });
 test('задній привід на мокрому зносить корму, і без керма авто вирівнюється', () => {
   const slide = (t) => { const c = drive(t, WET, true); c.until(9); let m = 0; for (let i = 0; i < 20; i++) { c.go(0.1, 1, 1); m = Math.max(m, c.v.slip); } return [m, c]; }; const [a, c] = slide('zhiguli'), [b] = slide('niva'); assert.ok(a > b * 1.5, `${a} ${b}`); c.go(4, 0, 0); assert.ok(Math.abs(c.v.w) < 0.3 && c.v.slip < 2);

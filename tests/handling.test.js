@@ -1,7 +1,8 @@
 // Вдача авто: кут коліс, зчеплення за класом, пробуксовка на ґрунті, ґрунтівки в Зоні
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DRIVE, VEHICLES, makeCar, rubOf, stepCar } from '../src/sim/vehicles.js';
+import { DRIVE, VEHICLES, makeCar, gearTop, rubOf, stepCar } from '../src/sim/vehicles.js';
+import { kmh } from '../src/sim/cabin.js';
 import { ZoneMap } from '../src/sim/zone.js';
 
 const FIELD = 0, ROAD = 1, DIRT = 2;
@@ -78,5 +79,17 @@ test('зчеплення видно за поверхнею: буксуванн�
   for (const t of ['niva', 'zhiguli', 'volga', 'golf', 'raptor2']) {
     assert.ok(sum(t, FIELD) > sum(t, ROAD) * 1.2 + 0.1, `${t}: ${sum(t, FIELD).toFixed(1)} і ${sum(t, ROAD).toFixed(1)}`); assert.ok(sum(t, ROAD, { film: 0.9 }) >= sum(t, ROAD), t);
     const [a, d, f] = [ROAD, DIRT, FIELD].map((w) => brake(t, w)); assert.ok(a < d && d < f, `${t}: ${a.toFixed(1)}, ${d.toFixed(1)}, ${f.toFixed(1)}`); assert.ok(hold(t, FIELD, 8) < hold(t, ROAD, 8) * 0.9, t);
+  }
+});
+test('швидкість чесна: кожне авто досягає своєї найбільшої, а третя передача не їде сотню', () => {
+  for (const t of Object.keys(VEHICLES)) {
+    const c = track(t, ROAD); c.go(45, 1); const d = VEHICLES[t]; assert.ok(c.v.speed > d.max * 0.93 && c.v.speed < d.max * 1.04, `${t}: ${(c.v.speed * 3.6).toFixed(0)} з ${(d.max * 3.6).toFixed(0)}`); assert.ok(Math.abs(kmh(c.v) - c.v.speed * 3.6) < 0.01);
+    if (!d.electric) assert.ok(gearTop(t, 3) * 3.6 < 125, `${t}: третя до ${(gearTop(t, 3) * 3.6).toFixed(0)}`);
+  }
+});
+test('на швидкості колеса ще помітно повертаються, і авто бере дугу', () => {
+  for (const t of Object.keys(VEHICLES)) {
+    const c = track(t, ROAD); c.until(16.7); const y = c.v.yaw; let a = 0; for (let i = 0; i < 90; i++) { c.go(1 / 60, c.v.speed < 16.7 ? 0.5 : 0, 1); if (i === 40) a = Math.abs(c.v.steer) * 57.3; } const turned = Math.abs(c.v.yaw - y) * 57.3;
+    assert.ok(a > 13, `${t}: колеса лише на ${a.toFixed(0)}`); assert.ok(turned > 40, `${t}: за півтори секунди ${turned.toFixed(0)}`);
   }
 });

@@ -52,7 +52,7 @@ export class Driver {
   /** m: модель авто, inside: дивимося з кабіни. */
   /** ride: очі пасажира [x, y, z]; він сидить спокійно, руки на колінах. */
   update(v, m, inside, dt, ride = null, stand = false, pace = 0) {
-    const D = VEHICLES[v.type], b = this.h.b, [sx, sy, sz] = ride ?? D.seat, k = Math.min(1, dt * 9), fwd = v.speed >= -0.5; this.gas += ((v.throttle > 0 === fwd && v.throttle !== 0 ? 1 : 0) - this.gas) * k; this.brake += ((v.throttle !== 0 && v.throttle > 0 !== fwd) || v.locked ? k * (1 - this.brake) : -this.brake * k); this.turn += (v.steer - this.turn) * Math.min(1, dt * 14);
+    const D = VEHICLES[v.type], b = this.h.b, [sx, sy, sz] = ride ?? D.seat, k = Math.min(1, dt * 9); this.gas += ((v.throttle && !v.brake ? 1 : 0) - this.gas) * k; this.brake += (v.brake || v.locked ? k * (1 - this.brake) : -this.brake * k); this.turn += (v.steer - this.turn) * Math.min(1, dt * 14);
     this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); this.root.updateMatrixWorld(true); this.root.getWorldQuaternion(this.inv ??= new THREE.Quaternion()).invert(); const lean = -this.turn * 0.09;
     b.hips.rotation.set(0.2, 0, 0); b.spine.rotation.set(-0.06, 0, lean); b.chest.rotation.set(-0.1, -this.turn * 0.08, lean); b.neck.rotation.set(0.04, 0, -lean); b.head.rotation.set(-0.08, -this.turn * 0.35, -lean * 0.6); b.head.scale.setScalar(inside ? 0.001 : 1);
     b.hips.position.set(0, 0, 0); this.root.updateMatrixWorld(true); // очі мають потрапити туди, де камера, зсередини тіло трохи позаду

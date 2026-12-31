@@ -3,14 +3,15 @@ import { broadcast } from './radio.js';
 import { patrol } from './paints.js';
 import { hash2 } from './rng.js';
 import { agape } from './seats.js';
-import { VEHICLES, carTrouble, chargeOf, gearsOf, live, manual, parked, pickGear, rpmOf } from './vehicles.js';
+import { VEHICLES, carTrouble, chargeOf, live, manual, parked, pickGear, rpmOf } from './vehicles.js';
 
 /*
  * Усе, що водій робить за кермом: світло, повороти, сигнал, магнітола, двигун. Дія cabin: { do, n }, лише для того, хто сидить за кермом.
  * v.lights ближнє, v.high дальнє, v.blink: 'L' | 'R' | 'H' (аварійка), v.dome світло в салоні, v.horn сигнал натиснуто, v.cut двигун заглушено, v.km пробіг за гру.
  * v.beacon: блимавки поліцейського авто, 1 лише світло, 2 разом із сиреною (вигляд police у paints.js).
- * v.man: ручна коробка (do: 'gearbox', так каже налаштування водія), v.sel вибрана передача, Shift вища й Ctrl нижча (do: 'shift', n: 1 або -1).
- * v.park ручник (do: 'park', X): false відпущено, інакше тримає; рушаючи з місця, відпускається сам. v.neut нейтраль (do: 'neutral', Z, а на ручній коробці ще й між першою та задньою).
+ * v.man: ручна коробка (do: 'gearbox', так каже налаштування водія), v.sel вибрана передача (-1 і -2 задні), Shift вища й Ctrl нижча (do: 'shift', n: 1 або -1). Сама вона не скидається, і задня сама не вмикається, на автоматі теж (так просив власник).
+ * W лише газ, S лише гальма: v.brake.
+ * v.park ручник (do: 'park', X): false відпущено, інакше тримає; рушаючи з місця, відпускається сам. v.neut нейтраль (do: 'neutral', Z, або між першою та задньою); з неї вертається та сама передача.
  * v.radio: { on, src: звідки грає, st: номер станції Зони, vol: 1..10, tr: з якого запису теки, t0: коли його ввімкнено (world.ticks), mix: зерно мішанки, net: номер справжньої станції }.
  * Музику складає src/client/tunes.js, теку й потоки роздає tools/media.mjs, тут лише хто й на скільки метрів її чує.
  */
@@ -41,6 +42,8 @@ export const radioRange = (v) => { const r = deckOf(v); return r.on && live(v) ?
 export const running = (v) => v.idle > 0 || (v.driver !== null && !v.cut && !carTrouble(v));
 /** Передача й оберти 0..1: для стрілки тахометра і для звуку. */
 export function revs(v) { if (!running(v)) return { gear: 0, rpm: 0 }; return { gear: v.gear ?? 0, rpm: Math.min(1, Math.max(VEHICLES[v.type].electric ? 0 : 0.13, (v.neut ? 0 : rpmOf(v)) * 0.86) + (v.neut ? Math.abs(v.throttle ?? 0) * 0.62 : Math.abs(v.speed) < 1 ? Math.abs(v.throttle ?? 0) * 0.2 : 0)) }; }
+/** Що вибрано важелем: N, R (у ручної коробки R1, R2), D на автоматі або номер передачі. */
+export const gearWord = (v) => (v.neut ? 'N' : v.sel < 0 ? manual(v) ? `R${-v.sel}` : 'R' : manual(v) ? `${v.sel ?? 1}` : VEHICLES[v.type].electric || !(v.gear > 0) ? 'D' : `D${v.gear}`);
 /** Пробіг на одометрі, км: у кожного авто за плечима своє життя. */
 export const odometer = (v) => 21000 + Math.floor((v.color ?? 0) * 260000) + (v.km ?? 0);
 
@@ -53,9 +56,9 @@ export function cabinAct(world, p, a) {
     if (v.cut) { const bad = carTrouble(v); if (bad) return say(bad); v.cut = false; spark(v); world.emit({ type: 'start', ...at(v), kind: v.type }); world.noise(v.x, v.z, 30, p); } else { if (carTrouble(v)) return say(carTrouble(v)); v.cut = true; v.throttle = 0; world.emit({ type: 'stall', ...at(v) }); } return;
   }
   if (a.do === 'park') { v.park = !parked(v); v.settled = false; world.emit({ type: 'ratchet', ...at(v), on: v.park }); return say(v.park ? 'Ручник затягнуто' : 'Ручник відпущено'); }
-  if (a.do === 'neutral') { v.neut = !v.neut; if (!v.neut) v.sel = 1; v.settled = false; world.emit({ type: 'gear', player: p.id, n: 0 }); return say(v.neut ? 'Нейтраль: авто котиться вільно' : 'Передачу ввімкнено'); }
-  if (a.do === 'gearbox') { v.man = !!a.n; v.sel = v.gear > 0 ? v.gear : 1; return; }
-  if (a.do === 'shift') { if (!manual(v)) return gearsOf(v.type) > 1 ? undefined : say('У цього авто одна передача'); const no = pickGear(v, a.n > 0 ? 1 : -1); if (no) return say(no); world.emit({ type: 'gear', player: p.id, n: v.neut ? 0 : v.sel }); return; }
+  if (a.do === 'neutral') { v.neut = !v.neut; if (!v.neut && v.sel < 0 && v.speed > 1) v.sel = 1; if (!v.neut && v.sel > 0 && v.speed < -1) v.sel = -1; v.settled = false; world.emit({ type: 'gear', player: p.id, n: 0 }); return say(v.neut ? 'Нейтраль: авто котиться вільно' : 'Передачу ввімкнено'); }
+  if (a.do === 'gearbox') { v.man = !!a.n; v.sel = v.gear || (v.sel < 0 ? -1 : 1); return; }
+  if (a.do === 'shift') { const no = pickGear(v, a.n > 0 ? 1 : -1); if (no) return say(no); world.emit({ type: 'gear', player: p.id, n: v.neut ? 0 : v.sel }); return; }
   if (!power) return say(v.att.battery ? 'Акумулятор сів: у салоні все мертве' : 'Немає акумулятора: у салоні все мертве');
   switch (a.do) {
     case 'lights': { const n = a.n === undefined ? (!v.lights ? 1 : v.high ? 0 : 2) : a.n | 0; v.lights = n > 0; v.high = n > 1; return click(); }
@@ -98,5 +101,5 @@ export function stepCabin(world, v, step) {
   const who = world.players.get(v.driver) ?? [...world.players.values()].sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[0]; if (!who) return;
   v.newsT = CABIN.news; v.newsN = ((v.newsN ?? -1) + 1) % 4; const id = ['weather', 'rescue', 'army', 'stalkers'][v.newsN]; world.emit({ type: 'carnews', ...at(v), uid: v.uid, id, text: broadcast(world, who, id), range });
 }
-export const kmh = (v) => Math.abs(v.speed) * 3.6 * 1.4; // спідометр трохи бадьоріший за правду
-export const topSpeed = (type) => Math.ceil(VEHICLES[type].max * 3.6 * 1.4 * 1.12 / 20) * 20; // до скількох розмічено спідометр
+export const kmh = (v) => Math.abs(v.speed) * 3.6; // справжня швидкість, без прикрас
+export const topSpeed = (type) => Math.ceil(VEHICLES[type].max * 3.6 * 1.12 / 20) * 20; // до скількох розмічено спідометр

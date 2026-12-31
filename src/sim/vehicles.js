@@ -29,6 +29,7 @@ export const VEHICLES = {
   raptor2: { mass: 2750, name: 'Сапсан', cls: 4, remote: true, len: 5.95, wid: 2.2, h: 2.05, base: 3.69, track: 1.88, wheelR: 0.46, max: 42, accel: 10.6, off: 0.97, belt: 1.42, cabin: [-1.36, 1.08], hood: true, cargo: [12, 8], tank: 110, seat: [-0.48, 1.67, -0.34], lamp: [0.8, 1.12] },
   raptor3: { mass: 2150, name: 'Яструб', cls: 4, remote: true, len: 5.2, wid: 2.04, h: 2.14, base: 3.42, track: 1.74, wheelR: 0.48, max: 48, accel: 12.4, off: 0.98, belt: 1.49, cabin: [-1.2, 1.02], hood: true, cargo: [11, 7], tank: 80, seat: [-0.44, 1.74, -0.24], lamp: [0.72, 1.19] },
   rhino: { mass: 3400, name: 'Носоріг', cls: 4, remote: true, armor: 1.8, len: 5.5, wid: 2.1, h: 2, base: 3.4, track: 1.72, wheelR: 0.45, max: 34, accel: 8.4, off: 0.96, belt: 1.34, cabin: [-1.42, 0.98], hood: true, cargo: [11, 7], tank: 120, seat: [-0.46, 1.62, -0.42], lamp: [0.75, 0.98] },
+  nomad: { mass: 2350, name: 'Кочівник', cls: 4, remote: true, len: 5.3, wid: 2, h: 2.12, base: 3.3, track: 1.7, wheelR: 0.47, max: 39, accel: 9.8, off: 0.98, belt: 1.42, cabin: [-1.24, 1.02], hood: true, cargo: [12, 8], tank: 140, seat: [-0.44, 1.7, -0.28], lamp: [0.74, 1.08] },
   coach: { mass: 4300, name: 'Маршрутка', cls: 2, len: 6.6, wid: 2.16, h: 2.62, base: 3.6, track: 1.78, wheelR: 0.42, max: 22, accel: 4, off: 0.5, belt: 1.42, cabin: [-3.08, 3.12], hood: false, cargo: [12, 9], tank: 105, seat: [-0.55, 1.76, -2.18], lamp: [0.76, 0.92] },
   hybrid: { mass: 1380, name: 'Тихоня', cls: 4, remote: true, electric: true, len: 4.5, wid: 1.78, h: 1.52, base: 2.7, track: 1.53, wheelR: 0.32, max: 45, accel: 12, off: 0.42, belt: 0.95, cabin: [-1.16, 1.95], hood: true, cargo: [9, 5], tank: 60, seat: [-0.37, 1.1, -0.1], lamp: [0.62, 0.7] },
   truck: { mass: 8200, name: 'Велет', cls: 4, remote: true, len: 7, wid: 2.5, h: 2.86, base: 4, track: 2.06, wheelR: 0.62, max: 30, accel: 5.6, off: 0.9, belt: 1.9, cabin: [-3.24, -1.52], hood: false, cargo: [12, 12], tank: 210, seat: [-0.62, 2.24, -2.3], lamp: [0.9, 1.24] },
@@ -43,6 +44,7 @@ export const PORTS = {
   raptor: { battery: [0.6, 1.1, -1.555], water: [0.18, 1.134, -2.526], oil: [0.05, 1.082, -1.84], fuel: [0.99, 1.118, 2.53] }, raptor2: { battery: [0.6, 1.235, -1.54], water: [0.18, 1.261, -2.518], oil: [0.05, 1.209, -1.83], fuel: [1.02, 1.198, 2.575] },
   raptor3: { battery: [0.6, 1.316, -1.401], water: [0.18, 1.322, -2], oil: [0.05, 1.27, -1.453], fuel: [0.947, 1.278, 2.2] },
   rhino: { battery: [0.6, 1.141, -1.639], water: [0.18, 1.137, -2.318], oil: [0.05, 1.085, -1.731], fuel: [0.954, 1.11, 2.4] },
+  nomad: { battery: [0.6, 1.193, -1.435], water: [0.18, 1.216, -2.095], oil: [0.05, 1.164, -1.518], fuel: [0.914, 1.225, 2.26] },
   coach: { water: [0.3, 1.12, -3.2], oil: [-0.3, 1.12, -3.2], fuel: [1.063, 1.19, 2.45] }, hybrid: { battery: [0.6, 0.804, -1.371], fuel: [0.854, 0.748, 1.64] }, truck: { water: [0.3, 1.66, -3.329], oil: [-0.3, 1.66, -3.329], fuel: [1.213, 1.79, 2.89] },
 };
 /**
@@ -66,6 +68,7 @@ export const DRIVE = {
   raptor2: { drive: 'awd', gears: 6, abs: true, soft: 0.52, ride: { eat: 0.55, bar: 1.1, comp: 0.55, reb: 1.15, dive: 0.6, calm: 2.6, deep: 0.23 }, thirst: 2.1, front: 0.56, brake: 11, tread: 1, turn: 0.84, quick: 5.4, sway: 1.02, damp: 1.4, rev: 1.2, note: 'Повний привід, найпотужніший двигун і довга розумна підвіска: летить по полю, не хитаючись, але п\'є пальне ще швидше за «Хижака»' },
   raptor3: { drive: 'awd', gears: 6, abs: true, thirst: 1.9, front: 0.54, brake: 11.4, tread: 0.94, turn: 1, quick: 7, sway: 1.15, damp: 1.15, soft: 0.4, ride: { eat: 0.4, bar: 0.9, comp: 0.45, reb: 1.3, dive: 0.8, calm: 2.4, deep: 0.27 }, rev: 1.25, note: 'Гоночний: повний привід, злий двигун і найвища та найм\'якша підвіска з довгим ходом. Ковтає ями й стрибки, гостро слухається керма й у поворотах не валиться' },
   rhino: { drive: 'awd', gears: 6, abs: true, soft: 0.72, ride: { eat: 0.62, bar: 1, comp: 0.6, reb: 1.4, dive: 0.7, calm: 2.4, deep: 0.2 }, thirst: 2.4, front: 0.57, brake: 9.6, tread: 1, turn: 0.88, quick: 4.6, sway: 1.1, damp: 1.3, rev: 0.75, note: 'Броньований: кулі й зомбі довго б\'ються об борти й скло, важкий ніс розкидає все на дорозі. Повний привід тягне з низів, та розганяється він повільніше за інших у класі й багато п\'є' },
+  nomad: { drive: 'awd', gears: 6, abs: true, soft: 0.6, ride: { eat: 0.5, bar: 1, comp: 0.55, reb: 1.3, dive: 0.7, calm: 2.4, deep: 0.23 }, thirst: 1.5, front: 0.55, brake: 10.4, tread: 1, turn: 0.96, quick: 5.8, sway: 1.12, damp: 1.25, rev: 0.95, note: 'Експедиційний: повний привід, висока посадка й великий бак. Найощадніший пікап у класі, везе дві скрині на даху й дві запаски в кузові, але не найшвидший' },
   coach: { drive: 'rwd', gears: 5, soft: 0.85, thirst: 1.7, front: 0.46, brake: 7.6, tread: 0.5, turn: 0.78, quick: 3.2, sway: 1.55, damp: 0.95, rev: 0.7, note: 'Невеликий автобус на десять місць: задній привід, високий і валкий. Везе всю компанію, але на землі слабкий' },
   hybrid: { drive: 'fwd', gears: 1, abs: true, soft: 0.8, ride: { eat: 0.62, bar: 0.8, comp: 0.6, reb: 1.9, dive: 0.6, calm: 2.4 }, thirst: 1.05, front: 0.56, brake: 10.8, tread: 0.34, turn: 1.04, quick: 6.6, sway: 0.72, damp: 1.15, rev: 0.7, quiet: 0.12, note: 'Поліцейський електромобіль: рве з місця без передач і майже без звуку, на гальмах повертає заряд. Живиться від розетки біля генератора, на заправці або від акумулятора в руках. Поза дорогою безпорадний' },
   truck: { drive: 'awd', gears: 6, abs: true, soft: 0.58, ride: { eat: 0.5, bar: 1, comp: 0.55, reb: 1.4, dive: 0.6, calm: 2.4, deep: 0.23 }, thirst: 2.8, front: 0.55, brake: 8.8, tread: 1, turn: 0.74, quick: 3.4, sway: 1.35, damp: 1.3, rev: 0.7, note: 'Ралійна вантажівка: повний привід, величезні колеса, кузов на сім великих скринь. Розганяється важко, зате майже нічого не відчуває' },
@@ -165,9 +168,8 @@ export function mountTrouble(v, slot, part, putting) {
   if (v.driver !== null || Object.keys(v.riders ?? {}).length || Math.abs(v.speed) > 0.5) return 'Спершу зупини авто й вийди';
   if (putting && v.att[slot]) return 'Спершу зніми стару деталь';
   if (putting && isChair(slot) && v.att[`bay_${slot}`]) return 'Спершу забери те, що стоїть на місці крісла';
-  if (/^spare\d/.test(slot)) { // запаски в кузові: місце ділять зі скринями, лежачі знімають згори
+  if (/^spare\d/.test(slot)) { // запаски в кузові: місце ділять зі скринями
     if (putting && spareClash(v, slot)) return 'Спершу забери з кузова те, що стоїть на цьому місці';
-    if (bedSpares(v.type).flat && slot === (putting ? 'spare2' : 'spare1') && !!has(putting ? 'spare1' : 'spare2') !== putting) return putting ? 'Спершу поклади нижню запаску' : 'Спершу зніми верхню запаску';
   }
   if (putting && part.on && !has(part.on)) return 'Спершу постав двигун';
   if (!putting && slot === 'engine' && (has('carb') || has('gen'))) return 'Спершу зніми карбюратор і генератор';

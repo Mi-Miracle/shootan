@@ -22,6 +22,7 @@ const STOCK = {
   raptor2: [['graphite', 'falcon'], ['black', 'fire'], ['blue', 'wolf'], ['violet', 'space'], ['black', 'skull'], ['graphite', 'storm'], ['cherry', 'claws'], ['black', 'petryk']],
   raptor3: [['black', 'fire'], ['pearl', 'race'], ['emerald', 'dragon'], ['graphite', 'neon'], ['silver', 'claws'], ['copper', 'falcon'], ['black', 'storm'], ['blue', 'skull']],
   rhino: [['olive', 'none'], ['olive', 'forest'], ['sand', 'desert']],
+  nomad: [['sand', 'none'], ['graphite', 'none'], ['pearl', 'none'], ['teal', 'none'], ['orange', 'none'], ['olive', 'none']],
   hybrid: [['pearl', 'police']],
   truck: [['orange', 'rally'], ['blue', 'rally'], ['pearl', 'rally'], ['graphite', 'storm'], ['cherry', 'fire'], ['olive', 'claws']],
 };

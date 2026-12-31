@@ -12,7 +12,7 @@ import { SONGS, TUNE_RATE, onAir, render } from './tunes.js';
  * Автомагнітоли й сигнали всіх авто поблизу. Пісні рахує tunes.worker.js ще в меню (warm), справжні станції весь час тримає сервер (standBy), а в авто гравця запис чи потік грає й тоді, коли магнітолу вимкнено, лише без звуку (idle). Тож кнопка тільки вмикає й вимикає звук.
  * Що грає, залежить лише від годинника, тож у всіх гравців те саме. Теку й справжні станції (media.js) грає звичайний <audio>, пропущений крізь той самий кузов.
  */
-const WAIL = 420, MOST = 3, KEEP = 10, NEAR = 12, RETRY = 3000, TONES = { niva: [392, 0], zaz: [440, 0], uaz: [330, 0], zhiguli: [415, 0], bus: [349, 0], volga: [330, 415], lanos: [392, 494], golf: [415, 523], van: [349, 440], pickup: [311, 392], raptor: [277, 349], raptor2: [185, 233], raptor3: [294, 370], rhino: [165, 208], coach: [262, 330], hybrid: [440, 554], truck: [147, 185] };
+const WAIL = 420, MOST = 3, KEEP = 10, NEAR = 12, RETRY = 3000, TONES = { niva: [392, 0], zaz: [440, 0], uaz: [330, 0], zhiguli: [415, 0], bus: [349, 0], volga: [330, 415], lanos: [392, 494], golf: [415, 523], van: [349, 440], pickup: [311, 392], raptor: [277, 349], raptor2: [185, 233], raptor3: [294, 370], rhino: [165, 208], nomad: [233, 294], coach: [262, 330], hybrid: [440, 554], truck: [147, 185] };
 /** Яким доходить до вуха звук із салону: k гучність 0..1, cut до якої частоти чути, pan бік. ear: { x, z, yaw }, wall: чи є між ними стіна. */
 export function heard(ear, v, range, inside, open, wall = false) {
   const dx = v.x - ear.x, dz = v.z - ear.z, d = Math.hypot(dx, dz); if (inside) return { k: 1, cut: 9000, pan: 0 };

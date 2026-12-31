@@ -158,5 +158,6 @@ export function makePlan(cfg, roads, terrain) {
   const mines = placeMines({ props, onRoad, taken }, ZONE_PLACES, terrain, HAVENS); // мінні поля біля військових місць
   placeTunnels({ add }, cfg); placeSunk({ add, onRoad, taken }, terrain, cfg); placeHalts({ add, taken }, { zone: true, roads, terrain }); placeYards({ add, onRoad, taken }, terrain);
   for (const [x, z, yaw] of [[NPP[0] + 120, NPP[1] + 190, 1.5], [CHB2[0] + 60, CHB2[1] - 60, 0.4], [YANIV[0] + 60, YANIV[1] - 50, 1.6], [PRIPYAT[0] + 60, PRIPYAT[1] + 760, 0.2]]) park('rhino', x, z, yaw); // останнє
+  for (const [x, z, yaw] of [[TOWN[0] - 60, TOWN[1] + 60, 1.57], [DUGA[0] - 60, DUGA[1] - 120, 0.5], [CHB2[0] - 40, CHB2[1] + 90, 1.4], [YANIV[0] - 40, YANIV[1] + 90, 0.3]]) park('nomad', x, z, yaw);
   return { mines, structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, rings, onRoad, taken };
 }

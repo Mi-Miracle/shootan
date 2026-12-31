@@ -198,7 +198,7 @@ export class Sound {
   /** Двигун на холостих: один такт, main.js повторює. */
   toot(pos, kind, n = 2) { const f = kind === 'train' ? [311, 370, 466] : [440, 554]; for (let i = 0; i < n; i++) for (const q of f) this.tone(i === n - 1 ? 0.75 : 0.32, q, q * 0.985, 0.13, { type: 'sawtooth', pos, range: 420, top: 1700, delay: i * 0.45 }); }
   clatter(pos, v) { for (const d of [0, 0.09]) { this.hiss(0.05, 1500, 0.13 + v * 0.008, { type: 'bandpass', q: 1.3, end: 700, pos, range: 60, delay: d }); this.tone(0.07, 120, 70, 0.16, { type: 'triangle', pos, range: 60, delay: d }); } }
-  idle(pos, type) { const f = { drezyna: 58, train: 33, raptor: 44, raptor2: 40, raptor3: 56, rhino: 37, hybrid: 82, truck: 34, moto: 90, motorboat: 76 }[type] ?? 60; this.tone(0.17, f, f * 0.94, 0.2, { type: 'sawtooth', pos, range: 45, top: 320 }); this.hiss(0.15, 190, 0.1, { type: 'bandpass', end: 140, pos, range: 30 }); }
+  idle(pos, type) { const f = { drezyna: 58, train: 33, raptor: 44, raptor2: 40, raptor3: 56, rhino: 37, nomad: 42, hybrid: 82, truck: 34, moto: 90, motorboat: 76 }[type] ?? 60; this.tone(0.17, f, f * 0.94, 0.2, { type: 'sawtooth', pos, range: 45, top: 320 }); this.hiss(0.15, 190, 0.1, { type: 'bandpass', end: 140, pos, range: 30 }); }
   /** Сирена сигналізації, півтакту: два тони, далі виття вгору. */
   wail(pos, n) { const k = Math.floor(n / 24) % 3, i = n % 4, f = k === 0 ? (i < 2 ? 1180 : 860) : k === 1 ? 760 + (n % 8) * 95 : (i % 2 ? 1420 : 1420); if (k === 2 && i % 2) return; this.tone(0.14, f, k === 1 ? f + 90 : f, 0.16, { type: 'square', pos, range: 220, top: 3400 }); }
   /** Авто відгукується на брелок. */

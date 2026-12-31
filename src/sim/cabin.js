@@ -18,6 +18,8 @@ export const WAVES = [
   { id: 'news', f: 884, name: 'Вісті Зони' }, { id: 'folk', f: 912, name: 'Поліська хвиля' }, { id: 'synth', f: 956, name: 'Траса 80' },
   { id: 'rock', f: 991, name: 'Бункер рок' }, { id: 'dance', f: 1034, name: 'Дискач' }, { id: 'quiet', f: 1070, name: 'Тихий ефір' },
 ];
+/** Повна магнітола з екраном і Ютубом: лише в класах «Потужний» і «Топ» (так просив власник). Решті лишається те, що можна слухати. */
+export const wideDeck = (v) => VEHICLES[v.type].cls >= 3;
 export const SOURCES = ['fm', 'tape', 'net', 'tube', 'open'];
 /** Черга вільної музики (джерело open): лежить у самій магнітолі, тому грає всім однаково й тоді, коли в авто нікого немає. Назви чужі: на екран лише як текст. */
 export function queueOf(list) {
@@ -62,6 +64,7 @@ export function cabinAct(world, p, a) {
     case 'beacon': if (!patrol(v)) return; v.beacon = Math.max(0, Math.min(2, a.n | 0)); v.wailT = 0; return click();
     case 'radio': {
       const r = (v.radio ??= deckOf(v)), n = Number.isFinite(a.n) ? Math.round(a.n) : 0;
+      if (!wideDeck(v) && (a.what === 'tube' || (a.what === 'src' && SOURCES[n] === 'tube'))) return;
       if (a.what === 'power') { r.on = !r.on; r.t0 = world.ticks ?? 0; } else if (a.what === 'vol') r.vol = Math.max(1, Math.min(10, n)); else if (a.what === 'st') { r.st = Math.max(0, Math.min(WAVES.length - 1, n)); r.src = 0; r.on = true; }
       else if (a.what === 'src') { r.src = Math.max(0, Math.min(SOURCES.length - 1, n)); r.t0 = world.ticks ?? 0; r.on = true; } else if (a.what === 'tape') { r.src = 1; r.tr = Math.max(0, Math.min(1999, n)); r.t0 = world.ticks ?? 0; r.on = true; } else if (a.what === 'net') { r.src = 2; r.net = Math.max(0, Math.min(499, n)); r.on = true; }
       else if (a.what === 'tube') { if (typeof a.id !== 'string' || !/^[\w-]{11}$/.test(a.id)) return; r.src = 3; r.vid = a.id; r.by = p.id; r.t0 = world.ticks ?? 0; r.on = true; } // ролик: лише номер
@@ -83,6 +86,7 @@ function charge(v, step) {
 }
 /** Чверть секунди життя салону; викликає stepCars. */
 export function stepCabin(world, v, step) {
+  if (v.radio?.src === 3 && !wideDeck(v)) { v.radio.src = 0; v.radio.on = false; } // старе збереження: колись Ютуб був у кожному авто
   if (v.att.battery) charge(v, step); if (!live(v)) { if (v.horn || v.radio?.on || v.blink || v.dome || v.lights || v.beacon) { hush(v); v.blink = null; } }
   if (v.horn) { v.hornT -= step; if (v.driver === null || !(v.hornT > 0)) v.horn = false; else if (Math.floor(v.hornT) !== Math.floor(v.hornT + step)) world.noise(v.x, v.z, CABIN.hornNoise); }
   if (v.beacon && !patrol(v)) v.beacon = 0; if (v.beacon > 1) { if ((v.wailT = (v.wailT ?? 0) - step) <= 0) { v.wailT = 1; world.noise(v.x, v.z, CABIN.wail); } } // сирену чути далеко; виє й без водія, доки не вимкнуть або не сяде акумулятор

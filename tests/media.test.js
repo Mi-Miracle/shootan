@@ -34,3 +34,9 @@ test('Записи грають по колу однаково в усіх, мі
   const l = [{ len: 10 }, { len: 0 }, { len: 30 }]; assert.deepEqual(onTape({ tr: 0, t0: 100 }, l, 105), { i: 0, at: 5, k: 0 }); assert.equal(onTape({ tr: 0, t0: 100 }, l, 111).i, 1); assert.equal(onTape({ tr: 2, t0: 100 }, l, 135).i, 0); assert.equal(onTape({ tr: 99, t0: 0 }, l, 1).i, 2); assert.equal(onTape({ tr: 0 }, [], 5), null); assert.ok(onTape({ tr: 0, t0: 9e9 }, l, 5).at === 5);
   const m = playlist(50, 77); assert.deepEqual([...m].sort((a, b) => a - b), playlist(50, 0)); assert.notDeepEqual(m, playlist(50, 0)); assert.deepEqual(m, playlist(50, 77));
 })
+test('Вільна пісня йде через нас шматками; помилка каталогу і чужа адреса не проходять', async () => {
+  const asked = [], get = async (url, o) => { asked.push([url, o.headers.range]); if (url.includes('/bad99/')) return new Response('ні', { status: 404 }); if (url.includes('/page1/')) return new Response('<html>', { headers: { 'content-type': 'text/html' } }); return new Response(Buffer.from('ID3звук'), { status: 206, headers: { 'content-type': 'audio/mpeg', 'content-range': 'bytes 0-10/99', 'accept-ranges': 'bytes' } }); };
+  const T = mkdtempSync(join(tmpdir(), 'shutan-o-')), M = media({ dir: T, get }), [s, at] = await listen((q, r) => { if (!M.handle(q, r)) { r.writeHead(404); r.end('гра'); } });
+  const a = await fetch(`${at}/open/D7KyD`, { headers: { range: 'bytes=0-10' } }); assert.equal(a.status, 206); assert.equal(a.headers.get('content-range'), 'bytes 0-10/99'); assert.equal(await a.text(), 'ID3звук'); assert.deepEqual(asked[0], ['https://api.audius.co/v1/tracks/D7KyD/stream?app_name=game', 'bytes=0-10']);
+  for (const [p, code] of [['/open/bad99', 502], ['/open/page1', 502], ['/open/..%2Fx', 404], ['/open/http:', 404]]) assert.equal((await fetch(at + p)).status, code, p); M.stop(); s.close(); rmSync(T, { recursive: true });
+});

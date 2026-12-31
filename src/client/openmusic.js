@@ -6,7 +6,8 @@ import { CABIN } from '../sim/config.js';
  * Назви пісень чужі: на екран лише через textContent.
  */
 const API = 'https://api.audius.co/v1', APP = 'app_name=game', KEY = 'shutan-lists', LISTS = 20;
-export const streamOf = (id) => `${API}/tracks/${encodeURIComponent(id)}/stream?${APP}`;
+/** Саму пісню передає наш сервер (tools/media.mjs): чужий файл браузер не дав би пропустити крізь динаміки авто. */
+export const streamOf = (id) => `/open/${encodeURIComponent(id)}`;
 /** Із відповіді каталогу лишаємо тільки те, що можна слухати всім. */
 export const songsFrom = (j) => (Array.isArray(j?.data) ? j.data : []).filter((t) => /^[A-Za-z0-9]{3,16}$/.test(t?.id ?? '') && t.title && t.duration > 0 && t.is_streamable !== false && !t.is_stream_gated && !t.is_delete).slice(0, CABIN.queue).map((t) => ({ id: t.id, name: `${t.user?.name ? `${t.user.name} - ` : ''}${t.title}`.slice(0, 90), len: Math.round(t.duration) }));
 /** Пісні за словами, а без слів ті, що зараз слухають найбільше. */

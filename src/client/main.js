@@ -1,5 +1,6 @@
 import { roomOf, roomWord, seated } from '../sim/camper.js';
 import { boarding, settle } from './boarding.js';
+import { surfaceAt } from '../sim/water.js';
 import { applianceWord, eyeOf, hobWord } from '../sim/household.js';
 import { REST } from '../sim/homeware.js';
 import { homeState, lit } from '../sim/base.js';
@@ -483,6 +484,7 @@ let last = performance.now(), t = 0, eye = PLAYER.eye, eyeY = null, walked = 0, 
 /** Підказка, що сюди можна вилізти: лише коли перешкода справді вища за крок і під руками. */
 let edge = { t: 0, word: '' };
 function climbWord(w, me) {
+  if (me.swim && me.alive && !open) return me.swim === 2 ? '<kbd>Space</kbd>Спливти</span><span class="sub">тримай <kbd>Ctrl</kbd>глибше' : surfaceAt(w, me.x, me.z, me.y) - me.y > 1.2 ? '<kbd>Ctrl</kbd>Пірнути' : '';
   if (!me.alive || open || !me.grounded || me.mantle || me.climb || me.action) return ''; if (--edge.t > 0) return edge.word;
   const L = findLedge(w, me); return (edge = { t: 8, word: L && L.ey - me.y > 0.6 ? `<kbd>Space</kbd>${L.over ? 'Перелізти' : 'Залізти'}` : '' }).word;
 }
@@ -531,7 +533,7 @@ function frame(now) {
   if (conn.online && conn.state === 'off' && started) { if (serverAt()) { sessionStorage.setItem('shutan-pals', conn.lost); location.reload(); return; } started = false; setMode('menu'); drawMenu(conn.lost); } // з ярлика: чистий старт меню з поясненням
   const go = mode === 'play' || (started && conn.online); // онлайн світ не чекає, поки ти в меню
   if (go) {
-    { const g = me.held !== null && hasItem(me, me.held); input.gun = !!g && !!ITEMS[g.item].mag; input.wet = !!me.swim || !!me.cheat?.fly; const v = me.vehicle === null ? null : conn.world.carOf(me); input.drive = v?.driver === me.id; if (input.drive && !!v.man !== (opts.gearbox === 'hand') && boxAsk !== `${v.uid}${opts.gearbox}`) { boxAsk = `${v.uid}${opts.gearbox}`; conn.act({ type: 'cabin', do: 'gearbox', n: opts.gearbox === 'hand' ? 1 : 0 }); } if (!input.drive) boxAsk = null; } input.tick(); const I = input.read();
+    { const g = me.held !== null && hasItem(me, me.held); input.gun = !!g && !!ITEMS[g.item].mag; input.wet = !!me.cheat?.fly; input.water(input.wet || !me.alive ? 0 : me.swim ?? 0); const v = me.vehicle === null ? null : conn.world.carOf(me); input.drive = v?.driver === me.id; if (input.drive && !!v.man !== (opts.gearbox === 'hand') && boxAsk !== `${v.uid}${opts.gearbox}`) { boxAsk = `${v.uid}${opts.gearbox}`; conn.act({ type: 'cabin', do: 'gearbox', n: opts.gearbox === 'hand' ? 1 : 0 }); } if (!input.drive) boxAsk = null; } input.tick(); const I = input.read();
     conn.send(I);
     // Віддача підкидає приціл і частково повертається
     const up = recoil * Math.min(1, dt * 16); recoil -= up; back += up * 0.72; const side = drift * Math.min(1, dt * 16); drift -= side; input.yaw += side; const down = back * Math.min(1, dt * (recoil > 0.004 ? 1.5 : 6)); back -= down; input.pitch = Math.min(1.54, input.pitch + up - down); // постріл підкидає приціл, тоді він сам вертається майже на місце

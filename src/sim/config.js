@@ -203,8 +203,8 @@ export const WAR = { groups: { loner: 34, bandit: 24, order: 20, free: 20 }, siz
 
 /* Підземні лабораторії й ЧАЕС (labplan.js, labs.js). back: ігрових годин, за скільки споруду знову заселено; power: скільки тримається струм; hum, doorNoise: на скільки метрів чути генератор і двері;
    red: яскравість аварійного світла без струму. */
-/** Пірнання (dive.js). hold: на скільки секунд стане подиху; back: як швидко вертається; rise: м/с угору; drown: шкода за секунду без повітря. */
-export const DIVE = { hold: 42, back: 30, rise: 1.5, drown: 11, chill: 5 };
+/** Пірнання (dive.js). hold: на скільки секунд стане подиху; back: як швидко вертається; rise: м/с угору; drown: шкода за секунду без повітря; float: на скільки метрів ноги нижче поверхні, коли пливеш; lift: з якою швидкістю вода виштовхує. */
+export const DIVE = { hold: 42, back: 30, rise: 1.5, float: 1.3, lift: 1.8, drown: 11, chill: 5 };
 /** Колектор під Прип'яттю (tunnels.js). drain: за скільки ігрових годин насоси відкачують воду (і за скільки вона вертається). */
 export const TUNNEL = { drain: 45 / TIME.secondsPerHour };
 export const LABS = { back: 60, power: 600 / TIME.secondsPerHour, hum: 60, doorNoise: 14, red: 0.35 };

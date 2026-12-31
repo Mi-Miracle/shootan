@@ -106,15 +106,15 @@ function heave(world, p, dt) {
   for (const v of world.vehicles) {
     if (Math.abs(v.x - p.x) > 7 || Math.abs(v.z - p.z) > 7 || Math.abs(v.y - p.y) > 1) continue; const d = VEHICLES[v.type], [lx, lz] = toLocal(v, p.x, p.z), end = Math.sign(lz), cx = -Math.sin(v.yaw), cz = -Math.cos(v.yaw), along = fx * cx + fz * cz;
     if (Math.abs(lx) > d.wid / 2 || Math.abs(lz) < d.len / 2 - 0.1 || Math.abs(lz) > d.len / 2 + 0.6 || along * end < 0.6) continue;
-    if (parked(v) || wheelCount(v) < 4) { const t = wait.get(p) ?? 0; wait.set(p, t + dt); if (t < 0.7 && t + dt >= 0.7) world.say(p, parked(v) ? 'Не зрушити: ручник затягнуто' : 'Без коліс не зрушити'); return; }
-    wait.delete(p); v.settled = false; const go = (v.vx * cx + v.vz * cz) * end; p.stamina = Math.max(0, p.stamina - TOW.sweat * dt); if (go > TOW.brisk) return;
-    const a = TOW.shove * (p.arm ? 0.5 : 1) / (d.mass + (v.lug ?? 0)) * end, t = (v.pulls ??= [0, 0, 0]); v.vx += cx * a * dt; v.vz += cz * a * dt; t[0] += cx * a; t[1] += cz * a; if (v.bog) v.bog = Math.max(0, v.bog - dt * 0.12); if (v.driver === null) v.steer += (-lx / (d.wid / 2) * 0.3 - v.steer) * 0.2; return;
+    if (parked(v) || wheelCount(v) < 4) { const t = wait.get(p) ?? 0; wait.set(p, t + dt); if (t < 0.7 && t + dt >= 0.7) world.say(p, parked(v) ? 'Не зрушити: ручник затягнуто' : 'Без коліс не зрушити'); return true; }
+    wait.delete(p); v.settled = false; const go = (v.vx * cx + v.vz * cz) * end; p.stamina = Math.max(0, p.stamina - TOW.sweat * dt); if (go > TOW.brisk) return true;
+    const a = TOW.shove * (p.arm ? 0.5 : 1) / (d.mass + (v.lug ?? 0)) * end, t = (v.pulls ??= [0, 0, 0]); v.vx += cx * a * dt; v.vz += cz * a * dt; t[0] += cx * a; t[1] += cz * a; if (v.bog) v.bog = Math.max(0, v.bog - dt * 0.12); if (v.driver === null) v.steer += (-lx / (d.wid / 2) * 0.3 - v.steer) * 0.2; return true;
   }
   wait.delete(p);
 }
 export function stepTow(world, dt) {
   for (const v of world.vehicles) { v.led = 0; if (v.pulls) v.pulls = null; }
-  for (const p of world.players.values()) heave(world, p, dt);
+  for (const p of world.players.values()) p.shove = heave(world, p, dt) || undefined;
   for (const v of world.vehicles) {
     const R = v.rope, W = v.winch; if (R) { const o = carBy(world, R.to); if (!o || o === v) { delete v.rope; continue; } if (!(v.settled && o.settled && v.driver === null && o.driver === null)) { const a = bumper(v, R.end), b = bumper(o, R.at), d = Math.hypot(b[0] - a[0], b[2] - a[2]); if (d > R.len - 0.35) { lead(v, R.end, b); lead(o, R.at, a); } const dv = pull(world, v, a, o, b, R.len, dt, TOW.hold); R.pain = Math.max(0, (R.pain ?? 0) + (d > R.len + 0.9 ? dt * 2 : -dt)); if (d > R.len + 2.2 || R.pain > 1 || dv > 9) snap(world, v, a, b); } }
     if (W) {

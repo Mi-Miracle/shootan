@@ -10,9 +10,11 @@ UP=dict(spine='hips',chest='spine',neck='chest',head='neck',**{a+s:(b if b in('h
 SRC1=dict(hips='DEF-hips',spine='DEF-spine.002',chest='DEF-spine.003',neck='DEF-neck',head='DEF-head',**{a+s:f'DEF-{b}.{s}' for s in 'LR' for a,b in(('arm','upper_arm'),('fore','forearm'),('hand','hand'),('leg','thigh'),('shin','shin'),('foot','foot'))})
 SRC2=dict(hips='pelvis',spine='spine_02',chest='spine_03',neck='neck_01',head='Head',**{a+s:f'{b}_{s.lower()}' for s in 'LR' for a,b in(('arm','upperarm'),('fore','lowerarm'),('hand','hand'),('leg','thigh'),('shin','calf'),('foot','foot'))})
 # назва в грі: [бібліотека, кліп]
-CLIPS=dict(idle=(1,'Idle_Loop'),talk=(1,'Idle_Talking_Loop'),walk=(1,'Walk_Loop'),jog=(1,'Jog_Fwd_Loop'),sprint=(1,'Sprint_Loop'),crouch=(1,'Crouch_Fwd_Loop'),low=(1,'Crouch_Idle_Loop'),death=(1,'Death01'),hit=(1,'Hit_Chest'),struck=(1,'Hit_Head'),dance=(1,'Dance_Loop'),kneel=(1,'Fixing_Kneeling'),fold=(2,'Idle_FoldArms_Loop'),phone=(2,'Idle_TalkingPhone_Loop'),zidle=(2,'Zombie_Idle_Loop'),zwalk=(2,'Zombie_Walk_Fwd_Loop'),scratch=(2,'Zombie_Scratch'),knock=(2,'Hit_Knockback'),carry=(2,'Walk_Carry_Loop'))
+CLIPS=dict(idle=(1,'Idle_Loop'),talk=(1,'Idle_Talking_Loop'),walk=(1,'Walk_Loop'),jog=(1,'Jog_Fwd_Loop'),sprint=(1,'Sprint_Loop'),crouch=(1,'Crouch_Fwd_Loop'),low=(1,'Crouch_Idle_Loop'),death=(1,'Death01'),hit=(1,'Hit_Chest'),struck=(1,'Hit_Head'),dance=(1,'Dance_Loop'),kneel=(1,'Fixing_Kneeling'),fold=(2,'Idle_FoldArms_Loop'),phone=(2,'Idle_TalkingPhone_Loop'),zidle=(2,'Zombie_Idle_Loop'),zwalk=(2,'Zombie_Walk_Fwd_Loop'),scratch=(2,'Zombie_Scratch'),knock=(2,'Hit_Knockback'),carry=(2,'Walk_Carry_Loop'),
+  leap=(1,'Jump_Start'),land=(1,'Jump_Land'),swim=(1,'Swim_Fwd_Loop'),tread=(1,'Swim_Idle_Loop'),chat=(1,'Sitting_Talking_Loop'),torch=(1,'Idle_Torch_Loop'),high=(1,'Interact'),jab=(1,'Punch_Jab'),cross=(1,'Punch_Cross'),heavy=(1,'Sword_Attack'),push=(1,'Push_Loop'),
+  open=(2,'Chest_Open'),climb=(2,'ClimbUp_1m_RM'),reap=(2,'Farm_Harvest'),sow=(2,'Farm_PlantSeed'),pour=(2,'Farm_Watering'),nope=(2,'Idle_No_Loop'),yes=(2,'Yes'),rise=(2,'LayToIdle'),hook=(2,'Melee_Hook'),throw=(2,'OverhandThrow'),slash=(2,'Sword_Regular_A'),sweep=(2,'Sword_Regular_B'),chop=(2,'TreeChopping_Loop'))
 # природна хода, м/с: як швидко їде назад стопа, що стоїть на землі (виміряно з кліпів)
-SPEED=dict(walk=1.09,jog=5.3,sprint=6.5,crouch=.72,zwalk=1.01,carry=.66)
+SPEED=dict(walk=1.09,jog=5.3,sprint=6.5,crouch=.72,zwalk=1.01,carry=.66,push=.25)
 def mul(a,b): w,x,y,z=np.moveaxis(a,-1,0); W,X,Y,Z=np.moveaxis(b,-1,0); return np.stack([w*W-x*X-y*Y-z*Z,w*X+x*W+y*Z-z*Y,w*Y-x*Z+y*W+z*X,w*Z+x*Y-y*X+z*W],-1)
 inv=lambda q:q*np.array([1,-1,-1,-1.])
 def rot(q,v): return mul(mul(q,np.concatenate([np.zeros(v.shape[:-1]+(1,)),v],-1)),inv(q))[...,1:]
@@ -57,7 +59,8 @@ for name,(l,c) in CLIPS.items():
         elif b[:-1]=='hand': A=swing(np.array([0,-1,0.]),(at(R,b)-at(R,'fore'+b[-1]))[0])
         else: A=np.array([1,0,0,0.])
         g[b]=mul(d,np.tile(A,(n,1)))
-    k=G['hips'][1]/at(R,'hips')[0,1]; hp=(at(W,'hips')-at(R,'hips'))*k; loc=np.stack([g[b] if b=='hips' else mul(inv(g[UP[b]]),g[b]) for b in BONES],1)
+    k=G['hips'][1]/at(R,'hips')[0,1]; step=(W[lib.id['root']][0]-R[lib.id['root']][0])*np.array([-1,1,-1]); hp=(at(W,'hips')-at(R,'hips')-step)*k; # тіло пересуває гра, тож власний хід кліпу віднімаємо
+    loc=np.stack([g[b] if b=='hips' else mul(inv(g[UP[b]]),g[b]) for b in BONES],1)
     for f in range(1,n): s=np.sign((loc[f]*loc[f-1]).sum(-1,keepdims=True)); loc[f]*=np.where(s==0,1,s)
     META[name]=dict(at=len(BLOB),n=n,len=round(D,3),speed=SPEED.get(name,0)); BLOB+=np.round(hp*8000).astype('<i2').tobytes()+np.round(loc[:,:,[1,2,3,0]]*32767).astype('<i2').tobytes(); BLOB+=b'\0'*(-len(BLOB)%4)
     print(name,META[name],'стегна',(hp.min(0)).round(2),hp.max(0).round(2))

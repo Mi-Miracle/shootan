@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Human, SKIN, dressed, gloveOf } from './human.js';
+import { Mover } from './moves.js';
 import { PACKS } from './wardrobe.js';
 import { ITEMS } from '../sim/items.js';
 import { bulky, burden } from '../sim/inventory.js';
@@ -19,7 +20,7 @@ export class Doll {
     if (g.holster && g.holster.uid !== p.held && !arm(h, g.holster, 'holster')) put(g.holster, 'hips', [0.2, 0.93, 0.0], [-1.45, 0, 0]);
     if (g.melee && g.melee.uid !== p.held && !arm(h, g.melee, 'melee')) put(g.melee, 'hips', [-0.2, 0.9, 0.02], upright(g.melee.item) ? [0.15, Math.PI / 2, 0] : [-1.5, 0, 0]);
     h.b.armL.rotation.set(0.05, 0, 0.06); h.b.armR.rotation.set(0.05, 0, -0.06); h.b.foreL.rotation.x = h.b.foreR.rotation.x = 0.18;
-    const held = Object.values(g).find((i) => i && i.uid === p.held); if (held) { h.b.armR.rotation.x = 0.25; h.b.foreR.rotation.x = 1.15; const m = itemModel(held), D = ITEMS[held.item], two = !!D.melee; m.position.set(-0.03, -0.09, two ? 0 : 0.0); m.rotation.set(two ? 0 : -1.4, 0, 0); h.b.handR.add(m); if (!two && D.slots[0] !== 'holster') { h.b.armL.rotation.set(0.75, 0, 0.35); h.b.foreL.rotation.x = 1.0; } }
+    const held = Object.values(g).find((i) => i && i.uid === p.held); if (held) { h.b.armR.rotation.x = 0.25; h.b.foreR.rotation.x = 1.15; const m = itemModel(held), D = ITEMS[held.item], two = !!D.melee; m.position.set(-0.03, -0.09, two ? 0 : 0.0); m.rotation.set(two ? -1.85 : -1.4, 0, 0); h.b.handR.add(m); if (!two && D.slots[0] !== 'holster') { h.b.armL.rotation.set(0.75, 0, 0.35); h.b.foreL.rotation.x = 1.0; } }
     const load = burden(p); this.free = !held && !load; if (load) { // річ у руках: велика перед грудьми, мала в долоні
       const big = bulky(load), m = itemModel(load); if (big) { h.b.armL.rotation.set(0.55, 0, 0.12); h.b.armR.rotation.set(0.55, 0, -0.12); h.b.foreL.rotation.x = h.b.foreR.rotation.x = 1.0; } else { h.b.armR.rotation.x = 0.35; h.b.foreR.rotation.x = 1.25; }
       const box = new THREE.Box3().setFromObject(m), s = box.getSize(new THREE.Vector3()), q = box.getCenter(new THREE.Vector3()), k = Math.min(1, (big ? 0.62 : 0.3) / Math.max(s.x, s.y, s.z)), w = new THREE.Group(); m.position.sub(q); w.add(m); w.scale.setScalar(k);
@@ -27,7 +28,7 @@ export class Doll {
     }
   }
   draw(ctx, t) {
-    const c = ctx.canvas; this.h.root.rotation.y = this.yaw; this.h.alive(t, this.free ? 0.05 : null);
+    const c = ctx.canvas; this.h.root.rotation.y = this.yaw; if (this.free) (this.moves ??= new Mover()).play('idle', 0, { at: t }).pose(this.h); else this.h.alive(t); if (this.h.lids) this.h.lids.visible = (t * 0.27 + Math.sin(t * 0.13)) % 1 < 0.035;
     this.r.setSize(c.width, c.height, false); this.cam.aspect = c.width / c.height; const d = 2.1 / 2 / Math.tan(12 * Math.PI / 180); this.cam.position.set(0, 0.95, -d); this.cam.lookAt(0, 0.95, 0); this.cam.updateProjectionMatrix(); this.r.render(this.scene, this.cam); ctx.clearRect(0, 0, c.width, c.height); ctx.drawImage(this.r.domElement, 0, 0);
   }
 }

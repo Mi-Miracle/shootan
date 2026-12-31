@@ -350,7 +350,7 @@ function handle(e) {
     case 'foereload': if (Math.hypot(e.x - me.x, e.z - me.z) < 25) { sound.click(0.25, 0.1); sound.click(0.9, 0.16); } break;
     case 'shout': sound.speak(`human${e.she ? '_w' : ''}`, { rage: 'angry', fear: 'scream' }[e.mood] ?? 'angry', Math.floor(e.x * 7), 0.9, { pos: e, range: 75 }); break;
     case 'tasked': hud.shop.said(e); if (mine && e.ok) sound.paper(); break;
-    case 'windup': if (mine) { sound.swing(e.hard); vm.melee(e.hard, e.long); } break;
+    case 'windup': if (!mine) mates.strike(e); else { sound.swing(e.hard); vm.melee(e.hard, e.long); } break;
     case 'melee': mark(e.hits); break;
     case 'rung': if (mine) sound.rung(1.3); break;
     case 'mantle': sound.haul(e.up, mine ? null : e); break;
@@ -372,7 +372,7 @@ function handle(e) {
     case 'bite': sound.bite(e); if (e.kind) sound.animal(e.kind, e, false, 'angry', e.id); break;
     case 'stone': sound.stone(e, e.k); fx.burst({ ...e, kind: 'ground' }, 3); break;
     case 'drop': sound.stone(e, 0.35); break;
-    case 'throw': sound.swing(); vm.melee(); break;
+    case 'throw': if (e.folk) { folk.toss(e.folk); break; } if (!mine) { mates.toss(e.player); break; } sound.swing(); vm.melee(); break;
     case 'round': if (mine) sound.click(0, 0.1); break;
     case 'vomit': {
       const q = w0().players.get(e.player); sound.vomit(mine ? null : { ...e, y: e.y + 1.4 }, !!q?.she); if (mine) { heave = 1.3; shake = Math.min(1, shake + 0.7); hud.sick(); } else mates.retch(e.player); if (e.car && !mine) break;
@@ -436,7 +436,7 @@ function handle(e) {
     case 'stall': sound.tone(0.7, 80, 30, 0.2, { type: 'sawtooth', pos: e, range: 40, top: 400 }); break;
     case 'map': if (mine) openMap(); break;
     case 'shop': if (mine) { hud.shop.with = e.id; setOpen('trade'); sound.paper(); } break;
-    case 'traded': if (mine) { hud.shop.result(e); if (e.ok) sound.coins(); else sound.click(0, 0.1); } break;
+    case 'traded': if (mine) { if (e.with) folk.sign(e.with, e.ok); hud.shop.result(e); if (e.ok) sound.coins(); else sound.click(0, 0.1); } break;
     case 'radio': if (mine) { hud.radio(e.text, e.name); sound.transmit(e.id, e.k, e.vol); } break;
     case 'check': if (mine) { sound.click(0.35, 0.12); sound.click(1.75, 0.16); } break;
     case 'rustle': sound.hiss(0.5, 2400, 0.12, { type: 'bandpass', q: 0.6, pos: e }); break;

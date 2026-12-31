@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Шутан: пульт Ютубу",
+  "description": "Передає кліки з екрана авто у вкладку Ютубу, яку ти показуєш у грі. Працює лише з Ютубом і лише доки йде показ.",
+  "version": "1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["debugger", "scripting"],
+  "host_permissions": ["https://www.youtube.com/*", "https://music.youtube.com/*", "http://localhost/cast.html"],
+  "background": { "service_worker": "hand.js" },
+  "content_scripts": [{ "matches": ["http://localhost/cast.html"], "js": ["ear.js"] }]
+}

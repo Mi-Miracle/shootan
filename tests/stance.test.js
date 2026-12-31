@@ -19,4 +19,9 @@ test('Визирнути: голова збоку, тулуб на місці, �
   const [w, p] = start(); go(w, p, 0.3, {}); const x = p.x; go(w, p, 1, { lean: 1 }); assert.ok(p.lean > 0.95); assert.ok(headX(p) - p.x > 0.4 && Math.abs(headZ(p) - p.z) < 0.01); assert.ok(Math.abs(p.x - x) < 0.05); go(w, p, 1, { lean: 0 }); assert.equal(p.lean, 0);
   const wall = { minX: p.x - 1.2, maxX: p.x - 0.45, minZ: p.z - 1, maxZ: p.z + 1, minY: p.y - 1, maxY: p.y + 3 }; (map.col.addBox ?? map.col.add).call(map.col, wall); go(w, p, 1, { lean: -1 }); assert.ok(Math.abs(p.lean) < 0.05); wall.gone = true;
 });
-test('Поза доходить до сервера', () => { for (const I of [{ prone: true, lean: -1 }, { lean: 1, crouch: true }, { fire: true }]) { const r = readInput(JSON.parse(JSON.stringify(packInput({ ...press, ...I })))); for (const k of ['prone', 'crouch', 'fire', 'lean']) assert.equal(+r[k], +{ ...press, ...I }[k], k); } });
+test('Нахил уперед і назад: голова зсувається, ноги на місці, у стіну й лежачи не нахилишся', () => {
+  const [w, p] = start(); go(w, p, 0.3, {}); const z = p.z, e = eyeOf(p); go(w, p, 1, { bow: 1 }); assert.equal(p.bow, 1); assert.ok(p.z - headZ(p) > 0.35 && Math.abs(headX(p) - p.x) < 0.01); assert.ok(eyeOf(p) < e - 0.05); assert.ok(Math.abs(p.z - z) < 0.05);
+  go(w, p, 1, { bow: -1 }); assert.ok(headZ(p) - p.z > 0.25); go(w, p, 1, {}); assert.equal(p.bow, 0); go(w, p, 1, { prone: true, bow: 1 }); assert.ok(p.prone && !p.bow); go(w, p, 1, {});
+  const wall = { minX: p.x - 1, maxX: p.x + 1, minZ: p.z - 1.2, maxZ: p.z - 0.4, minY: p.y - 1, maxY: p.y + 3 }; (map.col.addBox ?? map.col.add).call(map.col, wall); go(w, p, 1, { bow: 1 }); assert.ok(p.bow < 0.05); wall.gone = true;
+});
+test('Поза доходить до сервера', () => { for (const I of [{ prone: true, lean: -1 }, { bow: 1 }, { bow: -1, lean: 1 }, { lean: 1, crouch: true }, { fire: true }]) { const r = readInput(JSON.parse(JSON.stringify(packInput({ ...press, ...I })))); for (const k of ['prone', 'crouch', 'fire', 'lean', 'bow']) assert.equal(+r[k], +({ ...press, ...I }[k] ?? 0), k); } });

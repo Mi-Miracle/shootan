@@ -116,8 +116,26 @@ export const headShape = (gore) => (x, y, z) => {
 /*
  * Кисть: зап'ясток у нулі, пальці в -y, долоня до середини тіла, вказівний спереду (-z). curl 0..1 згинає пальці:
  * мізинець завжди трохи більше за вказівний, у розслабленій кисті пальці розходяться, у кулаку сходяться.
+ * curl рядком: 'g0.015' охоплює круглий держак такого радіуса (пальці лягають на нього, великий назустріч), 't0.015' так само, але вказівний на спуску.
  */
+export const PALM = 0.0145; // від осі кисті до поверхні долоні
+function graspBones(how) {
+  const r = +how.slice(1), cx = -PALM - r, cy = -0.082, F = [], gap = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = clamp(((cx - a[0]) * x + (cy - a[1]) * y) / (x * x + y * y), 0, 1); return Math.hypot(a[0] + x * t - cx, a[1] + y * t - cy); };
+  for (let i = 0; i < 4; i++) {
+    const len = [0.0375, 0.0415, 0.0385, 0.0305][i], w = [0.0088, 0.0091, 0.0086, 0.0077][i], joints = [], free = how[0] === 't' && i === 0 ? [0.2, 0.62, 1.0] : null; let a = [0, [-0.0835, -0.088, -0.0855, -0.079][i], [-0.0285, -0.0095, 0.0095, 0.0272][i]], ang = -0.15;
+    for (let j = 0; j < 3; j++) {
+      const l = len * [1, 0.68, 0.53][j], end = (q) => [a[0] - Math.sin(q) * l, a[1] - Math.cos(q) * l, a[2]], from = ang, fit = r + w * [1, 0.93, 0.85][j] * 0.94;
+      if (free) ang = free[j]; else for (let q = from; q <= from + [1.5, 1.75, 1.3][j]; q += 0.02) { const b = end(q); if (gap(a, b) < fit || (j && b[0] > -0.02)) break; ang = q; }
+      const b = end(ang); joints.push([a, b, w * [1, 0.93, 0.85][j], w * [0.93, 0.85, 0.74][j], ang]); a = b;
+    }
+    F.push(joints);
+  }
+  // великий палець обходить держак з іншого боку, поруч із вказівним
+  const R = r + 0.0095, t1 = [-0.019, -0.05, -0.044], at = (f, z) => [cx + Math.cos(f) * R, cy + Math.sin(f) * R, z], f1 = Math.atan2(t1[1] - cy, t1[0] - cx), arc = (l) => 2 * Math.asin(Math.min(0.95, l / 2 / R)), f2 = f1 + arc(0.034), f3 = f2 + arc(0.024);
+  return { F, t: [[-0.005, -0.02, -0.024], t1, at(f2, -0.053), at(f3, -0.05)] };
+}
 function handBones(curl, side) {
+  if (typeof curl === 'string') return graspBones(curl);
   const loose = clamp(1 - curl * 1.4, 0, 1), F = [];
   for (let i = 0; i < 4; i++) {
     const len = [0.0375, 0.0415, 0.0385, 0.0305][i], w = [0.0088, 0.0091, 0.0086, 0.0077][i], own = clamp(curl + [-0.05, 0, 0.05, 0.1][i] * loose, 0, 1.4), fan = [-0.13, -0.02, 0.07, 0.19][i] * loose, joints = [];

@@ -79,7 +79,7 @@ import { burst, crumble, stepClouds, stepHaze, stoneHits } from './mutants.js';
 import { KINDS, fillBody, makePack, makeZombie, rollZombie, separateZombies, stepZombie } from './zombies.js';
 
 const COOKED = new Set(Object.values(ITEMS).map((d) => d.cooked).filter(Boolean)); // смажене й варене власноруч
-const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, prone: false, lean: 0, fire: false, ads: false, low: false, sink: false }; // sink: під водою тягне вниз; low: вогнепальну зброю опущено, не стріляє
+const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, prone: false, lean: 0, bow: 0, fire: false, ads: false, low: false, sink: false }; // sink: під водою тягне вниз; low: вогнепальну зброю опущено, не стріляє
 
 /**
  * Уся логіка гри без графіки й без браузера. Той самий клас запрацює на Node-сервері:
@@ -163,7 +163,7 @@ export class World {
     const s = this.rng.pick(near.length ? near : quiet.length ? quiet : this.map.spawns);
     Object.assign(p, {
       x: s.x, z: s.z, y: home ? s.y + 0.05 : this.map.terrain.height(s.x, s.z), vx: 0, vy: 0, vz: 0, grounded: true, landing: 0,
-      yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, prone: false, lean: 0, pace: 0, alive: true, vehicle: null, climb: null, ...freshRad(), hum: 0, rift: null, gift: gifts({ gear: {} }),
+      yaw: s.yaw ?? Math.atan2(s.x, s.z), pitch: 0, crouched: false, prone: false, lean: 0, bow: 0, pace: 0, alive: true, vehicle: null, climb: null, ...freshRad(), hum: 0, rift: null, gift: gifts({ gear: {} }),
       hp: 100, food: 75, water: 70, stamina: 100, winded: false, ...freshHealth(this.rng), badWater: 0, strike: null, flashlight: false, nv: false,
       gear: Object.fromEntries(Object.keys(GEAR).map((k) => [k, null])), hotbar: new Array(PLAYER.hotbar).fill(null), held: null,
       cool: 0, trigger: false, action: null, kills: 0, deeds: {}, goals: [], stashes: [], know: {}, trove: {}, trust: 0, grudge: {}, haven: null, rep: {}, union: null, skills: kept(p), tasks: [], story: {}, done: {},
@@ -1157,7 +1157,7 @@ export class World {
 
   /** Сам рух, без решти життя: його ж повторює екран гравця онлайн. Повертає, чи біжить. */
   movePlayer(p, I, dt) {
-    if (p.down > 0) { p.crouched = p.prone = true; I = { ...I, sprint: false, jump: false, sink: false, prone: true, crouch: true, lean: 0, ...(p.hauled ? { mx: 0, mz: 0 } : {}) }; } if (p.board) I = { ...NO_INPUT, yaw: I.yaw, pitch: I.pitch, crouch: p.crouched, prone: p.prone };
+    if (p.down > 0) { p.crouched = p.prone = true; I = { ...I, sprint: false, jump: false, sink: false, prone: true, crouch: true, lean: 0, bow: 0, ...(p.hauled ? { mx: 0, mz: 0 } : {}) }; } if (p.board) I = { ...NO_INPUT, yaw: I.yaw, pitch: I.pitch, crouch: p.crouched, prone: p.prone };
     const c = PLAYER; let sprint = false; p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54);
     const v = p.vehicle === null ? null : this.carOf(p), free = !v && !p.cheat?.fly && !p.ride && !p.climb && !p.mantle && !p.sit; let fromX = p.x, fromZ = p.z;
     if (p.on && !free) p.on = null; else if (carry(this, p)) { const [vx, vz] = drift(this, p); if (Math.hypot(vx, vz) > 0.3) { fromX = p.x; fromZ = p.z; } } // стоїть на авто: спершу їде разом із ним
@@ -1208,7 +1208,7 @@ export class World {
       for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 5 && Math.abs(q.z - p.z) < 5) meetCar(q, p, c.radius, c.step, stood, fell); for (const q of this.rides) if (q.kind === 'trailer' && q.uid !== p.cart && Math.abs(q.x - p.x) < 3 && Math.abs(q.z - p.z) < 3) meetTrailer(q, p, c.radius, c.step, stood, fell); for (const t of this.trains) pushFromTrain(this.map, t, p, c.radius);
       if (buoyed) { p.landing = 0; p.grounded = true; } // вода тримає, як земля: руками можна працювати
       rest(this, p);
-      p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; leanStep(this, p, sprint || wading || !p.grounded ? 0 : I.lean, dt); if (p.grounded && p.pace > 0.3 && p.pace < 15) deed(this, p, 'walk', p.pace * dt); if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
+      p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; leanStep(this, p, sprint || wading || !p.grounded ? 0 : I.lean, dt, sprint || wading || !p.grounded ? 0 : I.bow); if (p.grounded && p.pace > 0.3 && p.pace < 15) deed(this, p, 'walk', p.pace * dt); if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
       if (p.landing > 4) this.noise(p.x, p.z, SENSES.land * this.quietness(p), p);
       if (p.landing > 9.5) { const v0 = p.landing; this.hurt(p, (v0 - 9.5) * 11 * (p.gift?.fall ?? 1) * (p.meds.spring ? 0.4 : 1), 'fall'); if (p.alive) tumble(this, p, v0); }
     }

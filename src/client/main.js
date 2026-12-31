@@ -19,6 +19,7 @@ import { ITEMS } from '../sim/items.js';
 import { muffOf, wornStats } from '../sim/wear.js';
 import { hasItem } from '../sim/inventory.js';
 import { BLAST, FORAGE, PLAYER, RIFT } from '../sim/config.js';
+import { bowReach } from '../sim/stance.js';
 import { generateZone } from '../sim/zone.js';
 import { buildingAt } from '../sim/senses.js';
 import { lerp } from '../sim/rng.js';
@@ -128,7 +129,7 @@ const hud = new Hud(layer, new Icons(), map, { binds, do: (a) => { conn.act(a); 
 const deeps = new WaterView(scene, scenery.time ?? { value: 0 }, hud); // вода під землею й погляд з-під води
 const QUIET = Object.fromEntries(['frost', 'static', 'hush', 'lift', 'burn', 'press', 'acid', 'echo'].map((k) => [k, 0])), BEEPS = { beeper: 1450, seeker: 1900, oracle: 2350 }; // тиша зсувів; висота писку детекторів
 const HOLD = 0.35; const RAILFX = { exhaust: (p, v, burn) => fx.smoke(p.x, p.y, p.z, burn ? (Math.random() < 0.3 ? '#ff7a2a' : '#2b2826') : '#4b4844', burn ? 0.9 : 0.35, burn ? 2.6 : 1.8, burn ? 1.6 : 1.1, burn ? 0.6 : v ? 0.34 : 0.2) }; let grab = null; // E на речі чи тілі: коротко або з затримкою { kind, ref, t }
-let tip = 0, rideYaw = null, deckYaw = null, spot1 = null, pedalling = 0, third = false, lastCar = null, carYaw = null, idleLook = 0;
+let tip = 0, nose = 0, rideYaw = null, deckYaw = null, spot1 = null, pedalling = 0, third = false, lastCar = null, carYaw = null, idleLook = 0;
 /** Тіло в кріслі: на гальмах голову хилить уперед, у повороті назовні, на вибоїнах підкидає. x, z: зсув очей у салоні, м; roll: нахил. */
 const sway = { d: 0, x: 0, z: 0, y: 0, v: 0, a: 0, l: 0, susp: null, uid: null };
 function lurch(car, dt) {
@@ -584,13 +585,13 @@ function frame(now) {
     const v = VIEW, a = t * 0.03 + 2.2, R = 75, x = v.x + Math.cos(a) * R, z = v.z + Math.sin(a) * R; map.focus([v], 2);
     camera.position.set(x, map.terrain.height(x, z) + 24, z); camera.lookAt(v.x, v.y + 11, v.z); camera.fov = 60; sky.update(16.9, v, t);
   } else {
-    const dead = !me.alive; eye = lerp(eye, dead ? 0.25 : eyeOf(me), Math.min(1, dt * (dead || me.prone || eye < 0.8 ? 5 : 11))); tip = lerp(tip, dead ? 0 : me.lean ?? 0, Math.min(1, dt * 14));
+    const dead = !me.alive; eye = lerp(eye, dead ? 0.25 : eyeOf(me), Math.min(1, dt * (dead || me.prone || eye < 0.8 ? 5 : 11))); { const q = dead || me.climb || me.mantle ? 0 : 1, k = Math.min(1, dt * 14); tip = lerp(tip, (me.lean ?? 0) * q, k); nose = lerp(nose, (me.bow ?? 0) * q, k); }
     if (eyeY === null || Math.abs(p.y - eyeY) > 1.2 || !me.grounded || me.on) eyeY = p.y; else eyeY = lerp(eyeY, p.y, Math.min(1, dt * 16));
     if (heave > 0) { heave -= dt; if (!dead) input.pitch += (-0.8 - Math.max(0, Math.sin((1.3 - heave) * 7.5)) * 0.16 - input.pitch) * Math.min(1, dt * 7); } // нахиляється, коли блює
     const tipsy = dead ? 0 : Math.max(0, (me.ills.drunk ?? 0) - 15) / 85; if (tipsy && !open) { input.yaw += (Math.sin(t * 0.9) + Math.sin(t * 0.37 + 2) * 0.8) * tipsy * 0.11 * dt; input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch + Math.sin(t * 0.71 + 1) * tipsy * 0.07 * dt)); } // хміль веде погляд, а з ним і приціл
     const hang = me.mantle && !dead ? Math.sin(Math.min(1, me.mantle.t / me.mantle.dur) * Math.PI) : 0; heft = lerp(heft, hang, Math.min(1, dt * 14));
     shake = Math.max(0, shake - dt * 3); const s = shake * shake * 0.05 * opts.shake, bob = me.grounded && !input.aiming ? Math.min(me.pace, 6) * 0.006 * opts.bob : 0;
-    camera.position.set(p.x + Math.cos(input.yaw) * tip * PLAYER.lean, eyeY + eye + Math.abs(Math.sin(vm.bob)) * bob, p.z - Math.sin(input.yaw) * tip * PLAYER.lean); camera.rotation.set(input.pitch - heft * 0.12 * opts.bob + (Math.random() - 0.5) * s, input.yaw + (Math.random() - 0.5) * s, heft * 0.05 * opts.bob + (dead ? 0.9 : (me.down > 0 ? 0.16 + Math.sin(t * 0.8) * 0.05 : 0) - tip * 0.2 + Math.sin(t * 0.63) * tipsy * 0.13) + (Math.random() - 0.5) * s);
+    const crawl = vm.crawling * opts.bob, side = tip * PLAYER.lean + Math.sin(vm.stroke) * 0.035 * crawl, ahead = bowReach(nose); /* повзе: тіло перевалюється з ліктя на лікоть */ camera.position.set(p.x + Math.cos(input.yaw) * side - Math.sin(input.yaw) * ahead, eyeY + eye + Math.abs(Math.sin(vm.bob)) * bob * (1 - vm.crawling) + Math.abs(Math.cos(vm.stroke)) * 0.022 * crawl, p.z - Math.sin(input.yaw) * side - Math.cos(input.yaw) * ahead); camera.rotation.set(input.pitch - heft * 0.12 * opts.bob + (Math.random() - 0.5) * s, input.yaw + (Math.random() - 0.5) * s, heft * 0.05 * opts.bob + (dead ? 0.9 : (me.down > 0 ? 0.16 + Math.sin(t * 0.8) * 0.05 : 0) - tip * 0.2 - Math.sin(vm.stroke) * 0.03 * crawl + Math.sin(t * 0.63) * tipsy * 0.13) + (Math.random() - 0.5) * s);
     if (dead) { // зверху видно своє тіло; під дахом камера не вилазить крізь нього
       const b = w.zombies.find((z) => z.body?.who === me.id && Math.abs(z.x - p.x) < 4 && Math.abs(z.z - p.z) < 4); if (b) { const top = map.col.raycast(b.x, b.y + 0.5, b.z, 0, 1, 0, 3.2), h = Math.max(0.9, (top ? top.t : 3.2) - 0.15); soar = Math.min(1, soar + dt * 0.7); const k = soar * soar * (3 - 2 * soar); camera.position.set(b.x + Math.sin(b.yaw) * 0.9, b.y + 0.5 + h * k, b.z + Math.cos(b.yaw) * 0.9); camera.rotation.set(-1.45, b.yaw + t * 0.02, 0); }
     } else soar = 0;

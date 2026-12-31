@@ -1,6 +1,7 @@
 import { hearPerson } from './people.js';
 import { haze } from './season.js';
 import { SENSES } from './config.js';
+import { openness } from './camper.js';
 import { clamp } from './rng.js';
 import { wornStats } from './wear.js';
 import { smoked } from './blasts.js';
@@ -13,14 +14,14 @@ export const buildingAt = (world, x, z, y) => world.map.buildingAt ? world.map.b
 /** 0..1: наскільки гравець впадає в око. Поза, рух, світло, кущі, трава, дощ. */
 export function exposure(world, p) {
   const car = p.vehicle === null ? null : world.carOf(p), night = world.nightness();
-  let e = car ? 1 : p.prone ? (p.pace > 0.3 ? 0.2 : 0.11) : p.crouched ? (p.pace > 0.5 ? 0.36 : 0.24) : p.pace > 5 ? 1 : p.pace > 0.6 ? 0.74 : 0.56;
-  const lit = car ? car.lights : p.flashlight, fire = !!p.gear?.carry?.lit || world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 6);
+  let e = car && !p.room ? 1 : p.prone ? (p.pace > 0.3 ? 0.2 : 0.11) : p.crouched ? (p.pace > 0.5 ? 0.36 : 0.24) : p.pace > 5 ? 1 : p.pace > 0.6 ? 0.74 : 0.56;
+  const lit = p.room ? p.flashlight || car?.house?.light : car ? car.lights : p.flashlight, fire = !!p.gear?.carry?.lit || world.fires.some((f) => f.fuel > 0 && Math.hypot(f.x - p.x, f.z - p.z) < 6);
   e *= lit && night > 0.4 ? 1.1 : 1 - night * (fire ? 0.2 : 0.62);
   if (p.swim === 2) return e * 0.12; if (!car) {
     if (world.map.bushes.some((b) => Math.abs(b.x - p.x) < 1.4 && Math.abs(b.z - p.z) < 1.4)) e *= p.crouched ? 0.35 : 0.65;
     else if (p.crouched && !world.map.isRoad(p.x, p.z) && !buildingAt(world, p.x, p.z, p.y)) e *= 0.75;
   }
-  if (!car && p.gear) e *= wornStats(p).hide * (p.gift?.seen ?? 1) * (p.meds?.veil ? 0.25 : 1);
+  if (p.room && car) e *= Math.max(0.05, openness(car, p)); if ((!car || p.room) && p.gear) e *= wornStats(p).hide * (p.gift?.seen ?? 1) * (p.meds?.veil ? 0.25 : 1);
   return clamp(e * (1 - world.weather.rain * 0.25) * (1 - haze(world.weather) * 0.7), 0, 1.2);
 }
 

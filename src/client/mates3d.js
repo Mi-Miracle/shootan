@@ -61,7 +61,7 @@ export class MateView {
   update(world, self, cam, dt, t) {
     const seen = new Set(); for (const p of world.players.values()) {
       if (p.id === self || p.x === undefined || !p.gear) continue; const d = Math.hypot(p.x - cam.x, p.z - cam.z); if (d > 260) continue; let m = this.map.get(p.id); if (m && (m.p !== p || m.full !== keyOf(p))) { if (t < this.next) { seen.add(p.id); m.update(cam, null, dt, t); continue; } this.drop(p.id); m = null; }
-      if (!m) { if (t < this.next) continue; this.next = t + 0.25; m = new Mate(p); this.map.set(p.id, m); this.scene.add(m.root); } seen.add(p.id); m.detail(d); m.root.visible = !p.board && (!p.ride || p.ride.kind === 'train' || p.ride.kind === 'drezyna') && (p.vehicle === null || p.vehicle === undefined); if (m.root.visible) m.update(cam, null, dt, t);
+      if (!m) { if (t < this.next) continue; this.next = t + 0.25; m = new Mate(p); this.map.set(p.id, m); this.scene.add(m.root); } seen.add(p.id); m.detail(d); m.root.visible = !p.board && (!p.ride || p.ride.kind === 'train' || p.ride.kind === 'drezyna') && (p.vehicle === null || p.vehicle === undefined || !!p.room); if (m.root.visible) m.update(cam, null, dt, t);
     }
     for (const id of [...this.map.keys()]) if (!seen.has(id)) this.drop(id);
   }

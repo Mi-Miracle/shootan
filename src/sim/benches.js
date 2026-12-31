@@ -14,7 +14,7 @@ const FIXED = { workbench: 'work', kitchen: 'cook', surgery: 'med', labtable: 'm
 export const BENCH = { reach: 2.6, speed: 0.5 };
 /** Які столи під рукою: ['work', 'cook'…]. */
 export function benchesAt(world, p) {
-  if (p.vehicle !== null) return []; const S = new Set(); for (const l of world.nearbyLoot(p)) { const b = ITEMS[l.it.item].bench; if (b) S.add(b); }
+  if (p.room) return p.room.up || p.room.lie ? [] : Object.keys(BENCHES).sort(); if (p.vehicle !== null) return []; const S = new Set(); for (const l of world.nearbyLoot(p)) { const b = ITEMS[l.it.item].bench; if (b) S.add(b); }
   for (const c of world.map.col.near(p.x, p.z, BENCH.reach)) { const o = c.brk !== undefined && !c.gone && world.map.breakables[c.brk], b = o && !o.ruin && FIXED[o.kind]; if (b && Math.abs(o.y - p.y) < 1.5) S.add(b); } return [...S].sort();
 }
 /** Скільки секунд робитиметься. */

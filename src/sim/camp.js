@@ -23,7 +23,7 @@ const GIVES = { tripod: () => ['pot'], spit: () => ['spit1', 'spit2', 'spit3'], 
 export const FUEL = { wood: 90, stick: 60, fat: 45, paper: 25 };
 export const makeFire = (world, x, y, z, fuel = CAMP.start) => { const id = world.newId(); return { id, uid: id, fire: true, x, y, z, fuel, level: 1, att: {} }; };
 /** Гнізда під модулі: на печі решітка не потрібна, там плита. */
-export const modSlots = (f) => (f.gas ? ['gas'] : ['fover', ...(f.level < 3 ? ['fgrate'] : []), 'fside1', 'fside2', 'froof']);
+export const modSlots = (f) => (f.car !== undefined ? [] : f.gas ? ['gas'] : ['fover', ...(f.level < 3 ? ['fgrate'] : []), 'fside1', 'fside2', 'froof']);
 export const foodSlots = (f) => [...(f.level > 2 ? ['pot2', 'pot3'] : ['pot4']), ...modSlots(f).flatMap((s) => (f.att[s] ? GIVES[f.att[s].item]?.(+s.at(-1) || 1) ?? [] : []))];
 export const fireSlots = (f) => [...modSlots(f), ...foodSlots(f)];
 export const seats = (f) => ['fside1', 'fside2'].some((s) => f.att[s]?.item === 'logseat');

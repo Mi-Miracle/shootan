@@ -1,3 +1,6 @@
+import { mendAll } from './refurbish.js';
+import { settleDoors } from './doors.js';
+import { isPane } from './windows.js';
 import { tunnelMouths } from './tunnels.js';
 import { RIDES, makeRide } from './rides.js';
 import { bringTrain } from './railway.js';
@@ -143,6 +146,8 @@ export function cheat(w, p, a) {
     case 'grow': for (const b of w.beds) { b.wet = 1; for (const q of b.plots) if (q) q.k = Math.min(1, q.k + 0.5); } w.picked.clear(); w.say(p, 'Грядки підросли, кущі й дерева знову повні'); break;
     case 'skills': { const top = Object.keys(SKILLS).every((k) => level(p, k) >= 10); p.skills = Object.fromEntries(Object.keys(SKILLS).map((k) => [k, top ? 0 : needFor(10)])); w.say(p, top ? 'Навички скинуто' : 'Усі навички на десятому рівні'); break; }
     case 'home': { const f = buildFort(w, p, 'chest'); if (f) fortify(w, w.homes.find((h) => h.id === f.home)); break; }
+    case 'mend': { const n = mendAll(w, p); w.say(p, n ? `Полагоджено меблів: ${n}` : 'Тут немає твоїх побитих меблів. Спершу займи дім'); break; }
+    case 'airing': { const l = w.map.panes.filter((o) => isPane(o) && !w.broken.has(o.id) && Math.hypot(o.x - p.x, o.z - p.z) < 14 && Math.abs(o.y - p.y) < 2.5 && !w.boarded(o.pane)), on = l.some((o) => !o.open); for (const o of l) w.doors.set(o.id, on ? 1 : 0); w.vents = (w.vents ?? 0) + 1; settleDoors(w, l); w.say(p, !l.length ? 'Поруч немає цілих вікон зі стулками' : on ? 'Вікна поруч відчинено' : 'Вікна поруч зачинено'); break; }
     case 'happen': { const e = happen(w, p, a.kind || null); w.say(p, e ? `Подія: ${HAPPENINGS[e.kind].name}, ${Math.round(Math.hypot(e.x - p.x, e.z - p.z))} м` : 'Поруч немає вільного місця'); break; }
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }

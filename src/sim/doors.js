@@ -4,10 +4,11 @@
  * Зачинена стулка це справжня стінка (o.box у map.col): крізь неї не пройти й не побачити. Люди відчиняють двері самі, зомбі їх виламують.
  */
 import { DOORS } from './config.js';
+import { settleWindow } from './windows.js';
 import { smash, wound } from './damage.js';
 import { hash2 } from './rng.js';
 
-export const SWING = 1.75; // на скільки радіан прочинено стулку
+export const SWING = DOORS.swing; // на скільки радіан прочинено стулку
 export const isLeaf = (o) => o?.kind === 'door' && !!o.leaf;
 const shutAtFirst = (o) => hash2(o.leaf.x * 7, o.leaf.z * 7, 41 + Math.round(o.leaf.y)) < DOORS.shut;
 export const isShut = (world, o) => { const s = world.doors?.get(o.id); return s === undefined ? shutAtFirst(o) : !s; };
@@ -26,7 +27,7 @@ export function settleDoor(world, o) {
   if (!isLeaf(o) || !o.box) return; const off = world.broken.has(o.id), shut = isShut(world, o), l = o.leaf, r = l.rot + (shut ? SWING : 0);
   o.shut = shut; o.rot = r; o.x = l.x + Math.cos(r) * l.w / 2; o.z = l.z - Math.sin(r) * l.w / 2; for (const c of o.cols) c.gone = off || (c === o.box ? !shut : shut);
 }
-export function settleDoors(world, list = Object.values(world.map.breakables)) { for (const o of list) if (o.leaf) settleDoor(world, o); }
+export function settleDoors(world, list = Object.values(world.map.breakables)) { for (const o of list) if (o.leaf) settleDoor(world, o); else if (o.pane) settleWindow(world, o); }
 
 const inWay = (b, q, r) => q.y < b.maxY && q.y + 1.6 > b.minY && q.x > b.minX - r && q.x < b.maxX + r && q.z > b.minZ - r && q.z < b.maxZ + r;
 function swing(world, o, open, by = null) {

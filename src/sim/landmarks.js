@@ -58,7 +58,7 @@ export const LANDMARKS = {
   /** Напівпідземний бункер під насипом. kind: bar, trader, lab. */
   bunker(b, rng, { kind = 'trader' }) {
     const lab = kind === 'lab', w = lab ? 22 : 16, d = 10, H = 2.9; inside(b, w, d); size(b, w, d, H); b.b.paper = 'paintG'; b.box(0, -1.9, 0, w + 0.4, 2, d + 0.4, 'concrete'); b.box(0, H, 0, w + 0.4, 0.4, d + 0.4, 'concrete');
-    facade(b, 'x', d / 2, -w / 2, w / 2, 0.1, H - 0.1, [D(-w / 2 + 3, 1.3)], 'concrete', 0.4); facade(b, 'x', -d / 2, -w / 2, w / 2, 0.1, H - 0.1, [], 'concrete', 0.4); for (const s of [-1, 1]) b.box(s * w / 2, 0.1, 0, 0.4, H - 0.1, d, 'concrete'); b.door(-w / 2 + 3, d / 2, 0, 1);
+    facade(b, 'x', d / 2, -w / 2, w / 2, 0.1, H - 0.1, [D(-w / 2 + 3, 1.3)], 'concrete', 0.4); facade(b, 'x', -d / 2, -w / 2, w / 2, 0.1, H - 0.1, [], 'concrete', 0.4); for (const s of [-1, 1]) b.box(s * w / 2, 0.1, 0, 0.4, H - 0.1, d + 0.4, 'concrete'); b.door(-w / 2 + 3, d / 2, 0, 1);
     b.prop(`berm:${w}:${d}:${H + 0.4}`, 0, 0, 0, null, 0); for (let i = 0; i < 8; i++) { const y = i * 0.41, m = (8 - i) * 0.6; hid(b, 0, y, -d / 2 - m / 2 - 0.2, w + m * 2, 0.41, m, 'sand'); for (const s of [-1, 1]) hid(b, s * (w / 2 + m / 2 + 0.2), y, -0.2, m, 0.41, d, 'sand'); } for (const s of [-1, 1]) b.box(-w / 2 + 3 + s * 0.95, 0, d / 2 + 1.1, 0.3, 2.6, 2, 'concrete'); b.box(-w / 2 + 3, 2.6, d / 2 + 1.1, 2.4, 0.2, 2.2, 'concrete');
     const wall = -w / 2 + 6; facade(b, 'z', wall, -d / 2, d / 2, 0.1, H - 0.1, [D(-2)], 'paintG', 0.2); b.prop('sandbags', -w / 2 + 1.7, 0.5, 1, [2.6, 0.95, 0.6]);
     const A = new Room(b, rng, -w / 2 + 0.3, -d / 2 + 0.3, wall - 0.15, -0.6, { wear: 0.2, table: 'military', doors: [[wall, -2, 1]] }); A.put('locker', 'w'); A.put('cot', 'n'); A.mess(1, ['debris', 'bottles']); spot(b, -w / 2 + 3, 0.1, 2);
@@ -69,7 +69,7 @@ export const LANDMARKS = {
   },
   /** Корабель на мілині: у трюмі бар, на палубу драбина, вище рубка. */
   ship(b, rng, { text = 'СКАДОВСЬК' }) {
-    const w = 44, d = 10, H = 3.4, y1 = 0.3; inside(b, 38, d - 0.4, -2); size(b, w, d, 14); b.b.paper = 'metal'; b.prop(`ship:${text}`, 0, 0, 0, null, 0); b.box(-2, -3, 0, 40, 3.25, d, 'rust'); b.box(-2, 0.2, 0, 39.7, 0.1, d - 0.3, 'floor');
+    const w = 44, d = 10, H = 3.4, y1 = 0.3; inside(b, 38, d - 0.4, -2); size(b, w, d, 14); b.b.paper = 'metal'; b.prop(`ship:${text}`, 0, 0, 0, null, 0); b.box(-2, -3, 0, 40, 3.3, d, 'rust'); b.box(-2, 0.2, 0, 39.7, 0.1, d - 0.3, 'floor');
     const port = (list) => list.map((at) => ({ at, w: 0.6, y0: 1.5, y1: 2.1 })); facade(b, 'x', d / 2, -22, 18, y1, H, [...port([-19, -16, -7, -3, 1, 5, 9, 13]), D(-11, 2)], 'rust', 0.3); facade(b, 'x', -d / 2, -22, 18, y1, H, port([-19, -15, -11, -7, -3, 1, 5, 9, 13]), 'rust', 0.3); for (const s of [-22, 18]) b.box(s, y1, 0, 0.3, H, d, 'rust'); b.door(-11, d / 2, 0, 1);
     for (let i = 0; i < 3; i++) hid(b, -11, -0.6 + i * 0.05, d / 2 + 2.6 - i * 0.9, 2.2, 0.6 + i * 0.1, 0.9, 'wood');
     const Y = y1 + H; b.box(-2, Y, 0, 40, 0.2, d, 'floor');

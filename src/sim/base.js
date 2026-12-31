@@ -1,4 +1,5 @@
 import { ajar } from './doors.js';
+import { latch } from './windows.js';
 import { BASE, GUARD } from './config.js';
 import { raise } from './guests.js';
 import { askAt, claims, kin, passes, wardOf, welcome } from './guard.js';
@@ -62,7 +63,7 @@ export function fortSpot(world, p, kind) {
   if (p.vehicle !== null) return 'Спершу вийди з авто';
   if (kind === 'chest') { const l = lodging(world, p); if (typeof l === 'string') return l; if (world.homes.some((h) => within(h, p.x, p.y, p.z))) return 'Тут уже чийсь дім'; if (world.homes.some((h) => wardOf(world, h) && l.rects.some((r) => [[r.minX, r.minZ], [r.maxX, r.maxZ], [r.minX, r.maxZ], [r.maxX, r.minZ]].some(([x, z]) => claims(world, h, x, p.y, z))))) return 'Це чужа приватна територія'; if (world.homes.some((h) => h.owner === p.id)) return 'Дім у тебе вже є. Щоб переїхати, розбери його скриню'; const s = floorSpot(world, p, 0.45); return s ? { ...s, home: l } : 'Скрині тут тісно, відійди від меблів'; }
   const h = buildHome(world, p); if (!h) return 'Це роблять удома. Спершу постав скриню дому'; if (world.forts.filter((f) => f.home === h.id).length >= BASE.most) return 'Дім уже забудовано вщерть';
-  if (kind === 'boards') { const q = windowOf(world, p); return !q ? 'Стань перед вікном і подивися на нього' : world.boarded(q) ? 'Це вікно вже забите' : { x: q.x, y: q.y - q.h / 2, z: q.z, rot: q.rot, w: q.w, h: q.h, pane: paneKey(q) }; }
+  if (kind === 'boards') { const q = windowOf(world, p); return !q ? 'Стань перед вікном і подивися на нього' : world.boarded(q) ? 'Це вікно вже забите' : { x: q.x, y: q.y - q.h / 2, z: q.z, rot: q.rot, w: q.w, h: q.h, pane: paneKey(q), brk: q.brk }; }
   if (kind === 'door' || kind === 'gate') { const o = openingOf(world, p); if (!o) return 'Стань навпроти прорізу у стіні чи паркані'; if (world.forts.some((f) => (f.kind === 'door' || f.kind === 'gate') && Math.hypot(f.x - o.x, f.z - o.z) < 0.7 && Math.abs(f.y - o.y) < 1)) return 'Тут уже стоять двері'; if (kind === 'door' && o.w > BASE.door) return 'Для дверей проріз заширокий, тут потрібні ворота'; if (kind === 'gate' && o.w <= BASE.door) return 'Для воріт завузько, тут стануть двері'; return o; }
   if (kind === 'ward') { if (h.owner !== p.id) return 'Пристрій ставить господар дому'; if (wardOf(world, h)) return 'Охоронний пристрій тут уже працює'; if (!within(h, p.x, p.y, p.z)) return 'Пристрій ставлять у самому домі'; if (!h.unit && world.homes.some((o) => o !== h && !o.unit && o.rects.some((r) => h.rects.some((q) => r.minX < q.maxX + GUARD.ring && r.maxX > q.minX - GUARD.ring && r.minZ < q.maxZ + GUARD.ring && r.maxZ > q.minZ - GUARD.ring)))) return 'Надто близько чужий дім'; }
   if (kind === 'bulb') { const [x, z] = ahead(p, 0.5), c = world.map.col.raycast(x, p.y + 1.5, z, 0, 1, 0, 4); return c?.col ? { x, y: p.y + 1.5 + c.t, z, rot: 0 } : 'Лампу вішають на стелю'; }
@@ -83,7 +84,7 @@ export function wakeBase(world) { world.sealed = new Set(world.forts.filter((f) 
 
 export function buildFort(world, p, kind, from = null) { // from: річ, яку ставлять із рук
  
-  const s = fortSpot(world, p, kind); if (typeof s === 'string') { world.say(p, s); return null; } const { home, ...at } = s; let h;
+  const s = fortSpot(world, p, kind); if (typeof s === 'string') { world.say(p, s); return null; } const { home, brk, ...at } = s; let h; if (brk !== undefined) latch(world, { brk });
   if (kind === 'chest') { h = { id: world.newId(), owner: p.id, mates: [], names: { [p.id]: p.name ?? '' }, ...home, x: at.x, y: at.y, z: at.z, at: { x: p.x, y: p.y, z: p.z, yaw: p.yaw } }; world.homes.push(h); tidyHome(world, h); } else h = buildHome(world, p);
   const f = { id: world.newId(), home: h.id, kind, ...at }; if (kind === 'gen') Object.assign(f, { fuel: 0, on: false }); if (from) { f.item = from.item; if (from.left) f.fuel = from.left; } raiseAppliance(world, f); if (f.pane) world.sealed.add(f.pane); world.forts.push(f);
   if (kind === 'door') for (const o of Object.values(world.map.breakables)) if (o.kind === 'door' && Math.hypot(o.x - f.x, o.z - f.z) < 1.1 && Math.abs(o.y - f.y - 1) < 1.2) { world.broken.add(o.id); for (const c of o.cols) c.gone = true; } // стара прочинена стулка більше не потрібна
@@ -92,7 +93,7 @@ export function buildFort(world, p, kind, from = null) { // from: річ, яку
 }
 /** Чит: одразу забити всі вікна дому й повісити заправлений генератор. */
 export function fortify(world, h) {
-  for (const b of world.map.buildings) for (const q of b.panes ?? []) if (within(h, q.x, q.y - 1, q.z, 0.5) && !world.boarded(q)) { const f = { id: world.newId(), home: h.id, kind: 'boards', x: q.x, y: q.y - q.h / 2, z: q.z, rot: q.rot, w: q.w, h: q.h, pane: paneKey(q) }; world.sealed.add(f.pane); world.forts.push(f); settleFort(world, f); }
+  for (const b of world.map.buildings) for (const q of b.panes ?? []) if (within(h, q.x, q.y - 1, q.z, 0.5) && !world.boarded(q)) { latch(world, q); const f = { id: world.newId(), home: h.id, kind: 'boards', x: q.x, y: q.y - q.h / 2, z: q.z, rot: q.rot, w: q.w, h: q.h, pane: paneKey(q) }; world.sealed.add(f.pane); world.forts.push(f); settleFort(world, f); }
 }
 /** Дім щойно зайняли: з нього йдуть мертві й нічийний лут більше не з'являється. */
 function tidyHome(world, h) { world.zombies = world.zombies.filter((z) => z.side || z.state === 'chase' || z.state === 'dead' || !within(h, z.x, z.y, z.z)); }

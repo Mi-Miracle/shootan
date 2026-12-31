@@ -1,4 +1,5 @@
 import { settleDoors } from '../sim/doors.js';
+import { settleMend } from '../sim/refurbish.js';
 import { TICK, hourLength } from '../sim/config.js';
 import { World } from '../sim/world.js';
 import { settleFort } from '../sim/base.js';
@@ -34,7 +35,8 @@ export class Replica {
     const m = JSON.parse(data); if (m.no) { this.lost = m.no; this.state = 'off'; return; }
     if (m.welcome) { this.id = m.welcome; this.server = m.server; this.name = m.name; return; } if (m.t === undefined || !this.id) return; const w = this.world, first = !this.base;
     this.since = 0; if (first || Math.abs(m.t - NET.delay - this.clock) > 40) this.clock = m.t - NET.delay; this.tick = m.t; w.ticks = m.k; if (m.who) this.who = m.who;
-    if (m.w) for (const [k, v] of Object.entries(m.w)) w[k] = unwrap(v);
+    const had = w.mended; if (m.w) for (const [k, v] of Object.entries(m.w)) w[k] = unwrap(v);
+    if (m.w?.mended) for (const [id, n] of w.mended) if (had.get(id) !== n) { w.broken.delete(id); const o = this.map.breakables[id]; if (o) settleMend(w, o); }
     if (m.b) for (const id of m.b) { w.broken.add(id); const o = this.map.breakables[id]; if (o) for (const c of o.cols) c.gone = true; }
     if (m.w?.doors) settleDoors(w, [...w.doors.keys()].map((id) => this.map.breakables[id]).filter(Boolean));
     if (m.x) for (const [kind, l] of Object.entries(m.x)) for (const id of l) this.drop(kind, id);

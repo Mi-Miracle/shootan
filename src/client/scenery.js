@@ -1,3 +1,4 @@
+import { WINDOWS } from '../sim/config.js';
 import { SWING } from '../sim/doors.js';
 import { snowy } from './season.js';
 import * as THREE from 'three';
@@ -56,6 +57,7 @@ const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
 // Кути грані f у порядку двох трикутників: номери вздовж x, y, z
 const CORNERS = [[[1, 1, 1], [1, 0, 1], [1, 1, 0], [1, 0, 1], [1, 0, 0], [1, 1, 0]], [[0, 1, 0], [0, 0, 0], [0, 1, 1], [0, 0, 0], [0, 0, 1], [0, 1, 1]], [[0, 1, 0], [0, 1, 1], [1, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]], [[0, 0, 1], [0, 0, 0], [1, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]], [[0, 1, 1], [0, 0, 1], [1, 1, 1], [0, 0, 1], [1, 0, 1], [1, 1, 1]], [[1, 1, 0], [1, 0, 0], [0, 1, 0], [1, 0, 0], [0, 0, 0], [0, 1, 0]]];
 
+const RIM = 0.003;
 function* buildingMeshes(map, group, lods) {
   const mats = materials(), buckets = new Map(), CH = map.zone ? 128 : 170, ox = map.ox ?? 0, oz = map.oz ?? 0; let own = null, level = 0; // own: лише для цієї будівлі, видно зблизька; level: від якої висоти рахувати малюнок стін
   const bucket = (mat, x, z) => { const to = own ?? buckets, k = own ? mat : `${mat}|${Math.floor((x + 500) / CH)}|${Math.floor((z + 500) / CH)}`; let f = to.get(k); if (!f) to.set(k, f = new Faces(mats[mat].userData.tile, ox, oz)); f.y0 = level; f.tint = tints[mat] ?? WHITE; f.low = low; return f; }, small = new Map(), fineBucket = (mat, x, z) => { const k = `${Math.floor((x + 500) / CH)}|${Math.floor((z + 500) / CH)}`; if (!small.has(k)) small.set(k, new Map()); const m = small.get(k); let f = m.get(mat); if (!f) m.set(mat, f = new Faces(mats[mat].userData.tile, ox, oz)); f.y0 = level; return f; }; let tints = {}, low = -1e4;
@@ -64,19 +66,21 @@ function* buildingMeshes(map, group, lods) {
     if (b.fence && !b.boxes.some((o) => o.mat !== 'hidden')) continue;
     level = b.slim ? b.y + 0.1 : 0; const I = b.inside, paper = b.paper ?? (I && (['house', 'bighouse'].includes(b.type) ? ['paperA', 'paperB', 'paperC', 'paperD'][Math.floor(hash2(b.x, b.z, 3) * 4)] : b.type === 'shop' ? 'plasterW' : null)), mine = new Map(), dark = b.slim ? new Faces(1, ox, oz) : null;
     tints = palette(b); const ground = b.y;
+    const plates = new Map(); for (const o of b.boxes) if (o.maxY - o.minY < 0.4 && o.maxX - o.minX > 1 && o.maxZ - o.minZ > 1) for (const y of new Set([o.minY, o.maxY].map((v) => Math.round(v * 20)))) { const l = plates.get(y); if (l) l.push(o); else plates.set(y, [o]); }
+    const covered = (o, y) => [-1, 0, 1].some((d) => plates.get(Math.round(y * 20) + d)?.some((p) => p !== o && y > p.minY - 0.01 && y < p.maxY + 0.01 && p.minX < o.minX + 0.01 && p.maxX > o.maxX - 0.01 && p.minZ < o.minZ + 0.01 && p.maxZ > o.maxZ - 0.01));
     for (const o of b.boxes) {
       if (o.mat === 'hidden') continue; own = o.inner ? mine : null;
-      const wall = paper && !o.ghost && !o.inner && o.minY < b.y + (b.h ?? 99) - 0.75 && WALLS.includes(o.mat), base = I && !o.inner && o.maxY < b.y + 0.2, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2; X[0] = o.minX; X[1] = o.maxX; Y[0] = o.minY; Y[1] = o.maxY; Z[0] = o.minZ; Z[1] = o.maxZ;
+      const wall = paper && !o.ghost && !o.inner && o.minY < b.y + (b.h ?? 99) - 0.75 && WALLS.includes(o.mat), base = I && !o.inner && o.maxY < b.y + 0.2, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2; X[0] = o.minX; X[1] = o.maxX; Y[0] = o.minY; Y[1] = o.maxY; Z[0] = o.minZ; Z[1] = o.maxZ; const tall = Y[1] - Y[0] > 0.4, tx = tall && X[1] - X[0] < 0.35, tz = tall && !tx && Z[1] - Z[0] < 0.35; // стіна: її торці на волосину вужчі, інакше в стику двох шматків миготить світла риска
       for (let f = 0; f < 6; f++) { // усередині шпалери, зовні фасад, знизу цоколь
-        const [nx, ny, nz] = SIDES[f]; let mat = o.mat; if (o.inner && ny && Y[1] - Y[0] > 2) continue; // торців високих перегородок не видно
+        const [nx, ny, nz] = SIDES[f]; let mat = o.mat; if (o.inner && ny && covered(o, Y[ny > 0 ? 1 : 0])) continue; // торець, що впирається в перекриття, не видно; край над сходами й між маршами видно
         if (base) mat = f === 2 ? o.mat : 'concrete'; else if (wall) { const x = nx ? X[nx > 0 ? 1 : 0] : cx, z = nz ? Z[nz > 0 ? 1 : 0] : cz; if (x > I.minX + 0.01 && x < I.maxX - 0.01 && z > I.minZ + 0.01 && z < I.maxZ - 0.01) mat = paper; }
-        low = o.inner || mat === paper || b.deep || b.den ? -1e4 : ground; const to = bucket(mat, b.x, b.z); for (const [i, j, k] of CORNERS[f]) to.tri(X[i], Y[j], Z[k], nx, ny, nz);
+        low = o.inner || mat === paper || b.deep || b.den ? -1e4 : ground; const to = bucket(mat, b.x, b.z), ex = tx && !nx ? RIM : 0, ez = tz && !nz ? RIM : 0; for (const [i, j, k] of CORNERS[f]) to.tri(X[i] + (i ? -ex : ex), Y[j], Z[k] + (k ? -ez : ez), nx, ny, nz);
       }
     }
     own = null; low = -1e4; dress(b, (mat, fine) => (fine ? fineBucket : bucket)(mat, b.x, b.z), tints);
     if (mine.size) { // зблизька справжні кімнати, здалеку темні вікна
       const near = []; for (const [mat, f] of mine) { const m = new THREE.Mesh(f.geometry(), mats[mat]); m.receiveShadow = true; group.add(m); near.push(m); }
-      for (const p of b.panes) { const c = Math.cos(p.rot) * p.w / 2, s = -Math.sin(p.rot) * p.w / 2, h = p.h / 2, nx = Math.sin(p.rot), nz = Math.cos(p.rot); for (const k of [1, -1]) for (const [u, v] of k > 0 ? [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] : [[1, -1], [-1, -1], [-1, 1], [1, -1], [-1, 1], [1, 1]]) dark.tri(p.x + c * u, p.y + h * v, p.z + s * u, nx * k, 0, nz * k); }
+      for (const p of b.gaps ? [...b.panes, ...b.gaps] : b.panes) { const c = Math.cos(p.rot) * p.w / 2, s = -Math.sin(p.rot) * p.w / 2, h = p.h / 2, nx = Math.sin(p.rot), nz = Math.cos(p.rot); for (const k of [1, -1]) for (const [u, v] of k > 0 ? [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] : [[1, -1], [-1, -1], [-1, 1], [1, -1], [-1, 1], [1, 1]]) dark.tri(p.x + c * u, p.y + h * v, p.z + s * u, nx * k, 0, nz * k); }
       const far = dark.p.length ? [new THREE.Mesh(dark.geometry(), mats.glass)] : []; if (far.length) group.add(...far); lods.push({ x: b.x, z: b.z, r: Math.max(b.w ?? 10, b.d ?? 10) / 2, near, far, cut: 125, max: 9e9 });
     }
     if (b.boxes.length > 250) yield;
@@ -166,9 +170,19 @@ function* plants(map, group, lods, note, cardsOf = null) {
 const H4 = Math.PI / 4, GEOS = {}; let GLASSY = null, RUSTY = null, WIRE = null;
 const glassMats = () => GLASSY ??= propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; });
 const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox|labhut|haltshed|haltsign|tunhut|nppump|npplid|nppcrane|howler)/;
-const quiet = new Set(['rebar', 'logseat', 'radio', 'helm', 'guitar', 'capsule', 'cement', 'papers', 'books', 'rubble', 'debris', 'boards', 'bottles', 'toys', 'gasmasks', 'carpet', 'poster', 'board', 'noticeboard', 'ivy', 'mural', 'picture', 'doorfall', 'mattress', 'rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox', 'winframe']);
+const quiet = new Set(['rebar', 'logseat', 'radio', 'helm', 'guitar', 'capsule', 'cement', 'papers', 'books', 'rubble', 'debris', 'boards', 'bottles', 'toys', 'gasmasks', 'carpet', 'poster', 'board', 'noticeboard', 'ivy', 'mural', 'picture', 'doorfall', 'mattress', 'rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox', 'winframe', 'sash', 'sashbare', 'winbox', 'doorcase']);
 const D = '#6d4c30', D2 = '#5a3d26';
+const CREAM = '#c9c5b6', HANDLE = '#8d8a80';
+/* Стулка вікна: завіси на x = 0, тягнеться до x = w, низ на y = 0. */
+const sash = (w, h, glass) => { w = +w; h = +h; const f = 0.052, d = 0.044; return merge([...[f / 2, w - f / 2].map((x) => P('wood', box(f, h, d), CREAM, [x, h / 2, 0])), ...[f / 2, h - f / 2].map((y) => P('wood', box(w - f * 2, f, d), CREAM, [w / 2, y, 0])), P('wood', box(w - f * 2, 0.03, 0.03), CREAM, [w / 2, h * 0.7, 0]), ...(w > 1.1 ? [P('wood', box(0.03, h - f * 2, 0.03), CREAM, [w / 2, h / 2, 0])] : []),
+  ...[0.16, 0.84].map((k) => P('metal', cyl(0.009, 0.009, 0.09, 8), HANDLE, [0.004, h * k, d / 2])), ...[-1, 1].flatMap((s) => [P('metal', box(0.022, 0.07, 0.008), HANDLE, [w - f / 2, h * 0.45, s * (d / 2 + 0.004)]), P('metal', box(0.075, 0.014, 0.012), HANDLE, [w - f / 2 - 0.026, h * 0.45, s * (d / 2 + 0.02)])]), ...(glass ? [P('glass', box(w - f * 2, h - f * 2, 0.005), '#9fb6b8', [w / 2, h / 2, 0])] : [])]); };
 const EXTRA = {
+    sash: (w, h) => sash(w, h, true), sashbare: (w, h) => sash(w, h, false),
+    // Коробка вікна: у ній ходять стулки, знадвору й зсередини відлив і підвіконня
+    winbox: (w, h, t) => { w = +w; h = +h; t = +t; const f = 0.04; return merge([...[-1, 1].map((s) => P('wood', box(f, h, 0.1), CREAM, [s * (w / 2 - f / 2), 0, 0])), ...[-1, 1].map((s) => P('wood', box(w - f * 2, f, 0.1), CREAM, [0, s * (h / 2 - f / 2), 0])), P('matte', box(w + 0.02, 0.022, t + 0.1), '#a9a79c', [0, -h / 2 + 0.006, 0])]); },
+    // Дверна лутка: одвірки, верх і поріг у товщі стіни, наличник з обох боків
+    doorcase: (w, h, t, inner) => { w = +w; h = +h; t = +t; const f = 0.045, d = t + 0.024, c = inner === '1' ? '#b9b3a0' : '#6a5642', a = 0.075; return merge([...[-1, 1].map((s) => P('wood', box(f, h, d), c, [s * (w / 2 - f / 2), h / 2, 0])), P('wood', box(w - f * 2, f, d), c, [0, h - f / 2, 0]), P('wood', box(w - f * 2, 0.014, Math.min(d, 0.16)), D2, [0, 0.004, 0]),
+      ...[-1, 1].flatMap((z) => [...[-1, 1].map((s) => P('wood', box(a, h + a, 0.014), c, [s * (w / 2 + a / 2 - 0.004), (h + a) / 2, z * (t / 2 + 0.007)])), P('wood', box(w - 0.008, a, 0.014), c, [0, h + a / 2 - 0.004, z * (t / 2 + 0.007)])])]); },
     ruin: (type, seed) => ruined(type, +seed), fallen: (type, seed) => fallen(type, +(seed ?? 0)),
     doorleaf: () => merge([P('wood', box(1, 1, 0.045), D, [0.5, 0.5, 0]), ...[-1, 1].flatMap((s) => [P('wood', box(0.72, 0.32, 0.012), D2, [0.5, 0.74, s * 0.026]), P('wood', box(0.72, 0.36, 0.012), D2, [0.5, 0.27, s * 0.026]), P('metal', box(0.1, 0.012, 0.03), '#a9a08a', [0.9, 0.49, s * 0.05])])]),
     pane: () => merge([P('glass', box(1, 1, 0.006), '#9fb6b8')]), shards: () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.1, -0.5, 0, -0.5, 0.3, 0, 0.5, 0.5, 0, 0.0, 0.5, 0, 0.5, -0.1, 0, 0.5, -0.5, 0, 0.5, -0.25, 0, 0.2, -0.5, 0]), 3)); g.computeVertexNormals(); return merge([P('glass', g, '#9fb6b8')]); },
@@ -182,14 +196,19 @@ export const propGeo = (type) => { if (GEOS[type]) return GEOS[type]; const [nam
 function* details(map, group, lods, note, breakables) {
   const CH = map.zone ? 64 : 90, ROOM = 32, ox = map.ox ?? 0, oz = map.oz ?? 0, sets = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1);
   // room: річ у кімнаті, її видно лише зблизька й на сусідніх поверхах
-  const put = (type, x, y, z, rot, scale = one, brk, after = false, room = false) => { const c = room ? ROOM : CH, k = `${Math.floor(x / c)}|${Math.floor(z / c)}|${type}|${room ? Math.floor(y / 6) : ''}`; if (!sets.has(k)) sets.set(k, []); const m = m4.compose(V(x - ox, y, z - oz), q.setFromAxisAngle(up, rot), scale).clone(); m.brk = brk; m.after = after; sets.get(k).push(m); };
+  const put = (type, x, y, z, rot, scale = one, brk, after = false, room = false, side = 0) => { const c = room ? ROOM : CH, k = `${Math.floor(x / c)}|${Math.floor(z / c)}|${type}|${room ? Math.floor(y / 6) : ''}`; if (!sets.has(k)) sets.set(k, []); const m = m4.compose(V(x - ox, y, z - oz), q.setFromAxisAngle(up, rot), scale).clone(); m.brk = brk; m.after = after; m.side = side; sets.get(k).push(m); };
   for (const p of map.props) if (isFruit(p.type)) put(`fruits:${p.type}`, p.x, p.y, p.z, p.rot, V(p.s, p.s, p.s), `f${p.brk}`); else put(p.type, p.x, p.y, p.z, p.rot, one, p.brk);
   for (const w of map.wells) put('well', w.x, w.y, w.z, hash2(w.x, w.z, 1) * 6, one, w.brk);
   for (const b of map.buildings) {
     const I = b.slim && b.inside, room = (x, z) => !!I && x > I.minX && x < I.maxX && z > I.minZ && z < I.maxZ;
-    for (const p of b.props) if (!p.far) put(p.type, p.x, p.y, p.z, p.rot, one, p.brk, false, !TALL.test(p.type) && room(p.x, p.z) && p.y < b.y + b.h - 0.9);
+    for (const p of b.props) if (!p.far) put(breakables?.[p.brk]?.fixed ? breakables[p.brk].kind : p.type, p.x, p.y, p.z, p.rot, one, p.brk, false, !TALL.test(p.type) && room(p.x, p.z) && p.y < b.y + b.h - 0.9);
     for (const l of b.leaves) put('doorleaf', l.x, l.y, l.z, l.rot + (breakables?.[l.brk]?.shut ? SWING : 0), V(l.w, l.h, 1), l.brk, false, !!l.inner);
-    for (const p of b.panes) { if (p.whole) put('pane', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk); put('shards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk, p.whole); if (p.nailed) put('winboards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); if (b.slim) put('winframe', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); } // друге видно, коли шибку вибито
+    for (const c of b.cases ?? []) put(`doorcase:${c.w.toFixed(3)}:${c.h.toFixed(3)}:${c.t.toFixed(2)}:${+c.inner}`, c.x, c.y, c.z, c.rot, one, undefined, false, c.inner && room(c.x, c.z));
+    for (const p of b.panes) if (p.opens) { // дві стулки в коробці; вибите вікно лишає порожні рами й уламки
+      const o = breakables?.[p.brk], w = (p.w / 2 - 0.043).toFixed(3), h = (p.h - 0.09).toFixed(3); put(`winbox:${p.w.toFixed(3)}:${p.h.toFixed(3)}:${b.slim ? '0.26' : '0.2'}`, p.x, p.y, p.z, p.rot);
+      for (const s of [-1, 1]) { const [x, z, a] = sashAt(p, s, o?.open ? 1 : 0); if (p.whole) put(`sash:${w}:${h}`, x, p.y - p.h / 2 + 0.045, z, a, one, p.brk, false, false, s); const [X, Z, A] = sashAt(p, s, 0); put(`sashbare:${w}:${h}`, X, p.y - p.h / 2 + 0.045, Z, A, one, p.brk, p.whole); }
+      put('shards', p.x, p.y, p.z, p.rot, V(p.w - 0.18, p.h - 0.19, 1), p.brk, p.whole);
+    } else { if (p.whole) put('pane', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk); put('shards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1), p.brk, p.whole); if (p.nailed) put('winboards', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); if (b.slim) put('winframe', p.x, p.y, p.z, p.rot, V(p.w, p.h, 1)); } // друге видно, коли шибку вибито
     if (b.fence) {
       const f = b.fence, L = Math.hypot(f.x1 - f.x0, f.z1 - f.z0), a = -Math.atan2(f.z1 - f.z0, f.x1 - f.x0), wood = f.mat === 'wood', step = wood ? PICKET : PANEL, n = Math.round(L / step), at = (t) => { const x = f.x0 + (f.x1 - f.x0) * t, z = f.z0 + (f.z1 - f.z0) * t; return [x, map.terrain.height(x, z), z]; };
       for (let i = 0; i <= n; i++) { const [x, y, z] = at(i / n), h = hash2(x, z, 4), part = f.parts[Math.min(f.parts.length - 1, Math.floor(i / (wood ? SECTION : 1)))]; if (!wood) { put('cpost', x, y, z, a, one, part.brk); continue; } if (h > 0.07) put('picket', x, y - 0.05, z, a + (h - 0.5) * 0.12, V(1, 0.94 + h * 0.1, 1), part.brk); if (i % 12 === 0) put('post', x, y, z, a); }
@@ -199,8 +218,8 @@ function* details(map, group, lods, note, breakables) {
   yield; decor(map, put); yield;
   const glassSide = glassMats(), rust = RUSTY ??= wreckMats(), groups = new Map(); let made = 0;
   for (const [k, list] of sets) {
-    const [cx, cz, type, level] = k.split('|'), room = level !== '', geo = propGeo(type), im = new THREE.InstancedMesh(geo, type === 'wreck' ? rust : ['pane', 'shards'].includes(type) ? glassSide : propMats, list.length);
-    list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); list.forEach((m, i) => { if (m.brk !== undefined) note(m.brk, im, i, m, true, m.after); }); im.castShadow = !room && !quiet.has(type.split(':')[0]); im.receiveShadow = true; if (type === 'pane') im.renderOrder = 1;
+    const [cx, cz, type, level] = k.split('|'), room = level !== '', geo = propGeo(type), im = new THREE.InstancedMesh(geo, type === 'wreck' ? rust : /^(pane$|shards$|sash:)/.test(type) ? glassSide : propMats, list.length);
+    list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); list.forEach((m, i) => { if (m.brk !== undefined) note(m.brk, im, i, m, true, m.after, m.side); }); im.castShadow = !room && !quiet.has(type.split(':')[0]); im.receiveShadow = true; if (type === 'pane' || type.startsWith('sash:')) im.renderOrder = 1;
     const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier', 'dumpster', 'tvmast', 'gasrun', 'gasup', 'steamrun', 'steamup', 'acunit', 'dish'].includes(type) || /^drying:/.test(type) || /^(sign|ladder|mural|downpipe):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(), crowds = (q2.userData.crowds = []); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], crowds, cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } const q2 = groups.get(g); q2.add(im); q2.userData.crowds.push(new Crowd(im)); if (++made % 24 === 0) yield;
   }
   // Дроти між стовпами провисають
@@ -225,7 +244,7 @@ function decor(map, put) {
         bar(0, p.h / 2 + 0.05, p.w + 0.22, 0.1, 0.035); bar(-p.w / 2 - 0.05, 0, 0.1, p.h, 0.035); bar(p.w / 2 + 0.05, 0, 0.1, p.h, 0.035);
         put('sill', X, p.y - p.h / 2 - 0.02, Z, k > 0 ? rot : rot + Math.PI, V(p.w + 0.26, 1, 1));
       }
-      put('bar', p.x, p.y, p.z, rot, V(0.045, p.h, 0.04)); put('bar', p.x, p.y + p.h * 0.18, p.z, rot, V(p.w, 0.045, 0.04));
+      if (!p.opens) { put('bar', p.x, p.y, p.z, rot, V(0.045, p.h, 0.04)); put('bar', p.x, p.y + p.h * 0.18, p.z, rot, V(p.w, 0.045, 0.04)); }
       const h = hash2(p.x * 3, p.z * 3, 8);
       if (lived && b.type !== 'shop' && p.w < 1.6) { for (const s of [-1, 1]) put('shutter', p.x + nx * 0.1 + rx * s * (p.w / 2 + 0.34), p.y, p.z + nz * 0.1 + rz * s * (p.w / 2 + 0.34), rot, V(1, p.h / 1.05, 1)); if (h > 0.55) put('flowers', p.x + nx * 0.1, p.y - p.h / 2 - 0.13, p.z + nz * 0.1, rot); }
       if (lived && p.y - b.y < 2.2) { const X = p.x - nx * 0.1, Z = p.z - nz * 0.1; if (!b.props.some((q) => Math.hypot(q.x - X, q.z - Z) < 0.95)) put('radiator', X, b.y + 0.1, Z, rot + Math.PI); }
@@ -289,11 +308,13 @@ export class PickSync {
     for (const k of this.gone) if (!bare.has(k)) { this.find(k)?.(k, false); this.gone.delete(k); } for (const k of bare) if (!this.gone.has(k)) { const f = this.find(k); if (f) { f(k, true); this.gone.add(k); } }
   }
 }
+/** Де завіси стулки s (-1 ліва, 1 права) і як її повернуто; k: 0 зачинено, 1 відчинено всередину. */
+export function sashAt(p, s, k) { const f = p.w / 2 - 0.041; return [p.x + Math.cos(p.rot) * s * f, p.z - Math.sin(p.rot) * s * f, p.rot + (s > 0 ? Math.PI : 0) + s * p.inn * k * WINDOWS.swing]; }
 export function* buildPatch(map, ground, breakables, cardsOf) {
   const group = new THREE.Group(), lods = [], ox = map.ox ?? 0, oz = map.oz ?? 0, move = new THREE.Matrix4().makeTranslation(ox, 0, oz); group.position.set(ox, 0, oz); group.add(ground); yield; yield* buildingMeshes(map, group, lods); yield;
   // Де намальовано кожну крихку річ: номер з map.breakables дає список інстансів
   const seen = new Map(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), show = (r, on) => { if (r.im.crowd) { r.im.crowd.set(r.i, on ? r.m : null); return; } r.im.setMatrixAt(r.i, on ? r.m : HIDE); r.im.instanceMatrix.needsUpdate = true; };
-  const note = (id, im, i, m, near, after = false) => { if (id === undefined) return; if (!seen.has(id)) seen.set(id, []); const r = { im, i, m: m.clone(), near, after }; seen.get(id).push(r); if (after) show(r, false); };
+  const note = (id, im, i, m, near, after = false, side = 0) => { if (id === undefined) return; if (!seen.has(id)) seen.set(id, []); const r = { im, i, m: m.clone(), near, after, side }; seen.get(id).push(r); if (after) show(r, false); };
   yield* plants(map, group, lods, note, cardsOf); const cutWires = yield* details(map, group, lods, note, breakables), stumps = new Map();
   const flip = (id, gone, broken) => {
     for (const r of seen.get(id) ?? []) show(r, r.after ? gone : !gone); const o = typeof id === 'string' ? null : breakables[id]; if (isFruit(o?.kind)) flip(`f${id}`, gone);
@@ -301,9 +322,18 @@ export function* buildPatch(map, ground, breakables, cardsOf) {
     if (o?.kind === 'pole') cutWires(broken);
   };
   /** Стулка дверей на своєму місці: k = 0 зачинена, 1 відчинена. */
-  const turn = new THREE.Quaternion(), swing = (o, k) => { const l = o.leaf; for (const r of seen.get(o.id) ?? []) { r.m.compose(V(l.x - ox, l.y, l.z - oz), turn.setFromAxisAngle(V(0, 1, 0), l.rot + SWING * (1 - k)), V(l.w, l.h, 1)); show(r, true); } };
+  const turn = new THREE.Quaternion(), swing = (o, k) => {
+    if (o.pane) { for (const r of seen.get(o.id) ?? []) if (r.side) { const [x, z, a] = sashAt(o.pane, r.side, k); r.m.compose(V(x - ox, o.pane.y - o.pane.h / 2 + 0.045, z - oz), turn.setFromAxisAngle(V(0, 1, 0), a), V(1, 1, 1)); show(r, true); } return; }
+    const l = o.leaf; for (const r of seen.get(o.id) ?? []) { r.m.compose(V(l.x - ox, l.y, l.z - oz), turn.setFromAxisAngle(V(0, 1, 0), l.rot + SWING * (1 - k)), V(l.w, l.h, 1)); show(r, true); } };
   const look = (id) => (seen.get(id) ?? []).filter((r) => r.near && !r.after).map((r) => ({ geo: r.im.geometry, mat: r.im.material, m: move.clone().multiply(r.m) }));
-  return { group, lods, flip, swing, look };
+  /** Меблі полагодили: побита чи перекинута модель поступається цілій. */
+  const mend = (o) => {
+    if (o.born && (o.born.ruin || o.born.fallen) && !(seen.get(o.id) ?? []).some((r) => r.fixed)) {
+      const was = seen.get(o.id) ?? []; for (const r of was) show(r, false); const im = new THREE.InstancedMesh(propGeo(o.kind), propMats, 1), m = new THREE.Matrix4().compose(V(o.x - ox, o.y, o.z - oz), turn.setFromAxisAngle(V(0, 1, 0), o.rot), V(1, 1, 1)); im.castShadow = im.receiveShadow = true; group.add(im); im.updateMatrixWorld(true); seen.set(o.id, [{ im, i: 0, m, near: true, after: false, side: 0, fixed: true }]); im.setMatrixAt(0, m); im.computeBoundingSphere();
+    }
+    flip(o.id, false);
+  };
+  return { group, lods, flip, swing, look, mend };
 }
 export function lodStep(lods, cam, reach) {
   for (const l of lods) {

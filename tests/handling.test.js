@@ -35,7 +35,7 @@ test('прості авто гірші за топові в усьому: роз
 test('двох однакових на ходу авто немає', () => {
   const keys = Object.keys(DRIVE).map((t) => ['drive', 'grip', 'play', 'brake', 'turn', 'quick', 'tread', 'soft'].map((k) => DRIVE[t][k]).join()); assert.equal(new Set(keys).size, keys.length);
 });
-test('на ґрунті колеса трішки буксують, на асфальті ні, а поїхавши, чіпляються', () => {
+test('на ґрунті колеса трішки буксують, а поїхавши, чіпляються', () => {
   for (const t of Object.keys(VEHICLES)) {
     const spin = (way) => { const c = track(t, way); let m = 0; c.go(1.2, 1, 0, () => { m = Math.max(m, c.v.spinout); }); return [m, c]; };
     for (const way of [FIELD, DIRT]) { const [m, c] = spin(way); assert.ok(m > 0.09 && c.v.speed > 1.2, `${t} ${way}: ${m.toFixed(2)}, ${c.v.speed.toFixed(1)}`); }
@@ -93,12 +93,24 @@ test('на швидкості колеса ще помітно повертаю�
     assert.ok(a > 13, `${t}: колеса лише на ${a.toFixed(0)}`); assert.ok(turned > 40, `${t}: за півтори секунди ${turned.toFixed(0)}`);
   }
 });
-test('кут коліс меншає зі швидкістю плавно, без сходинок, і в повороті не стрибає', () => {
+test('кут коліс до сотні повний, далі меншає плавно, і в повороті не стрибає', () => {
   for (const t of Object.keys(VEHICLES)) {
-    let was = helmAt(t, 0); for (let s = 1; s <= 50; s++) { const a = helmAt(t, s); assert.ok(a <= was, `${t} ${s}`); assert.ok(was - a < lockOf(t) * 0.07, `${t}: сходинка на ${s} м/с`); was = a; }
-    assert.ok(helmAt(t, 8.3) > lockOf(t) * 0.6 && helmAt(t, 27.8) < lockOf(t) * 0.4, t);
-    const c = track(t, ROAD); c.until(Math.min(24, VEHICLES[t].max * 0.8)); const sp = c.v.speed; let n = 0, top = 0, dip = 0; c.go(1.5, 0.6, 1, () => { if (n++ > 40) { top = Math.max(top, Math.abs(c.v.steer)); dip = Math.max(dip, top - Math.abs(c.v.steer)); } }); assert.ok(dip < 0.05, `${t}: кермо смикнулось на ${(dip * 57.3).toFixed(1)}`); assert.ok(sp > 15);
+    assert.equal(helmAt(t, 0), lockOf(t)); assert.equal(helmAt(t, 27.7), lockOf(t), `${t}: до 100 км/год кут не ріжеться`);
+    let was = lockOf(t); for (let s = 28; s <= 55; s++) { const a = helmAt(t, s); assert.ok(a <= was && was - a < lockOf(t) * 0.05, `${t}: сходинка на ${s} м/с`); was = a; } assert.ok(helmAt(t, 50) < lockOf(t) * 0.55, t);
+    const c = track(t, ROAD); c.until(Math.min(24, VEHICLES[t].max * 0.8)); let n = 0, top = 0, dip = 0; c.go(1.5, 0.6, 1, () => { if (n++ > 40) { top = Math.max(top, Math.abs(c.v.steer)); dip = Math.max(dip, top - Math.abs(c.v.steer)); } }); assert.ok(dip < 0.05, `${t}: кермо смикнулось на ${(dip * 57.3).toFixed(1)}`); assert.ok(top > lockOf(t) * 0.93, `${t}: на ходу лише ${(top * 57.3).toFixed(0)}`);
   }
+});
+test('поворот сам не гальмує: з газом швидкість лишається, без газу спадає трохи дужче, ніж на прямій', () => {
+  for (const t of Object.keys(VEHICLES)) for (const way of [ROAD, DIRT]) {
+    const sp = Math.min(19.4, VEHICLES[t].max * 0.65), run = (gas, mx) => { const c = track(t, way); c.until(sp); const v0 = Math.hypot(c.v.vx, c.v.vz); c.go(2.5, gas, mx); return Math.hypot(c.v.vx, c.v.vz) / v0; };
+    const on = run(1, 1), off = run(0, 1), line = run(0, 0); assert.ok(on > 0.96, `${t} ${way}: з газом лишилось ${on.toFixed(2)}`); assert.ok(line - off < 0.16, `${t} ${way}: накатом ${off.toFixed(2)}, прямо ${line.toFixed(2)}`);
+  }
+});
+test('різкий старт зриває колеса й на асфальті, а на землі вони буксують довше', () => {
+  for (const t of Object.keys(VEHICLES).filter((k) => !VEHICLES[k].electric)) { const spin = (way, gas) => { const c = track(t, way); let n = 0; c.go(3, gas, 0, () => { if (Math.max(...rubOf(c.v)) > 0.3) n++; }); return n / 60; }; const a = spin(ROAD, 1), d = spin(DIRT, 1); assert.ok(a > 0.08, `${t}: асфальт ${a.toFixed(2)}`); assert.ok(d > 0.8 && d > a, `${t}: ґрунт ${d.toFixed(2)}`); assert.ok(spin(ROAD, 0.4) < a, `${t}: рушив м'яко`); }
+});
+test('саме кермо авто не розганяє: у крутому повороті без газу швидкість лише спадає', () => {
+  for (const t of Object.keys(VEHICLES)) for (const sp of [3, 8, 16]) { const c = track(t, ROAD); c.until(sp); let was = Math.hypot(c.v.vx, c.v.vz), up = 0; c.go(0.5, 0, 1); was = Math.hypot(c.v.vx, c.v.vz); c.go(3, 0, 1, () => { up = Math.max(up, Math.hypot(c.v.vx, c.v.vz) - was); }); assert.ok(up < 0.25, `${t} ${sp}: +${up.toFixed(2)}`); }
 });
 test('у повітрі авто важке: падає швидше за камінь, хилить ніс і не перекидається', () => {
   for (const t of Object.keys(VEHICLES)) {

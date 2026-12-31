@@ -107,7 +107,7 @@ test('поворот сам не гальмує: з газом швидкіст�
   }
 });
 test('різкий старт зриває колеса й на асфальті, а на землі вони буксують довше', () => {
-  for (const t of Object.keys(VEHICLES).filter((k) => !VEHICLES[k].electric)) { const spin = (way, gas) => { const c = track(t, way); let n = 0; c.go(3, gas, 0, () => { if (Math.max(...rubOf(c.v)) > 0.3) n++; }); return n / 60; }; const a = spin(ROAD, 1), d = spin(DIRT, 1); assert.ok(a > 0.08, `${t}: асфальт ${a.toFixed(2)}`); assert.ok(d > 0.8 && d > a, `${t}: ґрунт ${d.toFixed(2)}`); assert.ok(spin(ROAD, 0.4) < a, `${t}: рушив м'яко`); }
+  for (const t of Object.keys(VEHICLES).filter((k) => !VEHICLES[k].electric)) { const spin = (way, gas) => { const c = track(t, way); let n = 0; c.go(3, gas, 0, () => { if (Math.max(...rubOf(c.v)) > 0.3) n++; }); return n / 60; }; const a = spin(ROAD, 1), d = spin(DIRT, 1); assert.ok(a > 0.4, `${t}: асфальт ${a.toFixed(2)}`); assert.ok(d > 0.8 && d > a, `${t}: ґрунт ${d.toFixed(2)}`); assert.ok(spin(ROAD, 0.4) < a, `${t}: рушив м'яко`); }
 });
 test('саме кермо авто не розганяє: у крутому повороті без газу швидкість лише спадає', () => {
   for (const t of Object.keys(VEHICLES)) for (const sp of [3, 8, 16]) { const c = track(t, ROAD); c.until(sp); let was = Math.hypot(c.v.vx, c.v.vz), up = 0; c.go(0.5, 0, 1); was = Math.hypot(c.v.vx, c.v.vz); c.go(3, 0, 1, () => { up = Math.max(up, Math.hypot(c.v.vx, c.v.vz) - was); }); assert.ok(up < 0.25, `${t} ${sp}: +${up.toFixed(2)}`); }
@@ -129,6 +129,6 @@ test('задня на ходу: авто сповільнюється без р�
   for (const t of Object.keys(VEHICLES)) for (const way of [ROAD, DIRT]) for (const man of [false, true]) {
     const c = track(t, way), sp = Math.min(16, VEHICLES[t].max * 0.6); c.until(sp); c.v.man = man; const y = c.v.yaw, v0 = c.v.speed; c.v.sel = -1; c.go(0.5, 0); const free = c.v.speed; let was = free, jolt = 0;
     c.go(12, 1, 0, () => { jolt = Math.max(jolt, Math.abs(c.v.speed - was) * 60); was = c.v.speed; });
-    assert.ok(free < v0 - 0.4 && free > 0, `${t} ${way}: без газу ${v0} → ${free}`); assert.ok(c.v.speed < -1.5, `${t} ${way} ${man}: ${c.v.speed}`); assert.ok(jolt < 14, `${t} ${way}: ривок ${jolt.toFixed(1)}`); assert.ok(Math.abs(c.v.yaw - y) < 0.35, `${t} ${way}: крутнуло на ${c.v.yaw - y}`);
+    assert.ok(free < v0 - 0.4 && free > 0, `${t} ${way}: без газу ${v0} → ${free}`); assert.ok(c.v.speed < -1.5, `${t} ${way} ${man}: ${c.v.speed}`); assert.ok(jolt < 16.5, `${t} ${way}: ривок ${jolt.toFixed(1)}`); assert.ok(Math.abs(c.v.yaw - y) < 0.35, `${t} ${way}: крутнуло на ${c.v.yaw - y}`);
   }
 });

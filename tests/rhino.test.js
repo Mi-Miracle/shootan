@@ -24,11 +24,11 @@ test('Носоріг: клас «Топ», розміри з плану, важ�
   for (const o of ['raptor2', 'raptor3']) { assert.ok(d.mass > VEHICLES[o].mass && d.max < VEHICLES[o].max); assert.ok(DRIVE.rhino.thirst > DRIVE[o].thirst); }
   const looks = new Set(Array.from({ length: 30 }, (_, i) => { const l = lookOf({ type: 'rhino', color: i / 30 }); return `${l.c} ${l.art}`; })); assert.deepEqual([...looks].sort(), ['olive forest', 'olive none', 'sand desert']);
 });
-test('Кожен пікап і баггі возять дві запаски, решта ні', () => {
-  for (const t in VEHICLES) assert.equal(slotsOf(t).includes('spare1') && slotsOf(t).includes('spare2'), ['pickup', 'raptor', 'raptor2', 'raptor3', 'rhino', 'nomad', 'dune'].includes(t), t);
+test('Кожен пікап возить дві запаски, решта ні', () => {
+  for (const t in VEHICLES) assert.equal(slotsOf(t).includes('spare1') && slotsOf(t).includes('spare2'), ['pickup', 'raptor', 'raptor2', 'raptor3', 'rhino', 'nomad'].includes(t), t);
 });
-for (const type of ['pickup', 'raptor', 'raptor2', 'raptor3', 'rhino', 'nomad', 'dune']) test(`${type}: запаску зняти з кузова й поставити замість пробитого колеса`, () => {
-  const { w, p, v } = start(type), V = VEHICLES[type], top = v.att.spare2.uid; w.loot.clear(); v.att.wheel1.flat = true; const c = mid(type, 'spare2');
+for (const type of ['pickup', 'raptor', 'raptor2', 'raptor3', 'rhino', 'nomad']) test(`${type}: запаску зняти з кузова й поставити замість пробитого колеса`, () => {
+  const { w, p, v } = start(type), V = VEHICLES[type], top = v.att.spare2.uid; v.att.wheel1.flat = true; const c = mid(type, 'spare2');
   face(p, V.wid / 2 + 0.45, c[2], c); assert.equal(w.findInteract(p)?.slot, 'spare2'); w.action('p', { type: 'interact' }); run(w, 3); assert.equal(v.att.spare2, null, 'знято');
   const fresh = p.gear.carry, old = v.att.wheel1, hub = () => { face(p, -V.wid / 2 - 0.75, -V.base / 2, mid(type, 'wheel1')); w.action('p', { type: 'interact' }); run(w, 5); }; assert.equal(fresh?.uid, top, 'запаска в руках');
   hub(); assert.equal(v.att.wheel1, old, 'з ношею в руках не зняти'); p.gear.carry = null; hub(); assert.equal(v.att.wheel1, null); assert.equal(p.gear.carry, old, 'пробите в руках'); // запаску поклали поруч

@@ -13,7 +13,7 @@ export const FRAME = {
   raptor3: { up: 0.16, F: -2.42, R: 2.68, hood: [-2.2, -1.28], roof: [-0.38, 0.88], door: [-1.06, 0.95], ax: 1.71, belt: 1.33, num: '77' },
   rhino: { F: -2.7, R: 2.72, hood: [-2.45, -1.56], roof: [-0.85, 0.82], door: [-1.16, 0.8], ax: 1.7, belt: 1.34, num: '40' },
   nomad: { up: 0.08, F: -2.5, R: 2.66, hood: [-2.26, -1.36], roof: [-0.4, 0.9], door: [-1.06, 0.92], ax: 1.65, belt: 1.34, num: '11' },
-  dune: { s: 0.84, up: 0.13, F: -2.95, R: 2.98, hood: [-2.62, -1.76], roof: [-0.5, 0.35], door: [-1.02, 0.22], ax: 1.786, belt: 1.36, num: '404' },
+  dune: { s: 0.84, up: 0.13, F: -2.95, R: 2.98, hood: [-2.55, -1.42], roof: [-0.2, 0.72], door: [-1.05, 0.6], ax: 1.786, belt: 1.36, num: '404' },
   hybrid: { s: 0.87, up: -0.267, F: -2.64, R: 2.64, hood: [-2.24, -1.44], roof: [-0.11, 1.15], door: [-1.03, 1.12], ax: 1.55, belt: 1.4, num: '05' },
   truck: { s: 1.35, up: 0.056, F: -2.58, R: 2.6, hood: [-2.22, -1.2], roof: [-2.22, -1.2], door: [-0.82, 0.86], ax: 1.48, belt: 1.37, num: '502' },
 };
@@ -61,7 +61,7 @@ function words(g, t, x, y, w, h, fill, { edge = null, slant = 0, turn = false } 
 const slab = (g, x, y, w, h, r, fill, edge = null, wd = 0.01) => { g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, r); g.fillStyle = fill; g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = wd; g.stroke(); } };
 /** Відрізки борту [z0, z1] з написами: на правому борті їх обернуто, щоб читалися. Не більше трьох. */
 export function flips(type, art) {
-  const { door, R, ax } = FRAME[type]; if (art === 'police') return [[door[0] + 0.12, door[1] - 0.02], [ax - 0.42, ax + 0.24]]; if (art === 'raid' && type === 'dune') return [[door[0] + 0.02, door[1] + 0.02], [1.5, 2.74]]; if (art === 'rally' || art === 'raid') return [[door[0] + 0.02, door[1] + 0.02], [door[1] + 0.14, R - 0.24]]; return [];
+  const { door, R, ax } = FRAME[type]; if (art === 'police') return [[door[0] + 0.12, door[1] - 0.02], [ax - 0.42, ax + 0.24]]; if (art === 'rally' || art === 'raid') return [[door[0] + 0.02, door[1] + 0.02], [door[1] + 0.14, R - 0.24]]; return [];
 }
 /** Еліпсоїд для рельєфу; union плавно зливає форми. */
 const ell = (x, y, cx, cy, rx, ry, h, a = 0) => { let u = x - cx, v = y - cy; if (a) { const c = Math.cos(a), s = Math.sin(a); [u, v] = [u * c + v * s, v * c - u * s]; } const d = (u / rx) ** 2 + (v / ry) ** 2; return d >= 1 ? 0 : h * Math.sqrt(1 - d); };
@@ -210,23 +210,18 @@ PAINT.rally = (A) => { // білий низ, коса заливка спере�
   A.hood((g) => { for (const [x, k] of A.f.scoop ? [[-0.95, 0.72], [0.95, 0.72]] : [[0, 1]]) { slab(g, x, 0, k, k * 0.98, 0.12 * k, '#fbfbf7', K, 0.035); words(g, num, x, -0.02, 0.86 * k, 0.62 * k, K, { turn: true }); } });
   if (roof !== hood) A.top((g) => { const m = (roof[0] + roof[1]) / 2; g.translate(m, 0); g.transform(0, 1, 1, 0, 0, 0); slab(g, 0, 0, 0.8, 0.62, 0.05, '#fbfbf7', K, 0.02); words(g, num, 0, 0, 0.68, 0.42, K, { turn: true }); });
 };
-/** Пустельний марафон: темний кузов, скісні бірюзові, червоні й білі смуги на носі та кормі, табло з номером і наліпки вигаданих спонсорів. */
+/** Пустельний марафон: хвилі барханів від носа до корми, сонце на капоті, табло з номером і наліпки вигаданих спонсорів. */
 const BACKERS = [['КРУК ОЙЛ', '#17181a', '#f0b62a'], ['МЕРИДІАН', '#f4f1e6', '#1b3f7a'], ['САХАРОК', '#c22418', '#ffffff'], ['СІМ ВІТРІВ', '#1c6b62', '#f4e9c4'], ['ТУШКАН', '#f0b62a', '#17181a'], ['ІСКРА', '#f4f1e6', '#17181a']];
 PAINT.raid = (A) => {
-  const { F, R, num, door } = A.f, K = '#0b0c10', SEA = '#19aec6', HOT = '#e2362a', W1 = '#f2f3ee', own = A.type === 'dune', [[a, b], [c, d]] = flips(A.type, 'raid');
+  const { F, R, num } = A.f, K = '#141517', SUN = '#f0a21e', HOT = '#d8431a', PALE = '#f1ead8', [[a, b]] = flips(A.type, 'raid'), dune = (z, k) => 0.98 + Math.sin(z * 1.55 + k * 1.1) * 0.13 + Math.sin(z * 0.7 + k) * 0.08 - k * 0.095;
   const patch = (g, i, x, y, w, h) => { const [t, bg, ink] = BACKERS[i % BACKERS.length]; slab(g, x, y, w, h, h * 0.14, bg, 'rgba(20,20,20,.5)', 0.004); words(g, t, x, y, w * 0.86, h * 0.54, ink, { slant: 0.1 }); };
-  const slash = (g, x, y0, y1, w, col, k = 0.75) => { const e = (y1 - y0) * k; g.fillStyle = col; g.beginPath(); g.moveTo(x, y0); g.lineTo(x + w, y0); g.lineTo(x + w + e, y1); g.lineTo(x + e, y1); g.fill(); };
-  const rain = (g, x0, x1, y0, y1, n, cols, dir = 1) => { for (let i = 0; i < n; i++) { const h = A.rnd(0.08, 0.3) * (y1 - y0) * 1.6, y = A.rnd(y0, y1 - h * 0.6), t = A.rnd(0, 1) ** 1.5; slash(g, dir > 0 ? mix(x0, x1, t) : mix(x1, x0, t), y, y + h, A.rnd(0.03, 0.11), cols[i % cols.length]); } };
-  const night = 'rgba(6,12,32,.8)';
   A.side((g) => {
-    g.fillStyle = night; g.fillRect(F, 0, R - F, 3); rain(g, F - 0.1, F + 1.15, 0.6, 1.3, 34, [SEA, W1, HOT, SEA, K]); rain(g, R - 1.5, R, 0.5, 1.75, 30, [SEA, HOT, SEA, K], -1);
-    g.fillStyle = K; g.beginPath(); g.moveTo(door[0] + 0.5, 0); g.lineTo(door[0] + 0.8, 0.74); g.lineTo(door[1] + 0.3, 0.8); g.lineTo(door[1] + 0.95, 1.25); g.lineTo(R, 1.05); g.lineTo(R, 0); g.fill(); g.strokeStyle = HOT; g.lineWidth = 0.02; g.beginPath(); g.moveTo(door[0] + 0.6, 0.74); g.lineTo(door[1] + 0.3, 0.82); g.lineTo(door[1] + 0.95, 1.27); g.stroke();
-    const pw = Math.min(0.62, (b - a) * 0.46), px = a + pw / 2 + 0.04, py = 0.985; slab(g, px, py, pw, 0.42, 0.03, '#f4b320', K, 0.016); g.fillStyle = K; g.fillRect(px - pw / 2 + 0.01, py - 0.2, pw - 0.02, 0.09); words(g, 'МАРАФОН', px, py - 0.155, pw * 0.8, 0.06, '#fff'); words(g, num, px, py + 0.05, pw * 0.86, 0.28, K);
-    const x0 = px + pw / 2 + 0.04, x1 = b - 0.03, w = x1 - x0; for (let i = 0; i < 4; i++) patch(g, i, x0 + w / 2, 1.15 - i * 0.11, w, 0.096);
-    if (own) words(g, 'БАРХАН', (c + d) / 2, 1.475, (d - c) * 0.94, 0.27, W1, { edge: K, slant: 0.16 });
+    [PALE, SUN, HOT, K].forEach((col, k) => { g.fillStyle = col; g.beginPath(); g.moveTo(F, 0); for (let i = 0; i <= 90; i++) { const z = mix(F, R, i / 90); g.lineTo(z, dune(z, k)); } g.lineTo(R, 0); g.fill(); });
+    const pw = (b - a) * 0.46, px = a + pw / 2 + 0.05, py = 1.0; slab(g, px, py, pw, 0.56, 0.05, '#fbfaf5', K, 0.018); g.fillStyle = HOT; g.fillRect(px - pw / 2 + 0.01, py + 0.16, pw - 0.02, 0.1); words(g, 'МАРАФОН', px, py + 0.21, pw * 0.8, 0.06, '#fff'); words(g, num, px, py - 0.065, pw * 0.86, 0.33, K);
+    const x0 = px + pw / 2 + 0.05, x1 = b - 0.04, w = x1 - x0; for (let i = 0; i < 4; i++) patch(g, i, x0 + w / 2, 1.2 - i * 0.125, w, 0.108);
   });
-  A.top((g) => { g.fillStyle = night; g.fillRect(F, -2, R - F, 4); for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const z = i < 15 ? A.rnd(F, F + 1.1) : A.rnd(R - 1.3, R - 0.1), x = s * A.rnd(0.45, 1), l = A.rnd(0.12, 0.4); g.fillStyle = [SEA, HOT, W1, SEA][i % 4]; g.beginPath(); g.moveTo(z, x); g.lineTo(z + 0.07, x); g.lineTo(z + 0.07 + l * 0.8, x - s * l * 0.5); g.lineTo(z + l * 0.8, x - s * l * 0.5); g.fill(); } });
-  A.hood((g) => { slab(g, 0, 0.05, 0.9, 0.62, 0.05, '#f4b320', K, 0.03); words(g, num, 0, 0.05, 0.76, 0.44, K, { turn: true }); });
+  A.top((g) => { [[0.5, SUN], [0.58, HOT]].forEach(([x, col]) => { g.strokeStyle = col; g.lineWidth = 0.07; for (const s of [-1, 1]) { g.beginPath(); for (let i = 0; i <= 80; i++) { const z = mix(F, R, i / 80); g.lineTo(z, s * (x + Math.sin(z * 1.55) * 0.07)); } g.stroke(); } }); });
+  A.hood((g) => { for (let i = 0; i < 15; i++) { const t = Math.PI * (i + 0.5) / 15; g.save(); g.translate(0, -0.35); g.rotate(t); g.fillStyle = i % 2 ? HOT : SUN; g.beginPath(); g.moveTo(0.4, -0.035); g.lineTo(1.15, -0.1); g.lineTo(1.15, 0.1); g.lineTo(0.4, 0.035); g.fill(); g.restore(); } slab(g, 0, -0.18, 1.0, 0.72, 0.1, '#fbfaf5', K, 0.035); words(g, num, 0, -0.18, 0.86, 0.5, K, { turn: true }); });
 };
 /** Армійські плями з рваним краєм: шари [колір, поріг, розмір плям], кожен наступний поверх. */
 const camo = (A, layers) => A.both((z, q, top) => { let c = null; layers.forEach(([hex, edge, size], i) => { const u = z * size + i * 13.7 + (top ? 5.3 : 0), v = (top ? Math.abs(q) + 1.6 : 2.6 - q) * size * 1.5, n = fbm(u + (noise(u * 6, v * 6) - 0.5) * 0.3, v, 3); if (n > edge) c = hex; }); return c && [...c, 1]; }, 1);

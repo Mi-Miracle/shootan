@@ -44,7 +44,7 @@ export const PORTS = {
   raptor: { battery: [0.6, 1.1, -1.555], water: [0.18, 1.134, -2.526], oil: [0.05, 1.082, -1.84], fuel: [0.99, 1.118, 2.53] }, raptor2: { battery: [0.6, 1.235, -1.54], water: [0.18, 1.261, -2.518], oil: [0.05, 1.209, -1.83], fuel: [1.02, 1.198, 2.575] },
   raptor3: { battery: [0.6, 1.316, -1.401], water: [0.18, 1.322, -2], oil: [0.05, 1.27, -1.453], fuel: [0.947, 1.278, 2.2] },
   rhino: { battery: [0.6, 1.141, -1.639], water: [0.18, 1.137, -2.318], oil: [0.05, 1.085, -1.731], fuel: [0.954, 1.11, 2.4] },
-  nomad: { battery: [0.6, 1.193, -1.435], water: [0.18, 1.216, -2.095], oil: [0.05, 1.164, -1.518], fuel: [0.909, 1.224, 2.185] },
+  nomad: { battery: [0.6, 1.193, -1.435], water: [0.18, 1.216, -2.095], oil: [0.05, 1.164, -1.518], fuel: [0.914, 1.225, 2.26] },
   coach: { water: [0.3, 1.12, -3.2], oil: [-0.3, 1.12, -3.2], fuel: [1.063, 1.19, 2.45] }, hybrid: { battery: [0.6, 0.804, -1.371], fuel: [0.854, 0.748, 1.64] }, truck: { water: [0.3, 1.66, -3.329], oil: [-0.3, 1.66, -3.329], fuel: [1.213, 1.79, 2.89] },
 };
 /**
@@ -168,9 +168,8 @@ export function mountTrouble(v, slot, part, putting) {
   if (v.driver !== null || Object.keys(v.riders ?? {}).length || Math.abs(v.speed) > 0.5) return 'Спершу зупини авто й вийди';
   if (putting && v.att[slot]) return 'Спершу зніми стару деталь';
   if (putting && isChair(slot) && v.att[`bay_${slot}`]) return 'Спершу забери те, що стоїть на місці крісла';
-  if (/^spare\d/.test(slot)) { // запаски в кузові: місце ділять зі скринями, лежачі знімають згори
+  if (/^spare\d/.test(slot)) { // запаски в кузові: місце ділять зі скринями
     if (putting && spareClash(v, slot)) return 'Спершу забери з кузова те, що стоїть на цьому місці';
-    if (bedSpares(v.type).flat && slot === (putting ? 'spare2' : 'spare1') && !!has(putting ? 'spare1' : 'spare2') !== putting) return putting ? 'Спершу поклади нижню запаску' : 'Спершу зніми верхню запаску';
   }
   if (putting && part.on && !has(part.on)) return 'Спершу постав двигун';
   if (!putting && slot === 'engine' && (has('carb') || has('gen'))) return 'Спершу зніми карбюратор і генератор';

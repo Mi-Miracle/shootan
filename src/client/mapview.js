@@ -40,13 +40,13 @@ export class MapView {
   clamp() { this.c = this.c.map((v) => Math.max(-this.H, Math.min(this.H, v))); }
   world(e) { const b = this.cv.getBoundingClientRect(); return [(e.clientX - b.left - this.W / 2) / this.s + this.c[0], (e.clientY - b.top - this.T / 2) / this.s + this.c[1]]; }
   square(x, z) { const i = Math.floor((x + this.H) / this.Q), j = Math.floor((z + this.H) / this.Q), n = Math.ceil(this.S / this.Q); return i < 0 || j < 0 || i >= n || j >= n ? 'за межами' : `${LET[i]}${j + 1}`; }
-  /** Основа великої мапи: ліси, вода, рельєф. Дороги й будинки домальовує draw, щоб були чіткі на будь-якому збільшенні. */
+  /** Основа великої мапи: ліси, вода, рельєф із горизонталями через кожні 20 м. Дороги й будинки домальовує draw, щоб були чіткі на будь-якому збільшенні. */
   paintZone(map) {
-    const c = document.createElement('canvas'), n = 1024, m = 257, H = map.terrain.rough(m), k = this.S / n; c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), D = im.data;
+    const c = document.createElement('canvas'), n = 1024, m = 513, H = map.terrain.rough(m), k = this.S / n; c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), D = im.data;
     const at = (x, y) => { const X = Math.min(m - 1.001, x / n * (m - 1)), Y = Math.min(m - 1.001, y / n * (m - 1)), i = X | 0, j = Y | 0, a = X - i, b = Y - j, q = j * m + i; return (H[q] * (1 - a) + H[q + 1] * a) * (1 - b) + (H[q + m] * (1 - a) + H[q + m + 1] * a) * b; };
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const i = (y * n + x) * 4, X = (x + 0.5) * k - this.H, Z = (y + 0.5) * k - this.H, h = at(x, y), l = Math.max(-26, Math.min(22, (h - at(Math.max(0, x - 2), Math.max(0, y - 2))) * 7)), f = woods(X, Z), r = redness(X, Z);
-      D[i] = 214 - f * 46 + r * 34 + l; D[i + 1] = 206 - f * 18 - r * 44 + l; D[i + 2] = 172 - f * 44 - r * 28 + l; D[i + 3] = 255;
+      const i = (y * n + x) * 4, X = (x + 0.5) * k - this.H, Z = (y + 0.5) * k - this.H, h = at(x, y), l = Math.max(-30, Math.min(22, (h - at(Math.max(0, x - 2), Math.max(0, y - 2))) * 2.6)), line = h > 4 && (Math.floor(h / 20) !== Math.floor(at(Math.min(n - 1, x + 1), y) / 20) || Math.floor(h / 20) !== Math.floor(at(x, Math.min(n - 1, y + 1)) / 20)) ? 22 : 0, f = woods(X, Z), r = redness(X, Z);
+      D[i] = 214 - f * 46 + r * 34 + l - line; D[i + 1] = 206 - f * 18 - r * 44 + l - line * 1.3; D[i + 2] = 172 - f * 44 - r * 28 + l - line * 1.5; D[i + 3] = 255;
     }
     g.putImageData(im, 0, 0); return c;
   }

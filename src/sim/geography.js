@@ -1,4 +1,5 @@
 import { clamp, fbm, lerp, noise2, smoothstep } from './rng.js';
+import { Relief } from './relief.js';
 
 /*
  * Зона відчуження в масштабі 1:1. Початок координат: 51.325° пн. ш., 30.15° сх. д.; x на схід, z на південь, метри.
@@ -106,7 +107,7 @@ export const zoneRoads = () => LINES.map(({ kind, w, raw }) => ({ kind, w, pts: 
 const near = (px, pz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t); };
 const touches = (a, b, m, x0, z0, x1, z1) => Math.min(a[0], b[0]) - m < x1 && Math.max(a[0], b[0]) + m > x0 && Math.min(a[1], b[1]) - m < z1 && Math.max(a[1], b[1]) + m > z0;
 
-/** Рельєф Полісся: рахується плитками 256 м тоді, коли до них дійшла черга. */
+/** Рельєф Полісся: рахується плитками 256 м тоді, коли до них дійшла черга. Спершу земля майже пласка, на ній складається план споруд; далі raise() додає пагорби (relief.js). */
 export class ZoneTerrain {
   constructor(cfg, places, roads) {
     this.size = cfg.size; this.half = cfg.size / 2; this.seed = cfg.seed; this.chunk = cfg.chunk; this.cell = 4; this.cells = cfg.chunk / 4; this.n = cfg.size / cfg.chunk; this.tiles = new Map();
@@ -115,6 +116,13 @@ export class ZoneTerrain {
     this.last = null; this.lastKey = -1; this.dens = new Map();
     for (const p of places) p.y = this.at(p.x, p.z);
   }
+  /** Підіймає пагорби: викликати один раз, коли план Зони готовий. Після цього ноги, колеса й будинки стоять уже на новій землі. */
+  raise(places, structs) {
+    for (const q of RIVERS) q.line ??= smooth(q.pts, 120); this.relief = new Relief({ seed: this.seed, half: this.half, places, structs, roads: this.roads, rivers: RIVERS, pond: { a: POND.a, b: POND.b, w: POND.w }, decks: BRIDGES });
+    this.bits = new Map(); this.tiles.clear(); this.lastKey = -1; for (const p of places) p.y = this.at(p.x, p.z);
+  }
+  /** Виконує f на давній пласкій землі: так читають збереження, зроблені до пагорбів. */
+  flat(f) { const { relief, tiles, dens } = this; this.relief = null; this.tiles = new Map(); this.dens = new Map(); this.lastKey = -1; try { return f(); } finally { Object.assign(this, { relief, tiles, dens, lastKey: -1 }); } }
   /** Розкопане під землею (denOf із dens.js): за ділянками. Викликати, коли план Зони готовий. */
   dig(list) { for (const d of list) { const k = this.keyOf(d.s.x, d.s.z); if (!this.dens.has(k)) this.dens.set(k, []); this.dens.get(k).push(d); } }
   keyOf(x, z) { return Math.floor((z + this.half) / this.chunk) * this.n + Math.floor((x + this.half) / this.chunk); }
@@ -132,13 +140,14 @@ export class ZoneTerrain {
     return { segs, rivers, flats: this.flats.filter((f) => f.x - f.w - f.m < x1 && f.x + f.w + f.m > x0 && f.z - f.d - f.m < z1 && f.z + f.d + f.m > z0), pond: touches(POND.a, POND.b, POND.w + 60, x0, z0, x1, z1), decks: BRIDGES.filter((b) => b.x0 - 60 < x1 && b.x1 + 60 > x0 && b.z0 - 60 < z1 && b.z1 + 60 > z0) };
   }
   /** Точна висота землі (без мосту) у точці. F: заздалегідь відібрані об'єкти. */
-  at(x, z, F = this.all, fast = false) {
+  at(x, z, F = this.relief ? this.bit(x, z) : this.all, fast = false) {
+    const L = this.relief, up = L ? (fast ? L.open(x, z, true) : L.at(x, z)) : 0, wet = L ? L.wet : 1;
     const s = this.seed, big = 4.6 + fbm(x / 1700, z / 1700, s, 2) * 9.5;
     let calm = 1; if (!fast) for (const [a, b, w] of F.segs) { const d = near(x, z, a, b); if (d < w + 30) calm = Math.min(calm, smoothstep(w + 2, w + 30, d)); }
     let flat = 0, y = big; for (const f of F.flats) { const d = Math.max(Math.abs(x - f.x) - f.w, Math.abs(z - f.z) - f.d), k = smoothstep(f.m, 0, d); if (k > flat) { flat = k; y = f.y ?? big; } }
     let h = big; const k = calm * (1 - flat);
-    if (k > 0) { h += (fbm(x / 210, z / 210, s + 9, 3) - 0.46) * 11 * k; const m = noise2(x / 330, z / 330, s + 31); if (m > 0.84) h -= (m - 0.84) / 0.16 * 13 * k; }
-    h = lerp(h, y, flat); if (h < 3.4 && k < 1) h = lerp(3.4, h, k);
+    if (k > 0) { h += (fbm(x / 210, z / 210, s + 9, 3) - 0.46) * 11 * k; const m = noise2(x / 330, z / 330, s + 31); if (m > 0.84) h -= (m - 0.84) / 0.16 * 13 * k * wet; }
+    h = lerp(h, y, flat); if (h < 3.4 && k < 1) h = lerp(3.4, h, k); if (up) h = Math.max(h + up, Math.min(h, 3.2)); // яр не глибший за рівень води
     if (F.pond) { const d = near(x, z, POND.a, POND.b) + (noise2(x / 160, z / 160, s + 3) - 0.5) * 60; h = lerp(-5, Math.max(h, 4.5), smoothstep(POND.w, POND.w + 26, d)); }
     for (const [a, b, w0] of F.rivers) { const d = near(x, z, a, b), w = w0 * (0.85 + noise2(x / 140, z / 140, s + 5) * 0.3); if (d < w + 60) h = Math.min(h, lerp(-4, h, smoothstep(w * 0.75, w + (w0 > 50 ? 55 : 16), d))); }
     for (const b of F.decks) { // насип підводить дорогу до мосту
@@ -147,6 +156,7 @@ export class ZoneTerrain {
     }
     return h;
   }
+  bit(x, z) { const i = Math.floor(x / 512), j = Math.floor(z / 512), k = j * 4096 + i; let F = this.bits.get(k); if (!F) this.bits.set(k, F = this.feats(i * 512, j * 512, i * 512 + 512, j * 512 + 512)); return F; }
   /** Груба сітка n × n на всю Зону: великі форми й вода, без насипів під дорогами. */
   rough(n) {
     const out = new Float32Array(n * n), s = this.size / (n - 1), K = 16, roads = this.roads; this.roads = [];
@@ -157,7 +167,7 @@ export class ZoneTerrain {
     const key = cz * this.n + cx; if (key === this.lastKey) return this.last;
     let t = this.tiles.get(key);
     if (!t) {
-      const x0 = cx * this.chunk - this.half, z0 = cz * this.chunk - this.half, n = this.cells + 1, F = this.feats(x0, z0, x0 + this.chunk, z0 + this.chunk); t = new Float32Array(n * n);
+      const x0 = cx * this.chunk - this.half, z0 = cz * this.chunk - this.half, n = this.cells + 1, F = this.relief ? this.bit(x0 + 1, z0 + 1) : this.feats(x0, z0, x0 + this.chunk, z0 + this.chunk); t = new Float32Array(n * n);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) t[j * n + i] = this.at(x0 + i * 4, z0 + j * 4, F);
       for (const p of PITS) for (let j = Math.max(0, (p.z - p.r - z0) / 4); j <= Math.min(n - 1, (p.z + p.r - z0) / 4); j++) for (let i = Math.max(0, (p.x - p.r - x0) / 4); i <= Math.min(n - 1, (p.x + p.r - x0) / 4); i++) t[j * n + i] -= p.deep;
       t.decks = F.decks.length ? F.decks : null; this.tiles.set(key, t); if (this.tiles.size > 220) for (const k of [...this.tiles.keys()].slice(0, 60)) this.tiles.delete(k);

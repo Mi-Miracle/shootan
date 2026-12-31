@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { ZoneMap } from '../src/sim/zone.js';
 import { TICK } from '../src/sim/config.js';
-import { isLeaf, pushLeaf, settleDoors } from '../src/sim/doors.js';
+import { SWING, isLeaf, pushLeaf, settleDoors } from '../src/sim/doors.js';
 import { makeZombie } from '../src/sim/zombies.js';
 
 const map = new ZoneMap(), town = map.places.find((q) => q.kind === 'town') ?? map.places[0];
 const fresh = () => { const w = new World({ map, seed: 7 }), p = w.addPlayer(1); w.life.visit(town.x, town.z); w.storm.t = 1e9; w.zombies = []; w.animals = []; p.cheat = { god: true, ghost: true }; return [w, p]; };
-const n = (o) => { const r = o.leaf.rot + 1.75; return [Math.sin(r), Math.cos(r)]; }, mid = (o) => [(o.box.minX + o.box.maxX) / 2, (o.box.minZ + o.box.maxZ) / 2];
+const n = (o) => { const r = o.leaf.rot + SWING; return [Math.sin(r), Math.cos(r)]; }, mid = (o) => [(o.box.minX + o.box.maxX) / 2, (o.box.minZ + o.box.maxZ) / 2];
 /** Стати перед стулкою й дивитися на неї. */
 const face = (p, o, d = 1.1, s = 1) => { const [nx, nz] = n(o), [x, z] = mid(o); Object.assign(p, { x: x + nx * d * s, z: z + nz * d * s, y: o.leaf.y + 0.02, yaw: Math.atan2(nx * s, nz * s), pitch: 0, vx: 0, vy: 0, vz: 0, grounded: true, vehicle: null }); };
 const free = (o) => { const [nx, nz] = n(o), [x, z] = mid(o); return [1, -1].every((s) => map.col.clear(x + nx * 0.1 * s, o.y, z + nz * 0.1 * s, x + nx * 1.4 * s, o.y, z + nz * 1.4 * s) && !map.col.near(x + nx * s, z + nz * s, 0.35).some((c) => (c.cyl ? Math.hypot(c.x - x - nx * s, c.z - z - nz * s) < c.r + 0.3 : c.minX < x + nx * s + 0.3 && c.maxX > x + nx * s - 0.3 && c.minZ < z + nz * s + 0.3 && c.maxZ > z + nz * s - 0.3) && c.maxY > o.leaf.y + 0.5 && c.minY < o.leaf.y + 1.6)); };

@@ -6,7 +6,7 @@ import { ITEMS } from './items.js';
  */
 const USE = { food: 'eat', drink: 'eat', medical: 'dress' }, ACT = {
   reload: 'reload', eject: 'reload', unjam: 'reload', rounds: 'craft', check: 'craft', craft: 'craft', lid: 'craft', cap: 'craft', cells: 'craft', paint: 'craft', wrench: 'craft',
-  wheel: 'kneel', build: 'kneel', raise: 'kneel', skin: 'kneel', trap: 'kneel', disarm: 'kneel', unsnag: 'kneel', dig: 'dig', open: 'open', fluid: 'pour',
+  wheel: 'kneel', build: 'kneel', raise: 'kneel', mend: 'kneel', skin: 'kneel', trap: 'kneel', disarm: 'kneel', unsnag: 'kneel', dig: 'dig', open: 'open', fluid: 'pour',
 };
 export function deedOf(p) {
   const a = p.action; if (!a) return p.shove ? 'push' : undefined; if (a.type === 'use') return USE[ITEMS[a.item]?.kind] ?? 'craft';

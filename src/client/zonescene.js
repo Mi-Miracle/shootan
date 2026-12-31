@@ -136,7 +136,7 @@ export function buildZone(map, scene, renderer, sky) {
     const near = [[bars, RAIL.bar], [ties, RAIL.tie]].map(([l, mat]) => { const im = new THREE.InstancedMesh(RAIL.box, mat, l.length); l.forEach((x, i) => im.setMatrixAt(i, x)); im.computeBoundingSphere(); im.receiveShadow = true; group.add(im); return im; }); return near;
   };
 
-  let world = null, seenBroken = 0, work = null, reach = 1; const water = makeWater(scene, time, 16000), grass = new Grass(map, scene, time);
+  let world = null, seenBroken = new Set(), mends = new Map(), work = null, reach = 1; const water = makeWater(scene, time, 16000), grass = new Grass(map, scene, time);
   const drop = (ci) => { const p = patches.get(ci); patches.delete(ci); flag[ci] = 0; done.needsUpdate = true; if (!p.group) return; scene.remove(p.group); p.group.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); if (o.geometry.userData.own) o.geometry.dispose(); } else if (o.isMesh || o.isLineSegments) { if (o.geometry !== propGeo('stump')) o.geometry.dispose(); if (o.road) { o.road.dispose(); o.material.dispose(); } } }); };
   function* assemble(ch) {
     const g = ground(ch); yield; const p = yield* buildPatch(ch, g, map.breakables, cards); rails(ch, p.group); for (const o of ch.breakables) if (world?.broken.has(o.id)) p.flip(o.id, true, world.broken); if (world) for (const k of picks.gone) if (Math.floor(+k.slice(1) / 16384) === ch.ci) p.flip(k, true); lodStep(p.lods, eye, reach); p.group.updateMatrixWorld(true); p.group.updateMatrixWorld = () => {}; return p; // нерухоме: матриць більше не чіпаємо
@@ -153,14 +153,15 @@ export function buildZone(map, scene, renderer, sky) {
   };
   const picks = new PickSync((k) => patches.get(Math.floor(+k.slice(1) / 16384))?.flip);
   const sync = (w) => {
-    if (w !== world) { picks.reset(); world = w; for (const ci of [...patches.keys()]) drop(ci); work = null; seenBroken = 0; }
-    if (seenBroken !== w.broken.size) { let i = 0; for (const id of w.broken) if (i++ >= seenBroken) patches.get(Math.floor(id / 16384))?.flip(id, true, w.broken); seenBroken = w.broken.size; }
+    if (w !== world) { picks.reset(); world = w; for (const ci of [...patches.keys()]) drop(ci); work = null; seenBroken.clear(); mends = new Map(w.mended); }
+    for (const [id, n] of w.mended) if (mends.get(id) !== n) { mends.set(id, n); seenBroken.delete(id); const o = map.breakables[id]; if (o) patches.get(Math.floor(id / 16384))?.mend(o); } // полагоджене
+    if (seenBroken.size !== w.broken.size) for (const id of w.broken) if (!seenBroken.has(id)) { seenBroken.add(id); patches.get(Math.floor(id / 16384))?.flip(id, true, w.broken); }
     picks.update(w); doors(w);
   };
   // Двері, яких хтось торкався: стулка плавно йде до свого місця
   let doorAt = 0; const doors = (w) => {
     const now = performance.now(), dt = Math.min(0.1, (now - doorAt) / 1000); doorAt = now;
-    for (const [id, open] of w.doors) { const p = patches.get(Math.floor(id / 16384)); if (!p) continue; const A = (p.doorK ??= new Map()), was = A.get(id), o = map.breakables[id]; if (!o?.leaf || was === open || w.broken.has(id)) continue; const from = was ?? 1 - open, k = open > from ? Math.min(1, from + dt * 2.6) : Math.max(0, from - dt * 3.2); A.set(id, k); p.swing(o, k * k * (3 - 2 * k)); }
+    for (const [id, open] of w.doors) { const p = patches.get(Math.floor(id / 16384)); if (!p) continue; const A = (p.doorK ??= new Map()), was = A.get(id), o = map.breakables[id]; if ((!o?.leaf && !o?.pane) || was === open || w.broken.has(id)) continue; const from = was ?? 1 - open, k = open > from ? Math.min(1, from + dt * 2.6) : Math.max(0, from - dt * 3.2); A.set(id, k); p.swing(o, k * k * (3 - 2 * k)); }
   };
   const look = (id) => patches.get(Math.floor(id / 16384))?.look(id) ?? [];
   const update = (cam) => {

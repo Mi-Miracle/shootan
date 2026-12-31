@@ -16,8 +16,8 @@ export function nailUp(buildings) {
   } return out;
 }
 
-/** Чи шибка пускає небо: вибита (або від початку порожня) й не забита дошками. */
-const gap = (world, q) => !(q.whole && !world.broken.has(q.brk)) && !world.boarded?.(q);
+/** Чи вікно пускає небо: вибите (або від початку порожнє) чи відчинене й не забите дошками. */
+const gap = (world, q) => !(q.whole && !world.broken.has(q.brk) && world.doors?.get(q.brk) !== 1) && !world.boarded?.(q);
 
 /** Скільки неба дістає до точки в будинку b: RIFT.bare, якщо над головою нема даху, інакше те, що світить крізь вікна. y: рівень ніг. */
 export function skyIn(world, b, x, y, z) {
@@ -40,7 +40,7 @@ export function safeSpot(world, b) {
 
 /** Найближче укриття серед складених ділянок: { x, z, d, b } (x, z: двері), або null. На одну заграву кожен будинок рахуємо раз. */
 export function nearestShelter(world, x, z, far = 700) {
-  const S = world.storm, memo = S && world.shelters?.n === S.n && world.shelters.v === world.broken.size + world.forts.length ? world.shelters : (world.shelters = { n: S?.n, v: world.broken.size + world.forts.length, m: new Map() });
+  const S = world.storm, memo = S && world.shelters?.n === S.n && world.shelters.v === world.broken.size + world.forts.length + (world.vents ?? 0) * 1e6 ? world.shelters : (world.shelters = { n: S?.n, v: world.broken.size + world.forts.length + (world.vents ?? 0) * 1e6, m: new Map() });
   const list = []; for (const b of world.map.rooms ?? world.map.buildings) { if (!b.inside || !(b.doors.length || b.hatch)) continue; let d = Infinity, at = null; for (const q of b.hatch ? [{ ox: b.hatch.x, oz: b.hatch.z }] : b.doors) { const l = Math.hypot(q.ox - x, q.oz - z); if (l < d) { d = l; at = q; } } if (d < far) list.push({ b, d, x: at.ox, z: at.oz }); }
   for (const o of list.sort((a, b) => a.d - b.d)) { if (!memo.m.has(o.b)) memo.m.set(o.b, !!safeSpot(world, o.b)); if (memo.m.get(o.b)) return o; } return null;
 }

@@ -1,6 +1,7 @@
 import { doorCols } from './doors.js';
 import { adopt, placeOrchard, sowWild } from './wild.js';
-import { BREAK, WORLD, LOOT } from './config.js';
+import { canOpen, inward } from './windows.js';
+import { BREAK, DOORS, WORLD, LOOT } from './config.js';
 import { SAFES, placeStores } from './boxes.js';
 import { Terrain } from './terrain.js';
 import { Colliders } from './physics.js';
@@ -59,6 +60,7 @@ export class Builder {
   }
   // Стіна вздовж осі x або z з отворами {at, w, y0, y1}
   wall(axis, fixed, from, to, h, holes, mat, t = 0.2) {
+    if (axis === 'z' && t === 0.2) { from -= 0.1; to += 0.1; } // зовнішні кути без виїмок: крізь них просвічувало сонце
     const seg = (a, b, y0, y1) => {
       if (b - a < 0.01 || y1 - y0 < 0.01) return;
       const m = (a + b) / 2;
@@ -68,15 +70,17 @@ export class Builder {
     let cur = from;
     for (const o of [...holes].sort((p, q) => p.at - q.at)) {
       const a = o.at - o.w / 2, b = o.at + o.w / 2;
-      seg(cur, a, 0, h); seg(a, b, 0, o.y0); seg(a, b, o.y1, h);
+      seg(cur, a, 0, h); if (o.y0) seg(a - 0.004, b + 0.004, 0, o.y0); seg(a - 0.004, b + 0.004, o.y1, h);
       if (o.y0 > 0) this.frame(axis, fixed, o);
-      if (o.door) { // прочинені двері: тільки вигляд
-        const [x, z] = axis === 'x' ? [a + 0.03, fixed] : [fixed, a + 0.03], [wx, wz] = this.rotXZ(x, z);
-        this.b.leaves.push({ x: wx, y: this.b.y + 0.1, z: wz, rot: this.b.rot * Math.PI / 2 + (axis === 'x' ? 0 : -Math.PI / 2) - 1.75, w: o.w - 0.06, h: 2.08 });
-      }
+      if (!o.y0 && o.w <= 1.7) this.doorway(axis, fixed, o, 0.1, o.y1 - 0.1, t, o.door && {});
       cur = b;
     }
     seg(cur, to, 0, h);
+  }
+  /** Дверний проріз: лутка (малює scenery.js за b.cases) і стулка точно в неї. y: підлога, h: висота отвору від неї, leaf: ознаки стулки або нічого. */
+  doorway(axis, fixed, o, y, h, t, leaf) {
+    const at = (u) => (axis === 'x' ? this.rotXZ(u, fixed) : this.rotXZ(fixed, u)), turn = this.b.rot * Math.PI / 2, k = DOORS.case, [x, z] = at(o.at); (this.b.cases ??= []).push({ x, y: this.b.y + y, z, rot: turn + (axis === 'x' ? 0 : Math.PI / 2), w: o.w, h, t, inner: !o.door });
+    if (leaf) { const [hx, hz] = at(o.at - o.w / 2 + k); this.b.leaves.push({ x: hx, y: this.b.y + y + 0.012, z: hz, rot: turn + (axis === 'x' ? 0 : -Math.PI / 2) - DOORS.swing, w: o.w - k * 2, h: h - k - 0.016, ...leaf }); }
   }
   frame(axis, fixed, o) {
     const bar = (at, y, w, h) => axis === 'x'
@@ -85,7 +89,7 @@ export class Builder {
     if (o.y0 > 0) { const [x, z] = axis === 'x' ? this.rotXZ(o.at, fixed) : this.rotXZ(fixed, o.at); this.b.panes.push({ x, y: this.b.y + o.y0 + H / 2, z, w: o.w, h: H, rot: this.b.rot * Math.PI / 2 + (axis === 'x' ? 0 : Math.PI / 2) }); }
     bar(o.at, o.y0 - 0.06, o.w + 0.16, 0.08); bar(o.at, o.y1 - 0.02, o.w + 0.16, 0.08);
     bar(o.at - o.w / 2 - 0.02, o.y0, 0.08, H); bar(o.at + o.w / 2 + 0.02, o.y0, 0.08, H);
-    bar(o.at, o.y0, 0.05, H); bar(o.at, o.y0 + H * 0.62, o.w, 0.05);
+    if (!canOpen({ w: o.w, h: H })) { bar(o.at, o.y0, 0.05, H); bar(o.at, o.y0 + H * 0.62, o.w, 0.05); } // решті вікон раму зі стулками дає scenery.js
   }
   door(x, z, nx, nz) {
     const [ox, oz] = this.rotXZ(x + nx * 1.3, z + nz * 1.3), [ix, iz] = this.rotXZ(x - nx * 1.2, z - nz * 1.2);
@@ -443,8 +447,8 @@ export function makeBreakables({ buildings, props, wells, trees, rocks, bushes }
   for (const b of buildings) {
     for (const s of b.fence?.parts ?? []) breaks(b.fence.mat === 'wood' ? 'fence' : 'wall', s, [s.col], { len: s.len, vol: s.vol });
     const held = new Map(); for (const o of b.boxes) if (o.prop) { const l = held.get(o.prop); if (l) l.push(o); else held.set(o.prop, [o]); }
-    for (const p of b.props) { const k = kindOf(p.type); if (BREAK[k]) breaks(k, p, held.get(p) ?? [], p.type.startsWith('ruin') ? { ruin: true } : {}); }
-    b.panes.forEach((p, i) => { p.whole = hash2(p.x, p.z, i) > 0.3; if (p.whole) flat('pane', p, p.w, p.h); });
+    for (const p of b.props) { const k = kindOf(p.type); if (BREAK[k]) breaks(k, p, held.get(p) ?? [], p.type.startsWith('ruin') ? { ruin: true } : p.type.startsWith('fallen') ? { fallen: true } : {}); }
+    b.panes.forEach((p, i) => { p.whole = hash2(p.x, p.z, i) > 0.3; p.opens = canOpen(p); p.inn = inward(b, p); if (p.whole) flat('pane', p, p.w, p.h).pane = p; });
     for (const l of b.leaves) if (!l.late) leaf(l);
   }
   for (const o of props) { if (o.late) continue; if (BREAK[o.type]) breaks(o.type, o, o.col ? [o.col] : []); delete o.col; }

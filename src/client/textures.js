@@ -105,7 +105,7 @@ Object.assign(DEFS, { paperA: [painters.wallpaper('#a99f7c', '#6f6a45', 'flower'
 const BUMP = { tar: 2, panel: 1.6, rust: 2, balcony: 2, asphalt: 1, brick: 3, roofR: 4, roofG: 4, roofB: 4, wood: 2.5, floor: 1.5, metal: 2, concrete: 1, furn: 1.5, crate: 2 };
 
 /** Час на стінах: великі плями, патьоки від дощу, сирість знизу. Ламає повтор текстури, бо рахується в координатах світу. */
-const AGED = new Set(['plasterW', 'plasterY', 'plasterB', 'brick', 'panel', 'concrete', 'tileW', 'tileB', 'paintG', 'wood', 'rust', 'metal', 'tar', 'trim', 'paperA', 'paperB', 'paperC', 'paperD', 'floor', 'lino', 'balcony', 'planks', 'stone', 'roofR', 'roofG', 'roofB']), PEEL = { plasterW: '.52,.5,.46', plasterY: '.5,.47,.41', plasterB: '.47,.46,.43', paperA: '.42,.4,.35', paperB: '.42,.4,.35', paperC: '.42,.4,.35', paperD: '.42,.4,.35', paintG: '.47,.45,.4', tileW: '.3,.29,.27', tileB: '.3,.29,.27' };
+const AGED = new Set(['plasterW', 'plasterY', 'plasterB', 'brick', 'panel', 'concrete', 'tileW', 'tileB', 'paintG', 'wood', 'rust', 'metal', 'tar', 'trim', 'paperA', 'paperB', 'paperC', 'paperD', 'floor', 'lino', 'balcony', 'planks', 'stone', 'roofR', 'roofG', 'roofB']), PEEL = { plasterW: '.62,.6,.55', plasterY: '.6,.57,.5', plasterB: '.57,.56,.52', paperA: '.66,.63,.56', paperB: '.66,.63,.56', paperC: '.66,.63,.56', paperD: '.66,.63,.56', paintG: '.64,.62,.56', tileW: '.57,.55,.51', tileB: '.57,.55,.51' };
 function aged(m, name) {
   const peel = PEEL[name], brick = /^plaster/.test(name) && WALLS.get('brick'), roof = /^roof/.test(name);
   m.onBeforeCompile = (s) => {
@@ -117,7 +117,7 @@ float aH(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); 
 float aN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(aH(i), aH(i+vec2(1,0)), f.x), mix(aH(i+vec2(0,1)), aH(i+1.), f.x), f.y); }`).replace('#include <map_fragment>', `#include <map_fragment>
 { vec2 q = vUp > .5 ? vAge.xz : vec2(vAge.x + vAge.z, vAge.y); float big = aN(q * .37 + 7.), mid = aN(q * 1.6 + 31.), fine = aN(q * 7.), runs = vUp > .5 ? .5 : aN(vec2(q.x * 3.1, q.y * .16)) * aN(vec2(q.x * 11., q.y * .5));
   diffuseColor.rgb *= .8 + .34 * big; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.52, .48, .4), smoothstep(.36, .76, runs) * .6);
-  ${peel ? `float pv = big * .4 + mid * .3 + aN(q * 4.3) * .17 + fine * .08 + aN(q * 19.) * .07, pe = smoothstep(.655, .672, pv), rimP = smoothstep(.635, .66, pv) - pe; diffuseColor.rgb = mix(diffuseColor.rgb * (1. - rimP * .35), ${brick ? 'texture2D(uBrick, vMapUv * 1.37).rgb * 1.15' : `pow(vec3(${peel}), vec3(2.2))`} * (.7 + .5 * fine) * (.8 + .4 * mid), pe); bare = pe;` : ''}
+  ${peel ? `float pv = big * .4 + mid * .3 + aN(q * 4.3) * .17 + fine * .08 + aN(q * 19.) * .07, pe = smoothstep(.685, .702, pv), rimP = smoothstep(.665, .69, pv) - pe; diffuseColor.rgb = mix(diffuseColor.rgb * (1. - rimP * .35), ${brick ? 'texture2D(uBrick, vMapUv * 1.37).rgb * 1.15' : `pow(vec3(${peel}), vec3(2.2))`} * (.7 + .5 * fine) * (.8 + .4 * mid), pe); bare = pe;` : ''}
   ${name === 'panel' ? 'diffuseColor.rgb *= .84 + .3 * aH(floor(vMapUv) + floor(vAge.xz / 40.));' : ''}
   ${roof ? 'float mo = smoothstep(.52, .74, mid * .5 + big * .35 + fine * .2); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .085, .035) * (.6 + fine), mo * .5);' : `float gr = smoothstep(1.05, .02, vLow - mid * .5 + fine * .12) * step(-60., vLow) * (1. - step(.5, vUp)); diffuseColor.rgb *= 1. - .5 * gr; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07, .082, .035) * (.7 + .5 * fine), gr * smoothstep(.45, .7, big * .6 + mid * .4) * .6);`}
   if (vUp > .5) diffuseColor.rgb *= .78 + .36 * mid; }`);
@@ -148,6 +148,7 @@ export function makeMaterials() {
     const [paint, tile] = DEFS[k] ?? DEFS.wood, f = PHOTO[k], photo = f && WALLS.get(f[0]), m = new THREE.MeshLambertMaterial({ map: photo ?? tex(canvas(512, paint)), vertexColors: true });
     if (photo) { m.color.set(f[2]); m.normalMap = WALLS.get(`${f[0]}_n`); m.normalScale.setScalar(f[3]); } else if (BUMP[k]) { m.bumpMap = m.map; m.bumpScale = BUMP[k]; }
     m.userData.tile = photo ? f[1] : tile; out[k] = AGED.has(k) ? aged(m, k) : snowy(m);
+    m.shadowSide = THREE.DoubleSide; // тінь кидає й зовнішня грань: від самої внутрішньої сонце протікало смужкою в кутках кімнат
   }
   return out;
 }

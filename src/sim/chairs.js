@@ -3,7 +3,7 @@
  * Порожнє гніздо (null): крісло знято, сісти нема на що, зате на його місце стає скриня чи діжка: багажне місце bay_<крісло> у racks.js.
  * ROWS: z задніх рядів, мають збігатися з rows (в автобуса salon) у src/client/carspecs.js. Нове авто потребує запису.
  */
-export const ROWS = { niva: [0.92], volga: [1], bus: [0.25, 1.15], zhiguli: [0.86], lanos: [0.86], pickup: [0.46], van: [0.42], zaz: [0.72], golf: [0.86], uaz: [0.86], raptor: [0.6], raptor2: [0.62], raptor3: [0.55], rhino: [0.42], nomad: [0.55], dune: [], coach: [-1.05, 0.98, 1.74, 2.5], hybrid: [0.88], truck: [] };
+export const ROWS = { niva: [0.92], volga: [1], bus: [0.25, 1.15], zhiguli: [0.86], lanos: [0.86], pickup: [0.46], van: [0.42], zaz: [0.72], golf: [0.86], uaz: [0.86], raptor: [0.6], raptor2: [0.62], raptor3: [0.55], rhino: [0.42], nomad: [0.55], dune: [], coach: [-1.05, 0.98, 1.74, 2.5], hybrid: [0.88], truck: [], chumak: [] };
 const made = {};
 /** Крісла моделі, крім водійського. */
 export const chairsOf = (type) => (made[type] ??= ['pass', ...ROWS[type].flatMap((_, i) => [`r${i + 1}L`, `r${i + 1}R`])]);

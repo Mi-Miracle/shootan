@@ -49,6 +49,7 @@ export const KITS = {
   base: { name: 'Власний дім', items: [['toolbox'], ['hammer'], ['board', 40], ['nails', 60], ['scrap', 16], ['wire', 8], ['bulb', 4], ['cable'], ['cable'], ['cable'], ['powerstrip'], ['gen'], ['plug'], ['jerrycan', 2]] },
   guard: { name: 'Замки й сигналізація', items: [['screwdriver'], ['codelock', 1], ['codelock', 1], ['codelock', 1], ['caralarm', 1], ['circuit', 6], ['wire', 6], ['cells', 8], ['scrap', 8]] },
   paint: { name: 'Аерографія', items: [['airbrush'], ['airbrush'], ['toolbox']] },
+  camper: { name: 'Будинок на колесах', items: [['pot'], ['canteen'], ['woodchest'], ['ak'], ['rawmeat', 3], ['potato', 4], ['bandage', 4], ['scrap', 6], ['board', 6], ['nails', 30], ['jerrycan']] },
   medic: { name: 'Медик', items: [['medkit'], ['bandage', 5], ['tourniquet'], ['suture'], ['pills', 4], ['painkillers', 4], ['charcoal', 3], ['bloodbag'], ['ivset'], ['bloodtest']] },
   camp: { name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 18], ['tripod'], ['spit'], ['grill'], ['rack'], ['logseat'], ['canopy'], ['hide', 2], ['rope', 2], ['rawmeat', 3]] },
   craft: { name: 'Майстер', items: [['toolbox'], ['hammer'], ['sewkit'], ['knife'], ['axe'], ['scrap', 8], ['wire', 6], ['nails', 40], ['cloth', 20], ['tanned', 8], ['rope', 4], ['board', 4], ['powder', 8], ['glue', 3], ['tin', 4], ['fat', 4], ['stick', 5]] },

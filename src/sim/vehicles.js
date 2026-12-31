@@ -34,6 +34,7 @@ export const VEHICLES = {
   coach: { mass: 4300, name: 'Маршрутка', cls: 2, len: 6.6, wid: 2.16, h: 2.62, base: 3.6, track: 1.78, wheelR: 0.42, max: 22, accel: 4, off: 0.5, belt: 1.42, cabin: [-3.08, 3.12], hood: false, cargo: [12, 9], tank: 105, seat: [-0.55, 1.76, -2.18], lamp: [0.76, 0.92] },
   hybrid: { mass: 1380, name: 'Тихоня', cls: 4, remote: true, electric: true, len: 4.5, wid: 1.78, h: 1.52, base: 2.7, track: 1.53, wheelR: 0.32, max: 45, accel: 12, off: 0.42, belt: 0.95, cabin: [-1.16, 1.95], hood: true, cargo: [9, 5], tank: 60, seat: [-0.37, 1.1, -0.1], lamp: [0.62, 0.7] },
   truck: { mass: 8200, name: 'Велет', cls: 4, remote: true, len: 7, wid: 2.5, h: 2.86, base: 4, track: 2.06, wheelR: 0.62, max: 30, accel: 5.6, off: 0.9, belt: 1.9, cabin: [-3.24, -1.52], hood: false, cargo: [12, 12], tank: 210, seat: [-0.62, 2.24, -2.3], lamp: [0.9, 1.24] },
+  chumak: { mass: 10400, name: 'Чумак', cls: 4, remote: true, len: 8, wid: 2.5, h: 2.95, base: 4.5, track: 2.04, wheelR: 0.66, max: 27, accel: 5.2, off: 0.92, belt: 1.92, cabin: [-3.34, -1.62], hood: false, house: [-1.42, 3.74, 1.4, 3.5], cargo: [10, 8], tank: 260, seat: [-0.62, 2.28, -2.4], lamp: [0.9, 1.26] }, // house: житлова будка [z0, z1, y0, y1], camper.js
 };
 /** Заливні горловини [x, y, z] від середини авто: water радіатор, oil двигун, fuel бак; battery: акумулятор під капотом. Модель рахує їх із форми кузова (build() у vehicles3d.js): нове авто потребує запису, розбіжність пише в консоль ?v=cars. */
 export const PORTS = {
@@ -47,7 +48,7 @@ export const PORTS = {
   rhino: { battery: [0.6, 1.141, -1.639], water: [0.18, 1.137, -2.318], oil: [0.05, 1.085, -1.731], fuel: [0.954, 1.11, 2.4] },
   nomad: { battery: [0.6, 1.193, -1.435], water: [0.18, 1.216, -2.095], oil: [0.05, 1.164, -1.518], fuel: [0.914, 1.225, 2.26] },
   dune: { battery: [0.6, 1.208, -1.233], water: [0.18, 1.114, -2.031], oil: [0.05, 1.062, -1.399], fuel: [0.945, 0.86, 0.72] },
-  coach: { water: [0.3, 1.12, -3.2], oil: [-0.3, 1.12, -3.2], fuel: [1.063, 1.19, 2.45] }, hybrid: { battery: [0.6, 0.804, -1.371], fuel: [0.854, 0.748, 1.64] }, truck: { water: [0.3, 1.66, -3.329], oil: [-0.3, 1.66, -3.329], fuel: [1.213, 1.79, 2.89] },
+  coach: { water: [0.3, 1.12, -3.2], oil: [-0.3, 1.12, -3.2], fuel: [1.063, 1.19, 2.45] }, hybrid: { battery: [0.6, 0.804, -1.371], fuel: [0.854, 0.748, 1.64] }, truck: { water: [0.3, 1.66, -3.329], oil: [-0.3, 1.66, -3.329], fuel: [1.213, 1.79, 2.89] }, chumak: { water: [0.3, 1.66, -3.78], oil: [-0.3, 1.66, -3.78], fuel: [1.213, 1.29, 3.3] },
 };
 /**
  * Вдача кожного авто. drive: ведучі колеса; front: частка ваги спереду; brake: гальма, м/с²; tread: протектор (земля, багно);
@@ -75,6 +76,7 @@ export const DRIVE = {
   coach: { drive: 'rwd', gears: 5, soft: 0.85, thirst: 1.7, front: 0.46, brake: 7.6, tread: 0.5, turn: 0.78, quick: 3.2, sway: 1.55, damp: 0.95, rev: 0.7, note: 'Невеликий автобус на десять місць: задній привід, високий і валкий. Везе всю компанію, але на землі слабкий' },
   hybrid: { drive: 'fwd', gears: 1, abs: true, soft: 0.8, ride: { eat: 0.62, bar: 0.8, comp: 0.6, reb: 1.9, dive: 0.6, calm: 2.4 }, thirst: 1.05, front: 0.56, brake: 10.8, tread: 0.34, turn: 1.04, quick: 6.6, sway: 0.72, damp: 1.15, rev: 0.7, quiet: 0.12, note: 'Поліцейський електромобіль: рве з місця без передач і майже без звуку, на гальмах повертає заряд. Живиться від розетки біля генератора, на заправці або від акумулятора в руках. Поза дорогою безпорадний' },
   truck: { drive: 'awd', gears: 6, abs: true, soft: 0.58, ride: { eat: 0.5, bar: 1, comp: 0.55, reb: 1.4, dive: 0.6, calm: 2.4, deep: 0.23 }, thirst: 2.8, front: 0.55, brake: 8.8, tread: 1, turn: 0.74, quick: 3.4, sway: 1.35, damp: 1.3, rev: 0.7, note: 'Ралійна вантажівка: повний привід, величезні колеса, кузов на сім великих скринь. Розганяється важко, зате майже нічого не відчуває' },
+  chumak: { drive: 'awd', gears: 6, abs: true, soft: 0.52, ride: { eat: 0.45, bar: 1.15, comp: 0.55, reb: 1.45, dive: 0.55, calm: 2.6, deep: 0.25 }, thirst: 3.1, front: 0.52, brake: 8.2, tread: 1, turn: 0.72, quick: 3.2, sway: 1.45, damp: 1.35, rev: 0.7, note: 'Ралійна вантажівка-будинок: повний привід, високий кліренс, а в будці ліжко, плита, холодильник, стіл і місце на все добро. Важка, тож розганяється неквапом' },
 };
 /** Хід підвіски: м'які пружини (soft менше 1) просідають і випрямляються більше. */
 export const travel = (type) => { const k = DRIVE[type].soft ?? 1; return { sag: SAG / k, stop: Math.min(DRIVE[type].ride?.deep ?? 0.2, 0.13 / k ** 0.6), stiff: STIFF * k }; };
@@ -93,8 +95,8 @@ export function footing(world, v) {
   if (v.driver !== null && v.neut && v.throttle > 0) return 'Нейтраль: двигун крутиться вхолосту'; if (v.driver !== null && parked(v)) return 'Ручник затягнуто'; if (s.road) return s.film > 0.3 ? 'Мокра дорога' : ''; if (s.soft > 0.35) return 'Багно'; return v.spinout > 0.4 && sp < 6 ? 'Колеса буксують' : '';
 }
 export const CAR_SLOTS = ['engine', 'carb', 'gen', 'rad', 'battery', 'plug', 'hood', 'trunk', 'doorL', 'doorR', 'seat', 'wheel1', 'wheel2', 'wheel3', 'wheel4', 'spare', 'spare1', 'spare2'];
-/** Де є кріплення під запаску: у «Січовика» в багажнику спереду, у «Лісника» на задніх дверях, у «Велета» за кабіною. Модель у vehicles3d.js. */
-export const SPARE = ['zaz', 'uaz', 'truck'];
+/** Де є кріплення під запаску: у «Січовика» в багажнику спереду, у «Лісника» на задніх дверях, у «Велета» за кабіною, у «Чумака» на задній стінці будки. Модель у vehicles3d.js. */
+export const SPARE = ['zaz', 'uaz', 'truck', 'chumak'];
 /** Гнізда цієї моделі: у «Запорожця» немає радіатора, у «Буханки» капота. */
 export const slotsOf = (type) => [...CAR_SLOTS, ...chairsOf(type)].filter((s) => !(s === 'spare' && !SPARE.includes(type)) && !(/^spare\d/.test(s) && !bedSpares(type)?.[s]) && !(s === 'rad' && VEHICLES[type].rear) && !(VEHICLES[type].electric && ['carb', 'gen', 'rad', 'plug'].includes(s)) && !(s === 'hood' && !VEHICLES[type].hood));
 /** Гніздо кришки спереду: у «Запорожця» там багажник. */
@@ -155,7 +157,7 @@ export function rayCar(v, ox, oy, oz, dx, dy, dz) {
     }
     return t0;
   };
-  const t = Math.min(box(0.1, d.belt, -d.len / 2, d.len / 2), box(d.belt, d.h, ...d.cabin)); return t === Infinity ? null : t;
+  const t = Math.min(box(0.1, d.belt, -d.len / 2, d.len / 2), box(d.belt, d.h, ...d.cabin), d.house ? box(d.house[2], d.house[3], d.house[0], d.house[1]) : Infinity); return t === Infinity ? null : t;
 }
 
 const RARE = [['carb', 0.22], ['gen', 0.18], ['rad', 0.18], ['engine', 0.08], ['doorL', 0.12], ['doorR', 0.18], ['hood', 0.16], ['trunk', 0.14], ['seat', 0.08]]; // чого може бракувати покинутому авто

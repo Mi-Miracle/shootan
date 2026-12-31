@@ -14,7 +14,7 @@ import { VEHICLES, carTrouble, toLocal, toWorld } from './vehicles.js';
 export const DOORS = {
   niva: [[-0.6, 0.48]], volga: [[-0.66, 0.34], [0.34, 1.22]], bus: [[-1.9, -0.76], [0.14, 1.08]], zhiguli: [[-0.68, 0.28], [0.28, 1.12]], lanos: [[-0.76, 0.26], [0.26, 1.125]], pickup: [[-0.92, 0.08], [0.08, 0.88]], van: [[-1.46, -0.34], [-0.34, 0.92]],
   zaz: [[-0.72, 0.36]], golf: [[-0.72, 0.28], [0.28, 1.16]], uaz: [[-0.62, 0.3], [0.3, 1.1]], raptor: [[-1.2, -0.09], [-0.09, 0.98]], raptor2: [[-1.22, -0.09], [-0.09, 1.02]], raptor3: [[-1.08, -0.03], [-0.03, 0.92]], rhino: [[-1.24, -0.16], [-0.16, 0.84]], nomad: [[-1.1, -0.04], [-0.04, 0.93]], dune: [[-0.9, 0.52]],
-  coach: [[-2.94, -1.56], [-0.52, 0.54]], hybrid: [[-0.92, 0.19], [0.19, 1.12]], truck: [[-3.1, -1.84]],
+  coach: [[-2.94, -1.56], [-0.52, 0.54]], hybrid: [[-0.92, 0.19], [0.19, 1.12]], truck: [[-3.1, -1.84]], chumak: [[-3.2, -1.94]],
 };
 export const LEAVES = ['doorL', 'doorR', 'rearL', 'rearR'];
 /** Двері цієї моделі. */
@@ -49,7 +49,7 @@ export function seatBy(v, door) {
 }
 /** На що дивиться гравець біля авто: { part: 'hood' | 'trunk' } кришка, { door } двері, { door, seat } сидіння крізь відчинені двері, {} просто кузов; null: повз авто. (dx, dy, dz) погляд. */
 export function aimCar(v, x, eye, z, dx, dy, dz, reach = 2.6) {
-  const V = VEHICLES[v.type], c = Math.cos(v.yaw), s = Math.sin(v.yaw), [ox, oz] = toLocal(v, x, z), o = [ox, eye - v.y, oz], d = [dx * c - dz * s, dy, dx * s + dz * c], W = V.wid / 2, L = V.len / 2, [c0, c1] = V.cabin, front = V.rear ? 'trunk' : 'hood', back = V.rear ? 'hood' : 'trunk', has = (q) => !!v.att[q] && (q !== 'hood' || V.hood);
+  const V = VEHICLES[v.type], c = Math.cos(v.yaw), s = Math.sin(v.yaw), [ox, oz] = toLocal(v, x, z), o = [ox, eye - v.y, oz], d = [dx * c - dz * s, dy, dx * s + dz * c], W = V.wid / 2, L = V.len / 2, [c0, c1] = V.cabin, front = V.rear ? 'trunk' : 'hood', back = V.rear ? 'hood' : 'trunk', has = (q) => !(V.house && q === 'trunk') && !!v.att[q] && (q !== 'hood' || V.hood);
   let best = null, t = reach; const hit = (h, what) => { if (h !== null && h.t < t) { t = h.t; best = { h, ...what }; } }, lid = (box, part) => { const h = has(part) && v.open?.[part] ? slab(o, d, box) : null; if (h?.t > 0) hit(h, { part }); };
   hit(slab(o, d, [[-W, W], [0.1, V.belt], [-L, L]]), { low: true }); hit(slab(o, d, [[-W, W], [V.belt, V.h], [c0, c1]]), {});
   lid([[-W, W], [V.belt, V.belt + (c0 + L) * 0.85], [-L + 0.15, c0]], front); if (!V.rear || c1 < L - 0.3) lid([[-W, W], [V.belt, V.h + 0.45], [Math.min(c1, L - 0.4), L + 0.3]], back); // піднята кришка

@@ -23,5 +23,5 @@ test('Скриня стає на дах окремою річчю, а запас
   assert.ok(!rackFree(v, 'rack3') && !rackFree(v, 'rack4')); assert.ok(rackFree(v, 'rack5')); v.att.spare1 = v.att.spare2 = null; assert.ok(rackFree(v, 'rack3'));
 });
 test('Кочівники стоять у Зоні й не чіпають решти авто', () => {
-  const cars = new ZoneMap().plan.cars, l = cars.filter((c) => c.type === 'nomad'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-8, -4), l);
+  const cars = new ZoneMap().plan.cars, l = cars.filter((c) => c.type === 'nomad'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-12, -8), l);
 });

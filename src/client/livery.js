@@ -15,6 +15,7 @@ export const FRAME = {
   nomad: { up: 0.08, F: -2.5, R: 2.66, hood: [-2.26, -1.36], roof: [-0.4, 0.9], door: [-1.06, 0.92], ax: 1.65, belt: 1.34, num: '11' },
   dune: { s: 0.84, up: 0.13, F: -2.95, R: 2.98, hood: [-2.55, -1.42], roof: [-0.2, 0.72], door: [-1.05, 0.6], ax: 1.786, belt: 1.36, num: '404' },
   hybrid: { s: 0.87, up: -0.267, F: -2.64, R: 2.64, hood: [-2.24, -1.44], roof: [-0.11, 1.15], door: [-1.03, 1.12], ax: 1.55, belt: 1.4, num: '05' },
+  chumak: { s: 1.72, up: -0.02, F: -2.25, R: 2.29, hood: [-2.16, -1.98], roof: [-1.86, -1.02], door: [-0.7, 1.9], ax: 1.31, belt: 1.14, num: '18' },
   truck: { s: 1.35, up: 0.056, F: -2.58, R: 2.6, hood: [-2.22, -1.2], roof: [-2.22, -1.2], door: [-0.82, 0.86], ax: 1.48, belt: 1.37, num: '502' },
 };
 const mix = (a, b, k) => a + (b - a) * k, sat = (v) => Math.max(0, Math.min(1, v)), step = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
@@ -61,7 +62,7 @@ function words(g, t, x, y, w, h, fill, { edge = null, slant = 0, turn = false } 
 const slab = (g, x, y, w, h, r, fill, edge = null, wd = 0.01) => { g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, r); g.fillStyle = fill; g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = wd; g.stroke(); } };
 /** Відрізки борту [z0, z1] з написами: на правому борті їх обернуто, щоб читалися. Не більше трьох. */
 export function flips(type, art) {
-  const { door, R, ax } = FRAME[type]; if (art === 'police') return [[door[0] + 0.12, door[1] - 0.02], [ax - 0.42, ax + 0.24]]; if (art === 'rally' || art === 'raid') return [[door[0] + 0.02, door[1] + 0.02], [door[1] + 0.14, R - 0.24]]; return [];
+  const { door, R, ax } = FRAME[type]; if (art === 'police') return [[door[0] + 0.12, Math.min(door[1] - 0.02, ax - 0.5)], [ax - 0.42, ax + 0.24]]; if (art === 'rally' || art === 'raid' || art === 'milky') return [[door[0] + 0.02, door[1] + 0.02], [door[1] + 0.14, R - 0.24]]; return [];
 }
 /** Еліпсоїд для рельєфу; union плавно зливає форми. */
 const ell = (x, y, cx, cy, rx, ry, h, a = 0) => { let u = x - cx, v = y - cy; if (a) { const c = Math.cos(a), s = Math.sin(a); [u, v] = [u * c + v * s, v * c - u * s]; } const d = (u / rx) ** 2 + (v / ry) ** 2; return d >= 1 ? 0 : h * Math.sqrt(1 - d); };
@@ -222,6 +223,19 @@ PAINT.raid = (A) => {
   });
   A.top((g) => { [[0.5, SUN], [0.58, HOT]].forEach(([x, col]) => { g.strokeStyle = col; g.lineWidth = 0.07; for (const s of [-1, 1]) { g.beginPath(); for (let i = 0; i <= 80; i++) { const z = mix(F, R, i / 80); g.lineTo(z, s * (x + Math.sin(z * 1.55) * 0.07)); } g.stroke(); } }); });
   A.hood((g) => { for (let i = 0; i < 15; i++) { const t = Math.PI * (i + 0.5) / 15; g.save(); g.translate(0, -0.35); g.rotate(t); g.fillStyle = i % 2 ? HOT : SUN; g.beginPath(); g.moveTo(0.4, -0.035); g.lineTo(1.15, -0.1); g.lineTo(1.15, 0.1); g.lineTo(0.4, 0.035); g.fill(); g.restore(); } slab(g, 0, -0.18, 1.0, 0.72, 0.1, '#fbfaf5', K, 0.035); words(g, num, 0, -0.18, 0.86, 0.5, K, { turn: true }); });
+};
+/** Чумацький шлях: нічне небо над степом, Молочна смуга від носа до корми, місяць, валка возів на обрії, табло й наліпки. */
+PAINT.milky = (A) => {
+  const { F, R, num } = A.f, K = '#0b1022', GOLD = '#f2c14a', [[a, b]] = flips(A.type, 'milky'), lane = (z) => 1.52 + Math.sin(z * 0.9 + 0.6) * 0.14, deep = rgb('#0a1130'), blue = rgb('#1b2f6b'), dusk = rgb('#c2542a'), milk = rgb('#e9ecff'), rose = rgb('#a77bd0');
+  A.both((z, q, top) => { const y = top ? 1.9 : q, n = fbm(z * 2.2 + 5, y * 3 + (top ? q * 2.4 : 0), 5), u = top ? q - 0.18 * Math.sin(z * 1.3) : y - lane(z), w = Math.exp(-((u + (n - 0.5) * 0.34) ** 2) / (top ? 0.09 : 0.022)), dust = step(0.45, 0.7, fbm(z * 4 + 11, u * 9 + 3, 4)); let col = blend(blue, deep, sat((y - 0.8) * 1.1 + (n - 0.5) * 0.5)); if (!top) col = blend(col, dusk, sat(1.0 - (y - 0.62) * 3.1) ** 1.4 * 0.9); col = blend(col, rose, w * 0.42); col = blend(col, milk, sat(w * (0.25 + n * 0.75) - dust * w * 0.42)); return [...col, 1]; }, 2);
+  const stars = (g, top) => { for (let i = 0; i < 520; i++) { const z = A.rnd(F, R), y = top ? A.rnd(-1, 1) : A.rnd(0.98, 2.04), s = 0.0022 + 0.007 * A.r() ** 5; g.fillStyle = css(A.r() < 0.2 ? [255, 214, 160] : [240, 244, 255], A.rnd(0.35, 1)); g.beginPath(); g.arc(z, y, s, 0, TAU); g.fill(); if (s > 0.0066) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 0.002; g.beginPath(); g.moveTo(z - s * 4, y); g.lineTo(z + s * 4, y); g.moveTo(z, y - s * 4); g.lineTo(z, y + s * 4); g.stroke(); } } };
+  A.side((g) => {
+    stars(g, false); g.fillStyle = '#0a0d18'; g.beginPath(); g.moveTo(F, 0); for (let i = 0; i <= 160; i++) { const z = mix(F, R, i / 160); g.lineTo(z, 0.735 + Math.sin(z * 1.9) * 0.02 + fbm(z * 6, 2, 3) * 0.03); } g.lineTo(R, 0); g.fill();
+    for (let i = 0; i < 5; i++) { const z = a - 0.55 + i * 0.62, y = 0.79; g.fillStyle = '#0a0d18'; g.beginPath(); g.ellipse(z, y + 0.075, 0.13, 0.07, 0, 0, Math.PI); g.fill(); g.fillRect(z - 0.14, y + 0.04, 0.28, 0.04); g.strokeStyle = '#0a0d18'; g.lineWidth = 0.012; for (const s of [-0.08, 0.08]) { g.beginPath(); g.arc(z + s, y + 0.02, 0.036, 0, TAU); g.stroke(); } g.fillRect(z - 0.25, y + 0.045, 0.13, 0.012); g.beginPath(); g.ellipse(z - 0.27, y + 0.05, 0.06, 0.028, 0, 0, TAU); g.fill(); g.fillRect(z - 0.31, y - 0.005, 0.012, 0.05); g.fillRect(z - 0.24, y - 0.005, 0.012, 0.05); } // валка возів із волами
+    const pw = 0.62, px = a + pw / 2 + 0.72, py = 1.2; words(g, 'ЧУМАК', px + 0.1, py + 0.02, 1.5, 0.26, '#fdf6df', { edge: K, slant: 0.14 }); words(g, 'ДІМ ТАМ, ДЕ ДОРОГА', px + 0.1, py - 0.17, 1.1, 0.055, GOLD, { edge: K });
+    const nx = Math.min(b - 0.2, px + 1.08); slab(g, nx, 1.17, 0.34, 0.27, 0.03, '#fbfaf5', K, 0.012); g.fillStyle = GOLD; g.fillRect(nx - 0.165, 1.255, 0.33, 0.045); words(g, num, nx, 1.145, 0.28, 0.17, K);
+  });
+  A.top((g) => stars(g, true));
 };
 /** Армійські плями з рваним краєм: шари [колір, поріг, розмір плям], кожен наступний поверх. */
 const camo = (A, layers) => A.both((z, q, top) => { let c = null; layers.forEach(([hex, edge, size], i) => { const u = z * size + i * 13.7 + (top ? 5.3 : 0), v = (top ? Math.abs(q) + 1.6 : 2.6 - q) * size * 1.5, n = fbm(u + (noise(u * 6, v * 6) - 0.5) * 0.3, v, 3); if (n > edge) c = hex; }); return c && [...c, 1]; }, 1);

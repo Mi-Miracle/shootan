@@ -8,7 +8,7 @@ import { revs, running } from '../sim/cabin.js';
 export const MOTORS = {
   zaz: { cyl: 4, red: 4600, pipe: 210, rough: 0.5, gain: 0.9, rec: 0.35, uneven: 0.22 }, niva: { cyl: 4, red: 5400, pipe: 165, rough: 0.28, gain: 0.95, rec: 0.6 }, zhiguli: { cyl: 4, red: 5800, pipe: 178, rough: 0.24, gain: 0.9, rec: 0.6 }, volga: { cyl: 4, red: 4700, pipe: 128, rough: 0.2, gain: 0.85, rec: 0.6 },
   uaz: { cyl: 4, red: 4200, pipe: 120, rough: 0.4, gain: 1.05, rec: 0.55 }, bus: { cyl: 4, red: 4200, pipe: 132, rough: 0.42, gain: 1.05, rec: 0.5 }, lanos: { cyl: 4, red: 6000, pipe: 198, rough: 0.12, gain: 0.75, rec: 0.55 }, golf: { cyl: 4, red: 6500, pipe: 186, rough: 0.1, gain: 0.8, rec: 0.6 },
-  pickup: { cyl: 4, red: 4300, pipe: 118, rough: 0.35, gain: 1, rec: 0.55, base: 'diesel', turbo: 0.3 }, van: { cyl: 4, red: 4300, pipe: 126, rough: 0.32, gain: 0.95, rec: 0.6, base: 'diesel', turbo: 0.35 }, coach: { cyl: 4, red: 3300, pipe: 96, rough: 0.34, gain: 1.1, rec: 0.75, base: 'diesel', turbo: 0.4 }, truck: { cyl: 6, red: 2500, pipe: 74, rough: 0.3, gain: 1.3, rec: 0.85, base: 'diesel', turbo: 0.9 },
+  pickup: { cyl: 4, red: 4300, pipe: 118, rough: 0.35, gain: 1, rec: 0.55, base: 'diesel', turbo: 0.3 }, van: { cyl: 4, red: 4300, pipe: 126, rough: 0.32, gain: 0.95, rec: 0.6, base: 'diesel', turbo: 0.35 }, coach: { cyl: 4, red: 3300, pipe: 96, rough: 0.34, gain: 1.1, rec: 0.75, base: 'diesel', turbo: 0.4 }, truck: { cyl: 6, red: 2500, pipe: 74, rough: 0.3, gain: 1.3, rec: 0.85, base: 'diesel', turbo: 0.9 }, chumak: { cyl: 8, red: 2400, pipe: 68, rough: 0.26, gain: 1.35, rec: 0.85, base: 'diesel', turbo: 1 },
   raptor: { cyl: 6, red: 5600, pipe: 104, rough: 0.16, gain: 1.05, rec: 0.55, turbo: 0.35 }, raptor2: { cyl: 8, red: 6000, pipe: 88, rough: 0.3, gain: 1.15, rec: 0.5, uneven: 0.3, turbo: 0.6 }, raptor3: { cyl: 8, red: 7200, pipe: 122, rough: 0.2, gain: 1.15, rec: 0.45, uneven: 0.2, pops: true }, rhino: { cyl: 8, red: 3900, pipe: 80, rough: 0.3, gain: 1.25, rec: 0.7, base: 'diesel', turbo: 0.75 }, nomad: { cyl: 6, red: 4400, pipe: 98, rough: 0.24, gain: 1.05, rec: 0.6, base: 'diesel', turbo: 0.55 }, dune: { cyl: 6, red: 7600, pipe: 134, rough: 0.24, gain: 1.2, rec: 0.42, turbo: 0.7, pops: true },
   hybrid: { electric: true, gain: 0.5 }, moto: { cyl: 1, red: 6400, pipe: 240, rough: 0.3, gain: 0.85, rec: 0.12 }, motorboat: { cyl: 2, red: 5200, pipe: 170, rough: 0.35, gain: 0.95, rec: 0.25 },
 };
@@ -24,7 +24,7 @@ export function pulse(type) {
   let mean = 0, top = 0; for (const v of y) mean += v / n; for (let i = 0; i < n; i++) { y[i] = Math.tanh((y[i] - mean) * 1.3); top = Math.max(top, Math.abs(y[i])); } for (let i = 0; i < n; i++) y[i] *= 0.9 / top; return y;
 }
 /** Обертів за хвилину з частки 0..1. */
-export const rpmFor = (type, k) => Math.max(type === 'truck' ? 620 : 780, MOTORS[type].red * k);
+export const rpmFor = (type, k) => Math.max(type === 'truck' || type === 'chumak' ? 620 : 780, MOTORS[type].red * k);
 const BASE = { petrol: 43, diesel: 60 }; // скільки спалахів за секунду в самому записі
 
 export class Motors {

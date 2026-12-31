@@ -128,7 +128,7 @@ export function maul(world, v, x, z, dmg) {
 
 /** Влучання кулі або удар зброєю в точку світу. Повертає матеріал, у який влучило. */
 export function hitCar(world, v, x, y, z, def, by) {
-  const d = VEHICLES[v.type], W = v.wear, [lx, lz] = toLocal(v, x, z), ly = y - v.y, hx = d.wid / 2, hz = d.len / 2, side = Math.abs(lx) / hx > Math.abs(lz) / hz, up = ly > d.belt + 0.03, cabin = lz > d.cabin[0] - 0.1 && lz < d.cabin[1] + 0.1;
+  const d = VEHICLES[v.type], W = v.wear, [lx, lz] = toLocal(v, x, z), ly = y - v.y, hx = d.wid / 2, hz = d.len / 2, side = Math.abs(lx) / hx > Math.abs(lz) / hz, up = ly > d.belt + 0.03 && !(d.house && lz > d.house[0] - 0.05), cabin = lz > d.cabin[0] - 0.1 && lz < d.cabin[1] + 0.1;
   if (up && cabin && ly < d.h - 0.1) {
     const q = Math.min(Math.abs(lz - d.cabin[0]), Math.abs(lz - d.cabin[1])) < 0.06 ? (lz < 0 ? 'front' : 'rear') : lx < 0 ? 'left' : 'right';
     const A = d.armor; if (A && !W.glass[q] && q !== 'front') { W.shot ??= {}; W.shot[q] = (W.shot[q] ?? 0) + (def.melee ? def.damage * 0.3 : def.damage); if (W.shot[q] < ARMOR.glass) { W.holes.push([lx, ly, lz, q === 'rear' ? 0 : Math.sign(lx), q === 'rear' ? 1 : 0]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1; return 'glass'; } } // бронескло тримає, лише вкривається слідами

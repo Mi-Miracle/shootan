@@ -15,7 +15,7 @@ export const PAINTS = {
   sky: { name: 'Блакитна', c: '#6b95b5', fin: 'plain' }, navy: { name: 'Синя', c: '#1c3763', fin: 'plain' }, grey: { name: 'Сіра', c: '#6c7175', fin: 'plain' }, coal: { name: 'Чорна', c: '#17181a', fin: 'plain' },
 };
 export const ARTS = {
-  none: { name: 'Без малюнка' }, falcon: { name: 'Крила сапсана' }, fire: { name: 'Справжній вогонь' }, wolf: { name: 'Вовча ніч' }, skull: { name: 'Череп у диму' }, storm: { name: 'Заграва' }, dragon: { name: 'Луска дракона' }, claws: { name: 'Слід пазурів' }, petryk: { name: 'Петриківка' }, neon: { name: 'Неон' }, space: { name: 'Туманність' }, race: { name: 'Гоночні смуги' }, rally: { name: 'Ралі з номером' }, raid: { name: 'Пустельний марафон' }, police: { name: 'Поліція' }, forest: { name: 'Лісовий камуфляж' }, desert: { name: 'Пустельний камуфляж' },
+  none: { name: 'Без малюнка' }, falcon: { name: 'Крила сапсана' }, fire: { name: 'Справжній вогонь' }, wolf: { name: 'Вовча ніч' }, skull: { name: 'Череп у диму' }, storm: { name: 'Заграва' }, dragon: { name: 'Луска дракона' }, claws: { name: 'Слід пазурів' }, petryk: { name: 'Петриківка' }, neon: { name: 'Неон' }, space: { name: 'Туманність' }, race: { name: 'Гоночні смуги' }, rally: { name: 'Ралі з номером' }, raid: { name: 'Пустельний марафон' }, milky: { name: 'Чумацький шлях' }, police: { name: 'Поліція' }, forest: { name: 'Лісовий камуфляж' }, desert: { name: 'Пустельний камуфляж' },
 };
 /** Що вийшло з майстерні: одне з цього за номером v.color. */
 const STOCK = {
@@ -25,6 +25,7 @@ const STOCK = {
   nomad: [['sand', 'none'], ['graphite', 'none'], ['pearl', 'none'], ['teal', 'none'], ['orange', 'none'], ['olive', 'none']],
   dune: [['sand', 'raid'], ['pearl', 'raid'], ['blue', 'raid'], ['graphite', 'raid'], ['orange', 'raid']],
   hybrid: [['pearl', 'police']],
+  chumak: [['blue', 'milky'], ['graphite', 'milky'], ['cherry', 'milky'], ['pearl', 'rally'], ['orange', 'rally']],
   truck: [['orange', 'rally'], ['blue', 'rally'], ['pearl', 'rally'], ['graphite', 'storm'], ['cherry', 'fire'], ['olive', 'claws']],
 };
 /** Чи кладуть на це авто аерографію. Решту фарбують звичайною емаллю в один колір. */

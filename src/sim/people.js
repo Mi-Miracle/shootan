@@ -2,7 +2,8 @@ import { pushLeaf } from './doors.js';
 import { chorePlace, yardOf } from './yards.js';
 import { onRail } from './railway.js';
 import { SPECIES } from './animals.js';
-import { PEOPLE, PLAYER } from './config.js';
+import { CAMPER, PEOPLE, PLAYER } from './config.js';
+import { openness } from './camper.js';
 import { hitCar, plated } from './damage.js';
 import { fence, havenAt } from './haven.js';
 import { findSpace, putInCargo } from './inventory.js';
@@ -138,7 +139,7 @@ export function shoot(world, z, F, d) {
   const k = S.skill * clamp(1.12 - d / far, 0.05, 1) * (F.pace > 4 ? 0.55 : F.pace > 1.5 ? 0.8 : 1) * (F.low ? (F.p?.prone ? 0.5 : 0.75) : 1) * (z.pace > 1 ? 0.7 : 1) * (z.ready < 1.6 ? 0.6 : 1) * (1 - (z.fear ?? 0) * 0.45) * (z.squad?.raid ? 1.05 : 1) * (F.p ? 0.55 + 0.45 * clamp(F.p.exposure ?? 1, 0, 1) : 1.3), hit = r.chance(k), ty = F.y + F.eye * 0.8, dmg = (pel ? G.damage * G.pellets * 0.42 * clamp(1.25 - d / 30, 0.15, 1) : G.damage) * r.range(0.8, 1.2); let at;
   if (hit) {
     at = { x: F.x, y: ty, z: F.z, kind: 'flesh' }; const who = { id: null, kills: 0, x: z.x, z: z.z, man: z };
-    if (F.p) { const p = F.p, v = p.vehicle !== null && world.carOf(p); if (v) { at.kind = hitCar(world, v, F.x, v.y + r.range(0.5, 1.2), F.z, G, who) ?? 'metal'; if (r.chance(plated(v, z.x, z.z) ? ARMOR.leak : 0.35)) world.hurt(p, dmg * PEOPLE.damage * 0.7, 'bullet', r.chance(0.3), z); } else world.hurt(p, dmg * PEOPLE.damage, 'bullet', r.chance(PEOPLE.bleed), z); }
+    if (F.p) { const p = F.p, v = p.vehicle !== null && world.carOf(p); if (v) { at.kind = hitCar(world, v, F.x, v.y + r.range(0.5, 1.2), F.z, G, who) ?? 'metal'; if (r.chance(p.room ? (p.room.up ? 0.6 : CAMPER.leak + openness(v, p) * 0.3) : plated(v, z.x, z.z) ? ARMOR.leak : 0.35)) world.hurt(p, dmg * PEOPLE.damage * 0.7, 'bullet', r.chance(0.3), z); } else world.hurt(p, dmg * PEOPLE.damage, 'bullet', r.chance(PEOPLE.bleed), z); }
     else if (F.b.type && SPECIES[F.b.type]) world.hurtAnimal(F.b, dmg, who, dx, dz); else world.hurtZombie(F.b, dmg * (F.b.side ? 0.7 : 1), who, dx, dz, 0); if (F.b?.state === 'dead') at.dead = true;
   } else {
     const a = r.range(-1, 1) * 0.07, ex = dx * Math.cos(a) - dz * Math.sin(a), ez = dx * Math.sin(a) + dz * Math.cos(a), ey = (ty - y) / d + r.range(-0.035, 0.03), l = Math.hypot(1, ey), h = world.map.col.raycast(z.x + ex * 0.6, y, z.z + ez * 0.6, ex / l, ey / l, ez / l, 160);

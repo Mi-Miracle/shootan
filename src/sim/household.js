@@ -35,23 +35,23 @@ export function stepHousehold(world, dt) {
   for (const b of world.boxes.values()) { const by = coldBy(world, b); if (by === 'battery') b.att.battery.charge = Math.max(0, Math.round(((b.att.battery.charge ?? 1) - h * HOUSE.fridge) * 1000) / 1000); if (b.mine) for (const it of b.cargo) age(world, it, by ? h : 0); }
   for (const p of world.players.values()) for (const g of Object.values(p.gear)) if (g) age(world, g, 0);
   for (const l of world.loot.values()) if (l.spot < 0) age(world, l.it, 0);
-  for (const v of world.vehicles) { for (const it of v.cargo ?? []) age(world, it, 0); for (const a of Object.values(v.att)) if (a?.cargo) age(world, a, 0); }
+  for (const v of world.vehicles) { for (const it of v.cargo ?? []) age(world, it, 0); for (const a of Object.values(v.att)) if (a?.cargo) age(world, a, 0); for (const [id, b] of Object.entries(v.house?.store ?? {})) for (const it of b.cargo) age(world, it, id === 'fridge' && (v.house.power > 0 || v.house.gen) ? h : 0); }
   for (const f of world.fires) for (const a of Object.values(f.att)) if (a?.cargo) for (const c of a.cargo) age(world, c, f.fuel > 0 ? h : 0);
 }
 
 // ---------- плита ----------
 /** Конфорки плити з мапи: з'являються, коли до неї підійшли, і зникають, коли на ній нічого не лишили. */
 export function hobOf(world, o) { let f = world.fires.find((q) => q.prop === o.id); if (!f) { world.fires.push(f = makeFire(world, o.x, o.y, o.z, 0)); Object.assign(f, { gas: true, level: 3, prop: o.id, rot: o.rot ?? 0, on: false }); } return f; }
-export const gasLeft = (f) => (f.att.gas ? f.att.gas.left ?? 1 : 0);
+export const gasLeft = (f) => (f.car !== undefined ? f.amp ?? 0 : f.att.gas ? f.att.gas.left ?? 1 : 0);
 /** Вмикає або гасить конфорку. */
 export function turnHob(world, p, f, on = !f.on) {
-  if (on && !f.att.gas) { world.say(p, 'Потрібен газовий балон: перетягни його у гніздо плити або піднеси в руках'); return false; } if (on && gasLeft(f) <= 0) { world.say(p, 'Балон порожній. Новий продає механік, він же й заправляє'); return false; }
+  if (on && f.car !== undefined && gasLeft(f) <= 0) { world.say(p, 'Немає струму: заведи генератор у будці'); return false; } if (on && !f.att.gas && f.car === undefined) { world.say(p, 'Потрібен газовий балон: перетягни його у гніздо плити або піднеси в руках'); return false; } if (on && gasLeft(f) <= 0) { world.say(p, 'Балон порожній. Новий продає механік, він же й заправляє'); return false; }
   f.on = on; f.fuel = on ? HOUSE.flame : 0; world.emit({ type: on ? 'hob' : 'fireout', x: f.x, y: f.y + 0.9, z: f.z }); return true;
 }
 export function stepHob(world, f, dt) {
-  if (f.on && gasLeft(f) > 0) { f.att.gas.left = Math.max(0, gasLeft(f) - dt / HOUSE.gas); f.fuel = HOUSE.flame; } else { if (f.on) { f.on = false; world.emit({ type: 'fireout', x: f.x, y: f.y + 0.9, z: f.z }); } f.fuel = 0; }
+  if (f.on && f.car !== undefined && f.amp > 0) f.fuel = HOUSE.flame; else if (f.on && f.car === undefined && gasLeft(f) > 0) { f.att.gas.left = Math.max(0, gasLeft(f) - dt / HOUSE.gas); f.fuel = HOUSE.flame; } else { if (f.on) { f.on = false; world.emit({ type: 'fireout', x: f.x, y: f.y + 0.9, z: f.z }); } f.fuel = 0; }
 }
-export const idleHob = (world, f) => f.gas && !f.fort && !Object.values(f.att).some(Boolean) && world.farFromPlayers(f.x, f.z, 4);
+export const idleHob = (world, f) => f.gas && f.car === undefined && !f.fort && !Object.values(f.att).some(Boolean) && world.farFromPlayers(f.x, f.z, 4);
 /** Плиту розбили чи розібрали: балон і посуд лягають поруч. */
 export function dropHob(world, f) { for (const a of Object.values(f.att)) if (a) world.placeLoot(a, f.x + world.rng.range(-0.5, 0.5), f.y + 0.4, f.z + world.rng.range(-0.5, 0.5)); world.fires = world.fires.filter((q) => q !== f); }
 
@@ -93,4 +93,4 @@ export function stepSit(p, I, dt) {
   p.x = s.x; p.z = s.z; p.y = s.fy; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; p.fall = 0; p.stamina = Math.min(100, p.stamina + PLAYER.staminaRegen * HOUSE.rest * dt); return true;
 }
 /** Висота очей над ногами гравця. */
-export const eyeOf = (p) => (p.ride ? RIDES[p.ride.kind].eye : p.sit ? p.sit.y - p.y + (p.sit.lie ? HOUSE.lieEye : HOUSE.sitEye) : (p.prone ? PLAYER.proneEye : p.crouched ? PLAYER.crouchEye : PLAYER.eye) - Math.abs(p.lean ?? 0) * (p.prone ? 0 : PLAYER.leanDrop));
+export const eyeOf = (p) => (p.ride ? RIDES[p.ride.kind].eye : p.room?.lie ? 0.52 + HOUSE.lieEye : p.sit ? p.sit.y - p.y + (p.sit.lie ? HOUSE.lieEye : HOUSE.sitEye) : (p.prone ? PLAYER.proneEye : p.crouched ? PLAYER.crouchEye : PLAYER.eye) - Math.abs(p.lean ?? 0) * (p.prone ? 0 : PLAYER.leanDrop));

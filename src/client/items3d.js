@@ -262,8 +262,8 @@ const looseGeo = (id, n) => geoOf(`${id}-${n}`, () => { const wide = ITEMS[id].b
 /* Де на одязі висять модулі: [кістка, x, y, z, поворот навколо y, розмір] у координатах кістки (груди й голова: див. wardrobe.js), перед це -z. */
 const CHEST = 1.24, PI = Math.PI;
 const FRONT = { pouch1: [-0.105, 1.12, -0.198, 0.12], pouch2: [0.105, 1.12, -0.198, -0.12], pouch3: [-0.19, 1.12, -0.07, 1.25], pouch4: [0.19, 1.12, -0.07, -1.25], pouch5: [0, 1.12, -0.21, 0], pouch6: [0.1, 1.02, 0.17, PI], clip: [0.1, 1.33, -0.172, -0.1, 0.85], clip2: [-0.1, 1.33, -0.172, 0.1, 0.85], side: [0.2, 1.1, -0.02, 0], sheath: [-0.115, 1.36, -0.165, 0], bag1: [-0.09, 1.0, 0.18, PI], bag2: [0.09, 1.12, 0.19, PI], flask: [0.2, 0.98, 0.08, -1.4], patch: [-0.07, 1.39, -0.172, 0], collar: [0, 1.5, 0.005, 0], groin: [0, 1.06, -0.165, 0] };
-const LEG = { sheath: ['legL', -0.095, -0.14, -0.01, PI / 2], side: ['legR', 0.1, -0.1, -0.01, 0], flask: ['hips', -0.185, 0.0, 0.04, PI / 2], pouch1: ['legL', -0.09, -0.27, 0, PI / 2], pouch2: ['legR', 0.09, -0.29, 0.01, -PI / 2] }, HEAD = { visor: [0, 0.095, -0.135], lamp: [0, 0.2, -0.142], ears: [0, 0.088, 0.008], patch: [0, 0.19, 0.148] };
-const JAR = { hosemask: { filter1: [-0.032, -0.262, -0.225, 0], filter2: [0.032, -0.262, -0.225, 0] }, rebreather: { filter: [0, 0.012, -0.135, 0], oxy: [0.085, -0.02, -0.055, -1.1] }, gasmask: { filter: [-0.062, 0.028, -0.098, 0.8] }, respirator: { filter: [0, 0.01, -0.125, 0] }, warmask: { filter: [0, 0.018, -0.115, 0] }, panomask: { filter1: [-0.062, 0.03, -0.09, 0.85], filter2: [0.062, 0.03, -0.09, -0.85] } };
+const LEG = { side: ['legR', 0.1, -0.1, -0.01, 0], pouch1: ['legL', -0.09, -0.27, 0, PI / 2], pouch2: ['legR', 0.09, -0.29, 0.01, -PI / 2] }, HEAD = { visor: [0, 0.095, -0.135], nv: [0, 0.2, -0.142], lamp: [0.134, 0.155, -0.045], ears: [0, 0.088, 0.008], patch: [0, 0.19, 0.148] };
+const JAR = { hosemask: { filter1: [-0.032, -0.262, -0.225, 0], filter2: [0.032, -0.262, -0.225, 0], drink: [0.034, -0.012, -0.088, 0] }, rebreather: { filter1: [0, 0.012, -0.135, 0], filter2: [-0.085, -0.02, -0.055, 1.1], drink: [0.03, -0.012, -0.115, 0], oxy: [0.085, -0.02, -0.055, -1.1] }, gasmask: { drink: [0.034, -0.014, -0.082, 0], filter: [-0.062, 0.028, -0.098, 0.8] }, panomask: { filter1: [-0.062, 0.03, -0.09, 0.85], filter2: [0.062, 0.03, -0.09, -0.85], drink: [0, -0.02, -0.1, 0] } };
 /** Моделі модулів, що видно на вдягненій речі: [{ obj, bone }]. */
 export function wornMods(it) {
   const id = it.item, place = ITEMS[id].slots?.[0], out = [], add = (obj, bone, p, ry = 0, k = 1) => { const g = new THREE.Group(); g.add(obj); g.position.set(...p); g.rotation.y = ry; g.scale.setScalar(k); out.push({ obj: g, bone }); return g; };
@@ -273,16 +273,16 @@ export function wornMods(it) {
   };
   for (const [slot, a] of Object.entries(it.att ?? {})) {
     if (!a) continue; const base = slot.replace(/\d$/, ''), pad = (bones, p, ry = 0, side = 0) => bones.forEach((b, i) => add(new THREE.Mesh(geoOf2(`pad${a.item}`, () => padGeo(a.item)), MATS), b, [(i ? 1 : -1) * side + p[0], p[1], p[2]], ry));
-    if (['plate', 'lining', 'insole', 'insert'].includes(base)) continue; // усередині, не видно
-    if (base === 'elbow') { pad(['foreL', 'foreR'], [0, 0.005, 0.038], PI); continue; } if (base === 'knee') { pad(['shinL', 'shinR'], [0, 0.015, -0.052]); continue; } if (base === 'shin') { pad(['shinL', 'shinR'], [0, -0.2, -0.022]); continue; }
-    if (base === 'knuckle') continue; const m = itemModel(a);
+    if (['plate', 'lining', 'soft'].includes(base)) continue; // усередині, не видно
+    if (base === 'elbow') { pad(['foreL', 'foreR'], [0, 0.005, 0.038], PI); continue; } if (base === 'knee') { pad(['shinL', 'shinR'], [0, 0.015, -0.052]); continue; }
+    const m = itemModel(a);
     if (base === 'cover') { const g = geoOf2(`cover${id}`, () => coverGeo(id)); if (g) add(new THREE.Mesh(g, clothMat), 'head', [0, 0, 0]); continue; }
     if (place === 'head') { const p = HEAD[base]; if (p) add(m, 'head', p, base === 'patch' ? PI : 0); continue; }
-    if (place === 'face') { const p = JAR[id]?.[slot]; if (p) { m.rotation.x = H; add(m, 'head', p.slice(0, 3), p[3], 0.86); } continue; }
-    if (place === 'body' || place === 'under') { if (base === 'patch') add(m, slot === 'patch' ? 'armL' : 'armR', [slot === 'patch' ? -0.108 : 0.108, -0.085, -0.004], slot === 'patch' ? H : -H).rotation.set(0, slot === 'patch' ? H : -H, slot === 'patch' ? -0.36 : 0.36, 'ZYX'); else if (base === 'clip') { const p = FRONT[slot]; add(m, 'chest', [p[0], p[1] - CHEST, p[2] + 0.02], p[3], p[4]); } continue; }
+    if (place === 'face') { const p = JAR[id]?.[slot]; if (p) { if (base !== 'drink') m.rotation.x = H; add(m, 'head', p.slice(0, 3), p[3], base === 'drink' ? 1 : 0.86); } continue; }
+    if (place === 'body') { if (base === 'sleeve') add(m, 'armR', [0.062, -0.17, 0], -H, 0.9); else if (base === 'patch') add(m, slot === 'patch' ? 'armL' : 'armR', [slot === 'patch' ? -0.108 : 0.108, -0.085, -0.004], slot === 'patch' ? H : -H).rotation.set(0, slot === 'patch' ? H : -H, slot === 'patch' ? -0.36 : 0.36, 'ZYX'); else if (base === 'clip') { const p = FRONT[slot]; add(m, 'chest', [p[0], p[1] - CHEST, p[2] + 0.02], p[3], p[4]); } continue; }
     if (place === 'legs') { const p = LEG[slot]; if (p) add(mount(base, a, m), p[0], p.slice(1, 4), p[4], base === 'pouch' ? 0.9 : 1); continue; }
     if (place === 'feet') { if (base === 'sheath') add(mount(base, a, m), 'shinR', [0.082, -0.19, 0.01], -H, 0.92); continue; }
-    if (place === 'waist') { if (['side', 'sheath'].includes(base)) { add(mount(base, a, m), 'hips', base === 'side' ? [0.198, 0.0, 0.055] : [-0.196, 0.0, 0.06], base === 'side' ? 0 : PI); continue; } const p = { activator: [0.118, 0.015, -0.14, -0.5], case1: [-0.12, 0.012, -0.14, 0.5], case2: [-0.196, 0.012, -0.03, 1.4], case3: [0.196, 0.012, -0.02, -1.4] }[slot]; m.rotation.x = H; add(m, 'hips', p.slice(0, 3), p[3], 0.95); continue; }
+    if (place === 'waist') { if (['side', 'sheath'].includes(base)) { add(mount(base, a, m), 'hips', base === 'side' ? [0.198, 0.0, 0.055] : [-0.196, 0.0, 0.06], base === 'side' ? 0 : PI); continue; } if (base === 'pouch' || base === 'flask') { const p = { pouch1: [0.115, 0.0, 0.16, PI], pouch2: [-0.115, 0.0, 0.16, PI], flask: [0, -0.01, 0.175, PI] }[slot]; if (p) add(m, 'hips', p.slice(0, 3), p[3], 0.9); continue; } if (base === 'keys') { add(m, 'hips', [0.165, 0.0, -0.1], -0.9); continue; } const p = { activator: [0.118, 0.015, -0.14, -0.5], case1: [-0.12, 0.012, -0.14, 0.5], case2: [-0.196, 0.012, -0.03, 1.4], case3: [0.196, 0.012, -0.02, -1.4] }[slot]; m.rotation.x = H; add(m, 'hips', p.slice(0, 3), p[3], 0.95); continue; }
     if (place === 'back') {
       const [w, h, d] = PACKS[id], up = id === 'expedition' ? 0.12 : 0, z = 0.135 + d / 2, X = w / 2 + 0.05, y = 1.46 - h / 2 + up - CHEST;
       if (base === 'rain') add(new THREE.Mesh(geoOf2(`rain${id}`, () => rainGeo(id)), MATS), 'chest', [0, 0, 0]);
@@ -294,6 +294,8 @@ export function wornMods(it) {
   }
   return out;
 }
+/** Куртки з твердими наплічниками: на землі й на значку лежать складені, як решта одягу. */
+const PADDED = new Set(['kevjacket', 'armorjacket']);
 const geoOf2 = (k, f) => (geos[k] ??= f());
 /** Кладе пістолет у кобуру, а ніж у піхви, що справді висять на людині. false: такої кобури немає, вона частина самого ременя. */
 export function arm(h, it, slot) {
@@ -347,7 +349,7 @@ const hide = (g, name) => { const q = g.getObjectByName(name); if (q) q.visible 
 export function itemModel(it) {
   const id = it.item, d = ITEMS[id], g = new THREE.Group(), add = (geo, mat = MATS) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; g.add(q); return q; };
   if (d.kind === 'wear') {
-if (wearBone(id)) { const w = wearMesh(id); for (const q of wornMods(it)) w.add(q.obj); g.add(w); } else { const f = foldedGeo(id); for (const q of f.geo) add(q, f.mat); }
+if (wearBone(id) && !PADDED.has(id)) { const w = wearMesh(id); for (const q of wornMods(it)) w.add(q.obj); g.add(w); } else { const f = foldedGeo(id); for (const q of f.geo) add(q, f.mat); }
     return g;
   }
   if (d.kind === 'weapon') for (const [k, geo] of Object.entries(partsOf(id))) { const q = add(geo); q.name = k; if (k === 'slack' || (k === 'arrow' && it.ammo === 0)) q.visible = false; if (it.ammo === 0 && k === 'taut') q.visible = false; if (it.ammo === 0 && k === 'slack') q.visible = true; }
@@ -376,7 +378,7 @@ export function groundMesh(it) {
   if (d.kind === 'weapon') { m.rotation.set(...(upright(id) ? [H, 0, 0] : [0, 0, H])); m.position.y = 0.02; }
   else if (d.slots?.[0] === 'back' || d.slots?.[0] === 'vest') m.rotation.x = -H;
   else if (['bottlesil', 'pipesil'].includes(id)) m.position.y = 0.03; else if (d.kind === 'att' || d.cap) { m.rotation.z = H; m.position.y = 0.02; }
-  else if (['bloodbag', 'bloodkit', 'saline', ...POUCHES, 'radio', 'canteen', 'flagpatch', 'medpatch', 'groin', 'steelplate', 'ceramic', 'softplate', 'scrapplate', 'elbowpads', 'kneepads', 'tyrepads', 'shinguards'].includes(id)) m.rotation.x = d.kind === 'module' ? H : -H;
+  else if (['bloodbag', 'bloodkit', 'saline', ...POUCHES, 'radio', 'canteen', 'flagpatch', 'medpatch', 'groin', 'sleevepouch', 'steelplate', 'ceramic', 'softplate', 'scrapplate', 'elbowpads', 'kneepads', 'tyrepads'].includes(id)) m.rotation.x = d.kind === 'module' ? H : -H;
   if (!['weapon', 'att'].includes(d.kind)) { const bb = new THREE.Box3().setFromObject(g, true), c = bb.getCenter(new THREE.Vector3()); m.position.x -= c.x; m.position.z -= c.z; m.position.y -= bb.min.y; }
   return g;
 }
@@ -406,7 +408,7 @@ export class Icons {
     else if (d.kind === 'wear') p.rotation.set(1.05, Math.PI, 0, 'XYZ');
     else if (['bloodbag', 'bloodkit', 'saline'].includes(id)) p.rotation.set(0, -0.25, 0); else if (['ivset', 'suture', 'morphine', 'adrenaline', 'tourniquet'].includes(id)) p.rotation.set(1.0, id === 'morphine' || id === 'adrenaline' ? H * 0.6 : 0, 0, 'XYZ');
     else if (['stick', 'skewraw', 'skewer', 'skewburnt', 'torch'].includes(id)) p.rotation.set(...(id === 'torch' ? [H - 0.15, 0, 0] : [0.25, H, 0])); else if (POUCHES.includes(id) || id === 'radio') p.rotation.set(0.12, Math.PI - 0.4, 0); else if (HANGERS.includes(id)) p.rotation.set(0.1, -H + 0.45, 0); else if (id === 'canteen') p.rotation.set(0.08, Math.PI - 0.3, 0); else if (id === 'map' || id === 'compass') p.rotation.set(1.15, 0.12, 0, 'XYZ');
-    else if (id in GEAR_MODELS) p.rotation.set(...(['liners', 'knuckles', 'insoles', 'woolsoles', 'sewkit', 'armorkit', 'fleece', 'membrane', 'filter', 'filterdust', 'filtergas', 'filtercombo', 'filterrag', 'oxycell', 'leadlining', 'helmetcover', 'raincover'].includes(id) ? [0.75, 0.35, 0] : ['flagpatch', 'medpatch'].includes(id) ? [0, PI, 0] : [0.15, PI - 0.4, 0]));
+    else if (id in GEAR_MODELS) p.rotation.set(...(['kevpad', 'sewkit', 'armorkit', 'fleece', 'membrane', 'filter', 'filterdust', 'filtergas', 'filtercombo', 'filterrag', 'oxycell', 'leadlining', 'helmetcover', 'raincover'].includes(id) ? [0.75, 0.35, 0] : ['flagpatch', 'medpatch'].includes(id) ? [0, PI, 0] : [0.15, PI - 0.4, 0]));
     else if (looseCount(it)) p.rotation.set(0.95, -0.9, 0, 'XYZ');
     else if (id in HOMEWARE) p.rotation.set(id === 'gasstove' ? 0.6 : 0.3, -0.45, 0);
     else if (id === 'chocolate') p.rotation.set(1.2, -H, 0.0, 'XYZ'); else if (id === 'wheel') p.rotation.set(1.1, 0.2, 0); else if (id === 'door') p.rotation.set(1.25, H, 0, 'XYZ'); else if (id === 'hood' || id === 'trunk') p.rotation.set(0.95, -0.35, 0); else if (id === 'rad') p.rotation.set(0.25, -0.35, 0); else if (id === 'seat') p.rotation.set(0.2, Math.PI - 0.6, 0); else if (id === 'jerrycan') p.rotation.set(0.15, H * 0.75, 0); else { const q = new THREE.Box3().setFromObject(m, true).getSize(new THREE.Vector3()), long = q.z > 1.9 * q.x && q.z > 1.9 * q.y; const flat = q.y < 0.5 * q.x && q.y < 0.5 * q.z; p.rotation.set(...(id in FISH || id === 'friedfish' ? [1.2, -H, 0] : flat && !long ? [0.88, -0.35, 0] : long && w > h ? [0.6, H, 0] : long && h > w ? [H - 0.4, 0.12, 0] : q.x > 1.9 * q.z && q.x > 1.9 * q.y && w > h ? [0.5, -0.12, 0] : q.y > 1.9 * q.x && q.y > 1.9 * q.z && w > h ? [0, 0.3, H, 'ZYX'] : [0.42, -0.5, 0])); } // довге лягає вздовж клітинки

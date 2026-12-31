@@ -37,12 +37,12 @@ test('Куртка й штани це окремі кишені: річ не л�
 });
 test('Додаткові сумки: що вищий клас рюкзака чи жилета, то більше й більші', () => {
   const [w] = start(), bags = (i) => ITEMS[i].att?.filter((s) => s.startsWith('bag')).length ?? 0, W = Object.entries(ITEMS).filter(([, d]) => d.kind === 'wear' && d.slots[0] === 'back');
-  for (const [i, d] of W) { if (!bags(i)) continue; const o = w.make(i); for (const b of ['utilpouch', 'sidebag', 'cargobag']) assert.equal(!!fitsAtt(o, 'bag1', w.make(b)), ITEMS[b].tier <= d.tier, `${b} на ${i}`); }
-  const by = (t) => Math.max(...W.filter(([, d]) => d.tier === t).map(([i]) => bags(i))); assert.ok(by(4) > by(2) && by(2) > 0);
+  for (const [i, d] of W) { if (!bags(i)) continue; const o = w.make(i); for (const b of ['utilpouch', 'sidebag', 'cargobag']) assert.equal(!!fitsAtt(o, 'bag1', w.make(b)), ITEMS[b].tier <= Math.max(1, d.tier), `${b} на ${i}`); }
+  const by = (t) => Math.max(...W.filter(([, d]) => d.tier === t).map(([i]) => bags(i))); assert.ok(by(3) > by(2) && by(2) > by(1) && by(0) > 0);
 });
 test('Старе збереження: футболка під низ, кобура й підсумки на місцях, нічого не зникло', () => {
   const [w, p] = start(); Object.assign(p.gear, { body: w.make('tshirt'), waist: w.make('ropebelt'), holster: w.make('pistol'), melee: w.make('knife'), legs: w.make('jeans') }); const s = JSON.parse(JSON.stringify(w.save())); s.v = 7;
-  const u = new World({ map, seed: 5 }); assert.ok(u.load(s)); const q = u.players.get('p') ?? [...u.players.values()][0]; assert.equal(q.gear.under.item, 'tshirt'); assert.equal(q.gear.body, null); assert.equal(q.gear.holster.item, 'pistol'); assert.equal(q.gear.melee.item, 'knife'); assert.equal(u.save().v, 9);
+  const u = new World({ map, seed: 5 }); assert.ok(u.load(s)); const q = u.players.get('p') ?? [...u.players.values()][0]; assert.equal(q.gear.under.item, 'tshirt'); assert.equal(q.gear.body, null); assert.equal(q.gear.holster.item, 'pistol'); assert.equal(q.gear.melee.item, 'knife'); assert.equal(u.save().v, 10);
 });
 test('«Яструб» стоїть високо на підвісці, а не на велетенських колесах', () => {
   const S = SPEC.raptor3, d = VEHICLES.raptor3, o = VEHICLES.raptor2; assert.ok(S.lift >= 0.1); assert.ok(d.wheelR <= o.wheelR + 0.03, 'колесо лише трішки більше, ніж у сусіда'); assert.ok(S.sill - d.wheelR > 0, 'поріг вищий за вісь'); assert.ok(DRIVE.raptor3.ride);

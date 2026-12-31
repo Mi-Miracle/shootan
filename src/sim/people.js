@@ -33,7 +33,7 @@ export const SIDES = {
 /** По чотири вигляди на сторону: одяг це справжні речі, їх можна зняти з тіла. hair: колір волосся під спільне обличчя з тим самим номером. */
 export const OUTFITS = {
   bandit: [['leather', 'jeans', 'boots', 'mask', 'gloves'], ['hoodie', 'cargopants', 'workboots', 'beanie'], ['denim', 'jeans', 'boots', 'bandana', 'mask'], ['leather', 'cargopants', 'boots', 'cap']],
-  loner: [['jacket', 'cargopants', 'hiking', 'beanie', 'schoolbag'], ['raincoat', 'jeans', 'boots', 'hunthat', 'backpack'], ['fieldjacket', 'milpants', 'boots', 'ushanka'], ['workjacket', 'workpants', 'workboots', 'cap', 'sportbag']],
+  loner: [['jacket', 'cargopants', 'hiking', 'beanie', 'schoolbag'], ['raincoat', 'jeans', 'boots', 'hunthat', 'backpack'], ['fieldjacket', 'milpants', 'boots', 'ushanka'], ['workjacket', 'workpants', 'workboots', 'cap', 'schoolbag']],
   order: [['milcoat', 'milpants', 'boots', 'helmet', 'platevest', 'gloves'], ['milcoat', 'milpants', 'boots', 'beret', 'chestrig'], ['fieldjacket', 'milpants', 'boots', 'sfera', 'platevest', 'mask'], ['gorka', 'gorkapants', 'boots', 'taccap', 'chestrig']],
   free: [['gorka', 'gorkapants', 'hiking', 'shemagh', 'chestrig'], ['fieldjacket', 'cargopants', 'hiking', 'panama', 'policevest'], ['hoodie', 'milpants', 'boots', 'bandana', 'chestrig'], ['raincoat', 'gorkapants', 'boots', 'beanie']],
 };

@@ -76,9 +76,11 @@ export class Sound {
   splash(pos, k = 1) { this.hiss(0.28 * k, 1500, 0.3 * k, { type: 'bandpass', q: 0.7, end: 500, pos, range: 40 }); for (let i = 0; i < 3; i++) this.tone(0.07, 500 + Math.random() * 500, 900, 0.05 * k, { delay: 0.06 + i * 0.07, pos, range: 30 }); }
   /** Вихід для звуку поточного виду: у кожного виду своя гучність. */
   get to() { return this.buses[this.cat ?? 'fx'].in; }
+  /** Навушники на голові глушать постріли й вибухи, решту чути як завжди. */
+  set muff(k) { if (k === (this.muffled ?? 0)) return; this.muffled = k; if (this.mix) this.setMix(this.mix); }
   /** m: { вид з BUSES: гучність, night: рівніша гучність, mono }. */
   setMix(m) {
-    this.mix = m; if (!this.ctx) return; for (const k of BUSES) for (const q of ['in', 'send']) this.buses[k][q].gain.value = m[k] ?? 1;
+    this.mix = m; if (!this.ctx) return; for (const k of BUSES) for (const q of ['in', 'send']) this.buses[k][q].gain.value = (m[k] ?? 1) * (k === 'guns' ? 1 - (this.muffled ?? 0) : 1);
     this.comp.threshold.value = m.night ? -38 : -15; this.comp.ratio.value = m.night ? 12 : 6; this.pre.gain.value = m.night ? 2.6 : 1.7; this.end.gain.value = m.night ? 0.75 : 1; this.end.channelCount = m.mono ? 1 : 2; this.end.channelCountMode = m.mono ? 'explicit' : 'max';
   }
   setVolume(v) { this.volume = v; if (this.ctx) this.out.gain.value = v; }

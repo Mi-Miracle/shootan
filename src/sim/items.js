@@ -9,7 +9,7 @@ import { isChair } from './chairs.js';
 import { rackFits, rackFree } from './racks.js';
 import { RELICS } from './relics.js';
 import { PLACES, SUNDRIES, SUNDRY_LOOT, SUNDRY_SHARE } from './sundries.js';
-import { MODULES, WEARABLES, WEARCARE, dress } from './wear.js';
+import { MODULES, WEARABLES, WEARCARE, bagFits, dress } from './wear.js';
 // size: [ширина, висота] у клітинках. slots: куди можна вдягнути. cargo: власна сітка.
 export const GEAR = {
   head: 'Голова', face: 'Обличчя', under: 'Під низ', body: 'Верх', vest: 'Груди', hands: 'Руки', legs: 'Штани', feet: 'Взуття', back: 'Спина', waist: 'Ремінь',
@@ -20,8 +20,8 @@ export const ATT = {
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
   gun1: 'Верхній тримач', gun2: 'Нижній тримач', gun3: 'Третій тримач', spare1: 'Запаска 1', spare2: 'Запаска 2', engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Водія', pass: 'Поруч', r1L: 'Заднє ліве', r1R: 'Заднє праве', r2L: '2 ряд ліве', r2R: '2 ряд праве', r3L: '3 ряд ліве', r3R: '3 ряд праве', r4L: '4 ряд ліве', r4R: '4 ряд праве',
   bag1: 'Сумка', bag2: 'Сумка', bag3: 'Сумка', bag4: 'Сумка', pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
-  plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр', oxy: 'Кисень', airtank: 'Балон',
-  lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', line: 'Волосінь', hook: 'Гачок, блешня', float: 'Поплавець', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
+  plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Боковий ліхтар', nv: 'Нічне бачення', drink: 'Питна трубка', soft: 'Кевлар', sleeve: 'Рукав', keys: 'Карабін', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр', oxy: 'Кисень', airtank: 'Балон',
+  lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', line: 'Волосінь', hook: 'Гачок, блешня', float: 'Поплавець', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
   fover: 'Над вогнем', fgrate: 'Решітка', fside1: 'Поруч', fside2: 'Поруч', froof: 'Навіс',
   pot: 'Посуд', pot2: 'Плита', pot3: 'Плита', pot4: 'На жарі', spit1: 'Рожен', spit2: 'Рожен', spit3: 'Рожен', grill1: 'Решітка', grill2: 'Решітка', dry1: 'Сушити', dry2: 'Сушити', dry3: 'Сушити', dry4: 'Сушити', dry5: 'Сушити', dry6: 'Сушити',
   battery: 'Акумулятор', plug: 'Свічка', wheel1: 'Колесо ПЛ', wheel2: 'Колесо ПП', wheel3: 'Колесо ЗЛ', wheel4: 'Колесо ЗП', spare: 'Запаска',
@@ -281,7 +281,7 @@ export function fitsAtt(owner, slot, it) {
   if (owner.type && /^gun\d$/.test(slot)) return slot in owner.att && onGunrack(it);
   if (owner.type && d.kind === 'box') return (rackFree(owner, slot) || owner.att[slot] === it) && !!rackFits(owner.type, slot, d);
   if (owner.type) return d.kind === 'part' && slot in owner.att && ITEMS[partFor(slot)] === d; // автомобіль
-  if (ITEMS[owner.item].kind === 'wear') return !!ITEMS[owner.item].att?.includes(slot) && d.att === base && (base !== 'bag' || d.tier <= ITEMS[owner.item].tier);
+  if (ITEMS[owner.item].kind === 'wear') return !!ITEMS[owner.item].att?.includes(slot) && d.att === base && (base !== 'bag' || bagFits(d, ITEMS[owner.item]));
   return !!ITEMS[owner.item].att?.includes?.(slot) && ['att', 'mag'].includes(d.kind) && (d.att === slot || (slot === 'side' && SIDE.includes(it.item))) && d.fits.includes(owner.item);
 }
 
@@ -367,7 +367,7 @@ export const freeSlot = (owner, it) => ITEMS[owner.item].att?.find?.((s) => !own
 export function rollMods(id, rng, k = 1) {
   const d = ITEMS[id], g = Object.keys(d.from ?? {}); return (d.att ?? []).flatMap((s) => {
     const base = s.replace(/\d$/, ''); if (base === 'pouch') return rng.chance(0.18 * k) ? [rng.pick(['magpouch', 'magpouch2', 'magpouch2', 'magpouch3', 'medpouch', 'ammobag1', 'ammobag2', 'ammobag3'])] : []; if (base === 'clip') return d.slots[0] === 'vest' && rng.chance(0.08 * k) ? ['radio'] : [];
-    const l = Object.keys(MODULES).filter((m) => MODULES[m].att === base && (base !== 'bag' || MODULES[m].tier <= d.tier) && g.some((q) => MODULES[m].from[q])); return l.length && rng.chance(({ filter: 0.55, side: 0.3, sheath: 0.3 }[base] ?? 0.13) * k) ? [rng.pick(l)] : [];
+    const l = Object.keys(MODULES).filter((m) => MODULES[m].att === base && (base !== 'bag' || bagFits(MODULES[m], d)) && g.some((q) => MODULES[m].from[q])); return l.length && rng.chance(({ filter: 0.55, side: 0.3, sheath: 0.3 }[base] ?? 0.13) * k) ? [rng.pick(l)] : [];
   });
 }
 /** Що випало: { item, count, ammo?, mods? }. Унікальний номер додає світ. */
@@ -382,7 +382,7 @@ export function rollLoot(table, rng) {
   if (def.melee) out.cond = rng.int(45, 100); if (row[0] === 'canteen' && rng.chance(0.5)) { out.water = rng.int(1, 4); out.dirty = rng.chance(0.4); }
   if (def.mag) { if (!fed(row[0]) || rng.chance(0.75)) out.ammo = rng.int(0, def.mag); out.cond = rng.int(table === 'military' ? 55 : 35, 100); }
   if (out.ammo && (def.cap || def.mag) && rng.chance(table === 'military' ? 0.16 : 0.06)) { const l = varieties(loadOf(out)); if (l.length > 1) out.shell = rng.pick(l.slice(1)); }
-  if (def.hp) out.cond = rng.int(def.tier > 2 ? 45 : 25, 100); if (def.life && rng.chance(0.45)) out.left = Math.round(def.life * rng.range(0.3, 0.95)); // уживаний фільтр
+  if (def.hp) out.cond = rng.int(def.tier > 1 ? 45 : 25, 100); if (def.life && rng.chance(0.45)) out.left = Math.round(def.life * rng.range(0.3, 0.95)); // уживаний фільтр
   if (def.kind === 'wear') out.mods = rollMods(row[0], rng);
   else if (Array.isArray(def.att)) out.mods = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'att' && ITEMS[k].fits.includes(row[0]) && rng.chance(table === 'military' ? 0.035 : 0.012));
   return out;

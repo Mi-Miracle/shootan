@@ -16,13 +16,15 @@ import { VEHICLES, carDistance, carTrouble, live } from './vehicles.js';
  * Дія car: { do, uid }: uid авто з брелка; без uid те, у якому сидиш чи біля якого стоїш. Дорогі авто з remote у VEHICLES заводяться з брелка.
  */
 export const fobFor = (p, v) => { for (const it of allItems(p)) if (it.item === 'keyfob' && it.car === v.uid) return it; return null; };
+/** Брелок цього авто висить на карабіні ременя: рукою його й не шукаєш. */
+export const keyed = (p, v) => !!p.gear.waist?.att?.keys?.cargo?.some((it) => it.item === 'keyfob' && it.car === v.uid);
 export const ownCar = (p, v) => !!p && (v.alarm?.owner === p.id || !!fobFor(p, v));
 const driverDoor = (v) => (VEHICLES[v.type].seat[0] < 0 ? 'doorL' : 'doorR');
 /** Чи тримає замок: потрібен акумулятор і двері на місці. */
 export const locked = (v) => !!v.alarm?.on && live(v) && v.att[driverDoor(v)] !== null;
 export const barred = (p, v) => locked(v) && p.vehicle !== v.uid;
-/** Смикнув замкнені двері: свій лише чує підказку, від чужого кричить сирена. */
-export function rattle(world, p, v) { if (ownCar(p, v)) world.say(p, fobFor(p, v) ? 'Замкнено: відімкни брелком' : 'Замкнено, а брелока немає. Новий зробить механік у селищі'); else { world.say(p, 'Замкнено'); trip(world, v, p); } }
+/** Смикнув замкнені двері: брелок на карабіні відмикає одразу, свій без карабіна лише чує підказку, від чужого кричить сирена. */
+export function rattle(world, p, v) { if (keyed(p, v)) return carAct(world, p, { do: 'lock', uid: v.uid }); if (ownCar(p, v)) world.say(p, fobFor(p, v) ? 'Замкнено: відімкни брелком' : 'Замкнено, а брелока немає. Новий зробить механік у селищі'); else { world.say(p, 'Замкнено'); trip(world, v, p); } }
 /** Авто, якими гравець може керувати здалеку: { v, d, ok }. ok: брелок дістає. */
 export function fobCars(world, p) {
   const l = []; for (const v of world.vehicles) { if (!v.alarm) continue; const d = carDistance(v, p.x, p.z), fob = fobFor(p, v); if (fob) l.push({ v, d, ok: d < ALARM.range }); } return l.sort((a, b) => a.d - b.d);

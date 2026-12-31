@@ -1,7 +1,7 @@
 // Вдача авто: кут коліс, зчеплення за класом, пробуксовка на ґрунті, ґрунтівки в Зоні
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DRIVE, VEHICLES, makeCar, stepCar } from '../src/sim/vehicles.js';
+import { DRIVE, VEHICLES, makeCar, rubOf, stepCar } from '../src/sim/vehicles.js';
 import { ZoneMap } from '../src/sim/zone.js';
 
 const FIELD = 0, ROAD = 1, DIRT = 2;
@@ -10,7 +10,7 @@ function track(type, way, { hill = 0, weather = {} } = {}) {
   const p = { id: 1, input: { mx: 0, mz: 0 }, hp: 100 };
   const W = { players: new Map([[1, p]]), vehicles: [], zombies: [], animals: [], weather: { rain: 0, film: 0, mud: 0, ...weather }, emit() {}, noise() {}, hurt() {}, newId: () => 1, rng: { int: () => 50, range: () => 0.3, chance: () => false }, make: (item) => ({ item, uid: 1, count: 1, att: {} }), map: { terrain: { height: (x, z) => 500 - z * hill, half: 1e6 }, isRoad: () => way > 0, wayAt: () => way, col: { near: () => [] }, soft: { near: () => [] } } };
   const v = makeCar(W, { type, x: 0, z: 0, yaw: 0 }, true); v.hp = 100; v.driver = 1; W.vehicles.push(v);
-  return { v, go(s, mz = 0, mx = 0, each) { Object.assign(p.input, { mz, mx }); for (let i = 0; i < Math.round(s * 60); i++) { v.fuel = 30; stepCar(W, v, 1 / 60); each?.(); } }, until(sp) { let i = 0; while (v.speed < sp && i++ < 1800) this.go(1 / 60, 1); return i / 60; } };
+  return { v, go(s, mz = 0, mx = 0, each, jump = false) { Object.assign(p.input, { mz, mx, jump }); for (let i = 0; i < Math.round(s * 60); i++) { v.fuel = 30; stepCar(W, v, 1 / 60); each?.(); } }, until(sp) { let i = 0; while (v.speed < sp && i++ < 1800) this.go(1 / 60, 1); return i / 60; } };
 }
 const TOP = ['raptor2', 'raptor3', 'rhino', 'nomad', 'dune', 'hybrid'], WEAK = Object.keys(VEHICLES).filter((k) => VEHICLES[k].cls < 2);
 /** Скільки бокового прискорення тримає авто на швидкості sp. */
@@ -56,4 +56,27 @@ test('на схил дороги виїздять усі, на крутий по
 test('Зона знає, де асфальт, а де ґрунтівка', () => {
   const m = new ZoneMap(), count = (x, z) => { const n = [0, 0, 0]; for (const q of m.build(m.index(x, z)).mask) n[q]++; return n; };
   const country = count(1300, 300), town = count(520, 9250); assert.ok(country[DIRT] > 200 && country[ROAD] === 0, `${country}`); assert.ok(town[ROAD] > 200, `${town}`);
+});
+/** Кут між носом і справжнім рухом, градуси. */
+const slip = (v) => { const f = -(Math.sin(v.yaw) * v.vx + Math.cos(v.yaw) * v.vz), s = Math.cos(v.yaw) * v.vx - Math.sin(v.yaw) * v.vz; return Math.abs(Math.atan2(s, Math.max(0.1, f))) * 57.3; };
+test('ручник зриває корму поступово, і авто вирівнюється без ривка', () => {
+  for (const t of Object.keys(VEHICLES).filter((k) => VEHICLES[k].len < 5.6 && VEHICLES[k].max > 15)) for (const way of [ROAD, DIRT]) {
+    const c = track(t, way); c.until(13); let was = c.v.w, jerk = 0, peak = 0, at = 0, n = 0, most = 0; const look = () => { n++; jerk = Math.max(jerk, Math.abs(c.v.w - was) * 60); was = c.v.w; if (Math.abs(c.v.w) > peak) { peak = Math.abs(c.v.w); at = n / 60; } most = Math.max(most, slip(c.v)); };
+    c.go(1, 0, 1, look, true); const wide = slip(c.v); assert.ok(rubOf(c.v)[2] > 1 && c.v.ws[2] === 0 && c.v.ws[3] === 0, `${t}: задні колеса стоять`);
+    assert.ok(at > 0.4, `${t} ${way}: розвернуло за ${at.toFixed(2)} с`); assert.ok(wide > 7, `${t} ${way}: корму зірвало лише на ${wide.toFixed(0)}`);
+    c.go(0.25, 0, 0, look); assert.ok(slip(c.v) > wide * 0.35, `${t} ${way}: вирівнявся вмить, ${wide.toFixed(0)} і ${slip(c.v).toFixed(0)}`); c.go(3, 0.3, 0, look); assert.ok(slip(c.v) < 12, `${t} ${way}: не вирівнявся, ${slip(c.v).toFixed(0)}`); assert.ok(jerk < 14, `${t} ${way}: ривок ${jerk.toFixed(1)}`);
+  }
+});
+test('авто має вагу: у поворот входить і виходить з нього не вмить, і тримає рівну дугу', () => {
+  for (const t of Object.keys(VEHICLES)) {
+    const c = track(t, ROAD); c.until(12); c.go(0.1, 0.3, 1); const early = Math.abs(c.v.w); c.go(1, 0.3, 1); const mid = Math.abs(c.v.w); c.go(1, 0.3, 1); const late = Math.abs(c.v.w); assert.ok(early < mid * 0.45, `${t}: ${early.toFixed(2)} з ${mid.toFixed(2)}`); assert.ok(late > mid * 0.7 && late < mid * 1.4, `${t}: дуга гуляє, ${mid.toFixed(2)} і ${late.toFixed(2)}`);
+    c.go(0.1, 0, 0); assert.ok(Math.abs(c.v.w) > late * 0.4, `${t}: випрямився вмить`); c.go(1.6, 0, 0); assert.ok(Math.abs(c.v.w) < 0.12, `${t}: ${c.v.w.toFixed(2)}`);
+  }
+});
+test('зчеплення видно за поверхнею: буксування, гальма й дуга гірші на ґрунті та мокрому', () => {
+  const sum = (t, way, weather) => { const c = track(t, way, { weather }); let q = 0; c.go(4, 1, 0, () => { q += rubOf(c.v).reduce((a, b) => a + b) / 60; }); return q; }, brake = (t, way, weather) => { const c = track(t, way, { weather }); c.until(9); const z = c.v.z; for (let i = 0; i < 900 && c.v.speed > 0.4; i++) c.go(1 / 60, -1); return Math.abs(c.v.z - z); };
+  for (const t of ['niva', 'zhiguli', 'volga', 'golf', 'raptor2']) {
+    assert.ok(sum(t, FIELD) > sum(t, ROAD) * 1.2 + 0.1, `${t}: ${sum(t, FIELD).toFixed(1)} і ${sum(t, ROAD).toFixed(1)}`); assert.ok(sum(t, ROAD, { film: 0.9 }) >= sum(t, ROAD), t);
+    const [a, d, f] = [ROAD, DIRT, FIELD].map((w) => brake(t, w)); assert.ok(a < d && d < f, `${t}: ${a.toFixed(1)}, ${d.toFixed(1)}, ${f.toFixed(1)}`); assert.ok(hold(t, FIELD, 8) < hold(t, ROAD, 8) * 0.9, t);
+  }
 });

@@ -383,7 +383,7 @@ export function stepCar(world, v, dt) {
       const hit = strike(v, cx - nx * r - v.x, cz - nz * r - v.z, nx, nz, M.bounce); blow(hit, cx - nx * r, cz - nz * r, M.hard, mat); crumple(world, v, cx - nx * r, cz - nz * r, nx, nz, hit, mat, wide);
     }
   }
-  for (const o of world.vehicles) if (o !== v && Math.abs(o.x - v.x) < 6 && Math.abs(o.z - v.z) < 6 && Math.abs(o.y - v.y) < 1.8) {
+  for (const o of world.vehicles) if (o !== v && !o.lash && Math.abs(o.x - v.x) < 6 && Math.abs(o.z - v.z) < 6 && Math.abs(o.y - v.y) < 1.8) {
     const [q, other] = circles(o);
     for (const [ax, az] of circles(v)[1]) for (const [bx, bz] of other) {
       let nx = ax - bx, nz = az - bz; const l = Math.hypot(nx, nz) || 1; if (l >= r + q) continue; nx /= l; nz /= l;

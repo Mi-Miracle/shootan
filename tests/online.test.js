@@ -67,3 +67,12 @@ test('Онлайн: пасажир потяга, пірнальник і гос�
   assert.equal(b.r.world.yards.sklad.hen, W.yards.sklad.hen); a.r.act({ type: 'interact' }); N.run(0.5); assert.ok(!a.r.me.ride && !A.ride);
   const q = mapS.plan.structs.find((o) => o.type === 'sunken'); Object.assign(A, { x: q.x + 5, y: -1.3, z: q.z + 5, vx: 0, vz: 0 }); N.run(1); let off = 0; N.run(3, (k, g) => { if (!k) off = Math.max(off, Math.hypot(g.r.off.x, g.r.off.y, g.r.off.z)); return { ...I0, crouch: !k, mz: k ? 0 : 1, pitch: -0.3 }; }); assert.equal(A.swim, 2); assert.equal(a.r.me.swim, 2); assert.ok(A.y < -1.6, `глибина ${A.y}`); assert.ok(off < 0.4, `виправлення під водою ${off}`);
 });
+test('Онлайн: у кузові їде разом з авто і в себе на екрані, і в очах водія, і збоку', async () => {
+  const { toLocal, toWorld } = await import('../src/sim/vehicles.js'), { carTop } = await import('../src/sim/decks.js');
+  const N = net(), a = N.join('Оля', { lag: 5 }), b = N.join('Тарас', { lag: 5 }), c = N.join('Ігор', { lag: 5 }); N.run(0.5); calm(N); const W = N.host.world, [A, B] = [a, b].map((g) => W.players.get(g.r.id)), v = W.vehicles.find((q) => q.starter === a.r.id); v.type = 'pickup'; W.vehicles = W.vehicles.filter((q) => q === v); W.enterCar(A, v); N.run(0.5); [B.x, B.z] = toWorld(v, 0, 1.7); B.y = carTop(v, B.x, B.z) + 0.1; B.vx = B.vz = 0; N.run(1); assert.equal(B.on?.uid, v.uid); assert.equal(b.r.me.on?.uid, v.uid);
+  const L0 = toLocal(v, B.x, B.z), far = [0, 0, 0], loc = (g, q) => { const V = g.r.live.v.get(String(v.uid)), [x, z] = toLocal(V, q.x, q.z); return Math.hypot(x - L0[0], z - L0[1]) + Math.abs(q.y - carTop(V, q.x, q.z)); }; let fast = 0;
+  [b, a, c].forEach((g, i) => { const up = g.r.update.bind(g.r); g.r.update = (dt) => { const e = up(dt); far[i] = Math.max(far[i], loc(g, i ? g.r.world.players.get(b.r.id) : g.r.position())); return e; }; }); // міряємо те, що малює кадр
+  N.run(6, (k, g) => { fast = Math.max(fast, Math.hypot(v.vx, v.vz)); return { ...I0, yaw: g.r.me.yaw, mz: k ? 0 : 1, mx: k ? 0 : 0.25 }; });
+  assert.ok(fast > 6, `${fast}`); assert.deepEqual(far.map((q) => q < 0.12), [true, true, true], far.join()); assert.equal(B.on?.uid, v.uid);
+  let jerk = 0, last = null; N.run(1.2, (k, g) => { if (g === b) { const V = b.r.live.v.get(String(v.uid)), l = toLocal(V, ...((q) => [q.x, q.z])(b.r.position())); if (last) jerk = Math.max(jerk, Math.hypot(l[0] - last[0], l[1] - last[1])); last = l; } return { ...I0, yaw: v.yaw, mz: k === 2 ? 0 : 0.5 }; }); assert.ok(jerk < 0.12, `хода кузовом рівна ${jerk}`);
+});

@@ -1,3 +1,4 @@
+import { between, spotAt } from '../sim/aboard.js';
 import { TICK } from '../sim/config.js';
 import { havensOf } from '../sim/haven.js';
 import { turnTo } from '../sim/season.js';
@@ -30,13 +31,13 @@ export class LocalConnection {
 
   update(dt) {
     this.played += dt; this.acc += Math.min(dt, 0.1);
-    while (this.acc >= TICK) { const m = this.me; this.prev = { x: m.x, y: m.y, z: m.z }; this.world.step(TICK); this.acc -= TICK; }
+    while (this.acc >= TICK) { const m = this.me; this.prev = { x: m.x, y: m.y, z: m.z, on: m.on }; this.world.step(TICK); this.acc -= TICK; }
     if ((this.saveIn -= dt) < 0) { this.saveIn = 10; this.save(); }
     return this.world.drainEvents();
   }
   /** Положення гравця між кроками симуляції, щоб камера не смикалась. */
   position() {
-    const k = this.acc / TICK, a = this.prev, b = this.me;
+    const k = this.acc / TICK, a = this.prev, b = this.me, at = b.on && spotAt(this.world, between(a.on, b.on, k)); if (at) return { x: at[0], y: at[1], z: at[2] }; // на авто: разом із ним
     if (Math.hypot(b.x - a.x, b.z - a.z) > 3) return { x: b.x, y: b.y, z: b.z };
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k };
   }

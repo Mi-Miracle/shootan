@@ -16,11 +16,13 @@ const HIDE = {
   z: new Set(['foe', 'squad', 'pack', 'homeX', 'homeZ', 'timer', 'sense', 'stuck', 'dodge', 'dodgeSide', 'cool', 'growl', 'shift', 'step', 'lost', 'chunk', 'landing', 'grounded', 'speed', 'aware', 'uid2', 'no', 'path', 'ammo', 'nav', 'navIn', 'post', 'postIn', 'prey', 'preyIn', 'preyT', 'rob', 'robbed', 'rest', 'role', 'wing', 'fear', 'duck', 'patch', 'hide', 'meds', 'nades', 'nadeAt', 'burst', 'ready']),
   a: new Set(['box', 'homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz', 'ram', 'ramX', 'ramZ', 'ramIn']), v: new Set(['settled', 'bump', 'hornT', 'wailT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told', 'pulls', 'powerAt', 'genT', 'drip']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
 };
-const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'prone', 'swim', 'lean', 'pace', 'vehicle', 'seat', 'room', 'board', 'sit', 'ride', 'climb', 'mantle', 'emote', 'team', 'hauled', 'haul', 'line', 'wire', 'cart', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
+const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'prone', 'swim', 'lean', 'pace', 'vehicle', 'seat', 'aisle', 'on', 'room', 'board', 'sit', 'ride', 'climb', 'mantle', 'emote', 'team', 'hauled', 'haul', 'line', 'wire', 'cart', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */
 const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'mantle', 'thrash', 'landed', 'reel', 'vomit']);
 /** Річ на іншому гравцеві: без вмісту й без частот його рації, їх не підгледіти навіть у самих повідомленнях. */
 const bare = (it) => ({ ...it, cargo: undefined, mem: undefined, ch: undefined, att: it.att && Object.fromEntries(Object.entries(it.att).map(([s, a]) => [s, a && bare(a)])) });
+/** Місце в осях транспорту: йде щознімка, бо з нього екран рахує, де людина. */
+const LOCAL = new Set(['on', 'aisle', 'room', 'lash']);
 const round = (v, k) => (Number.isFinite(v) ? Math.round(v * k) / k : null), text = (v, k) => (typeof v === 'number' ? `${round(v, k)}` : v === undefined ? undefined : JSON.stringify(v));
 
 class Track {
@@ -28,7 +30,7 @@ class Track {
   /** Порівнює річ з останнім виглядом. view: [[поле, значення]], k: скільки знаків лишати в числах. */
   see(key, view, tick, k, soft = false) {
     let r = this.all.get(key); if (r?.at === tick) return r; const fresh = !r; if (!r) { r = { f: new Map(), born: tick }; this.all.set(key, r); } r.at = tick; const live = new Set();
-    for (const [n, v] of view) { if (v === undefined || typeof v === 'function') continue; live.add(n); const q = r.f.get(n); if (soft && q && !fresh && typeof v === 'object' && v !== null && tick % 4) continue; const s = text(v, k); if (q ? q[0] !== s : true) r.f.set(n, [s, tick]); }
+    for (const [n, v] of view) { if (v === undefined || typeof v === 'function') continue; live.add(n); const q = r.f.get(n); if (soft && q && !fresh && !LOCAL.has(n) && typeof v === 'object' && v !== null && tick % 4) continue; const s = text(v, k); if (q ? q[0] !== s : true) r.f.set(n, [s, tick]); }
     for (const [n, q] of r.f) if (q[0] !== null && !live.has(n)) r.f.set(n, [null, tick]); return r;
   }
   /** Зміни від кроку since: рядок JSON або ''. */

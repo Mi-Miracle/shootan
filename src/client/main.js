@@ -92,7 +92,8 @@ import { HOWLERS } from '../sim/geography.js';
 import { fobCars, fobFor, ownCar, barred } from '../sim/carlock.js';
 import { aimPart, partWord, wheelWord } from '../sim/mechanic.js';
 import { gunWord } from '../sim/gunrack.js';
-import { agape, doorOpen, seatBy, seatOf, sitter } from '../sim/seats.js';
+import { agape, doorOpen, seatBy, seatOf, sitter, spotOf } from '../sim/seats.js';
+import { deckOf as underfoot } from '../sim/aboard.js';
 import { kin } from '../sim/guard.js';
 import { myRadio } from './radio-ui.js';
 import { SIDES } from '../sim/people.js';
@@ -123,7 +124,7 @@ const hud = new Hud(layer, new Icons(), map, { binds, do: (a) => { conn.act(a); 
 const deeps = new WaterView(scene, scenery.time ?? { value: 0 }, hud); // вода під землею й погляд з-під води
 const QUIET = Object.fromEntries(['frost', 'static', 'hush', 'lift', 'burn', 'press', 'acid', 'echo'].map((k) => [k, 0])), BEEPS = { beeper: 1450, seeker: 1900, oracle: 2350 }; // тиша зсувів; висота писку детекторів
 const HOLD = 0.35; const RAILFX = { exhaust: (p, v, burn) => fx.smoke(p.x, p.y, p.z, burn ? (Math.random() < 0.3 ? '#ff7a2a' : '#2b2826') : '#4b4844', burn ? 0.9 : 0.35, burn ? 2.6 : 1.8, burn ? 1.6 : 1.1, burn ? 0.6 : v ? 0.34 : 0.2) }; let grab = null; // E на речі чи тілі: коротко або з затримкою { kind, ref, t }
-let tip = 0, rideYaw = null, pedalling = 0, third = false, lastCar = null, carYaw = null, idleLook = 0;
+let tip = 0, rideYaw = null, deckYaw = null, spot1 = null, pedalling = 0, third = false, lastCar = null, carYaw = null, idleLook = 0;
 /** Тіло в кріслі: на гальмах голову хилить уперед, у повороті назовні, на вибоїнах підкидає. x, z: зсув очей у салоні, м; roll: нахил. */
 const sway = { x: 0, z: 0, y: 0, v: 0, a: 0, l: 0, susp: null, uid: null };
 function lurch(car, dt) {
@@ -501,7 +502,7 @@ function climbWord(w, me) {
   const L = findLedge(w, me); return (edge = { t: 8, word: L && L.ey - me.y > 0.6 ? `<kbd>Space</kbd>${L.over ? 'Перелізти' : 'Залізти'}` : '' }).word;
 }
 function surface(me) {
-  if (me.swim || me.y < 0.1) return 'water'; if (me.vehicle !== null) return 'road';
+  if (me.on || me.vehicle !== null) return 'road'; if (me.swim || me.y < 0.1) return 'water';
   if (buildingAt(conn.world, me.x, me.z, me.y)) return 'road';
   if ((conn.world.weather.snow ?? 0) > 0.3) return 'snow'; return map.isRoad(me.x, me.z) ? 'road' : 'grass';
 }
@@ -554,6 +555,8 @@ function frame(now) {
     me = conn.me;
   }
   const w = conn.world, p = conn.position(), home = me.room ? w.carOf(me) : null, car = me.vehicle === null || home ? null : w.carOf(me); if (car) lastCar = car; else if (!home) carYaw = null; if (lastCar && !w.vehicles.includes(lastCar)) lastCar = null;
+  if (car && conn.online) for (const q of w.players.values()) if (q !== me && (q.on?.uid === car.uid || (q.room && q.vehicle === car.uid))) { q.x += p.x - car.x; q.y += p.y - car.y; q.z += p.z - car.z; } // своє авто намальовано між кроками, тож і ті, хто на ньому
+  { const o = me.alive ? underfoot(w, me) : null; if (o && deckYaw?.uid === o.uid) input.yaw += Math.atan2(Math.sin(o.yaw - deckYaw.yaw), Math.cos(o.yaw - deckYaw.yaw)); deckYaw = o && { uid: o.uid, yaw: o.yaw }; } // стоїть на авто: погляд повертається разом із ним
   const st = w.weaponOf(me), view = me.held === null && !car && me.gear.carry ? ITEMS[me.gear.carry.item].view ?? 0 : 0, zoom = view || (me.held !== null && st.mag ? Math.max(1.32, st.zoom * (st.zoom > 1 ? 1.15 : 1.32)) : 1), scoped = vm.scope && vm.ads > 0.82 && (me.held !== null || view > 0) && (view > 4 ? 'twin' : view ? 'glass' : true);
   scenery.sync(w); cars.trial = open === 'paint' ? hud.paint.trial : null; cars.update(w, camera.position, dt, car ? p : null, car?.uid, !third, me.id);
   if (mode === 'menu' && !started) {
@@ -562,7 +565,7 @@ function frame(now) {
     camera.position.set(x, map.terrain.height(x, z) + 24, z); camera.lookAt(v.x, v.y + 11, v.z); camera.fov = 60; sky.update(16.9, v, t);
   } else {
     const dead = !me.alive; eye = lerp(eye, dead ? 0.25 : eyeOf(me), Math.min(1, dt * (dead || me.prone || eye < 0.8 ? 5 : 11))); tip = lerp(tip, dead ? 0 : me.lean ?? 0, Math.min(1, dt * 14));
-    if (eyeY === null || Math.abs(p.y - eyeY) > 1.2 || !me.grounded) eyeY = p.y; else eyeY = lerp(eyeY, p.y, Math.min(1, dt * 16));
+    if (eyeY === null || Math.abs(p.y - eyeY) > 1.2 || !me.grounded || me.on) eyeY = p.y; else eyeY = lerp(eyeY, p.y, Math.min(1, dt * 16));
     if (heave > 0) { heave -= dt; if (!dead) input.pitch += (-0.8 - Math.max(0, Math.sin((1.3 - heave) * 7.5)) * 0.16 - input.pitch) * Math.min(1, dt * 7); } // нахиляється, коли блює
     const tipsy = dead ? 0 : Math.max(0, (me.ills.drunk ?? 0) - 15) / 85; if (tipsy && !open) { input.yaw += (Math.sin(t * 0.9) + Math.sin(t * 0.37 + 2) * 0.8) * tipsy * 0.11 * dt; input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch + Math.sin(t * 0.71 + 1) * tipsy * 0.07 * dt)); } // хміль веде погляд, а з ним і приціл
     const hang = me.mantle && !dead ? Math.sin(Math.min(1, me.mantle.t / me.mantle.dur) * Math.PI) : 0; heft = lerp(heft, hang, Math.min(1, dt * 14));
@@ -573,9 +576,9 @@ function frame(now) {
     } else soar = 0;
     if (car) { // огляд з машини повертається разом з кузовом
       if (carYaw !== null) input.yaw += car.yaw - carYaw; carYaw = car.yaw; idleLook = Math.abs(dx) + Math.abs(dy) > 0 ? 0 : idleLook + dt;
-      if (idleLook > 1.4 && Math.abs(car.speed) > 2) { const off = Math.atan2(Math.sin(input.yaw - car.yaw), Math.cos(input.yaw - car.yaw)), k = Math.min(1, dt * 2.2); input.yaw -= off * k; input.pitch += (-0.04 - input.pitch) * k; }
+      if (idleLook > 1.4 && Math.abs(car.speed) > 2 && !seatOf(car.type, me.seat).stand) { const off = Math.atan2(Math.sin(input.yaw - car.yaw), Math.cos(input.yaw - car.yaw)), k = Math.min(1, dt * 2.2); input.yaw -= off * k; input.pitch += (-0.04 - input.pitch) * k; }
       const m = cars.get(car.uid), D = VEHICLES[car.type];
-      const B = lurch(car, dt); if (me.board) ride(car, dt, s); else if (!third) { const at = seatOf(car.type, me.seat).at; camera.position.copy(m.body.localToWorld(new THREE.Vector3(at[0] + B.x, at[1] + B.y - Math.abs(B.x) * 0.25, at[2] + B.z))); const o = input.yaw - car.yaw; camera.rotation.set(input.pitch + car.pitch * Math.cos(o) + (Math.random() - 0.5) * s, input.yaw, car.roll * Math.cos(o) - B.x * 0.32 * Math.cos(o)); }
+      const B = lurch(car, dt); if (me.board) ride(car, dt, s); else if (!third) { const to = spotOf(car, me), at = me.aisle ? (spot1 ??= [...to]) : to; if (me.aisle) at.forEach((q, i) => { at[i] = lerp(q, to[i], Math.min(1, dt * 18)); }); else spot1 = null; const step = me.aisle ? Math.abs(Math.sin(vm.bob)) * Math.min(me.pace, 4) * 0.006 * opts.bob : 0; camera.position.copy(m.body.localToWorld(new THREE.Vector3(at[0] + B.x, at[1] + step + B.y - Math.abs(B.x) * 0.25, at[2] + B.z))); const o = input.yaw - car.yaw; camera.rotation.set(input.pitch + car.pitch * Math.cos(o) + (Math.random() - 0.5) * s, input.yaw, car.roll * Math.cos(o) - B.x * 0.32 * Math.cos(o)); }
       else { const cp = Math.cos(input.pitch - 0.12), dir = new THREE.Vector3(Math.sin(input.yaw) * cp, -Math.sin(input.pitch - 0.12), Math.cos(input.yaw) * cp), y = p.y + D.h * 0.95, hit = map.col.raycast(p.x, y, p.z, dir.x, dir.y, dir.z, D.len * 1.55), l = Math.max(1.5, (hit ? hit.t - 0.3 : D.len * 1.55)); camera.position.set(p.x + dir.x * l, y + dir.y * l, p.z + dir.z * l); camera.position.y = Math.max(camera.position.y, map.terrain.height(camera.position.x, camera.position.z) + 0.4); camera.rotation.set(input.pitch - 0.12, input.yaw, 0); }
       if (car.hp < 30 && car.driver !== null && Math.random() < dt * 9) { const q = m.body.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.95, m.lampAt[2] + 0.5)); fx.smoke(q.x, q.y, q.z, car.hp < 12 ? '#1c1b1a' : '#8f8c86', 0.35, 1.6, 1.3, 0.45); }
       const S = grip(w, car), wheel = (back = 0) => m.root.localToWorld(new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * D.track / 2, 0.12, D.base / 2 + back)), run = Math.abs(car.speed), grind = car.spinout > 0.25;

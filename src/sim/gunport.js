@@ -1,4 +1,4 @@
-import { doorOpen, doorsOf, seatOf } from './seats.js';
+import { doorOpen, doorsOf, spotOf } from './seats.js';
 import { VEHICLES, toWorld } from './vehicles.js';
 
 /*
@@ -11,7 +11,7 @@ export function gunner(world, p) { const v = p.vehicle === null || p.board ? nul
 export const steering = (world, p) => p.vehicle !== null && !gunner(world, p);
 /** Куди виходить погляд: { at: точка пострілу, wait: чому стріляти не можна }. (dx, dy, dz) напрям у світі. */
 export function portOf(v, p, dx, dy, dz) {
-  const V = VEHICLES[v.type], [ex, ey, ez] = seatOf(v.type, p.seat).at, c = Math.cos(v.yaw), s = Math.sin(v.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c, W = V.wid / 2, [z0, z1] = V.cabin, G = v.wear?.glass ?? {};
+  const V = VEHICLES[v.type], [ex, ey, ez] = spotOf(v, p), c = Math.cos(v.yaw), s = Math.sin(v.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c, W = V.wid / 2, [z0, z1] = V.cabin, G = v.wear?.glass ?? {};
   let t = Infinity, side = null; const out = (k, name) => { if (k > 0 && k < t) { t = k; side = name; } }; if (Math.abs(lx) > 1e-6) out(((lx > 0 ? W : -W) - ex) / lx, lx > 0 ? 'right' : 'left'); if (Math.abs(lz) > 1e-6) out(((lz > 0 ? z1 : z0) - ez) / lz, lz > 0 ? 'rear' : 'front'); if (Math.abs(dy) > 1e-6) out(((dy > 0 ? V.h : V.belt - 0.25) - ey) / dy, dy > 0 ? 'roof' : 'floor');
   const y = ey + dy * t, z = ez + lz * t, k = t + 0.12, [X, Z] = toWorld(v, ex + lx * k, ez + lz * k), at = [X, v.y + ey + dy * k, Z], leaf = side === 'left' || side === 'right' ? doorsOf(v.type).filter((d) => d.endsWith(side === 'left' ? 'L' : 'R')) : [], d = leaf.length > 1 && z > (V.seat[2] + 0.35) ? leaf[1] : leaf[0];
   if (d && doorOpen(v, d)) return { at }; if (side === 'floor' || side === 'roof' || y < V.belt - 0.04) return { at, wait: 'Кузов заважає: цілься у вікно' }; if (G[side]) return { at };

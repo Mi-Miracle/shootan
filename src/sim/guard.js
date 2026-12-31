@@ -70,7 +70,7 @@ export function stepGuard(world, dt) {
     if (!p.alive) continue; const h = list.length ? closed(world, p, p.x, p.y, p.z) : null; if (!h) { if (p.vehicle === null) world.free.set(p.id, { x: p.x, y: p.y, z: p.z }); }
     else { // стояв усередині, коли пристрій увімкнули, або вийшов з гри тут
       if (p.vehicle !== null) world.leaveCar(p); const e = h.unit ? null : edge(world, h, p, 60), f = world.free.get(p.id), at = e ? { x: e[0], y: world.map.terrain.height(...e) + 0.05, z: e[1] } : f && !closed(world, p, f.x, f.y, f.z) ? f : world.life ? world.zoneSpawn() : null;
-      if (at) Object.assign(p, { x: at.x, y: at.y ?? world.map.terrain.height(at.x, at.z), z: at.z, vx: 0, vy: 0, vz: 0, climb: null, action: null }); warn(world, p, h);
+      if (at) Object.assign(p, { x: at.x, y: at.y ?? world.map.terrain.height(at.x, at.z), z: at.z, vx: 0, vy: 0, vz: 0, climb: null, on: null, action: null }); warn(world, p, h);
     }
     for (const q of list) if (!kin(q, p) && claims(world, q, p.x, p.y, p.z, GUARD.near) && since(world, q, `at${p.id}`, GUARD.tell)) for (const o of world.players.values()) if (kin(q, o)) { world.say(o, `Охоронний пристрій: біля дому чужий${p.name ? `, ${p.name}` : ''}`); world.emit({ type: 'geiger', player: o.id }); }
   }

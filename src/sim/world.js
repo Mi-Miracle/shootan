@@ -26,7 +26,7 @@ import { FORTS, buildFort, fortSpot, homeOf, paneKey, razeFort, stepBase, useFor
 import { clearGuests } from './guests.js';
 import { closed, gateway, hang, hold, lockAct, onLock, passes, stepGuard } from './guard.js';
 import { cabinAct, running, spark } from './cabin.js';
-import { aimCar, board, seatBy, aimSeat, exitAt, exitDoor, getOut, keepRunning, seatOf, sitter, stepBoard, swingDoor } from './seats.js';
+import { stepAisle, aimCar, board, seatBy, aimSeat, exitAt, exitDoor, getOut, keepRunning, seatOf, sitter, stepBoard, swingDoor } from './seats.js';
 import { headX, headZ, leanStep } from './stance.js';
 import { casualties, crippled, fell, finishOff, finishRaise, gone, grip, haul, jar, keepBodies, layBody, revives, rise, shaky, startRaise, stepBodies, stepBones, stepDown, stepHelp, tumble } from './wounds.js';
 import { emote, forfeit, hitMate, mateAct, rayMate, stepMates, yielded } from './mates.js';
@@ -35,6 +35,7 @@ import { stepTow, towSpot, useTow } from './tow.js';
 import { stepWires, useWire, wireSpot, wireUp } from './wires.js';
 import { finishYard, stepYards, useYard, yardOf } from './yards.js';
 import { meetCar, meetTrailer } from './decks.js';
+import { carry, carryCargo, drift, rest, stepAboard } from './aboard.js';
 import { stepMantle, tryMantle } from './climb.js';
 import { pushFromTrain, stepRail, trainGap } from './railway.js';
 import { RIDES, dismount, gripping, makeRide, nearbyRides, rideLamp, stepRide, stepRides, useRide } from './rides.js';
@@ -142,7 +143,7 @@ export class World {
   /** Гравець вийшов із гри онлайн: речі й місце чекають на нього. */
   leave(id) { const p = this.players.get(id); if (!p) return; if (p.duel) forfeit(this, p); p.emote = null; p.asks = []; if (p.vehicle !== null) this.leaveCar(p); dismount(this, p); p.action = null; delete p.queue; this.players.delete(id); this.away.set(id, p); }
   /** Повернувся: стає там, де вийшов. */
-  comeBack(id) { const p = this.away.get(id); if (!p) return null; this.away.delete(id); Object.assign(p, { input: { ...NO_INPUT }, vehicle: null, action: null, board: null }); this.players.set(id, p); this.life?.visit(p.x, p.z); return p; }
+  comeBack(id) { const p = this.away.get(id); if (!p) return null; this.away.delete(id); Object.assign(p, { input: { ...NO_INPUT }, vehicle: null, on: null, action: null, board: null }); this.players.set(id, p); this.life?.visit(p.x, p.z); return p; }
 
   /** Місце появи на великій мапі: околиця випадкового села, де є куди поставити авто. */
   zoneSpawn(at) {
@@ -339,9 +340,9 @@ export class World {
   dropNear(p, it) {
     if (p.room) { const v = this.carOf(p); if (v) { const [x, y, z] = p.room.up ? outOf(v, 1.6, 2.6, 2) : outOf(v, -0.6, 1.2, 4.7); this.placeLoot(it, x, y, z); return; } } // з будки випадає надвір
     const r = this.rng.range(-0.5, 0.5), f = this.rng.range(0.7, 1.1);
-    // Річ справді падає: летить, відскакує й котиться
+    const [dx, dz] = drift(this, p); // Річ справді падає: летить, відскакує й котиться
     const l = this.placeLoot(it, p.x, p.y + 0.9, p.z), s = Math.sin(p.yaw + r), c = Math.cos(p.yaw + r);
-    Object.assign(l, { y: p.y + 0.9, vx: -s * f * 2.4 + p.vx * 0.5, vz: -c * f * 2.4 + p.vz * 0.5, vy: 1.2, grounded: false, fly: true });
+    Object.assign(l, { y: p.y + 0.9, vx: -s * f * 2.4 + p.vx * 0.5 + dx, vz: -c * f * 2.4 + p.vz * 0.5 + dz, vy: 1.2, grounded: false, fly: true });
   }
 
   takeItem(p, f) {
@@ -1003,11 +1004,11 @@ export class World {
     if ((p.vehicle !== null && !p.room?.up) || p.action || p.cool > 0) return; if (ITEMS[(burden(p) ?? {}).item]?.blast && forbids(this, p, 'Тільки не тут! Прибери це')) return;
     const c0 = burden(p) ?? this.toss(p); if (c0) {
       if (bulky(c0)) { this.say(p, 'Завелике, щоб кинути'); return; } if (ITEMS[c0.item].blast && !light(this, p, c0)) return; const own = c0 === p.gear.carry, one = own && c0.count > 1 ? this.make(c0.item) : c0; if (one !== c0) c0.count--; else if (own) p.gear.carry = null;
-      const k = Math.cos(p.pitch + 0.2), v = GADGET.throwUp, l = this.placeLoot(one, p.x, p.y + 1, p.z); p.cool = 0.9; if (one.lit) one.left ??= burnOf(one);
-      Object.assign(l, { y: p.y + eyeOf(p) - 0.1, vx: -Math.sin(p.yaw) * k * v + p.vx, vy: Math.sin(p.pitch + 0.2) * v, vz: -Math.cos(p.yaw) * k * v + p.vz, grounded: false, fly: true, thrown: true }); if (ITEMS[one.item].blast && ITEMS[one.item].kind !== 'ammo') arm(p, l); this.tidy(p); this.emit({ type: 'throw', player: p.id }); return;
+      const [dx, dz] = drift(this, p), k = Math.cos(p.pitch + 0.2), v = GADGET.throwUp, l = this.placeLoot(one, p.x, p.y + 1, p.z); p.cool = 0.9; if (one.lit) one.left ??= burnOf(one);
+      Object.assign(l, { y: p.y + eyeOf(p) - 0.1, vx: -Math.sin(p.yaw) * k * v + p.vx + dx, vy: Math.sin(p.pitch + 0.2) * v, vz: -Math.cos(p.yaw) * k * v + p.vz + dz, grounded: false, fly: true, thrown: true }); if (ITEMS[one.item].blast && ITEMS[one.item].kind !== 'ammo') arm(p, l); this.tidy(p); this.emit({ type: 'throw', player: p.id }); return;
     }
-    p.cool = 0.9; const c = Math.cos(p.pitch + 0.12), eye = p.y + eyeOf(p);
-    this.stones.push({ id: this.newId(), x: p.x, y: eye - 0.1, z: p.z, vx: -Math.sin(p.yaw) * c * 17 + p.vx, vy: Math.sin(p.pitch + 0.12) * 17, vz: -Math.cos(p.yaw) * c * 17 + p.vz, grounded: false, t: 0, hits: 0 });
+    p.cool = 0.9; const [dx, dz] = drift(this, p), c = Math.cos(p.pitch + 0.12), eye = p.y + eyeOf(p);
+    this.stones.push({ id: this.newId(), x: p.x, y: eye - 0.1, z: p.z, vx: -Math.sin(p.yaw) * c * 17 + p.vx + dx, vy: Math.sin(p.pitch + 0.12) * 17, vz: -Math.cos(p.yaw) * c * 17 + p.vz + dz, grounded: false, t: 0, hits: 0 });
     this.emit({ type: 'throw', player: p.id });
   }
   stepThings(dt) {
@@ -1045,7 +1046,7 @@ export class World {
     if (sitter(v, seat) !== null) return; if (barred(p, v)) return rattle(this, p, v); const drives = seat === 'seat'; p.board = null;
     if (drives && v.att.seat === null) { this.say(p, 'Немає сидіння водія'); return; } if (v.att[seat] === null) return this.say(p, 'Крісла тут немає');
     const c = p.gear.carry; if (c) { p.gear.carry = null; if (!this.stow(p, c, true, false)) { if (bulky(c)) this.dropNear(p, c); else p.gear.carry = c; } } p.action = null;
-    p.seat = seat; if (drives) { v.driver = p.id; v.cut = calm && !(v.idle > 0); v.settled = false; v.sel = 1; } else (v.riders ??= {})[seat] = p.id; p.vehicle = v.uid; p.crouched = p.prone = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
+    p.seat = seat; if (drives) { v.driver = p.id; v.cut = calm && !(v.idle > 0); v.settled = false; v.sel = 1; } else (v.riders ??= {})[seat] = p.id; p.vehicle = v.uid; p.aisle = null; p.crouched = p.prone = false; p.vx = p.vz = p.vy = 0; this.hold(p, null);
     const ran = v.idle > 0; this.emit({ type: 'enter', player: p.id, x: v.x, y: v.y, z: v.z, ran: ran || !drives || v.cut }); if (!drives) return; const t = carTrouble(v); if (!t && !ran && !v.cut) spark(v); this.say(p, t ?? `${VEHICLES[v.type].name}: ${DRIVES[DRIVE[v.type].drive]} привід${v.cut ? '. R: завести двигун' : ''}`); if (v.idle > 0) v.idle = 0;
   }
   leaveCar(p) {
@@ -1118,7 +1119,7 @@ export class World {
   fallOff(p) { dismount(this, p); standUp(p); }
   kill(p, cause) {
     if (p.vehicle !== null) this.leaveCar(p);
-    dismount(this, p); standUp(p); p.hp = 0; p.alive = false; p.strike = null; p.climb = p.mantle = null; p.snag = 0; p.board = null; p.emote = null; if (p.duel) forfeit(this, p); p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
+    dismount(this, p); standUp(p); p.hp = 0; p.alive = false; p.strike = null; p.climb = p.mantle = p.on = null; p.snag = 0; p.board = null; p.emote = null; if (p.duel) forfeit(this, p); p.cause = cause; p.action = null; p.held = null; p.diedAt = this.time;
     if (p.haul || p.hauled) { const q = this.players.get(p.haul ?? p.hauled); if (q) q.haul = q.hauled = null; } p.down = 0; p.haul = p.hauled = null; layBody(this, p, makeZombie); for (const slot of Object.keys(p.gear)) p.gear[slot] = null;
     this.emit({ type: 'death', player: p.id, cause });
   }
@@ -1133,7 +1134,7 @@ export class World {
   /** Один крок руху: авто, яке він веде, і він сам. */
   advance(p, I, dt) { const v = p.vehicle === null ? null : this.carOf(p); if (v?.driver === p.id) this.drive(v, dt); return this.movePlayer(p, I, dt); }
   /** Крок авто: водій не заїде на чужу приватну територію. */
-  drive(v, dt) { const { x, z } = v; stepCar(this, v, dt); if (v.driver !== null && this.homes.length) { const p = this.players.get(v.driver); if (p) hold(this, p, v, x, z); } }
+  drive(v, dt) { if (v.lash) return; const { x, z } = v; stepCar(this, v, dt); if (v.driver !== null && this.homes.length) { const p = this.players.get(v.driver); if (p) hold(this, p, v, x, z); } }
 
   stepPlayer(p, dt) {
     const c = PLAYER;
@@ -1146,14 +1147,15 @@ export class World {
   movePlayer(p, I, dt) {
     if (p.down > 0) { p.crouched = p.prone = true; I = { ...I, sprint: false, jump: false, prone: true, crouch: true, lean: 0, ...(p.hauled ? { mx: 0, mz: 0 } : {}) }; } if (p.board) I = { ...NO_INPUT, yaw: I.yaw, pitch: I.pitch, crouch: p.crouched, prone: p.prone };
     const c = PLAYER; let sprint = false; p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54);
-    const v = p.vehicle === null ? null : this.carOf(p), fromX = p.x, fromZ = p.z;
+    const v = p.vehicle === null ? null : this.carOf(p), free = !v && !p.cheat?.fly && !p.ride && !p.climb && !p.mantle && !p.sit; let fromX = p.x, fromZ = p.z;
+    if (p.on && !free) p.on = null; else if (carry(this, p)) { const [vx, vz] = drift(this, p); if (Math.hypot(vx, vz) > 0.3) { fromX = p.x; fromZ = p.z; } } // стоїть на авто: спершу їде разом із ним
     if (p.room && v && roomOf(v)) stepRoom(this, p, v, I, dt);
     else if (v) {
-      p.x = v.x; p.y = v.y; p.z = v.z; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; if (Math.abs(v.speed) > 0.5) deed(this, p, 'drive', Math.abs(v.speed) * dt); p.stamina = Math.min(100, p.stamina + c.staminaRegen * dt);
+      p.x = v.x; p.y = v.y; p.z = v.z; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; if (Math.abs(v.speed) > 0.5) deed(this, p, 'drive', Math.abs(v.speed) * dt); p.stamina = Math.min(100, p.stamina + c.staminaRegen * dt); stepAisle(this, p, v, I, dt);
     } else if (p.cheat?.fly) { p.vehicle = null; stepFly(this, p, dt); }
     else if (p.ride) stepRide(this, p, I, dt);
     else if (p.climb) { p.vehicle = null; this.stepClimb(p, I, dt); }
-    else if (p.mantle) { stepMantle(this, p, dt); p.jumped = I.jump; }
+    else if (p.mantle) { stepMantle(this, p, dt); p.jumped = I.jump; if (!p.mantle) rest(this, p); }
     else if (p.sit && stepSit(p, I, dt)) p.vehicle = null;
     else {
       p.vehicle = null;
@@ -1190,7 +1192,7 @@ export class World {
       if ((p.climbWait = Math.max(0, (p.climbWait ?? 0) - dt)) === 0 && !p.action && !p.broken && mz > 0.3) for (const L of this.map.ladders) if (Math.abs(L.x - p.x) < 1 && Math.abs(L.z - p.z) < 1 && p.y < L.y1 - 1.1 && sin * L.nx + cos * L.nz > 0.7 && Math.abs((p.x - L.x) * L.nz - (p.z - L.z) * L.nx) < 0.4 && this.onLadder(p, L, 0.62) && !(burden(p) && bulky(p.gear.carry))) { this.grabLadder(p, L); break; }
       const ox = p.x, oz = p.z, stood = p.grounded, fell = p.vy;
       this.map.col.move(p, c.radius, p.prone ? c.proneHeight : p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
-      for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 5 && Math.abs(q.z - p.z) < 5) meetCar(q, p, c.radius, c.step, dt, stood, fell); for (const q of this.rides) if (q.kind === 'trailer' && q.uid !== p.cart && Math.abs(q.x - p.x) < 3 && Math.abs(q.z - p.z) < 3) meetTrailer(q, p, c.radius, c.step, stood, fell); for (const t of this.trains) pushFromTrain(this.map, t, p, c.radius);
+      for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 5 && Math.abs(q.z - p.z) < 5) meetCar(q, p, c.radius, c.step, stood, fell); for (const q of this.rides) if (q.kind === 'trailer' && q.uid !== p.cart && Math.abs(q.x - p.x) < 3 && Math.abs(q.z - p.z) < 3) meetTrailer(q, p, c.radius, c.step, stood, fell); for (const t of this.trains) pushFromTrain(this.map, t, p, c.radius); rest(this, p);
       if (!under && p.y < top - 1.3) { if (p.landing > 4 || p.vy < -4) this.emit({ type: 'splash', x: p.x, y: top, z: p.z }); p.y = Math.min(top - 1.3, p.y + 4 * dt); p.vy = 0; p.landing = 0; p.grounded = true; }
       p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; leanStep(this, p, sprint || wading || !p.grounded ? 0 : I.lean, dt); if (p.grounded && p.pace > 0.3 && p.pace < 15) deed(this, p, 'walk', p.pace * dt); if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
       if (p.landing > 4) this.noise(p.x, p.z, SENSES.land * this.quietness(p), p);
@@ -1397,8 +1399,9 @@ export class World {
     this.time += dt / hourLength(this.hour);
     this.life?.step(dt);
     for (const v of this.vehicles) if (v.driver !== null && this.players.get(v.driver)?.queue) continue; else if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) this.drive(v, dt);
+    carryCargo(this);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
-    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepWar(this, dt); stepLabs(this, dt); stepBodies(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepCars(this, dt); stepTow(this, dt); stepWires(this, dt); stepRides(this); stepRail(this, dt); stepYards(this, dt); stepTraps(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt);
+    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepWar(this, dt); stepLabs(this, dt); stepBodies(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepCars(this, dt); stepTow(this, dt); stepWires(this, dt); stepRides(this); stepRail(this, dt); stepAboard(this); stepYards(this, dt); stepTraps(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
     const live = this.zombies.filter((z) => z.state !== 'dead');
     separateZombies(live);

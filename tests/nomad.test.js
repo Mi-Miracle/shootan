@@ -28,5 +28,5 @@ test('Запаски стоять упоперек біля кабіни, одн
   const [, , , , z, , , L] = rackAt('nomad', 'rack5'); assert.ok(z - L / 2 >= Z.spare2[2] + h && z + L / 2 <= S.bed[1]);
 });
 test('Кочівники стоять у Зоні й не чіпають решти авто', () => {
-  const cars = new ZoneMap().plan.cars, l = cars.filter((c) => c.type === 'nomad'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-4), l);
+  const cars = new ZoneMap().plan.cars, l = cars.filter((c) => c.type === 'nomad'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-8, -4), l);
 });

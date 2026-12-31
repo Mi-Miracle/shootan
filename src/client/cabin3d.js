@@ -25,6 +25,7 @@ export const TRIMS = {
   raptor3: { era: 'new', dash: '#262729', top: '#1f2022', trim: ['metal', '#3a3d41'], cloth: '#2a2b2e', side: '#6d1c17', pipe: '#d8352a', door: '#242527', knob: 'new', glow: '#ff5a48', race: true },
   rhino: { era: 'new', dash: '#2d302b', top: '#212420', trim: ['metal', '#62675f'], cloth: '#3f4434', side: '#282b26', pipe: '#8a8f5c', door: '#2c2f2a', knob: 'new', glow: '#9ad06a' },
   nomad: { era: 'new', dash: '#2b2a28', top: '#201f1e', trim: ['metal', '#74706a'], cloth: '#5a4a36', side: '#332d26', pipe: '#c8372a', door: '#2a2826', knob: 'new', glow: '#ffb45a' },
+  dune: { era: 'new', dash: '#232426', top: '#1b1c1e', trim: ['metal', '#4a4e52'], cloth: '#26282c', side: '#8a3a12', pipe: '#ef6a1e', door: '#232527', knob: 'new', glow: '#ff8a3c', race: true },
   coach: { era: 'mid', dash: '#494c4b', top: '#343736', trim: ['matte', '#6b6f6c'], cloth: '#3d5a63', side: '#2f4247', pipe: '#c9a04a', door: '#5a5d59', knob: BLK, charm: 'pine', hump: true },
   hybrid: { era: 'new', dash: '#3a3f44', top: '#2b2f33', trim: ['metal', '#8f979c'], cloth: '#39424b', side: '#2a3138', pipe: '#5f8fb0', door: '#363c42', knob: 'new', glow: '#58d0ff' },
   truck: { era: 'new', dash: '#2b2d2f', top: '#212325', trim: ['metal', '#7a7f82'], cloth: '#2e3034', side: '#7a3a16', pipe: '#e08a2a', door: '#292b2e', knob: 'new', glow: '#ffb04a', race: true },
@@ -78,7 +79,7 @@ function lining(side, s, z0, z1, low, top, inset, color) {
 
 /** K: { type, V, S, L, c, w, dz, dy, zp, wt, cabEnd, add, to, arch }. Повертає місця живих екранів. */
 export function fitOut(K) {
-  const { type, V, S, L, c, w, dz, dy, zp, add, to, arch } = K, T = TRIMS[type], [sx, sy, sz] = V.seat, floor = S.sill + 0.07, seatY = sy - 0.72, old = T.era === 'old', nw = T.era === 'new', mid = T.era === 'mid', dashM = T.dash === 'paint' ? 'paint' : 'matte', dashC = T.dash === 'paint' ? '#ffffff' : T.dash, px = -sx, wide = w - (S.army ? 0.34 : 0.24), side = Math.sign(sx) || -1;
+  const { type, V, S, L, c, w, dz, dy, zp, add, to, arch } = K, T = TRIMS[type], [sx, sy, sz] = V.seat, floor = S.sill + 0.07, seatY = sy - 0.72, old = T.era === 'old', nw = T.era === 'new', mid = T.era === 'mid', dashM = T.dash === 'paint' ? 'paint' : 'matte', dashC = T.dash === 'paint' ? '#ffffff' : T.dash, px = -sx, wide = w - (S.raid ? 0.5 : S.army ? 0.34 : 0.24), side = Math.sign(sx) || -1;
   // ---------- крісла ----------
   to('seat', ...chair(T, sx, seatY + 0.03, sz + 0.05, floor)); to('pass', ...chair(T, px, seatY + 0.03, sz + 0.05, floor));
   const back = ['beads', 'plaid'].includes(T.cloth) ? T.side : T.cloth; for (const [n, z] of S.rows.entries()) for (const s of SIDES) { // задній диван із двох половин: кожна знімається окремо
@@ -111,7 +112,7 @@ export function fitOut(K) {
   // обдув
   for (const s of SIDES) add(...vent(T, s * (wide / 2 - (old ? 0.06 : 0.09)), dy + (old ? 0.004 : -0.075), old ? dz + 0.004 : face + 0.004)); if (!old) for (const s of SIDES) add(...vent(T, s * 0.068, dy + (nw ? -0.045 : 0.012), dz + (nw ? -0.012 : 0.006), 0.105, nw ? 0.032 : 0.044));
   // рукавичка й ручка над нею
-  add(b('matte', 0.36, old ? 0.085 : 0.1, 0.012, old && dashM === 'paint' ? T.top : T.dash === 'paint' ? T.top : T.dash, [px, dy - (old ? 0.072 : 0.09), face + 0.002], [old ? -0.05 : -0.1, 0, 0], 0.005), b('metal', 0.045, 0.014, 0.014, CH, [px, dy - (old ? 0.044 : 0.058), face + 0.011], [0, 0, 0], 0.004)); if (['niva', 'uaz', 'bus', 'raptor', 'raptor2', 'raptor3', 'rhino', 'nomad', 'pickup', 'truck', 'coach'].includes(type)) add(P('metal', cap(0.01, 0.2), nw ? T.trim[1] : BLK, [px, dy + 0.03, dz + 0.045], [0, 0, H]), ...SIDES.map((s) => P('metal', cap(0.008, 0.03), BLK, [px + s * 0.1, dy + 0.03, dz + 0.025], [H, 0, 0])));
+  add(b('matte', 0.36, old ? 0.085 : 0.1, 0.012, old && dashM === 'paint' ? T.top : T.dash === 'paint' ? T.top : T.dash, [px, dy - (old ? 0.072 : 0.09), face + 0.002], [old ? -0.05 : -0.1, 0, 0], 0.005), b('metal', 0.045, 0.014, 0.014, CH, [px, dy - (old ? 0.044 : 0.058), face + 0.011], [0, 0, 0], 0.004)); if (['niva', 'uaz', 'bus', 'raptor', 'raptor2', 'raptor3', 'rhino', 'nomad', 'dune', 'pickup', 'truck', 'coach'].includes(type)) add(P('metal', cap(0.01, 0.2), nw ? T.trim[1] : BLK, [px, dy + 0.03, dz + 0.045], [0, 0, H]), ...SIDES.map((s) => P('metal', cap(0.008, 0.03), BLK, [px + s * 0.1, dy + 0.03, dz + 0.025], [H, 0, 0])));
 
   // ---------- щиток ----------
   const cw = nw ? 0.36 : 0.33, ch = nw ? 0.135 : 0.125, cy = dy + 0.108, cz = dz + 0.016, tilt = -0.3; // площина приладів нахилена до очей

@@ -12,7 +12,7 @@ const setup = (type) => { const w = new World({ map, seed: 1 }), p = w.addPlayer
 const kit = (w, p) => { const it = w.make('airbrush'); p.gear.carry = it; return it; };
 
 test('з заводу топові авто вже з малюнком, решта в звичайному кольорі', () => {
-  const top = ['raptor2', 'raptor3', 'rhino', 'nomad', 'hybrid', 'truck']; assert.deepEqual(Object.keys(VEHICLES).filter((t) => VEHICLES[t].cls === 4), top);
+  const top = ['raptor2', 'raptor3', 'rhino', 'nomad', 'dune', 'hybrid', 'truck']; assert.deepEqual(Object.keys(VEHICLES).filter((t) => VEHICLES[t].cls === 4), top);
   for (const type of Object.keys(VEHICLES)) { assert.equal(airbrushed(type), top.includes(type), type); for (let i = 0; i < 40; i++) { const l = lookOf({ type, color: i / 40 }); if (airbrushed(type)) assert.ok(suitsCar(type, l.c, l.art), type); else assert.equal(l, null); } }
   assert.ok(patrol({ type: 'hybrid', color: 0.3 })); assert.ok(!patrol({ type: 'hybrid', color: 0.3, paint: { c: 'black', art: 'none' } }));
 });

@@ -5,7 +5,8 @@ import { surfaceAt } from './water.js';
 
 /*
  * Плавання й пірнання. p.swim: 0 на суші, 1 на плаву (або вода по груди), 2 під водою. Рух (swimStep) виконується і в гравця онлайн: нічого випадкового.
- * Присісти у глибокій воді означає пірнути: далі пливеш, куди дивишся, стрибок підіймає, відпустив: спливаєш сам. Під стелею спливти нікуди.
+ * Глибше за зріст вода тримає сама (float): голова над поверхнею, дно лишається внизу. Присісти означає пірнути: далі пливеш, куди дивишся; Ctrl тримати (sink) тягне вниз,
+ * стрибок або погляд угору біля поверхні вертає нагору, без присідання спливаєш сам. Під стелею спливти нікуди.
  * Повітря: p.breath 0..100, далі захлинаєшся. З апаратом за спиною (scuba) і маскою на обличчі дихає балон airtank; ізолювальний апарат теж тримає, поки є кисневий патрон.
  */
 export const finned = (p) => ITEMS[p.gear?.feet?.item]?.fins ?? 1;
@@ -15,13 +16,18 @@ export function lungOf(p) {
 }
 /** Перед рухом: чи плавець у воді, чи під водою. Повертає рівень води. */
 export function swimState(world, p, I) {
-  const top = surfaceAt(world, p.x, p.z, p.y), deep = top - p.y; if (deep <= 0.9) { p.swim = 0; return top; } if (p.swim !== 2) p.swim = 1;
-  if (p.swim === 1) { if (I.crouch && deep > 1.15 && !p.haul && !p.cart && !(p.down > 0)) p.swim = 2; } else if (!I.crouch && deep <= 1.34 && world.map.col.clear(p.x, p.y + 0.9, p.z, p.x, p.y + PLAYER.height + 0.05, p.z)) p.swim = 1;
+  const top = surfaceAt(world, p.x, p.z, p.y), deep = top - p.y, up = I.jump || I.mz > 0.1 && p.pitch > 0.3 && !I.sink; if (deep <= 0.9) { p.swim = 0; return top; } if (p.swim !== 2) p.swim = 1;
+  if (p.swim === 1) { if (I.crouch && !up && deep > 1.15 && !p.haul && !p.cart && !(p.down > 0)) p.swim = 2; } else if ((!I.crouch || up) && deep <= 1.34 && world.map.col.clear(p.x, p.y + 0.9, p.z, p.x, p.y + PLAYER.height + 0.05, p.z)) p.swim = 1;
   if (p.swim === 2) p.crouched = true; return top;
+}
+/** На плаву: вода виштовхує до рівня очей над поверхнею, а того, хто впав із розгону, спершу гасить. grounded знімаємо, інакше move() притягне назад до дна. Повертає, чи тримає вода (на мілкому стоять ногами). */
+export function float(p, top, dt) {
+  const deep = top - p.y; if (p.swim !== 1 || deep <= DIVE.float - 0.05) return false;
+  const want = Math.max(-0.6, Math.min(DIVE.lift, (deep - DIVE.float) * 4)); p.vy += (want - p.vy) * Math.min(1, dt * 7) + PLAYER.gravity * dt; p.grounded = false; return true;
 }
 /** Швидкості під водою замість звичайних: пливеш туди, куди дивишся. */
 export function swimMove(p, I, mx, mz, speed, top, dt) {
-  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), cp = Math.cos(p.pitch), f = mz * (mz > 0 ? cp : 1), k = Math.min(1, dt * 4), up = (mz > 0.1 ? Math.sin(p.pitch) * mz * speed : 0) + (I.jump ? DIVE.rise : I.crouch ? 0 : DIVE.rise * 0.8);
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), cp = Math.cos(p.pitch), f = mz * (mz > 0 ? cp : 1), k = Math.min(1, dt * 4), up = (mz > 0.1 ? Math.sin(p.pitch) * mz * speed : 0) + (I.jump ? DIVE.rise : I.sink ? -DIVE.rise : I.crouch ? 0 : DIVE.rise * 0.8);
   p.vx += ((mx * c - f * s) * speed - p.vx) * k; p.vz += ((-mx * s - f * c) * speed - p.vz) * k; p.sink = (p.sink ?? 0) + (up - (p.sink ?? 0)) * k;
   p.vy = p.sink + PLAYER.gravity * dt; p.grounded = false; if (p.y > top - 1.2 && p.sink > 0) p.vy = Math.max(-1, (top - 1.2 - p.y) / dt) + PLAYER.gravity * dt;
 }

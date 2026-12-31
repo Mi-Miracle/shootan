@@ -359,19 +359,19 @@ test('кожна зброя ближнього бою влучає після з
     w.setInput('p', { yaw: -Math.PI / 2, pitch: -0.25, fire: true }); w.step(); assert.equal(z.hp, hp, `${id}: без замаху`); w.setInput('p', { yaw: -Math.PI / 2, pitch: -0.25 }); run(w, d.rate * 0.4); assert.ok(z.hp < hp, `${id}: не влучив`);
   }
 });
-test('арбалет стріляє тихо, стрілу можна підібрати, саморобки клинять частіше', () => {
-  const [w, p] = fresh(); w.zombies = []; w.loot.clear(); tele(w, p, ...field); const g = arm(w, p, 'crossbow', 1); let far = 0; const old = w.noise.bind(w); w.noise = (x, z, r, who) => { far = Math.max(far, r); old(x, z, r, who); };
+test('арбалет стріляє тихо, стрілу можна підібрати', () => {
+  const [w, p] = fresh(); w.zombies = []; w.loot.clear(); tele(w, p, ...field); const g = arm(w, p, 'xbow', 1); let far = 0; const old = w.noise.bind(w); w.noise = (x, z, r, who) => { far = Math.max(far, r); old(x, z, r, who); };
   for (let i = 0; i < 12; i++) { g.ammo = 1; w.setInput('p', { pitch: -0.4, fire: true }); w.step(); w.setInput('p', { pitch: -0.4 }); run(w, 0.7); } assert.ok(far < 12, `чутно за ${far} м`); assert.ok([...w.loot.values()].some((l) => l.it.item === 'bolt'));
-  assert.ok(ITEMS.borz.tough > 1 && !g.jam);
+  assert.ok(!g.jam);
 });
 test('рана забирає кров, без крові падає здоров\'я, фізрозчин повертає', () => {
   const [w, p] = fresh(); w.zombies = []; p.bleeding = 2; run(w, 10); assert.ok(p.blood < 92 && p.hp === 100, `кров ${p.blood}`); p.blood = 20; run(w, 5); assert.ok(p.hp < 99);
   const k = w.make('medkit'); w.stow(p, k); w.stow(p, w.make('ivset')); w.action('p', { type: 'use', uid: k.uid }); run(w, 4.2); assert.equal(p.bleeding, 0); const s = w.make('saline'), b = p.blood; w.stow(p, s); w.action('p', { type: 'use', uid: s.uid }); run(w, 5.2); assert.ok(p.blood > b + 20); assert.equal(has(p, 'ivset'), 0);
 });
-test('зі своєї двостволки виходить обріз, з мотлоху решта саморобок', () => {
+test('зі своєї двостволки виходить обріз, з мотлоху заточка, кістяний ніж і труба', () => {
   const [w, p] = fresh(); w.zombies = []; w.loot.clear(); tele(w, p, ...field); p.gear.back = w.make('milpack'); p.gear.shoulder = w.make('shotgun'); w.stow(p, w.make('toolbox')); w.action('p', { type: 'craft', id: 'sawnoff' }); run(w, 6);
   const all = () => [...allItems(p), ...[...w.loot.values()].map((l) => l.it)]; assert.ok(all().some((i) => i.item === 'sawnoff')); assert.ok(!all().some((i) => i.item === 'shotgun'));
-  for (const id of ['shiv', 'nailbat', 'spear', 'sawclub', 'crossbow', 'pipegun', 'pipeshot', 'borz']) { for (const [i, n] of Object.entries(RECIPES[id].need)) w.dropNear(p, w.make(i, n)); w.action('p', { type: 'craft', id }); run(w, RECIPES[id].time + 0.5); assert.ok(all().some((i) => i.item === id), id); }
+  for (const id of ['shiv', 'boneknife', 'pipe']) { for (const [i, n] of Object.entries(RECIPES[id].need)) w.dropNear(p, w.make(i, n)); w.action('p', { type: 'craft', id }); run(w, RECIPES[id].time + 0.5); assert.ok(all().some((i) => i.item === id), id); }
 });
 
 // ---------- магазини ----------
@@ -440,7 +440,7 @@ test('U розряджає будь-яку зброю по одному набо
   }
 });
 test('рушниця, гвинтівка й револьвер заряджаються по одному, пострілом можна перервати', () => {
-  for (const id of ['shotgun', 'pump', 'rifle', 'cobalt', 'sawnoff', 'pipegun']) { const [w, p] = roomy(), d = ITEMS[id], g = arm(w, p, id, 0); w.stow(p, w.make(d.ammo, 20)); w.action('p', { type: 'reload' }); let last = 0; for (let i = 0; i < 300; i++) { w.step(); assert.ok(g.ammo - last < 2, id); last = g.ammo; } assert.equal(g.ammo, d.mag, id); assert.equal(has(p, d.ammo), 20 - d.mag, id); assert.equal(p.action, null); }
+  for (const id of ['shotgun', 'pump', 'rifle', 'hawk', 'sawnoff', 'win1200']) { const [w, p] = roomy(), d = ITEMS[id], g = arm(w, p, id, 0); w.stow(p, w.make(d.ammo, 20)); w.action('p', { type: 'reload' }); let last = 0; for (let i = 0; i < 300; i++) { w.step(); assert.ok(g.ammo - last < 2, id); last = g.ammo; } assert.equal(g.ammo, d.mag, id); assert.equal(has(p, d.ammo), 20 - d.mag, id); assert.equal(p.action, null); }
   const [w, p] = roomy(), g = arm(w, p, 'pump', 0); w.stow(p, w.make('ammo12', 6)); w.action('p', { type: 'reload' }); run(w, 1.6); const n = g.ammo; assert.ok(n > 0 && n < 6); w.setInput('p', { fire: true }); w.step(); assert.equal(p.action, null); w.setInput('p', {}); run(w, 0.5); w.setInput('p', { fire: true }); w.step(); assert.equal(g.ammo, n - 1);
 });
 test('один набій: додати, вийняти, відділити', () => {

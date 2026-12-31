@@ -1,0 +1,13 @@
+Готові моделі зброї зі Sketchfab. Перероблено для гри скриптом tools/guns/bake.py: інші мірки й осі, модель розділено на рухомі частини й модулі, зайве прибрано, фактури зменшено й зведено на один аркуш, колір scar змінено.
+
+CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/), автора вказувати обов'язково:
+  vss, ВСС і приціл ПСО: VSS "Винторез", автор Zol4ik, https://sketchfab.com/3d-models/vss-b1ef04a89cd44300b082d952fea94957
+  rifle, гвинтівка Мосіна: Mosin Nagant M91, автор Doink (Doinkoloink), https://sketchfab.com/3d-models/mosin-nagant-m91-55c00242c4024307a761a89167e39a7c
+  ak47, АК-47, глушник і підствольний гранатомет: ak-47, автор Vanya Mazalevich (VanyaMazalevich), https://sketchfab.com/3d-models/ak-47-deca924cf1e94854b25f2a11e748609d
+  ak12, АК-12, коліматор, передня ручка й компенсатор: AK-12, автор rwroclav, https://sketchfab.com/3d-models/ak-12-f78ad7ae10ad4335b3ad81be3ec15bb0
+  m4, M4A1 і голографічний приціл: M4 Carbine, автор SINNIK (sinnik), https://sketchfab.com/3d-models/m4-carbine-b516a8416b1044a7839b4a89dc24ca38
+  scar, SCAR: Scar-H, автор blenderge, https://sketchfab.com/3d-models/scar-h-b1fce97309664149acefae0d0dfbbcc2
+  vector, Vector, глушник «Тиша» й відкритий коліматор: Vector SMG, автор TORI106, https://sketchfab.com/3d-models/vector-smg-7f682fa9310044c1836850a58a96139f
+  mg4, MG4: HK MG4 machine gun, автор Ivan008 (hukan008), https://sketchfab.com/3d-models/hk-mg4-machine-gun-ee1c36acc61749f787be7e4a694e3b1f
+  deagle, Desert Eagle: Desert Eagle, автор ELIZION, https://sketchfab.com/3d-models/desert-eagle-cabde59f5cf24effaf80536e35d04e95
+  m14, M14 і приціл «Далекозір»: Low Poly M1A Marksman, автор austincford, https://sketchfab.com/3d-models/low-poly-m1a-marksman-29428772fa544f81be323542a9ccdf9b

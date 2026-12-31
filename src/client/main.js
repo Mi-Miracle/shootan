@@ -10,12 +10,13 @@ import { isFruit } from '../sim/wild.js';
 import * as THREE from 'three';
 import { loadPeople } from './people.js';
 import { loadGhouls } from './ghouls.js';
+import { loadGuns } from './gunkit.js';
 import { loadHerd } from './herd.js';
 import { loadWalls } from './textures.js';
 import { ITEMS } from '../sim/items.js';
 import { wornStats } from '../sim/wear.js';
 import { hasItem } from '../sim/inventory.js';
-import { FORAGE, PLAYER, RIFT } from '../sim/config.js';
+import { BLAST, FORAGE, PLAYER, RIFT } from '../sim/config.js';
 import { generateZone } from '../sim/zone.js';
 import { buildingAt } from '../sim/senses.js';
 import { lerp } from '../sim/rng.js';
@@ -104,7 +105,7 @@ const dpr = () => devicePixelRatio || 1; let saved = null; try { saved = JSON.pa
 const opts = restore(saved, dpr()), governor = new Governor();
 const binds = new Bindings(opts.keys);
 
-await Promise.all([loadPeople(), loadHerd(), loadGhouls(), loadWalls()]); load.textContent = 'Створюю Зону…'; await new Promise((r) => setTimeout(r, 40));
+await Promise.all([loadPeople(), loadHerd(), loadGhouls(), loadGuns(), loadWalls()]); load.textContent = 'Створюю Зону…'; await new Promise((r) => setTimeout(r, 40));
 const map = generateZone();
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, /* крізь виріз видно сторінку в магнітолі: post.hole */ antialias: opts.aa > 0, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;
@@ -113,7 +114,7 @@ const env = makeEnv(renderer); scene.environment = env;
 let reelIn = 0;
 const sky = new Sky(scene), scenery = buildZone(map, scene, renderer, sky), zombies = new ZombieView(scene), cars = new CarView(scene), rides = new RideView(scene, map), trains = new TrainView(scene, map), tows = new TowView(scene, map), wires = new WireView(scene, map), fx = new Effects(scene, map), debris = new Debris(scene, map, fx), post = new Post(renderer), animals = new AnimalView(scene), extra = new World3D(scene, map), rifts = new Rifts3D(scene, map), events = new HappenView(scene), base = new BaseView(scene), mates = new MateView(scene), folk = new FolkView(scene, map), vm = new ViewModel(env), sound = new Sound(), radio = new CarRadio(sound), voice = new Voice(sound, (t) => hud.say(t));
 const labs = new LabView(scene), seasons = new SeasonView(map), tracks = new Tracks(scene, map), press = new Press(), bolts = new BoltView(scene), pits = new Pits(scene, map), spew = new Spew(scene, map, fx);
-const amp = new THREE.AmbientLight('#dfe8d8', 0); scene.add(amp); let seeing = 0; const NV = [[0.95, 0], [1.9, 0.6], [2.6, 0.95], [3, 1.35]], BEAM_AT = { gun: [0.12, -0.12, -0.3], head: [0.02, 0.12, 0], hand: [0.2, -0.22, -0.2], pocket: [-0.18, -0.25, 0] }; // підсилювач світла приладу нічного бачення
+const amp = new THREE.AmbientLight('#dfe8d8', 0); scene.add(amp); let seeing = 0; const NV = [[0.95, 0], [1.9, 0.6], [2.6, 0.95], [3, 1.35], [0.8, 0.5]], BEAM_AT = { gun: [0.12, -0.12, -0.3], head: [0.02, 0.12, 0], hand: [0.2, -0.22, -0.2], pocket: [-0.18, -0.25, 0] }; // підсилювач світла приладу нічного бачення
 const torch = new THREE.SpotLight('#fff0d0', 0, 60, 0.56, 0.7, 0.75); torch.position.set(0.15, -0.15, 0); torch.target.position.set(0, -0.05, -5); camera.add(torch, torch.target);
 
 let conn = new LocalConnection(map); const layer = document.createElement('div'); ui.append(layer);
@@ -320,6 +321,17 @@ addEventListener('resize', () => { sharpen(); resize(); }); addEventListener('be
 
 // ---------- події світу ----------
 let heave = 0, recoil = 0, back = 0, drift = 0, shake = 0; const PORT = new THREE.Vector3(0.02, 0.05, -0.08); const w0 = () => conn.world;
+/** Світлошумова: що ближче й що пряміше дивишся на неї, то довше білий екран і дзвін у вухах. */
+function dazzle(e, d) {
+  const me = conn.me, R = BLAST.flashbang.r * 1.6; if (!me.alive || d > R) return; const c = camera.position, clear = w0().map.col.clear(e.x, e.y + 0.3, e.z, c.x, c.y, c.z); if (d < R * 0.8) sound.tone(1.5 + 3 * (1 - d / R), 3700, 3650, 0.1 * (1 - d / R), { top: 9000 }); if (!clear) return;
+  const see = camera.getWorldDirection(new THREE.Vector3()).dot(new THREE.Vector3(e.x - c.x, e.y - c.y, e.z - c.z).normalize()), k = Math.min(1, (1 - d / R) * 1.6) * (see > 0.35 ? 1 : 0.4 + 0.3 * Math.max(0, see + 0.5)); hud.blind(k);
+}
+/** Тепловізор: усе живе (сітки зі скелетом) світиться білим. */
+const warm = new Map(); let warmIn = 0;
+function heatSight(on, dt) {
+  if (!on) { for (const [m, [c, k]] of warm) { m.emissive.copy(c); m.emissiveIntensity = k; } warm.clear(); warmIn = 0; return; } if ((warmIn -= dt) > 0) return; warmIn = 0.4;
+  scene.traverse((o) => { if (o.isSkinnedMesh) for (const m of [o.material].flat()) if (m.emissive && !warm.has(m)) { warm.set(m, [m.emissive.clone(), m.emissiveIntensity]); m.emissive.set('#ffffff'); m.emissiveIntensity = 0.75; } });
+}
 function handle(e) {
   const mine = e.player === conn.id, me = conn.me;
   switch (e.type) {
@@ -330,8 +342,8 @@ function handle(e) {
         const h = e.hits[0], a = h ? Math.atan2(h.x - e.x, h.z - e.z) : 0; sound.shot(e.item, e.quiet, e); mates.shot(e.player); fx.shot(new THREE.Vector3(e.x + Math.sin(a) * 0.6, e.y - 0.15, e.z + Math.cos(a) * 0.6), e.hits, e.quiet); for (const q of e.hits) if (q.kind) fx.burst(q, 7); break;
       }
       if (e.folk) { sound.shot(e.item, false, e); folk.shot(e.folk); fx.shot(new THREE.Vector3(e.x, e.y, e.z), e.hits, false); for (const h of e.hits) if (h.kind) fx.burst(h, 7); break; } // стріляє охорона, а не гравець
-      sound.shot(e.item, e.quiet); if (mine) { const k = e.kick; vm.shot(k); recoil += k * 0.011 * (input.aiming ? 0.75 : 1); drift += (Math.random() - 0.5) * k * 0.004; }
-      fx.shot(mine ? camera.localToWorld(vm.onScreen(vm.muzzle.position, camera, 0.8)) : new THREE.Vector3(e.x, e.y - 0.15, e.z), e.hits, e.quiet); if (mine && vm.def?.load === 'mag') { const me = w0().players.get(conn.id); fx.casing(camera.localToWorld(vm.onScreen(PORT, camera, 0.5)), new THREE.Vector3(1, 0, 0.25).applyQuaternion(camera.quaternion), me?.vx, me?.vz); } mark(e.hits); break;
+      sound.shot(e.item, e.quiet); if (mine) { const k = e.kick; vm.shot(k, e.item); recoil += k * 0.011 * (input.aiming ? 0.75 : 1); drift += (Math.random() - 0.5) * k * 0.004; }
+      fx.shot(mine ? camera.localToWorld(vm.onScreen(vm.muzzle.position, camera, 0.8)) : new THREE.Vector3(e.x, e.y - 0.15, e.z), e.hits, e.quiet); if (mine && vm.def?.load === 'mag' && !e.item.startsWith('ub') && e.item !== 'xbow') { const me = w0().players.get(conn.id); fx.casing(camera.localToWorld(vm.onScreen(PORT, camera, 0.5)), new THREE.Vector3(1, 0, 0.25).applyQuaternion(camera.quaternion), me?.vx, me?.vz); } mark(e.hits); break;
     }
     case 'whizz': if (mine) { sound.hiss(0.09, 5200, 0.22, { type: 'bandpass', end: 1500, q: 2.5, pos: e }); shake = Math.min(1, shake + 0.12); } break;
     case 'foereload': if (Math.hypot(e.x - me.x, e.z - me.z) < 25) { sound.click(0.25, 0.1); sound.click(0.9, 0.16); } break;
@@ -373,7 +385,7 @@ function handle(e) {
     case 'dig': { const st = e.soil === 'stone'; pits.dig(e); for (let i = 0; i < 4; i++) fx.matter({ x: e.x, y: e.y + 0.15 + i * 0.3, z: e.z }, st ? 'concrete' : 'ground', 11, 0.6); fx.matter({ ...e, y: e.y + 0.3 }, st ? 'brick' : 'mud', 12); sound.hiss(0.75, 170, 0.9, { type: 'lowpass', end: 620, pos: e, range: 60 }); sound.tone(0.55, 62, 34, 0.6, { pos: e, range: 60 }); sound.hiss(0.5, st ? 1500 : 700, 0.4, { type: 'bandpass', delay: 0.16, end: 260, pos: e, range: 45 }); if (Math.hypot(e.x - me.x, e.z - me.z) < 14) shake = Math.min(1, shake + 0.25); break; }
     case 'clod': { const st = e.soil === 'stone'; fx.matter(e, st ? 'concrete' : 'ground', e.big ? 30 : 7, 0.5); if (!e.big) { if (st) sound.stone(e, 0.4); else sound.hiss(0.09, 420, 0.2, { end: 160, pos: e, range: 25 }); break; } if (!st) fx.matter(e, 'mud', 12); sound.hiss(0.3, st ? 1300 : 480, 0.9, { end: 110, pos: e, range: 55 }); sound.tone(0.18, 95, 42, 0.6, { pos: e, range: 55 }); if (st) sound.stone(e, 1); if (Math.hypot(e.x - me.x, e.z - me.z) < 2.2) shake = Math.min(1, shake + 0.7); break; }
     case 'pop': sound.hiss(0.5, 900, 1, { end: 90, pos: e, range: 80 }); sound.tone(0.35, 120, 36, 0.6, { pos: e, range: 80 }); fx.burst({ ...e, kind: 'flesh' }, 40); if (Math.hypot(e.x - me.x, e.z - me.z) < 8) shake = 1; break;
-    case 'boom': { const big = e.kind === 'grenade' || e.kind === 'crash', d = Math.hypot(e.x - me.x, e.z - me.z); sound.boom(e, big); fx.blast(e, big); if (d < (big ? 26 : 7)) shake = Math.min(1, shake + (big ? 1.3 - d / 26 : 0.35)); break; }
+    case 'boom': { const big = e.kind !== 'petard' && e.kind !== 'flashbang', d = Math.hypot(e.x - me.x, e.z - me.z); sound.boom(e, big); fx.blast(e, big); if (d < (big ? 26 : 7)) shake = Math.min(1, shake + (big ? 1.3 - d / 26 : 0.35)); if (e.kind === 'flashbang') dazzle(e, d); break; }
     case 'plane': sound.plane(e); break;
     case 'whoosh': sound.hiss(0.9, 500, 0.7, { end: 1800, pos: e, range: 45 }); sound.hiss(2.2, 900, 0.22, { type: 'bandpass', end: 400, pos: e, range: 30 }); fx.flare(e, 0.35); break;
     case 'fizz': sound.hiss(3.5, 4200, 0.2, { type: 'highpass', pos: e, range: 22 }); break;
@@ -587,8 +599,8 @@ function frame(now) {
   if (conn.online) { const l = voice.update(w, me, conn.who); hud.voice(voice.on, l, me.air ? mhz(me.air.f) : '', voice.mode === 'open' && voice.state === 'ready'); }
   radio.update(w, car && !third ? car.uid : null, started, dt, !go); clip(w, me, car, third, dt);
   sound.whisper(started && mode === 'play' && me.alive ? me.psy ?? 0 : 0, dt); sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; sound.wall ??= (q) => { const e = sound.ear, m = conn.me; return !w0().map.col.clear(q.x, (q.y ?? m.y) + 1.4, q.z, e.x, m.y + 1.6, e.z); }; const roof = !!buildingAt(w, p.x, p.z, p.y); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third) || (!!home && !me.room.up), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? (car.skid ?? 0) * 0.45 : 0, w.weather.wind ?? 0.2);
-  sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), nv = started && me.alive && me.nv ? worn.nv || 0 : 0; sound.keen = !!worn.hear; sound.mask(started && mode === 'play' && me.alive && ['gasmask', 'hosemask', 'panomask', 'rebreather'].includes(me.gear.face?.item) ? 1.6 - worn.breath : 0, dt, me.pace ?? 0);
-  if (nv !== seeing) { seeing = nv; const [ex, am] = NV[nv]; amp.intensity = am; for (const k of [1, 2, 3]) { renderer.domElement.classList.toggle(`nv${k}`, nv === k); document.body.classList.toggle(`nvon${k}`, nv === k); } }
+  sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), lens = started && me.alive && vm.scope && vm.ads > 0.82 && me.held !== null && mode === 'play' ? ITEMS[vm.att.optic?.item]?.sees : null, nv = lens === 'heat' ? 4 : lens === 'night' ? 3 : started && me.alive && me.nv ? worn.nv || 0 : 0; if (lens === 'heat' || warm.size) heatSight(lens === 'heat', dt); sound.keen = !!worn.hear; sound.mask(started && mode === 'play' && me.alive && ['gasmask', 'hosemask', 'panomask', 'rebreather'].includes(me.gear.face?.item) ? 1.6 - worn.breath : 0, dt, me.pace ?? 0);
+  if (nv !== seeing) { seeing = nv; const [ex, am] = NV[nv]; amp.intensity = am; for (const k of [1, 2, 3, 4]) { renderer.domElement.classList.toggle(`nv${k}`, nv === k); document.body.classList.toggle(`nvon${k}`, nv === k); } }
   renderer.toneMappingExposure = NV[seeing][0] * opts.bright;
   { const B = started && me.alive && !car ? me.beam : null; if (B) { const o = BEAM_AT[B.at]; torch.position.set(...o); torch.distance = B.range; torch.angle = B.angle; torch.color.set(B.tint); torch.intensity = B.low && Math.sin(t * 31) * Math.sin(t * 7.3) > 0.55 ? B.power * 0.15 : B.power; } else torch.intensity = 0; } scenery.water.position.y = Math.sin(t * 0.5) * 0.04;
   if (scenery.grass.beds !== w.beds || scenery.grass.bedCount !== w.beds.length) { scenery.grass.beds = w.beds; scenery.grass.bedCount = w.beds.length; scenery.grass.last = null; }

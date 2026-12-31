@@ -123,19 +123,19 @@ export class Sound {
     const c = this.ctx, b = c && this.samples.pick(name); if (!b) return false; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; if (top) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = top; s.connect(f).connect(g); } else s.connect(g); g.connect(this.dest(pos, range)); s.start(c.currentTime + delay); return true;
   }
   shot(item, quiet, pos) {
-    if (item === 'crossbow' || item === 'bow') { this.tone(0.12, 210, 70, 0.3, { pos }); this.hiss(0.09, 1500, 0.2, { type: 'bandpass', end: 500, pos }); return; }
+    if (item === 'xbow') { this.tone(0.12, 210, 70, 0.3, { pos }); this.hiss(0.09, 1500, 0.2, { type: 'bandpass', end: 500, pos }); return; }
     const R = shotOf(item), jig = 0.97 + Math.random() * 0.06, away = pos ? Math.hypot(pos.x - this.ear.x, pos.z - this.ear.z) : 0, bang = !R ? false : quiet ? this.play('small', R[1] * 0.2, { rate: 0.78 * jig, top: 1100, pos, range: 90 }) : away > FAR ? this.play(farOf(R[0]), R[1] * 2.2, { rate: R[2] * jig, pos, range: 700, delay: Math.min(2, (away - FAR) / 340) }) : this.play(R[0], R[1] * 1.8, { rate: R[2] * jig, pos, range: 420 });
     if (bang) { if (quiet) this.click(0.03, 0.14); else if (!pos) this.tone(0.16, 120, 40, R[1] * 0.35); if (!pos) this.cycle(item); return; }
     if (quiet) { this.hiss(0.14, 1900, 0.26, { end: 260, pos }); this.tone(0.07, 120, 60, 0.2, { pos }); this.click(0.03, 0.12); return; }
-    const [dur, f, v] = { mp5: [0.22, 3500, 0.5], svd: [0.7, 3100, 0.95], pistol: [0.28, 3800, 0.55], shotgun: [0.6, 2400, 0.95], rifle: [0.75, 3000, 0.95], ak: [0.32, 3200, 0.65], aksu: [0.34, 3700, 0.72], tt: [0.3, 4100, 0.6], cobalt: [0.34, 3400, 0.6], ppsh: [0.2, 3700, 0.52], borz: [0.22, 2900, 0.5], pump: [0.6, 2300, 0.95], sawnoff: [0.55, 2900, 1], pipegun: [0.55, 2000, 0.95], pipeshot: [0.65, 2000, 0.95], akm: [0.38, 2800, 0.74], sks: [0.42, 2900, 0.8], saiga: [0.55, 2400, 0.95], uzi: [0.22, 3600, 0.52], glock: [0.26, 4000, 0.55], mosincut: [0.8, 3300, 1], ...ARMORY_SHOTS }[item] ?? [0.3, 3000, 0.6];
+    const [dur, f, v] = { mp5: [0.22, 3500, 0.5], svd: [0.7, 3100, 0.95], pistol: [0.28, 3800, 0.55], shotgun: [0.6, 2400, 0.95], rifle: [0.75, 3000, 0.95], ak: [0.32, 3200, 0.65], aksu: [0.34, 3700, 0.72], tt: [0.3, 4100, 0.6], pump: [0.6, 2300, 0.95], sawnoff: [0.55, 2900, 1], akm: [0.38, 2800, 0.74], sks: [0.42, 2900, 0.8], saiga: [0.55, 2400, 0.95], glock: [0.26, 4000, 0.55], ...ARMORY_SHOTS }[item] ?? [0.3, 3000, 0.6];
     const o = pos ? { pos, range: 320 } : {}; // чужий постріл чути звідти, де стріляють
     this.hiss(dur, f, v, { end: 160, ...o }); this.hiss(0.05, 6000, v * 0.5, { type: 'highpass', ...o }); this.tone(dur * 0.5, 150, 42, v * 0.9, o); this.hiss(1.5, 700, v * 0.13, { end: 120, delay: 0.09, ...o });
     this.cycle(item);
   }
   /** Затвор, який пересмикують рукою після пострілу. */
   cycle(item) {
-    if (item === 'pump' && this.play('rack', 0.4, { delay: 0.3 })) return; if (item === 'step' && this.play('rack', 0.36, { delay: 0.26, rate: 1.15 })) return; if (['rifle', 'mosincut', 'berkut'].includes(item) && this.play('bolt', 0.3, { delay: 0.5, rate: 0.9 })) return;
-    if (item === 'step') { this.click(0.26, 0.24); this.click(0.42, 0.26); } if (item === 'rifle' || item === 'mosincut') { this.click(0.5); this.click(0.85); } if (item === 'pump') { this.click(0.3, 0.24); this.click(0.48, 0.26); }
+    const pump = ['pump', 'win1200', 'mossberg'].includes(item), knob = ['rifle', 'm700'].includes(item); if (pump && this.play('rack', 0.4, { delay: 0.3 })) return; if (item === 'step' && this.play('rack', 0.36, { delay: 0.26, rate: 1.15 })) return; if ((knob || item === 'berkut' || item === 'alligator') && this.play('bolt', 0.3, { delay: 0.5, rate: 0.9 })) return;
+    if (item === 'step') { this.click(0.26, 0.24); this.click(0.42, 0.26); } if (knob) { this.click(0.5); this.click(0.85); } if (pump) { this.click(0.3, 0.24); this.click(0.48, 0.26); }
   }
   coins() { [0, 0.05, 0.11, 0.19].forEach((d, i) => this.tone(0.09, 2500 + i * 340, 2300 + i * 300, 0.06, { type: 'triangle', delay: d, top: 7000 })); this.hiss(0.12, 3000, 0.1, { type: 'bandpass', q: 0.8, delay: 0.02 }); }
   click(delay = 0, v = 0.16) { this.hiss(0.035, 2600, v, { type: 'bandpass', q: 3, delay }); }

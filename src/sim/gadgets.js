@@ -1,6 +1,6 @@
-import { CAMP, GADGET } from './config.js';
+import { BLAST, CAMP, GADGET } from './config.js';
 import { holdsWater } from './camp.js';
-import { ITEMS } from './items.js';
+import { ITEMS, modeOf, modesOf } from './items.js';
 import { allItems } from './inventory.js';
 import { stepTrap } from './fishing.js';
 import { lieDown, stepSnare } from './pastimes.js';
@@ -14,10 +14,8 @@ import { freqOf, mhz, tune, turnRadio } from './radio.js';
  * controls(it) каже, що показати, tweak() виконує (дія gadget: { uid, do, n }).
  */
 const clockOf = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.ceil(s % 60)).padStart(2, '0')}` : `${Math.ceil(s)} с`);
-export const MODES = { auto: 'Черги', burst: 'По три', single: 'Одиночні' };
-/** Режими вогню: автомати вміють одиночними, MP5 ще й по три. */
-export const modesOf = (item) => { const d = ITEMS[item]; return d.auto ? d.modes ?? ['auto', 'single'] : null; };
-export const modeOf = (it) => { const m = modesOf(it.item); return m ? m[(it.mode ?? 0) % m.length] : null; };
+export const MODES = { auto: 'Черги', burst: 'По три', single: 'Одиночні', under: 'Підствольний' };
+export { modeOf, modesOf };
 
 /** Кнопки речі: [{ do, n, name, on }]. */
 export function controls(it) {
@@ -27,9 +25,9 @@ export function controls(it) {
   if (METERS[it.item]) l.push({ do: 'power', name: it.on ? 'Вимкнути' : 'Увімкнути', on: it.on }); if (it.item === 'bedroll') l.push({ do: 'sleep', name: 'Розстелити й лягти спати' });
   if (it.item === 'harmonica') l.push({ do: 'play', name: 'Заграти' });
   if (it.item === 'lamp') { l.push({ do: 'light', name: it.lit ? 'Погасити' : 'Запалити', on: it.lit }); if ((it.left ?? GADGET.lamp) < GADGET.lamp * 0.8) l.push({ do: 'refuel', name: 'Долити жиру' }); }
-  if (it.item === 'torch') l.push({ do: 'light', name: it.lit ? 'Погасити' : 'Запалити', on: it.lit }); if (it.item === 'flare' && !it.lit) l.push({ do: 'light', name: 'Запалити' });
+  if (it.item === 'torch') l.push({ do: 'light', name: it.lit ? 'Погасити' : 'Запалити', on: it.lit }); if ((it.item === 'flare' || ITEMS[it.item].blast) && !it.lit) l.push({ do: 'light', name: 'Запалити' });
   if (holdsWater(it) && (it.water > 0 || it.soup)) l.push({ do: 'empty', name: 'Вилити' }); if (it.item === 'water') l.push({ do: 'empty', name: 'Вилити' });
-  for (const [i, m] of (modesOf(it.item) ?? []).entries()) l.push({ do: 'mode', n: i, name: MODES[m], on: (it.mode ?? 0) === i });
+  for (const [i, m] of (modesOf(it) ?? []).entries()) l.push({ do: 'mode', n: i, name: MODES[m], on: (it.mode ?? 0) === i });
   return l;
 }
 /** Стан речі одним рядком. */
@@ -53,7 +51,7 @@ export function tweak(world, p, it, what, n) {
   if (what === 'light' && ITEMS[it.item].kind === 'light') return world.lightTorch(p, it);
   if (what === 'refuel' && it.item === 'lamp') { if (!world.roundsFor(p, 'fat')) return say('Потрібен жир'); world.spend(p, 'fat', 1); it.left = Math.min(GADGET.lamp, (it.left ?? GADGET.lamp) + GADGET.lamp / 3); world.tidy(p); return world.emit({ type: 'use', player: p.id, kind: 'drink' }); }
   if (what === 'empty') { if (it.item === 'water') it.item = 'bottle'; else if (holdsWater(it)) { it.water = 0; delete it.soup; it.boil = 0; } else return; it.dirty = false; return world.emit({ type: 'use', player: p.id, kind: 'drink' }); }
-  if (what === 'mode') { const m = modesOf(it.item); if (!m) return; it.mode = Number.isInteger(n) && m[n] ? n : ((it.mode ?? 0) + 1) % m.length; click(); say(`${ITEMS[it.item].name}: ${MODES[m[it.mode]].toLowerCase()}`); }
+  if (what === 'mode') { const m = modesOf(it); if (!m) return; it.mode = Number.isInteger(n) && m[n] ? n : ((it.mode ?? 0) + 1) % m.length; click(); say(`${ITEMS[it.item].name}: ${MODES[m[it.mode]].toLowerCase()}`); }
 }
 
 /** Будильники й фальшфеєри живуть і в сумці, і на землі. */
@@ -68,5 +66,5 @@ export function stepGadgets(world, dt) {
   for (const p of world.players.values()) if (p.alive) for (const it of allItems(p)) live(it, p.x, p.y + 1, p.z, p, null);
   for (const l of world.loot.values()) if (l.it.item === 'snare') stepSnare(world, l, step); else if (l.it.item === 'fishtrap') stepTrap(world, l, step); else if (l.it.item === 'alarm' || l.it.lit) { if (l.it.lit) world.glow.push(l); live(l.it, l.x, l.y, l.z, null, () => { if (l.it.item === 'lamp') { l.it.lit = false; l.it.left = 0; } else world.loot.delete(l.id); }); }
 }
-export const burnOf = (it) => ({ torch: CAMP.torch, flare: GADGET.flare, lamp: GADGET.lamp }[it.item] ?? 60);
+export const burnOf = (it) => ({ torch: CAMP.torch, flare: GADGET.flare, lamp: GADGET.lamp }[it.item] ?? (ITEMS[it.item].blast === 'signal' ? BLAST.signal.burn : 60));
 

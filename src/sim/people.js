@@ -24,10 +24,10 @@ import { garrison, march } from './war.js';
  * Ставлення угруповань до гравця: p.rep { сторона: число }, нижче PEOPLE.enemy стріляють. Бандити вороги завжди.
  */
 export const SIDES = {
-  bandit: { name: 'Бандити', one: 'Бандит', skill: 0.4, job: 'bandit', foes: ['loner', 'order', 'free'], guns: [['sawnoff', 5], ['pistol', 5], ['borz', 4], ['shotgun', 4], ['tt', 3], ['mosincut', 2], ['aksu', 1], ['mlyn', 1.5], ['osa', 0.8]] },
-  loner: { name: 'Бродяги', one: 'Бродяга', skill: 0.42, job: 'loner', foes: ['bandit'], guns: [['shotgun', 5], ['sks', 4], ['pistol', 3], ['mosincut', 2], ['aksu', 2], ['step', 2], ['pipecarb', 1]] },
-  order: { name: '«Сторожа»', one: 'Сторожовий', skill: 0.58, job: 'order', foes: ['bandit', 'free'], guns: [['ak', 7], ['aksu', 4], ['saiga', 2], ['yastrub', 1.5], ['hrab', 0.8]] },
-  free: { name: '«Вольниця»', one: 'Вольник', skill: 0.5, job: 'free', foes: ['bandit', 'order'], guns: [['akm', 5], ['mp5', 3], ['pump', 3], ['sks', 2], ['osa', 1.5], ['tur', 0.6]] },
+  bandit: { name: 'Бандити', one: 'Бандит', skill: 0.4, job: 'bandit', foes: ['loner', 'order', 'free'], guns: [['sawnoff', 5], ['pistol', 5], ['tec9', 4], ['shotgun', 4], ['tt', 3], ['win1200', 2], ['aksu', 1], ['mac10', 1], ['integral', 0.8]] },
+  loner: { name: 'Бродяги', one: 'Бродяга', skill: 0.42, job: 'loner', foes: ['bandit'], guns: [['shotgun', 5], ['sks', 4], ['pistol', 3], ['rifle', 2], ['aksu', 2], ['step', 2], ['mossberg', 1]] },
+  order: { name: '«Сторожа»', one: 'Сторожовий', skill: 0.58, job: 'order', foes: ['bandit', 'free'], guns: [['ak', 7], ['aksu', 4], ['saiga', 2], ['ak12', 1.5], ['fort221', 1], ['pkm', 0.5]] },
+  free: { name: '«Вольниця»', one: 'Вольник', skill: 0.5, job: 'free', foes: ['bandit', 'order'], guns: [['akm', 5], ['mp5', 3], ['pump', 3], ['sks', 2], ['m4', 1.5], ['mg4', 0.4], ['m14', 0.6]] },
 };
 /** По чотири вигляди на сторону: одяг це справжні речі, їх можна зняти з тіла. hair: колір волосся під спільне обличчя з тим самим номером. */
 export const OUTFITS = {
@@ -132,7 +132,7 @@ function lookAround(world, z) {
   for (const a of world.animals) { if (a.state === 'dead' || !SPECIES[a.type].hunter) continue; const d = Math.hypot(a.x - z.x, a.z - z.z); if (d < bd && d < 26 && world.map.col.clear(z.x, z.y + 1.55, z.z, a.x, a.y + 0.6, a.z)) { bd = d; best = a; } }
   if (best) { if (z.foe !== best) { z.foe = best; z.ready = 0; } z.state = 'chase'; z.lost = 0; z.vis = true; z.tx = best.x; z.tz = best.z; } else if (z.foe) z.vis = false;
 }
-export const CLOSE = { mlyn: 12, osa: 18, step: 38, pipecarb: 34, yastrub: 34, hrab: 42, tur: 48, sawnoff: 9, pistol: 14, tt: 15, shotgun: 13, pump: 14, saiga: 17, borz: 16, mp5: 22, mosincut: 26, sks: 42, aksu: 30, ak: 36, akm: 34 };
+export const CLOSE = { win1200: 14, mossberg: 15, integral: 18, mac10: 13, tec9: 14, step: 38, rifle: 46, ak12: 38, fort221: 36, m4: 36, m14: 46, pkm: 42, mg4: 42, sawnoff: 9, pistol: 14, tt: 15, shotgun: 13, pump: 14, saiga: 17, mp5: 22, sks: 42, aksu: 30, ak: 36, akm: 34 };
 /** Один постріл. Влучність падає з відстанню, рухом і темрявою. */
 export function shoot(world, z, F, d) {
   const G = ITEMS[z.gun], S = SIDES[z.side], r = world.rng, pel = !!G.pellets, far = pel ? 34 : (CLOSE[z.gun] ?? 25) * 3.2, y = z.y + 1.42, dx = (F.x - z.x) / d, dz = (F.z - z.z) / d; z.ammo--; z.recoil = 1;

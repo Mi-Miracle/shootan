@@ -12,8 +12,12 @@ import { matterOf } from './damage.js';
  */
 const lim = (v, m) => Math.max(-m, Math.min(m, v)), inertia = (d) => (d.len ** 2 + d.wid ** 2) / 12;
 export const hasWinch = (v) => VEHICLES[v.type].cls === 4 && !v.raw;
+/** За що чіпляють трос: [висота й z спереду (у «Топ» це гак лебідки), висота й z ззаду]. Мають збігатися з бамперами в carspecs.js: тест. */
+const HOOK = { niva: [0.5, -1.88, 0.5, 1.88], volga: [0.43, -2.38, 0.43, 2.38], bus: [0.53, -2.2, 0.53, 2.2], zhiguli: [0.42, -2.07, 0.42, 2.07], lanos: [0.38, -2.05, 0.38, 2.03], pickup: [0.6, -2.54, 0.6, 2.54], van: [0.43, -2.39, 0.43, 2.39], zaz: [0.4, -1.9, 0.4, 1.9], golf: [0.4, -2.06, 0.4, 2.03], uaz: [0.6, -2.06, 0.6, 2.06], raptor: [0.68, -3.05, 0.68, 3.03], raptor2: [0.67, -3.23, 0.74, 3.05], raptor3: [0.79, -2.65, 0.88, 2.76], coach: [0.57, -3.28, 0.57, 3.28], hybrid: [0.32, -2.44, 0.4, 2.27], truck: [0.84, -3.67, 0.94, 3.54] };
+/** Гак у мірках авто: [x, y, z]. */
+export const hookSpot = (type, end) => { const h = HOOK[type]; return end < 0 ? [0, h[0], h[1]] : [0, h[2], h[3]]; };
 /** Точка на бампері у світі: end -1 перед, 1 зад. */
-export const bumper = (v, end) => { const d = VEHICLES[v.type], [x, z] = toWorld(v, 0, end * (d.len / 2 + 0.04)); return [x, v.y + TOW.height * d.wheelR - end * (d.len / 2) * v.pitch, z]; };
+export const bumper = (v, end) => { const [, y, l] = hookSpot(v.type, end), [x, z] = toWorld(v, 0, l); return [x, v.y + y - l * v.pitch, z]; };
 export const hitchOf = (v) => bumper(v, 1);
 const carBy = (world, uid) => world.vehicles.find((v) => v.uid === uid) ?? null;
 /** Другий кінець лебідки у світі. */
@@ -30,7 +34,7 @@ export function towSpot(world, p, eye, dx, dy, dz) {
   const held = p.gear.carry?.item === 'towrope', L = p.line; let best = 3, v = null; for (const q of world.vehicles) if (Math.abs(q.x - p.x) < 8 && Math.abs(q.z - p.z) < 8) { const t = rayCar(q, p.x, eye, p.z, dx, dy, dz); if (t !== null && t < best) { best = t; v = q; } }
   if (v) {
     const d = VEHICLES[v.type], [, lz] = toLocal(v, p.x + dx * best, p.z + dz * best), end = lz < 0 ? -1 : 1, y = eye + dy * best - v.y; if (Math.abs(lz) < d.len / 2 - 0.5) return null;
-    if (L) return { kind: 'tow', ref: v, end, do: v.uid === L.uid ? (end === L.end ? 'stow' : null) : 'join' }; if (held) return ropeOn(world, v, end) ? null : { kind: 'tow', ref: v, end, do: 'start' }; if (y > Math.min(0.8, d.belt * 0.62) + (d.wheelR > 0.5 ? 0.3 : 0)) return null;
+    if (L) return { kind: 'tow', ref: v, end, do: v.uid === L.uid ? (end === L.end ? 'stow' : null) : 'join' }; if (held) return ropeOn(world, v, end) ? null : { kind: 'tow', ref: v, end, do: 'start' }; if (y > Math.max(Math.min(0.8, d.belt * 0.62), hookSpot(v.type, end)[1] + 0.12)) return null;
     if (ropeOn(world, v, end)) return { kind: 'tow', ref: v, end, do: 'untie' }; if (end < 0 && hasWinch(v)) return { kind: 'tow', ref: v, end, do: v.winch ? 'unhook' : 'pull' };
     for (const o of world.vehicles) if (o.winch?.to === v.uid && o.winch.at === end) return { kind: 'tow', ref: o, end, do: 'unhook' }; return null;
   }

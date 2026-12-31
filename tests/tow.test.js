@@ -5,7 +5,7 @@ import { World } from '../src/sim/world.js';
 import { makeCar, VEHICLES } from '../src/sim/vehicles.js';
 import { makeRide } from '../src/sim/rides.js';
 import { TOW } from '../src/sim/config.js';
-import { bumper, hasWinch, ropeOn, runWinch, tongue, towSpot, useTow, useTrailer } from '../src/sim/tow.js';
+import { bumper, hasWinch, hookSpot, ropeOn, runWinch, tongue, towSpot, useTow, useTrailer } from '../src/sim/tow.js';
 
 // Рівне порожнє поле: рахуємо лише троси, без купин і дерев
 const map = generateWorld(), T = map.terrain, extra = [], S = { x: 0, z: 0 }; T.height = T.floor = () => 5; T.slope = () => 0; map.isRoad = () => true; map.buildingAt = () => null; map.col.near = () => extra; map.soft.near = () => [];
@@ -32,6 +32,19 @@ test('Лебідка: лише клас «Топ», тягне авто до д�
   const z0 = a.z; runWinch(w, p, a, -1); run(w, 9); assert.ok(z0 - a.z > 3.5, `підтяглося: ${z0 - a.z}`); assert.ok(a.att.battery.charge < 1); runWinch(w, p, a, 1); assert.equal(a.winch.run, 1); runWinch(w, p, a, 1); assert.equal(a.winch.run, 0); extra.length = 0;
   delete a.winch; n.x = S.x; n.z = a.z - 14; n.y = T.height(n.x, n.z); n.yaw = Math.PI; n.settled = false; const z1 = n.z, z2 = a.z; a.winch = { to: n.uid, at: -1, len: 10, run: -1 }; run(w, 8); assert.ok(n.z - z1 > 3, `друге авто поїхало: ${n.z - z1}`); assert.ok(Math.abs(a.z - z2) < 1.5, `своє стоїть: ${a.z - z2}`);
 });
+test('Гак троса на висоті бампера з моделі, а не над землею', () => {
+  // у «Топ» перед це гак лебідки, тож може сидіти інакше, ніж зад; жодна точка не висить над колесами
+  for (const t in VEHICLES) { const d = VEHICLES[t]; for (const end of [-1, 1]) { const [, y, z] = hookSpot(t, end); assert.ok(y > 0.2 && y < d.h, `${t} гак на висоті ${y}`); assert.ok(Math.abs(z) > d.base / 2, `${t} гак між осями`); assert.ok(Math.abs(z) < d.len / 2 + 0.45, `${t} гак за кузовом: ${z}`); } }
+});
+
+test('Авто можна штовхнути ззаду, а на ручнику ні', () => {
+  const [w, p] = start(), v = car(w, 'niva', S.x, S.z); v.park = false; v.settled = false; const d = VEHICLES.niva;
+  p.x = S.x; p.z = S.z - (d.len / 2 + 0.3); p.y = T.height(p.x, p.z); p.yaw = Math.PI; p.stamina = 100; // стоїть позаду, обличчям уперед (до +z)
+  const z0 = v.z; run(w, 2, () => { p.input = { ...press, mz: 1, yaw: Math.PI }; p.yaw = Math.PI; }); assert.ok(v.z - z0 > 0.3, `не зрушили: ${(v.z - z0).toFixed(2)}`);
+  const u = car(w, 'niva', S.x + 20, S.z); u.park = true; u.settled = false; p.x = S.x + 20; p.z = S.z - (d.len / 2 + 0.3); p.y = T.height(p.x, p.z); p.yaw = Math.PI; p.stamina = 100;
+  const z1 = u.z; run(w, 2, () => { p.input = { ...press, mz: 1, yaw: Math.PI }; p.yaw = Math.PI; }); assert.ok(Math.abs(u.z - z1) < 0.15, `ручник не тримає: ${(u.z - z1).toFixed(2)}`);
+});
+
 test('Причіп: котиться руками, чіпляється, їде слідом і здає назад, речі лишаються', () => {
   const [w, p] = start(), r = makeRide(w, { kind: 'trailer', x: S.x, z: S.z + 6, yaw: 0 }); w.rides.push(r); const [tx, tz] = tongue(r); p.x = tx; p.z = tz; useTrailer(w, p, r); assert.equal(p.cart, r.uid); p.input = { ...press, mz: 1 }; const z0 = r.z; run(w, 2); assert.ok(z0 - r.z > 1, 'котиться');
   const a = car(w, 'niva', p.x, p.z - 3.2); p.input = { ...press }; useTrailer(w, p, r); assert.equal(r.hitch, a.uid); assert.equal(p.cart, null); r.cargo.push(Object.assign(w.make('beans'), { x: 0, y: 0 })); sit(w, p, a); run(w, 5, () => { p.input = { ...press, mz: 1 }; }); const h = bumper(a, 1), [x, z] = tongue(r); assert.ok(Math.hypot(h[0] - x, h[2] - z) < 0.15, `дишло на фаркопі: ${Math.hypot(h[0] - x, h[2] - z)}`); assert.ok(a.speed > 4 && a.lug > 200);

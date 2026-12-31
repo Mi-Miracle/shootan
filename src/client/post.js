@@ -67,6 +67,14 @@ export class Post {
     this.ao.defines.TAPS = full ? 16 : 9; this.ao.needsUpdate = true;
   }
   free() { for (const t of [this.rt, this.aoT, this.raysT, ...(this.b1 ?? []), ...(this.b2 ?? [])]) { t?.depthTexture?.dispose(); t?.dispose(); } }
+  /**
+   * Вирізає в готовому кадрі прозоре вікно на місці екрана магнітоли: сторінка з роликом лежить під полотном і видна крізь нього. Краї завжди там, де монітор, хоч би як хитало, а руки й кермо лишаються поверх.
+   * Глибину кадру беремо з текстури обробки, а без обробки працює звичайна перевірка глибини.
+   */
+  hole(screen, camera) {
+    if (!this.cut) { const m = new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, .0015, 1.); }', fragmentShader: 'uniform sampler2D tDepth; uniform vec2 size; uniform float on; void main(){ if (on > .5 && texture2D(tDepth, gl_FragCoord.xy / size).x < gl_FragCoord.z - .0012) discard; gl_FragColor = vec4(0.); }', uniforms: { tDepth: this.depth, size: val(new THREE.Vector2()), on: val(0) }, blending: THREE.NoBlending, depthWrite: false, toneMapped: false }), q = new THREE.Mesh(screen.geometry, m); q.matrixAutoUpdate = false; q.frustumCulled = false; this.cut = new THREE.Scene(); this.cut.add(q); }
+    const q = this.cut.children[0], m = q.material, on = this.on && !!this.at; q.geometry = screen.geometry; q.matrix.copy(screen.matrixWorld); q.matrixWorldNeedsUpdate = true; m.uniforms.on.value = on ? 1 : 0; if (on) m.uniforms.size.value.copy(this.size); m.depthTest = !on; this.r.setRenderTarget(null); this.r.render(this.cut, camera);
+  }
   draw(m, to) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   soften(src, [a, b], w) { const B = this.blur.uniforms; B.t.value = src; B.d.value.set(w / a.width, 0); this.draw(this.blur, b); B.t.value = b.texture; B.d.value.set(0, w / a.height); this.draw(this.blur, a); }
   render(scene, camera, sky) {

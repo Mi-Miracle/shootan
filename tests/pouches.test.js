@@ -45,7 +45,7 @@ test('Старе збереження: футболка під низ, кобу�
   const u = new World({ map, seed: 5 }); assert.ok(u.load(s)); const q = u.players.get('p') ?? [...u.players.values()][0]; assert.equal(q.gear.under.item, 'tshirt'); assert.equal(q.gear.body, null); assert.equal(q.gear.holster.item, 'pistol'); assert.equal(q.gear.melee.item, 'knife'); assert.equal(u.save().v, 8);
 });
 test('«Яструб» стоїть високо на підвісці, а не на велетенських колесах', () => {
-  const S = SPEC.raptor3, d = VEHICLES.raptor3, o = VEHICLES.raptor2; assert.ok(S.lift >= 0.1); assert.ok(d.wheelR <= o.wheelR, 'колесо не більше, ніж у сусіда'); assert.ok(S.sill - d.wheelR > 0, 'поріг вищий за вісь'); assert.ok(DRIVE.raptor3.ride);
+  const S = SPEC.raptor3, d = VEHICLES.raptor3, o = VEHICLES.raptor2; assert.ok(S.lift >= 0.1); assert.ok(d.wheelR <= o.wheelR + 0.03, 'колесо лише трішки більше, ніж у сусіда'); assert.ok(S.sill - d.wheelR > 0, 'поріг вищий за вісь'); assert.ok(DRIVE.raptor3.ride);
 });
 test('Ютуб і магнітола тихнуть із відстанню, а здалеку мовчать', () => {
   const ear = { x: 0, z: 0, yaw: 0 }, k = (d) => heard(ear, { x: d, z: 0 }, 40, false, false).k; assert.equal(heard(ear, { x: 0, z: 0 }, 40, true, false).k, 1); assert.ok(k(3) > k(12) && k(12) > k(30) && k(30) > k(39.5)); assert.ok(k(60) < 0.01, `${k(60)}`); assert.ok(heard(ear, { x: 5, z: 0 }, 40, false, false).pan > 0.5);

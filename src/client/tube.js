@@ -49,7 +49,7 @@ export class Tube {
     if (!r?.vid) return this.close(); this.mine = mine; this.uid = uid; const key = `${r.vid},${r.t0}`; if (key !== this.key) { this.open(r.vid, Math.max(0, ticks - (r.t0 ?? 0)) < 3 ? 0 : ticks - r.t0); this.key = key; }
     if (!this.heard && performance.now() - this.since > QUIET) TUBE.state = 'mute'; else if (!this.heard && (this.knock = (this.knock ?? 0) - dt) < 0) { this.knock = 0.5; this.f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), FROM); }
     const v = Math.round(Math.max(0, Math.min(1, volume)) * 100); if (v !== this.vol && this.heard) { this.vol = v; this.say('unMute'); this.say('setVolume', v); } if (this.back > 0 && (this.back -= dt * 1000) <= 0) { this.f.blur(); window.focus(); }
-    const B = this.box, S = B.style; B.hidden = false; if (!spot) { S.visibility = 'hidden'; return; } S.visibility = 'visible'; B.classList.toggle('panel', !!spot.rect);
+    const B = this.box, S = B.style; B.hidden = false; if (!spot) { S.visibility = 'hidden'; return; } S.visibility = 'visible'; B.classList.toggle('panel', !!spot.rect); B.classList.toggle('under', !spot.rect);
     if (spot.rect) { const { left, top, width } = spot.rect; S.transform = `translate(${left}px, ${top}px) scale(${width / W})`; } else S.transform = `matrix3d(${warp(W, H, spot.quad).map((n) => +n.toFixed(9)).join()})`;
   }
 }
@@ -89,7 +89,7 @@ export class TubePage {
     const B = this.box, S = B.style, vol = Math.round(Math.max(0, Math.min(1, volume)) * 1000) / 1000, R = spot?.rect, [w, h] = PAGE; B.hidden = false; if (w !== this.w || h !== this.h) { this.w = w; this.h = h; S.width = `${w}px`; S.height = `${h}px`; }
     if (this.ready && this.still !== (vol < 0.004)) { this.still = vol < 0.004; try { this.f.setAudioMuted(this.still); } catch { this.still = null; } } // далі, ніж чути: мовчить уся сторінка
     if (this.ready && (this.next -= dt) < 0) { this.next = air ? 0.12 : 0.4; const f = this.f; f.executeJavaScript(LOOK({ k: vol, cut: Math.round(air?.cut ?? 20000), pan: +(air?.pan ?? 0).toFixed(2) }, !R)).then((q) => { if (this.f !== f) return; if (!q) { if (TUBE.state !== 'mute') TUBE.state = 'page'; return; } Object.assign(TUBE, { state: q.still ? 'still' : 'on', at: +q.at || 0, len: +q.len || 0, name: String(q.name ?? '').slice(0, 120) }); }).catch(() => {}); }
-    B.classList.toggle('panel', !!R); if (!spot) { S.visibility = 'hidden'; return; } S.visibility = 'visible'; S.transform = R ? `translate(${Math.round(R.left)}px, ${Math.round(R.top)}px) scale(${R.width / w})` : `matrix3d(${warp(w, h, spot.quad).map((n) => +n.toFixed(9)).join()})`;
+    B.classList.toggle('panel', !!R); B.classList.toggle('under', !!spot?.quad); if (!spot) { S.visibility = 'hidden'; return; } S.visibility = 'visible'; S.transform = R ? `translate(${Math.round(R.left)}px, ${Math.round(R.top)}px) scale(${R.width / w})` : `matrix3d(${warp(w, h, spot.quad).map((n) => +n.toFixed(9)).join()})`;
   }
 }
 /** Чия магнітола грає ролик у вухах: авто, де сидимо; те, що вже грало (не замовкає, хоч би як далеко відійшли); інакше найближче, яке чути. cars: [{ uid, d відстань, range, vid }], у яких увімкнено ютуб. */
@@ -101,7 +101,7 @@ export class Film {
   constructor(root) { this.box = Object.assign(document.createElement('div'), { className: 'tubebox film', hidden: true }); root.append(this.box); }
   update(el, spot) {
     const B = this.box; if (!el || !spot) { B.hidden = true; return; } if (el.parentNode !== B) B.replaceChildren(el); B.hidden = false; const R = spot.rect;
-    B.style.transform = R ? `translate(${Math.round(R.left)}px, ${Math.round(R.top)}px) scale(${R.width / W})` : `matrix3d(${warp(W, H, spot.quad).map((n) => +n.toFixed(9)).join()})`; B.classList.toggle('panel', !!R);
+    B.style.transform = R ? `translate(${Math.round(R.left)}px, ${Math.round(R.top)}px) scale(${R.width / W})` : `matrix3d(${warp(W, H, spot.quad).map((n) => +n.toFixed(9)).join()})`; B.classList.toggle('panel', !!R); B.classList.toggle('under', !R);
   }
 }
 export const hasPage = () => typeof globalThis.window?.desktop?.tube === 'function';

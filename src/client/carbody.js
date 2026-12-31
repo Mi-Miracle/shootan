@@ -111,10 +111,10 @@ export function wall(line, from, to, color, m = 'matte', closed = true) {
   for (let i = 0; i < (closed ? n : n - 1); i++) { const a = line[i], b = line[(i + 1) % n], N = unit(cross([a[3], a[4], a[5]], [b[0] - a[0], b[1] - a[1], b[2] - a[2]])), q = [P(a, from, N), P(b, from, N), P(b, to, N), P(a, to, N)]; for (const f of [false, true]) { tri(pos, nor, uv, q[0], q[1], q[2], f); tri(pos, nor, uv, q[0], q[2], q[3], f); } }
   return finish(pos, nor, uv, color, m);
 }
-/** Поверхня через ряди точок із нормалями; видно з обох боків. Борт кузова пікапа: від внутрішньої стінки до зовнішньої. */
+/** Поверхня через ряди точок із нормалями: лице там, куди вони дивляться. Борт кузова пікапа: від внутрішньої стінки до зовнішньої. */
 export function loft(rows, color = '#fff', m = 'paint') {
   const pos = [], nor = [], uv = [], R = rows[0].length;
-  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < R - 1; j++) for (const f of [false, true]) { const [a, b, c, d] = [rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]]; tri(pos, nor, uv, a, b, c, f); tri(pos, nor, uv, a, c, d, f); }
+  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < R - 1; j++) { const [a, b, c, d] = [rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]]; tri(pos, nor, uv, a, b, c, false); tri(pos, nor, uv, a, c, d, false); }
   return finish(pos, nor, uv, color, m);
 }
 /** Протягує переріз [[назовні, угору]] уздовж горизонтального шляху [x, z, nx, nz]: бампер, підніжка. */

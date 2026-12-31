@@ -40,7 +40,7 @@ export const radioRange = (v) => { const r = deckOf(v); return r.on && live(v) ?
 /** Чи крутиться двигун. */
 export const running = (v) => v.idle > 0 || (v.driver !== null && !v.cut && !carTrouble(v));
 /** Передача й оберти 0..1: для стрілки тахометра і для звуку. */
-export function revs(v) { if (!running(v)) return { gear: 0, rpm: 0 }; return { gear: v.gear ?? 0, rpm: Math.min(1, Math.max(VEHICLES[v.type].electric ? 0 : 0.13, (v.neut ? 0 : rpmOf(v)) * 0.86) + (v.spinout ?? 0) * 0.25 + (v.neut ? Math.abs(v.throttle ?? 0) * 0.62 : Math.abs(v.speed) < 1 ? Math.abs(v.throttle ?? 0) * 0.2 : 0)) }; }
+export function revs(v) { if (!running(v)) return { gear: 0, rpm: 0 }; return { gear: v.gear ?? 0, rpm: Math.min(1, Math.max(VEHICLES[v.type].electric ? 0 : 0.13, (v.neut ? 0 : rpmOf(v)) * 0.86) + (v.neut ? Math.abs(v.throttle ?? 0) * 0.62 : Math.abs(v.speed) < 1 ? Math.abs(v.throttle ?? 0) * 0.2 : 0)) }; }
 /** Пробіг на одометрі, км: у кожного авто за плечима своє життя. */
 export const odometer = (v) => 21000 + Math.floor((v.color ?? 0) * 260000) + (v.km ?? 0);
 

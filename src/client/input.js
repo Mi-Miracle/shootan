@@ -53,8 +53,8 @@ export class Input {
   setActive(v) { if (v && !this.active) this.since = performance.now(); this.active = v; document.body.classList.toggle('aimed', v); if (v) { if (!this.esc) this.lock(); } else { this.fire = this.ads = false; this.duck = null; if (document.pointerLockElement) document.exitPointerLock(); } }
   read() {
     const k = (c) => (this.active || this.wheel) && this.keys.has(c), ax = (a, b) => (k(a) ? 1 : 0) - (k(b) ? 1 : 0), up = this.raised;
-    if (k('Space')) this.crouch = this.prone = false; const peek = !this.wheel && k('AltLeft'), lean = Math.sign((peek ? ax('KeyD', 'KeyA') : 0) + ax('Period', 'Comma')); if (!k('KeyW') && !k('KeyS') && !k('KeyA') && !k('KeyD')) this.running = false;
-    return { lean, prone: this.prone, mx: peek ? 0 : ax('KeyD', 'KeyA'), mz: ax('KeyW', 'KeyS'), yaw: this.yaw, pitch: this.pitch, jump: k('Space'), sprint: !up && (this.tapRun ? this.running : k('ShiftLeft') || k('ShiftRight')), crouch: this.crouch, fire: this.active && this.fire, ads: this.aiming, low: this.gun && !up, sink: this.swim > 0 && !this.wheel && k('ControlLeft') };
+    if (k('Space')) this.crouch = this.prone = false; const peek = !this.wheel && k('AltLeft'), lean = Math.sign((peek ? ax('KeyD', 'KeyA') : 0) + ax('Period', 'Comma')); const bow = peek && !this.prone && !this.swim ? ax('KeyW', 'KeyS') : 0; if (!k('KeyW') && !k('KeyS') && !k('KeyA') && !k('KeyD')) this.running = false;
+    return { lean, bow, prone: this.prone, mx: peek ? 0 : ax('KeyD', 'KeyA'), mz: bow ? 0 : ax('KeyW', 'KeyS'), yaw: this.yaw, pitch: this.pitch, jump: k('Space'), sprint: !up && (this.tapRun ? this.running : k('ShiftLeft') || k('ShiftRight')), crouch: this.crouch, fire: this.active && this.fire, ads: this.aiming, low: this.gun && !up, sink: this.swim > 0 && !this.wheel && k('ControlLeft') };
   }
   takeDelta() { const d = [this.dx, this.dy]; this.dx = this.dy = 0; return d; }
 }

@@ -32,6 +32,8 @@ export function lay(h, name, t, w, { legs = 0, loop = false, part = null } = {})
   for (let q = 0; q < N; q++) { const n = D.bones[q], v = on.has(n) ? w : part ? 0 : w * legs; if (v > 0) b[n].quaternion.slerp(Q.fromArray(alt, 3 + q * 4), v); }
   if (!part && legs) { const v = w * legs, p = b.hips.position; p.x += (alt[0] * k - p.x) * v; p.y += (h.hipY + alt[1] * k - p.y) * v; p.z += ((h.hipZ ?? 0) + alt[2] * k - p.z) * v; }
 }
+/** Повзання: скільки радіан циклу на метр шляху, щоб кисть на землі не ковзала. Те саме у власних руках і в тілі друга. */
+export const CRAWL = 8;
 const Y = new Vector3(0, 1, 0);
 /** Повертає ноги в бік руху, а груди лишає там, куди дивиться людина. */
 export function twist(h, a) { const b = h.b; b.hips.quaternion.premultiply(Q.setFromAxisAngle(Y, a)); b.spine.quaternion.premultiply(Q.setFromAxisAngle(Y, -a / 2)); b.chest.quaternion.premultiply(Q); }

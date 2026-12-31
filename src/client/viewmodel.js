@@ -8,14 +8,15 @@ import * as THREE from 'three';
 import { MATS, P, lathe, merge } from './parts.js';
 import { LID_AT, OPTIC_LINE, gunOf, itemKey, itemModel, magMouth } from './items3d.js';
 import { SUNDRY_HOLD } from './sundries3d.js';
+import { CRAWL } from './moves.js';
 import { CHORES, choreOf, gestOf } from './chores.js';
-import { SKIN, WEAR, clothMat, gloveOf, handGeo, skinMat } from './human.js';
+import { PALM, SKIN, WEAR, clothMat, gloveOf, handGeo, skinMat } from './human.js';
 import { pattern } from './wardrobe.js';
 import { ITEMS, weaponStats } from '../sim/items.js';
 import { Flame } from './flame.js';
 import { bulky } from '../sim/inventory.js';
 import { clamp, lerp } from '../sim/rng.js';
-import { GRIPS, LOADS, STAGE, STANCE, digPose, meleePose, punch, roundStage, smooth, track } from './motions.js';
+import { GRIPS, LOADS, STAGE, STANCE, digPose, face, meleePose, punch, roundStage, smooth, track } from './motions.js';
 
 const H = Math.PI / 2, sleeves = {}, sleeve = (c) => (sleeves[c] ??= merge([P('matte', lathe([[0.036, -0.005], [0.041, 0.0], [0.043, 0.02], [0.04, 0.035], [0.046, 0.07], [0.047, 0.1], [0.05, 0.13], [0.049, 0.17], [0.056, 0.22], [0.056, 0.28], [0.062, 0.36], [0.066, 0.5]], 24), c)]));
 /** Рукав від одягу: колір, візерунок тканини, гола рука у футболці. */
@@ -31,19 +32,32 @@ const cuff = (id) => {
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
 function orient(o, side, arm, palm) { Y.set(...arm).normalize(); X.set(...palm).multiplyScalar(-side); X.addScaledVector(Y, -X.dot(Y)).normalize(); Z.crossVectors(X, Y); o.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); }
 
-const ELBOW = { R: [0.3, -0.5, 0.02], L: [-0.27, -0.5, 0] }, NEAR = { R: [0.28, -0.6, 0.02], L: [-0.27, -0.5, 0] }, GELBOW = { R: [0.24, -0.42, 0.42], L: [-0.32, -0.45, 0.2] }; // лікті: в камері й відносно зброї
+const ELBOW = { R: [0.3, -0.5, 0.02], L: [-0.27, -0.5, 0] }, NEAR = { R: [0.28, -0.6, 0.02], L: [-0.27, -0.5, 0] }, CELBOW = { R: [0.36, -0.55, 0.04], L: [-0.24, -0.6, -0.02] }, GELBOW = { R: [0.24, -0.42, 0.42], L: [-0.32, -0.45, 0.2] }; // лікті: в камері й відносно зброї; CELBOW: лікті стрільця в камері, хоч куди повернуто зброю
 /** Кисть у кулаку на держаку: at: точка держака, T: напрямок держака (куди великий палець), r: його радіус, elbow: де лікоть. */
 function gripPose(side, at, T, r, elbow, push = 0.5, out = { p: new THREE.Vector3(), q: new THREE.Quaternion() }) {
-  Z.copy(T).normalize().negate(); Y.set(...elbow).sub(at).normalize(); Y.x += side * push; Y.y -= 0.15; Y.addScaledVector(Z, -Y.dot(Z)).normalize(); // держак уздовж передпліччя: лікоть відходить убік, а не через кисть
+  // держак майже вздовж передпліччя: тоді зап'ясток лишається за кистю (вістря вгору) або відходить убік разом із ліктем (вістря вперед), і долоня не вивертається до очей
+  Z.copy(T).normalize().negate(); Y.set(...elbow).sub(at).normalize(); const k = Y.dot(Z) ** 2 * 1.6, f = Z.z * Z.z; Y.x += side * push * (0.15 + f) * k; Y.z += k * (1 - f); Y.addScaledVector(Z, -Y.dot(Z)).normalize();
   X.crossVectors(Y, Z); out.q.setFromRotationMatrix(M.makeBasis(X, Y, Z)); out.p.set(-side * (PALM + r), -0.082, 0).applyQuaternion(out.q).negate().add(at); return out;
 }
-const Z0 = new THREE.Vector3(), Q0 = new THREE.Vector3(), ZERO = [0, 0, 0], AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), QA = new THREE.Quaternion(), PA = new THREE.Vector3(), HALF = 0.95;
+/** Кисть на зброї: зап'ясток туди, куди arm, долоня до осі T у точці at. */
+function clasp(h, side, at, T, r, arm, out) { const e = out ?? { p: new THREE.Vector3(), q: new THREE.Quaternion() }; Z.copy(T).normalize().negate(); Y.set(...arm); Y.addScaledVector(Z, -Y.dot(Z)).normalize(); X.crossVectors(Y, Z); h.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); h.position.set(-side * (PALM + r), -0.082, 0).applyQuaternion(h.quaternion).negate().add(at); return e; }
+const UPRIGHT = ['aug', 'striker', 'rpg']; // спереду вертикальне руків'я, а не цівка
+/** Де цівка: знизу до неї промінь, збоку ще один. Вертає середину й радіус, на який лягає ліва долоня. */
+const RAY = new THREE.Raycaster(), BOTH = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), FORE = {};
+function foreOf(key, m, at) {
+  return (FORE[key] ??= (() => {
+    const l = m.children.filter((o) => o.isMesh && ['body', 'bolt', 'barrel'].includes(o.name)).map((o) => new THREE.Mesh(o.geometry, BOTH)), hit = (o, d) => { RAY.set(new THREE.Vector3(...o), new THREE.Vector3(...d)); return RAY.intersectObjects(l, false)[0]?.point; };
+    const y = hit([0.001, at[1] - 0.2, at[2]], [0, 1, 0])?.y; if (y === undefined || Math.abs(y - at[1]) > 0.045) return { y: at[1], r: 0.02 }; const w = Math.abs(hit([-0.2, y + 0.012, at[2]], [1, 0, 0])?.x ?? 0.02), r = clamp(w, 0.013, 0.03); return { y: y + r, r };
+  })());
+}
+const Z0 = new THREE.Vector3(), Q0 = new THREE.Vector3(), ZERO = [0, 0, 0], AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), PAW = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, PA = new THREE.Vector3(), PM = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
 /** Повертає рукав до ліктя: зап'ясток згинається, але не ламається. */
-function bendWrist(h, elbow) { const c = h.userData.c; PA.set(...elbow).sub(h.position).applyQuaternion(QA.copy(h.quaternion).invert()).normalize(); c.quaternion.setFromUnitVectors(AY, PA); const a = 2 * Math.acos(Math.min(1, Math.abs(c.quaternion.w))); if (a > HALF) c.quaternion.slerp(QA.identity(), 1 - HALF / a); }
+function bendWrist(h, elbow, HALF = 0.95) { const c = h.userData.c; PA.set(...elbow).sub(h.position).applyQuaternion(QA.copy(h.quaternion).invert()).normalize(); c.quaternion.setFromUnitVectors(AY, PA); const a = 2 * Math.acos(Math.min(1, Math.abs(c.quaternion.w))); if (a > HALF) c.quaternion.slerp(QA.identity(), 1 - HALF / a); }
+const fist = (r) => `g${clamp(r, 0.009, 0.03)}`; // охопити річ радіуса r
 const blend = (h, a, b, t) => { h.position.copy(a.p).lerp(b.p, t); h.quaternion.copy(a.q).slerp(b.q, t); }, poseOf = (h) => ({ p: h.position.clone(), q: h.quaternion.clone() });
 
 /* Як тримати річ: wrap у кулаку, tray на долоні, handle за ручку, hug обома руками. turn: поворот моделі, щоб довга сторона стала вздовж кулака. */
-const PALM = 0.0145, UP = { turn: [-H, 0, 0] }, HOLD = {
+const UP = { turn: [-H, 0, 0] }, HOLD = {
   ...SUNDRY_HOLD, beartrap: ['hug', { low: 0.05 }], minefinder: ['rod', { up: 0.1, dir: [-0.1, -0.35, -0.95] }], gascyl: ['handle'], gasstove: ['hug', { low: 0.1 }], genset: ['hug', { low: 0.25, near: 0 }], minifridge: ['hug', { low: 0.3, near: 0 }], charger: ['handle'], rotfood: ['tray'],
   water: ['wrap', { up: 0.05 }], cola: ['wrap'], stew: ['wrap'], beans: ['wrap'], pills: ['wrap'], grip: ['wrap'], gunlight: ['wrap', UP], gunlight2: ['wrap', UP], silencer: ['wrap', UP], scope: ['wrap', UP], stock: ['wrap', UP], splint: ['wrap', { ...UP, up: 0.15 }],
   ...Object.fromEntries(Object.entries(ITEMS).filter(([, d]) => ['ammo', 'att', 'throw'].includes(d.kind)).map(([k, d]) => [k, d.kind === 'throw' ? ['wrap'] : d.kind === 'att' && d.size[0] > 1 ? ['wrap', UP] : ['tray']])), rocket: ['hug', { near: 0, turn: [0, H, 0] }],
@@ -81,7 +95,7 @@ export class ViewModel {
     this.jet = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.009, 1, 10), new THREE.MeshStandardMaterial({ roughness: 0.12, transparent: true, opacity: 0.8 })); this.jet.visible = false; this.pivot.add(this.jet);
     this.dot = new THREE.Mesh(new THREE.CircleGeometry(0.00058, 16), new THREE.MeshBasicMaterial({ color: '#ff2a1a', toneMapped: false, depthWrite: false })); this.scene.add(this.dot); this.lens = new THREE.Vector3();
     for (const c of [0.2, 0.3, 0.45, 0.6, 0.7, 0.85, 0.95, 1, 1.4]) for (const q of [-1, 1]) handGeo(c, q); // наперед, щоб гра не смикалась посеред бою
-    this.models = {}; this.jolt = [0, 0]; this.twist = 0; this.cyc = 9; this.part = {}; this.kick = 0; this.swing = 1; this.ads = 0; this.sway = [0, 0]; this.draw = 0; this.fl = 0; this.bob = 0; this.run = 0; this.kind = 'fists'; this.gear = '';
+    this.crawling = 0; this.stroke = 0; this.flat = 0; this.elb = { L: GELBOW.L, R: GELBOW.R }; this.models = {}; this.jolt = [0, 0]; this.twist = 0; this.cyc = 9; this.part = {}; this.kick = 0; this.swing = 1; this.ads = 0; this.sway = [0, 0]; this.draw = 0; this.fl = 0; this.bob = 0; this.run = 0; this.kind = 'fists'; this.gear = '';
   }
   set(it, gear) {
     const g = `${(gear.body ?? gear.under)?.item}|${gear.hands?.item}`;
@@ -148,8 +162,8 @@ export class ViewModel {
   /** Перезарядка, затвор після пострілу й усе рухоме у вогнепальній зброї. Кисті вже стоять на своїх місцях. */
   work(act) {
     const { L, R, part, kind } = this, C = LOADS[kind], how = this.def.load, by = act?.type === 'rounds' && act.uid === this.it?.uid && how !== 'mag' ? roundStage(how, act) : null, on = by ? by.on : act && ['reload', 'unjam', 'check', 'eject'].includes(act.type) ? clamp(act.t / act.dur, 0, 1) * (act.type === 'eject' ? 0.4 : 1) : -1, busy = on >= 0, look = act?.type === 'check', jam = act?.type === 'unjam' || look, P0 = this.pivot, home = { L: poseOf(L), R: poseOf(R) }, v = (a) => new THREE.Vector3(...a), empty = this.it?.ammo === 0;
-    const put = (side, at, T, r = 0.008) => gripPose(side === 'R' ? 1 : -1, at.isVector3 ? at : v(at), v(T), r, GELBOW[side]), hand = (side, keys, t) => { const h = this[side]; let i = 1; while (i < keys.length - 1 && t > keys[i][0]) i++; blend(h, keys[i - 1][1], keys[i][1], smooth((t - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]))); bendWrist(h, GELBOW[side]); };
-    for (const q of Object.values(part)) { q.position.set(0, 0, 0); q.rotation.set(0, 0, 0); } this.round.visible = false; L.userData.c.quaternion.identity(); R.userData.c.quaternion.identity();
+    const put = (side, at, T, r = 0.008) => gripPose(side === 'R' ? 1 : -1, at.isVector3 ? at : v(at), v(T), r, GELBOW[side]), hand = (side, keys, t) => { const h = this[side]; let i = 1; while (i < keys.length - 1 && t > keys[i][0]) i++; blend(h, keys[i - 1][1], keys[i][1], smooth((t - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]))); bendWrist(h, this.elb[side]); };
+    for (const q of Object.values(part)) { q.position.set(0, 0, 0); q.rotation.set(0, 0, 0); } this.round.visible = false;
     if (look && how === 'mag') return this.inspect(act, C, home, put);
     if (busy) { const S = STANCE[how], g = STAGE[how], e = track(on, [[0, 0], [g?.in ?? 0.1, 1], [g?.out ?? 0.88, 1], [1, 0]]), bump = g?.seat ? Math.max(0, 1 - Math.abs(on - g.seat) / 0.03) : 0; P0.rotation.x += S[0] * e + bump * 0.05; P0.rotation.y += S[1] * e; P0.rotation.z += S[2] * e; P0.position.x += S[3] * e; P0.position.y += S[4] * e + bump * 0.012; P0.position.z += S[5] * e; }
     const away = put('L', [-0.16, -0.42, 0.12], [0.2, 1, -0.2]);
@@ -160,14 +174,14 @@ export class ViewModel {
       if (part.bolt) part.bolt.position.z = pull * K.way; if (part.taut) { const wound = !empty && (busy || this.cyc > 0.22); part.taut.visible = wound; part.slack.visible = !wound; part.arrow.visible = wound; }
       if (busy) {
         const m = jam ? 0 : track(f, g.mag), T = [0, 1, GRIPMAG.includes(kind) ? 0.1 : -0.15], off = v([-0.1, -0.34, 0.1]).multiplyScalar(m); if (K.lock || C.mag.down || ['svd', 'mac10', 'vss'].includes(kind)) off.set(m * -0.06, -0.3 * m, 0.06 * m); if (C.mag.up) off.set(m * -0.16, 0.12 * Math.sin(m * Math.PI) - 0.2 * m, 0.1 * m); if (part.mag) { part.mag.position.copy(off); part.mag.visible = !!this.att.mag && f < 0.4 || !jam && f > 0.4 || jam && !!this.att.mag; }
-        const onMag = put('L', v(C.mag.at).add(off), T, C.mag.r), reach = track(f, [[g.take[0], 0], [g.take[1], 1], [g.leave[0], 1], [g.leave[1], 0]]); if (!jam) { blend(L, home.L, onMag, reach); bendWrist(L, GELBOW.L); this.curl(L, 0.6); }
+        const onMag = put('L', v(C.mag.at).add(off), T, C.mag.r), reach = track(f, [[g.take[0], 0], [g.take[1], 1], [g.leave[0], 1], [g.leave[1], 0]]); if (!jam) { blend(L, home.L, onMag, reach); bendWrist(L, this.elb.L); if (reach > 0.5) this.curl(L, fist(C.mag.r)); }
         const at = v(K.at); at.z += (f > rack[3] - 0.01 ? 1 - smooth((f - rack[2]) / 0.02) * 0.6 : pull) * K.way * (f < rack[1] ? 0 : 1); const T2 = K.hand === 'R' ? [-1, 0.1, 0] : [1, 0.1, 0], grab = put(K.hand, at, T2, K.r ?? 0.006), w = track(f, [[rack[0], 0], [rack[1], 1], [rack[3], 1], [rack[4], 0]]), h = this[K.hand];
-        if (w > 0) { blend(h, poseOf(h), grab, w); bendWrist(h, GELBOW[K.hand]); }
+        if (w > 0) { blend(h, poseOf(h), grab, w); bendWrist(h, this.elb[K.hand]); if (w > 0.5) this.curl(h, fist(K.r ?? 0.009)); }
       }
     } else if (how === 'bolt') { // повздовжній затвор: вгору, назад, набої згори, вперед, униз
       const self = this.def.self, t = busy ? on : self ? 1 : this.cyc < 1.3 ? this.cyc / 1.3 : 1, up = self ? 0 : busy ? track(t, [[0.09, 0], [0.14, 1], [0.79, 1], [0.84, 0]]) : track(t, [[0.26, 0], [0.38, 1], [0.7, 1], [0.8, 0]]), z = !busy && self ? Math.max(0, 1 - Math.abs(this.cyc - 0.03) / 0.032) * 0.9 : busy ? track(t, [[0.14, 0], [0.21, 1], [0.7, 1], [0.79, 0]]) : track(t, [[0.38, 0], [0.5, 1], [0.54, 1], [0.7, 0]]), q = part.bolt, turn = up * 1.05;
       q.rotation.z = turn; q.position.set(Math.sin(turn) * C.axis, C.axis * (1 - Math.cos(turn)), z * C.way); const kx = C.knob[0], ky = C.knob[1] - C.axis, at = [kx * Math.cos(turn) - ky * Math.sin(turn), C.axis + kx * Math.sin(turn) + ky * Math.cos(turn), C.knob[2] + z * C.way], grab = put('R', at, [-0.8, 0.5, 0.2], 0.009), w = busy ? track(t, [[0.02, 0], [0.09, 1], [0.21, 1], [0.3, 0], [0.6, 0], [0.69, 1], [0.84, 1], [0.94, 0]]) : track(t, [[0.1, 0], [0.26, 1], [0.8, 1], [0.97, 0]]);
-      if (w > 0) { blend(R, home.R, grab, w); bendWrist(R, GELBOW.R); if (!busy) { P0.rotation.z -= w * 0.12; P0.rotation.x += w * 0.05; } } if (busy && !jam) this.feed(on, C.port, 4, 0.26, 0.64, 'one', home.L, away, hand, put, true); if (look && this.it.ammo > 0 && z > 0.5) { this.show('one'); this.round.position.set(C.port[0], C.port[1] - 0.022, C.port[2]); }
+      if (w > 0) { blend(R, home.R, grab, w); bendWrist(R, this.elb.R); if (w > 0.4) this.curl(R, fist(0.009)); if (!busy) { P0.rotation.z -= w * 0.12; P0.rotation.x += w * 0.05; } } if (busy && !jam) this.feed(on, C.port, 4, 0.26, 0.64, 'one', home.L, away, hand, put, true); if (look && this.it.ammo > 0 && z > 0.5) { this.show('one'); this.round.position.set(C.port[0], C.port[1] - 0.022, C.port[2]); }
     } else if (how === 'shells') { // помпа
       const t = busy ? clamp((on - 0.82) / 0.13, 0, 1) : this.cyc < 0.7 ? clamp((this.cyc - 0.2) / 0.4, 0, 1) : 1, z = Math.sin(t * Math.PI) ** 0.8 || 0; if (C.lever) return this.lever(z, busy, on, jam, look, C, home, away, hand, put); part.bolt.position.z = z * C.way; if (!busy) { L.position.z += z * C.way; P0.rotation.x += z * 0.04; }
       else if (!jam) { this.feed(on, C.port, 4, 0.1, 0.72, 'one', home.L, away, hand, put, false); if (on > 0.8) L.position.z += z * C.way; this.rounds.one.visible = false; if (this.round.visible) this.rounds.solo.visible = true; } else { L.position.z += z * C.way; if (look && on > 0.18 && on < 0.8) { P0.rotation.z -= 0.5 * Math.min(1, (on - 0.18) * 8, (0.8 - on) * 8); if (this.it.ammo > 0) { this.show('solo'); this.round.position.set(...C.port); } } }
@@ -191,7 +205,7 @@ export class ViewModel {
   slip(act) {
     const { L } = this, G = this.G, f = clamp(act.t / act.dur, 0, 1), e = track(f, [[0, 0], [0.12, 1], [0.86, 1], [1, 0]]), gl = this.att.under?.item === 'ubgl', P0 = this.pivot; P0.rotation.x += 0.16 * e; P0.rotation.z -= 0.34 * e; P0.position.x -= 0.04 * e; P0.position.y += 0.05 * e;
     const home = poseOf(L), put = (at) => gripPose(-1, new THREE.Vector3(...at), new THREE.Vector3(0.3, 1, 0.35), 0.014, GELBOW.L), hole = [0, G.under[0] - 0.034, G.under[1] + (gl ? -0.13 : 0.05)], away = put([-0.16, -0.42, 0.12]), feed = put([hole[0] - 0.02, hole[1] - 0.03, hole[2] - (gl ? 0.03 : 0)]);
-    const keys = [[0, home], [0.18, away], [0.34, away], [0.56, feed], [0.72, feed], [0.96, home], [1, home]]; let i = 1; while (i < keys.length - 1 && f > keys[i][0]) i++; blend(L, keys[i - 1][1], keys[i][1], smooth((f - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]))); L.userData.c.quaternion.identity(); bendWrist(L, GELBOW.L); this.curl(L, 0.5);
+    const keys = [[0, home], [0.18, away], [0.34, away], [0.56, feed], [0.72, feed], [0.96, home], [1, home]]; let i = 1; while (i < keys.length - 1 && f > keys[i][0]) i++; blend(L, keys[i - 1][1], keys[i][1], smooth((f - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]))); bendWrist(L, this.elb.L); this.curl(L, 0.5);
     if (f > 0.3 && f < 0.64) { this.show('solo'); this.round.position.copy(PA.set(PALM + 0.02, -0.128, -0.022).applyQuaternion(L.quaternion)).add(L.position); this.round.scale.setScalar(gl ? 1.9 : 1); }
   }
   /** Важіль під руків'ям: права рука відкидає його вперед і вертає; набої ліва рука подає збоку. */
@@ -208,7 +222,7 @@ export class ViewModel {
     const down = new THREE.Vector3(-0.03, -0.2 * m, 0.05 * m).multiplyScalar(m), eye = new THREE.Vector3(-0.035, -0.035, -0.235).applyMatrix4(new THREE.Matrix4().copy(P0.matrix).invert()), turn = new THREE.Quaternion().copy(P0.quaternion).invert().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(1.12, 0, 0.16))), rot = new THREE.Quaternion().slerp(turn, near);
     const from = top.clone().add(down), mid = from.lerp(eye, near); q.visible = true; q.quaternion.copy(rot); q.position.copy(mid).sub(top.clone().applyQuaternion(rot));
     const y = Math.max(bb.min.y + 0.03, bb.max.y - 0.11), low = new THREE.Vector3(c.x, y, geoZ(geo, y) ?? c.z), hold = new THREE.Vector3(...C.mag.at).lerp(low, near).applyQuaternion(rot).add(q.position), T = new THREE.Vector3(0, 1, -0.1).applyQuaternion(rot), on = put('L', hold, T.toArray(), C.mag.r), w = track(t, [[0, 0], [0.07, 1], [0.93, 1], [1, 0]]);
-    blend(L, home.L, on, w); bendWrist(L, GELBOW.L); this.curl(L, 0.6);
+    blend(L, home.L, on, w); bendWrist(L, this.elb.L); if (w > 0.5) this.curl(L, fist(C.mag.r));
   }
   /** Знімає з магазина кришку на час огляду; update() щокадру повертає її назад. */
   unlid(mesh, key, k, ammo, show = true) {
@@ -219,6 +233,8 @@ export class ViewModel {
     const B = (this.brass ??= (() => { const g = new THREE.Group(), mt = new THREE.MeshStandardMaterial({ color: '#d9a94e', metalness: 0.75, roughness: 0.32 }); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, q = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.004, 14), mt); q.rotation.x = H; q.position.set(Math.sin(a) * 0.0115, 0.0185 + Math.cos(a) * 0.0115, -0.0115); g.add(q); } return g; })());
     if (B.parent !== drum) drum.add(B); B.scale.set(big, big, 1); B.position.y = 0.0185 * (1 - big); B.visible = open > 0.05; B.children.forEach((q, i) => { q.visible = i < n; });
   }
+  /** Лікті стоять у камері, хоч куди хитнуло зброю: E їхні місця. */
+  elbows(E) { PM.compose(this.pivot.position, this.pivot.quaternion, ONE).invert(); for (const q of ['L', 'R']) this.elb[q] = PA.set(...E[q]).applyMatrix4(PM).toArray(); }
   /** Набивання магазина: ліва рука раз за разом кладе набій згори й дотискає (або виймає). */
   load(a, top) {
     const { L, R } = this, t = clamp(1 - (a.at - a.t) / a.each, 0, 1), k = a.out ? 1 - t : t, far = 1 - smooth(k / 0.55), push = smooth((k - 0.5) / 0.3) * (1 - smooth((k - 0.86) / 0.14)), U = new THREE.Vector3(0, 1, 0).applyQuaternion(this.gun.quaternion), at = top.clone().addScaledVector(U, 0.016 + far * 0.03 - push * 0.012); at.x -= 0.012 + far * 0.07; at.z += 0.012 + far * 0.03;
@@ -236,7 +252,7 @@ export class ViewModel {
    * Порожні руки. Спокійно висять унизу, у ходьбі й бігу махають навперемінно, у стрибку розходяться.
    * Кулаки перед собою лише в бійці: guard секунд після удару.
    */
-  freeHands(dt, me, pace) {
+  freeHands(dt, me, pace, look) {
     this.guard = Math.max(0, (this.guard ?? 0) - dt); this.fight = lerp(this.fight ?? 0, this.guard > 0 ? 1 : 0, Math.min(1, dt * (this.guard > 0 ? 16 : 4))); this.stride = lerp(this.stride ?? 0, me.grounded && pace > 0.3 ? 1 : 0, Math.min(1, dt * 6)); this.fly = lerp(this.fly ?? 0, me.grounded ? 0 : 1, Math.min(1, dt * 7)); this.idle = (this.idle ?? 0) + dt;
     const act = choreOf(me.action) ?? (me.swim ? me.pace > 0.35 ? 'swim' : 'tread' : null), gest = act ? null : gestOf(me), own = !!CHORES[act] && !me.action, job = gest ?? (CHORES[act] ? act : null); if (job) { if ((gest || own) && this.chore !== job) this.gt = 0; this.gt = (this.gt ?? 0) + dt; this.chore = job; this.toil = gest || own ? this.gt : me.action.t; this.done = gest || own ? 0 : me.action.t / me.action.dur; } this.busy = this.chore ? lerp(this.busy ?? 0, job ? 1 : 0, Math.min(1, dt * 9)) : 0;
     const { L, R, run } = this, w = this.fight, breath = Math.sin(this.idle * 1.5) * 0.004, tmp = (this.tmp ??= { p: new THREE.Vector3(), q: new THREE.Quaternion() });
@@ -249,9 +265,20 @@ export class ViewModel {
         tmp.p.copy(h.position); tmp.q.copy(h.quaternion); orient(h, q, [q * lerp(0.42, 0.3, g), lerp(-0.78, -0.3, g), lerp(0.5, 0.92, g)], [-q * lerp(0.9, 0.25, g), lerp(-0.1, -0.95, g), lerp(0.42, 0, g)]);
         PA.set(0, -0.09, 0).applyQuaternion(h.quaternion).negate(); PA.x += q * lerp(0.15, 0.03, g); PA.y += lerp(-0.13, -0.05, g) + breath * 2 + (this.side !== q ? 0.02 * punch(this.swing) : 0); if (this.hard) { PA.x -= q * 0.1 * Math.sin(Math.min(1, g) * Math.PI); PA.y += lerp(0, 0.1, g) - (f < 0 ? 0.16 : 0) * -f * 4; } PA.z += -0.42 - f * (this.hard ? 0.36 : 0.3); h.position.copy(tmp.p).lerp(PA, w); QA.copy(h.quaternion); h.quaternion.copy(tmp.q).slerp(QA, w);
       }
+      const flat = this.flat * (1 - w); if (flat > 0.01) { const e = this.paw(q, look, PAW); h.position.lerp(e.p, flat); h.quaternion.slerp(e.q, flat); }
       if (this.busy > 0.01) { const c = CHORES[this.chore](q, this.toil, this.done); tmp.p.copy(h.position); tmp.q.copy(h.quaternion); orient(h, q, c.arm, c.palm); h.position.lerpVectors(tmp.p, PA.set(...c.p), this.busy); QA.copy(h.quaternion); h.quaternion.copy(tmp.q).slerp(QA, this.busy); if (this.busy > 0.5) { this.curl(h, c.curl); bendWrist(h, ELBOW[q > 0 ? 'R' : 'L']); continue; } }
-      this.curl(h, w > 0.6 ? 1.4 : w > 0.25 ? 0.7 : run > 0.5 ? 0.7 : run > 0.2 ? 0.45 : this.fly > 0.5 ? 0.2 : 0.3); bendWrist(h, ELBOW[q > 0 ? 'R' : 'L']);
+      this.curl(h, flat > 0.5 ? (this.crawling > 0.3 && PAW.lift < 0.1 ? 0.3 : 0.15) : w > 0.6 ? 1.4 : w > 0.25 ? 0.7 : run > 0.5 ? 0.7 : run > 0.2 ? 0.45 : this.fly > 0.5 ? 0.2 : 0.3); bendWrist(h, ELBOW[q > 0 ? 'R' : 'L']);
     }
+  }
+  /**
+   * Повзе лежачи: кисть q лягає на землю попереду, тягне тіло й переноситься далі; руки працюють по черзі, а нерухомі просто спираються.
+   * Місце рахується від землі під очима, тож воно те саме, куди б гравець не дивився. Вертає в out позу в осях сцени, inPivot: в осях зброї.
+   */
+  paw(q, look, out, inPivot = false) {
+    const c = (((this.stroke / (2 * Math.PI) + (q > 0 ? 0 : 0.5)) % 1) + 1) % 1, k = this.crawling, pull = c < 0.6 ? c / 0.6 : 1 - smooth((c - 0.6) / 0.4), lift = c < 0.6 ? 0 : Math.sin((c - 0.6) / 0.4 * Math.PI), h = (this.ghost ??= new THREE.Object3D());
+    const x = q * lerp(0.15, 0.13 + pull * 0.05, k), y = -0.255 + lift * 0.075 * k, z = lerp(-0.6, -0.74 + pull * 0.4, k); QB.setFromAxisAngle(AX, -(look.cam?.rotation.x ?? 0));
+    orient(h, q, [q * lerp(0.12, pull * 0.16 - 0.04, k), -0.42 + (pull * 0.2 + lift * 0.1) * k, 0.9], [-q * 0.12, -1, -0.1 - lift * 0.5 * k]); out.p.set(x, y, z).applyQuaternion(QB); out.q.copy(QB).multiply(h.quaternion); out.p.sub(PA.set(0, -0.09, 0).applyQuaternion(out.q)); out.lift = lift;
+    if (inPivot) { PM.compose(this.pivot.position, this.pivot.quaternion, ONE).invert(); out.p.applyMatrix4(PM); out.q.premultiply(QB.setFromRotationMatrix(PM)); } return out;
   }
   curl(h, v) { const u = h.userData; if (u.curl === v) return; u.curl = v; u.h.geometry = handGeo(v, u.s, u.tint ?? null); u.h.material = u.tint ? clothMat : skinMat; }
 
@@ -279,24 +306,29 @@ export class ViewModel {
     this.low = lerp(this.low ?? 0, G && look.low && !me.action && !(this.fl > 0) && this.kick < 0.2 ? 1 : 0, Math.min(1, dt * (look.low ? 7 : 13)));
     this.sway[0] = lerp(this.sway[0], clamp(look.dx * 0.02, -1, 1), Math.min(1, dt * 9)); this.sway[1] = lerp(this.sway[1], clamp(look.dy * 0.02, -1, 1), Math.min(1, dt * 9));
     for (let n = 4; n--;) { const J = this.jolt, h = dt / 4; J[1] += (-J[0] * 420 - J[1] * 26) * h; J[0] += J[1] * h; } this.cyc += dt; // віддача: пружина, що трохи перелітає назад
+    const lying = me.prone && !me.swim && !(me.down > 0), moving = lying && me.grounded && me.pace > 0.12; this.flat = lerp(this.flat, lying ? 1 : 0, Math.min(1, dt * 5)); this.crawling = lerp(this.crawling, moving ? 1 : 0, Math.min(1, dt * 6)); if (this.crawling < 0.01) this.crawling = 0; if (moving) this.stroke += dt * me.pace * CRAWL;
     const pace = me.grounded ? me.pace : 0; this.bob += dt * (pace > 5 ? 11.5 : pace > 0.3 ? 8 : 1.4);
-    const a = this.ads, free = 1 - a * 0.9, amp = (pace > 5 ? 0.024 : pace > 0.3 ? 0.01 : 0.0022) * free, bx = Math.cos(this.bob) * amp, by = -Math.abs(Math.sin(this.bob)) * amp, P0 = this.pivot, L = this.L, R = this.R;
+    const a = this.ads, free = 1 - a * 0.9, creep = this.crawling * (1 - a) * (me.action ? 0 : 1), amp = (this.crawling > 0.5 ? 0.0022 : pace > 5 ? 0.024 : pace > 0.3 ? 0.01 : 0.0022) * free, bx = Math.cos(this.bob) * amp, by = -Math.abs(Math.sin(this.bob)) * amp, P0 = this.pivot, L = this.L, R = this.R;
     const hip = G?.hip ?? { item: this.hold?.hip, carry: this.hold?.hip }[this.kind] ?? [0, 0, 0];
     this.run = lerp(this.run, pace > 5 && !a && !me.action ? 1 : 0, Math.min(1, dt * 7)); const S = this.sway, dr = (1 - this.draw) ** 2;
     P0.position.set(lerp(hip[0], 0, a) + bx - S[0] * 0.025 * free, lerp(hip[1], G ? -this.sight : hip[1], a) + by + S[1] * 0.02 * free - dr * 0.35, lerp(hip[2], G?.ads ?? hip[2], a));
     const J = this.jolt[0], own = G || this.hold ? 1 : 0.25; P0.position.z += J * 0.1 * (1 - a * 0.4); P0.position.y -= this.run * (own < 1 ? 0.02 : 0);
     P0.rotation.set(J * 0.42 * (1 - a * 0.8) - dr * 0.8 - this.run * 0.22 * own, (G ? 0.035 * (1 - a) : 0) + this.run * 0.5 * own + S[0] * 0.05 * free, S[0] * 0.06 * free + J * this.twist * free);
-    if (this.low > 0.001) { const w = this.low * this.low * (3 - 2 * this.low) * (1 - this.run * 0.55), s = this.short; P0.rotation.x -= w * (s ? 0.62 : 0.5); P0.rotation.y += w * (s ? 0.16 : 0.42); P0.rotation.z += w * (s ? 0.05 : 0.16); P0.position.x -= w * (s ? 0.02 : 0.03); P0.position.y -= w * (s ? 0.05 : 0.055); P0.position.z += w * 0.03; } // зброю опущено дулом до землі
+    if (this.low > 0.001) { const w = this.low * this.low * (3 - 2 * this.low) * (1 - this.run * 0.55) * (1 - creep * 0.5), s = this.short; P0.rotation.x -= w * (s ? 0.62 : 0.5); P0.rotation.y += w * (s ? 0.16 : 0.42); P0.rotation.z += w * (s ? 0.05 : 0.16); P0.position.x -= w * (s ? 0.02 : 0.03); P0.position.y -= w * (s ? 0.05 : 0.055); P0.position.z += w * 0.03; } // зброю опущено дулом до землі
+    if (creep && this.kind !== 'fists') { const s = Math.sin(this.stroke), g = Math.cos(this.stroke); P0.position.x += creep * s * 0.022; P0.position.y += creep * (Math.abs(g) * 0.022 - 0.012); P0.position.z += creep * g * 0.045; P0.rotation.z += creep * (s * 0.09 - (G && !this.short ? 0.28 : 0)); P0.rotation.y += creep * (s * 0.05 + (G && !this.short ? 0.2 : 0)); } // повзе зі зброєю: вона йде за правим ліктем
     // приземлення: руки просідають і вертаються; у польоті трохи відстають
     if (me.grounded && this.air > 0.25) this.thud = Math.min(1, this.air * 1.1); this.air = me.grounded ? 0 : (this.air ?? 0) + dt; this.thud = lerp(this.thud ?? 0, 0, Math.min(1, dt * 6)); this.hop = lerp(this.hop ?? 0, me.grounded || me.climb ? 0 : clamp((me.vy ?? 0) * 0.008, -0.045, 0.03), Math.min(1, dt * 8)); P0.position.y -= (this.thud * 0.07 + this.hop) * free; P0.rotation.x -= this.thud * 0.1 * free;
     this.gun.position.set(0, 0, 0); this.gun.rotation.set(0, 0, 0);
 
     if (G) {
-      this.curl(R, 0.85); this.curl(L, this.short ? 0.85 : 0.6); R.position.set(G.R[0] + 0.021, G.R[1] - 0.004, G.R[2] + 0.088); orient(R, 1, [0.22, -0.42, 0.88], [-1, 0.05, 0.05]); L.visible = R.visible = true;
-      const grip = this.att.under?.item === 'grip', pistol = this.short; let l = grip ? [-0.02, G.under[0] - 0.055, G.under[1] + 0.085] : pistol ? [-0.04, G.L[1] - 0.03, G.L[2] + 0.062] : [G.L[0] - 0.036, G.L[1] - 0.048, G.L[2] + 0.072], arm = grip ? [-0.35, -0.5, 0.8] : pistol ? [-0.3, -0.5, 0.82] : [-0.42, -0.42, 0.8], palm = grip || pistol ? [1, 0.1, 0] : [0.55, 1, 0.15];
-      L.position.set(...l); orient(L, -1, arm, palm); const sub = me.action?.sub; this.work(sub ? null : me.action); if (sub) this.slip(me.action);
+const pistol = this.short, post = this.att.under?.item === 'grip' ? [G.under[0] - 0.055, G.under[1]] : UPRIGHT.includes(this.kind) ? [G.L[1] - 0.012, G.L[2]] : null, straight = !pistol && G.R[1] > -0.035 && G.R[2] > 0.07; // straight: шийка приклада замість пістолетного руків'я
+      const rr = straight || pistol ? 0.019 : 0.0165, T = straight ? [0, 0.8, -0.6] : [0, 0.96, -0.28]; this.curl(R, `t${rr}`); clasp(R, 1, PA.set(0, G.R[1] + (straight ? 0.004 : -0.002), G.R[2] - 0.004), Z0.set(...T), rr, straight ? [0.62, -0.25, 0.75] : [0.3, -0.1, 0.95]); this.elbows(CELBOW); bendWrist(R, this.elb.R); L.visible = R.visible = true;
+      if (post) { this.curl(L, 'g0.016'); clasp(L, -1, PA.set(0, ...post), Z0.set(0, 1, 0), 0.016, [-0.35, 0, 0.94]); }
+      else if (pistol) { this.curl(L, 'g0.03'); clasp(L, -1, PA.set(0.002, G.R[1] - 0.014, G.R[2] - 0.012), Z0.set(0, 0.96, -0.28), 0.03, [-0.35, -0.1, 0.93]); }
+      else { const f = foreOf(this.kind, this.m, G.L); this.curl(L, `g${f.r.toFixed(3)}`); orient(L, -1, [-0.62, -0.38, 0.7], [0.4, 0.92, 0]); L.position.copy(PA.set(PALM + f.r, -0.082, 0).applyQuaternion(L.quaternion)).negate().add(PA.set(0, f.y, G.L[2])); } bendWrist(L, this.elb.L);
+      const sub = me.action?.sub; this.work(sub ? null : me.action); if (sub) this.slip(me.action);
     } else if (this.kind === 'fists') { 
-      L.visible = R.visible = true; this.freeHands(dt, me, pace);
+      L.visible = R.visible = true; this.freeHands(dt, me, this.flat > 0.5 ? 0 : pace, look);
     } else if (this.hold) { // річ і кисті вже зведено в grab(): рухаються разом
       const h = this.hold; for (const [o, k] of [[this.gun, h.gun], [R, h.R], [L, h.L]]) if (k) { o.position.copy(k.p); o.quaternion.copy(k.q); } this.curl(R, h.curl); if (h.L) this.curl(L, h.curl); R.visible = true; L.visible = !!h.L;
       this.round.visible = false; if (me.action?.type === 'rounds' && h.top) this.load(me.action, h.top);
@@ -318,9 +350,12 @@ export class ViewModel {
       if (this.def.onStick) { this.dip = lerp(this.dip ?? 0, me.roasting && !use ? 1 : 0, Math.min(1, dt * 4)); P0.rotation.x -= this.dip * 0.2; P0.position.y -= this.dip * 0.03; if (this.dip > 0.05) P0.rotation.z += Math.sin(this.bob * 0.6) * 0.06 * this.dip; }
       if (use) { const f = me.action.t / me.action.dur, up = Math.min(1, Math.sin(f * Math.PI) * 2.6), eat = ['food', 'drink'].includes(this.def.kind); if (!h.L) P0.position.x -= up * 0.1; P0.position.y += up * (eat ? 0.1 : 0.03) + Math.sin(me.action.t * 9) * 0.006 * up; P0.position.z += up * (eat ? 0.1 : 0.02); P0.rotation.x += eat ? up * (this.def.kind === 'drink' ? 0.75 : 0.22) : Math.sin(me.action.t * 6) * 0.12 * up; }
     } else { // ближній бій: зброя йде за ключовими позами, кисті тримають держак, лікті майже на місці
-      const D = GRIPS[this.kind], short = this.def.grip === 'knife', near = short ? NEAR : ELBOW; meleePose(this.def.grip, Math.max(0, this.moves ?? 0), this.swing, Q0, this.gun.quaternion, this.hard); if (choreOf(me.action) === 'dig') digPose(me.action.t / 1.4, Q0, this.gun.quaternion); this.gun.position.copy(PA.set(0, D.R, 0).applyQuaternion(this.gun.quaternion)).negate().add(Q0); Z0.set(0, 1, 0).applyQuaternion(this.gun.quaternion); R.visible = true; L.visible = D.L !== undefined;
+      const D = GRIPS[this.kind], short = this.def.grip === 'knife', near = short ? NEAR : ELBOW; meleePose(this.def.grip, Math.max(0, this.moves ?? 0), this.swing, Q0, this.gun.quaternion, this.hard); if (choreOf(me.action) === 'dig') digPose(me.action.t / 1.4, Q0, this.gun.quaternion); if (creep && !short) { Q0.y -= creep * 0.03; this.gun.quaternion.slerp((this.trail ??= face([-0.62, 0.34, -0.7], [-0.4, -0.6, -0.7])), creep); } /* довге несе низько, а не сторч */ this.gun.position.copy(PA.set(0, D.R, 0).applyQuaternion(this.gun.quaternion)).negate().add(Q0); Z0.set(0, 1, 0).applyQuaternion(this.gun.quaternion); R.visible = true; L.visible = D.L !== undefined;
       if (choreOf(me.action) === 'skin') { const A = me.action, e = track(A.t / A.dur, [[0, 0], [0.12, 1], [0.9, 1], [1, 0]]), s = Math.sin(A.t * 7.5); P0.position.x -= e * (0.07 + s * 0.012); P0.position.y += e * (0.2 + s * 0.012); P0.position.z -= e * (0.1 + s * 0.045); P0.rotation.x -= e * 0.4; P0.rotation.z += e * 0.12 * Math.sin(A.t * 1.7); }
-      for (const [h, q, y] of [[R, 1, D.R], [L, -1, D.L]]) if (y !== undefined) { this.curl(h, D.r > 0.0125 ? 0.85 : 0.95); const e = gripPose(q, PA.set(0, y, 0).applyQuaternion(this.gun.quaternion).add(this.gun.position).clone(), Z0, D.r, near[q > 0 ? 'R' : 'L'], short ? 0.3 : 0.5, h.userData.e ??= { p: new THREE.Vector3(), q: new THREE.Quaternion() }); h.position.copy(e.p); h.quaternion.copy(e.q); bendWrist(h, near[q > 0 ? 'R' : 'L']); }
+      this.elbows(near); for (const [h, q, y] of [[R, 1, D.R], [L, -1, D.L]]) if (y !== undefined) { this.curl(h, `g${D.r}`); const e = gripPose(q, PA.set(0, y, 0).applyQuaternion(this.gun.quaternion).add(this.gun.position).clone(), Z0, D.r, this.elb[q > 0 ? 'R' : 'L'], 0.6, h.userData.e ??= { p: new THREE.Vector3(), q: new THREE.Quaternion() }); h.position.copy(e.p); h.quaternion.copy(e.q); bendWrist(h, this.elb[q > 0 ? 'R' : 'L'], 1.15); }
+    }
+    if (creep > 0.01 && this.kind !== 'fists' && !(this.hold?.L) && !(this.fl > 0) && this.swing >= 1) { // ліва рука відпускає цівку й гребе по землі, права несе зброю
+      const e = this.paw(-1, look, PAW, true), was = L.visible; if (!was) L.position.copy(e.p).add(PA.set(0, -0.3, 0)), L.quaternion.copy(e.q); L.visible = true; L.position.lerp(e.p, creep); L.quaternion.slerp(e.q, creep); this.elbows(CELBOW); bendWrist(L, this.elb.L); if (creep > 0.4) this.curl(L, e.lift < 0.1 ? 0.3 : 0.15);
     }
     this.angle(dt, me);
     const lit = this.hold && this.it?.lit; if (lit && !this.fire) this.fire = new Flame(0.05, 0.17); if (this.fire) { this.fire.root.visible = !!lit; if (lit) { const [y, z, k] = { flare: [0, -0.135, 0.55], lamp: [0.036, 0, 0.17] }[this.it.item] ?? [0, -0.325, 1]; if (this.fire.root.parent !== this.gun) this.gun.add(this.fire.root); this.fire.root.position.set(0, y, z); this.fire.root.scale.setScalar(k); this.fire.root.quaternion.copy(this.gun.quaternion).invert(); } }

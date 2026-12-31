@@ -55,7 +55,7 @@ export function houseSpot(world, p, eye, dx, dy, dz) {
 export function goInside(world, p, v, hatch = false) {
   const R = roomOf(v), c = p.gear.carry; if (Math.abs(v.speed) > 1.5) return world.say(p, 'Спершу авто має спинитися'); if (p.haul || p.line || p.wire || p.cart) return world.say(p, 'Спершу звільни руки');
   furnish(world, v); world.fallOff(p); p.board = p.mantle = p.climb = null; p.vehicle = v.uid; p.seat = `room${p.id}`; (v.riders ??= {})[p.seat] = p.id; p.room = hatch ? { x: R.hatch.x, z: R.hatch.z - 0.3 } : { x: (R.door.x0 + R.door.x1) / 2, z: R.z1 - 0.3 };
-  p.crouched = p.prone = false; p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = true; p.lean = 0; placeInside(p, v); if (c && p.gear.carry !== c && !p.gear.carry) p.gear.carry = c; world.emit({ type: 'enter', player: p.id, ran: true, x: v.x, y: v.y, z: v.z }); world.noise(v.x, v.z, 6);
+  p.crouched = p.prone = false; p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = true; p.lean = p.bow = 0; placeInside(p, v); if (c && p.gear.carry !== c && !p.gear.carry) p.gear.carry = c; world.emit({ type: 'enter', player: p.id, ran: true, x: v.x, y: v.y, z: v.z }); world.noise(v.x, v.z, 6);
 }
 /** Вийти: на землю за дверима або (roof) на дах крізь люк. */
 export function goOutside(world, p, roof = false) {
@@ -68,7 +68,7 @@ const VEH_BACK = 4.55;
 // ---------- рух ----------
 /** Крок у будці: ходить між меблями в осях авто, виходить крізь відчинені двері, з люка вилазить на дах. */
 export function stepRoom(world, p, v, I, dt) {
-  const R = roomOf(v), q = p.room, C = PLAYER, r = 0.22; p.prone = false; p.grounded = true; p.landing = 0; p.pace = 0; p.lean = 0; p.stamina = Math.min(100, p.stamina + C.staminaRegen * dt);
+  const R = roomOf(v), q = p.room, C = PLAYER, r = 0.22; p.prone = false; p.grounded = true; p.landing = 0; p.pace = 0; p.lean = p.bow = 0; p.stamina = Math.min(100, p.stamina + C.staminaRegen * dt);
   const l = Math.hypot(I.mx, I.mz), go = l > 0.1, jump = I.jump && !p.jumped; p.jumped = I.jump;
   if (q.lie) { if (go || jump || I.crouch) { delete q.lie; q.x = 0; q.z = R.things.bed.box[5] + r + 0.02; } else { q.x = R.bed.x; q.z = R.bed.z; } p.vx = p.vz = p.vy = 0; p.crouched = false; return placeInside(p, v); }
   if (q.up) { q.x = R.hatch.x; q.z = R.hatch.z; p.crouched = false; p.vx = p.vz = p.vy = 0; if (jump) { if (Math.abs(v.speed) > 3) world.say(p, 'На ходу з люка не вилазь'); else return goOutside(world, p, true); } if (I.crouch) { delete q.up; } return placeInside(p, v); }

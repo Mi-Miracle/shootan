@@ -44,7 +44,7 @@ export function stepBones(world, p, dt) {
 export function fell(world, p, cause) {
   if (p.down > 0 || !FALLS.has(cause) && !SPECIES[cause] || p.hp < -DOWN.over || p.swim) return false;
   if (p.vehicle !== null) world.leaveCar(p); world.fallOff(p); if (p.gear.carry) { const c = p.gear.carry; p.gear.carry = null; world.dropNear(p, c); }
-  Object.assign(p, { hp: 1, down: DOWN.time, downBy: cause, prone: true, crouched: true, action: null, strike: null, climb: null, emote: null, board: null, sit: null, vx: 0, vz: 0, lean: 0 }); if (p.blood < 15) p.blood = 15; const g = world.heldItem(p); if (g && !small(g)) world.hold(p, null);
+  Object.assign(p, { hp: 1, down: DOWN.time, downBy: cause, prone: true, crouched: true, action: null, strike: null, climb: null, emote: null, board: null, sit: null, vx: 0, vz: 0, lean: 0, bow: 0 }); if (p.blood < 15) p.blood = 15; const g = world.heldItem(p); if (g && !small(g)) world.hold(p, null);
   world.emit({ type: 'downed', player: p.id }); world.say(p, 'Тебе тяжко поранено'); for (const q of world.players.values()) if (q !== p && q.alive && Math.hypot(q.x - p.x, q.z - p.z) < DOWN.call) world.say(q, `${p.name ?? 'Друг'}: поранений і стікає кров'ю`); return true;
 }
 /** Зброя, яку тримають однією рукою. */

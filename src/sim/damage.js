@@ -1,4 +1,5 @@
 import { ARMOR, BREAK, CRASH, MATTER, MAUL } from './config.js';
+import { KINDS_OF_ROUND } from './armory.js';
 import { jolt } from './carlock.js';
 import { shielded } from './guard.js';
 import { lookOf } from './paints.js';
@@ -131,14 +132,14 @@ export function hitCar(world, v, x, y, z, def, by) {
   const d = VEHICLES[v.type], W = v.wear, [lx, lz] = toLocal(v, x, z), ly = y - v.y, hx = d.wid / 2, hz = d.len / 2, side = Math.abs(lx) / hx > Math.abs(lz) / hz, up = ly > d.belt + 0.03 && !(d.house && lz > d.house[0] - 0.05), cabin = lz > d.cabin[0] - 0.1 && lz < d.cabin[1] + 0.1;
   if (up && cabin && ly < d.h - 0.1) {
     const q = Math.min(Math.abs(lz - d.cabin[0]), Math.abs(lz - d.cabin[1])) < 0.06 ? (lz < 0 ? 'front' : 'rear') : lx < 0 ? 'left' : 'right';
-    const A = d.armor; if (A && !W.glass[q] && q !== 'front') { W.shot ??= {}; W.shot[q] = (W.shot[q] ?? 0) + (def.melee ? def.damage * 0.3 : def.damage); if (W.shot[q] < ARMOR.glass) { W.holes.push([lx, ly, lz, q === 'rear' ? 0 : Math.sign(lx), q === 'rear' ? 1 : 0]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1; return 'glass'; } } // бронескло тримає, лише вкривається слідами
+    const A = d.armor; if (A && !W.glass[q] && q !== 'front') { W.shot ??= {}; W.shot[q] = (W.shot[q] ?? 0) + (def.melee ? def.damage * 0.3 : def.damage * (KINDS_OF_ROUND[def.round]?.metal ?? 1)); if (W.shot[q] < ARMOR.glass) { W.holes.push([lx, ly, lz, q === 'rear' ? 0 : Math.sign(lx), q === 'rear' ? 1 : 0]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1; return 'glass'; } } // бронескло тримає, лише вкривається слідами
     if (!W.glass[q]) { if (q === 'front') crackFront(world, v, lx, ly, (def.melee ? 0.6 : 0.45) / (A ? 3 : 1)); else glassGone(world, v, q, lx, ly, lz); return 'glass'; }
     return 'metal';
   }
   if (side && ly < 0.72) for (let i = 1; i < 5; i++) if (Math.sign(lx) === (i % 2 ? -1 : 1) && Math.hypot(Math.abs(lz - (i < 3 ? -1 : 1) * d.base / 2), ly - d.wheelR) < d.wheelR) { if (v.att[`wheel${i}`]) { if (!def.melee || def.damage > 25) popTyre(world, v, i); return 'rubber'; } }
   if (!side && lz < 0 && Math.abs(Math.abs(lx) - (d.lamp?.[0] ?? hx - 0.22)) < 0.14 && Math.abs(ly - (d.lamp?.[1] ?? d.belt - 0.25)) < 0.16) W.off[`lamp${lx < 0 ? 'L' : 'R'}`] = 2;
   if (def.melee) return 'metal';
-  v.hp = Math.max(0, v.hp - def.damage * ((d.rear ? lz > d.cabin[1] : lz < d.cabin[0]) ? 0.09 : 0.02) / sturdy(v)); // влучання в мотор
+  v.hp = Math.max(0, v.hp - def.damage * (KINDS_OF_ROUND[def.round]?.metal ?? 1) * ((d.rear ? lz > d.cabin[1] : lz < d.cabin[0]) ? 0.09 : 0.02) / sturdy(v)); // влучання в мотор
   W.holes.push([lx, ly, lz, side ? Math.sign(lx) : 0, side ? 0 : Math.sign(lz)]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1;
   return 'metal';
 }

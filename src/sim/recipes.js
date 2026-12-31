@@ -159,12 +159,10 @@ export const RECIPES = {
   powder545: { cat: 'mat', name: 'Порох із набоїв 5,45', need: { ammo545: 4 }, out: ['powder', 1], time: 4, about: 'Розібрати чотири набої' },
 
   // Знаряддя
-  flint: { cat: 'tool', name: 'Кам\'яний ніж', need: { stone: 2 }, out: ['flint', 1], time: 3, about: 'Каменем об камінь. Ріже туші, швидко тупиться' },
-  stoneaxe: { cat: 'tool', name: 'Кам\'яна сокира', need: { stick: 1, stone: 2, rope: 1 }, out: ['stoneaxe', 1], time: 5, about: 'Рубає дерева на дрова' },
   tinpot: { cat: 'tool', name: 'Казанок із бляшанок', need: { tin: 2 }, tool: 'knife', out: ['tinpot', 1], time: 4, about: 'Варить юшку на двох і кип\'ятить воду' },
   boneknife: { cat: 'tool', name: 'Кістяний ніж', need: { bone: 1, stone: 1 }, out: ['boneknife', 1], time: 3.5, about: 'Гострить кістку камінь. Легкий, ріже туші' },
   sawhammer: { cat: 'tool', name: 'Молоток', need: { stick: 1, scrap: 1 }, out: ['hammer', 1], time: 4, about: 'Забивати цвяхи й відбиватися' },
-  crowbar: { cat: 'tool', name: 'Монтировка', need: { scrap: 3 }, tool: 'hammer', fire: true, out: ['crowbar', 1], time: 7, about: 'Викувати над вогнем' },
+  crowbar: { cat: 'tool', name: 'Ломик', need: { scrap: 3 }, tool: 'hammer', fire: true, out: ['crowbar', 1], time: 7, about: 'Викувати над вогнем' },
   waterskin: { cat: 'tool', name: 'Бурдюк зі шкіри', need: { tanned: 1, guts: 1, rope: 1 }, tool: 'knife', out: ['waterskin', 1], time: 6, about: 'П\'ять ковтків води, чіпляється замість фляги' },
   panmake: { cat: 'tool', name: 'Сковорідка', need: { scrap: 2 }, tool: 'hammer', fire: true, out: ['pan', 1], time: 6, about: 'Викувати над вогнем' },
   compass: { cat: 'tool', name: 'Саморобний компас', need: { wire: 1, tin: 1 }, tool: 'knife', out: ['compass', 1], time: 4, about: 'Намагнічена голка в бляшанці' },
@@ -184,26 +182,16 @@ export const RECIPES = {
 
   // Холодна зброя
   shiv: { cat: 'melee', name: 'Заточка', need: { scrap: 1, bandage: 1 }, out: ['shiv', 1], time: 3, about: 'Уламок металу, обмотаний ганчіркою' },
-  nailbat: { cat: 'melee', name: 'Дрюк із цвяхами', need: { wood: 2, scrap: 1 }, out: ['nailbat', 1], time: 4, about: 'Б\'є сильніше за биту' },
-  spear: { cat: 'melee', name: 'Спис', need: { wood: 2, scrap: 1, bandage: 1 }, out: ['spear', 1], time: 4.5, about: 'Найдовший: б\'є майже за три метри' },
-  hornspear: { cat: 'melee', name: 'Спис із рогом', need: { wood: 2, antler: 1 }, tool: 'knife', out: ['spear', 1], time: 4.5, about: 'Довгий: б\'є майже за три метри' },
-  sawclub: { cat: 'melee', name: 'Сокира з пилки', need: { wood: 1, scrap: 2 }, tool: 'toolbox', out: ['sawclub', 1], time: 5, about: 'Рубає і зомбі, і дерева' },
-  club: { cat: 'melee', name: 'Дубина', need: { wood: 2 }, tool: 'knife', out: ['club', 1], time: 3.5, about: 'Обтесане поліно, важке й дешеве' },
-  nailclub: { cat: 'melee', name: 'Дрюк із цвяхами з бити', need: { bat: 1, nails: 10 }, tool: 'hammer', out: ['nailbat', 1], time: 4, about: 'Бита стає вдвічі страшнішою' },
   pipe: { cat: 'melee', name: 'Обрізок труби', need: { scrap: 2 }, tool: 'toolbox', out: ['pipe', 1], time: 4, about: 'Довгий, не ламається' },
-  machete: { cat: 'melee', name: 'Мачете з брухту', need: { scrap: 2, board: 1, wire: 1 }, tool: 'hammer', fire: true, out: ['machete', 1], time: 9, about: 'Викувати над вогнем і насадити на держак' },
-  cleaver: { cat: 'melee', name: 'Сікач', need: { scrap: 2, board: 1 }, tool: 'hammer', fire: true, out: ['cleaver', 1], time: 7, about: 'Важке коротке лезо' },
 
   // Вогнепальна зброя
   sawnoff: { cat: 'gun', name: 'Обріз', need: { shotgun: 1 }, tool: 'toolbox', out: ['sawnoff', 1], time: 5, about: 'Зі своєї двостволки: влазить у кобуру, зблизька страшний' },
-  pipegun: { cat: 'gun', name: 'Самопал', need: { wood: 1, scrap: 2 }, tool: 'toolbox', out: ['pipegun', 1], time: 6, about: 'Один постріл 12 калібру зблизька. Клинить' },
-  pipeshot: { cat: 'gun', name: 'Саморобна рушниця', need: { wood: 2, scrap: 3 }, tool: 'toolbox', out: ['pipeshot', 1], time: 7, about: 'Труба на дошці, 12 калібр. Клинить' },
-  borz: { cat: 'gun', name: 'Саморобний ПП', need: { wood: 1, scrap: 5 }, tool: 'toolbox', out: ['borz', 1], time: 9, about: 'Стріляє чергами набоями 9×18. Клинить часто' },
-  crossbow: { cat: 'gun', name: 'Арбалет', need: { wood: 3, scrap: 2, bandage: 1 }, tool: 'toolbox', out: ['crossbow', 1], time: 8, about: 'Майже безшумний, стріли можна підібрати' },
-  mosincut: { cat: 'gun', name: 'Обріз Мосіна', need: { rifle: 1 }, tool: 'toolbox', out: ['mosincut', 1], time: 6, about: 'Зі своєї гвинтівки: влазить у кобуру, гримить і хвицає' },
 
   // Набої
-  magborz: { cat: 'ammo', name: 'Саморобний магазин', need: { scrap: 1 }, tool: 'toolbox', out: ['magborz', 1], time: 4, about: 'До саморобного ПП, 24 набої' },
+  ammo919: { cat: 'ammo', name: 'Набої 9×19', need: { powder: 1, wire: 1, scrap: 1 }, tool: 'toolbox', out: ['ammo919', 8], time: 8, about: 'Перезарядити гільзи' },
+  ammo556: { cat: 'ammo', name: 'Набої 5,56×45', need: { powder: 2, wire: 1, scrap: 1 }, tool: 'toolbox', out: ['ammo556', 8], time: 9, about: 'Перезарядити гільзи' },
+  ammo308: { cat: 'ammo', name: 'Набої 7,62×51', need: { powder: 3, wire: 1, scrap: 1 }, tool: 'toolbox', out: ['ammo308', 5], time: 9, about: 'Перезарядити гільзи' },
+  ammo357: { cat: 'ammo', name: 'Набої .357', need: { powder: 1, wire: 1, scrap: 1 }, tool: 'toolbox', out: ['ammo357', 6], time: 8, about: 'Перезарядити гільзи' },
   bolts: { cat: 'ammo', name: 'Арбалетні стріли', need: { wood: 1, scrap: 1 }, tool: 'knife', out: ['bolt', 5], time: 3, about: 'П\'ять стріл' },
   bonebolts: { cat: 'ammo', name: 'Стріли з кістки', need: { wood: 1, bone: 1, feather: 1 }, tool: 'knife', out: ['bolt', 6], time: 4, about: 'Шість арбалетних стріл' },
   ammo12: { cat: 'ammo', name: 'Набої 12 калібру', need: { powder: 2, nails: 6, cloth: 1 }, out: ['ammo12', 3], time: 6, about: 'Січка з цвяхів замість дробу' },

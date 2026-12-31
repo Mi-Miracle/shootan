@@ -76,6 +76,8 @@ export class Hud {
   }
   chat(name, text) { const l = document.createElement('div'); if (name) { const b = document.createElement('b'); b.textContent = `${name}: `; l.append(b); } else l.className = 'news'; l.append(text); this.$('lines').append(l); while (this.$('lines').children.length > 7) this.$('lines').firstChild.remove(); setTimeout(() => l.classList.add('old'), 14000); }
   hint() { const e = this.$('hint'); e.innerHTML = this.binds.text(this.hinted ??= e.innerHTML); const k = this.el0 ??= this.root.querySelector('#dash .k'); k.innerHTML = this.binds.text(this.dashed ??= k.innerHTML); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  /** Засліпило: білий екран, що поволі тане. k: 0..1. */
+  blind(k) { const q = (this.white ??= document.body.appendChild(Object.assign(document.createElement('div'), { id: 'blind' }))); q.getAnimations().forEach((a) => a.cancel()); q.animate([{ opacity: Math.min(1, k * 1.2) }, { opacity: Math.min(1, k), offset: 0.35 * k }, { opacity: 0 }], { duration: 900 + 4600 * k, easing: 'ease-in' }); }
   sick() { this.queasy = 1; }
   /** Після сну очі розплющуються поволі. */
   slept() { this.nap = 1.3; }

@@ -13,7 +13,9 @@ import { CAMP_MODELS } from './campitems.js';
 import { HANGERS, POUCHES } from './pouches3d.js';
 import { scanTex } from './scanner.js';
 import { RAD_MODELS } from './radgear3d.js';
-import { ARMORY_GUNS, ARMORY_MAGS, ARMORY_MODELS, DRUM75, LEGO, NATIVE } from './armory3d.js';
+import { CALIBERS, MAGS } from '../sim/armory.js';
+import { KITS, KIT_GUNS } from './kits3d.js';
+import { ARMORY_GUNS, ARMORY_MODELS, MORE, NATIVE, ROUND, HOME, looseRound, magParts } from './armory3d.js';
 import { HOMEWARE } from './homeware3d.js';
 import { FISH } from '../sim/fishing.js';
 import { SUNDRY_LABELS, SUNDRY_MODELS, SUNDRY_POSE } from './sundries3d.js';
@@ -27,9 +29,9 @@ const pr = (m, pts, w, c, x = 0, bev = 0.003, holes) => { const round = bev >= 0
 const ribs = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / (n - 1))).flat();
 const guard = (z, y, w = 0.055, c = DARK) => [b('metal', 0.009, 0.0025, w, c, [0, y - 0.03, z]), b('metal', 0.009, 0.03, 0.0025, c, [0, y - 0.015, z - w / 2]), hook(z + 0.003, y)];
 
-// ---------- етикетки: один атлас 9×9 ----------
-const CELL = { stew: 0, beans: 1, chocolate: 2, water: 3, cola: 4, ammo9: 5, ammo12: 6, ammo762: 7, ammo545: 8, cross: 9, bandage: 10, oil: 11, battery: 12, tool: 13, ammo25: 14, pain: 15, coal: 16, vita: 17, salts: 18, chlor: 19, iodine: 20, saline: 21, blood: 22, test: 23, kit: 24, map: 25, lube: 26, gunkit: 27, ammo39: 28, ammo939: 29 }, CELLS = 9;
-Object.keys(SUNDRY_LABELS).forEach((id, i) => { CELL[id] = 30 + i; });
+// ---------- етикетки: один атлас 10×10 ----------
+const CELL = { stew: 0, beans: 1, chocolate: 2, water: 3, cola: 4, ammo9: 5, ammo12: 6, ammo762: 7, ammo545: 8, cross: 9, bandage: 10, oil: 11, battery: 12, tool: 13, ammo25: 14, pain: 15, coal: 16, vita: 17, salts: 18, chlor: 19, iodine: 20, saline: 21, blood: 22, test: 23, kit: 24, map: 25, lube: 26, gunkit: 27, ammo39: 28, ammo939: 29, ammo919: 30, ammo45: 31, ammo10: 32, ammo57: 33, ammo357: 34, ammo50ae: 35, ammo556: 36, ammo308: 37, ammo127: 38, ammo145: 39 }, CELLS = 10;
+Object.keys(SUNDRY_LABELS).forEach((id, i) => { CELL[id] = 40 + i; });
 function atlas() {
   const k = 256, n = k * CELLS, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
   const cell = (id, bg, f) => { const i = CELL[id]; g.save(); g.translate((i % CELLS) * k, Math.floor(i / CELLS) * k); g.beginPath(); g.rect(0, 0, k, k); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, k, k); f(); for (let q = 0; q < 260; q++) { g.fillStyle = `rgba(${q % 2 ? '0,0,0' : '255,240,210'},${Math.random() * 0.09})`; g.fillRect(Math.random() * k, Math.random() * k, 1 + Math.random() * 14, 1 + Math.random() * 2); } g.restore(); };
@@ -40,7 +42,7 @@ function atlas() {
   cell('chocolate', '#5b2030', () => { g.fillStyle = '#d2b15a'; g.fillRect(0, 60, k, 6); g.fillRect(0, 190, k, 6); t('МОЛОЧНИЙ', 128, 112, 34, '#ecd9a0', 400); t('ШОКОЛАД', 128, 158, 46, '#ecd9a0'); });
   cell('water', '#dfe9ec', () => { g.fillStyle = '#2f78a8'; g.fillRect(0, 150, k, 106); twice((x) => { t('ДЖЕРЕЛО', x, 100, 28, '#1f5c86'); t('0,5 л', x, 210, 26, '#fff', 400); }); });
   cell('cola', '#a82a22', () => { twice((x) => { t('КОЛА', x, 145, 50, '#f4ead8'); }); g.fillStyle = '#f4ead8'; g.fillRect(0, 170, k, 7); });
-  for (const [id, bg, cal] of [['ammo9', '#9a8a5c', '9×18'], ['ammo12', '#8f3c28', '12/70'], ['ammo762', '#6f6a45', '7,62×54'], ['ammo545', '#5a6249', '5,45×39'], ['ammo25', '#7d5a3c', '7,62×25'], ['ammo39', '#7a6a3a', '7,62×39'], ['ammo939', '#4c545c', '9×39']]) cell(id, bg, () => { g.fillStyle = 'rgba(20,16,8,.75)'; g.fillRect(0, 0, k, 16); t(cal, 128, 128, 58, '#1c170d'); t('ПАТРОНИ', 128, 178, 34, '#1c170d', 400); });
+  for (const [id, [cal, , bg]] of Object.entries(CALIBERS)) cell(id, bg, () => { g.fillStyle = 'rgba(20,16,8,.75)'; g.fillRect(0, 0, k, 16); t(cal, 128, 128, cal.length > 7 ? 46 : 58, '#1c170d'); t('ПАТРОНИ', 128, 178, 34, '#1c170d', 400); });
   cell('cross', '#8c2a22', () => { g.fillStyle = '#efe8d8'; g.beginPath(); g.arc(128, 128, 84, 0, 7); g.fill(); g.fillStyle = '#a82a22'; g.fillRect(106, 68, 44, 120); g.fillRect(68, 106, 120, 44); });
   cell('bandage', '#cfc5a6', () => { g.fillStyle = '#a3342a'; g.fillRect(112, 26, 32, 92); g.fillRect(82, 56, 92, 32); t('БИНТ', 128, 172, 50, '#4a3f28'); t('стерильний', 128, 210, 28, '#4a3f28', 400); });
   cell('oil', '#6b2620', () => { t('БЕНЗИН', 128, 120, 52, '#e4cf9c'); t('20 л', 128, 176, 44, '#e4cf9c', 400); });
@@ -113,15 +115,6 @@ const MODELS = {
     ...[[-0.21, 0.014], [-0.14, 0.04], [-0.02, 0.018], [0.04, 0.02], [0.085, 0.045]].map(([z, y]) => pin(z, y, 0.0365, 0.003)), b('matte', 0.005, 0.017, 0.09, '#080808', [0.0152, 0.05, -0.072]), pr('metal', [[0.03, 0.048], [0.035, 0.036], [-0.05, 0.022], [-0.056, 0.028]], 0.004, STEEL, 0.0195, 0.0008), pin(0.033, 0.043, 0.044, 0.005), ...mv('mag', ribs(4, (i) => [b('metal', 0.0275, 0.05, 0.0025, STEEL, [0, -0.04, -0.07 - i * 0.013])]), b('metal', 0.028, 0.006, 0.075, BLACK, [0, -0.083, -0.09], [-0.14, 0, 0])),
     b('metal', 0.046, 0.055, 0.008, STEEL, [0, 0.024, -0.244], undefined, undefined, 0.003), b('metal', 0.045, 0.046, 0.008, STEEL, [0, 0.028, -0.503], undefined, undefined, 0.003), loop(-0.53, 0.02), ...bore(-0.9, 0.032, 0.005), b('metal', 0.006, 0.02, 0.16, DARK, [-0.0195, 0.03, -0.06], undefined, undefined, 0.002), ...[-0.12, -0.06, 0.0].flatMap((z) => screw(-0.0235, 0.03, z)), ...screw(0.0225, -0.02, 0.33, 0.005), ...ribs(6, (i) => [b('wood', 0.0375, 0.0016, 0.02, '#4a2912', [0, -0.03 - i * 0.009, 0.068 + i * 0.0025], [0.2, 0, 0])]),
   ],
-  rifle: () => [
-    pr('wood', [[0.36, -0.075], [0.372, 0.018], [0.36, 0.024], [0.13, 0.012], [0.09, 0.006], [0.05, 0.032], [-0.78, 0.034], [-0.78, 0.01], [-0.2, -0.014], [-0.06, -0.022], [0.04, -0.03], [0.09, -0.042], [0.2, -0.05]], 0.04, WOOD2, 0, 0.012), b('metal', 0.041, 0.1, 0.006, STEEL, [0, -0.026, 0.372], undefined, undefined, 0.002),
-    tube(0.0092, -0.16, -0.94, 0.044, STEEL, 'metal', 0.0125), tube(0.0155, -0.17, 0.05, 0.044, STEEL), P('wood', cyl(0.018, 0.018, 0.5, 16), WOOD2, [0, 0.043, -0.45], [H, 0, 0]), b('metal', 0.046, 0.05, 0.016, STEEL, [0, 0.026, -0.35], undefined, undefined, 0.006), b('metal', 0.043, 0.045, 0.014, STEEL, [0, 0.026, -0.72], undefined, undefined, 0.006),
-    ...mv('bolt', tube(0.0115, 0.05, 0.11, 0.044, '#9b9d9e'), P('metal', cyl(0.0048, 0.006, 0.062, 10), '#9b9d9e', [0.036, 0.036, 0.03], [0, 0, 1.2]), P('metal', ball(0.0105), '#9b9d9e', [0.066, 0.025, 0.03])), b('metal', 0.008, 0.012, 0.07, '#8b8d8e', [0.0135, 0.052, -0.05]),
-    pr('metal', [[-0.12, -0.075], [-0.05, -0.055], [-0.05, -0.01], [-0.12, -0.01]], 0.022, DARK), ...guard(-0.012, -0.02), b('metal', 0.02, 0.018, 0.09, DARK, [0, 0.064, -0.2]), b('metal', 0.0042, 0.01, 0.006, BLACK, [-0.0062, 0.079, -0.16]), b('metal', 0.0042, 0.01, 0.006, BLACK, [0.0062, 0.079, -0.16]), b('metal', 0.012, 0.005, 0.06, STEEL, [0, 0.074, -0.19]), b('metal', 0.008, 0.02, 0.02, DARK, [0, 0.062, -0.915]), b('metal', 0.0026, 0.016, 0.004, BLACK, [0, 0.0755, -0.915]), P('metal', torus(0.0105, 0.0018, 18), DARK, [0, 0.078, -0.915]),
-    ...bore(-0.94, 0.044, 0.0048), b('matte', 0.02, 0.01, 0.075, '#0a0a0a', [0.004, 0.0565, -0.055]), ...mv('bolt', tube(0.0105, -0.09, 0.05, 0.046, '#a3a5a5')), 
-    ...ribs(8, (i) => [b('metal', 0.013, 0.0012, 0.0022, BLACK, [0, 0.0772, -0.168 - i * 0.006])]), ...screw(0.0205, 0.012, 0.0), ...screw(0.0205, 0.012, -0.13), ...[-1, 1].map((q) => P('metal', torus(0.008, 0.0018, 16), STEEL, [q * 0.0208, -0.02, 0.25], [0, H, 0], [1.6, 1, 1])), P('matte', cyl(0.0055, 0.0055, 0.0425, 12), '#0a0808', [0, -0.02, 0.25], [0, 0, H], [1, 1, 1.6]), tube(0.0024, -0.78, -0.93, 0.02, STEEL),
-    ...ribs(10, (i) => [b('wood', 0.0415, 0.0014, 0.03, '#472712', [0, -0.004 - i * 0.004, 0.075 + i * 0.002], [0.35, 0, 0])]), b('metal', 0.024, 0.005, 0.07, STEEL, [0, -0.075, -0.085], [-0.28, 0, 0]),
-  ],
   pistol: () => [
     ...mv('bolt', pr('metal', [[-0.115, 0.012], [-0.11, 0.032], [0.03, 0.034], [0.046, 0.026], [0.046, 0.01], [-0.1, 0.008]], 0.0275, DARK, 0, 0.005), ribs(8, (i) => [b('metal', 0.0285, 0.016, 0.0018, BLACK, [0, 0.022, 0.014 + i * 0.0036])]), b('metal', 0.0288, 0.012, 0.032, '#94979a', [0.0005, 0.028, -0.032])), tube(0.0065, -0.1, -0.124, 0.02, STEEL), tube(0.004, -0.12, -0.1246, 0.02, '#060606', 'matte'),
     pr('metal', [[-0.098, -0.004], [0.04, -0.004], [0.052, 0.012], [-0.098, 0.012]], 0.024, DARK), pr('matte', [[0.004, 0.0], [0.045, 0.0], [0.052, -0.02], [0.07, -0.09], [0.026, -0.097], [0.014, -0.04]], 0.03, BAKE, 0, 0.006), ...mv('mag', b('metal', 0.018, 0.085, 0.026, '#77797a', [0, -0.05, 0.04], [-0.2, 0, 0]), b('metal', 0.026, 0.009, 0.046, DARK, [0, -0.095, 0.05], [-0.16, 0, 0])), ...guard(-0.026, 0.0, 0.052), b('metal', 0.006, 0.02, 0.008, STEEL, [0, 0.032, 0.05], [0.6, 0, 0]),
@@ -133,11 +126,7 @@ const MODELS = {
   bat: () => [P('wood', lathe([[0, -0.32], [0.02, -0.318], [0.022, -0.305], [0.0135, -0.29], [0.013, -0.1], [0.02, 0.08], [0.031, 0.26], [0.0335, 0.42], [0.027, 0.465], [0, 0.475]]), '#a9753f'), P('matte', cyl(0.0148, 0.0145, 0.17, 16), '#2a2320', [0, -0.2, 0]), ...ribs(9, (i) => [P('matte', torus(0.0148, 0.0014, 14), '#16110f', [0, -0.275 + i * 0.019, 0], [H + 0.18, 0, 0])]), ...[0.31, 0.37].map((y) => P('matte', cyl(0.0335, 0.0335, 0.012, 20), '#7b2b22', [0, y, 0]))],
   axe: () => [P('wood', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.33, 0.03], [0, -0.24, 0.0], [0, -0.05, 0.012], [0, 0.14, 0], [0, 0.31, -0.004]].map((v) => new THREE.Vector3(...v))), 24, 0.0155, 12), '#9c6a38', [0, 0, 0], [0, 0, 0], [0.75, 1, 1.15]), pr('metal', [[0.045, 0.285], [0.045, 0.245], [-0.03, 0.243], [-0.085, 0.215], [-0.122, 0.185], [-0.132, 0.25], [-0.118, 0.318], [-0.08, 0.298], [-0.03, 0.287]], 0.026, '#55595b', 0, 0.006), pr('metal', [[-0.1, 0.2], [-0.124, 0.183], [-0.135, 0.25], [-0.12, 0.32], [-0.1, 0.309], [-0.108, 0.25]], 0.008, '#c3c7c8', 0, 0.003), P('wood', cyl(0.0145, 0.0145, 0.012, 12), '#c39a5d', [0, 0.292, -0.002])],
 
-  reddot: () => [pr('metal', [[-0.04, 0], [0.04, 0], [0.036, 0.012], [-0.036, 0.012]], 0.026, BLACK), P('metal', lathe([[0.0205, -0.022], [0.0228, -0.022], [0.0228, 0.022], [0.0205, 0.022], [0.0205, -0.022]], 32), BLACK, [0, 0.036, 0], [H, 0, 0]), b('metal', 0.012, 0.012, 0.03, BLACK, [0, 0.012, 0]), P('metal', cyl(0.0075, 0.0075, 0.012, 14), DARK, [0.026, 0.038, 0.004], [0, 0, H]), P('metal', cyl(0.0075, 0.0075, 0.01, 14), DARK, [0, 0.061, 0.004])],
-  scope: () => [pr('metal', [[-0.05, -0.012], [0.04, -0.012], [0.03, 0.018], [-0.04, 0.018]], 0.02, DARK), tube(0.0145, -0.1, 0.1, 0.038, BLACK), tube(0.0205, -0.165, -0.1, 0.038, BLACK, 'metal', 0.0165), tube(0.0205, 0.09, 0.15, 0.038, BLACK), tube(0.022, 0.148, 0.185, 0.038, '#0f0f10', 'matte'), P('metal', cyl(0.0135, 0.0135, 0.026, 18), DARK, [0, 0.058, -0.01]), P('metal', cyl(0.0115, 0.0115, 0.022, 18), DARK, [0.021, 0.038, -0.01], [0, 0, H]), P('glass', cyl(0.0185, 0.0185, 0.003, 20), '#5f7fa0', [0, 0.038, -0.1655], [H, 0, 0]), P('glass', cyl(0.018, 0.018, 0.003, 20), '#30405a', [0, 0.038, 0.1855], [H, 0, 0])],
-  silencer: () => [tube(0.0175, 0, -0.17, 0, BLACK), tube(0.0185, -0.01, -0.03, 0, DARK), ...ribs(3, (i) => [P('metal', torus(0.0174, 0.0013, 20), DARK, [0, 0, -0.06 - i * 0.04])]), tube(0.0055, -0.165, -0.1712, 0, '#050505', 'matte')],
   brake: () => [tube(0.0135, 0, -0.06, 0, STEEL), ...ribs(3, (i) => [b('metal', 0.0285, 0.013, 0.007, BLACK, [0, 0, -0.018 - i * 0.014])])],
-  grip: () => [b('matte', 0.022, 0.012, 0.05, BLACK, [0, -0.005, 0]), P('matte', lathe([[0, -0.1], [0.0145, -0.098], [0.0165, -0.088], [0.0135, -0.05], [0.016, -0.02], [0.013, -0.008], [0, -0.008]]), BLACK), ...ribs(5, (i) => [P('matte', torus(0.0146, 0.0014, 18), '#0e0e0f', [0, -0.035 - i * 0.011, 0], [H, 0, 0])])],
   gunlight2: () => [b('metal', 0.022, 0.012, 0.05, BLACK, [0, -0.006, 0]), tube(0.0145, 0.045, -0.04, -0.026, DARK), tube(0.021, -0.04, -0.066, -0.026, DARK, 'metal', 0.016), P('glow', cyl(0.0185, 0.0185, 0.003, 22), '#f3f8ff', [0, -0.026, -0.0675], [H, 0, 0]), ...ribs(5, (i) => [b('metal', 0.032, 0.003, 0.004, '#3b4043', [0, -0.026, -0.006 + i * 0.009])]), b('matte', 0.012, 0.01, 0.02, '#c2551b', [0.016, -0.026, 0.036], undefined, undefined, 0.002)],
   gunlight: () => [b('metal', 0.02, 0.012, 0.04, BLACK, [0, -0.006, 0]), tube(0.012, 0.035, -0.035, -0.022, DARK), tube(0.0165, -0.035, -0.055, -0.022, DARK, 'metal', 0.013), P('glass', cyl(0.0145, 0.0145, 0.003, 18), '#f3ecca', [0, -0.022, -0.0555], [H, 0, 0])],
   stock: () => [tube(0.013, 0, 0.17, 0, BLACK), pr('matte', [[0.07, 0.022], [0.21, 0.026], [0.216, -0.085], [0.2, -0.09], [0.16, -0.03], [0.07, -0.018]], 0.034, '#232522', 0, 0.007, [[[0.11, 0.0], [0.19, 0.002], [0.192, -0.05], [0.165, -0.018], [0.11, -0.01]]]), b('matte', 0.036, 0.12, 0.016, '#101010', [0, -0.03, 0.222], undefined, undefined, 0.006)],
@@ -225,9 +214,6 @@ export function wheelParts(r, w) { // вісь обертання вздовж x
     ...Array.from({ length: 5 }, (_, i) => { const a = i / 5 * Math.PI * 2; return [-1, 1].map((s) => P('metal', cyl(0.011 * k, 0.011 * k, 0.02, 6), '#77766e', [s * t * 0.62, Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34], [0, 0, H])); }).flat(),
     ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return P('matte', cyl(r * 0.055, r * 0.055, w * 0.35, 12), '#0d0d0d', [0, Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5], [0, 0, H]); })];
 }
-for (const [id, n, loose] of [['ammo9', 6, [0.0055, 0.024]], ['ammo12', 3, [0.0095, 0.05]], ['ammo762', 4, [0.0062, 0.05]], ['ammo545', 5, [0.0052, 0.042]], ['ammo25', 6, [0.0052, 0.03]], ['ammo39', 5, [0.0058, 0.043]], ['ammo939', 5, [0.006, 0.044]]])
-  MODELS[id] = () => [b('matte', 0.115, 0.05, 0.075, { ammo9: '#9a8a5c', ammo12: '#8f3c28', ammo762: '#6f6a45', ammo545: '#5a6249', ammo25: '#7d5a3c', ammo39: '#7a6a3a', ammo939: '#4c545c' }[id], [0, 0.026, 0], undefined, undefined, 0.002), L(id, new THREE.PlaneGeometry(0.11, 0.07), [0, 0.0516, 0], [-H, 0, 0]), L(id, new THREE.PlaneGeometry(0.11, 0.045), [0, 0.026, 0.038]),
-    ...Array.from({ length: n }, (_, i) => id === 'ammo12' ? [P('matte', cyl(0.0095, 0.0095, 0.045, 14), '#a0281e', [0.075 + (i % 2) * 0.012, 0.0095, -0.03 + i * 0.022], [0, 0, H]), P('metal', cyl(0.01, 0.01, 0.014, 14), BRASS, [0.075 + (i % 2) * 0.012 - 0.024, 0.01, -0.03 + i * 0.022], [0, 0, H])] : shellRound(0.072 + (i % 3) * 0.007, loose[0], -0.03 + i * 0.013, loose[0], loose[1], H)).flat()];
 
 /* sight: лінія прицілювання; muzzle: [y, z]; кріплення модифікацій; руки: права R і ліва L */
 export const GUN = {
@@ -235,46 +221,43 @@ export const GUN = {
   pistol: { sight: 0.0405, muzzle: [0.02, -0.124], under: [-0.003, -0.07], R: [0.002, -0.04, 0.05], L: [-0.012, -0.055, 0.045], hip: [0.15, -0.145, -0.42], ads: -0.4 },
   mp5: { sight: 0.0915, muzzle: [0.034, -0.46], under: [0.002, -0.33], optic: [0.066, -0.03], stock: [0.03, 0.125], mag: true, R: [0.002, -0.045, 0.055], L: [-0.002, 0.0, -0.3], hip: [0.17, -0.19, -0.44], ads: -0.27 },
   shotgun: { sight: 0.0585, muzzle: [0.042, -0.785], under: [0.0, -0.34], R: [0.002, -0.025, 0.075], L: [-0.002, -0.006, -0.22], hip: [0.17, -0.18, -0.42], ads: -0.23 },
-  rifle: { sight: 0.082, muzzle: [0.044, -0.94], optic: [0.066, -0.04], R: [0.002, -0.022, 0.085], L: [-0.002, -0.006, -0.3], hip: [0.17, -0.185, -0.42], ads: -0.24 },
   ak: { sight: 0.0862, muzzle: [0.026, -0.6], under: [-0.006, -0.32], optic: [0.077, -0.05], stock: [0.024, 0.122], mag: true, R: [0.002, -0.045, 0.052], L: [-0.002, -0.0, -0.285], hip: [0.17, -0.2, -0.45], ads: -0.25 },
   svd: { sight: 0.0857, muzzle: [0.032, -0.9], optic: [0.074, -0.05], R: [0.002, -0.05, 0.06], L: [-0.002, -0.0, -0.36], hip: [0.17, -0.195, -0.44], ads: -0.24 },
 };
-export const OPTIC_LINE = { reddot: 0.036, scope: 0.038, holo: 0.029, longscope: 0.042, lpvo: 0.042 };
-/** Мірки зброї з урахуванням частин: у «Конструктора» дуло й цівка там, куди сягають ствол і цівка. */
-export function gunOf(it) {
-  const G = GUN[it?.item]; if (!G || !ITEMS[it.item].modular) return G; const A = it.att ?? {}, bar = A.barrel ? ITEMS[A.barrel.item].long : 0, g = A.guard ? ITEMS[A.guard.item].long : 0;
-  return { ...G, muzzle: [0.032, -0.171 - bar], under: [0.003, -0.17 - g * 0.6], side: [0.032, -0.17 - g * 0.72], L: g ? [-0.002, -0.001, -0.17 - g * 0.55] : G.L };
-}
+for (const [id, o] of Object.entries(MORE)) Object.assign(GUN[id], o);
+Object.assign(GUN, KIT_GUNS);
+export const OPTIC_LINE = { reddot: 0.036, reflex: 0.036, scope: 0.044, holo: 0.036, longscope: 0.044, lpvo: 0.042, nightscope: 0.045, thermoscope: 0.05 };
+export const gunOf = (it) => GUN[it?.item];
 
 /** Держак стоїть уздовж y (бита, сокира, лопата), а не вістрям у -z. */
 export const upright = (id) => !!ITEMS[id].grip && ITEMS[id].grip !== 'knife';
 const geos = {}, geoOf = (k, f) => (geos[k] ??= merge(f()));
 // Окремий магазин: та сама частина, що й у зброї, з центром у нулі
-const magOf = { magpm: 'pistol', magtt: 'tt', magmp5: 'mp5', magak: 'ak', magsvd: 'svd', drumppsh: 'ppsh', magborz: 'borz', magakm: 'akm', magsaiga: 'saiga', maguzi: 'uzi', magglock: 'glock', magvss: 'vss', ...ARMORY_MAGS }, BIG = () => akMag(0.27, '#2b2d2a');
 const middle = (l) => { const bb = new THREE.Box3(); for (const g of l) { g.computeBoundingBox(); bb.union(g.boundingBox); } return bb; };
-for (const [id, parts] of [...Object.entries(magOf).map(([m, gun]) => [m, () => MODELS[gun]().filter((g) => g.userData.part === 'mag')]), ['bigmag', BIG], ['drumhrab', DRUM75]]) MODELS[id] = () => { const l = parts(), c = middle(l).getCenter(new THREE.Vector3()); return l.map((g) => { g.userData = {}; return g.translate(-c.x, -c.y, -c.z); }); };
+Object.assign(MODELS, KITS); // готові моделі замість складених
+for (const id of Object.keys(MAGS)) MODELS[id] = () => { const l = magParts(id), c = middle(l).getCenter(new THREE.Vector3()); return l.map((g) => { g.userData = {}; return g.translate(-c.x, -c.y, -c.z); }); };
 /** Чужий магазин на місці рідного. */
-const magIn = (mag, gun) => geoOf(`${mag}-in-${GUN[gun].well ? gun : ''}`, () => { const l = mag === 'bigmag' ? BIG() : mag === 'drumhrab' ? DRUM75() : MODELS[magOf[mag]]().filter((g) => g.userData.part === 'mag'), w = GUN[gun].well; return l.map((g) => { g.userData = { ...g.userData, part: undefined }; return w ? g.translate(...w) : g; }); });
+const magIn = (mag, gun) => { const w = GUN[gun].well, away = w && (HOME[mag] ?? MAGS[mag].fits[0]) !== gun; return geoOf(`${mag}-in-${away ? gun : ''}`, () => magParts(mag).map((g) => { g.userData = { ...g.userData, part: undefined }; return away ? g.translate(...w) : g; })); };
 /** Верхній набій, який видно в магазині; порожній його не має. */
-const topRound = (id) => geoOf(`${id}-top`, () => { const bb = middle(MODELS[id]()), [r, l] = { ammo9: [0.0046, 0.024], ammo25: [0.0044, 0.03], ammo545: [0.0048, 0.048], ammo762: [0.0058, 0.06], ammo39: [0.0056, 0.042], ammo939: [0.0058, 0.044], ammo12: [0.0094, 0.052], ammo127: [0.0085, 0.09], dowels: [0.0016, 0.036] }[ITEMS[id].ammo], z = id === 'bigmag' || id === 'magak' ? bb.min.z + 0.052 : (bb.min.z + bb.max.z) / 2; return shellRound(0, bb.max.y - 0.0005, id === 'magpm' || id === 'magtt' ? bb.min.z + 0.014 : z, r, l, H); });
+const topRound = (id) => geoOf(`${id}-top`, () => { const bb = middle(MODELS[id]()), a = ITEMS[id].ammo; if (!ROUND[a] && a !== 'ammo12') return [b('matte', 0.004, 0.002, 0.02, BLACK, [0, bb.max.y, 0])]; const [r, l] = a === 'ammo12' ? [0.0094, 0.052] : [ROUND[a][0] * 0.88, ROUND[a][1]], flat = bb.max.y - bb.min.y < 0.06, z = /^(short|mag|big)ak$|^bigmag$/.test(id) ? bb.min.z + 0.052 : /^(mag|ext)(pm|aps|tt|glock|glock20|colt|seven|deagle)$|^drumglock$/.test(id) ? bb.min.z + 0.018 : (bb.min.z + bb.max.z) / 2; return shellRound(0, bb.max.y - 0.0005 - (flat ? 0.01 : 0), z, r, l, H); });
 export const itemParts = (id) => MODELS[id]();
 export const itemGeo = (id) => geoOf(id, MODELS[id]);
 /** Каністра без кришки: на її місці темна шийка. LID_AT: де в неї кришка. */
 export const LID_AT = { jerrycan: [0, 0.45, -0.125], motoroil: [-0.055, 0.236, 0], coolant: [-0.045, 0.244, 0], watercan: [0, 0.352, -0.08] };
 const bareGeo = (id) => geoOf(`${id}-bare`, () => { const [x, y, z] = LID_AT[id]; return [...MODELS[id]().flat(9).filter((g) => g.userData.part !== 'lid'), P('matte', cyl(0.017, 0.019, 0.026, 22), '#26282a', [x, y - 0.004, z]), P('matte', cyl(0.0135, 0.0135, 0.001, 20), '#020202', [x, y + 0.0095, z])]; });
 /** Геометрія за рухомими частинами: { body, mag, bolt, barrel… }. */
-const moving = {}, partsOf = (id) => (moving[id] ??= (() => { const by = {}; for (const g of itemParts(id)) (by[g.userData.part ?? 'body'] ??= []).push(g); return Object.fromEntries(Object.entries(by).map(([k, l]) => [k, merge(l)])); })());
+const moving = {}, partsOf = (id) => (moving[id] ??= (() => { const by = {}; const back = ITEMS[id].att?.includes('stock') && GUN[id].stock ? GUN[id].stock[1] - 0.008 : 9, l = itemParts(id), own = l.some((g) => g.userData.part === 'stock'); const end = ITEMS[id].att?.includes('muzzle') ? GUN[id].muzzle[1] + 0.004 : -9; for (const g of l) { if (!g.userData.part) { g.computeBoundingBox(); if (!own && g.boundingBox.min.z > back) g.userData.part = 'stock'; else if (g.boundingBox.max.z < end) g.userData.part = 'tip'; } (by[g.userData.part ?? 'body'] ??= []).push(g); } return Object.fromEntries(Object.entries(by).map(([k, l]) => [k, merge(l)])); })());
 // Частини, які можна замінити: приклад і магазин
 function split(id) {
   if (!['ak', 'akm', 'mp5'].includes(id)) return null; const ak = id !== 'mp5';
   return { stock: geoOf(`${ak ? 'ak' : id}-stock`, ak ? () => [pr('wood', [[0.12, 0.044], [0.12, 0.002], [0.2, -0.018], [0.33, -0.068], [0.345, -0.062], [0.345, 0.034], [0.33, 0.04], [0.2, 0.046]], 0.036, WOOD, 0, 0.01), b('metal', 0.037, 0.1, 0.006, STEEL, [0, -0.013, 0.346], undefined, undefined, 0.002), P('metal', torus(0.009, 0.002, 14), STEEL, [0, -0.052, 0.25])] : () => [pr('matte', [[0.13, 0.05], [0.13, 0.008], [0.2, -0.006], [0.34, -0.055], [0.352, -0.05], [0.352, 0.044], [0.2, 0.055]], 0.034, BLACK, 0, 0.009), b('matte', 0.036, 0.105, 0.01, '#0d0d0d', [0, -0.004, 0.355], undefined, undefined, 0.003)]),
-    muzzle: geoOf(`${id}-muzzle`, id === 'akm' ? () => [tube(0.0115, -0.598, -0.64, 0.026, DARK), pr('metal', [[-0.638, 0.0375], [-0.638, 0.0145], [-0.668, 0.0145]], 0.021, DARK, 0, 0.002), tube(0.0055, -0.6395, -0.641, 0.026, '#060606', 'matte')] : id === 'ak' ? () => [tube(0.0125, -0.6, -0.672, 0.026, DARK), ...ribs(2, (i) => [b('metal', 0.0265, 0.011, 0.014, BLACK, [0, 0.026, -0.63 - i * 0.022])])] : () => [tube(0.0105, -0.46, -0.482, 0.034, DARK), ...ribs(3, (i) => [b('metal', 0.022, 0.003, 0.006, BLACK, [0, 0.034 + (i - 1) * 0.006, -0.472])])]) };
+    muzzle: geoOf(`${id}-muzzle`, id === 'ak47' ? () => [tube(0.0112, -0.598, -0.618, 0.026, DARK), tube(0.0055, -0.6175, -0.6185, 0.026, '#060606', 'matte')] : id === 'akm' ? () => [tube(0.0115, -0.598, -0.64, 0.026, DARK), pr('metal', [[-0.638, 0.0375], [-0.638, 0.0145], [-0.668, 0.0145]], 0.021, DARK, 0, 0.002), tube(0.0055, -0.6395, -0.641, 0.026, '#060606', 'matte')] : id === 'ak' ? () => [tube(0.0125, -0.6, -0.672, 0.026, DARK), ...ribs(2, (i) => [b('metal', 0.0265, 0.011, 0.014, BLACK, [0, 0.026, -0.63 - i * 0.022])])] : () => [tube(0.0105, -0.46, -0.482, 0.034, DARK), ...ribs(3, (i) => [b('metal', 0.022, 0.003, 0.006, BLACK, [0, 0.034 + (i - 1) * 0.006, -0.472])])]) };
 }
 
 /** Кілька набоїв лежать розсипом, стільки, скільки їх є; від шести це вже коробка. */
-export const looseCount = (it) => (ITEMS[it.item].kind === 'ammo' && it.item !== 'bolt' && it.count < 6 ? it.count : 0);
-const LOOSE = { ammo9: [0.0055, 0.024], ammo762: [0.0062, 0.05], ammo545: [0.0052, 0.042], ammo25: [0.0052, 0.03], ammo39: [0.0058, 0.036], ammo939: [0.006, 0.038], ammo127: [0.0085, 0.08], gren40: [0.0195, 0.05], dowels: [0.0026, 0.04] }, SPOT = [[0, 0, 0.1], [0.02, 0.008, -0.25], [-0.021, 0.004, 0.35], [0.041, -0.006, 0.15], [-0.042, -0.005, -0.3]];
-const looseGeo = (id, n) => geoOf(`${id}-${n}`, () => SPOT.slice(0, n).flatMap(([x, z, a]) => (id === 'ammo12' ? [P('matte', cyl(0.0095, 0.0095, 0.045, 14), '#a0281e', [0, 0.0095, -0.006], [H, 0, 0]), P('metal', cyl(0.01, 0.01, 0.014, 14), BRASS, [0, 0.01, 0.021], [H, 0, 0])] : shellRound(0, LOOSE[id][0], 0, ...LOOSE[id], H)).map((g) => g.rotateY(a).translate(x * (id === 'gren40' ? 2.1 : id === 'ammo12' ? 1.15 : 0.8), 0, z))));
+export const looseCount = (it) => (ITEMS[it.item].kind === 'ammo' && it.item !== 'bolt' && it.item !== 'rocket' && it.count < 6 ? it.count : 0);
+const SPOT = [[0, 0, 0.1], [0.02, 0.008, -0.25], [-0.021, 0.004, 0.35], [0.041, -0.006, 0.15], [-0.042, -0.005, -0.3]];
+const looseGeo = (id, n) => geoOf(`${id}-${n}`, () => { const wide = ITEMS[id].base === 'gren40' ? 2.1 : ITEMS[id].blast ? 1.5 : ['ammo12', 'ammo127', 'ammo145'].includes(ITEMS[id].base ?? id) ? 1.25 : 0.8; return SPOT.slice(0, n).flatMap(([x, z, a]) => looseRound(id).map((g) => g.rotateY(a).translate(x * wide, 0, z))); });
 
 /* Де на одязі висять модулі: [кістка, x, y, z, поворот навколо y, розмір] у координатах кістки (груди й голова: див. wardrobe.js), перед це -z. */
 const CHEST = 1.24, PI = Math.PI;
@@ -345,7 +328,7 @@ export function magMouth(key, geo, ammo) {
   const all = [], parts = []; for (const [a, b, m] of groups) { const from = all.length; for (const i of keep.slice(a, b)) if (lid.isEmpty() || !inside(i)) all.push(i, i + 1, i + 2); parts.push([from, all.length - from, m]); }
   const open = new THREE.BufferGeometry(); for (const [name, a] of Object.entries(src.attributes)) { const k = a.itemSize, out = new a.array.constructor(all.length * k); all.forEach((q, i) => { for (let c = 0; c < k; c++) out[i * k + c] = a.array[q * k + c]; }); open.setAttribute(name, new THREE.BufferAttribute(out, k, a.normalized)); }
   for (const g of parts) open.addGroup(...g); if (lid.isEmpty()) lid.copy(bb);
-  const root = new THREE.Group(), [r0, l0] = LOOSE[ammo] ?? [0.0095, 0.058], top = bb.max.y, w = Math.min(lid.max.x - lid.min.x, 0.032) - 0.003, l = Math.min(lid.max.z - lid.min.z, 0.075) - 0.004, cx = (lid.min.x + lid.max.x) / 2, cz = (lid.min.z + lid.max.z) / 2, add = (g, m, p) => { const q = new THREE.Mesh(g, m); q.position.set(...p); root.add(q); return q; };
+  const root = new THREE.Group(), [r0, l0] = ROUND[ammo] ?? [0.0095, 0.058], top = bb.max.y, w = Math.min(lid.max.x - lid.min.x, 0.032) - 0.003, l = Math.min(lid.max.z - lid.min.z, 0.075) - 0.004, cx = (lid.min.x + lid.max.x) / 2, cz = (lid.min.z + lid.max.z) / 2, add = (g, m, p) => { const q = new THREE.Mesh(g, m); q.position.set(...p); root.add(q); return q; };
   const pit = (MOUTHS.pit ??= new THREE.MeshLambertMaterial({ color: '#1b1b19', side: THREE.BackSide })), steel = (MOUTHS.steel ??= new THREE.MeshStandardMaterial({ color: '#5a5e60', metalness: 0.7, roughness: 0.42 })), plate = (MOUTHS.plate ??= new THREE.MeshLambertMaterial({ color: '#8d4a2c' }));
   add(new THREE.BoxGeometry(w, DEEP, l), pit, [cx, top - DEEP / 2 - 0.0005, cz]);
   for (const q of [-1, 1]) { add(new THREE.BoxGeometry(0.0032, 0.006, l + 0.004), steel, [cx + q * (w / 2 + 0.0004), top - 0.002, cz]); add(new THREE.BoxGeometry(w * 0.17, 0.0014, l * 0.5), steel, [cx + q * w * 0.4, top + 0.0004, cz + l * 0.2]); add(new THREE.BoxGeometry(w + 0.003, 0.006, 0.0028), steel, [cx, top - 0.002, cz + q * (l / 2 + 0.0004)]); }
@@ -360,6 +343,7 @@ export function magMouth(key, geo, ammo) {
 
 /** Модель предмета з усіма модифікаціями. */
 const SCREEN = { seeker: [0.056, 0.0312, -0.026], oracle: [0.074, 0.0332, -0.022], spectro: [0.084, 0.0332, -0.018] }; // бік, висота, зсув екрана
+const hide = (g, name) => { const q = g.getObjectByName(name); if (q) q.visible = false; };
 export function itemModel(it) {
   const id = it.item, d = ITEMS[id], g = new THREE.Group(), add = (geo, mat = MATS) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; g.add(q); return q; };
   if (d.kind === 'wear') {
@@ -374,11 +358,12 @@ if (wearBone(id)) { const w = wearMesh(id); for (const q of wornMods(it)) w.add(
   if (d.load === 'mag' && !it.att?.mag) { const q = g.getObjectByName('mag'); if (q) q.visible = false; }
   const G = gunOf(it), s = split(id), A = it.att ?? {};
   if (s) { if (!A.stock) add(s.stock); if (!A.muzzle) add(s.muzzle); }
+  if (A.stock) hide(g, 'stock'); if (A.muzzle) hide(g, 'tip'); if (A.optic) hide(g, 'irons');
   if (G) for (const [slot, a] of Object.entries(A)) {
     if (!a) continue;
-    if (slot === 'mag') { const own = NATIVE[id]; if (own ? a.item === own : a.item !== 'bigmag') continue; const m = g.getObjectByName('mag'); if (m) m.geometry = magIn(a.item, id); continue; }
-    if (LEGO[a.item]) { add(geoOf(`${a.item}-on`, LEGO[a.item])); continue; }
-    const at = G[slot]; if (!at) continue; const q = add(itemGeo(a.item)); q.position.set(slot === 'side' ? -0.0235 : 0, at[0], at[1]); if (slot === 'side') q.rotation.z = -H;
+    if (slot === 'mag') { if (a.item === NATIVE[id]) continue; const m = g.getObjectByName('mag'); if (m) m.geometry = magIn(a.item, id); continue; }
+    if (slot === 'gripm') { const q = add(itemGeo(a.item)), o = G.grip ?? [0, 0]; q.position.set(0, ...o); continue; }
+    const at = G[slot]; if (!Array.isArray(at)) continue; const q = add(itemGeo(a.item)); q.position.set(slot === 'side' ? -0.0235 : 0, at[0], at[1]); if (slot === 'side') q.rotation.z = -H;
   }
   return g;
 }
@@ -413,7 +398,7 @@ export class Icons {
   get(it) {
     const key = itemKey(it); if (this.cache[key]) return this.cache[key];
     const id = it.item, d = ITEMS[id], [w, h] = d.size, m = itemModel(it), p = new THREE.Group(); p.add(m); this.scene.add(p);
-    if (SUNDRY_POSE[id]) p.rotation.set(...SUNDRY_POSE[id]); else if (d.kind === 'weapon' || (d.kind === 'att' && id !== 'grip')) { if (id === 'crossbow') p.rotation.set(0.85, H, 0, 'XYZ'); else if (upright(id)) p.rotation.set(0, H, H, 'ZYX'); else p.rotation.set(0.1, H, 0); }
+    if (SUNDRY_POSE[id]) p.rotation.set(...SUNDRY_POSE[id]); else if (d.kind === 'weapon' || (d.kind === 'att' && id !== 'grip')) { if (id === 'xbow') p.rotation.set(0.85, H, 0, 'XYZ'); else if (upright(id)) p.rotation.set(0, H, H, 'ZYX'); else p.rotation.set(0.1, H, 0); }
     else if (id === 'grip' || d.cap) p.rotation.set(0, H * 0.8, 0);
     else if (d.slots?.[0] === 'back') p.rotation.set(0.15, 0.4, 0);
     else if (d.slots?.[0] === 'head' || d.slots?.[0] === 'face') p.rotation.set(0.12, Math.PI - 0.55, 0);

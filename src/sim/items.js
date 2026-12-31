@@ -1,6 +1,6 @@
 import { HOUSEHOLD, HOUSE_LOOT } from './homeware.js';
 import { FOODS, FOOD_LOOT } from './foods.js';
-import { ARMORY, ARMORY_LOOT, EXTRA_FITS, LEGO_ATT, SIDE } from './armory.js';
+import { ARMORY, ARMORY_LOOT, GUN_ATT, KINDS_OF_ROUND, SIDE, second, varieties } from './armory.js';
 import { rollBlood } from './health.js';
 import { TRAPITEMS, TRAPLOOT } from './trapdata.js';
 import { DIVELOOT } from './divegear.js';
@@ -16,7 +16,7 @@ export const GEAR = {
   shoulder: 'Плече 1', shoulder2: 'Плече 2', holster: 'Кобура', melee: 'Піхви', carry: 'В руках',
 };
 export const ATT = {
-  gas: 'Газовий балон', ...LEGO_ATT,
+  gas: 'Газовий балон', ...GUN_ATT,
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
   gun1: 'Верхній тримач', gun2: 'Нижній тримач', gun3: 'Третій тримач', spare1: 'Запаска 1', spare2: 'Запаска 2', engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Водія', pass: 'Поруч', r1L: 'Заднє ліве', r1R: 'Заднє праве', r2L: '2 ряд ліве', r2R: '2 ряд праве', r3L: '3 ряд ліве', r3R: '3 ряд праве', r4L: '4 ряд ліве', r4R: '4 ряд праве',
   bag1: 'Сумка', bag2: 'Сумка', bag3: 'Сумка', bag4: 'Сумка', pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
@@ -29,90 +29,6 @@ export const ATT = {
 const LONG = ['shoulder', 'shoulder2'];
 
 export const ITEMS = {
-  // ---------- зброя ----------
-  // Ближній бій. grip: як тримати (knife вістрям уперед, one однією рукою, two обома, pole довгий держак, ним колють); wind: яка частка rate іде на замах
-  knife: { name: 'Мисливський ніж', kind: 'weapon', melee: true, grip: 'knife', sharp: true, size: [2, 1], slots: ['melee'], damage: 36, rate: 0.48, range: 1.75, noise: 2, tire: 4 },
-  bat: { name: 'Бита', kind: 'weapon', melee: true, grip: 'two', size: [5, 1], slots: ['melee', ...LONG], damage: 42, rate: 0.7, range: 2.2, noise: 6, tire: 6 },
-  axe: { name: 'Сокира', kind: 'weapon', melee: true, grip: 'two', sharp: true, size: [4, 2], slots: ['melee', ...LONG], damage: 58, rate: 0.8, range: 2.15, noise: 8, tire: 7, chop: true },
-  machete: { name: 'Мачете', kind: 'weapon', melee: true, grip: 'one', size: [4, 1], slots: ['melee'], damage: 50, rate: 0.56, range: 2.0, noise: 3, tire: 5, sharp: true },
-  hammer: { name: 'Молоток', kind: 'weapon', melee: true, grip: 'one', size: [3, 1], slots: ['melee'], damage: 40, rate: 0.52, range: 1.75, noise: 6, tire: 4 },
-  pan: { name: 'Сковорідка', kind: 'weapon', melee: true, grip: 'one', size: [4, 2], slots: ['melee'], damage: 38, rate: 0.62, range: 1.8, noise: 14, tire: 5, cook: true, cargo: [2, 2], only: ['food'] },
-  crowbar: { name: 'Монтировка', kind: 'weapon', melee: true, grip: 'two', size: [5, 1], slots: ['melee', ...LONG], damage: 48, rate: 0.68, range: 2.1, noise: 7, tire: 6 },
-  shovel: { name: 'Лопата', kind: 'weapon', melee: true, grip: 'two', size: [7, 2], slots: LONG, damage: 52, rate: 0.85, range: 2.5, noise: 8, tire: 7 },
-  sledge: { name: 'Кувалда', kind: 'weapon', melee: true, grip: 'two', size: [6, 2], slots: LONG, damage: 95, rate: 1.25, range: 2.2, noise: 14, tire: 14 },
-  fork: { name: 'Вила', kind: 'weapon', melee: true, grip: 'pole', size: [8, 2], slots: LONG, damage: 54, rate: 0.8, range: 2.75, noise: 4, tire: 6, sharp: true },
-  wrench: { name: 'Розвідний ключ', kind: 'weapon', melee: true, grip: 'one', size: [3, 1], slots: ['melee'], damage: 44, rate: 0.58, range: 1.75, noise: 7, tire: 5 },
-  pipe: { name: 'Обрізок труби', kind: 'weapon', melee: true, grip: 'two', size: [5, 1], slots: ['melee', ...LONG], damage: 46, rate: 0.7, range: 2.15, noise: 9, tire: 6 },
-  cleaver: { name: 'Сікач', kind: 'weapon', melee: true, grip: 'one', size: [3, 1], slots: ['melee'], damage: 46, rate: 0.55, range: 1.75, noise: 3, tire: 5, sharp: true },
-  sickle: { name: 'Серп', kind: 'weapon', melee: true, grip: 'one', size: [3, 2], slots: ['melee'], damage: 40, rate: 0.5, range: 1.8, noise: 2, tire: 4, sharp: true },
-  baton: { name: 'Гумовий кийок', kind: 'weapon', melee: true, grip: 'one', size: [4, 1], slots: ['melee'], damage: 34, rate: 0.42, range: 1.95, noise: 3, tire: 3 },
-  kukri: { name: 'Кукрі', kind: 'weapon', melee: true, grip: 'one', size: [3, 1], slots: ['melee'], damage: 54, rate: 0.52, range: 1.85, noise: 2, tire: 5, sharp: true },
-  saber: { name: 'Козацька шабля', kind: 'weapon', melee: true, grip: 'one', size: [6, 1], slots: ['melee', ...LONG], damage: 64, rate: 0.6, range: 2.35, noise: 3, tire: 6, sharp: true },
-  // саморобні
-  boneknife: { name: 'Кістяний ніж', kind: 'weapon', melee: true, grip: 'knife', size: [2, 1], slots: ['melee'], damage: 27, rate: 0.44, range: 1.65, noise: 2, tire: 3, sharp: true, brittle: true, wear: 3 },
-  club: { name: 'Дубина', kind: 'weapon', melee: true, grip: 'two', size: [5, 1], slots: ['melee', ...LONG], damage: 38, rate: 0.75, range: 2.15, noise: 6, tire: 6, brittle: true, wear: 2 },
-  shiv: { name: 'Заточка', kind: 'weapon', melee: true, grip: 'knife', size: [2, 1], slots: ['melee'], damage: 28, rate: 0.4, range: 1.65, noise: 2, tire: 3, sharp: true, brittle: true, wear: 3 },
-  nailbat: { name: 'Дрюк із цвяхами', kind: 'weapon', melee: true, grip: 'two', size: [5, 1], slots: ['melee', ...LONG], damage: 56, rate: 0.75, range: 2.2, noise: 7, tire: 7, brittle: true, wear: 3 },
-  sawclub: { name: 'Сокира з пилки', kind: 'weapon', melee: true, grip: 'two', size: [4, 2], slots: ['melee', ...LONG], damage: 50, rate: 0.8, range: 2.1, noise: 8, tire: 7, chop: true, sharp: true },
-  flint: { name: 'Кам\'яний ніж', kind: 'weapon', melee: true, grip: 'knife', size: [2, 1], slots: ['melee'], damage: 24, rate: 0.45, range: 1.6, noise: 2, tire: 3, sharp: true, brittle: true, wear: 4 },
-  stoneaxe: { name: 'Кам\'яна сокира', kind: 'weapon', melee: true, grip: 'two', size: [4, 2], slots: ['melee', ...LONG], damage: 44, rate: 0.85, range: 2.1, noise: 8, tire: 7, chop: true, brittle: true, wear: 2.5 },
-  spear: { name: 'Спис', kind: 'weapon', melee: true, grip: 'pole', size: [8, 1], slots: LONG, damage: 50, rate: 0.75, range: 2.9, noise: 3, tire: 5, sharp: true, brittle: true, wear: 3 },
-  // Вогнепальна. load: як перезаряджати (рухи рук у motions.js)
-  pistol: { name: 'ПМ', kind: 'weapon', size: [3, 2], slots: ['holster'], damage: 36, mag: 8, rate: 0.17, spread: 1.0, reload: 1.7, ammo: 'ammo9', noise: 48, speed: 315, kick: 1.3, load: 'mag', att: ['mag', 'muzzle', 'under'] },
-  mp5: { name: 'MP5', kind: 'weapon', modes: ['auto', 'burst', 'single'], size: [5, 2], slots: LONG, damage: 31, mag: 30, rate: 0.078, auto: true, spread: 0.85, reload: 2.2, ammo: 'ammo9', noise: 52, speed: 400, kick: 0.6, load: 'mag', att: ['optic', 'muzzle', 'under', 'mag', 'stock'] },
-  shotgun: { name: 'ІЖ-43', kind: 'weapon', size: [7, 2], slots: LONG, damage: 17, pellets: 9, mag: 2, rate: 0.35, spread: 3.4, reload: 2.6, ammo: 'ammo12', noise: 75, kick: 4, fixedSpread: true, load: 'break', att: ['under'] },
-  rifle: { name: 'Гвинтівка Мосіна', kind: 'weapon', size: [8, 2], slots: LONG, damage: 115, mag: 5, rate: 1.35, spread: 0.15, reload: 3.0, ammo: 'ammo762', noise: 90, speed: 850, kick: 3.6, load: 'bolt', att: ['optic', 'muzzle'] },
-  ak: { name: 'АК-74', kind: 'weapon', size: [6, 2], slots: LONG, damage: 44, mag: 30, rate: 0.1, auto: true, spread: 0.8, reload: 2.4, ammo: 'ammo545', noise: 78, speed: 900, kick: 0.95, load: 'mag', att: ['optic', 'muzzle', 'under', 'mag', 'stock'] },
-  svd: { name: 'СВД', kind: 'weapon', size: [8, 2], slots: LONG, damage: 88, mag: 10, rate: 0.32, spread: 0.2, reload: 2.7, ammo: 'ammo762', noise: 90, speed: 830, kick: 2.6, load: 'mag', att: ['optic', 'muzzle', 'mag', 'stock'] },
-
-  tt: { name: 'ТТ', kind: 'weapon', size: [3, 2], slots: ['holster'], damage: 42, mag: 8, rate: 0.19, spread: 0.9, reload: 1.8, ammo: 'ammo25', noise: 56, speed: 420, kick: 1.7, load: 'mag', att: ['mag'] },
-  cobalt: { name: 'Револьвер «Кобальт»', kind: 'weapon', size: [3, 2], slots: ['holster'], damage: 40, mag: 6, rate: 0.3, spread: 0.8, reload: 2.8, ammo: 'ammo9', noise: 50, speed: 260, kick: 1.9, load: 'drum', tough: 0.3 },
-  ppsh: { name: 'ППШ-41', kind: 'weapon', size: [6, 2], slots: LONG, damage: 34, mag: 71, rate: 0.066, auto: true, spread: 1.15, reload: 3.4, ammo: 'ammo25', noise: 64, speed: 480, kick: 0.7, load: 'mag', att: ['mag'] },
-  aksu: { name: 'АКС-74У', kind: 'weapon', size: [5, 2], slots: LONG, damage: 40, mag: 30, rate: 0.092, auto: true, spread: 1.25, reload: 2.3, ammo: 'ammo545', noise: 84, speed: 735, kick: 1.15, att: ['optic', 'under', 'mag'], load: 'mag' },
-  pump: { name: 'Форт-500', kind: 'weapon', size: [7, 2], slots: LONG, damage: 16, pellets: 9, mag: 6, rate: 0.75, spread: 2.9, reload: 3.6, ammo: 'ammo12', noise: 75, kick: 3.6, fixedSpread: true, load: 'shells' },
-  akm: { name: 'АКМ', kind: 'weapon', size: [6, 2], slots: LONG, damage: 54, mag: 30, rate: 0.105, auto: true, spread: 0.95, reload: 2.5, ammo: 'ammo39', noise: 84, speed: 715, kick: 1.35, load: 'mag', att: ['optic', 'muzzle', 'under', 'mag', 'stock'] },
-  sks: { name: 'СКС', kind: 'weapon', size: [7, 2], slots: LONG, damage: 58, mag: 10, rate: 0.24, spread: 0.45, reload: 3.0, ammo: 'ammo39', noise: 84, speed: 735, kick: 1.7, load: 'bolt', self: true, att: ['optic', 'muzzle'] },
-  saiga: { name: 'Сайга-12', kind: 'weapon', size: [6, 2], slots: LONG, damage: 15, pellets: 9, mag: 8, rate: 0.3, spread: 3.6, reload: 2.7, ammo: 'ammo12', noise: 76, kick: 3.4, fixedSpread: true, load: 'mag', att: ['optic', 'mag'] },
-  uzi: { name: 'Узі', kind: 'weapon', size: [4, 2], slots: ['holster', ...LONG], damage: 30, mag: 25, rate: 0.082, auto: true, spread: 1.35, reload: 2.0, ammo: 'ammo9', noise: 50, speed: 400, kick: 0.8, load: 'mag', att: ['muzzle', 'mag'] },
-  glock: { name: 'Ґлок 17', kind: 'weapon', size: [3, 2], slots: ['holster'], damage: 35, mag: 17, rate: 0.15, spread: 0.85, reload: 1.6, ammo: 'ammo9', noise: 48, speed: 350, kick: 1.1, load: 'mag', tough: 0.5, att: ['mag', 'muzzle', 'under'] },
-  vss: { name: 'ВСС «Вінторез»', kind: 'weapon', size: [6, 2], slots: LONG, damage: 66, mag: 10, rate: 0.09, auto: true, modes: ['single', 'auto'], spread: 0.35, reload: 2.4, ammo: 'ammo939', noise: 13, speed: 295, kick: 0.8, hush: true, load: 'mag', att: ['optic', 'mag'] },
-  // саморобні: wear множить знос, tough менший за 1 означає, що клинить рідше, більший: частіше
-  sawnoff: { name: 'Обріз ІЖ-43', kind: 'weapon', size: [4, 2], slots: ['holster', ...LONG], damage: 16, pellets: 9, mag: 2, rate: 0.3, spread: 6.5, reload: 2.4, ammo: 'ammo12', noise: 80, kick: 5.5, fixedSpread: true, load: 'break' },
-  mosincut: { name: 'Обріз Мосіна', kind: 'weapon', size: [4, 2], slots: ['holster', ...LONG], damage: 98, mag: 5, rate: 1.25, spread: 1.3, reload: 3.0, ammo: 'ammo762', noise: 96, speed: 640, kick: 5.2, load: 'bolt' },
-  pipegun: { name: 'Самопал', kind: 'weapon', size: [3, 2], slots: ['holster'], damage: 13, pellets: 8, mag: 1, rate: 0.5, spread: 6, reload: 2.3, ammo: 'ammo12', noise: 72, kick: 5, fixedSpread: true, load: 'break', wear: 5, tough: 1.6 },
-  pipeshot: { name: 'Саморобна рушниця', kind: 'weapon', size: [7, 2], slots: LONG, damage: 15, pellets: 9, mag: 1, rate: 0.5, spread: 3.8, reload: 2.5, ammo: 'ammo12', noise: 74, kick: 4.4, fixedSpread: true, load: 'break', wear: 4, tough: 1.5 },
-  borz: { name: 'Саморобний ПП', kind: 'weapon', size: [5, 2], slots: LONG, damage: 28, mag: 24, rate: 0.075, auto: true, spread: 1.9, reload: 2.6, ammo: 'ammo9', noise: 56, speed: 330, kick: 1.0, load: 'mag', wear: 3, tough: 2, att: ['mag'] },
-  crossbow: { name: 'Саморобний арбалет', kind: 'weapon', size: [6, 4], slots: LONG, damage: 85, mag: 1, rate: 0.6, spread: 0.5, reload: 3.2, ammo: 'bolt', noise: 5, speed: 75, zero: 25, far: 130, kick: 0.8, load: 'string', wear: 1.5, tough: 0, silent: true },
-
-  // ---------- модифікації: множники до характеристик ----------
-  reddot: { name: 'Коліматор', kind: 'att', att: 'optic', fits: ['ak', 'akm', 'aksu', 'mp5', 'rifle', 'svd', 'sks', 'saiga', 'vss'], size: [2, 1], mod: { spread: 0.8, zoom: 1.35 } },
-  scope: { name: 'Приціл ПСО 4×', kind: 'att', att: 'optic', fits: ['ak', 'akm', 'rifle', 'svd', 'sks', 'vss'], size: [3, 1], mod: { spread: 0.45, zoom: 4 } },
-  silencer: { name: 'Глушник', kind: 'att', att: 'muzzle', fits: ['pistol', 'glock', 'uzi', 'mp5', 'ak', 'akm', 'sks', 'rifle', 'svd'], size: [3, 1], mod: { noise: 0.2, damage: 0.93, kick: 0.9 }, hush: true },
-  // life: на скільки пострілів вистачить саморобки
-  bottlesil: { name: 'Глушник із пляшки', kind: 'att', att: 'muzzle', fits: ['pistol', 'glock', 'uzi', 'mp5', 'ak', 'akm'], size: [2, 1], mod: { noise: 0.35, damage: 0.95, spread: 1.15 }, hush: true, life: 25 },
-  pipesil: { name: 'Глушник із труби', kind: 'att', att: 'muzzle', fits: ['pistol', 'glock', 'uzi', 'mp5', 'ak', 'akm', 'sks', 'rifle', 'svd'], size: [3, 1], mod: { noise: 0.28, damage: 0.9, spread: 1.08 }, hush: true, life: 140 },
-  brake: { name: 'Дульне гальмо', kind: 'att', att: 'muzzle', fits: ['mp5', 'ak', 'akm', 'sks', 'rifle', 'svd'], size: [1, 1], mod: { kick: 0.62, noise: 1.1 } },
-  grip: { name: 'Передня ручка', kind: 'att', att: 'under', fits: ['mp5', 'ak', 'akm', 'aksu'], size: [1, 2], mod: { kick: 0.75, spread: 0.85 } },
-  gunlight: { name: 'Ліхтар на зброю', kind: 'att', att: 'under', fits: ['pistol', 'glock', 'mp5', 'ak', 'akm', 'aksu', 'shotgun'], size: [1, 1], mod: {}, light: true, beam: { lvl: 2, power: 30, range: 70, angle: 0.5, tint: '#fff4de', life: 1800 } },
-  gunlight2: { name: 'Тактичний ліхтар', kind: 'att', att: 'under', fits: ['pistol', 'glock', 'mp5', 'ak', 'akm', 'aksu', 'shotgun', 'saiga'], size: [2, 1], mod: {}, light: true, beam: { lvl: 3, power: 58, range: 110, angle: 0.44, tint: '#f1f6ff', life: 1500 } },
-  stock: { name: 'Тактичний приклад', kind: 'att', att: 'stock', fits: ['mp5', 'ak', 'akm', 'svd'], size: [3, 2], mod: { kick: 0.78, spread: 0.85 } },
-
-  // ---------- магазини ----------
-  // cap: скільки влазить. Поки магазин у зброї, набої рахує вона сама (it.ammo зброї), вийнятий носить їх із собою
-  magpm: { name: 'Магазин ПМ', kind: 'mag', att: 'mag', fits: ['pistol'], ammo: 'ammo9', cap: 8, size: [1, 1] },
-  magtt: { name: 'Магазин ТТ', kind: 'mag', att: 'mag', fits: ['tt'], ammo: 'ammo25', cap: 8, size: [1, 1] },
-  magmp5: { name: 'Магазин MP5', kind: 'mag', att: 'mag', fits: ['mp5'], ammo: 'ammo9', cap: 30, size: [1, 2] },
-  magak: { name: 'Магазин АК на 30', kind: 'mag', att: 'mag', fits: ['ak', 'aksu'], ammo: 'ammo545', cap: 30, size: [1, 2] },
-  bigmag: { name: 'Магазин РПК на 45', kind: 'mag', att: 'mag', fits: ['ak', 'aksu'], ammo: 'ammo545', cap: 45, size: [1, 3], mod: { reload: 1.1 } },
-  magsvd: { name: 'Магазин СВД', kind: 'mag', att: 'mag', fits: ['svd'], ammo: 'ammo762', cap: 10, size: [1, 1] },
-  drumppsh: { name: 'Диск ППШ', kind: 'mag', att: 'mag', fits: ['ppsh'], ammo: 'ammo25', cap: 71, size: [2, 2] },
-  magakm: { name: 'Магазин АКМ', kind: 'mag', att: 'mag', fits: ['akm'], ammo: 'ammo39', cap: 30, size: [1, 2] },
-  magsaiga: { name: 'Магазин Сайги', kind: 'mag', att: 'mag', fits: ['saiga'], ammo: 'ammo12', cap: 8, size: [1, 2] },
-  maguzi: { name: 'Магазин Узі', kind: 'mag', att: 'mag', fits: ['uzi'], ammo: 'ammo9', cap: 25, size: [1, 2] },
-  magglock: { name: 'Магазин Ґлока', kind: 'mag', att: 'mag', fits: ['glock'], ammo: 'ammo9', cap: 17, size: [1, 1] },
-  magvss: { name: 'Магазин ВСС', kind: 'mag', att: 'mag', fits: ['vss'], ammo: 'ammo939', cap: 10, size: [1, 1] },
-  magborz: { name: 'Саморобний магазин', kind: 'mag', att: 'mag', fits: ['borz'], ammo: 'ammo9', cap: 24, size: [1, 2] },
-
   // ---------- модулі на одяг ----------
   // att: гніздо без номера; only: які види речей туди влазять
   // cells: не сітка, а комірки: у кожну лягає одна річ будь-якого розміру
@@ -175,15 +91,6 @@ export const ITEMS = {
   pot: { name: 'Казан', kind: 'cookware', size: [3, 2], cargo: [3, 2], only: ['food'], cook: true, vol: 4, time: 2 },
   tinpot: { name: 'Казанок із бляшанок', kind: 'cookware', size: [2, 2], cargo: [2, 1], only: ['food'], cook: true, vol: 2, time: 2 },
 
-  // ---------- набої ----------
-  ammo9: { name: 'Набої 9×18', kind: 'ammo', stack: 50, size: [1, 1] },
-  ammo12: { name: 'Набої 12 калібру', kind: 'ammo', stack: 24, size: [1, 1] },
-  ammo762: { name: 'Набої 7,62×54', kind: 'ammo', stack: 30, size: [1, 1] },
-  ammo545: { name: 'Набої 5,45×39', kind: 'ammo', stack: 60, size: [1, 1] },
-  ammo25: { name: 'Набої 7,62×25', kind: 'ammo', stack: 50, size: [1, 1] },
-  ammo39: { name: 'Набої 7,62×39', kind: 'ammo', stack: 60, size: [1, 1] },
-  ammo939: { name: 'Набої 9×39', kind: 'ammo', stack: 40, size: [1, 1] },
-  bolt: { name: 'Арбалетні стріли', kind: 'ammo', stack: 10, size: [1, 2] },
 
   // ---------- їжа й медицина ----------
   apple: { name: 'Яблуко', kind: 'food', stack: 5, size: [1, 1], food: 14, water: 5, time: 1.3, dried: 'driedfruit' },
@@ -302,10 +209,9 @@ export const ITEMS = {
   roofbox: { name: 'Багажний бокс на дах', kind: 'box', size: [7, 3], slots: ['carry'], cargo: [10, 5], dim: [0.78, 0.36, 1.35] },
   jerrycan: { name: 'Каністра пального', kind: 'service', size: [3, 3], fluid: 'fuel', litres: 20, refill: true },
   toolbox: { name: 'Набір інструментів', kind: 'service', size: [3, 2], repair: 50, time: 5, uses: 3 },
-  ...WEARABLES, ...MODULES, ...WEARCARE,
+  ...WEARABLES, ...MODULES, ...WEARCARE, ...ARMORY,
 };
 
-Object.assign(ITEMS, ARMORY); for (const [id, l] of Object.entries(EXTRA_FITS)) ITEMS[id].fits = [...new Set([...ITEMS[id].fits, ...l])];
 export const FISTS = { name: 'Кулаки', kind: 'weapon', melee: true, damage: 18, rate: 0.5, range: 1.7, noise: 4, tire: 4 };
 
 /** Гостре: точиться каменем. */
@@ -338,11 +244,28 @@ export function weaponStats(it) {
     if (a && ITEMS[a.item].cap) s.mag = ITEMS[a.item].cap;
     const m = a && ITEMS[a.item].mod; if (!m) continue;
     for (const k of ['spread', 'kick', 'noise', 'damage', 'reload', 'speed']) if (m[k] && s[k]) s[k] *= m[k];
-    if (m.zoom) s.zoom = m.zoom;
+    if (m.zoom) s.zoom = m.zoom; if (m.more) s.mag += m.more;
   }
   return s;
 }
 
+/** Чим зараз заряджено магазин чи зброю: звичайними набоями або своїм видом (it.shell). */
+export const loadOf = (it) => it.shell ?? ITEMS[it.item].ammo;
+/** Що сталося зі зброєю через вид набоїв. */
+export function withRound(def, id) {
+  const a = ITEMS[id], K = KINDS_OF_ROUND[a?.round]; if (!K) return def; const slug = a.slug ? { pellets: undefined, fixedSpread: false, damage: a.slug, spread: Math.max(0.7, def.spread * 0.28), speed: 440, slug: true } : { damage: def.damage * K.dmg };
+  return { ...def, ...slug, speed: slug.speed ?? (def.speed && def.speed * K.speed), kick: def.kick * K.kick, round: a.round };
+}
+/** Режими вогню: автомати вміють одиночними, дехто ще й по три, а з підствольним є ще «Підствольний». */
+export const modesOf = (it) => { const d = ITEMS[it.item]; if (d.kind !== 'weapon' || d.melee) return null; const l = d.auto ? d.modes ?? ['auto', 'single'] : second(it, ITEMS) ? ['single'] : null; return l && second(it, ITEMS) ? [...l, 'under'] : l; };
+export const modeOf = (it) => { const m = modesOf(it); return m ? m[(it.mode ?? 0) % m.length] : null; };
+/** Другий ствол, якщо стріляють зараз саме з нього: { it, d }. */
+export const subOn = (it) => (it && modeOf(it) === 'under' ? second(it, ITEMS) : null);
+/** Зброя такою, як вона зараз вистрілить: режим, модулі, вид набоїв. */
+export function ready(it) {
+  const s = weaponStats(it), u = subOn(it); if (!u) return withRound(s, loadOf(it));
+  const G = u.d.gun; return withRound({ ...s, auto: false, pellets: undefined, fixedSpread: false, speed: undefined, silent: false, ...G, name: u.d.name, load: 'sub', sub: true }, u.it.shell ?? G.ammo);
+}
 /** Зброя, що живиться зі змінного магазина, і звичайний магазин до неї. */
 export const fed = (item) => ITEMS[item].load === 'mag';
 export const magFor = (item) => Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits[0] === item && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item) && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item));
@@ -359,63 +282,57 @@ export function fitsAtt(owner, slot, it) {
   if (owner.type && d.kind === 'box') return (rackFree(owner, slot) || owner.att[slot] === it) && !!rackFits(owner.type, slot, d);
   if (owner.type) return d.kind === 'part' && slot in owner.att && ITEMS[partFor(slot)] === d; // автомобіль
   if (ITEMS[owner.item].kind === 'wear') return !!ITEMS[owner.item].att?.includes(slot) && d.att === base && (base !== 'bag' || d.tier <= ITEMS[owner.item].tier);
-  if (ITEMS[owner.item].modular && ((slot === 'muzzle' && !owner.att.barrel) || (['under', 'side'].includes(slot) && !owner.att.guard))) return false; // нема на чому триматися
   return !!ITEMS[owner.item].att?.includes?.(slot) && ['att', 'mag'].includes(d.kind) && (d.att === slot || (slot === 'side' && SIDE.includes(it.item))) && d.fits.includes(owner.item);
 }
 
 // [предмет, вага, мін, макс]
 export const LOOT_TABLES = {
-  home: [ ['map', 3.5, 1, 1], ['compass', 1.5, 1, 1], ['tape', 5, 1, 2], ['pot', 4, 1, 1], ['bottle', 5, 1, 1], ['tin', 4, 1, 3], ['rope', 3, 1, 2], ['whetstone', 2, 1, 1], ['canteen', 1.5, 1, 1],
-    ['apple', 8, 1, 3], ['stew', 6, 1, 1], ['beans', 7, 1, 1], ['chocolate', 6, 1, 2], ['water', 10, 1, 1], ['cola', 7, 1, 2], ['bandage', 9, 1, 2], ['medkit', 1, 1, 1], ['pills', 2.5, 1, 2], ['painkillers', 5, 1, 3], ['charcoal', 4, 1, 3], ['vitamins', 4, 1, 3], ['iodine', 4, 1, 1], ['salts', 2, 1, 2], ['chlorine', 2, 2, 6], ['magpm', 2, 1, 1], ['matches', 6, 3, 10], ['wood', 3, 1, 2],
-    ['knife', 5, 1, 1], ['bat', 4, 1, 1], ['pistol', 4, 1, 1], ['pan', 5, 1, 1], ['hammer', 4, 1, 1], ['cobalt', 1.5, 1, 1], ['tt', 1.5, 1, 1], ['ammo25', 3, 6, 14], ['pump', 0.7, 1, 1], ['ammo9', 9, 6, 16], ['ammo12', 4, 2, 6], ['shotgun', 1.5, 1, 1],
-   
+  home: [['map', 3.5, 1, 1], ['compass', 1.5, 1, 1], ['tape', 5, 1, 2], ['pot', 4, 1, 1], ['bottle', 5, 1, 1], ['tin', 4, 1, 3], ['rope', 3, 1, 2], ['whetstone', 2, 1, 1], ['canteen', 1.5, 1, 1],
+    ['apple', 8, 1, 3], ['stew', 6, 1, 1], ['beans', 7, 1, 1], ['chocolate', 6, 1, 2], ['water', 10, 1, 1], ['cola', 7, 1, 2], ['bandage', 9, 1, 2], ['medkit', 1, 1, 1], ['pills', 2.5, 1, 2], ['painkillers', 5, 1, 3], ['charcoal', 4, 1, 3], ['vitamins', 4, 1, 3], ['iodine', 4, 1, 1], ['salts', 2, 1, 2], ['chlorine', 2, 2, 6], ['matches', 6, 3, 10], ['wood', 3, 1, 2],
   ],
-  shop: [ ['map', 5, 1, 1], ['compass', 2, 1, 1], ['tape', 5, 1, 2], ['pot', 3, 1, 1], ['rope', 3, 1, 2],
+  shop: [['map', 5, 1, 1], ['compass', 2, 1, 1], ['tape', 5, 1, 2], ['pot', 3, 1, 1], ['rope', 3, 1, 2],
     ['apple', 9, 1, 3], ['stew', 12, 1, 2], ['beans', 12, 1, 2], ['chocolate', 13, 1, 3], ['water', 18, 1, 1], ['cola', 15, 1, 2], ['bandage', 8, 1, 2], ['medkit', 3, 1, 1], ['pills', 3, 1, 2], ['painkillers', 5, 1, 3], ['charcoal', 5, 1, 4], ['vitamins', 6, 1, 4], ['salts', 5, 1, 2], ['chlorine', 6, 3, 10], ['iodine', 4, 1, 1], ['matches', 6, 4, 12],
   ],
   medical: [
     ['bandage', 16, 1, 4], ['medkit', 6, 1, 1], ['pills', 12, 1, 3], ['painkillers', 9, 1, 4], ['charcoal', 7, 1, 4], ['vitamins', 6, 1, 4], ['salts', 6, 1, 3], ['iodine', 9, 1, 1], ['tourniquet', 7, 1, 1], ['suture', 6, 1, 1], ['morphine', 4, 1, 1], ['adrenaline', 4, 1, 1], ['ivset', 10, 1, 2], ['bloodkit', 6, 1, 1], ['bloodbag', 7, 1, 1], ['saline', 8, 1, 1], ['bloodtest', 8, 1, 2], ['water', 4, 1, 1], ['matches', 2, 2, 6], ['wood', 3, 1, 2],
   ],
-  farm: [ ['whetstone', 5, 1, 1], ['rope', 6, 1, 3], ['tape', 4, 1, 2], ['pot', 3, 1, 1], ['gunoil', 2, 1, 1], ['canteen', 2, 1, 1], ['map', 1.5, 1, 1], ['compass', 1.5, 1, 1],
-    ['axe', 9, 1, 1], ['shovel', 6, 1, 1], ['fork', 6, 1, 1], ['machete', 4, 1, 1], ['hammer', 4, 1, 1], ['sledge', 2.5, 1, 1], ['pump', 1.5, 1, 1], ['sawnoff', 2, 1, 1], ['ppsh', 0.6, 1, 1], ['ammo25', 3, 8, 20], ['bolt', 3, 2, 5], ['wood', 9, 1, 3], ['cleankit', 2, 1, 1], ['knife', 5, 1, 1], ['apple', 7, 1, 3], ['shotgun', 6, 1, 1], ['ammo12', 11, 3, 8], ['rifle', 3, 1, 1], ['ammo762', 6, 4, 8], ['scope', 1, 1, 1],
+  farm: [['whetstone', 5, 1, 1], ['rope', 6, 1, 3], ['tape', 4, 1, 2], ['pot', 3, 1, 1], ['gunoil', 2, 1, 1], ['canteen', 2, 1, 1], ['map', 1.5, 1, 1], ['compass', 1.5, 1, 1],
+    ['wood', 9, 1, 3], ['cleankit', 2, 1, 1], ['apple', 7, 1, 3],
     ['jerrycan', 6, 1, 1], ['toolbox', 5, 1, 1], ['plug', 5, 1, 1], ['wheel', 4, 1, 1], ['battery', 3, 1, 1], ['scrap', 6, 1, 3], ['carb', 2, 1, 1], ['gen', 2, 1, 1], ['rad', 1.5, 1, 1], ['seat', 1.5, 1, 1],
   ],
-  garage: [ ['towrope', 4, 1, 1], ['tape', 12, 1, 3], ['gunoil', 3, 1, 1], ['whetstone', 3, 1, 1], ['rope', 5, 1, 2], ['map', 4, 1, 1], ['gunkit', 1, 1, 1],
-    ['crowbar', 9, 1, 1], ['hammer', 8, 1, 1], ['sledge', 4, 1, 1], ['jerrycan', 14, 1, 1], ['toolbox', 11, 1, 1], ['plug', 13, 1, 1], ['wheel', 13, 1, 1], ['battery', 11, 1, 1], ['bat', 5, 1, 1], ['cola', 6, 1, 1], ['bandage', 5, 1, 1], ['gunlight', 2, 1, 1],
+  garage: [['towrope', 4, 1, 1], ['tape', 12, 1, 3], ['gunoil', 3, 1, 1], ['whetstone', 3, 1, 1], ['rope', 5, 1, 2], ['map', 4, 1, 1], ['gunkit', 1, 1, 1],
+    ['jerrycan', 14, 1, 1], ['toolbox', 11, 1, 1], ['plug', 13, 1, 1], ['wheel', 13, 1, 1], ['battery', 11, 1, 1], ['cola', 6, 1, 1], ['bandage', 5, 1, 1],
     ['scrap', 15, 1, 4], ['engine', 4, 1, 1], ['carb', 8, 1, 1], ['gen', 8, 1, 1], ['rad', 6, 1, 1], ['door', 7, 1, 1], ['hood', 4, 1, 1], ['trunk', 4, 1, 1], ['seat', 5, 1, 1],
   ],
-  military: [ ['magpouch', 3, 1, 1], ['magpouch2', 4, 1, 1], ['magpouch3', 2, 1, 1], ['ammobag1', 2, 1, 1], ['ammobag2', 2, 1, 1], ['ammobag3', 1, 1, 1], ['medpouch', 3, 1, 1], ['utilpouch', 4, 1, 1], ['radio', 5, 1, 1], ['canteen', 5, 1, 1], ['compass', 4, 1, 1], ['map', 4, 1, 1], ['gunoil', 5, 1, 1], ['gunkit', 3, 1, 1],
-    ['ak', 7, 1, 1], ['aksu', 6, 1, 1], ['tt', 4, 1, 1], ['ppsh', 2.5, 1, 1], ['pump', 3, 1, 1], ['ammo25', 9, 12, 35], ['ammo12', 5, 4, 10], ['shovel', 3, 1, 1], ['mp5', 6, 1, 1], ['svd', 2.5, 1, 1], ['pistol', 5, 1, 1], ['ammo545', 15, 15, 40], ['ammo762', 8, 5, 14], ['ammo9', 9, 10, 26], ['medkit', 6, 1, 1], ['bandage', 6, 1, 3], ['stew', 5, 1, 2], ['cleankit', 5, 1, 1], ['pills', 2, 1, 2], ['tourniquet', 4, 1, 1], ['morphine', 3, 1, 2], ['adrenaline', 2, 1, 1], ['chlorine', 3, 4, 10], ['saline', 1.5, 1, 1], ['ivset', 2, 1, 1],
-    ['magak', 9, 1, 1], ['magmp5', 4, 1, 1], ['magsvd', 3, 1, 1], ['magpm', 4, 1, 1], ['magtt', 3, 1, 1], ['drumppsh', 2, 1, 1],
-    ['reddot', 4, 1, 1], ['scope', 3, 1, 1], ['silencer', 3.5, 1, 1], ['brake', 4, 1, 1], ['grip', 4, 1, 1], ['gunlight', 4, 1, 1], ['bigmag', 4, 1, 1], ['stock', 4, 1, 1],
-   
+  military: [['magpouch', 3, 1, 1], ['magpouch2', 4, 1, 1], ['magpouch3', 2, 1, 1], ['ammobag1', 2, 1, 1], ['ammobag2', 2, 1, 1], ['ammobag3', 1, 1, 1], ['medpouch', 3, 1, 1], ['utilpouch', 4, 1, 1], ['radio', 5, 1, 1], ['canteen', 5, 1, 1], ['compass', 4, 1, 1], ['map', 4, 1, 1], ['gunoil', 5, 1, 1], ['gunkit', 3, 1, 1],
+    ['medkit', 6, 1, 1], ['bandage', 6, 1, 3], ['stew', 5, 1, 2], ['cleankit', 5, 1, 1], ['pills', 2, 1, 2], ['tourniquet', 4, 1, 1], ['morphine', 3, 1, 2], ['adrenaline', 2, 1, 1], ['chlorine', 3, 4, 10], ['saline', 1.5, 1, 1], ['ivset', 2, 1, 1],
   ],
 };
 
 // Кишені й сумки зомбі: хто ким був, те й носить
 Object.assign(LOOT_TABLES, {
-  pockets: [['map', 1.5, 1, 1], ['compass', 1, 1, 1], ['tape', 2, 1, 1], ['matches', 9, 2, 8], ['chocolate', 6, 1, 1], ['apple', 4, 1, 2], ['cola', 4, 1, 1], ['bandage', 8, 1, 2], ['painkillers', 5, 1, 3], ['charcoal', 3, 1, 2], ['vitamins', 3, 1, 3], ['ammo9', 8, 2, 9], ['ammo12', 3, 1, 4], ['knife', 2, 1, 1], ['pistol', 0.8, 1, 1], ['magpm', 1.5, 1, 1], ['beans', 3, 1, 1], ['plug', 1.5, 1, 1], ['chlorine', 2, 2, 5]],
-  hunter: [['compass', 4, 1, 1], ['map', 3, 1, 1], ['canteen', 4, 1, 1], ['whetstone', 3, 1, 1], ['rope', 4, 1, 2], ['gunoil', 3, 1, 1], ['ammo12', 14, 2, 7], ['ammo762', 7, 2, 6], ['knife', 6, 1, 1], ['matches', 8, 3, 9], ['bolt', 3, 1, 4], ['stew', 6, 1, 1], ['bandage', 6, 1, 2], ['hide', 3, 1, 1], ['machete', 2, 1, 1], ['sawnoff', 1, 1, 1], ['water', 3, 1, 1]],
-  worker: [['tape', 9, 1, 2], ['rope', 4, 1, 1], ['scrap', 6, 1, 2], ['hammer', 5, 1, 1], ['plug', 5, 1, 1], ['matches', 8, 2, 8], ['beans', 5, 1, 1], ['cola', 4, 1, 1], ['bandage', 6, 1, 2], ['crowbar', 1.5, 1, 1], ['carb', 1, 1, 1], ['ammo9', 3, 2, 8]],
-  soldier: [['compass', 3, 1, 1], ['map', 3, 1, 1], ['canteen', 4, 1, 1], ['gunoil', 4, 1, 1], ['radio', 2, 1, 1], ['magpouch', 1, 1, 1], ['magpouch2', 1, 1, 1], ['ammobag1', 1, 1, 1], ['ammobag2', 0.6, 1, 1], ['ammo545', 16, 6, 24], ['magak', 7, 1, 1], ['ammo9', 5, 4, 12], ['ammo762', 5, 3, 8], ['ammo25', 4, 6, 16], ['bandage', 9, 1, 3], ['tourniquet', 5, 1, 1], ['morphine', 2, 1, 1], ['stew', 6, 1, 1], ['cleankit', 3, 1, 1], ['pistol', 2, 1, 1], ['magpm', 3, 1, 1], ['aksu', 0.7, 1, 1], ['reddot', 0.6, 1, 1], ['gunlight', 1, 1, 1], ['matches', 5, 3, 8]],
-  medic: [['bandage', 14, 1, 3], ['pills', 8, 1, 2], ['painkillers', 8, 1, 3], ['iodine', 7, 1, 1], ['tourniquet', 5, 1, 1], ['ivset', 5, 1, 1], ['bloodtest', 6, 1, 2], ['morphine', 3, 1, 1], ['saline', 3, 1, 1], ['suture', 2, 1, 1],],
+  pockets: [['map', 1.5, 1, 1], ['compass', 1, 1, 1], ['tape', 2, 1, 1], ['matches', 9, 2, 8], ['chocolate', 6, 1, 1], ['apple', 4, 1, 2], ['cola', 4, 1, 1], ['bandage', 8, 1, 2], ['painkillers', 5, 1, 3], ['charcoal', 3, 1, 2], ['vitamins', 3, 1, 3], ['beans', 3, 1, 1], ['plug', 1.5, 1, 1], ['chlorine', 2, 2, 5]],
+  hunter: [['compass', 4, 1, 1], ['map', 3, 1, 1], ['canteen', 4, 1, 1], ['whetstone', 3, 1, 1], ['rope', 4, 1, 2], ['gunoil', 3, 1, 1], ['matches', 8, 3, 9], ['stew', 6, 1, 1], ['bandage', 6, 1, 2], ['hide', 3, 1, 1], ['water', 3, 1, 1]],
+  worker: [['tape', 9, 1, 2], ['rope', 4, 1, 1], ['scrap', 6, 1, 2], ['plug', 5, 1, 1], ['matches', 8, 2, 8], ['beans', 5, 1, 1], ['cola', 4, 1, 1], ['bandage', 6, 1, 2], ['carb', 1, 1, 1]],
+  soldier: [['compass', 3, 1, 1], ['map', 3, 1, 1], ['canteen', 4, 1, 1], ['gunoil', 4, 1, 1], ['radio', 2, 1, 1], ['magpouch', 1, 1, 1], ['magpouch2', 1, 1, 1], ['ammobag1', 1, 1, 1], ['ammobag2', 0.6, 1, 1], ['bandage', 9, 1, 3], ['tourniquet', 5, 1, 1], ['morphine', 2, 1, 1], ['stew', 6, 1, 1], ['cleankit', 3, 1, 1], ['matches', 5, 3, 8]],
+  medic: [['bandage', 14, 1, 3], ['pills', 8, 1, 2], ['painkillers', 8, 1, 3], ['iodine', 7, 1, 1], ['tourniquet', 5, 1, 1], ['ivset', 5, 1, 1], ['bloodtest', 6, 1, 2], ['morphine', 3, 1, 1], ['saline', 3, 1, 1], ['suture', 2, 1, 1]],
   lab: [['bloodtest', 10, 1, 2], ['charcoal', 8, 1, 4], ['pills', 7, 1, 2], ['chlorine', 7, 3, 8], ['adrenaline', 4, 1, 1], ['salts', 5, 1, 2], ['saline', 3, 1, 1], ['vitamins', 5, 1, 3]],
 });
 // Пізніше додані речі: [річ, вага, мін, макс] у вже готові таблиці
 for (const [t, rows] of Object.entries({
-  home: [['lighter', 5, 1, 1], ['alarm', 4, 1, 1], ['harmonica', 1.5, 1, 1], ['cloth', 6, 1, 4], ['nails', 3, 4, 12], ['cleaver', 3, 1, 1], ['baton', 0.6, 1, 1], ['saber', 0.3, 1, 1], ['radio', 0.7, 1, 1], ['glock', 0.6, 1, 1]],
-  shop: [['lighter', 8, 1, 1], ['alarm', 2, 1, 1], ['cloth', 3, 1, 4], ['cleaver', 3, 1, 1], ['harmonica', 1, 1, 1]],
+  home: [['lighter', 5, 1, 1], ['alarm', 4, 1, 1], ['harmonica', 1.5, 1, 1], ['cloth', 6, 1, 4], ['nails', 3, 4, 12], ['radio', 0.7, 1, 1]],
+  shop: [['lighter', 8, 1, 1], ['alarm', 2, 1, 1], ['cloth', 3, 1, 4], ['harmonica', 1, 1, 1]],
   medical: [['cloth', 4, 1, 3]],
-  farm: [['nails', 7, 4, 16], ['wire', 5, 1, 3], ['board', 6, 1, 2], ['sickle', 6, 1, 1], ['cloth', 3, 1, 3], ['grill', 2, 1, 1], ['sks', 0.8, 1, 1], ['ammo39', 4, 4, 14], ['mosincut', 0.7, 1, 1], ['tanned', 2, 1, 1]],
-  garage: [['wrench', 8, 1, 1], ['pipe', 7, 1, 1], ['nails', 7, 6, 20], ['wire', 9, 1, 4], ['board', 4, 1, 2], ['glue', 3, 1, 1], ['flare', 4, 1, 1], ['lighter', 3, 1, 1], ['grill', 2, 1, 1]],
-  military: [['akm', 2.6, 1, 1], ['magakm', 5, 1, 1], ['ammo39', 12, 10, 30], ['sks', 2.4, 1, 1], ['saiga', 1.4, 1, 1], ['magsaiga', 2.4, 1, 1], ['uzi', 1, 1, 1], ['maguzi', 1.6, 1, 1], ['glock', 1.6, 1, 1], ['magglock', 2.4, 1, 1], ['vss', 0.6, 1, 1], ['magvss', 1.2, 1, 1], ['ammo939', 3.4, 6, 16], ['flare', 6, 1, 1], ['kukri', 1.4, 1, 1], ['baton', 1.6, 1, 1], ['powder', 2, 1, 3]],
-  pockets: [['lighter', 6, 1, 1], ['harmonica', 0.8, 1, 1], ['cloth', 3, 1, 2]], hunter: [['flare', 3, 1, 1], ['ammo39', 6, 3, 9], ['kukri', 1, 1, 1], ['jerky', 4, 1, 3], ['lighter', 4, 1, 1]], worker: [['wrench', 5, 1, 1], ['nails', 6, 4, 12], ['wire', 5, 1, 2], ['lighter', 4, 1, 1]],
-  soldier: [['ammo39', 9, 6, 20], ['magakm', 4, 1, 1], ['flare', 4, 1, 1], ['ammo939', 2, 4, 10], ['magglock', 1, 1, 1], ['baton', 1, 1, 1], ['akm', 0.5, 1, 1]],
+  farm: [['nails', 7, 4, 16], ['wire', 5, 1, 3], ['board', 6, 1, 2], ['cloth', 3, 1, 3], ['grill', 2, 1, 1], ['tanned', 2, 1, 1]],
+  garage: [['nails', 7, 6, 20], ['wire', 9, 1, 4], ['board', 4, 1, 2], ['glue', 3, 1, 1], ['flare', 4, 1, 1], ['lighter', 3, 1, 1], ['grill', 2, 1, 1]],
+  military: [['flare', 6, 1, 1], ['powder', 2, 1, 3]],
+  pockets: [['lighter', 6, 1, 1], ['harmonica', 0.8, 1, 1], ['cloth', 3, 1, 2]], hunter: [['flare', 3, 1, 1], ['jerky', 4, 1, 3], ['lighter', 4, 1, 1]], worker: [['nails', 6, 4, 12], ['wire', 5, 1, 2], ['lighter', 4, 1, 1]],
+  soldier: [['flare', 4, 1, 1]],
 })) LOOT_TABLES[t].push(...rows);
 // Для радіації, зсувів і полювання
 for (const [t, rows] of Object.entries({
   home: [['cells', 6, 1, 4], ['penlight', 4, 1, 1], ['torchlight', 1.2, 1, 1], ['dosimeter', 1.2, 1, 1], ['rod', 1.5, 1, 1]], shop: [['cells', 9, 2, 6], ['penlight', 4, 1, 1], ['torchlight', 2, 1, 1], ['rod', 2, 1, 1]], medical: [['iodar', 7, 1, 3], ['dosimeter', 2, 1, 1]], farm: [['snare', 4, 1, 2], ['rod', 3, 1, 1]], garage: [['cells', 5, 1, 4], ['torchlight', 4, 1, 1], ['searchlight', 1.6, 1, 1], ['tossbolt', 9, 4, 12], ['beeper', 1, 1, 1], ['tuner', 1.4, 1, 1], ['dosimeter', 1.5, 1, 1], ['rod', 1.5, 1, 1]],
-  military: [['cells', 6, 2, 6], ['searchlight', 1.6, 1, 1], ['gunlight2', 1.6, 1, 1], ['beeper', 3, 1, 1], ['seeker', 1.4, 1, 1], ['oracle', 0.4, 1, 1], ['dosimeter', 5, 1, 1], ['iodar', 5, 1, 3], ['leadcase', 2.5, 1, 1], ['tuner', 1.6, 1, 1]], hunter: [['snare', 6, 1, 2]], worker: [['tossbolt', 6, 3, 8]], soldier: [['beeper', 0.8, 1, 1], ['iodar', 3, 1, 2], ['dosimeter', 2, 1, 1]], medic: [['iodar', 5, 1, 3]], lab: [['iodar', 8, 1, 4], ['dosimeter', 8, 1, 1], ['tuner', 5, 1, 1], ['leadcase', 5, 1, 1], ['beeper', 5, 1, 1], ['seeker', 4, 1, 1], ['oracle', 1.5, 1, 1], ['tossbolt', 4, 5, 12]],
+  military: [['cells', 6, 2, 6], ['searchlight', 1.6, 1, 1], ['beeper', 3, 1, 1], ['seeker', 1.4, 1, 1], ['oracle', 0.4, 1, 1], ['dosimeter', 5, 1, 1], ['iodar', 5, 1, 3], ['leadcase', 2.5, 1, 1], ['tuner', 1.6, 1, 1]], hunter: [['snare', 6, 1, 2]], worker: [['tossbolt', 6, 3, 8]], soldier: [['beeper', 0.8, 1, 1], ['iodar', 3, 1, 2], ['dosimeter', 2, 1, 1]], medic: [['iodar', 5, 1, 3]], lab: [['iodar', 8, 1, 4], ['dosimeter', 8, 1, 1], ['tuner', 5, 1, 1], ['leadcase', 5, 1, 1], ['beeper', 5, 1, 1], ['seeker', 4, 1, 1], ['oracle', 1.5, 1, 1], ['tossbolt', 4, 5, 12]],
 })) LOOT_TABLES[t].push(...rows);
 // Рибальські снасті
 for (const [t, rows] of Object.entries({ home: [['fishline', 1.5, 1, 1], ['fishhook', 1.8, 1, 4], ['bobber', 1.2, 1, 2]], shop: [['fishline', 3, 1, 2], ['fishhook', 3, 2, 6], ['bobber', 2, 1, 2], ['spoonlure', 1.6, 1, 2], ['spinrod', 0.9, 1, 1], ['tacklebox', 1, 1, 1]], farm: [['fishline', 3, 1, 1], ['fishhook', 4, 1, 5], ['worm', 4, 4, 10], ['keepnet', 2, 1, 1], ['fishtrap', 2, 1, 1]], garage: [['spinrod', 1.2, 1, 1], ['braidline', 1.2, 1, 1], ['spoonlure', 2, 1, 2], ['tacklebox', 1.6, 1, 1], ['keepnet', 1.2, 1, 1]], hunter: [['fishline', 3, 1, 1], ['fishhook', 4, 1, 4], ['braidline', 1.5, 1, 1], ['worm', 3, 3, 8]] })) LOOT_TABLES[t].push(...rows);
@@ -428,9 +345,9 @@ for (const [t, shares] of Object.entries({
 // Уміст меблів і смітників: свої таблиці, щоб у холодильнику була їжа, а в шафі одяг
 Object.assign(LOOT_TABLES, {
   fridge: [['water', 14, 1, 1], ['cola', 12, 1, 2], ['stew', 10, 1, 2], ['beans', 8, 1, 2], ['apple', 12, 1, 3], ['chocolate', 6, 1, 2], ['jerky', 3, 1, 2], ['bottle', 5, 1, 1], ['vitamins', 2, 1, 3], ['meat', 2, 1, 1], ['charred', 3, 1, 1]],
-  kitchen: [['beans', 10, 1, 2], ['stew', 9, 1, 2], ['matches', 10, 3, 12], ['tin', 7, 1, 3], ['pan', 6, 1, 1], ['pot', 5, 1, 1], ['knife', 6, 1, 1], ['cleaver', 4, 1, 1], ['bottle', 8, 1, 1], ['water', 7, 1, 1], ['chlorine', 6, 2, 8], ['lighter', 4, 1, 1], ['charcoal', 3, 1, 3], ['fat', 4, 1, 2], ['salts', 3, 1, 2]],
+  kitchen: [['beans', 10, 1, 2], ['stew', 9, 1, 2], ['matches', 10, 3, 12], ['tin', 7, 1, 3], ['pot', 5, 1, 1], ['bottle', 8, 1, 1], ['water', 7, 1, 1], ['chlorine', 6, 2, 8], ['lighter', 4, 1, 1], ['charcoal', 3, 1, 3], ['fat', 4, 1, 2], ['salts', 3, 1, 2]],
   clothes: [['cloth', 9, 1, 4], ['matches', 2, 2, 6], ['tape', 2, 1, 1], ['rope', 2, 1, 1]],
-  desk: [['map', 7, 1, 1], ['compass', 4, 1, 1], ['tape', 7, 1, 2], ['lighter', 6, 1, 1], ['matches', 6, 2, 8], ['ammo9', 6, 4, 12], ['painkillers', 7, 1, 3], ['bandage', 6, 1, 2], ['alarm', 4, 1, 1], ['chocolate', 5, 1, 1], ['glue', 3, 1, 1], ['chlorine', 3, 1, 5], ['radio', 1.5, 1, 1], ['harmonica', 1.5, 1, 1], ['vitamins', 3, 1, 3], ['pistol', 1, 1, 1], ['magpm', 2, 1, 1], ['gunlight', 1, 1, 1], ['nails', 3, 3, 9]],
+  desk: [['map', 7, 1, 1], ['compass', 4, 1, 1], ['tape', 7, 1, 2], ['lighter', 6, 1, 1], ['matches', 6, 2, 8], ['painkillers', 7, 1, 3], ['bandage', 6, 1, 2], ['alarm', 4, 1, 1], ['chocolate', 5, 1, 1], ['glue', 3, 1, 1], ['chlorine', 3, 1, 5], ['radio', 1.5, 1, 1], ['harmonica', 1.5, 1, 1], ['vitamins', 3, 1, 3], ['nails', 3, 3, 9]],
   trash: [['tin', 14, 1, 4], ['bottle', 14, 1, 1], ['cloth', 10, 1, 4], ['scrap', 7, 1, 2], ['wire', 4, 1, 2], ['bone', 4, 1, 2], ['apple', 3, 1, 1], ['charred', 3, 1, 1], ['rope', 3, 1, 1], ['tape', 2, 1, 1], ['board', 4, 1, 2], ['cola', 2, 1, 1]],
 });
 dress(LOOT_TABLES.clothes, { civ: 60, hunt: 8, work: 10 });
@@ -464,8 +381,9 @@ export function rollLoot(table, rng) {
   if (row[0] === 'bloodbag') { out.blood = rollBlood(rng); out.known = rng.chance(0.75); } // на решті етикетка стерлася
   if (def.melee) out.cond = rng.int(45, 100); if (row[0] === 'canteen' && rng.chance(0.5)) { out.water = rng.int(1, 4); out.dirty = rng.chance(0.4); }
   if (def.mag) { if (!fed(row[0]) || rng.chance(0.75)) out.ammo = rng.int(0, def.mag); out.cond = rng.int(table === 'military' ? 55 : 35, 100); }
+  if (out.ammo && (def.cap || def.mag) && rng.chance(table === 'military' ? 0.16 : 0.06)) { const l = varieties(loadOf(out)); if (l.length > 1) out.shell = rng.pick(l.slice(1)); }
   if (def.hp) out.cond = rng.int(def.tier > 2 ? 45 : 25, 100); if (def.life && rng.chance(0.45)) out.left = Math.round(def.life * rng.range(0.3, 0.95)); // уживаний фільтр
   if (def.kind === 'wear') out.mods = rollMods(row[0], rng);
-  else if (Array.isArray(def.att)) out.mods = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'att' && ITEMS[k].fits.includes(row[0]) && !def.modular && rng.chance(table === 'military' ? 0.09 : 0.03));
+  else if (Array.isArray(def.att)) out.mods = Object.keys(ITEMS).filter((k) => ITEMS[k].kind === 'att' && ITEMS[k].fits.includes(row[0]) && rng.chance(table === 'military' ? 0.035 : 0.012));
   return out;
 }

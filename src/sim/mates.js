@@ -32,8 +32,8 @@ export function rayMate(world, p, x, y, z, dx, dy, dz, melee, max) {
   } return hit;
 }
 /** Влучання в гравця. Удар рукою не вбиває одразу, шолом і броня рахуються в hurt. */
-export function hitMate(world, p, q, dmg, head, sharp) {
-  if (world.replica || !may(world, p, q)) return; const D = dmg * MATES.wound; q.lastFoe = p.name; world.hurt(q, head ? Math.min(D, MATES.head) : D, 'player', sharp && D > 6 && world.rng.chance(MATES.bleed), p); if (!q.alive) { world.emit({ type: 'chat', text: `${p.name} вбиває: ${q.name}` }); }
+export function hitMate(world, p, q, dmg, head, sharp, R = null) {
+  if (world.replica || !may(world, p, q)) return; const D = dmg * MATES.wound; q.lastFoe = p.name; world.hurt(q, head ? Math.min(D, MATES.head) : D, 'player', sharp && D > 6 && world.rng.chance(R?.bleed ? 0.9 : MATES.bleed), p, R?.armor ?? 1); if (!q.alive) { world.emit({ type: 'chat', text: `${p.name} вбиває: ${q.name}` }); }
 }
 
 /** Замість смерті на дуелі програш: true, якщо гравець лишається живий. */

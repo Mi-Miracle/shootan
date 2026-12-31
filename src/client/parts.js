@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
+import { SKINS, gunMats } from './gunkit.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Збирає модель з частин в одну геометрію. Кожна частина має матеріал: matte, metal, wood, glass, label.
@@ -48,14 +49,14 @@ export const slab = (m, pts, h, c, p = [0, 0, 0], bev = 0.0015, rot) => { const 
 /** Перефарбовує частину по вершинах: f(x, y, z, колір) міняє колір на місці. */
 export function tint(g, f) { const p = g.attributes.position, a = g.attributes.color, c = new THREE.Color(); for (let i = 0; i < p.count; i++) { f(p.getX(i), p.getY(i), p.getZ(i), c.setRGB(a.getX(i), a.getY(i), a.getZ(i))); a.setXYZ(i, c.r, c.g, c.b); } return g; }
 
-const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint', 'glow'];
+const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint', 'glow', ...SKINS.map((k) => `gun:${k}`)];
 /** Позначає частини як кришку, яку можна відкрутити. */
 export const lidOf = (...l) => l.flat(9).map((g) => { g.userData.part = 'lid'; return g; });
 export function merge(parts) {
   if (merge.wreck) parts = merge.wreck(parts); // побита річ: див. ruined() у homeprops.js
   const by = KINDS.map((k) => parts.filter((g) => (g.userData.m ?? 'matte') === k)), used = by.map((l, i) => [l, i]).filter(([l]) => l.length);
   const g = mergeGeometries(used.map(([l]) => mergeGeometries(l)), true);
-  g.groups.forEach((q, i) => { q.materialIndex = used[i][1]; }); g.computeBoundingSphere(); g.computeBoundingBox();
+  g.groups.forEach((q, i) => { q.materialIndex = used[i][1]; }); g.computeBoundingSphere(); g.computeBoundingBox(); if (used.some(([, i]) => KINDS[i].startsWith('gun:'))) g.userData.seams = true;
   return g;
 }
 export { mergeGeometries, mergeVertices, toCreasedNormals };
@@ -103,6 +104,7 @@ export const mats = {
   paint: carPaint('#7f8a86', 0.3),
   label: new THREE.MeshStandardMaterial({ roughness: 0.6, vertexColors: true }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }), // світиться сам
+  ...gunMats, // готова зброя з фактурами
 };
 export const MATS = KINDS.map((k) => mats[k]);
 /** Матеріали кузова авто: обшивка, підкрилки й щити мають бути видні з обох боків, інакше під капотом і крізь арки світиться дорога. */

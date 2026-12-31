@@ -1,6 +1,7 @@
 import { BENCHES } from './benches.js';
 import { holdsWater } from './camp.js';
-import { ITEMS, careTrouble, fed, fitsAtt, freeSlot, weaponStats } from './items.js';
+import { second } from './armory.js';
+import { ITEMS, careTrouble, fed, fitsAtt, freeSlot, loadOf, weaponStats } from './items.js';
 import { hasItem, loaded, maxStack } from './inventory.js';
 import { RECIPES, canCraft, cargoCount, hasTool, isTool } from './survival.js';
 
@@ -27,8 +28,10 @@ export function combos(world, p, b) {
   const gun = [a, b].find((i) => ITEMS[i.item].mag && hasItem(p, i.uid)), add = gun === a ? b : a, d = ITEMS[add.item];
   if (gun) {
     const s = weaponStats(gun);
-    if (d.kind === 'ammo' && s.ammo === add.item && fed(gun.item)) out.push({ kind: 'fill', id: 'fill', name: `Набити магазин: ${ITEMS[gun.item].name}`, ok: !!gun.att.mag && gun.ammo < s.mag, why: gun.att.mag ? 'Магазин повний' : 'У зброї немає магазина' });
-    else if (d.kind === 'ammo' && s.ammo === add.item) out.push({ kind: 'reload', id: 'reload', name: `Зарядити: ${ITEMS[gun.item].name}`, ok: gun.ammo < s.mag && !gun.jam, why: gun.jam ? 'Зброю заклинило' : 'Магазин повний' });
+    const mine = d.kind === 'ammo' && d.base === s.ammo, other = gun.ammo > 0 && loadOf(gun) !== add.item, u = second(gun, ITEMS);
+    if (d.kind === 'ammo' && u && u.d.gun.ammo === d.base) out.push({ kind: 'sub', id: 'sub', name: `Зарядити: ${u.d.name}`, ok: (u.it.ammo ?? 0) < u.d.gun.mag && !(u.it.ammo > 0 && (u.it.shell ?? d.base) !== add.item), why: 'Уже заряджене' });
+    if (mine && fed(gun.item)) out.push({ kind: 'fill', id: 'fill', name: `Набити магазин: ${ITEMS[gun.item].name}`, ok: !!gun.att.mag && gun.ammo < s.mag && !other, why: gun.att.mag ? other && gun.ammo < s.mag ? 'У магазині набої іншого виду' : 'Магазин повний' : 'У зброї немає магазина' });
+    else if (mine) out.push({ kind: 'reload', id: 'reload', name: `Зарядити: ${ITEMS[gun.item].name}`, ok: gun.ammo < s.mag && !gun.jam && !other, why: gun.jam ? 'Зброю заклинило' : other ? 'Заряджено набоями іншого виду' : 'Магазин повний' });
     if (['att', 'mag'].includes(d.kind) && fitsAtt(gun, d.att, add)) out.push({ kind: 'att', id: 'att', name: `${d.cap ? 'Вставити' : 'Встановити'}: ${d.name}`, ok: true });
   }
   const tool = [a, b].find((i) => ITEMS[i.item].care), arm = tool && (tool === a ? b : a);
@@ -40,7 +43,7 @@ export function combos(world, p, b) {
   if (pot && (jug.item === 'water' || holdsWater(jug))) out.push({ kind: 'pour', id: 'pour', name: `Налити в: ${ITEMS[pot.item].name}`, to: pot.uid, ok: !pot.soup && (pot.water ?? 0) < holdsWater(pot) && (jug.item === 'water' || jug.water > 0), why: jug.item !== 'water' && !(jug.water > 0) ? 'Нема що лити' : 'Місця для води немає' });
   const pill = [a, b].find((i) => i.item === 'chlorine'), dirt = pill && (pill === a ? b : a); if (dirt?.dirty) out.push({ kind: 'pure', id: 'pure', name: 'Знезаразити воду', ok: true });
   const mag = [a, b].find((i) => ITEMS[i.item].cap), rounds = mag === a ? b : a;
-  if (mag && ITEMS[mag.item].ammo === rounds.item) out.push({ kind: 'fill', id: 'fill', name: `Набити: ${ITEMS[mag.item].name}`, ok: mag.ammo < ITEMS[mag.item].cap && hasItem(p, mag.uid), why: hasItem(p, mag.uid) ? 'Магазин повний' : 'Спершу візьми магазин' });
+  const odd = mag?.ammo > 0 && loadOf(mag) !== rounds.item; if (mag && ITEMS[rounds.item].kind === 'ammo' && ITEMS[mag.item].ammo === ITEMS[rounds.item].base) out.push({ kind: 'fill', id: 'fill', name: `Набити: ${ITEMS[mag.item].name}`, ok: mag.ammo < ITEMS[mag.item].cap && hasItem(p, mag.uid) && !odd, why: hasItem(p, mag.uid) ? odd ? 'У магазині набої іншого виду' : 'Магазин повний' : 'Спершу візьми магазин' });
   if ([a, b].some((i) => i.item === 'ivset')) { const bag = a.item === 'ivset' ? b : a; if (ITEMS[bag.item].needs === 'ivset') out.push({ kind: 'use', id: 'use', name: `Перелити: ${ITEMS[bag.item].name}`, uid: bag.uid, ok: hasItem(p, a.uid) && hasItem(p, b.uid), why: 'Спершу візьми обидві речі' }); }
   if (a.item === b.item) { if (maxStack(a) > 1 && a.count < maxStack(a)) out.push({ kind: 'stack', id: 'stack', name: 'Скласти разом', ok: true }); return out; }
   const near = nearItems(world, p);

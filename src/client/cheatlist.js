@@ -16,7 +16,7 @@ import { SPECIES } from '../sim/animals.js';
 export const TABS = {
   me: ['Гравець', { modes: 'Режими', health: 'Здоров\'я', ties: 'Навички й стосунки' }],
   kit: ['Набори', { fight: 'Зброя й бій', suit: 'Костюми й спорядження', zone: 'Зона', live: 'Виживання', home: 'Дім', car: 'Авто', misc: 'Різне' }],
-  gun: ['Зброя', { blade: 'Клинки', blunt: 'Ударна', pistol: 'Пістолети', smg: 'Пістолети-кулемети', shotgun: 'Дробовики', auto: 'Автомати', rifle: 'Гвинтівки', heavy: 'Кулемети й важка', made: 'Саморобна', lego: 'Конструктор', mods: 'Модулі', mag: 'Магазини', ammo: 'Набої', blast: 'Гранати й пастки' }],
+  gun: ['Зброя', { blade: 'Клинки', blunt: 'Ударна', pistol: 'Пістолети', smg: 'Пістолети-кулемети', shotgun: 'Дробовики', auto: 'Автомати', mg: 'Кулемети', rifle: 'Гвинтівки', heavy: 'Гранатомети й арбалет', mods: 'Модулі', mag: 'Магазини', ammo: 'Набої', blast: 'Гранати й пастки' }],
   wear: ['Одяг', { head: 'Голова', face: 'Обличчя', under: 'Сорочки', body: 'Куртки', vest: 'Жилети', hands: 'Руки', legs: 'Ноги', feet: 'Взуття', back: 'Рюкзаки', waist: 'Ремені' }],
   mod: ['Модулі одягу', { armor: 'Броня', helm: 'На шолом', air: 'Фільтри й повітря', pouch: 'Підсумки й сумки', cloth: 'Утеплення й нашивки', relic: 'Активатори й контейнери' }],
   food: ['Їжа', { meat: 'М\'ясо', fish: 'Риба', plant: 'Овочі й фрукти', wild: 'Гриби й трави', dish: 'Страви й консерви', shop: 'Крамниця', drink: 'Напої' }],
@@ -30,7 +30,6 @@ export const TABS = {
 
 /** Речі, чиє місце не видно з властивостей. Ключ: «вкладка.підвкладка|розділ». */
 const SHELF = {
-  'gun.made|': 'pipegun pipeshot borz crossbow bow nailgun pipecarb mlyn quad', 'gun.heavy|': 'dosh hrab berkut',
   'food.meat|Сире': 'rawmeat skewraw hotmeat liver heart kidney egg', 'food.meat|Готове': 'meat skewer hotsteak offal jerky sausage lard friedegg omelette pemmican', 'food.meat|Зіпсоване': 'charred skewburnt rotmeat rotfood',
   'food.fish|Готова': 'fillet friedfillet glowfillet dryfish friedfish',
   'food.plant|Овочі': 'potato carrot beet onion cabbage tomato cucumber pumpkin corn', 'food.plant|Фрукти й ягоди': 'apple pear cherry plum raspberry blackberry strawberry rosehip', 'food.plant|Печене й сушене': 'bakedpotato bakedcorn driedfruit',
@@ -48,27 +47,26 @@ const SHELF = {
 };
 const FIXED = Object.fromEntries(Object.entries(SHELF).flatMap(([k, l]) => { const [at, title] = k.split('|'), [tab, sub] = at.split('.'); return l.split(' ').map((id) => [id, [tab, sub, title]]); }));
 
-const ATTS = { kit: 'Механізми', barrel: 'Стволи', guard: 'Цівки', gripm: 'Руків\'я', stock: 'Приклади', optic: 'Приціли', muzzle: 'На дуло', under: 'Під ствол', side: 'Збоку' };
+const ATTS = { gripm: 'Руків\'я', stock: 'Приклади', tube: 'Трубчастий магазин', optic: 'Приціли', muzzle: 'На дуло', under: 'Під ствол' };
 const MODS = {
   armor: { plate: 'Плити', collar: 'Комір', groin: 'Пах', elbow: 'Лікті', knee: 'Коліна', shin: 'Гомілки', knuckle: 'Кісточки' }, helm: { visor: 'Забрало й окуляри', lamp: 'Ліхтарі й нічне бачення', ears: 'Навушники', cover: 'Чохли' },
   air: { filter: 'Фільтри', oxy: 'Кисень', airtank: 'Балони' }, cloth: { lining: 'Підкладки', insert: 'Вкладиші', insole: 'Устілки', patch: 'Шеврони', strap: 'Каремат', rain: 'Чохли на рюкзак' },
   pouch: { pouch: 'Підсумки', bag: 'Навісні сумки', side: 'Кобури', sheath: 'Піхви й петлі', flask: 'Для фляги', clip: 'На кліпсу' }, relic: { activator: 'Активатори', case: 'Контейнери' },
 };
 const SIMPLE = { // вид речі → де їй бути
-  ammo: ['gun', 'ammo', ''], throw: ['gun', 'blast', 'Кидають'], drink: ['food', 'drink', 'Напої'], cookware: ['thing', 'home', 'Кухня'], care: ['thing', 'tool', 'Догляд і ремонт'], optic: ['thing', 'gear', 'Оптика'], light: ['thing', 'gear', 'Світло'], home: ['thing', 'home', 'Побутова техніка'], camp: ['thing', 'home', 'Табір'],
+   throw: ['gun', 'blast', 'Кидають'], drink: ['food', 'drink', 'Напої'], cookware: ['thing', 'home', 'Кухня'], care: ['thing', 'tool', 'Догляд і ремонт'], optic: ['thing', 'gear', 'Оптика'], light: ['thing', 'gear', 'Світло'], home: ['thing', 'home', 'Побутова техніка'], camp: ['thing', 'home', 'Табір'],
   find: ['thing', 'find', ''], tackle: ['thing', 'hunt', 'Гачки, волосінь, наживка'], seed: ['thing', 'garden', 'Насіння'], book: ['thing', 'junk', 'Книги'], junk: ['thing', 'junk', 'Мотлох на деталі'], keep: ['thing', 'junk', 'Речі на згадку'], money: ['thing', 'deal', ''], quest: ['thing', 'deal', ''], part: ['car', 'part', 'Деталі'],
 };
-/** Вогнепальна: за набоєм, чергою й тим, де її носять. */
-function gunSub(d) {
-  if (d.modular) return 'lego'; if (d.lob) return 'heavy'; if (d.ammo === 'ammo12') return 'shotgun';
-  if (d.slots.every((s) => s === 'holster')) return 'pistol'; if (d.auto) return ['ammo9', 'ammo25'].includes(d.ammo) ? 'smg' : 'auto'; return 'rifle';
-}
+/** Вогнепальна: підвкладка за родом зброї (`sort` в armory.js), розділ за класом. */
+const SORTS = { pistol: 'pistol', signal: 'pistol', smg: 'smg', shotgun: 'shotgun', assault: 'auto', mg: 'mg', rifle: 'rifle', heavy: 'heavy', bow: 'heavy' };
+const ROUNDS = { ap: 'Бронебійні', he: 'Розривні' };
 /** Місце речі в меню: [вкладка, підвкладка, розділ]. */
 export function placeOf(id) {
   const d = ITEMS[id]; if (FIXED[id]) return FIXED[id];
   switch (d.kind) {
-    case 'weapon': return d.melee ? ['gun', d.sharp ? 'blade' : 'blunt', { knife: 'Ножі', one: 'Однією рукою', two: 'Дворучні', pole: 'На держаку' }[d.grip] ?? 'Різне'] : ['gun', gunSub(d), d.modular ? 'Зброя' : ''];
-    case 'att': return ['gun', d.lego ? 'lego' : 'mods', ATTS[d.att] ?? 'Різне'];
+    case 'weapon': return d.melee ? ['gun', d.sharp ? 'blade' : 'blunt', { knife: 'Ножі', one: 'Однією рукою', two: 'Дворучні', pole: 'На держаку' }[d.grip] ?? 'Різне'] : ['gun', SORTS[d.sort], d.cls ? `Клас ${d.cls}` : ''];
+    case 'att': return ['gun', 'mods', ATTS[d.att] ?? 'Різне'];
+    case 'ammo': return ['gun', 'ammo', ROUNDS[d.round] ?? (d.blast ? 'Ракети й гранати' : 'Звичайні')];
     case 'mag': return ['gun', 'mag', ITEMS[d.ammo].name];
     case 'wear': return ['wear', d.slots[0], `Рівень ${d.tier}`];
     case 'module': { if (d.shield) return ['mod', 'relic', 'Контейнери']; const s = Object.keys(MODS).find((k) => MODS[k][d.att]); return s ? ['mod', s, MODS[s][d.att]] : ['thing', 'other', '']; }
@@ -124,7 +122,7 @@ export function buildMenu(places = []) {
     const [tab, sub, title] = placeOf(id), l = ((all[tab] ??= {})[sub] ??= []); let part = l.find(([t]) => t === title); if (!part) l.push(part = [title, []]);
     part[1].push({ name: d.name, item: id, icon: id, act: { do: 'give', item: id, n: d.stack ?? 1 } });
   }
-  const order = ['Свіжа', 'Ножі', 'Однією рукою', 'Дворучні', 'На держаку', 'Кидають', 'Напої', 'Зброя', ...Object.keys(SHELF).map((k) => k.split('|')[1]), ...Object.values(ATTS), ...Object.values(MODS).flatMap(Object.values)], rank = (t) => order.indexOf(t); // розділи з речами: спершу як у таблицях, рівні одягу за зростанням
+  const order = ['Свіжа', 'Ножі', 'Однією рукою', 'Дворучні', 'На держаку', 'Кидають', 'Напої', 'Звичайні', 'Бронебійні', 'Розривні', 'Ракети й гранати', 'Клас 1', 'Клас 2', 'Клас 3', ...Object.keys(SHELF).map((k) => k.split('|')[1]), ...Object.values(ATTS), ...Object.values(MODS).flatMap(Object.values)], rank = (t) => order.indexOf(t); // розділи з речами: спершу як у таблицях, рівні одягу за зростанням
   const sorted = (tab, l) => (tab === 'wear' ? l.sort(([a], [b]) => a.localeCompare(b)) : ['gun', 'mod', 'food', 'med', 'thing'].includes(tab) ? l.sort(([a], [b]) => (rank(a) < 0 ? 1e3 : rank(a)) - (rank(b) < 0 ? 1e3 : rank(b))) : l);
   return Object.entries(TABS).map(([id, [name, subs]]) => ({ id, name, subs: Object.entries(subs).map(([k, n]) => { const parts = sorted(id, all[id]?.[k] ?? []).filter(([, c]) => c.length); return { id: k, name: n, parts, count: parts.reduce((s, [, c]) => s + c.length, 0) }; }).filter((s) => s.count) }));
 }

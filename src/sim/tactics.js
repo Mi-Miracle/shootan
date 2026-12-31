@@ -40,13 +40,13 @@ function choosePost(world, z, F) {
 function hole(world, z, F) { let best = null, bd = 99; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + z.id, d = 2 + (i % 4) * 2.6, x = z.x + Math.cos(a) * d, q = z.z + Math.sin(a) * d; if (d < bd && roomy(world, x, q) && !world.map.col.clear(F.x, F.y + F.eye, F.z, x, z.y + 0.9, q)) { best = [x, q]; bd = d; } } return best; }
 /** Граната в того, хто засів. */
 function lob(world, z, x, y, q, d) {
-  const l = world.placeLoot(world.make('grenade'), z.x, z.y + 1, z.z), t = clamp(d / 11, 0.7, 1.7); Object.assign(l, { y: z.y + 1.6, vx: (x - z.x) / t * 0.92, vz: (q - z.z) / t * 0.92, vy: (y - z.y - 1.4) / t + 6 * t, grounded: false, fly: true, thrown: true }); arm({ id: null }, l); z.nades--; z.nadeAt = world.ticks + 14; z.cool = 1.2;
+  const l = world.placeLoot(world.make(world.rng.chance(0.75) ? 'rgd' : 'flashbang'), z.x, z.y + 1, z.z), t = clamp(d / 11, 0.7, 1.7); Object.assign(l, { y: z.y + 1.6, vx: (x - z.x) / t * 0.92, vz: (q - z.z) / t * 0.92, vy: (y - z.y - 1.4) / t + 6 * t, grounded: false, fly: true, thrown: true }); arm({ id: null }, l); z.nades--; z.nadeAt = world.ticks + 14; z.cool = 1.2;
   world.emit({ type: 'shout', x: z.x, y: z.y + 1.5, z: z.z, she: z.she, mood: 'rage' }); for (const p of world.players.values()) if (Math.hypot(p.x - z.x, p.z - z.z) < 40) world.say(p, `${z.name}: Граната!`);
 }
 /** Кулі поруч: притискають до землі. */
 export function pinned(world, z, k) { if (!z.side || z.state === 'dead') return; z.fear = Math.min(1, (z.fear ?? 0) + k); if (z.post?.low || z.fear > 0.6) z.duck = Math.max(z.duck ?? 0, 0.6 + z.fear * 1.6); }
 /** Чи летить поруч запалена граната. */
-const danger = (world, z) => { for (const l of world.loot.values()) if (l.fuse !== undefined && l.it.item === 'grenade' && Math.hypot(l.x - z.x, l.z - z.z) < 8.5) return l; return null; };
+const danger = (world, z) => { for (const l of world.loot.values()) if (l.fuse !== undefined && ['grenade', 'rgd', 'flashbang', 'firebomb'].includes(l.it.item) && Math.hypot(l.x - z.x, l.z - z.z) < 8.5) return l; return null; };
 
 export function fight(world, z, dt) {
   const F = mark(world, z), r = world.rng, G = ITEMS[z.gun], S = z.squad; z.low = 0;
@@ -84,7 +84,7 @@ export function fight(world, z, dt) {
 /** Чи стоїть свій на лінії вогню. */
 function between(world, z, F, d) { const dx = (F.x - z.x) / d, dz = (F.z - z.z) / d; return world.zombies.some((q) => { if (q === z || q.side !== z.side || q.state === 'dead') return false; const a = (q.x - z.x) * dx + (q.z - z.z) * dz; return a > 0.6 && a < d - 0.5 && Math.abs((q.x - z.x) * dz - (q.z - z.z) * dx) < 0.45; }); }
 
-const DEAR = { sawnoff: 1, pistol: 1, tt: 1, mosincut: 2, borz: 2, shotgun: 3, pump: 3, sks: 4, mp5: 4, saiga: 4, aksu: 5, akm: 6, ak: 6 };
+const DEAR = { sawnoff: 1, pistol: 1, tt: 1, tec9: 2, mac10: 2, integral: 3, shotgun: 3, win1200: 3, mossberg: 3, pump: 3, step: 4, rifle: 4, sks: 4, mp5: 4, saiga: 4, aksu: 5, akm: 6, ak: 6, m4: 6, ak12: 7, fort221: 7, m14: 7, mg4: 8, pkm: 8 };
 /** Після бою: обшукати полеглих, узяти кращу зброю, набої й бинти. Рух або null, коли нічого шукати. */
 export function plunder(world, z, dt) {
   if (z.prey) {

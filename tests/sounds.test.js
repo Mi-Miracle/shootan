@@ -9,7 +9,7 @@ import { MOTORS, pulse, rpmFor } from '../src/client/motors.js';
 test('у кожної вогнепальної зброї є запис пострілу, і всі файли на місці', () => {
   for (const [k, n] of Object.entries(FILES)) for (const f of n === 'wav' ? [`${k}.wav`] : n ? Array.from({ length: n }, (_, i) => `${k}${i}.mp3`) : [`${k}.mp3`]) assert.ok(existsSync(new URL(`../public/sounds/${f}`, import.meta.url)), f);
   for (const [id, d] of Object.entries(ITEMS)) if (/^ammo/.test(d.ammo ?? '') && !d.melee && d.kind === 'weapon') { const r = shotOf(id); assert.ok(r && FILES[r[0]] > 0, id); assert.ok(FILES[farOf(r[0])] > 0); assert.ok(r[1] > 0.4 && r[1] < 1.4 && r[2] > 0.6 && r[2] < 1.3, id); }
-  for (const id of ['bow', 'crossbow', 'zhban', 'nailgun']) assert.equal(shotOf(id), null, id);
+  for (const id of ['xbow', 'zhban', 'rpg', 'flaregun']) assert.equal(shotOf(id), null, id);
 });
 test('у кожного авто свій двигун: пульс замикається в кільце, не порожній і не такий, як в інших', () => {
   const seen = new Set(); for (const type of [...Object.keys(VEHICLES), 'moto', 'motorboat']) {

@@ -22,6 +22,6 @@ test('Чит-меню: до кожного режиму, набору, авто,
 });
 test('Чит-меню: зброя й одяг стають на місце за властивостями, пошук бачить усе', () => {
   const at = (id) => placeOf(id).slice(0, 2).join('.');
-  for (const [id, w] of Object.entries({ knife: 'gun.blade', bat: 'gun.blunt', glock: 'gun.pistol', uzi: 'gun.smg', ak: 'gun.auto', svd: 'gun.rifle', pump: 'gun.shotgun', hrab: 'gun.heavy', konst: 'gun.lego', barlong: 'gun.lego', reddot: 'gun.mods', landmine: 'gun.blast', grenade: 'gun.blast', opscore: 'wear.head', ceramic: 'mod.armor', leadten: 'mod.relic', pike: 'food.fish', engine: 'car.part' })) assert.equal(at(id), w, id);
+  for (const [id, w] of Object.entries({ knife: 'gun.blade', bat: 'gun.blunt', glock: 'gun.pistol', mp5: 'gun.smg', ak: 'gun.auto', svd: 'gun.rifle', pump: 'gun.shotgun', pkm: 'gun.mg', aa12: 'gun.shotgun', rpg: 'gun.heavy', ammo545ap: 'gun.ammo', tubelong: 'gun.mods', reddot: 'gun.mods', landmine: 'gun.blast', grenade: 'gun.blast', opscore: 'wear.head', ceramic: 'mod.armor', leadten: 'mod.relic', pike: 'food.fish', engine: 'car.part' })) assert.equal(at(id), w, id);
   const r = search(menu, 'сапсан'); assert.equal(r[0][1][0].act.kind, 'raptor2'); assert.ok(search(menu, 'Прип').some(([, c]) => c.some((q) => q.act?.do === 'go'))); assert.deepEqual(search(menu, ' '), []);
 });

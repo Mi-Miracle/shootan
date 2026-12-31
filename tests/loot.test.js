@@ -12,6 +12,7 @@ import { JUNK, KEEPSAKES, LORE, PLACES, SUNDRIES, SUNDRY_LOOT, SUNDRY_SHARE } fr
 // Моделі малюють етикетки на полотні: у Node замість нього порожня підробка.
 const pen = new Proxy({}, { get: (o, k) => o[k] ?? (k === 'measureText' ? () => ({ width: 10 }) : () => pen), set: (o, k, v) => { o[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => pen, width: 0, height: 0 }) };
+{ const { readFileSync } = await import('node:fs'), { unpackGuns } = await import('../src/client/gunkit.js'), b = readFileSync(new URL('../public/guns/guns.bin', import.meta.url)); unpackGuns(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }
 const { MODELS, itemModel } = await import('../src/client/items3d.js');
 const { SUNDRY_HOLD, SUNDRY_LABELS, SUNDRY_MODELS, SUNDRY_POSE } = await import('../src/client/sundries3d.js');
 
@@ -28,9 +29,9 @@ const throwIt = (w, p, id, pitch = 0) => { have(w, p, 'matches', 5); p.gear.carr
 test('Кожна нова річ має модель, хват і місце, де її знайти', () => {
   const found = new Set(Object.values(LOOT_TABLES).flat().map(([i]) => i)), made = new Set(Object.values(RECIPES).flatMap((r) => [r.out?.[0], ...(r.extra ?? []).map(([i]) => i)]));
   for (const id of Object.keys(SUNDRIES)) { assert.ok(ITEMS[id]?.name, id); assert.ok(MODELS[id] || SUNDRY_MODELS[id], `модель ${id}`); assert.ok(SUNDRY_HOLD[id], `хват ${id}`); assert.ok(found.has(id) || made.has(id) || ITEMS[id].kind === 'quest' || id === 'keyfob', `ніде взяти ${id}`); }
-  for (const id of [...Object.keys(SUNDRY_POSE), ...Object.keys(SUNDRY_HOLD)]) assert.ok(SUNDRIES[id], id);
+  for (const id of [...Object.keys(SUNDRY_POSE), ...Object.keys(SUNDRY_HOLD)]) assert.ok(ITEMS[id], id);
   for (const [k, rows] of Object.entries(LOOT_TABLES)) for (const [i, n] of rows) assert.ok(ITEMS[i] && n > 0, `${k}: ${i}`);
-  assert.ok(30 + Object.keys(SUNDRY_LABELS).length <= 81, 'етикетки вміщаються в атлас 9×9'); for (const K of Object.values(KITS)) for (const [i] of K.items ?? []) assert.ok(ITEMS[i], i);
+  assert.ok(40 + Object.keys(SUNDRY_LABELS).length <= 100, 'етикетки вміщаються в атлас 10×10'); for (const K of Object.values(KITS)) for (const [i] of K.items ?? []) assert.ok(ITEMS[i], i);
 });
 test('Моделі нових речей: справжні розміри, лежать на підлозі', () => {
   for (const id of Object.keys(SUNDRIES)) { let lo = [9, 9, 9], hi = [-9, -9, -9]; for (const g of SUNDRY_MODELS[id]()) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i++) { assert.ok(Number.isFinite(a[i]), id); lo[i % 3] = Math.min(lo[i % 3], a[i]); hi[i % 3] = Math.max(hi[i % 3], a[i]); } } const s = hi.map((v, i) => v - lo[i]), big = Math.max(...s); assert.ok(big > 0.015 && big < 0.6, `${id}: ${s.map((v) => v.toFixed(3))}`); if (ITEMS[id].kind !== 'att') assert.ok(lo[1] > -0.012 && lo[1] < 0.02, `${id} висить чи провалюється: ${lo[1].toFixed(3)}`); }

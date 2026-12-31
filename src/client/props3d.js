@@ -94,11 +94,20 @@ export const PROPS = {
   cone: () => merge([P('matte', cyl(0.03, 0.13, 0.5, 18), '#c25a28', [0, 0.28, 0]), P('matte', cyl(0.075, 0.095, 0.1, 18), '#d9d4c4', [0, 0.33, 0]), b('matte', 0.34, 0.035, 0.34, '#2a2623', [0, 0.018, 0])]),
 };
 
+/** Опуклі літери одним тілом: грані лише по краю, тож на рівному немає швів. */
+function relief(on, W, H, s, color, [x0, y0, z0], m) {
+  const pos = [], quad = (...p) => { for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...p[i]); }, X = (x) => x * s, Y = (y) => -y * s, a = -0.01, b = 0.01;
+  const runs = (n, t, put) => { for (let i = 0; i < n; i++) { if (!t(i)) continue; let e = i; while (e < n && t(e)) e++; put(i, e); i = e; } };
+  for (let y = 0; y < H; y++) { runs(W, (x) => on(x, y), (i, e) => quad([X(i), Y(y + 1), b], [X(e), Y(y + 1), b], [X(e), Y(y), b], [X(i), Y(y), b])); runs(W, (x) => on(x, y) && !on(x, y - 1), (i, e) => quad([X(i), Y(y), b], [X(e), Y(y), b], [X(e), Y(y), a], [X(i), Y(y), a])); runs(W, (x) => on(x, y) && !on(x, y + 1), (i, e) => quad([X(i), Y(y + 1), a], [X(e), Y(y + 1), a], [X(e), Y(y + 1), b], [X(i), Y(y + 1), b])); }
+  for (let x = 0; x < W; x++) { runs(H, (y) => on(x, y) && !on(x - 1, y), (i, e) => quad([X(x), Y(e), a], [X(x), Y(e), b], [X(x), Y(i), b], [X(x), Y(i), a])); runs(H, (y) => on(x, y) && !on(x + 1, y), (i, e) => quad([X(x + 1), Y(e), b], [X(x + 1), Y(e), a], [X(x + 1), Y(i), a], [X(x + 1), Y(i), b])); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); return P(m, g, color, [x0, y0, z0]);
+}
 /** Прості об'ємні літери через растрування напису. */
-export function letters(text, h, color, [x0, y0, z0], m = 'matte') {
-  const c = document.createElement('canvas'), k = 16; c.width = text.length * 16 + 8; c.height = 24; const g = c.getContext('2d', { willReadFrequently: true }); g.font = `700 ${k + 4}px Bahnschrift, Arial, sans-serif`; g.textBaseline = 'top'; g.fillText(text, 2, 3);
-  const w = Math.ceil(g.measureText(text).width) + 4, d = g.getImageData(0, 0, c.width, 24).data, s = h / k, out = [];
-  for (let y = 0; y < 24; y++) for (let x = 0; x < c.width; x++) { if (d[(y * c.width + x) * 4 + 3] < 110) continue; let e = x; while (e < c.width && d[(y * c.width + e) * 4 + 3] >= 110) e++; out.push(P(m, box((e - x) * s, s * 1.02, 0.02), color, [x0 + ((x + e) / 2 - w / 2) * s, y0 + (20 - y) * s, z0])); x = e; }
+export function letters(text, h, color, [x0, y0, z0], m = 'matte', fine = 1) { // fine: у скільки разів дрібніші сходинки по краях великих літер
+  const c = document.createElement('canvas'), k = 16 * fine, H = 24 * fine; c.width = text.length * k + 8 * fine; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.font = `700 ${k + 4 * fine}px Bahnschrift, Arial, sans-serif`; g.textBaseline = 'top'; g.fillText(text, 2 * fine, 3 * fine);
+  const w = Math.ceil(g.measureText(text).width) + 4 * fine, d = g.getImageData(0, 0, c.width, H).data, s = h / k, out = [];
+  if (fine > 1) return [relief((x, y) => x >= 0 && y >= 0 && x < c.width && y < H && d[(y * c.width + x) * 4 + 3] >= 110, c.width, H, s, color, [x0 - w / 2 * s, y0 + 20.5 * fine * s, z0], m)];
+  for (let y = 0; y < H; y++) for (let x = 0; x < c.width; x++) { if (d[(y * c.width + x) * 4 + 3] < 110) continue; let e = x; while (e < c.width && d[(y * c.width + e) * 4 + 3] >= 110) e++; out.push(P(m, box((e - x) * s, s * 1.02, 0.02), color, [x0 + ((x + e) / 2 - w / 2) * s, y0 + (20 - y) * s, z0])); x = e; }
   return out;
 }
 /** Ті самі матеріали, але зі снігом: лише для нерухомого на мапі. */

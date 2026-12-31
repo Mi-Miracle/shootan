@@ -1,6 +1,6 @@
 /*
  * Вкладка браузера гравця на екрані авто: приймає картинку й звук, які віддає public/cast.html. Вхід, куки й пароль лишаються в браузері, гра бачить лише те, що на вкладці.
- * Шукаємо браузер лише після того, як гравець натиснув «Мій акаунт». Звук іде крізь той самий кузов, що й решта магнітоли: гучність, глухість, бік.
+ * Шукаємо браузер, щойно в магнітолі ввімкнено Ютуб: після перезапуску гри чи обриву вкладка, яку вже показують, вертається сама. ask: гравець натиснув «Мій акаунт» і ще вибирає вкладку. Звук іде крізь той самий кузов, що й решта магнітоли: гучність, глухість, бік.
  */
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /** Стерео й пристойна якість: без цього розмовний кодек зводить музику в моно. */
@@ -15,7 +15,7 @@ export function spotOn(x, y, box, w, h) { const k = Math.min(box.width / w, box.
 async function whole(pc) { const end = Date.now() + 2500; while (pc.iceGatheringState !== 'complete' && Date.now() < end) await wait(50); return pc.localDescription.sdp; }
 export class Cast {
   /** ctx(): звуковий рушій гри або null. */
-  constructor(ctx) { this.ctx = ctx; this.on = this.seek = false; this.el = Object.assign(document.createElement('video'), { muted: true, autoplay: true, playsInline: true }); this.hand = false; this.pic = document.createElement('canvas'); this.g2 = this.pic.getContext('2d', { alpha: false }); this.mouse(this.pic); }
+  constructor(ctx) { this.ctx = ctx; this.on = this.seek = this.ask = false; this.el = Object.assign(document.createElement('video'), { muted: true, autoplay: true, playsInline: true }); this.hand = false; this.pic = document.createElement('canvas'); this.g2 = this.pic.getContext('2d', { alpha: false }); this.mouse(this.pic); }
   /** Миша на картинці йде у вкладку браузера (розширення tools/remote). */
   mouse(E) {
     let down = false, last = 0; const at = (e) => this.on && this.hand && this.el.videoWidth ? spotOn(e.clientX, e.clientY, E.getBoundingClientRect(), this.el.videoWidth, this.el.videoHeight) : null, on = (type, f) => E.addEventListener(type, (e) => { const p = at(e); if (p) f(e, p); });
@@ -30,19 +30,20 @@ export class Cast {
     const v = this.el, W = v.videoWidth; if (!W) return; const w = Math.min(W, Math.max(256, Math.ceil(px / 64) * 64)), h = Math.round(w * v.videoHeight / W), P = this.pic, n = v.currentTime; if (P.width === w && P.height === h && n === this.shown) return; this.shown = n;
     if (P.width !== w || P.height !== h) { P.width = w; P.height = h; } this.g2.imageSmoothingQuality = 'high'; this.g2.drawImage(v, 0, 0, w, h);
   }
-  /** Чекаємо на браузер, доки не вимкнуть: вкладку можна перевибрати. */
+  /** Чекаємо на браузер весь час: вкладку можна перевибрати, а зв'язок поновити. */
   async listen() {
-    if (this.seek) return; this.seek = true; await fetch('/cast/offer').catch(() => {}); // колишню пропозицію викидаємо
-    while (this.seek) { try { const { sdp } = await (await fetch('/cast/offer')).json(); if (sdp && this.seek) await this.meet(sdp); } catch { /* сервер зайнятий */ } await wait(this.on ? 2000 : 700); }
+    if (this.seek) return; this.seek = true;
+    while (this.seek) { try { const { sdp } = await (await fetch('/cast/offer')).json(); if (sdp && this.seek) await this.meet(sdp); } catch { /* сервер зайнятий */ } await wait(this.ask ? 700 : 2000); }
   }
   async meet(sdp) {
     this.drop(); const pc = (this.pc = new RTCPeerConnection()), S = new MediaStream(); pc.ontrack = (e) => { S.addTrack(e.track); if (e.track.kind === 'audio') this.wire(S); };
-    pc.onconnectionstatechange = () => { if (this.pc !== pc) return; const s = pc.connectionState; if (s === 'connected') { this.on = true; this.el.srcObject = S; this.el.play().catch(() => {}); } else if (s === 'failed' || s === 'closed') this.drop(); else if (s === 'disconnected') setTimeout(() => { if (this.pc === pc && pc.connectionState !== 'connected') this.drop(); }, 4000); };
+    pc.onconnectionstatechange = () => { if (this.pc !== pc) return; const s = pc.connectionState; if (s === 'connected') { this.on = true; this.ask = false; this.el.srcObject = S; this.el.play().catch(() => {}); } else if (s === 'failed' || s === 'closed') this.drop(); else if (s === 'disconnected') setTimeout(() => { if (this.pc === pc && pc.connectionState !== 'connected') this.drop(); }, 4000); };
     pc.ondatachannel = ({ channel }) => { this.chan = channel; channel.onmessage = (e) => { try { this.hand = JSON.parse(e.data).hand === true; } catch { /* чуже */ } }; channel.onclose = () => { if (this.pc === pc) this.drop(); }; };
     await pc.setRemoteDescription({ type: 'offer', sdp }); const a = await pc.createAnswer(); await pc.setLocalDescription({ type: 'answer', sdp: crisp(rich(a.sdp)) }); await fetch('/cast/answer', { method: 'POST', body: await whole(pc) });
   }
   wire(S) { const c = this.ctx(); if (!c) return; this.src?.disconnect(); if (!this.g) { this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.g = c.createGain(); this.g.gain.value = 0; this.p = c.createStereoPanner(); this.f.connect(this.g).connect(this.p).connect(c.destination); } this.src = c.createMediaStreamSource(S); this.src.connect(this.f); }
   sound(k, air) { if (!this.g) return; const t = this.g.context.currentTime; this.g.gain.setTargetAtTime(k, t, 0.07); this.f.frequency.setTargetAtTime(air?.cut ?? 20000, t, 0.08); this.p.pan.setTargetAtTime(air?.pan ?? 0, t, 0.07); }
   drop() { this.on = this.hand = false; this.chan = null; const pc = this.pc; this.pc = null; pc?.close(); this.src?.disconnect(); this.src = null; this.el.srcObject = null; }
-  stop() { this.seek = false; this.drop(); }
+  /** Гравець від'єднав браузер: кажемо про це сторінці, інакше вона під'єдналася б знову. */
+  stop() { this.ask = false; this.tell({ k: 'bye' }); const pc = this.pc; this.pc = null; this.drop(); setTimeout(() => pc?.close(), 400); }
 }

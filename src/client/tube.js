@@ -79,11 +79,11 @@ const FULL = 'html.shutan-full .shutan-up { transform: none !important; translat
 const PAGE = [960, 540], HOME = 'https://www.youtube.com/', MUSIC = 'https://music.youtube.com/', home = () => (TUBE.music ? MUSIC : HOME), watch = (id, t = 0) => `${home()}watch?v=${id}${t > 3 ? `&t=${Math.floor(t)}s` : ''}`;
 export class TubePage {
   /** act: дія гравця; key: клавіша, яку натиснули, коли курсор був у сторінці. */
-  constructor(root, act, key, ctx = () => null) { this.cast = new Cast(ctx); this.box = Object.assign(document.createElement('div'), { className: 'tubebox', hidden: true }); root.append(this.box); this.act = act; this.f = null; this.w = this.h = 0; this.past = []; this.ahead = []; window.desktop.tube(key); window.desktop.want?.(() => { if (!this.cast.seek) this.own(); }); }
+  constructor(root, act, key, ctx = () => null) { this.cast = new Cast(ctx); this.box = Object.assign(document.createElement('div'), { className: 'tubebox', hidden: true }); root.append(this.box); this.act = act; this.f = null; this.w = this.h = 0; this.past = []; this.ahead = []; window.desktop.tube(key); window.desktop.want?.(() => { if (!this.cast.ask && !this.cast.on) this.own(); }); }
   site(music) { TUBE.music = music; }
   run(js) { if (this.ready) this.f.executeJavaScript(js).catch(() => {}); }
-  /** Свій акаунт: Google пускає лише у звичайний браузер, тож Ютуб грає там, а вкладку він передає сюди (cast.js). Ще раз: від'єднати. */
-  own() { if (this.cast.on || this.cast.seek) { this.cast.stop(); TUBE.tip = ''; return; } this.cast.listen(); window.desktop.browse?.(); }
+  /** Свій акаунт: Google пускає лише у звичайний браузер, тож Ютуб грає там, а вкладку він передає сюди (cast.js). Уже грає звідти: від'єднати. Ще ні: відкриваємо сторінку, хоч би скільки разів натиснули. */
+  own() { if (this.cast.on) { this.cast.stop(); TUBE.tip = ''; return; } this.cast.ask = true; this.cast.listen(); window.desktop.browse?.(); }
   link(text) {
     const q = tubeLink(text); if (!q) return false; if (!this.ready) return false;
     this.site(q.music); this.f.loadURL(q.id ? `${watch(q.id)}${q.list ? `&list=${q.list}` : ''}` : `${home()}playlist?list=${q.list}`).catch(() => {}); return true;
@@ -110,7 +110,7 @@ export class TubePage {
   close() { if (!this.f) { this.box.hidden = true; TUBE.state = 'off'; return; } this.f.remove(); this.f = null; this.ready = false; this.box.hidden = true; this.uid = null; TUBE.state = 'off'; }
   /** Ті самі дані, що й у Tube.update; uid: авто, у якому сидимо. */
   update(r, ticks, { mine = true, volume = 1, air = null, spot = null, uid = 0 } = {}, dt = 0) {
-    const C = this.cast; TUBE.cast = C.on; TUBE.hand = C.on && C.hand; TUBE.tip = TUBE.hand ? 'Клацай просто по картинці: вона слухається, як у браузері. Подвійний клік розгортає ролик' : C.on ? 'Щоб клацати по картинці з гри, один раз додай розширення: на сторінці гри в браузері розгорни «Керувати Ютубом мишкою»' : C.seek ? 'У браузері відкрилася сторінка гри: вибери на ній вкладку з Ютубом' : ''; C.sound(r && C.on ? Math.max(0, Math.min(1, volume)) : 0, air);
+    const C = this.cast; if (r && !C.seek && window.desktop.browse) C.listen(); TUBE.cast = C.on; TUBE.hand = C.on && C.hand; TUBE.tip = TUBE.hand ? 'Клацай просто по картинці: вона слухається, як у браузері. Подвійний клік розгортає ролик' : C.on ? 'Щоб клацати по картинці з гри, один раз додай розширення: на сторінці гри в браузері розгорни «Керувати Ютубом мишкою»' : C.ask ? 'У браузері відкрилася сторінка гри: натисни на ній «Показати в грі» і вибери вкладку з Ютубом. Доки не вибрано, Ютуб грає лише в браузері' : ''; C.sound(r && C.on ? Math.max(0, Math.min(1, volume)) : 0, air);
     if (r && C.on) { if (this.f) this.close(); if (C.pic.parentNode !== this.box) this.box.replaceChildren(C.pic); if (spot) C.draw((spot.rect ? spot.rect.width : Math.max(Math.hypot(spot.quad[1][0] - spot.quad[0][0], spot.quad[1][1] - spot.quad[0][1]), Math.hypot(spot.quad[2][0] - spot.quad[3][0], spot.quad[2][1] - spot.quad[3][1]))) * (globalThis.devicePixelRatio || 1)); this.box.classList.toggle('live', C.hand); this.box.hidden = false; Object.assign(TUBE, { state: 'on', name: 'Твій браузер', at: 0, len: 0 }); return this.lay(spot); }
     if (!r) { if (this.f && this.mine && this.at) this.left = { id: this.at, at: TUBE.at }; return this.close(); } this.mine = mine;
     if (!this.f || this.uid !== uid) { const back = r.vid && this.left?.id === r.vid ? this.left.at : 0; this.open(r.vid ?? null, mine ? back : Math.max(0, ticks - (r.t0 ?? 0))); this.uid = uid; } else if (r.vid && r.vid !== this.want) { this.want = r.vid; if (r.vid !== this.at && this.ready && (this.at = r.vid)) this.f.loadURL(watch(r.vid, Math.max(0, ticks - (r.t0 ?? 0)))).catch(() => {}); }

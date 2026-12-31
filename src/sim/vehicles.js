@@ -30,7 +30,7 @@ export const VEHICLES = {
   raptor3: { mass: 2150, name: 'Яструб', cls: 4, remote: true, len: 5.2, wid: 2.04, h: 2.14, base: 3.42, track: 1.74, wheelR: 0.48, max: 48, accel: 12.4, off: 0.98, belt: 1.49, cabin: [-1.2, 1.02], hood: true, cargo: [11, 7], tank: 80, seat: [-0.44, 1.74, -0.24], lamp: [0.72, 1.19] },
   rhino: { mass: 3400, name: 'Носоріг', cls: 4, remote: true, armor: 1.8, len: 5.5, wid: 2.1, h: 2, base: 3.4, track: 1.72, wheelR: 0.45, max: 34, accel: 8.4, off: 0.96, belt: 1.34, cabin: [-1.42, 0.98], hood: true, cargo: [11, 7], tank: 120, seat: [-0.46, 1.62, -0.42], lamp: [0.75, 0.98] },
   nomad: { mass: 2350, name: 'Кочівник', cls: 4, remote: true, len: 5.3, wid: 2, h: 2.12, base: 3.3, track: 1.7, wheelR: 0.47, max: 39, accel: 9.8, off: 0.98, belt: 1.42, cabin: [-1.24, 1.02], hood: true, cargo: [12, 8], tank: 140, seat: [-0.44, 1.7, -0.28], lamp: [0.74, 1.08] },
-  dune: { mass: 1950, name: 'Бархан', cls: 4, remote: true, len: 4.9, wid: 2.2, h: 1.92, base: 3, track: 1.85, wheelR: 0.47, max: 52, accel: 13.4, off: 0.99, belt: 1.27, cabin: [-1.06, 0.84], hood: true, cargo: [8, 5], tank: 130, seat: [-0.4, 1.53, 0.0], lamp: [0.68, 1.0] },
+  dune: { mass: 1950, name: 'Бархан', cls: 4, remote: true, len: 4.9, wid: 2.2, h: 1.92, base: 3, track: 1.85, wheelR: 0.47, max: 52, accel: 13.4, off: 0.99, belt: 1.27, cabin: [-1.42, 0.5], hood: true, cargo: [8, 5], tank: 130, seat: [-0.4, 1.53, -0.32], lamp: [0.68, 1.0] },
   coach: { mass: 4300, name: 'Маршрутка', cls: 2, len: 6.6, wid: 2.16, h: 2.62, base: 3.6, track: 1.78, wheelR: 0.42, max: 22, accel: 4, off: 0.5, belt: 1.42, cabin: [-3.08, 3.12], hood: false, cargo: [12, 9], tank: 105, seat: [-0.55, 1.76, -2.18], lamp: [0.76, 0.92] },
   hybrid: { mass: 1380, name: 'Тихоня', cls: 4, remote: true, electric: true, len: 4.5, wid: 1.78, h: 1.52, base: 2.7, track: 1.53, wheelR: 0.32, max: 45, accel: 12, off: 0.42, belt: 0.95, cabin: [-1.16, 1.95], hood: true, cargo: [9, 5], tank: 60, seat: [-0.37, 1.1, -0.1], lamp: [0.62, 0.7] },
   truck: { mass: 8200, name: 'Велет', cls: 4, remote: true, len: 7, wid: 2.5, h: 2.86, base: 4, track: 2.06, wheelR: 0.62, max: 30, accel: 5.6, off: 0.9, belt: 1.9, cabin: [-3.24, -1.52], hood: false, cargo: [12, 12], tank: 210, seat: [-0.62, 2.24, -2.3], lamp: [0.9, 1.24] },
@@ -46,7 +46,7 @@ export const PORTS = {
   raptor3: { battery: [0.6, 1.316, -1.401], water: [0.18, 1.322, -2], oil: [0.05, 1.27, -1.453], fuel: [0.947, 1.278, 2.2] },
   rhino: { battery: [0.6, 1.141, -1.639], water: [0.18, 1.137, -2.318], oil: [0.05, 1.085, -1.731], fuel: [0.954, 1.11, 2.4] },
   nomad: { battery: [0.6, 1.193, -1.435], water: [0.18, 1.216, -2.095], oil: [0.05, 1.164, -1.518], fuel: [0.909, 1.224, 2.185] },
-  dune: { battery: [0.6, 1.208, -1.233], water: [0.18, 1.114, -2.031], oil: [0.05, 1.062, -1.399], fuel: [0.945, 0.86, 0.72] },
+  dune: { battery: [0.6, 1.206, -1.607], water: [0.18, 1.115, -2.06], oil: [0.05, 1.063, -1.586], fuel: [0.929, 0.78, 0.56] },
   coach: { water: [0.3, 1.12, -3.2], oil: [-0.3, 1.12, -3.2], fuel: [1.063, 1.19, 2.45] }, hybrid: { battery: [0.6, 0.804, -1.371], fuel: [0.854, 0.748, 1.64] }, truck: { water: [0.3, 1.66, -3.329], oil: [-0.3, 1.66, -3.329], fuel: [1.213, 1.79, 2.89] },
 };
 /**

@@ -1,4 +1,4 @@
-// «Бархан»: ралі-рейдова баггі. Запаска в ніші, двоє людей, найдовший хід підвіски.
+// «Бархан»: ралі-рейдова баггі. Запаски в бокових виїмках, двоє людей, найдовший хід підвіски.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateWorld } from '../src/sim/worldgen.js';
@@ -24,11 +24,10 @@ test('«Бархан»: найдовший хід підвіски, і коле�
   for (const k of TOP) if (k !== 'dune') assert.ok(travel('dune').stop > travel(k).stop && DRIVE.dune.ride.eat < DRIVE[k].ride.eat, k);
   assert.ok(travel('dune').stop <= SPEC.dune.lift + SPEC.dune.gap);
 });
-test('«Бархан»: одна запаска в ніші, без неї туди стає скриня', () => {
-  const { w, p, v } = start(), S = slotsOf('dune'); assert.ok(S.includes('spare1') && !S.includes('spare2') && !S.includes('spare')); assert.ok(v.att.spare1);
-  const [x, y, z] = bedSpares('dune').spare1, r = VEHICLES.dune.wheelR, [a, q, floor] = SPEC.dune.bed; assert.ok(z - r > a && z + r < q && Math.abs(x) + r < VEHICLES.dune.wid / 2 - 0.27 && y > floor);
-  const box = w.make('woodchest'); p.gear.carry = box; p.held = box.uid; const put = () => w.action('p', { type: 'put', uid: box.uid, to: { kind: 'att', owner: v.uid, slot: 'rack1' } });
-  assert.ok(rackFits('dune', 'rack1', ITEMS.woodchest) && !rackFree(v, 'rack1')); put(); assert.ok(!v.att.rack1); v.att.spare1 = null; put(); assert.equal(v.att.rack1?.uid, box.uid);
+test('«Бархан»: запаски в бокових виїмках, не зачіпають заднього колеса на повному ході, скриня стає під панель разом із ними', () => {
+  const { w, p, v } = start(), V = VEHICLES.dune, r = V.wheelR, S = slotsOf('dune'), Z = bedSpares('dune'); assert.ok(S.includes('spare1') && S.includes('spare2')); assert.ok(v.att.spare1 && v.att.spare2);
+  for (const n of ['spare1', 'spare2']) { const [x, y, z] = Z[n]; assert.ok(Math.hypot(V.base / 2 - z, y - r - travel('dune').stop) > 2 * r, n); assert.ok(z - r > VEHICLES.dune.seat[2] + 0.45 && Math.abs(x) + SPEC.dune.width / 2 < V.wid / 2, n); }
+  const box = w.make('woodchest'); p.gear.carry = box; p.held = box.uid; assert.ok(rackFits('dune', 'rack1', ITEMS.woodchest) && rackFree(v, 'rack1')); w.action('p', { type: 'put', uid: box.uid, to: { kind: 'att', owner: v.uid, slot: 'rack1' } }); assert.equal(v.att.rack1?.uid, box.uid);
 });
 test('«Бархан»: завжди у своїй лівреї, стоїть у Зоні останнім у списку авто', () => {
   assert.ok(ARTS.raid); for (let uid = 1; uid < 12; uid++) assert.equal(lookOf({ type: 'dune', uid, color: uid * 0.09 }).art, 'raid');

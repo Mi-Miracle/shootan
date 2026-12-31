@@ -39,6 +39,7 @@ export function rest(world, p) {
     const o = find(world, p.on), q = o && inward(o, p.x, p.y, p.z), D = o && (p.on.k === 'v' ? VEHICLES[o.type] : { wid: 1.4, len: 2.1 }), m = ABOARD.margin;
     if (o && !p.grounded && Math.abs(q.x) < D.wid / 2 + m && Math.abs(q.z) < D.len / 2 + m && q.h < ABOARD.high) { p.on = { k: p.on.k, uid: p.on.uid, ...q }; return; } letGo(world, p, o);
   }
+  if (p.swim) p.flung = 0; // у воду не боляче
   if (p.flung && p.grounded) { const v = p.flung; p.flung = 0; world.hurt(p, (v - ABOARD.safe) * ABOARD.hurt, 'fall'); } // зістрибнув на ходу
 }
 /** Точки руху (залазання) повертаються й зсуваються разом із транспортом. m.car: { k, uid }, m.pose: де він був. */

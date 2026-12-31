@@ -38,3 +38,13 @@ test('Дно річки: затонуле лежить у глибокому, з
   p.gear.back = w.make('scuba'); p.gear.back.att.airtank = w.make('airtank'); dive(3); assert.ok(p.breath < 97, 'без маски балон не дихає'); p.gear.face = w.make('divemask'); dive(3); assert.equal(p.breath, 100); assert.ok(p.lung > 0.9 && p.lung < 1);
   const old = w.save(); delete old.dug; const cell = map.index(s.x, s.z); const id = Object.keys(map.breakables).map(Number).find((k) => Math.floor(k / 16384) === cell); if (id !== undefined) { old.broken = [id]; const w2 = new World({ map, seed: 5 }); assert.ok(w2.load(old)); assert.ok(!w2.broken.has(id), 'номер зі старої мапи забуто'); old.dug = 1; const w3 = new World({ map, seed: 5 }); w3.load(old); assert.ok(w3.broken.has(id)); }
 });
+test('Плавання: з берега на глибоке вода підіймає й тримає, Ctrl тягне вниз, відпустив чи стрибок: нагорі', () => {
+  const s = map.plan.structs.find((o) => o.type === 'sunken'); let bank; for (let r = 10; !bank && r < 400; r += 2) for (let a = 0; !bank && a < 6.28; a += 0.2) { const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; if (T.height(x, z) > 0.5) bank = [x, z]; }
+  const w = new World({ map, seed: 5 }), p = w.addPlayer('p'); w.life.visit(...bank); w.life.fresh = true; Object.assign(p, { x: bank[0], z: bank[1], y: T.height(...bank), vx: 0, vy: 0, vz: 0 });
+  const run = (sec, input) => { for (let i = 0; i < sec * 60; i++) { calm(w); p.hp = 100; p.warmth = 100; w.setInput('p', { yaw: Math.atan2(p.x - s.x, p.z - s.z), ...input }); w.step(); } }, afloat = (why) => { assert.equal(p.swim, 1, why); assert.ok(Math.abs(p.y + 1.3) < 0.06, `${why}: ${p.y}`); };
+  run(14, { mz: 1 }); assert.ok(T.height(p.x, p.z) < -2.4, 'дійшов до глибокого'); afloat('пливе, а не йде по дну'); run(3, {}); afloat('стоїть на місці й не тоне');
+  run(1.5, { crouch: true, sink: true }); assert.equal(p.swim, 2); const deep = p.y; assert.ok(deep < -2.2, `Ctrl тягне вниз: ${deep}`); run(1, { crouch: true }); assert.ok(Math.abs(p.y - deep) < 0.6, 'відпустив Ctrl: тримається на глибині');
+  run(3, { jump: true }); afloat('стрибок підіймає'); run(1.5, { crouch: true, sink: true }); run(4, {}); afloat('сам спливає'); run(1.5, { crouch: true, sink: true }); run(3, { crouch: true, mz: 1, pitch: 1.2 }); afloat('виплив, дивлячись угору');
+  Object.assign(p, { y: 4, vy: 0, swim: 0 }); w.drainEvents?.(); run(4, {}); assert.equal(p.hp, 100); afloat('стрибнув із висоти');
+  run(60, { mz: 1, yaw: Math.atan2(p.x - bank[0], p.z - bank[1]) }); assert.equal(p.swim, 0, 'вийшов на берег'); assert.ok(p.y > 0);
+});

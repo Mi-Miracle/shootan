@@ -53,7 +53,7 @@ import { drinkRaw, flowing, freshHealth, gaugeWord, limp, medTrouble, numb, quaf
 import { HOLDS, NEED, lacking } from './armory.js';
 import { ATT, GEAR, ITEMS, FISTS, careTrouble, condWord, fed, fitsAtt, freeSlot, magFor, partFor, rollLoot, roughly, weaponStats } from './items.js';
 import { allItems, bulky, burden, canPlace, cargoSize, containersOf, countItem, findSpace, hasItem, inside, lackWord, loaded, makeItem, maxStack, mergeInto, pocketsOf, putInCargo, search, sizeIn, takeItem, wearable, worth } from './inventory.js';
-import { finned, stepDive, swimMove, swimState } from './dive.js';
+import { finned, float, stepDive, swimMove, swimState } from './dive.js';
 import { isLabDoor, labDoor, labSwitch, readLab, stepLabs } from './labs.js';
 import { STORES, TAPS, aimAt, openStore, spill, stuff, tapWater } from './boxes.js';
 import { isChair } from './chairs.js';
@@ -76,7 +76,7 @@ import { burst, crumble, stepClouds, stepHaze, stoneHits } from './mutants.js';
 import { KINDS, fillBody, makePack, makeZombie, rollZombie, separateZombies, stepZombie } from './zombies.js';
 
 const COOKED = new Set(Object.values(ITEMS).map((d) => d.cooked).filter(Boolean)); // смажене й варене власноруч
-const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, prone: false, lean: 0, fire: false, ads: false, low: false }; // low: вогнепальну зброю опущено, не стріляє
+const NO_INPUT = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, prone: false, lean: 0, fire: false, ads: false, low: false, sink: false }; // sink: під водою тягне вниз; low: вогнепальну зброю опущено, не стріляє
 
 /**
  * Уся логіка гри без графіки й без браузера. Той самий клас запрацює на Node-сервері:
@@ -1145,10 +1145,11 @@ export class World {
 
   /** Сам рух, без решти життя: його ж повторює екран гравця онлайн. Повертає, чи біжить. */
   movePlayer(p, I, dt) {
-    if (p.down > 0) { p.crouched = p.prone = true; I = { ...I, sprint: false, jump: false, prone: true, crouch: true, lean: 0, ...(p.hauled ? { mx: 0, mz: 0 } : {}) }; } if (p.board) I = { ...NO_INPUT, yaw: I.yaw, pitch: I.pitch, crouch: p.crouched, prone: p.prone };
+    if (p.down > 0) { p.crouched = p.prone = true; I = { ...I, sprint: false, jump: false, sink: false, prone: true, crouch: true, lean: 0, ...(p.hauled ? { mx: 0, mz: 0 } : {}) }; } if (p.board) I = { ...NO_INPUT, yaw: I.yaw, pitch: I.pitch, crouch: p.crouched, prone: p.prone };
     const c = PLAYER; let sprint = false; p.yaw = I.yaw; p.pitch = clamp(I.pitch, -1.54, 1.54);
     const v = p.vehicle === null ? null : this.carOf(p), free = !v && !p.cheat?.fly && !p.ride && !p.climb && !p.mantle && !p.sit; let fromX = p.x, fromZ = p.z;
     if (p.on && !free) p.on = null; else if (carry(this, p)) { const [vx, vz] = drift(this, p); if (Math.hypot(vx, vz) > 0.3) { fromX = p.x; fromZ = p.z; } } // стоїть на авто: спершу їде разом із ним
+    if (v || p.ride || p.climb || p.mantle || p.cheat?.fly) p.swim = 0; // у човні, на драбині чи в польоті вже не пливе
     if (p.room && v && roomOf(v)) stepRoom(this, p, v, I, dt);
     else if (v) {
       p.x = v.x; p.y = v.y; p.z = v.z; p.vx = p.vy = p.vz = 0; p.pace = 0; p.grounded = true; if (Math.abs(v.speed) > 0.5) deed(this, p, 'drive', Math.abs(v.speed) * dt); p.stamina = Math.min(100, p.stamina + c.staminaRegen * dt); stepAisle(this, p, v, I, dt);
@@ -1159,7 +1160,7 @@ export class World {
     else if (p.sit && stepSit(p, I, dt)) p.vehicle = null;
     else {
       p.vehicle = null;
-      const top = swimState(this, p, I), wading = p.swim > 0, under = p.swim === 2;
+      const dry = !p.swim, top = swimState(this, p, I), wading = p.swim > 0, under = p.swim === 2; if (dry && wading && p.vy < -4) this.emit({ type: 'splash', x: p.x, y: top, z: p.z });
       if (I.prone && !p.prone && !wading && p.grounded) { p.prone = p.crouched = true; p.vx *= 0.3; p.vz *= 0.3; } else if ((!I.prone || wading) && p.prone && this.map.col.clear(p.x, p.y + 0.4, p.z, p.x, p.y + c.crouchHeight, p.z)) p.prone = false;
       if (I.crouch && !p.crouched) p.crouched = true;
       else if (!I.crouch && !under && !p.prone && p.crouched && this.map.col.clear(p.x, p.y + 0.9, p.z, p.x, p.y + c.height, p.z)) p.crouched = p.prone = false;
@@ -1191,9 +1192,10 @@ export class World {
       // Упираєшся в драбину чи падаєш повз неї: руки хапаються самі
       if ((p.climbWait = Math.max(0, (p.climbWait ?? 0) - dt)) === 0 && !p.action && !p.broken && mz > 0.3) for (const L of this.map.ladders) if (Math.abs(L.x - p.x) < 1 && Math.abs(L.z - p.z) < 1 && p.y < L.y1 - 1.1 && sin * L.nx + cos * L.nz > 0.7 && Math.abs((p.x - L.x) * L.nz - (p.z - L.z) * L.nx) < 0.4 && this.onLadder(p, L, 0.62) && !(burden(p) && bulky(p.gear.carry))) { this.grabLadder(p, L); break; }
       const ox = p.x, oz = p.z, stood = p.grounded, fell = p.vy;
-      this.map.col.move(p, c.radius, p.prone ? c.proneHeight : p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
-      for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 5 && Math.abs(q.z - p.z) < 5) meetCar(q, p, c.radius, c.step, stood, fell); for (const q of this.rides) if (q.kind === 'trailer' && q.uid !== p.cart && Math.abs(q.x - p.x) < 3 && Math.abs(q.z - p.z) < 3) meetTrailer(q, p, c.radius, c.step, stood, fell); for (const t of this.trains) pushFromTrain(this.map, t, p, c.radius); rest(this, p);
-      if (!under && p.y < top - 1.3) { if (p.landing > 4 || p.vy < -4) this.emit({ type: 'splash', x: p.x, y: top, z: p.z }); p.y = Math.min(top - 1.3, p.y + 4 * dt); p.vy = 0; p.landing = 0; p.grounded = true; }
+      const buoyed = float(p, top, dt); this.map.col.move(p, c.radius, p.prone ? c.proneHeight : p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
+      for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 5 && Math.abs(q.z - p.z) < 5) meetCar(q, p, c.radius, c.step, stood, fell); for (const q of this.rides) if (q.kind === 'trailer' && q.uid !== p.cart && Math.abs(q.x - p.x) < 3 && Math.abs(q.z - p.z) < 3) meetTrailer(q, p, c.radius, c.step, stood, fell); for (const t of this.trains) pushFromTrain(this.map, t, p, c.radius);
+      if (buoyed) { p.landing = 0; p.grounded = true; } // вода тримає, як земля: руками можна працювати
+      rest(this, p);
       p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; leanStep(this, p, sprint || wading || !p.grounded ? 0 : I.lean, dt); if (p.grounded && p.pace > 0.3 && p.pace < 15) deed(this, p, 'walk', p.pace * dt); if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
       if (p.landing > 4) this.noise(p.x, p.z, SENSES.land * this.quietness(p), p);
       if (p.landing > 9.5) { const v0 = p.landing; this.hurt(p, (v0 - 9.5) * 11 * (p.gift?.fall ?? 1) * (p.meds.spring ? 0.4 : 1), 'fall'); if (p.alive) tumble(this, p, v0); }

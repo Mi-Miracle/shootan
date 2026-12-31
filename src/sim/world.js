@@ -58,6 +58,7 @@ import { STORES, TAPS, aimAt, openStore, spill, stuff, tapWater } from './boxes.
 import { isChair } from './chairs.js';
 import { usePart } from './mechanic.js';
 import { racksOf } from './racks.js';
+import { aimGun, useGun } from './gunrack.js';
 import { hitCar, freshWear, matterOf, mend, paintOf, panesOnRay, smash, maul, wound } from './damage.js';
 import { rayCylinder, raySphere } from './physics.js';
 import { makeRng, clamp, smoothstep } from './rng.js';
@@ -455,11 +456,8 @@ export class World {
   toolsNear(p) { const box = (it) => it?.item === 'toolbox'; return has(p, 'toolbox') || this.nearbyLoot(p).some((l) => box(l.it)) || this.nearbyCars(p).some((v) => v.cargo.some(box)); }
   /** Шукає деталь для гнізда: в руках і сумках, на землі, в багажниках поруч. */
   partNear(p, slot) {
-    const id = partFor(slot), ok = (it) => it.item === id;
-    for (const it of allItems(p)) if (ok(it)) return it;
-    for (const l of this.nearbyLoot(p)) if (ok(l.it)) return l.it;
-    for (const v of this.nearbyCars(p)) { const it = v.cargo.find(ok); if (it) return it; }
-    return null;
+    const id = partFor(slot), ok = (it) => it.item === id, all = [...allItems(p), ...this.nearbyLoot(p).map((l) => l.it), ...this.nearbyCars(p).flatMap((v) => v.cargo)].filter(ok);
+    return all.find((it) => !it.flat) ?? all[0] ?? null; // ціле колесо раніше за пробите
   }
   mount(p, owner, slot) {
     const v = this.nearbyCars(p).find((c) => c.uid === owner); if (!v || !(slot in v.att) || v.att[slot]) return;
@@ -754,6 +752,7 @@ export class World {
     { const f = towSpot(this, p, eye, dx, dy, dz) ?? aimPort(this, p, eye, dx, dy, dz); if (f) return f; }
     for (const t of this.trains) if (Math.abs(t.x - p.x) < 40 && Math.abs(t.z - p.z) < 40 && trainGap(this.map, t, p) < 1.5 && trainGap(this.map, t, { x: p.x + dx * 1.6, z: p.z + dz * 1.6 }) < 0.3) return { kind: 'ride', ref: t };
     { let t = 3.2, ref = null; for (const r of this.rides) if (Math.abs(r.x - p.x) < 5 && Math.abs(r.z - p.z) < 5 && Math.abs(r.y - p.y) < 2) { const cart = r.kind === 'trailer', L = RIDES[r.kind].boat ? 1.5 : cart ? 1 : 0.55, sn = Math.sin(r.yaw), cs = Math.cos(r.yaw); for (const d of cart ? [0, 0.5, -0.5, 1, -1, -1.5, -1.95] : [0, L / 2, -L / 2, L, -L]) for (const h of [0.4, 0.8]) { const vx = r.x + sn * d - p.x, vy = r.y + h - eye, vz = r.z + cs * d - p.z, k = vx * dx + vy * dy + vz * dz; if (k > 0 && k < t && Math.hypot(vx - dx * k, vy - dy * k, vz - dz * k) < (RIDES[r.kind].boat || cart ? 0.75 : 0.35)) { t = k; ref = r; } } } if (ref) return { kind: 'ride', ref }; }
+    { const g = aimGun(this, p, eye, dx, dy, dz); if (g) return { kind: 'gunrack', ref: g.v, slot: g.slot }; }
     for (const v of this.vehicles) { if (Math.abs(v.x - p.x) > 7 || Math.abs(v.z - p.z) > 7) continue; const a = aimCar(v, p.x, eye, p.z, dx, dy, dz); if (a) return { kind: 'car', ref: v, ...(v.att.seat === null ? {} : a) }; }
     const far = ITEMS[p.gear.carry?.item]?.test ? ITEMS[p.gear.carry.item].throw : 0; if (dy < (far ? -0.09 : -0.25) && eye < 3 + far * 0.4) { const t = eye / -dy, x = p.x + dx * t, z = p.z + dz * t; if (t < Math.max(3.4, far) && this.map.terrain.height(x, z) < -0.1) return { kind: 'pond', ref: { x, z } }; }
     for (const c of [...this.map.soft.near(p.x, p.z, 1.6), ...this.map.col.near(p.x, p.z, 1.6)]) { // кущ, з якого ламають палиці, і каміння під ногами
@@ -784,7 +783,7 @@ export class World {
     if (f.kind === 'bed') { const same = p.sit?.id === f.ref.id; if (!same && !sitDown(this, p, f.ref)) return; if (SLEEP.beds.includes(f.ref.kind) && (same || REST[f.ref.kind].lie)) lieDown(this, p); return; }
     if (f.kind === 'exit') return getOut(this, p, hold); if (f.kind === 'off') return Math.abs(p.ride.v) > 4.5 && !RIDES[p.ride.kind].rail ? this.say(p, 'Спершу загальмуй') : dismount(this, p); if (f.kind === 'ride') return useRide(this, p, f.ref);
     if (f.kind === 'car') return f.part ? useLid(this, p, f.ref, f.part) : f.door ? this.useSide(p, f.ref, f, hold) : barred(p, f.ref) ? rattle(this, p, f.ref) : this.say(p, 'Глянь на двері, капот або багажник');
-    if (f.kind === 'tow') return useTow(this, p, f); if (f.kind === 'wire') return useWire(this, p, f);
+    if (f.kind === 'gunrack') return useGun(this, p, f); if (f.kind === 'tow') return useTow(this, p, f); if (f.kind === 'wire') return useWire(this, p, f);
     if (f.kind === 'port') return usePort(this, p, f.ref, f.what);
     if (f.kind === 'ladder') return this.grabLadder(p, f.ref);
     if (f.kind === 'well') return this.drinkAt(p, false);
@@ -1469,7 +1468,7 @@ export class World {
       if (data.v < 6) for (const i of ['map', 'compass']) { const it = this.make(i); if (!this.stow(q, it, false)) this.lost = [...this.lost ?? [], [it, q]]; } // раніше мапа й компас були завжди
     }
     for (const v of this.vehicles) if (VEHICLES[v.type].electric) for (const s of ['carb', 'gen', 'rad', 'plug']) delete v.att[s]; // колись «Тихоня» була гібридом
-    for (const v of this.vehicles) for (const s of slotsOf(v.type)) if (v.att[s] === undefined) v.att[s] = v.raw && isChair(s) ? null : this.make(partFor(s)); for (const v of this.vehicles) for (const s of racksOf(v.type)) v.att[s] ??= null; // раніше двері, капот і двигун не були окремими речами
+    for (const v of this.vehicles) for (const s of slotsOf(v.type)) if (v.att[s] === undefined) v.att[s] = /^spare\d/.test(s) || (v.raw && isChair(s)) ? null : this.make(partFor(s)); for (const v of this.vehicles) for (const s of racksOf(v.type)) v.att[s] ??= null; // раніше двері, капот і двигун не були окремими речами
     if (!this.life && (data.fleet ?? 0) < 6) for (const s of this.map.carSpots) if ((s.late === 6 || (s.late === 4 && (data.fleet ?? 0) < 5) || (s.late === 3 && (data.fleet ?? 0) < 4) || (s.late && (data.fleet ?? 0) < 3 && (!data.fleet || s.late === 2))) && !this.vehicles.some((v) => Math.hypot(v.x - s.x, v.z - s.z) < 7) && this.farFromPlayers(s.x, s.z, 7)) this.vehicles.push(makeCar(this, s, s.ready)); // збереження до появи нових авто
     this.yards = data.yards ?? {}; this.trains = (data.trains ?? []).map((t) => ({ ...t, live: false, crew: {} })); this.rides = (data.rides ?? []).filter((r) => RIDES[r.kind] && !RIDES[r.kind].rail); /* чит колись клав дрезину просто на землю, і гра зависала */ for (const q of [...this.players.values(), ...this.away.values()]) if (q.ride) dismount(this, q); for (const r of this.rides) r.crew = {};
     for (const [it, q] of this.lost ?? []) this.dropNear(q, it); delete this.lost;

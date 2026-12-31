@@ -156,6 +156,7 @@ export function makePlan(cfg, roads, terrain) {
   placeLabs({ add, onRoad }, ZONE_PLACES, terrain, cfg, taken); // останнє
   for (const [x, z] of HOWLERS) prop('howler', x, z, 0.3, 0.32, 12);
   const mines = placeMines({ props, onRoad, taken }, ZONE_PLACES, terrain, HAVENS); // мінні поля біля військових місць
-  placeTunnels({ add }, cfg); placeSunk({ add, onRoad, taken }, terrain, cfg); placeHalts({ add, taken }, { zone: true, roads, terrain }); placeYards({ add, onRoad, taken }, terrain); // останнє
+  placeTunnels({ add }, cfg); placeSunk({ add, onRoad, taken }, terrain, cfg); placeHalts({ add, taken }, { zone: true, roads, terrain }); placeYards({ add, onRoad, taken }, terrain);
+  for (const [x, z, yaw] of [[NPP[0] + 120, NPP[1] + 190, 1.5], [CHB2[0] + 60, CHB2[1] - 60, 0.4], [YANIV[0] + 60, YANIV[1] - 50, 1.6], [PRIPYAT[0] + 60, PRIPYAT[1] + 760, 0.2]]) park('rhino', x, z, yaw); // останнє
   return { mines, structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, rings, onRoad, taken };
 }

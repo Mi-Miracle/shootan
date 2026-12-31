@@ -19,6 +19,7 @@ import { fallIll, freshHealth, tipple } from './health.js';
 import { freshWear } from './damage.js';
 import { spotsNear, stainAt } from './radiation.js';
 import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
+import { spareClash } from './racks.js';
 import { RIFTS, nestsNear, startStorm } from './rift.js';
 import { KINDS, rollZombie } from './zombies.js';
 import { SIDES, muster, SQUADS } from './people.js';
@@ -106,7 +107,7 @@ function heal(w, p) {
 function repair(w, p) {
   const fix = (it) => { if (!it) return; if (it.cond !== undefined) { it.cond = 100; it.jam = false; } for (const a of Object.values(it.att ?? {})) fix(a); };
   for (const it of allItems(p)) fix(it); for (const g of Object.values(p.gear)) fix(g);
-  const v = w.carOf(p) ?? w.nearbyCars(p)[0]; if (v) { for (const s of slotsOf(v.type)) v.att[s] ??= w.make(partFor(s)); Object.assign(v, { hp: 100, fuel: VEHICLES[v.type].tank, raw: false, wear: freshWear() }); }
+  const v = w.carOf(p) ?? w.nearbyCars(p)[0]; if (v) { for (const s of slotsOf(v.type)) if (!spareClash(v, s)) v.att[s] ??= w.make(partFor(s)); Object.assign(v, { hp: 100, fuel: VEHICLES[v.type].tank, raw: false, wear: freshWear() }); }
   w.say(p, v ? 'Речі й авто полагоджено' : 'Речі полагоджено');
 }
 function go(w, p, x, z) {

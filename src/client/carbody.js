@@ -20,6 +20,10 @@ export function curve(pts) {
     return pts[i][1] * (2 * t3 - 3 * t2 + 1) + m[i] * h * (t3 - 2 * t2 + t) + pts[i + 1][1] * (3 * t2 - 2 * t3) + m[i + 1] * h * (t3 - t2);
   };
 }
+/** Ламана через ті самі точки: рубані панелі броньованого авто (S.facet). */
+function facets(pts) {
+  return (x) => { const n = pts.length; if (x <= pts[0][0]) return pts[0][1]; if (x >= pts[n - 1][0]) return pts[n - 1][1]; let i = 0; while (x > pts[i + 1][0]) i++; return mix(pts[i][1], pts[i + 1][1], (x - pts[i][0]) / (pts[i + 1][0] - pts[i][0])); };
+}
 /** Перетин двох півпросторів із заокругленим ребром радіуса r. */
 const rmax = (a, b, r) => (a > -r && b > -r ? Math.hypot(a + r, b + r) - r : Math.max(a, b));
 
@@ -40,7 +44,7 @@ function hit(f, a, b) {
 
 /** Проєкції на кузов: side(s) бере (z, y), top (x, z), front і rear (x, y); те саме з U для кабіни. */
 export function shell(S, V) {
-  const hw = V.wid / 2, ax = V.base / 2, r = V.wheelR + (S.lift ?? 0), A = V.wheelR + S.gap, c = Object.fromEntries(['top', 'plan', 'side', 'nose', 'tail', 'gw', 'front', 'rear', 'roof'].map((k) => [k, curve(S[k])])), waves = S.waves ?? [];
+  const hw = V.wid / 2, ax = V.base / 2, r = V.wheelR + (S.lift ?? 0), A = V.wheelR + S.gap, c = Object.fromEntries(['top', 'plan', 'side', 'nose', 'tail', 'gw', 'front', 'rear', 'roof'].map((k) => [k, (S.facet ? facets : curve)(S[k])])), waves = S.waves ?? [];
   const wide = (y, z) => { let w = c.plan(z) - c.side(y); for (const [h, amp, k] of waves) w += amp * Math.exp(-(((y - h) / k) ** 2)); if (S.flare) { const d = Math.hypot(Math.abs(z) - ax, y - r) - A; w += S.flare * Math.exp(-((Math.max(0, d) / 0.1) ** 2)); } return w; };
   const lid = (x, z) => { const u = Math.min(1, Math.abs(x) / hw), g = S.bulge && z < 0 ? S.bulge[0] * Math.exp(-((x / S.bulge[1]) ** 4)) : 0; return c.top(z) + S.crown * (1 - u * u) + g; };
   const low = (x, y, z) => { const a = Math.abs(x), b = S.bow * (a / hw) ** 2, end = Math.max(S.F + c.nose(y) + b - z, z - S.R + c.tail(y) + b); return rmax(rmax(a - wide(y, z), end, S.rc), y - lid(x, z), S.rs); };

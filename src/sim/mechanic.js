@@ -1,6 +1,7 @@
 import { chairName, isChair } from './chairs.js';
 import { ATT, ITEMS, partFor } from './items.js';
 import { PARTSPOTS } from './partspots.js';
+import { spareClash } from './racks.js';
 import { barred, rattle } from './carlock.js';
 import { aimCar, doorOpen, doorsOf } from './seats.js';
 import { VEHICLES, carDistance, mountTrouble, slotsOf, toLocal } from './vehicles.js';
@@ -34,17 +35,23 @@ export function aimPart(world, p) {
     for (const slot of slotsOf(v.type)) {
       const B = spotOf(v.type, slot); if (!B) continue; const wheel = slot.startsWith('wheel');
       if (['hood', 'trunk', 'doorL', 'doorR'].includes(slot)) { if (v.att[slot]) { if (look?.part === slot || (look?.door === slot && !look.seat)) add(slot, LIDS[slot] && v.open?.[slot] ? REACH : box(o, d, B, 0.05) ?? 1.6, 0); } else add(slot, box(o, d, B, 0), 0.4); continue; }
-      if (BAY.includes(slot) && !(slot === 'battery' && V.rear ? front : bay)) continue; if (slot === 'spare' && V.rear && !front) continue; if (isChair(slot) && !salon) continue;
+      if (BAY.includes(slot) && !(slot === 'battery' && V.rear ? front : bay)) continue; if (slot === 'spare' && V.rear && !front) continue; if (!v.att[slot] && spareClash(v, slot)) continue; if (isChair(slot) && !salon) continue;
       add(slot, box(o, d, B, wheel ? 0.02 : 0.03), wheel ? -0.12 : BAY.includes(slot) ? -0.6 + size(B) * 2 : isChair(slot) ? -0.3 : 0); // у моторному відсіку дрібніше важить більше за двигун, на якому воно висить
     }
   } return best;
 }
+/** Ціле колесо в руках, а під прицілом пробите: міняються місцями. */
+const swaps = (p, f) => { const c = p.gear.carry; return !!f.it?.flat && c?.item === f.it.item && !c.flat; };
+function changeWheel(world, p, f) {
+  const { v, slot, it } = f, bad = mountTrouble(v, slot, ITEMS[it.item], false); if (bad) return world.say(p, bad);
+  v.att[slot] = p.gear.carry; p.gear.carry = it; p.from = null; if (p.held === v.att[slot].uid) p.held = it.uid; v.settled = false; world.say(p, 'Колесо замінено, пробите в руках'); world.emit({ type: 'mount', x: v.x, y: v.y, z: v.z });
+}
 /** U: зняти деталь під прицілом або поставити на порожнє місце. */
 export function usePart(world, p) {
   const f = aimPart(world, p); if (!f) return world.say(p, 'Глянь на деталь: колесо, двері, кришку, крісло чи те, що під капотом'); if (barred(p, f.v)) return rattle(world, p, f.v);
-  if (!f.it) return world.mount(p, f.v.uid, f.slot); world.action(p.id, { type: 'take', uid: f.it.uid });
+  if (!f.it) return world.mount(p, f.v.uid, f.slot); if (swaps(p, f)) return changeWheel(world, p, f); world.action(p.id, { type: 'take', uid: f.it.uid });
 }
 /** Підказка: { name, on: зняти чи поставити, bad: чому поки не можна }. */
 export function partWord(world, p, f) {
-  const it = f.it ?? world.partNear(p, f.slot), d = ITEMS[it?.item ?? partFor(f.slot)], bad = mountTrouble(f.v, f.slot, d, !f.it) ?? (d.mount && !world.toolsNear(p) ? 'потрібен набір інструментів' : null); return { name: partName(f.v.type, f.slot), on: !f.it, bad };
+  const it = f.it ?? world.partNear(p, f.slot), d = ITEMS[it?.item ?? partFor(f.slot)], bad = mountTrouble(f.v, f.slot, d, !f.it) ?? (d.mount && !world.toolsNear(p) ? 'потрібен набір інструментів' : null); return { name: partName(f.v.type, f.slot), on: !f.it, swap: swaps(p, f), bad };
 }

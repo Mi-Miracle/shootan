@@ -15,12 +15,13 @@ export const PAINTS = {
   sky: { name: 'Блакитна', c: '#6b95b5', fin: 'plain' }, navy: { name: 'Синя', c: '#1c3763', fin: 'plain' }, grey: { name: 'Сіра', c: '#6c7175', fin: 'plain' }, coal: { name: 'Чорна', c: '#17181a', fin: 'plain' },
 };
 export const ARTS = {
-  none: { name: 'Без малюнка' }, falcon: { name: 'Крила сапсана' }, fire: { name: 'Справжній вогонь' }, wolf: { name: 'Вовча ніч' }, skull: { name: 'Череп у диму' }, storm: { name: 'Заграва' }, dragon: { name: 'Луска дракона' }, claws: { name: 'Слід пазурів' }, petryk: { name: 'Петриківка' }, neon: { name: 'Неон' }, space: { name: 'Туманність' }, race: { name: 'Гоночні смуги' }, rally: { name: 'Ралі з номером' }, police: { name: 'Поліція' },
+  none: { name: 'Без малюнка' }, falcon: { name: 'Крила сапсана' }, fire: { name: 'Справжній вогонь' }, wolf: { name: 'Вовча ніч' }, skull: { name: 'Череп у диму' }, storm: { name: 'Заграва' }, dragon: { name: 'Луска дракона' }, claws: { name: 'Слід пазурів' }, petryk: { name: 'Петриківка' }, neon: { name: 'Неон' }, space: { name: 'Туманність' }, race: { name: 'Гоночні смуги' }, rally: { name: 'Ралі з номером' }, police: { name: 'Поліція' }, forest: { name: 'Лісовий камуфляж' }, desert: { name: 'Пустельний камуфляж' },
 };
 /** Що вийшло з майстерні: одне з цього за номером v.color. */
 const STOCK = {
   raptor2: [['graphite', 'falcon'], ['black', 'fire'], ['blue', 'wolf'], ['violet', 'space'], ['black', 'skull'], ['graphite', 'storm'], ['cherry', 'claws'], ['black', 'petryk']],
   raptor3: [['black', 'fire'], ['pearl', 'race'], ['emerald', 'dragon'], ['graphite', 'neon'], ['silver', 'claws'], ['copper', 'falcon'], ['black', 'storm'], ['blue', 'skull']],
+  rhino: [['olive', 'none'], ['olive', 'forest'], ['sand', 'desert']],
   hybrid: [['pearl', 'police']],
   truck: [['orange', 'rally'], ['blue', 'rally'], ['pearl', 'rally'], ['graphite', 'storm'], ['cherry', 'fire'], ['olive', 'claws']],
 };

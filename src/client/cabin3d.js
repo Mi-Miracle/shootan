@@ -157,7 +157,7 @@ export function fitOut(K) {
   { const z0 = S.doors.at(-1)[1] + 0.02, z1 = K.cabEnd - 0.08; if (z1 - z0 > 0.12) for (const s of SIDES) add(lining(L.side(s), s, z0, z1, (z) => Math.max(low(z), S.sill + 0.1), top, 0.066, T.door)); }
 
   // ---------- дрібнички ----------
-  const my = c.roof(K.wt + 0.1) - 0.13, mz = K.wt + 0.14;
+  const my = K.hook[0] - 0.03, mz = K.hook[1] + 0.02;
   if (T.charm === 'pine') add(P('matte', cyl(0.001, 0.001, 0.07, 4), '#d8d3c2', [0.02, my - 0.035, mz]), ...[0, 1, 2].map((i) => P('matte', new THREE.ConeGeometry(0.02 + i * 0.006, 0.03, 3), '#3d7a3a', [0.02, my - 0.075 - i * 0.017, mz], [0, 0.4, 0], [1, 1, 0.15])));
   if (T.charm === 'dice') for (const [i, h] of [[-1, 0.075], [1, 0.1]]) add(P('matte', cyl(0.001, 0.001, h, 4), '#d8d3c2', [i * 0.016, my - h / 2, mz], [0, 0, i * 0.12]), b('matte', 0.026, 0.026, 0.026, i > 0 ? '#c23a2c' : '#e9e6da', [i * 0.021, my - h - 0.012, mz], [0.3, i, 0.2], 0.005));
   if (T.charm === 'fan') { const f = [side * 0.02, dy + 0.14, dz - 0.06]; add(P('metal', cyl(0.006, 0.02, 0.08, 10), BLK, [f[0], f[1] - 0.05, f[2]]), P('metal', torus(0.05, 0.003, 26), CH, f), P('metal', torus(0.03, 0.002, 22), CH, [f[0], f[1], f[2] + 0.012]), ...[0, 1, 2].map((i) => b('matte', 0.022, 0.04, 0.003, '#7a8f8a', [f[0] + Math.sin(i * 2.09) * 0.022, f[1] + Math.cos(i * 2.09) * 0.022, f[2]], [0.3, 0, -i * 2.09], 0.001)), P('matte', cyl(0.013, 0.016, 0.03, 14), BLK, [f[0], f[1], f[2] - 0.012], [H, 0, 0])); }

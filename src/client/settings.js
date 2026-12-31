@@ -20,6 +20,7 @@ export const TABS = [
     { h: 'Світло й обробка' },
     { k: 'shadow', name: 'Тіні', type: 'pick', def: 2, opts: [OFF, [1, 'Низькі'], [2, 'Середні'], [3, 'Високі'], [4, 'Найвищі']], gfx: true, tip: 'Після чіткості кадру це найважче' },
     { k: 'aa', name: 'Згладжування країв', type: 'pick', def: 4, opts: [OFF, [2, '2x'], [4, '4x']], gfx: true },
+    { k: 'mirror', name: 'Дзеркала в авто', type: 'pick', def: 2, opts: [OFF, [1, 'Прості'], [2, 'Звичайні'], [3, 'Плавні']], gfx: true, tip: 'Кожне дзеркало малює дорогу позаду ще раз. Працюють лише в тому авто, де ти сидиш' },
     { k: 'ao', name: 'Тіні в кутках', type: 'pick', def: 1, opts: [OFF, [1, 'Звичайні'], [2, 'Високі']], gfx: true },
     { k: 'bloom', name: 'Сяйво яскравого', type: 'flag', def: true, gfx: true },
     { k: 'rays', name: 'Промені сонця', type: 'flag', def: true, gfx: true },
@@ -60,11 +61,11 @@ export const TABS = [
 export const ITEMS_OF = TABS.flatMap(([, , l]) => l).filter((s) => s.k), GFX = ITEMS_OF.filter((s) => s.gfx).map((s) => s.k);
 /** dpr: скільки справжніх точок екрана в одній. Чіткість слабших наборів рахуємо від звичайної точки, щоб масштаб Windows їх не обтяжував. */
 export const PRESETS = {
-  min: { scale: 0.6, lod: 0.6, far: 0.5, crowd: 90, grass: 0.15, shadow: 0, aa: 0, ao: 0, bloom: false, rays: false },
-  low: { scale: 0.75, lod: 0.8, far: 0.6, crowd: 110, grass: 0.35, shadow: 1, aa: 0, ao: 0, bloom: false, rays: false },
-  mid: { scale: 1, lod: 1, far: 1, crowd: 150, grass: 0.75, shadow: 2, aa: 4, ao: 1, bloom: true, rays: true },
-  high: { scale: 1, lod: 1.5, far: 1.5, crowd: 170, grass: 1, shadow: 3, aa: 4, ao: 2, bloom: true, rays: true },
-  ultra: { scale: 1, lod: 2.5, far: 2, crowd: 190, grass: 1, shadow: 4, aa: 4, ao: 2, bloom: true, rays: true },
+  min: { scale: 0.6, lod: 0.6, far: 0.5, crowd: 90, grass: 0.15, shadow: 0, mirror: 0, aa: 0, ao: 0, bloom: false, rays: false },
+  low: { scale: 0.75, lod: 0.8, far: 0.6, crowd: 110, grass: 0.35, shadow: 1, mirror: 1, aa: 0, ao: 0, bloom: false, rays: false },
+  mid: { scale: 1, lod: 1, far: 1, crowd: 150, grass: 0.75, shadow: 2, mirror: 2, aa: 4, ao: 1, bloom: true, rays: true },
+  high: { scale: 1, lod: 1.5, far: 1.5, crowd: 170, grass: 1, shadow: 3, mirror: 2, aa: 4, ao: 2, bloom: true, rays: true },
+  ultra: { scale: 1, lod: 2.5, far: 2, crowd: 190, grass: 1, shadow: 4, mirror: 3, aa: 4, ao: 2, bloom: true, rays: true },
 };
 export const SHADOWS = [null, { range: 40, map: 1024, every: 2 }, { range: 60, map: 2048, every: 2 }, { range: 90, map: 2048, every: 1 }, { range: 120, map: 4096, every: 1 }];
 export function usePreset(o, name, dpr = 1) { const P = PRESETS[name]; o.quality = P ? name : 'own'; if (!P) return o; Object.assign(o, P); if (['min', 'low', 'mid'].includes(name)) o.scale = Math.max(0.5, Math.round(P.scale / Math.min(2, dpr) * 20) / 20); return o; }
@@ -73,7 +74,7 @@ export function change(o, k, v, dpr = 1) { if (k === 'quality') return usePreset
 const fits = (s, v) => (s.type === 'flag' ? typeof v === 'boolean' : s.type === 'pick' ? s.opts.some(([q]) => q === v) : typeof v === 'number' && v >= s.min && v <= s.max);
 /** Збережене → повний набір. Незнайоме й зіпсоване стає звичайним, старе збереження знало лише «якість» із трьох. */
 export function restore(saved, dpr = 1) {
-  const S = saved && typeof saved === 'object' ? saved : {}, o = { v: 2, keys: S.keys && typeof S.keys === 'object' ? S.keys : {}, she: S.she === 1 ? 1 : 0, shoulder: S.shoulder !== false }; for (const s of ITEMS_OF) o[s.k] = fits(s, S[s.k]) ? S[s.k] : s.def;
+  const S = saved && typeof saved === 'object' ? saved : {}, o = { v: 2, keys: S.keys && typeof S.keys === 'object' ? S.keys : {}, she: S.she === 1 ? 1 : 0, shoulder: S.shoulder !== false }; for (const s of ITEMS_OF) o[s.k] = fits(s, S[s.k]) ? S[s.k] : S.v === 2 && s.gfx ? PRESETS[S.quality]?.[s.k] ?? s.def : s.def; /* нове графічне: з обраного набору */
   if (S.v !== 2 || !fits(ITEMS_OF[0], S.quality)) usePreset(o, PRESETS[S.quality] ? S.quality : 'mid', dpr); return o;
 }
 export const reset = (o, tab, dpr = 1) => { for (const s of TABS.find(([id]) => id === tab)[2]) if (s.k) o[s.k] = s.def; if (tab === 'gfx') usePreset(o, 'mid', dpr); return o; };

@@ -58,7 +58,7 @@ test('На ходу: довге E відчиняє двері, ще одне ц�
 });
 test('Ручна коробка: Shift вища, Ctrl нижча, кожна передача має свою межу', () => {
   const [w, p, , v] = yard('volga'), sh = (n) => cabinAct(w, p, { do: 'shift', n }); w.enterCar(p, v); sh(1); assert.equal(v.sel, 1, 'автомат сам веде вперед'); cabinAct(w, p, { do: 'gearbox', n: 1 }); w.setInput(1, { mz: 1, yaw: 0, pitch: 0 }); run(w, 4); assert.equal(v.gear, 1); const one = v.speed; assert.ok(one < VEHICLES.volga.max * 0.3, `перша не тягне далі: ${one}`);
-  sh(1); run(w, 3); assert.equal(v.gear, 2); assert.ok(v.speed > one * 1.3); sh(-1); assert.equal(v.sel, 2, 'зашвидко для першої'); const press = (mz, s) => { w.setInput(1, { mz, yaw: 0, pitch: 0 }); run(w, s); };
+  sh(1); run(w, 3); assert.equal(v.gear, 2); assert.ok(v.speed > one * 1.3); const top = v.speed; sh(-1); assert.equal(v.sel, 1, 'нижча вмикається й на швидкості'); run(w, 1); assert.ok(v.speed < top - 1.5, `і гальмує двигуном: ${top} → ${v.speed}`); sh(1); const press = (mz, s) => { w.setInput(1, { mz, yaw: 0, pitch: 0 }); run(w, s); };
   press(-1, 6); assert.ok(v.sel === 2 && Math.abs(v.speed) < 0.1, `S лише гальмує, і передача лишається: ${v.sel}, ${v.speed}`); press(0, 2); assert.equal(v.sel, 2, 'сама не скидається');
   sh(-1); sh(-1); assert.ok(v.neut); press(1, 1); assert.ok(Math.abs(v.speed) < 0.3, 'нейтраль'); sh(-1); assert.ok(v.sel === -1 && !v.neut); press(1, 3); const slow = -v.speed; assert.ok(slow > 2 && slow < gearTop('volga', -1) * 1.05, `перша задня: ${slow}`);
   sh(-1); assert.equal(v.sel, -2); press(1, 5); assert.ok(-v.speed > slow * 1.3 && -v.speed < gearTop('volga', -2) * 1.05, `друга задня: ${v.speed}`); sh(-1); assert.equal(v.sel, -2); press(-1, 5); assert.ok(Math.abs(v.speed) < 0.1 && v.sel === -2, 'S спиняє й на задній');
@@ -67,7 +67,7 @@ test('Ручна коробка: Shift вища, Ctrl нижча, кожна п�
 test('Автомат: S лише гальмує, задній хід вмикають рукою, і в електромобіля теж', () => {
   for (const t of ['volga', 'hybrid']) {
     const [w, p, , v] = yard(t), sh = (n) => cabinAct(w, p, { do: 'shift', n }), press = (mz, s) => { w.setInput(1, { mz, yaw: 0, pitch: 0 }); run(w, s); }; w.enterCar(p, v);
-    press(1, 2); assert.ok(v.speed > 3, t); const at = v.speed; sh(-1); sh(-1); assert.ok(v.neut && v.sel === 1, `${t}: на ходу задня не вмикається`); sh(1); press(-1, 5); assert.ok(Math.abs(v.speed) < 0.1 && at > 0, `${t}: ${v.speed}`);
+    press(1, 2); assert.ok(v.speed > 3, t); const at = v.speed; sh(-1); assert.ok(v.neut); sh(-1); assert.ok(!v.neut && v.sel === -1, `${t}: задня вмикається й на ходу`); press(1, 0.5); assert.ok(v.speed < at - 0.5, `${t}: задня на ходу гальмує`); press(1, 5); assert.ok(v.speed < -2, `${t}: і везе назад ${v.speed}`); sh(1); sh(1); assert.equal(v.sel, 1); press(1, 5); assert.ok(v.speed > 2, `${t}: і знову вперед ${v.speed}`); press(-1, 5); assert.ok(Math.abs(v.speed) < 0.1 && at > 0, `${t}: ${v.speed}`);
     sh(-1); sh(-1); press(1, 3); assert.ok(v.speed < -2 && v.gear < 0, `${t}: назад ${v.speed}`); press(-1, 4); assert.ok(Math.abs(v.speed) < 0.1, `${t}: ${v.speed}`); sh(1); sh(1); press(1, 2); assert.ok(v.speed > 2, t);
   }
 });

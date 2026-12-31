@@ -245,20 +245,19 @@ export const gearsOf = (type) => boxOf(type).length;
 export const manual = (v) => !!v.man && gearsOf(v.type) > 1;
 /** Скільки задніх у ручній коробці. */
 export const BACKS = 2;
-const SLOW = 1, BUSY = { back: 'Задня лише на місці: спершу спинись', on: 'Спершу спинись' };
 /**
- * Передачу up (1 вища, -1 нижча) ставить лише водій (дія cabin, do: 'shift'): сама вона не скидається й задня сама не вмикається. Ряд: задня 2, задня 1, нейтраль, 1, 2, 3…
+ * Передачу up (1 вища, -1 нижча) ставить лише водій (дія cabin, do: 'shift'): сама вона не скидається й задня сама не вмикається. Ряд: задня 2, задня 1, нейтраль, 1, 2, 3… Перемикається будь-коли, і на ходу теж (так просив власник): передача проти ходу чи занизька гальмує двигуном.
  * На автоматі той самий ряд коротший: задній хід, нейтраль, хід уперед. Повертає, чому не можна, або null.
  */
 export function pickGear(v, up) {
   const hand = manual(v), n = hand ? gearsOf(v.type) : 1, g = v.sel ?? 1, quick = gearsOf(v.type) > 5 ? 0.09 : 0.17;
   if (v.neut) {
-    if (up > 0) { if (v.speed < -SLOW) return BUSY.on; let q = 1; while (q < n && v.speed > gearTop(v.type, q)) q++; v.sel = q; } else { if (v.speed > SLOW) return BUSY.back; v.sel = -1; } // з нейтралі на ходу бере ту передачу, яка тягне на цій швидкості
+    if (up > 0) { let q = 1; while (q < n && v.speed > gearTop(v.type, q)) q++; v.sel = q; } else v.sel = -1; // з нейтралі на ходу бере ту передачу, яка тягне на цій швидкості
     v.neut = false; v.shift = quick; return null;
   }
   if ((up < 0 && g === 1) || (up > 0 && g === -1)) { v.neut = true; return null; }
   const q = g + up; if (q > n) return hand ? 'Це найвища передача' : 'Коробка вже веде вперед'; if (q < -(hand ? BACKS : 1)) return hand ? 'Це друга задня, далі нема' : 'Уже задній хід';
-  if ((q > 0 && up < 0 && v.speed > gearTop(v.type, q) * 1.08) || (q === -1 && -v.speed > gearTop(v.type, q) * 1.08)) return q > 0 ? `Зашвидко для ${q}-ї передачі` : 'Зашвидко для першої задньої'; v.sel = q; v.shift = quick; return null;
+  v.sel = q; v.shift = quick; return null;
 }
 const LUG = [1, 0.5, 0.28, 0.16, 0.1, 0.07]; // яку частку тяги дає передача з самого низу обертів: з третьої з місця авто ледве повзе
 /** Тягне двигун чи ні: v.gear на колеса, назад 0..1 тяги за обертами. Яку передачу вибрано, вирішує водій; автомат сам міняє лише вищу й нижчу того самого напрямку. */
@@ -294,7 +293,7 @@ const ROLL = { free: 0.08, gear: 0.26 };
  * bite: на скільки вершин ковзання насправді тягне вивернуте колесо, хоч би як далеко його викрутили; keep: яку частку ходу, з'їденого боковим ковзанням, вертати (менше 1, інакше авто розганялося б самим кермом); back: як швидко кермо вертається рівно;
  * loose: скільки хватки вбік втрачає зірвана корма, heal: за скільки секунд вона вертається, calm: як занос гасне об землю.
  */
-const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 1.7, sides: 1.05, lat: 1.8, front: 1.35, skid: 1.46, loose: 0.34, heal: 1.1, calm: 1.1, hold: 5, bite: 1.1, keep: 0.93, back: 0.95 };
+const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 1.7, sides: 1.05, lat: 1.92, front: 1.4, skid: 1.46, loose: 0.34, heal: 1.1, calm: 1.1, hold: 5, bite: 1.1, keep: 0.95, back: 0.95 };
 /**
  * Вага в повітрі, коли колеса відірвались. pull: у скільки разів дужче тягне вниз (heft: ще трохи за кожні 1000 кг понад 1200), drag: як опір повітря з'їдає хід за секунду,
  * nose: як швидко ніс хилиться туди, куди летить авто, front: наскільки важчий перед тягне його ще нижче, tilt: як гасне обертання; swing: з якої частки втраченої ваги все це діє; fall: м/с падіння без шкоди;
@@ -359,8 +358,9 @@ export function stepCar(world, v, dt) {
   const drives = (i) => D.drive === 'awd' || (D.drive === 'fwd') === i < 2, rims = (v.ws?.length === 4 ? v.ws : [vf, vf, vf, vf]).slice(), whirl = () => { let n = 0, q = 0; for (let i = 0; i < 4; i++) if (drives(i)) { n++; q += rims[i]; } return q / n; };
   const spinning = whirl(), rise = shiftGear(v, vf, gas, ok, dt) * heft, power = Math.abs(v.foot);
   const last = gas < 0 ? gearTop(v.type, -BACKS) : max, need = Math.min(0.7, (0.35 + last * (hard ? 0.022 : road ? 0.045 : 0.07) + last * last * 0.0008) / (d.accel * 1.25)), fade = Math.max(0, 1 - Math.max(0, spinning * dir / last) ** D.rev * (1 - need)); // need: скільки тяги лишається на найбільшій швидкості, щоб її справді досягти
-  const torque = braking ? 0 : gas ? Math.sign(gas) * power * d.accel * (gas < 0 ? 0.75 : 1.3 * rise) * fade * (1 + TYRE.launch * power * power * (hard ? 1 : 1.25) * Math.max(0, 1 - pace / (hard ? 4.5 : 11)) * (d.electric ? 0.25 : 1)) // зчеплення кидають: рушаючи, двигун тягне дужче, ніж тримає гума
-    * Math.max(0.12, 1 - Math.max(0, (spinning - vf) * Math.sign(gas) - (hard ? 2.5 : 4.5)) / (hard ? 5 : 8)) : ok && !v.neut && pace > 1.5 ? -Math.sign(vf) * (0.2 + (manual(v) ? 1.2 : 0.6) * rpmOf(v)) : 0;
+  const against = ok && !v.neut && vf * dir < -1, past = ok && !v.neut && !against && manual(v) ? pace / gearTop(v.type, v.gear || 1) - (dir < 0 ? 1 : 1.05) : 0, drags = against ? 1.6 : lim(Math.max(0, past) * 2.5, 2.2); // передача проти ходу або занизька: авто гальмує двигуном
+  const torque = braking ? 0 : gas && !(past > 0) ? Math.sign(gas) * power * d.accel * (gas < 0 ? 0.75 : 1.3 * rise) * fade * (1 + TYRE.launch * power * power * (hard ? 1 : 1.25) * Math.max(0, 1 - pace / (hard ? 4.5 : 11)) * (d.electric ? 0.25 : 1)) // зчеплення кидають: рушаючи, двигун тягне дужче, ніж тримає гума
+    * Math.max(0.12, 1 - Math.max(0, (spinning - vf) * Math.sign(gas) - (hard ? 2.5 : 4.5)) / (hard ? 5 : 8)) : ok && !v.neut && pace > 1.5 ? -Math.sign(vf) * (0.2 + (manual(v) ? 1.2 : 0.6) * rpmOf(v) + drags) : 0;
   const wheels = D.drive === 'awd' ? 4 : 2; let sumLoad = 0; for (const q of load) sumLoad += q; const press = braking ? D.brake * 1.15 * (0.4 + heft * 0.6) * v.stop : 0;
 
   // Шини, кожна окремо: колесо має власні оберти, тож буксує, блокується й чіпляється саме. Сила йде лише від ковзання: спершу зривається гума, тоді вже повертає кузов

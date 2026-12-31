@@ -20,3 +20,11 @@ test('Гравець від\'єднав браузер: сторінка про 
     C.on = true; C.drop(); assert.deepEqual([C.on, C.seek], [false, true]);
   } finally { globalThis.document = was; }
 });
+test('Запасний шлях: сервер лише передає з рук у руки, чужих не пускає, пішов один бік, закривається й другий', async () => {
+  const { WebSocket } = await import('ws'), C = cast(), s = createServer((q, r) => { if (!C.handle(q, r)) { r.writeHead(404); r.end(); } }); s.on('upgrade', (q, so, h) => { if (!C.upgrade(q, so, h)) so.destroy(); }); await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  const port = s.address().port, own = `http://localhost:${port}`, join = (side, origin = own) => new WebSocket(`ws://127.0.0.1:${port}/cast/pipe?${side}`, { headers: { host: `localhost:${port}` }, origin }), on = (w, e) => new Promise((ok) => w.once(e, (...a) => ok(a))), offer = () => new Promise((ok) => request({ port, host: '127.0.0.1', path: '/cast/offer', headers: { host: `localhost:${port}` } }, (r) => { let t = ''; r.on('data', (d) => { t += d; }); r.on('end', () => ok(JSON.parse(t))); }).end());
+  const bad = join('tab', 'https://evil.example'); await on(bad, 'error'); assert.deepEqual(await offer(), {}); const tab = join('tab'); await on(tab, 'open'); assert.deepEqual(await offer(), { pipe: true });
+  const game = join('game'); await on(game, 'open'); assert.deepEqual(await offer(), {}, 'гра вже тут'); const a = on(tab, 'message'); game.send('{"k":"ready"}'); assert.equal(String((await a)[0]), '{"k":"ready"}'); const b = on(game, 'message'); tab.send(Buffer.from([1, 2, 3])); const [d, bin] = await b; assert.ok(bin); assert.deepEqual([...d], [1, 2, 3]);
+  const gone = on(game, 'close'); tab.close(); await gone; C.stop(); s.close();
+});
+test('Кодеки запасного шляху в гри й на сторінці ті самі', async () => { const { CODECS } = await import('../src/client/cast.js'), { readFileSync } = await import('node:fs'), t = readFileSync(new URL('../public/cast.html', import.meta.url), 'utf8'); assert.deepEqual(JSON.parse(/const CODECS = (\[.*?\]);/.exec(t)[1].replaceAll("'", '"')), CODECS); });

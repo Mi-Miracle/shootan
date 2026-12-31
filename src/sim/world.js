@@ -22,6 +22,7 @@ import { METERS, freshRad, meterOf, lifted, swallow, vigour } from './radiation.
 import { can, ease, edge, grow, kept, skill, sneak, relish } from './skills.js';
 import { eyeOf, hobOf, mixAge, sitDown, standUp, stepHousehold, stepSit, turnHob } from './household.js';
 import { REST } from './homeware.js';
+import { lift } from './lift.js';
 import { FORTS, buildFort, fortSpot, homeOf, paneKey, razeFort, stepBase, useFort, wakeBase } from './base.js';
 import { clearGuests } from './guests.js';
 import { closed, gateway, hang, hold, lockAct, onLock, passes, stepGuard } from './guard.js';
@@ -1437,7 +1438,7 @@ export class World {
     const players = [...this.players.values()].concat([...this.away.values()]).map(({ input, action, mantle, queue, turns, mute, ack, asleep, ...p }) => p);
     const zone = this.life?.save();
     const bodies = keepBodies(this), boxes = [...this.boxes.values()].filter((b) => b.mine || this.time - b.t < LOOT.boxHours);
-    return { v: 10, dug: 1, doors: [...this.doors], bodies, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, wires: this.wires, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, yearAt: this.yearAt ?? 0, rides: this.rides, yards: this.yards, trains: this.trains.map(({ live, crew, ...t }) => t), fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, coast: 0, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 10, dug: 1, hills: 1, doors: [...this.doors], bodies, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, wires: this.wires, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, yearAt: this.yearAt ?? 0, rides: this.rides, yards: this.yards, trains: this.trains.map(({ live, crew, ...t }) => t), fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, coast: 0, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   /** Збереження до магазинів і хвороб: кожна зброя дістає свій магазин, стара «хвороба» стає отруєнням. */
@@ -1522,7 +1523,7 @@ export class World {
   load(data) {
     if (data?.v === 3) data = { ...data, v: 4, broken: [] }; // збереження до фізики руйнувань
     if (![4, 5, 6, 7, 8, 9, 10].includes(data?.v) || data.seed !== this.map.cfg.seed) return false;
-    this.beds = data.beds ?? []; this.upgrade(data); this.picked = new Map(data.picked ?? []); this.boxes = new Map((data.boxes ?? []).map((b) => [b.box, b]));
+    data = lift(this, data); this.beds = data.beds ?? []; this.upgrade(data); this.picked = new Map(data.picked ?? []); this.boxes = new Map((data.boxes ?? []).map((b) => [b.box, b]));
     for (const v of data.vehicles) v.wear ??= freshWear();
     this.labs = data.labs ?? {}; const moved = !data.labs ? ['lab', 'sarcophagus', 'gallery', 'reactor', ...DUG] : (data.dug ?? 0) < 1 ? DUG : []; if (this.life && moved.length) { const cells = new Set(this.map.plan.structs.filter((s) => moved.includes(s.type)).map((s) => this.map.index(s.x, s.z))), old = (id) => !cells.has(Math.floor(id / 16384)); data = { ...data, broken: data.broken.filter(old), zone: { ...data.zone, taken: data.zone.taken.filter(([id]) => old(id)) } }; this.picked = new Map([...this.picked].filter(([id]) => typeof id !== 'number' || old(id))); for (const id of this.boxes.keys()) if (!old(id)) this.boxes.delete(id); } /* там, де тепер лабораторії, номери речей зсунулися */ if (this.life) this.life.load(data.zone);
     for (const id of data.broken) { const o = this.map.breakables[id]; if (!o) { if (this.life) this.broken.add(id); continue; } this.broken.add(id); for (const c of o.cols) c.gone = true; } this.doors = new Map(data.doors ?? []); settleDoors(this);

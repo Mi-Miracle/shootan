@@ -11,17 +11,34 @@ export const RACKS = {
   pickup: [['rack1', 'Кузов 1', -0.31, 0.74, 1.53, 0.6, 1, 0.86], ['rack2', 'Кузов 2', 0.31, 0.74, 1.53, 0.6, 1, 0.86], ['rack3', 'Кузов, край', 0, 0.74, 2.14, 1.4, 1, 0.42]],
   raptor: [['rack1', 'Кузов 1', -0.42, 0.93, 1.62, 0.8, 1, 0.9], ['rack2', 'Кузов 2', 0.42, 0.93, 1.62, 0.8, 1, 0.9], ['rack3', 'Кузов, край', 0, 0.93, 2.38, 1.5, 1, 0.58], ['rack4', 'Дах', 0, 2.04, 0.18, 1.1, 0.7, 1.4]],
   raptor3: [['rack1', 'Кузов 1', -0.4, 1.09, 1.62, 0.76, 0.9, 0.8], ['rack2', 'Кузов 2', 0.4, 1.09, 1.62, 0.76, 0.9, 0.8], ['rack3', 'Кузов, край', 0, 1.09, 2.24, 1.4, 0.9, 0.42]],
+  rhino: [['rack1', 'Кузов 1', -0.42, 0.89, 1.56, 0.78, 0.9, 0.86], ['rack2', 'Кузов 2', 0.42, 0.89, 1.56, 0.78, 0.9, 0.86], ['rack3', 'Кузов, край', 0, 0.89, 2.24, 1.5, 0.9, 0.44]],
   coach: roof(2.6, [-1.6, 0, 1.6], 1.2), hybrid: roof(1.55, [0.34]),
   truck: [...[-0.44, 0.76, 1.96].flatMap((z, i) => [-1, 1].map((s) => [`rack${i * 2 + (s < 0 ? 1 : 2)}`, `Кузов ${i * 2 + (s < 0 ? 1 : 2)}`, s * 0.53, 1.45, z, 1, 1.2, 1.14])), ['rack7', 'Кузов, край', 0, 1.45, 2.88, 2, 1.2, 0.62]],
   raptor2: [['rack1', 'Кузов 1', -0.43, 0.98, 1.64, 0.82, 1, 0.9], ['rack2', 'Кузов 2', 0.43, 0.98, 1.64, 0.82, 1, 0.9], ['rack3', 'Кузов, край', 0, 0.98, 2.4, 1.55, 1, 0.58], ['rack4', 'Дах', 0, 2.08, 0.22, 1.1, 0.7, 1.4]],
 };
+/**
+ * Запаски в кузові пікапів класу «Топ»: гнізда spare1 і spare2 (деталі, як і колеса). at [x, y, z]: середина колеса; flat: лежать одна на одній, інакше стоять уздовж бортів.
+ * clash: які багажні місця займає кожна. Нове топове авто з кузовом потребує запису.
+ */
+const SPARES = {
+  raptor2: { spare1: [-0.43, 1.45, 1.66], spare2: [0.43, 1.45, 1.66], clash: { spare1: ['rack1'], spare2: ['rack2'] } },
+  raptor3: { spare1: [-0.4, 1.58, 1.62], spare2: [0.4, 1.58, 1.62], clash: { spare1: ['rack1'], spare2: ['rack2'] } },
+  rhino: { flat: true, spare1: [0, 1.05, 1.54], spare2: [0, 1.38, 1.54], clash: { spare1: ['rack1', 'rack2'], spare2: ['rack1', 'rack2'] } },
+};
+export const bedSpares = (type) => SPARES[type] ?? null;
+/** Чи зайняте місце запаски скринею. */
+export const spareClash = (v, slot) => !!SPARES[v.type]?.clash[slot]?.some((s) => v.att[s]);
+/** Чи зайняте багажне місце запаскою. */
+const underSpare = (v, slot) => { const S = SPARES[v.type]; return !!S && Object.keys(S.clash).some((s) => v.att[s] && S.clash[s].includes(slot)); };
+/** Тримачі зброї зовні на задньому склі: гніздо → [x, y, z] середини зброї. Гнізда gun1, gun2 лежать у v.att, дивиться на них gunrack.js. */
+export const GUNRACKS = { rhino: { gun1: [0, 1.72, 1.03], gun2: [0, 1.5, 1.04] } };
 const all = {};
 /** Усі місця моделі: багажні й ті, що звільняють зняті крісла (chairs.js). */
 export const placesOf = (type) => (all[type] ??= [...RACKS[type] ?? [], ...baysOf(type)]);
-export const racksOf = (type) => placesOf(type).map((r) => r[0]);
+export const racksOf = (type) => [...placesOf(type).map((r) => r[0]), ...Object.keys(GUNRACKS[type] ?? {})];
 export const rackAt = (type, slot) => placesOf(type).find((r) => r[0] === slot) ?? null;
 /** Чи можна зараз сюди ставити: замість крісла лише тоді, як його знято. */
-export const rackFree = (v, slot) => { const c = bayOf(slot); return v.att[slot] === null && (!c || v.att[c] === null); };
+export const rackFree = (v, slot) => { const c = bayOf(slot); return v.att[slot] === null && (!c || v.att[c] === null) && !underSpare(v, slot); };
 /** Як стане ящик: 'along' довшим боком уздовж авто, 'across' упоперек, null: завеликий. */
 export function rackFits(type, slot, d) {
   const R = rackAt(type, slot); if (!R || !d.dim) return null; const [w, h, l] = d.dim, [, , , , , W, H, L] = R; if (h > H) return null;

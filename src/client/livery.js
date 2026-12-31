@@ -11,6 +11,7 @@ export const W = 2048, SIDE = 512, TOP = 704, H = SIDE + TOP, Y1 = 2.05, Y0 = 0.
 export const FRAME = {
   raptor2: { F: -2.98, R: 2.98, hood: [-2.75, -1.42], roof: [-0.5, 1.0], door: [-1.2, 1.05], ax: 1.845, belt: 1.41, num: '24', scoop: true },
   raptor3: { up: 0.16, F: -2.42, R: 2.68, hood: [-2.2, -1.28], roof: [-0.38, 0.88], door: [-1.06, 0.95], ax: 1.71, belt: 1.33, num: '77' },
+  rhino: { F: -2.7, R: 2.72, hood: [-2.45, -1.56], roof: [-0.85, 0.82], door: [-1.16, 0.8], ax: 1.7, belt: 1.34, num: '40' },
   hybrid: { s: 0.87, up: -0.267, F: -2.64, R: 2.64, hood: [-2.24, -1.44], roof: [-0.11, 1.15], door: [-1.03, 1.12], ax: 1.55, belt: 1.4, num: '05' },
   truck: { s: 1.35, up: 0.056, F: -2.58, R: 2.6, hood: [-2.22, -1.2], roof: [-2.22, -1.2], door: [-0.82, 0.86], ax: 1.48, belt: 1.37, num: '502' },
 };
@@ -207,6 +208,10 @@ PAINT.rally = (A) => { // білий низ, коса заливка спере�
   A.hood((g) => { for (const [x, k] of A.f.scoop ? [[-0.95, 0.72], [0.95, 0.72]] : [[0, 1]]) { slab(g, x, 0, k, k * 0.98, 0.12 * k, '#fbfbf7', K, 0.035); words(g, num, x, -0.02, 0.86 * k, 0.62 * k, K, { turn: true }); } });
   if (roof !== hood) A.top((g) => { const m = (roof[0] + roof[1]) / 2; g.translate(m, 0); g.transform(0, 1, 1, 0, 0, 0); slab(g, 0, 0, 0.8, 0.62, 0.05, '#fbfbf7', K, 0.02); words(g, num, 0, 0, 0.68, 0.42, K, { turn: true }); });
 };
+/** Армійські плями з рваним краєм: шари [колір, поріг, розмір плям], кожен наступний поверх. */
+const camo = (A, layers) => A.both((z, q, top) => { let c = null; layers.forEach(([hex, edge, size], i) => { const u = z * size + i * 13.7 + (top ? 5.3 : 0), v = (top ? Math.abs(q) + 1.6 : 2.6 - q) * size * 1.5, n = fbm(u + (noise(u * 6, v * 6) - 0.5) * 0.3, v, 3); if (n > edge) c = hex; }); return c && [...c, 1]; }, 1);
+PAINT.forest = (A) => camo(A, [[rgb('#5d6239'), 0.53, 1.5], [rgb('#46351f'), 0.55, 1.35], [rgb('#1a1d17'), 0.6, 1.7]]);
+PAINT.desert = (A) => camo(A, [[rgb('#c4ae80'), 0.52, 1.4], [rgb('#7b5f3a'), 0.57, 1.5], [rgb('#4f412c'), 0.65, 1.9]]);
 PAINT.police = (A) => { // синя смуга з написом, жовтий кант, шашки
   const { F, R, door, hood, roof, ax } = A.f, B = '#123f8f', Y = '#f2c21a', W1 = '#f1f3f3', [[a, b], [c, d]] = flips(A.type, 'police'), y = 1.03, h = 0.25;
   A.side((g) => {

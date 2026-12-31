@@ -18,7 +18,7 @@ export const GEAR = {
 export const ATT = {
   gas: 'Газовий балон', ...LEGO_ATT,
   optic: 'Приціл', muzzle: 'Дуло', under: 'Цівка', mag: 'Магазин', stock: 'Приклад',
-  engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Водія', pass: 'Поруч', r1L: 'Заднє ліве', r1R: 'Заднє праве', r2L: '2 ряд ліве', r2R: '2 ряд праве', r3L: '3 ряд ліве', r3R: '3 ряд праве', r4L: '4 ряд ліве', r4R: '4 ряд праве',
+  gun1: 'Верхній тримач', gun2: 'Нижній тримач', spare1: 'Запаска 1', spare2: 'Запаска 2', engine: 'Двигун', carb: 'Карбюратор', gen: 'Генератор', rad: 'Радіатор', hood: 'Капот', trunk: 'Багажник', doorL: 'Двері ліві', doorR: 'Двері праві', seat: 'Водія', pass: 'Поруч', r1L: 'Заднє ліве', r1R: 'Заднє праве', r2L: '2 ряд ліве', r2R: '2 ряд праве', r3L: '3 ряд ліве', r3R: '3 ряд праве', r4L: '4 ряд ліве', r4R: '4 ряд праве',
   bag1: 'Сумка', bag2: 'Сумка', bag3: 'Сумка', bag4: 'Сумка', pouch1: 'Підсумок', pouch2: 'Підсумок', pouch3: 'Підсумок', pouch4: 'Підсумок', pouch5: 'Підсумок', pouch6: 'Підсумок', clip2: 'Рація', flask2: 'Фляга', clip: 'Рація', sheath: 'Піхви', side: 'Кобура', flask: 'Фляга',
   plate1: 'Плита', plate2: 'Плита ззаду', collar: 'Комір', groin: 'Паховий щит', visor: 'Забрало', lamp: 'Ліхтар, ПНБ', ears: 'Навушники', cover: 'Чохол', filter: 'Фільтр', filter1: 'Фільтр', filter2: 'Фільтр', oxy: 'Кисень', airtank: 'Балон',
   lining: 'Підкладка', patch: 'Шеврон', patch2: 'Шеврон', elbow: 'Налокітники', knee: 'Наколінники', shin: 'Щитки', insert: 'Вкладиші', knuckle: 'Накладки', insole: 'Устілки', strap: 'Каремат', rain: 'Чохол', activator: 'Активатор', line: 'Волосінь', hook: 'Гачок, блешня', float: 'Поплавець', case1: 'Гільза', case2: 'Гільза', case3: 'Гільза',
@@ -347,12 +347,15 @@ export function weaponStats(it) {
 export const fed = (item) => ITEMS[item].load === 'mag';
 export const magFor = (item) => Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits[0] === item && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item) && ITEMS[k].cap === ITEMS[item].mag) ?? Object.keys(ITEMS).find((k) => ITEMS[k].kind === 'mag' && ITEMS[k].fits.includes(item));
 
+/** Чи тримається ця зброя на тримачі заднього скла: довга вогнепальна. */
+export const onGunrack = (it) => { const d = ITEMS[it.item]; return d.kind === 'weapon' && !d.melee && !!d.slots?.includes(LONG[0]) && d.size[1] < 4; };
 /** Який предмет стоїть у цьому гнізді авто. */
-export const partFor = (slot) => slot === 'spare' ? 'wheel' : isChair(slot) ? 'seat' : slot.replace(/[1-4LR]$/, '');
+export const partFor = (slot) => /^spare\d?$/.test(slot) ? 'wheel' : isChair(slot) ? 'seat' : slot.replace(/[1-4LR]$/, '');
 export function fitsAtt(owner, slot, it) {
   const d = ITEMS[it.item], base = slot.replace(/\d$/, ''); if (slot === 'gas') return !!owner.gas && !!d.gas; if (owner.box !== undefined) return slot === 'battery' && slot in owner.att && it.item === 'battery';
   if (owner.fire) { const meat = (!!d.cooked || !!d.burns) && !d.onStick; return d.kind === 'camp' ? d.att === base : base === 'pot' ? !!d.cook || !!d.boils : base === 'grill' ? !!d.cook || meat : base === 'spit' ? meat : base === 'dry' && !!d.dried; }
   if (!owner.type && !owner.item) return false; // тіло: на нього нічого не вдягнеш
+  if (owner.type && /^gun\d$/.test(slot)) return slot in owner.att && onGunrack(it);
   if (owner.type && d.kind === 'box') return (rackFree(owner, slot) || owner.att[slot] === it) && !!rackFits(owner.type, slot, d);
   if (owner.type) return d.kind === 'part' && slot in owner.att && ITEMS[partFor(slot)] === d; // автомобіль
   if (ITEMS[owner.item].kind === 'wear') return !!ITEMS[owner.item].att?.includes(slot) && d.att === base && (base !== 'bag' || d.tier <= ITEMS[owner.item].tier);

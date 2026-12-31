@@ -30,7 +30,7 @@ export const ANIMALS = { active: 170, respawn: 1800, carcass: 600, herd: { deer:
 // Речі в руках: від скількох клітинок річ важка (не бігаєш) і як вона сповільнює
 /** Сильний удар (ПКМ з холодною зброєю): у скільки разів більше шкоди, втоми й часу, на скільки метрів далі. */
 export const HEAVY = { damage: 1.75, tire: 2.1, rate: 1.55, reach: 0.15, stun: 1.7 };
-export const HANDS = { heavy: 12, slow: 0.75 };
+export const HANDS = { heavy: 12, slow: 0.75, wheelOff: 3, wheelOn: 3.5, spare: 1.2 }; // wheel…, spare: скільки секунд зняти й поставити колесо, узяти чи покласти запаску
 // Рани, хвороби, переливання. germs: бруд у рані (росте, поки вона відкрита; з germsFrom може загноїтись), infect і chill: шанс за секунду,
 // draw…: здавання крові, bagHours: скільки ігрових годин кров придатна, dirtyWater: шанс холери від води з річки
 export const HEALTH = { germsOpen: 0.12, germsClean: 0.03, germsFrom: 20, infect: 0.0001, chill: 0.004, dirtyWater: 0.35, drawFrom: 60, drawn: 35, bag: 45, bagHours: 48,
@@ -145,6 +145,8 @@ export const BREAK = {
 /* Пошкодження авто: from: швидкість удару (м/с), з якої лишаються вм'ятини; depth: метрів на 1 м/с; решта: пороги для деталей. */
 export const CRASH = { from: 2.5, depth: 0.026, maxDepth: 0.5, dents: 16, holes: 24, lamp: 4, mirror: 3, window: 5.5, bumperLoose: 5, bumperOff: 9, hoodUp: 7, hoodOff: 14, windshield: 6, tyre: 9, bend: 8, doorOff: 11, flatDrop: 0.075 };
 // Зомбі й звірі б'ють по авто: скільки ударів (за шкодою) тримають вікно й двері, найглибша вм'ятина, частка шкоди двигуну, шанс тріснути лобовому
+/** Броньоване авто (armor у VEHICLES): скільки шкоди витримує бокова чи задня шибка, у скільки разів довше її б'ють зомбі й частка куль по салону, що дістають людей за бронею. */
+export const ARMOR = { glass: 420, maul: 6, leak: 0.06 };
 export const MAUL = { glass: 22, door: 130, dent: 0.075, motor: 0.3, front: 0.35 };
 
 // Світловий день довгий (від dawn до dusk година триває day секунд), ніч минає вдвічі швидше. secondsPerHour: середнє за добу, для строків у годинах

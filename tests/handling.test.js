@@ -119,3 +119,9 @@ test('у повітрі авто важке: падає швидше за кам
     let kick = 0; c.go(4, 0, 0, () => { kick = Math.max(kick, v.pitch); }); assert.ok(kick < 0.36, `${t}: після приземлення задирає на ${(kick * 57.3).toFixed(0)}`); assert.ok(Math.abs(v.pitch) < 0.05 && Math.abs(v.roll) < 0.05, `${t}: став рівно`);
   }
 });
+test('рульові колеса тягнуть у поворот, а не сунуть авто вперед', () => {
+  for (const t of Object.keys(VEHICLES)) for (const [way, need] of [[ROAD, 80], [DIRT, 60]]) {
+    const c = track(t, way), sp = Math.min(16.7, VEHICLES[t].max * 0.6); c.until(sp); const y = c.v.yaw; let side = 0; for (let i = 0; i < 90; i++) { c.go(1 / 60, c.v.speed < sp ? 1 : 0, 1); side = Math.max(side, slip(c.v)); } const a = Math.abs(c.v.yaw - y) * 57.3;
+    assert.ok(a > need * (VEHICLES[t].len > 5.6 ? 0.9 : 1), `${t} ${way}: за півтори секунди лише ${a.toFixed(0)}`); assert.ok(side < 20, `${t} ${way}: корму зносить на ${side.toFixed(0)}`);
+  }
+});

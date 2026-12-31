@@ -290,10 +290,11 @@ const ROLL = { free: 0.08, gear: 0.26 };
  * Шина. Сила росте, доки колесо ледь ковзає, має вершину (k = 1) і спадає до slide, коли гума зірвалась. rear: задні тримають трохи міцніше, щоб авто саме не розвертало;
  * wheel і motor: маховик колеса й двигуна з трансмісією, у частках маси авто: через них колеса розкручуються й спиняються не вмить; steps: кроків шин на секунду.
  * lat: убік гума тримає міцніше, ніж уздовж; hold: як швидко гасне дуга, крутіша за хватку гуми;
+ * front: у скільки разів міцніше тримають убік рульові колеса (так просив власник: повертають авто, а не сунуть його вперед); skid: бокова хватка, поки тягнуть ручник чи корму зірвано;
  * bite: на скільки вершин ковзання насправді тягне вивернуте колесо, хоч би як далеко його викрутили; keep: яку частку ходу, з'їденого боковим ковзанням, вертати (менше 1, інакше авто розганялося б самим кермом); back: як швидко кермо вертається рівно;
  * loose: скільки хватки вбік втрачає зірвана корма, heal: за скільки секунд вона вертається, calm: як занос гасне об землю.
  */
-const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 1.7, sides: 1.05, lat: 1.46, loose: 0.34, heal: 1.1, calm: 1.1, hold: 5, bite: 1.1, keep: 0.75, back: 0.95 };
+const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 1.7, sides: 1.05, lat: 1.8, front: 1.35, skid: 1.46, loose: 0.34, heal: 1.1, calm: 1.1, hold: 5, bite: 1.1, keep: 0.93, back: 0.95 };
 /**
  * Вага в повітрі, коли колеса відірвались. pull: у скільки разів дужче тягне вниз (heft: ще трохи за кожні 1000 кг понад 1200), drag: як опір повітря з'їдає хід за секунду,
  * nose: як швидко ніс хилиться туди, куди летить авто, front: наскільки важчий перед тягне його ще нижче, tilt: як гасне обертання; swing: з якої частки втраченої ваги все це діє; fall: м/с падіння без шкоди;
@@ -367,6 +368,7 @@ export function stepCar(world, v, dt) {
   const slope = (T.height(v.x + fx * 1.5, v.z + fz * 1.5) - T.height(v.x - fx * 1.5, v.z - fz * 1.5)) / 3, side = (T.height(v.x + rx, v.z + rz) - T.height(v.x - rx, v.z - rz)) / 2, gx = -G * 0.75 * lim(slope, 0.8) * total, gs = -G * 0.75 * lim(side, 0.8) * total * (pace + Math.abs(vs) > 0.6 ? 1 : 0);
   // Корму зірвано (ручник, занос): гума не чіпляється назад умить, а повертає хватку десь за секунду
   const loose = (v.loose = Math.round(Math.max(0, Math.min(1, (v.loose ?? 0) + ((v.grab > 0.5 || drift > 0.6) && pace > 3 ? dt * 5 : -dt / TYRE.heal))) * 1000) / 1000);
+  const holds = 1 - Math.max(v.grab, loose), bitten = TYRE.skid + (TYRE.lat - TYRE.skid) * holds; // додаткова хватка в поворотах не заважає ручнику зривати корму
   const tyres = WHEELS.map(([sx], i) => { const F = i < 2, S = spots[i], q = load[i]; return { F, S, lx: sx * t, lz: F ? -bF : bR, cap: S.mu * (flats[i] ? 0.64 : 1) * lim(1.06 - 0.06 * q / (G / 4), 1.1) * (F ? 1 : TYRE.rear * (1 - v.grab * 0.3)) * (1 - v.float * (F ? 0.75 : 0.3)) * q, live: drives(i) && !v.neut }; });
   for (let k = 0; k < n; k++) {
     let X0 = 0, Y0 = 0, N0 = 0; lost = 0;
@@ -385,7 +387,7 @@ export function stepCar(world, v, dt) {
         push = lerp(push, lim(push, spare * lerp(S.paved && (pace > 9 || d.electric) ? 1.04 : 2.2, 0.8, lim(Math.max(0, over - free) / 2.5, 1))), D.abs ? 1 : 0.5);
       }
       let w1 = rims[i] + gain * (push - f * kx); if (stop) { const l = gain * stop, held = Math.abs(w1) <= l; w1 = held ? 0 : w1 - Math.sign(w1) * l; } rims[i] = lim(w1, 90);
-      [kx, ky] = slipOf(S, F, rims[i], u, q); rho = Math.hypot(kx, ky); f = rho > 1e-6 ? cap * curve(rho, S.slide) / rho : 0; const X = f * kx, Y = f * ky * TYRE.lat * (F ? 1 : 1 - loose * TYRE.loose), Xb = F ? X * cs - Y * sn : X, Yb = F ? Y * cs + X * sn : Y; lost += Math.abs(Y * q); X0 += Xb; Y0 += Yb;
+      [kx, ky] = slipOf(S, F, rims[i], u, q); rho = Math.hypot(kx, ky); f = rho > 1e-6 ? cap * curve(rho, S.slide) / rho : 0; const X = f * kx, Y = f * ky * bitten * (F ? 1 + (TYRE.front - 1) * holds : 1 - loose * TYRE.loose), Xb = F ? X * cs - Y * sn : X, Yb = F ? Y * cs + X * sn : Y; lost += Math.abs(Y * q); X0 += Xb; Y0 += Yb;
       N0 += Yb * lz + Xb * lx - (on[i] ? 0 : (0.25 + S.soft * 0.6) * Math.sign(vf) * Math.min(1, pace / 6) * load[i] / G * 4 * lx * (paved > 0 && paved < 1 ? 1 : 0)); // колесо на узбіччі тягне туди ж
       if (k === n - 1) { const rub = Math.hypot(rims[i] - u, F ? lim(q, Math.abs(u) * S.side * 1.2 + 0.5) : q); skid = Math.max(skid, lim((rho - 0.8) / 1.4, 1) * Math.min(1, rub / 3) * (rho > 0.8 ? 1 : 0)); if (o.live && gas) burn = Math.max(burn, lim((Math.abs(rims[i]) - Math.abs(u) - Math.max(0.35, Math.abs(u) * S.along * 0.8)) / 4, 1)); }
     }
@@ -394,9 +396,11 @@ export function stepCar(world, v, dt) {
     v.w += N0 / inert * hs; const turned = v.w * hs, c1 = Math.cos(turned), s1 = Math.sin(turned), a = vf + (X0 + gx) * hs, e = vs + (Y0 + gs) * hs; vf = a * c1 - e * s1; vs = e * c1 + a * s1; yaw += turned; af += X0 / n; as += Y0 / n;
   }
   if (loose) v.w -= v.w * Math.min(1, dt * TYRE.calm * loose);
+  const spun = v.w;
   if (tight && !hand) v.w -= v.w * Math.min(1, dt * TYRE.hold * tight);
   if (D.abs && p && !hand && pace > 6) v.w -= v.w * Math.min(1, dt * 5 * lim(Math.max(0, Math.abs((vs + v.w * bR) / Math.max(1, vf)) - 0.12) / 0.2, 1)); // стабілізація: притримує корму
   { const askew = Math.abs(Math.atan2(vs, Math.abs(vf) + 0.1)); if (p) v.w -= v.w * Math.min(1, dt * 1.6 * lim(Math.max(0, askew - 0.35) / 0.5, 1)); } // розвернуте боком авто гребе всіма шинами, і дзиґою не крутиться
+  if (Math.abs(vf) > 4) vf += Math.sign(vf) * inert * Math.max(0, spun * spun - v.w * v.w) / 2 * TYRE.keep * holds / Math.abs(vf); // погашене обертання теж узяте з ходу: вертаю і його
   v.spinout = lerp(v.spinout ?? 0, Math.max(0, burn), Math.min(1, dt * 14)); v.skid = Math.round(Math.max(0, skid) * 20) / 20; v.yaw = yaw; fx = -Math.sin(yaw); fz = -Math.cos(yaw); const rx1 = -fz, rz1 = fx;
   // Багно: буксуючи на місці, авто закопується; хід і зміна напрямку його витягують
   const sink = soft > 0.3 ? soft * (1.12 - D.tread) * (d.mass / 1300) * (0.34 / d.wheelR) ** 3 * (D.drive === 'awd' ? 0.55 : 1) : 0, rock = gas && v.lastGas && Math.sign(gas) !== v.lastGas; if (gas) v.lastGas = Math.sign(gas);

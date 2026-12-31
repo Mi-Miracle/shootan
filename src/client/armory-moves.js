@@ -31,4 +31,4 @@ export const ARMORY_SHOTS = {
   alligator: [1.3, 2000, 1], berkut: [1.1, 2300, 1], tur: [0.6, 3000, 0.9], lynx: [0.55, 3000, 0.88], m14: [0.55, 2950, 0.88], m700: [0.6, 3000, 0.9], step: [0.42, 2900, 0.8], zhban: [0.24, 900, 0.7], ubgl: [0.24, 950, 0.7], ubshot: [0.48, 2500, 0.92], rpg: [0.9, 1100, 1], xbow: [0.09, 1500, 0.3],
 };
 /** Скільки глушник чи гальмо додає до ствола. */
-export const TIPS = { comp: 0.056, tacsil: 0.207, flashhider: 0.043, brake: 0.073, choke: 0.051 };
+export const TIPS = { silencer: 0.145, comp: 0.089, tacsil: 0.26, flashhider: 0.043, brake: 0.073, choke: 0.051 };

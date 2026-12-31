@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ball, box, cyl, lathe, P, tint, torus } from './parts.js';
-import { L, b, pr, ribs, tube, wrap } from './items3d.js';
+import { L, b, ribs, tube, wrap } from './items3d.js';
 import { rod } from './arms3d.js';
 
 /* Речі для табору, догляду за зброєю й модулі на одяг. Палиці лежать уздовж z, решта стоїть на y = 0. */

@@ -30,7 +30,7 @@ export const ANIMALS = { active: 170, respawn: 1800, carcass: 600, herd: { deer:
 // Речі в руках: від скількох клітинок річ важка (не бігаєш) і як вона сповільнює
 /** Сильний удар (ПКМ з холодною зброєю): у скільки разів більше шкоди, втоми й часу, на скільки метрів далі. */
 export const HEAVY = { damage: 1.75, tire: 2.1, rate: 1.55, reach: 0.15, stun: 1.7 };
-export const HANDS = { heavy: 12, slow: 0.75 };
+export const HANDS = { heavy: 12, slow: 0.75, wheelOff: 3, wheelOn: 3.5, spare: 1.2 }; // wheel…, spare: скільки секунд зняти й поставити колесо, узяти чи покласти запаску
 // Рани, хвороби, переливання. germs: бруд у рані (росте, поки вона відкрита; з germsFrom може загноїтись), infect і chill: шанс за секунду,
 // draw…: здавання крові, bagHours: скільки ігрових годин кров придатна, dirtyWater: шанс холери від води з річки
 export const HEALTH = { germsOpen: 0.12, germsClean: 0.03, germsFrom: 20, infect: 0.0001, chill: 0.004, dirtyWater: 0.35, drawFrom: 60, drawn: 35, bag: 45, bagHours: 48,

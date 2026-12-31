@@ -24,23 +24,6 @@ export function curve(pts) {
 function facets(pts) {
   return (x) => { const n = pts.length; if (x <= pts[0][0]) return pts[0][1]; if (x >= pts[n - 1][0]) return pts[n - 1][1]; let i = 0; while (x > pts[i + 1][0]) i++; return mix(pts[i][1], pts[i + 1][1], (x - pts[i][0]) / (pts[i + 1][0] - pts[i][0])); };
 }
-/**
- * Рубана поверхня за опорними точками [a, b, глибина] (S.mesh): точки з'єднують трикутники Делоне, кожен з них рівна грань.
- * f(a, b) дає глибину, tris самі грані; точки мають накривати весь прямокутник панелі разом із кутами.
- */
-function facetMesh(pts) {
-  const n = pts.length, q = pts.map(([a, b], i) => [a + 1e-5 * Math.sin(i * 12.9), b + 1e-5 * Math.sin(i * 78.2)]), T = [], [a0, a1, b0, b1] = [0, 1].flatMap((k) => [Math.min(...pts.map((p) => p[k])), Math.max(...pts.map((p) => p[k]))]);
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
-    const [A, B, C] = [pts[i], pts[j], pts[k]], S2 = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (Math.abs(S2) < 1e-5) continue;
-    const [[ax, ay], [bx, by], [cx, cy]] = [q[i], q[j], q[k]], d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by)), la = ax * ax + ay * ay, lb = bx * bx + by * by, lc = cx * cx + cy * cy, x = (la * (by - cy) + lb * (cy - ay) + lc * (ay - by)) / d, y = (la * (cx - bx) + lb * (ax - cx) + lc * (bx - ax)) / d, R2 = (ax - x) ** 2 + (ay - y) ** 2;
-    if (q.some(([u, v], m) => m !== i && m !== j && m !== k && (u - x) ** 2 + (v - y) ** 2 < R2)) continue;
-    const ga = ((B[2] - A[2]) * (C[1] - A[1]) - (C[2] - A[2]) * (B[1] - A[1])) / S2, gb = ((C[2] - A[2]) * (B[0] - A[0]) - (B[2] - A[2]) * (C[0] - A[0])) / S2; T.push({ p: S2 > 0 ? [A, B, C] : [A, C, B], g: [ga, gb] });
-  }
-  const f = (a, b) => { a = clamp(a, a0, a1); b = clamp(b, b0, b1); let best = null, over = Infinity; for (const t of T) { const [A, B, C] = t.p, e = Math.max(edgeAt(A, B, a, b), edgeAt(B, C, a, b), edgeAt(C, A, a, b)); if (e < over) { over = e; best = t; if (e <= 0) break; } } const A = best.p[0]; return A[2] + best.g[0] * (a - A[0]) + best.g[1] * (b - A[1]); };
-  return { f, tris: T };
-}
-/** Відстань від точки до ребра A→B, додатна зовні трикутника, обійденого проти годинникової стрілки. */
-const edgeAt = (A, B, a, b) => ((B[1] - A[1]) * (a - A[0]) - (B[0] - A[0]) * (b - A[1])) / Math.hypot(B[0] - A[0], B[1] - A[1]);
 /** Перетин двох півпросторів із заокругленим ребром радіуса r. */
 const rmax = (a, b, r) => (a > -r && b > -r ? Math.hypot(a + r, b + r) - r : Math.max(a, b));
 
@@ -61,21 +44,15 @@ function hit(f, a, b) {
 
 /** Проєкції на кузов: side(s) бере (z, y), top (x, z), front і rear (x, y); те саме з U для кабіни. */
 export function shell(S, V) {
-  const hw = V.wid / 2, ax = V.base / 2, r = V.wheelR + (S.lift ?? 0), A = V.wheelR + S.gap, c = Object.fromEntries(['top', 'plan', 'side', 'nose', 'tail', 'gw', 'front', 'rear', 'roof'].map((k) => [k, (S.facet ? facets : curve)(S[k])])), waves = S.waves ?? [], F = S.mesh && Object.fromEntries(Object.entries(S.mesh).map(([k, l]) => [k, facetMesh(l)]));
-  if (F) c.nose = (y) => F.front.f(F.side.f(S.F, y), y);
-  const wide = (y, z) => { if (F) return F.side.f(z, y); let w = c.plan(z) - c.side(y); for (const [h, amp, k] of waves) w += amp * Math.exp(-(((y - h) / k) ** 2)); if (S.flare) { const d = Math.hypot(Math.abs(z) - ax, y - r) - A; w += S.flare * Math.exp(-((Math.max(0, d) / 0.1) ** 2)); } return w; };
-  const lid = (x, z) => { if (F) return F.top.f(Math.abs(x), z); const u = Math.min(1, Math.abs(x) / hw), g = S.bulge && z < 0 ? S.bulge[0] * Math.exp(-((x / S.bulge[1]) ** 4)) : 0; return c.top(z) + S.crown * (1 - u * u) + g; };
-  const low = (x, y, z) => { const a = Math.abs(x), b = S.bow * (a / hw) ** 2, end = F ? Math.max(S.F + F.front.f(a, y) + b - z, z - S.R + F.rear.f(a, y) + b) : Math.max(S.F + c.nose(y) + b - z, z - S.R + c.tail(y) + b); return rmax(rmax(a - wide(y, z), end, S.rc), y - lid(x, z), S.rs); };
+  const hw = V.wid / 2, ax = V.base / 2, r = V.wheelR + (S.lift ?? 0), A = V.wheelR + S.gap, c = Object.fromEntries(['top', 'plan', 'side', 'nose', 'tail', 'gw', 'front', 'rear', 'roof'].map((k) => [k, (S.facet ? facets : curve)(S[k])])), waves = S.waves ?? [];
+  const wide = (y, z) => { let w = c.plan(z) - c.side(y); for (const [h, amp, k] of waves) w += amp * Math.exp(-(((y - h) / k) ** 2)); if (S.flare) { const d = Math.hypot(Math.abs(z) - ax, y - r) - A; w += S.flare * Math.exp(-((Math.max(0, d) / 0.1) ** 2)); } return w; };
+  const lid = (x, z) => { const u = Math.min(1, Math.abs(x) / hw), g = S.bulge && z < 0 ? S.bulge[0] * Math.exp(-((x / S.bulge[1]) ** 4)) : 0; return c.top(z) + S.crown * (1 - u * u) + g; };
+  const low = (x, y, z) => { const a = Math.abs(x), b = S.bow * (a / hw) ** 2, end = Math.max(S.F + c.nose(y) + b - z, z - S.R + c.tail(y) + b); return rmax(rmax(a - wide(y, z), end, S.rc), y - lid(x, z), S.rs); };
   const slope = (q) => { const p = S[q], a = p[0], b = p.at(-1); return 1 / Math.hypot(1, (b[1] - a[1]) / (b[0] - a[0])); }, kf = slope('front'), kr = slope('rear');
   const top = S.gw.at(-1)[1], up = (x, y, z) => { const a = Math.abs(x), b = S.bowG * (a / hw) ** 2, end = Math.max((c.front(y) + b - z) * kf, (z - c.rear(y) + b * 0.6) * kr); return rmax(rmax(a - c.gw(y), end, S.rg), y - c.roof(z) - S.crownR * (1 - Math.min(1, a / top) ** 2), S.rr); };
   const mid = (S.front[0][1] + S.rear[0][1]) / 2, y0 = S.belt;
   const maps = (f, zc, yc, x0) => ({ side: (s) => (z, y) => hit(f, [s * x0, y, clamp(z, S.F + 0.02, S.R - 0.02)], [s * (hw + 0.2), y, z]), top: (x, z) => hit(f, [x, yc, z], [x, Math.max(2.6, S.roof.at(-1)[1] + 0.7), z]), front: (x, y) => hit(f, [x, y, zc], [x, y, S.F - 0.4]), rear: (x, y) => hit(f, [x, y, zc], [x, y, S.R + 0.4]) });
-  const L = maps(low, 0, S.sill + 0.16, 0.3);
-  if (F) { // грані для skin: трикутники на площині панелі разом із їхньою нормаллю
-    const faces = (m, normal, flip) => m.tris.flatMap(({ p, g }) => (flip ? [1, -1] : [1]).map((k) => ({ p: k > 0 ? p : p.map(([a, b]) => [-a, b]).reverse(), n: unit(normal(g[0] * k, g[1])) }))), side = L.side; L.side = (s) => { const map = side(s); map.faces = faces(F.side, (a, b) => [s, -b, -a]); return map; };
-    L.top.faces = faces(F.top, (a, b) => [-a, 1, -b], true); L.front.faces = faces(F.front, (a, b) => [a, b, -1], true); L.rear.faces = faces(F.rear, (a, b) => [a, b, 1], true);
-  }
-  return { c, wide, lid, hw, ax, r, A, L, U: maps(up, mid, y0 + 0.12, 0.1) };
+  return { c, wide, lid, hw, ax, r, A, L: maps(low, 0, S.sill + 0.16, 0.3), U: maps(up, mid, y0 + 0.12, 0.1) };
 }
 
 const finish = (pos, nor, uv, color, m) => {
@@ -97,15 +74,6 @@ export function grid(cols, mid, shift = () => 0) {
 export function skin(map, contour, holes = [], { color = '#fff', m = 'paint', off = 0, flip = false, tol = 0.002, edge = 0.2, turn = 0.978 } = {}) {
   const V = (l) => l.map(([a, b]) => new Vector2(a, b)), pts = contour.tris ? [...contour.pts] : [...contour, ...holes.flat()], at = pts.map(([a, b]) => map(a, b)), mids = new Map();
   let T = contour.tris ?? ShapeUtils.triangulateShape(V(contour), holes.map(V));
-  if (map.faces && !off && !flip) { // рубаний кузов: ріжемо контур по гранях, кожна з них рівна й має одну нормаль
-    const pos = [], nor = [], uv = [], memo = new Map(), lift = (u) => { const key = `${u[0].toFixed(5)},${u[1].toFixed(5)}`; let q = memo.get(key); if (!q) memo.set(key, q = map(...u)); return q; };
-    for (const t of T) for (const { p, n } of map.faces) {
-      let poly = t.map((i) => pts[i]); if (Math.max(...poly.map((q) => q[0])) < Math.min(...p.map((q) => q[0])) || Math.min(...poly.map((q) => q[0])) > Math.max(...p.map((q) => q[0]))) continue;
-      for (let i = 0; i < 3 && poly.length; i++) { const A = p[i], B = p[(i + 1) % 3], d = poly.map(([a, b]) => edgeAt(A, B, a, b)); poly = poly.flatMap((q, k) => { const j = (k + 1) % poly.length, o = d[k] <= 1e-6 ? [q] : []; if ((d[k] <= 1e-6) !== (d[j] <= 1e-6)) { const u = d[k] / (d[k] - d[j]), e = poly[j]; o.push([mix(q[0], e[0], u), mix(q[1], e[1], u)]); } return o; }); }
-      if (poly.length < 3) continue; const P = poly.map((u) => { const q = lift(u); return [q[0], q[1], q[2], ...n]; }); for (let i = 1; i < P.length - 1; i++) { const [A, B, C] = [poly[0], poly[i], poly[i + 1]]; if (Math.abs((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) > 1e-8) tri(pos, nor, uv, P[0], P[i], P[i + 1], false, A, B, C); }
-    }
-    return finish(pos, nor, uv, color, m);
-  }
   const half = (i, j) => { // номер середини ребра або -1, якщо ділити не треба
     const key = i < j ? i * 4e6 + j : j * 4e6 + i, old = mids.get(key); if (old !== undefined) return old;
     const P = at[i], Q = at[j], len = Math.hypot(P[0] - Q[0], P[1] - Q[1], P[2] - Q[2]); let q = -1;

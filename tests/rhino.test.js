@@ -14,7 +14,7 @@ import { ZoneMap } from '../src/sim/zone.js';
 import { lookOf } from '../src/sim/paints.js';
 
 const map = generateWorld(), T = map.terrain; T.height = T.floor = () => 5; T.slope = () => 0; map.isRoad = () => true; map.buildingAt = () => null; map.col.near = () => []; map.soft.near = () => [];
-const start = (type) => { const w = new World({ map, seed: 5 }), p = w.addPlayer('p', { x: 0, z: 0 }); w.zombies = []; w.animals = []; w.vehicles = []; w.rides = []; const v = makeCar(w, { type, x: 0, z: 0, yaw: 0 }, true); w.vehicles.push(v); p.world = w; w.giveOrDrop(p, w.make('toolbox')); return { w, p, v }; };
+const start = (type) => { const w = new World({ map, seed: 5 }), p = w.addPlayer('p', { x: 0, z: 0 }); w.zombies = []; w.animals = []; w.vehicles = []; w.rides = []; const v = makeCar(w, { type, x: 0, z: 0, yaw: 0 }, true); w.vehicles.push(v); p.world = w; w.giveOrDrop(p, w.make('toolbox')); for (const l of w.loot.values()) l.x -= 1.2; return { w, p, v }; }; // ящик падає навмання: хай не лежить під прицілом
 const run = (w, sec) => { for (let i = 0; i < sec * 30; i++) { w.zombies = []; w.animals = []; w.step(1 / 30); } };
 const face = (p, x, z, c) => { Object.assign(p, { x, z, y: 5 }); const y = 5 + eyeOf(p), dx = c[0] - x, dy = 5 + c[1] - y, dz = c[2] - z; p.yaw = Math.atan2(-dx, -dz); p.pitch = Math.atan2(dy, Math.hypot(dx, dz)); p.input = { mx: 0, mz: 0, yaw: p.yaw, pitch: p.pitch }; };
 const mid = (type, slot) => { const B = spotOf(type, slot); return [(B[0] + B[1]) / 2, (B[2] + B[3]) / 2, (B[4] + B[5]) / 2]; };

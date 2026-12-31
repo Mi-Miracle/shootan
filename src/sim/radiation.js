@@ -54,16 +54,21 @@ function stepFilters(world, p, dt, air) {
   for (const f of l) { const d = ITEMS[f.item], was = filterLeft(f); f.left = Math.max(0, (f.left ?? d.life) - dt * (0.6 + bad * 1.6) / l.length); const now = filterLeft(f); if (was > 0.15 && now <= 0.15) world.say(p, `${d.name}: скоро вичерпається, дихати важче`); if (now <= 0) world.say(p, `${d.name}: вичерпано. Заміни, він більше нічого не тримає`); }
 }
 
+/** Чи п'є крізь питну трубку в масці. */
+export const sipping = (p, d) => d.kind === 'drink' && !!p.gear.face?.att?.drink && !!ITEMS[p.gear.face.att.drink.item].tube;
+/** Маску відхилено: їсть, або п'є без питної трубки. Тоді вона не береже легень. */
+export function lifted(p) { const d = p.action?.type === 'use' && ITEMS[p.action.item], m = p.gear.face; return !!d && ['food', 'drink'].includes(d.kind) && !!m && ((ITEMS[m.item].fit ?? 0) > 0.5 || (ITEMS[m.item].hot ?? 0) > 0) && !sipping(p, d); }
+
 // ---------- крок ----------
 export const freshRad = () => ({ rad: 0, dose: 0, dust: 0, inner: 0, field: 0, bloodReport: null });
 /** Рахує дозу за секунду й усі три канали. cover: 1 просто неба, менше під дахом і в авто; sky: заграва 0..1; G: дія знахідок. */
 export function stepRadiation(world, p, dt, cover, sky, G) {
   p.dust ??= 0; p.inner ??= 0; const W = wornStats(p), M = p.meds, wet = p.open === 1 ? world.weather.rain : 0, run = p.pace > 5 ? 1.5 : 1, car = p.vehicle !== null;
-  const roof = car ? 0.3 : p.open > 0.5 ? 1 : 0.35, dusty = p.field * roof + sky * 0.5, air = dusty * (1 - wet * 0.6);
+  const roof = car ? 0.3 : p.open > 0.5 ? 1 : 0.35, dusty = p.field * roof + sky * 0.5, air = dusty * (1 - wet * 0.6), up = lifted(p); if (up && air > 0.15 && world.time - (p.lidSaid ?? -9) > 1) { p.lidSaid = world.time; world.say(p, 'Маску відхилено, і в легені йде брудне повітря. Пити крізь протигаз можна з питною трубкою'); }
   stepFilters(world, p, dt, air); p.air0 = air;
   const settle = dusty * RAD.settle * (1 - W.seal) * run; let off = RAD.dustFade; if (wet) off += wet * RAD.rain; if (!car && !p.ride && (p.swim || p.y < 0.05 && world.map.terrain.height(p.x, p.z) < -0.2)) off += RAD.wade * (p.field > 0.1 ? 0.2 : 1);
   p.dust = clamp(p.dust + (settle - off) * dt, 0, 100);
-  const breath = air * RAD.breath * (1 - W.hot) * run * (M.block ? 0.2 : 1); p.inner = clamp(p.inner + (breath - RAD.innerFade - (M.bind ? RAD.bind : 0)) * dt, 0, 100);
+  const breath = air * RAD.breath * (1 - (up ? 0 : W.hot)) * run * (M.block ? 0.2 : 1); p.inner = clamp(p.inner + (breath - RAD.innerFade - (M.bind ? RAD.bind : 0)) * dt, 0, 100);
   const outer = p.field * cover * RAD.gamma * (1 - W.lead), skin = p.dust / 100 * RAD.dustDose * (1 - W.lead * 0.6), deep = p.inner / 100 * RAD.innerDose, storm = sky * RIFT.skyDose * (1 - W.lead) * (1 - W.seal * 0.55) * (1 - W.hot * 0.25);
   const k = M.ward ? 0.45 : 1; p.doses = { outer: outer * k, skin: skin * k, deep: deep * k, storm: storm * k, find: G.rad }; p.dose = (outer + skin + deep + storm) * k + G.rad;
   p.rad = clamp(p.rad + (p.dose - (M.shield ? RIFT.pill : 0) - G.sink - RIFT.fade) * dt, 0, 100); if (p.cheat?.god) p.rad = p.dust = p.inner = 0;
@@ -75,7 +80,7 @@ export function stepRadiation(world, p, dt, cover, sky, G) {
 export const vigour = (p) => (p.meds.marrow ? 1 : clamp(1 - ((p.rad ?? 0) - RAD.weakAt) / 45, 0, 1));
 /** Їв чи пив брудними руками: пил потрапляє всередину. */
 export function swallow(world, p, d) {
-  let n = (d.inner ?? 0) + (d.food || d.water ? (p.dust ?? 0) * RAD.dirtyHands : 0); if (p.meds.block) n *= 0.35; if (n <= 0) return; p.inner = clamp((p.inner ?? 0) + n, 0, 100);
+  let n = (d.inner ?? 0) + ((d.food || d.water) && !sipping(p, d) ? (p.dust ?? 0) * RAD.dirtyHands : 0); if (p.meds.block) n *= 0.35; if (n <= 0) return; p.inner = clamp((p.inner ?? 0) + n, 0, 100);
   if (!d.inner && n > 2) world.say(p, 'Їси руками в пилу: частина потрапила всередину. Спершу вмийся');
 }
 /** Зняти з себе пил: мило чи розчин. */

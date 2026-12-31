@@ -49,9 +49,9 @@ const FIXED = Object.fromEntries(Object.entries(SHELF).flatMap(([k, l]) => { con
 
 const ATTS = { gripm: 'Руків\'я', stock: 'Приклади', tube: 'Трубчастий магазин', optic: 'Приціли', muzzle: 'На дуло', under: 'Під ствол' };
 const MODS = {
-  armor: { plate: 'Плити', collar: 'Комір', groin: 'Пах', elbow: 'Лікті', knee: 'Коліна', shin: 'Гомілки', knuckle: 'Кісточки' }, helm: { visor: 'Забрало й окуляри', lamp: 'Ліхтарі й нічне бачення', ears: 'Навушники', cover: 'Чохли' },
-  air: { filter: 'Фільтри', oxy: 'Кисень', airtank: 'Балони' }, cloth: { lining: 'Підкладки', insert: 'Вкладиші', insole: 'Устілки', patch: 'Шеврони', strap: 'Каремат', rain: 'Чохли на рюкзак' },
-  pouch: { pouch: 'Підсумки', bag: 'Навісні сумки', side: 'Кобури', sheath: 'Піхви й петлі', flask: 'Для фляги', clip: 'На кліпсу' }, relic: { activator: 'Активатори', case: 'Контейнери' },
+  armor: { plate: 'Плити', collar: 'Комір', groin: 'Пах', elbow: 'Лікті', knee: 'Коліна', soft: 'Кевлар' }, helm: { visor: 'Забрало й окуляри', lamp: 'Ліхтарі', nv: 'Нічне бачення', ears: 'Навушники', cover: 'Чохли' },
+  air: { drink: 'Питні трубки', filter: 'Фільтри', oxy: 'Кисень', airtank: 'Балони' }, cloth: { lining: 'Підкладки', patch: 'Шеврони', strap: 'Каремат', rain: 'Чохли на рюкзак' },
+  pouch: { sleeve: 'На рукав', keys: 'Карабін', pouch: 'Підсумки', bag: 'Навісні сумки', side: 'Кобури', sheath: 'Піхви й петлі', flask: 'Для фляги', clip: 'На кліпсу' }, relic: { activator: 'Активатори', case: 'Контейнери' },
 };
 const SIMPLE = { // вид речі → де їй бути
    throw: ['gun', 'blast', 'Кидають'], drink: ['food', 'drink', 'Напої'], cookware: ['thing', 'home', 'Кухня'], care: ['thing', 'tool', 'Догляд і ремонт'], optic: ['thing', 'gear', 'Оптика'], light: ['thing', 'gear', 'Світло'], home: ['thing', 'home', 'Побутова техніка'], camp: ['thing', 'home', 'Табір'],
@@ -68,7 +68,7 @@ export function placeOf(id) {
     case 'att': return ['gun', 'mods', ATTS[d.att] ?? 'Різне'];
     case 'ammo': return ['gun', 'ammo', ROUNDS[d.round] ?? (d.blast ? 'Ракети й гранати' : 'Звичайні')];
     case 'mag': return ['gun', 'mag', ITEMS[d.ammo].name];
-    case 'wear': return ['wear', d.slots[0], `Рівень ${d.tier}`];
+    case 'wear': return ['wear', d.slots[0], d.tier ? `Тактичне, клас ${d.tier}` : 'Цивільне'];
     case 'module': { if (d.shield) return ['mod', 'relic', 'Контейнери']; const s = Object.keys(MODS).find((k) => MODS[k][d.att]); return s ? ['mod', s, MODS[s][d.att]] : ['thing', 'other', '']; }
     case 'food': return d.fish ? ['food', 'fish', 'Свіжа'] : ['thing', 'other', ''];
     case 'gadget': return /mine|trap$/.test(id) ? ['gun', 'blast', 'Пастки й міни'] : ['thing', 'other', ''];

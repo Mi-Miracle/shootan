@@ -560,19 +560,19 @@ const plug = (w, o, slot, id, cond = 100) => (o.att[slot] = w.make(id, 1, { cond
 test('одяг: усе має вигляд, міцність, місце й десь трапляється', () => {
   const found = new Set(Object.values(LOOT_TABLES).flat().map((r) => r[0])), made = new Set(Object.values(RECIPES).flatMap((R) => Object.keys(R.give ?? {}).concat(R.item ?? [], R.out ?? [])));
   for (const [id, d] of Object.entries(WEARABLES)) {
-    assert.ok(WEAR[id] || RIGID[id] || GLOVES[id] || PACKS[id], `нема вигляду: ${id}`); assert.ok(d.hp > 0 && d.tier >= 1 && d.tier <= 4 && d.size, id); assert.ok(found.has(id) || made.has(id) || JSON.stringify(RECIPES).includes(`"${id}"`), `ніде не взяти: ${id}`);
+    assert.ok(WEAR[id] || RIGID[id] || GLOVES[id] || PACKS[id], `нема вигляду: ${id}`); assert.ok(d.hp > 0 && d.tier >= 0 && d.tier <= 3 && d.size, id); assert.ok(found.has(id) || made.has(id) || JSON.stringify(RECIPES).includes(`"${id}"`), `ніде не взяти: ${id}`);
   }
   for (const id of [...Object.keys(MODULES), 'sewkit', 'armorkit']) { assert.ok(GEAR_MODELS[id], `нема моделі: ${id}`); assert.ok(found.has(id), `ніде не взяти: ${id}`); }
   for (const s of ['head', 'face', 'under', 'body', 'vest', 'hands', 'legs', 'feet', 'back']) assert.ok(Object.values(WEARABLES).filter((d) => d.slots[0] === s).length >= 6, `мало вибору: ${s}`);
 });
 test('модулі: кращий рівень має більше гнізд, і до кожного гнізда щось підходить', () => {
-  for (const s of ['head', 'body', 'vest', 'legs', 'back']) { const n = [1, 2, 3, 4].map((t) => { const l = Object.values(WEARABLES).filter((d) => d.slots[0] === s && d.tier === t); return l.length ? l.reduce((q, d) => q + (d.att?.length ?? 0), 0) / l.length : null; }).filter((v) => v !== null); for (let i = 1; i < n.length; i++) assert.ok(n[i] > n[i - 1], `${s}: ${n}`); }
+  for (const s of ['head', 'body', 'vest', 'legs', 'back']) { const n = [0, 1, 2, 3].map((t) => { const l = Object.values(WEARABLES).filter((d) => d.slots[0] === s && d.tier === t); return l.length ? l.reduce((q, d) => q + (d.att?.length ?? 0), 0) / l.length : null; }).filter((v) => v !== null); for (let i = 1; i < n.length; i++) assert.ok(n[i] > n[i - 1], `${s}: ${n}`); }
   const ids = Object.keys(ITEMS); for (const [id, d] of Object.entries(WEARABLES)) for (const s of d.att ?? []) assert.ok(ids.some((i) => fitsAtt({ item: id }, s, { item: i })), `${id}: ${s}`);
 });
 test('модулі на одязі: перетягнути в гніздо, причепити з меню, чуже місце не бере', () => {
-  const [w, p] = fresh(); strip(p); const h = put(w, p, 'opscore'); put(w, p, 'jacket'); put(w, p, 'milpack'); const lamp = w.make('headlamp'), soles = w.make('insoles'); w.stow(p, lamp); w.stow(p, soles);
+  const [w, p] = fresh(); strip(p); const h = put(w, p, 'opscore'); put(w, p, 'jacket'); put(w, p, 'milpack'); const lamp = w.make('headlamp'), soles = w.make('knifesheath'); w.stow(p, lamp); w.stow(p, soles);
   w.action('p', { type: 'put', uid: soles.uid, to: { kind: 'att', owner: h.uid, slot: 'lamp' } }); assert.ok(!h.att.lamp); w.action('p', { type: 'put', uid: lamp.uid, to: { kind: 'att', owner: h.uid, slot: 'lamp' } }); assert.equal(h.att.lamp, lamp); assert.ok(wornStats(p).light);
-  const b = put(w, p, 'boots'); w.action('p', { type: 'use', uid: soles.uid }); assert.ok(Object.values(b.att).includes(soles)); assert.ok(wornStats(p).quiet < 1);
+  const b = put(w, p, 'boots'); w.action('p', { type: 'use', uid: soles.uid }); assert.ok(Object.values(b.att).includes(soles));
 });
 test('захист: удар псує річ, плита бере більшу частину, розбите не захищає', () => {
   const [w, p] = fresh(); strip(p); const v = put(w, p, 'platevest'), bare1 = w.armorOf(p), plate = plug(w, v, 'plate1', 'ceramic'); assert.ok(w.armorOf(p) > bare1 + 0.05);
@@ -585,7 +585,7 @@ test('ремонт: голка для тканини, ремкомплект д�
 });
 test('одяг: дощ, маскування, протигаз, нічне бачення', () => {
   const [w, p] = fresh(); strip(p); const s0 = wornStats(p); put(w, p, 'raincoat'); assert.ok(wornStats(p).dry > s0.dry + 0.2); put(w, p, 'ghillie'); assert.ok(wornStats(p).hide < 0.9); const g = put(w, p, 'gasmask'), a0 = wornStats(p).air; plug(w, g, 'filter', 'filter'); assert.ok(wornStats(p).air > a0);
-  w.action('p', { type: 'nv' }); assert.ok(!p.nv); const h = put(w, p, 'opscore'); plug(w, h, 'lamp', 'nvg'); w.action('p', { type: 'nv' }); assert.ok(p.nv); h.att.lamp = null; run(w, 0.3); assert.ok(!p.nv);
+  w.action('p', { type: 'nv' }); assert.ok(!p.nv); const h = put(w, p, 'opscore'); plug(w, h, 'nv', 'nvg'); w.action('p', { type: 'nv' }); assert.ok(p.nv); h.att.nv = null; run(w, 0.3); assert.ok(!p.nv);
 });
 test('одяг зі старого збереження отримує стан і гнізда', () => {
   const [w, p] = fresh(); put(w, p, 'helmet'); const old = JSON.stringify(w.save(), function (k, v) { if (v?.item === 'helmet') { const { cond, att, ...rest } = v; return rest; } return v; }), w2 = new World({ map, seed: 9 }); assert.ok(!old.includes('"helmet","cond'));
@@ -604,7 +604,7 @@ test('чит-меню: безсмертя, набої, невидимість, �
 test('чит-меню: видати, набори, створити, час, погода, перенести, політ', () => {
   const [w, p] = fresh(); w.cheats = true; w.zombies = []; const c = (a) => w.action('p', { type: 'cheat', ...a });
   c({ do: 'give', item: 'svd' }); assert.ok([...allItems(p)].some((i) => i.item === 'svd') || [...w.loot.values()].some((l) => l.it.item === 'svd'));
-  for (const [id, K] of Object.entries(KITS)) { for (const [i] of K.items) assert.ok(ITEMS[i], `${id}: ${i}`); for (const i of [...K.wear ?? [], ...K.mods ?? []]) assert.ok(ITEMS[i], `${id}: ${i}`); c({ do: 'kit', id }); } assert.equal(p.gear.head.item, 'opscore'); assert.ok(ITEMS[p.gear.head.att.lamp.item].nv);
+  for (const [id, K] of Object.entries(KITS)) { for (const [i] of K.items) assert.ok(ITEMS[i], `${id}: ${i}`); for (const i of [...K.wear ?? [], ...K.mods ?? []]) assert.ok(ITEMS[i], `${id}: ${i}`); c({ do: 'kit', id }); } assert.equal(p.gear.head.item, 'opscore'); assert.ok(ITEMS[p.gear.head.att.nv.item].nv);
   c({ do: 'zombie', kind: 'brute', n: 3 }); assert.equal(w.zombies.filter((z) => z.kind === 'brute').length, 3); c({ do: 'clear' }); assert.equal(w.zombies.length, 0); c({ do: 'animal', kind: 'bear' }); assert.ok(w.animals.some((a) => a.type === 'bear'));
   const n = w.vehicles.length; c({ do: 'car', kind: 'lanos' }); assert.equal(w.vehicles.length, n + 1); const t = w.time; c({ do: 'time', h: 2 }); assert.ok(w.time > t && Math.abs(w.hour - 2) < 0.01); c({ do: 'rain', v: 1 }); assert.equal(w.weather.rain, 1);
   c({ do: 'go', x: village.x, z: village.z }); assert.ok(Math.hypot(p.x - village.x, p.z - village.z) < 60); c({ do: 'set', key: 'fly', on: true }); p.input.jump = true; run(w, 1); p.input.jump = false; assert.ok(p.y > map.terrain.height(p.x, p.z) + 8); c({ do: 'set', key: 'fly', on: false }); run(w, 4); assert.ok(p.alive && p.hp > 99);

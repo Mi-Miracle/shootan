@@ -102,7 +102,7 @@ export const RECIPES = {
   batch545: { cat: 'ammo', name: 'Партія набоїв 5,45', need: { powder: 4, scrap: 1, nails: 6 }, bench: 'gun', out: ['ammo545', 30], time: 12, about: 'Пресом виходить більше й рівніше' },
   batch39: { cat: 'ammo', name: 'Партія набоїв 7,62×39', need: { powder: 4, scrap: 1, nails: 6 }, bench: 'gun', out: ['ammo39', 26], time: 12, about: 'Пресом виходить більше й рівніше' },
   batch12: { cat: 'ammo', name: 'Партія набоїв 12 калібру', need: { powder: 4, cloth: 1, nails: 14 }, bench: 'gun', out: ['ammo12', 14], time: 11, about: 'Картеч із цвяхів' },
-  furjacket: { cat: 'wear', name: 'Наплічник мисливця', need: { tanned: 4, cloth: 4, rope: 2 }, tool: 'sewkit', bench: 'sew', out: ['huntpack', 1], time: 16, about: 'Місткий шкіряний наплічник' },
+  furjacket: { cat: 'wear', name: 'Наплічник мисливця', need: { tanned: 4, cloth: 4, rope: 2 }, tool: 'sewkit', bench: 'sew', out: ['backpack', 1], time: 16, about: 'Місткий шкіряний наплічник' },
   sewghillie: { cat: 'wear', name: 'Маскувальний костюм', need: { cloth: 10, rope: 3, stick: 2 }, tool: 'sewkit', bench: 'sew', out: ['ghillie', 1], time: 16, about: 'Шитий, а не зв\'язаний: сітка з клаптів' },
 
   // Матеріали
@@ -246,7 +246,7 @@ export const RECIPES = {
   // Модулі й сумки
   magpouch: { cat: 'gear', name: 'Здвоєний підсумок', need: { hide: 1, rope: 1 }, tool: 'knife', out: ['magpouch2', 1], time: 5, about: 'Два магазини під рукою. Чіпляється на розвантаження, бронежилет або рюкзак' },
   ammobag: { cat: 'gear', name: 'Сумка для набоїв', need: { hide: 1, rope: 1 }, tool: 'sewkit', out: ['ammobag2', 1], time: 5, about: 'Дві комірки під розсипні набої, стає в гніздо підсумка' },
-  knifesheath: { cat: 'gear', name: 'Піхви', need: { hide: 1 }, tool: 'knife', out: ['knifesheath', 1], time: 4, about: 'Без них ніж на тіло не повісиш. На ремінь, штани, взуття або жилет' },
+  knifesheath: { cat: 'gear', name: 'Піхви', need: { hide: 1 }, tool: 'knife', out: ['knifesheath', 1], time: 4, about: 'Без них ніж на тіло не повісиш. На ремінь, берці або жилет' },
   gunholster: { cat: 'gear', name: 'Кобура', need: { hide: 1, wire: 1 }, tool: 'sewkit', out: ['gunholster', 1], time: 6, about: 'Для пістолета або обріза. На ремінь, штани або жилет' },
   toolloop: { cat: 'gear', name: 'Петля для інструменту', need: { rope: 1 }, out: ['toolloop', 1], time: 2, about: 'Тримає сокиру, молоток, биту чи ніж. Чіпляється там, де піхви' },
   sidebag: { cat: 'gear', name: 'Бокова навісна сумка', need: { utilpouch: 1, cloth: 4, rope: 1 }, tool: 'sewkit', out: ['sidebag', 1], time: 7, about: 'Дванадцять клітинок. На рюкзак або жилет другого рівня й вище' },
@@ -258,11 +258,12 @@ export const RECIPES = {
   filter: { cat: 'gear', name: 'Фільтр до протигаза', need: { tin: 1, charcoal: 3, cloth: 1 }, tool: 'knife', out: ['filter', 1], time: 5, about: 'Вугілля між двома клаптями' },
   kneepads: { cat: 'gear', name: 'Наколінники', need: { tanned: 1, scrap: 1, rope: 1 }, tool: 'knife', out: ['kneepads', 1], time: 6, about: 'Захист для колін' },
   elbowpads: { cat: 'gear', name: 'Налокітники', need: { tanned: 1, scrap: 1, rope: 1 }, tool: 'knife', out: ['elbowpads', 1], time: 6, about: 'Захист для ліктів' },
-  shinguards: { cat: 'gear', name: 'Щитки на гомілки', need: { scrap: 2, tanned: 1 }, tool: 'hammer', out: ['shinguards', 1], time: 7, about: 'Під штурмові берці' },
   lining: { cat: 'gear', name: 'Тепла підкладка', need: { hide: 1, cloth: 3 }, tool: 'sewkit', out: ['fleece', 1], time: 6, about: 'Пришити всередину куртки' },
-  soles: { cat: 'gear', name: 'Вовняні устілки', need: { hide: 1 }, tool: 'knife', out: ['woolsoles', 1], time: 3, about: 'Тепліше й тихіше' },
-  liners: { cat: 'gear', name: 'Теплі вкладиші', need: { cloth: 2 }, tool: 'sewkit', out: ['liners', 1], time: 3, about: 'У рукавиці' },
   raincover: { cat: 'gear', name: 'Чохол на рюкзак', need: { cloth: 4, fat: 1 }, tool: 'sewkit', out: ['raincover', 1], time: 5, about: 'Просочений жиром, не пускає дощ' },
+  carabiner: { cat: 'gear', name: 'Карабін для ключів', need: { wire: 2 }, tool: 'pliers', out: ['carabiner', 1], time: 3, about: 'Брелоки від авто висять на ремені, а не губляться в сумці' },
+  drinktube: { cat: 'gear', name: 'Питна трубка', need: { rubber: 1, plastic: 1 }, tool: 'knife', out: ['drinktube', 1], time: 4, about: 'Пити, не знімаючи протигаза' },
+  kevpad: { cat: 'gear', name: 'Кевларова вставка', need: { softplate: 1, thread: 1 }, tool: 'sewkit', bench: 'sew', out: ['kevpad', 1], time: 8, about: 'Розрізати бронепакет і вшити в куртку чи штани' },
+  sleevepouch: { cat: 'gear', name: 'Підсумок на рукав', need: { cloth: 3, thread: 1 }, tool: 'sewkit', out: ['sleevepouch', 1], time: 4, about: 'Дві клітинки під рукою' },
   helmetcover: { cat: 'gear', name: 'Чохол на шолом', need: { cloth: 2, rope: 1 }, out: ['helmetcover', 1], time: 3, about: 'Клапті й гілки: шолом не блищить' },
 
   // Догляд за речами

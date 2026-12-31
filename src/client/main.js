@@ -14,7 +14,7 @@ import { loadGuns } from './gunkit.js';
 import { loadHerd } from './herd.js';
 import { loadWalls } from './textures.js';
 import { ITEMS } from '../sim/items.js';
-import { wornStats } from '../sim/wear.js';
+import { muffOf, wornStats } from '../sim/wear.js';
 import { hasItem } from '../sim/inventory.js';
 import { BLAST, FORAGE, PLAYER, RIFT } from '../sim/config.js';
 import { generateZone } from '../sim/zone.js';
@@ -602,7 +602,7 @@ function frame(now) {
   if (conn.online) { const l = voice.update(w, me, conn.who); hud.voice(voice.on, l, me.air ? mhz(me.air.f) : '', voice.mode === 'open' && voice.state === 'ready'); }
   radio.update(w, car && !third ? car.uid : null, started, dt, !go); clip(w, me, car, third, dt);
   sound.whisper(started && mode === 'play' && me.alive ? me.psy ?? 0 : 0, dt); sound.ear = { x: p.x, z: p.z, yaw: input.yaw }; sound.wall ??= (q) => { const e = sound.ear, m = conn.me; return !w0().map.col.clear(q.x, (q.y ?? m.y) + 1.4, q.z, e.x, m.y + 1.6, e.z); }; const roof = !!buildingAt(w, p.x, p.z, p.y); sound.ambience(t, 1 - sky.day, started ? w.weather.rain : 0, roof || (!!car && !third) || (!!home && !me.room.up), started ? extra.near ?? 0 : 0, car && mode === 'play' && map.isRoad(car.x, car.z) ? (car.skid ?? 0) * 0.45 : 0, w.weather.wind ?? 0.2);
-  sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), lens = started && me.alive && vm.scope && vm.ads > 0.82 && me.held !== null && mode === 'play' ? ITEMS[vm.att.optic?.item]?.sees : null, nv = lens === 'heat' ? 4 : lens === 'night' ? 3 : started && me.alive && me.nv ? worn.nv || 0 : 0; if (lens === 'heat' || warm.size) heatSight(lens === 'heat', dt); sound.keen = !!worn.hear; sound.mask(started && mode === 'play' && me.alive && ['gasmask', 'hosemask', 'panomask', 'rebreather'].includes(me.gear.face?.item) ? 1.6 - worn.breath : 0, dt, me.pace ?? 0);
+  sound.air(started && mode === 'play' && me.alive ? me.air : null); const worn = wornStats(me), lens = started && me.alive && vm.scope && vm.ads > 0.82 && me.held !== null && mode === 'play' ? ITEMS[vm.att.optic?.item]?.sees : null, nv = lens === 'heat' ? 4 : lens === 'night' ? 3 : started && me.alive && me.nv ? worn.nv || 0 : 0; if (lens === 'heat' || warm.size) heatSight(lens === 'heat', dt); sound.keen = !!worn.hear; sound.muff = started ? muffOf(me) : 0; sound.mask(started && mode === 'play' && me.alive && ['gasmask', 'hosemask', 'panomask', 'rebreather'].includes(me.gear.face?.item) ? 1.6 - worn.breath : 0, dt, me.pace ?? 0);
   if (nv !== seeing) { seeing = nv; const [ex, am] = NV[nv]; amp.intensity = am; for (const k of [1, 2, 3, 4]) { renderer.domElement.classList.toggle(`nv${k}`, nv === k); document.body.classList.toggle(`nvon${k}`, nv === k); } }
   renderer.toneMappingExposure = NV[seeing][0] * opts.bright;
   { const B = started && me.alive && !car ? me.beam : null; if (B) { const o = BEAM_AT[B.at]; torch.position.set(...o); torch.distance = B.range; torch.angle = B.angle; torch.color.set(B.tint); torch.intensity = B.low && Math.sin(t * 31) * Math.sin(t * 7.3) > 0.55 ? B.power * 0.15 : B.power; } else torch.intensity = 0; } scenery.water.position.y = Math.sin(t * 0.5) * 0.04;

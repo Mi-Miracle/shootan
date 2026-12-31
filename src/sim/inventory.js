@@ -25,7 +25,7 @@ export const pocketsOf = (o) => { const d = o.item && ITEMS[o.item]; if (d?.kind
 const gives = (p, what) => Object.entries(p.gear).some(([s, g]) => g && s !== 'carry' && ITEMS[g.item].kind === 'wear' && (ITEMS[g.item].gives === what || Object.values(g.att ?? {}).some((a) => a && ITEMS[a.item].gives === what)));
 /** Чи є на тілі місце для речі. Пістолет носять лише в кобурі, ніж у піхвах або петлі. Без it: чи є таке місце взагалі. */
 export const wearable = (p, slot, it = null) => (slot === 'holster' ? gives(p, 'holster') : slot === 'melee' ? gives(p, 'loop') || (gives(p, 'knife') && (!it || ITEMS[it.item].grip === 'knife')) : true);
-export const lackWord = (slot, it) => (slot === 'holster' ? 'Потрібна кобура: причепи її на ремінь, штани або жилет' : ITEMS[it.item].grip === 'knife' ? 'Потрібні піхви: причепи їх на ремінь, штани, взуття або жилет' : 'Потрібна петля для інструменту: причепи її там, де піхви');
+export const lackWord = (slot, it) => (slot === 'holster' ? 'Потрібна кобура: причепи її на ремінь, штани або жилет' : ITEMS[it.item].grip === 'knife' ? 'Потрібні піхви: причепи їх на ремінь, берці або жилет' : 'Потрібна петля для інструменту: причепи її там, де піхви');
 
 export function makeItem(uid, item, count = 1, extra = {}) {
   const d = ITEMS[item], it = { uid, item, count };
@@ -36,7 +36,7 @@ export function makeItem(uid, item, count = 1, extra = {}) {
 }
 
 /** Чи бере це сховище такі речі: у підсумок для магазинів яблуко не покладеш. */
-export const accepts = (owner, it) => { const o = owner.item && ITEMS[owner.item].only; return !o || o.includes(ITEMS[it.item].kind) || (!!ITEMS[it.item].fish && o.includes('fish')); };
+export const accepts = (owner, it) => { const o = owner.item && ITEMS[owner.item].only; return !o || o.includes(ITEMS[it.item].kind) || o.includes(it.item) || (!!ITEMS[it.item].fish && o.includes('fish')); };
 /** Річ із чимось усередині: у сумку її вже не покладеш. */
 export const loaded = (it) => (!!it.cargo?.length && !ITEMS[it.item].shield) || /* закритий контейнер із знахідками лягає в сумку повним */ !!it.soup || (ITEMS[it.item].kind === 'cookware' && it.water > 0) || (ITEMS[it.item].kind === 'wear' && Object.values(it.att ?? {}).some(Boolean));
 

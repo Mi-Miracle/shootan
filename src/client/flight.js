@@ -8,7 +8,7 @@ import { flightDeck } from './heli3d.js';
  */
 const KEYS = { KeyR: 'engine', KeyX: 'hover', KeyH: 'alt', KeyB: 'stab', KeyQ: 'seat', KeyG: 'ramp' };
 /** Дія за клавішею в кабіні або null. */
-export const flightKey = (me, c) => (!RIDES[me.ride?.kind]?.air || !KEYS[c] || (c === 'KeyG' ? me.ride.kind !== 'hauler' || me.ride.seat > 1 : me.ride.seat > 0 && c !== 'KeyQ') ? null : { type: 'heli', do: KEYS[c] });
+export const flightKey = (me, c) => (!RIDES[me.ride?.kind]?.air || !KEYS[c] || (c === 'KeyG' ? (me.ride.kind === 'gunship' ? me.ride.seat > 0 : me.ride.kind !== 'hauler' || me.ride.seat > 1) : me.ride.seat > 0 && c !== 'KeyQ') ? null : { type: 'heli', do: KEYS[c] });
 /** Висота над тим, що внизу. */
 export const heightOf = (w, B) => B.y - Math.max(0, under(w, B));
 /** Про що попереджає машина: { text, rush } або null. rush 0..1: як часто пищати. */

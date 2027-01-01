@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CARRIER } from '../sim/config.js';
-import { EXIT, MOUNT, SILL } from '../sim/heli.js';
+import { SALON } from '../sim/salon.js';
 import { MATS, P, ball, box, cap, cyl, merge, profile, torus } from './parts.js';
 import { RAKE, assemble, both, dashPlate, once, pipe, rr, seat, tube } from './heli3d.js';
 import { hullKit } from './hullkit.js';
@@ -32,6 +32,7 @@ const halfAt = (z, y) => { const [t, b, w, p] = shape(z), k = Math.min(1, Math.a
 const AWAY = (p) => { const [t, b] = shape(p[2]); return [p[0], p[1] - (t + b) / 2, p[2] < -3.6 ? (p[2] + 3.6) * 0.8 : 0]; };
 
 // ---------- прорізи ----------
+const { exit: { 1: EXIT }, sill: SILL, gun: { 1: GUN_AT } } = SALON.carrier, MOUNT = { at: GUN_AT };
 const SIDE = (x) => 0.7 - Math.abs(x), GATE = [(SILL[1] + SILL[2]) / 2, (SILL[2] - SILL[1]) / 2], MID = (EXIT[0] - 0.8 + EXIT[1]) / 2, HALF = (EXIT[1] - EXIT[0] + 0.8) / 2, HINGE = -3.08, RUN = 2.03;
 const DOOR = (x, y, z) => Math.max(rr(z, y, MID, GATE[0], HALF, GATE[1], 0.13), SIDE(x)), FRONT = (x, y, z) => Math.max(both(rr(z, y, HINGE + 0.475, 1.48, 0.475, 0.88, 0.14), 0.52 * (y - 1.62) - (z - HINGE), 0.1), 0.86 - Math.abs(x));
 const GLASS = (x, y, z) => Math.min(

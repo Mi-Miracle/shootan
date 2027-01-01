@@ -11,7 +11,7 @@ import { breakLimb } from './wounds.js';
 import { SKILLS, level, needFor } from './skills.js';
 import { paneKey, buildFort, fortify } from './base.js';
 import { KINDS as HAPPENINGS, happen } from './happenings.js';
-import { CARRIER, LABS, TRADE } from './config.js';
+import { CARRIER, GUNSHIP, LABS, ROCKETS, TRADE } from './config.js';
 import { codeOf } from './labdata.js';
 import { havensOf } from './haven.js';
 import { SPECIES, makeAnimal } from './animals.js';
@@ -60,6 +60,7 @@ export const KITS = {
   guard: { cat: 'home', name: 'Замки й сигналізація', items: [['screwdriver'], ['codelock', 1], ['codelock', 1], ['codelock', 1], ['caralarm', 1], ['circuit', 6], ['wire', 6], ['cells', 8], ['scrap', 8]] },
   paint: { cat: 'car', name: 'Аерографія', items: [['airbrush'], ['airbrush'], ['toolbox']] },
   apc: { cat: 'car', name: 'Бронетранспортери', items: [['shell23', 20], ['shell23', 20], ['shell23', 20], ['smokecan', 3], ['smokered', 3], ['toolbox'], ['jerrycan'], ['leadcase'], ['bandage', 4], ['woodchest']] },
+  gunship: { cat: 'car', name: 'Бойовий гелікоптер', items: [...Array(5).fill(['airrocket', 4]), ['ammo762', 60], ['ammo762', 60], ['toolbox'], ['jerrycan']] },
   camper: { cat: 'car', name: 'Будинок на колесах', items: [['pot'], ['canteen'], ['woodchest'], ['ak'], ['rawmeat', 3], ['potato', 4], ['bandage', 4], ['scrap', 6], ['board', 6], ['nails', 30], ['jerrycan']] },
   medic: { cat: 'live', name: 'Медик', items: [['medkit'], ['bandage', 5], ['tourniquet'], ['suture'], ['pills', 4], ['painkillers', 4], ['charcoal', 3], ['bloodbag'], ['ivset'], ['bloodtest']] },
   camp: { cat: 'live', name: 'Табір', items: [['axe'], ['knife'], ['pot'], ['canteen'], ['matches', 10], ['wood', 6], ['stone', 18], ['tripod'], ['spit'], ['grill'], ['rack'], ['logseat'], ['canopy'], ['hide', 2], ['rope', 2], ['rawmeat', 3]] },
@@ -195,7 +196,7 @@ export function cheat(w, p, a) {
       if (!RIDES[a.kind]) break; const K = RIDES[a.kind];
       if (K.rail) { const b = bringTrain(w, a.kind, p); if (!b) { w.say(p, 'Тут немає залізниці'); break; } w.say(p, `${b.t.name} на колії, ${Math.round(b.d)} м ${b.d > 60 ? `на ${sideOf(b.x - p.x, b.z - p.z)}. Рейки не прокладеш, тож він лише на них` : 'від тебе'}`); break; }
       if (p.vehicle !== null) { w.say(p, 'Спершу вийди з авто'); break; } let s = null; if (K.boat) for (let d = 3; d < 16 && !s; d += 1.5) for (let i = 0; i < 16 && !s; i++) { const q = near(p, d, (i % 2 ? 1 : -1) * i * 0.2); if (w.map.terrain.height(...q) < -0.9) s = q; } // вода поруч: одразу на неї, інакше на берег, як авто
-      s ??= spot(w, p, a.kind === 'hauler' ? 19 : a.kind === 'carrier' ? 14 : K.air ? 9 : 3.4, a.kind === 'hauler' ? 11 : a.kind === 'carrier' ? 8 : K.air ? 5 : K.boat ? 1.4 : 1); if (!s) { w.say(p, 'Тут немає рівного місця'); break; } const r = makeRide(w, { kind: a.kind, x: s[0], z: s[1], yaw: p.yaw }); r.hp = K.hp; r.fuel = K.tank ?? 0; if (a.kind === 'carrier') r.beltL = r.beltR = CARRIER.belt; w.rides.push(r); w.say(p, `Поруч: ${K.name}${K.boat && r.y > 0 ? '. Біля берега E стягне його на воду' : ''}`); break;
+      s ??= spot(w, p, a.kind === 'hauler' ? 19 : a.kind === 'carrier' || a.kind === 'gunship' ? 14 : K.air ? 9 : 3.4, a.kind === 'hauler' ? 11 : a.kind === 'carrier' || a.kind === 'gunship' ? 8 : K.air ? 5 : K.boat ? 1.4 : 1); if (!s) { w.say(p, 'Тут немає рівного місця'); break; } const r = makeRide(w, { kind: a.kind, x: s[0], z: s[1], yaw: p.yaw }); r.hp = K.hp; r.fuel = K.tank ?? 0; if (a.kind === 'carrier') r.beltL = r.beltR = CARRIER.belt; if (a.kind === 'gunship') Object.assign(r, { beltL: GUNSHIP.belt, beltR: GUNSHIP.belt, rockL: ROCKETS.pod, rockR: ROCKETS.pod }); w.rides.push(r); w.say(p, `Поруч: ${K.name}${K.boat && r.y > 0 ? '. Біля берега E стягне його на воду' : ''}`); break;
     }
     case 'bolt': strike(w, true); break;
     case 'go': go(w, p, +a.x, +a.z); break;

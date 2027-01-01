@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { CARRIER, HELI } from '../src/sim/config.js';
 import { PLACES, RIDES, makeRide } from '../src/sim/rides.js';
-import { FORM, MOUNT, ROOM, STAND, aimHeli, blastHeli, boardHeli, cabinWord, heliPort, mounted, outOf, shootHeli, stepHelis, swivel } from '../src/sim/heli.js';
+import { FORM, STAND, aimHeli, blastHeli, boardHeli, cabinWord, heliPort, mounted, outOf, shootHeli, stepHelis, swivel } from '../src/sim/heli.js';
+import { SALON } from '../src/sim/salon.js';
+const C0 = SALON.carrier, MOUNT = { at: C0.gun[1] }, ROOM = [-C0.wide(0), C0.wide(0), C0.z0, C0.z1];
 
 const KEY = { mx: 0, mz: 0, yaw: 0, pitch: 0 };
 /** Рівне поле, «Хрущ» посередині, гравець на місці seat. */

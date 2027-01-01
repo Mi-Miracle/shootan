@@ -20,7 +20,7 @@ const HIDE = {
 };
 const LOOKS = ['x', 'y', 'z', 'yaw', 'pitch', 'name', 'she', 'alive', 'crouched', 'prone', 'swim', 'lean', 'bow', 'pace', 'vehicle', 'seat', 'aisle', 'on', 'room', 'board', 'sit', 'ride', 'climb', 'mantle', 'emote', 'team', 'hauled', 'haul', 'line', 'wire', 'cart', 'held', 'flashlight', 'grounded', 'vx', 'vz', 'voice'];
 /** Події з іменем гравця, які бачать і чують також інші. Решту отримує лише він. */
-const PUBLIC = new Set(['shot', 'zap', 'tune', 'enter', 'nibble', 'mantle', 'thrash', 'landed', 'reel', 'vomit', 'windup', 'throw']);
+const PUBLIC = new Set(['shot', 'volley', 'zap', 'tune', 'enter', 'nibble', 'mantle', 'thrash', 'landed', 'reel', 'vomit', 'windup', 'throw']);
 /** Річ на іншому гравцеві: без вмісту й без частот його рації, їх не підгледіти навіть у самих повідомленнях. */
 const bare = (it) => ({ ...it, cargo: undefined, mem: undefined, ch: undefined, att: it.att && Object.fromEntries(Object.entries(it.att).map(([s, a]) => [s, a && bare(a)])) });
 /** Місце в осях транспорту: йде щознімка, бо з нього екран рахує, де людина. */
@@ -89,7 +89,7 @@ export class Host {
   }
   route(e) {
     const own = e.player !== undefined && e.player !== null, all = !own || PUBLIC.has(e.type);
-    for (const c of this.clients) { if (c.id === null) continue; if (own && e.player === c.id) { c.ev.push(e); continue; } if (!all) continue; const p = this.world.players.get(c.id); if (e.x === undefined || (p && Math.hypot(e.x - p.x, (e.z ?? p.z) - p.z) < (e.type === 'boom' || e.type === 'shot' ? 900 : 180)) || e.type === 'plane' || e.far) c.ev.push(e); }
+    for (const c of this.clients) { if (c.id === null) continue; if (own && e.player === c.id) { c.ev.push(e); continue; } if (!all) continue; const p = this.world.players.get(c.id); if (e.x === undefined || (p && Math.hypot(e.x - p.x, (e.z ?? p.z) - p.z) < (e.type === 'boom' || e.type === 'shot' || e.type === 'volley' ? 900 : 180)) || e.type === 'plane' || e.far) c.ev.push(e); }
   }
   /** Де хто стояв на останніх знімках: щоб куля летіла в те, що стрілець бачив на екрані. */
   remember() { const w = this.world; this.past.push([this.tick, [...w.zombies, ...w.animals, ...w.players.values()].map((o) => [o, o.x, o.y, o.z])]); if (this.past.length > 24) this.past.shift(); }

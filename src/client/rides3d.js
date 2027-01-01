@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PLACES, RIDES, placeIn } from '../sim/rides.js';
-import { CARRIER, HAULER, HELI, TOW } from '../sim/config.js';
+import { CARRIER, GUNSHIP, HAULER, HELI, TOW } from '../sim/config.js';
 import { HOLD, hasHold, toHull } from '../sim/hold.js';
 import { buildHauler, moveRamp, strapDown } from './hauler3d.js';
 import { VEHICLES } from '../sim/vehicles.js';
@@ -9,6 +9,8 @@ import { Driver } from './driver.js';
 import { STAND, goTime, mounted, swivel } from '../sim/heli.js';
 import { FLOOR, buildHeli, flightDeck, moveHeli, padMesh } from './heli3d.js';
 import { aimGuns, buildCarrier } from './carrier3d.js';
+import { FLOOR as DECK, aimPods, buildGunship, placeArms } from './gunship3d.js';
+import { bearing, rocketeer } from '../sim/rockets.js';
 
 /*
  * Велосипед, мотоцикл, човни (sim/rides.js) і ті, хто на них їде. Нуль на землі (в човна на воді) під серединою, перед до -z.
@@ -19,7 +21,7 @@ const RIG = {
   trailer: { },
   bicycle: { wheel: 0.34, front: [0, 0.34, -0.56], back: [0, 0.34, 0.5], axis: 0.32, crank: [0, 0.29, 0.03], grip: [0.27, 0.72, 0.13], bend: -0.42, lamp: true },
   moto: { wheel: 0.33, front: [0, 0.33, -0.78], back: [0, 0.33, 0.62], axis: 0.42, grip: [0.36, 0.74, 0.17], bend: -0.24, pegs: [[0.24, 0.27, 0.02], [0.24, 0.32, 0.42]], lamp: [0, 0.55, 0.0] },
-  rowboat: { floor: 0.09, oar: [0.68, 0.5, -0.32] }, heli: { floor: FLOOR }, carrier: { floor: FLOOR }, hauler: { floor: HOLD.floor }, motorboat: { floor: 0.1, helm: [0.32, 0.74, -0.24] },
+  rowboat: { floor: 0.09, oar: [0.68, 0.5, -0.32] }, heli: { floor: FLOOR }, carrier: { floor: FLOOR }, hauler: { floor: HOLD.floor }, gunship: { floor: DECK }, motorboat: { floor: 0.1, helm: [0.32, 0.74, -0.24] },
 };
 const PAINT = { trailer: ['#3f5a3a', '#4a5058', '#6d4a1f', '#2c4a5e', '#5b1f1c'], bicycle: ['#7d2b26', '#2c4a5e', '#3f5a3a', '#8a6a2a', '#5a5f63'], moto: ['#5b1f1c', '#23303a', '#36412c', '#3a3a3c', '#6d4a1f'], rowboat: ['#5f7a80', '#6d6a4e', '#7a4a38', '#4d6350', '#80806f'], motorboat: ['#c9ccc4', '#a9b9bd', '#c2b89c', '#9aa79a', '#b7b7b7'] };
 /** Трубка між двома точками. */
@@ -85,7 +87,7 @@ function hull(L, B, top, deep, out, inn, floor) {
 
 const cache = new Map(); const geo = (k, f) => { if (!cache.has(k)) cache.set(k, merge(f())); return cache.get(k); };
 function build(kind, tone) {
-  if (kind === 'heli') return buildHeli(tone); if (kind === 'carrier') return buildCarrier(tone); if (kind === 'hauler') return buildHauler(tone);
+  if (kind === 'heli') return buildHeli(tone); if (kind === 'carrier') return buildCarrier(tone); if (kind === 'hauler') return buildHauler(tone); if (kind === 'gunship') return buildGunship(tone);
   const c = PAINT[kind][tone % 5], R = RIG[kind], key = `${kind}${tone % 5}`; let M = null; const made = () => (M ??= MAKE[kind](c)), mesh = (n, f, up, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo(key + n, f), MATS); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; up.add(m); return m; };
   const root = new THREE.Group(), tilt = new THREE.Group(), o = { root, tilt, kind, wheels: [], floor: R.floor ?? 0, spin: 0, turn: 0, stroke: 0, yaw: null }; root.add(tilt); mesh('b', () => made().body, tilt);
   if (R.wheel) {
@@ -101,9 +103,13 @@ let foam = null;
 function wake() { if (!foam) { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'); for (let i = 0; i < 900; i++) { const v = Math.random(), s = Math.random() < 0.5 ? -1 : 1, edge = Math.random() < 0.6, x = 64 + s * (edge ? 8 + v * 50 + Math.random() * 6 : Math.random() * (10 + v * 16)); g.fillStyle = `rgba(235,242,240,${(1 - v) * (edge ? 0.5 : 0.32)})`; g.beginPath(); g.ellipse(x, v * 256, 1 + Math.random() * 4, 1 + Math.random() * 2.4, 0, 0, 7); g.fill(); } foam = new THREE.CanvasTexture(c); foam.colorSpace = THREE.SRGBColorSpace; } const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-H).translate(0, 0, 0.5), new THREE.MeshLambertMaterial({ map: foam, transparent: true, depthWrite: false, opacity: 0 })); m.position.y = 0.055; m.renderOrder = 2; return m; }
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), G = new THREE.Quaternion(), W3 = V();
+/** Сидить боком, обличчям до середини салону: лавки «Рогача», крісла «Ґедзя». */
+const bench = (o, seat) => (o.ramp && seat > 1) || (!!o.pods && seat > 3 && seat < STAND);
+/** Де стоїть стрілець: за турелю, що висувається, він іде слідом. */
+const behind = (o, seat, x) => { const q = o.arms && (seat === 2 || seat === 3) && o.guns[seat - 2]; return q ? q.side * (q.x - 0.64) : x; };
 /** Посадити тіло: seat місце, inside дивимося його очима, pedal фаза педалей чи весел. */
 function pose(D, o, seat, S, inside) {
-  if (o.kind === 'carrier' && seat > 1 && (seat < 4 || seat >= STAND)) return stood(D, o, seat, S, inside); const PL = PLACES[o.kind][seat], turn = o.ramp && seat > 1 ? -Math.sign(-PL[0]) * H : o.kind === 'carrier' && PL[2] < -1 && seat > 3 ? Math.PI : 0, cs = Math.cos(turn), sn = Math.sin(turn);
+  if (o.guns && seat > 1 && (seat < 4 || seat >= STAND)) return stood(D, o, seat, S, inside); const PL = PLACES[o.kind][seat], turn = bench(o, seat) ? -Math.sign(-PL[0]) * H : o.kind === 'carrier' && PL[2] < -1 && seat > 3 ? Math.PI : 0, cs = Math.cos(turn), sn = Math.sin(turn);
   const h = D.h, b = h.b, K = RIDES[o.kind], R = RIG[o.kind], [px, py, pz] = [PL[0] * cs - PL[2] * sn, PL[1], PL[0] * sn + PL[2] * cs], boat = !!K.boat || !!K.air, lead = seat === 0, bow = boat ? (o.oars && lead ? Math.sin(o.stroke) * 0.22 - 0.1 : 0.05) : lead ? (o.kind === 'moto' ? -0.2 : -0.34) : -0.05;
   D.root.position.set(0, 0, 0); D.root.rotation.set(0, turn, 0); D.root.updateMatrixWorld(true); D.root.getWorldQuaternion(D.inv ??= new THREE.Quaternion()).invert(); const eye = K.eye + py, sway = (S.lean ?? 0) * 0.3;
   b.hips.rotation.set(bow * 0.6, 0, sway * 0.4); b.spine.rotation.set(bow * 0.5, 0, sway * 0.3); b.chest.rotation.set(bow * 0.3, 0, 0); b.neck.rotation.set(-bow * 0.7, 0, -sway * 0.3); b.head.rotation.set(-bow * 0.6, 0, -sway * 0.4); b.head.scale.setScalar(inside ? 0.001 : 1); b.hips.position.set(0, 0, 0); if (o.stick) b.armL.scale.setScalar(b.armR.scale.setScalar(inside && !lead && o.armed ? 0.001 : 1).x); D.root.updateMatrixWorld(true);
@@ -124,28 +130,28 @@ function pose(D, o, seat, S, inside) {
 
 /** Стоїть у салоні «Хруща»: біля кулемета руки на ньому, інакше просто стоїть чи йде (S: p.ride самого гравця, q: хто). */
 function stood(D, o, seat, S, inside) {
-  const h = D.h, b = h.b, q = D.who, gun = seat < 4 ? o.guns[seat - 2] : null, [px, py, pz] = placeIn('carrier', seat, S), eye = RIDES.carrier.eye + py, yaw = gun ? -gun.side * H + THREE.MathUtils.clamp(gun.a + gun.side * H, -0.8, 0.8) : (q?.yaw ?? 0) - (o.yaw ?? 0), low = q?.crouched ? 0.45 : 0, dt = D.dt ?? 0; D.turn = D.turn === undefined || gun || inside ? yaw : D.turn + Math.atan2(Math.sin(yaw - D.turn), Math.cos(yaw - D.turn)) * Math.min(1, dt * 9); D.root.position.set(px, 0, pz); D.root.rotation.set(0, D.turn, 0); D.root.updateMatrixWorld(true); D.root.getWorldQuaternion(D.inv ??= new THREE.Quaternion()).invert();
+  const h = D.h, b = h.b, q = D.who, gun = seat < 4 ? o.guns[seat - 2] : null, [x0, py, pz] = placeIn(o.kind, seat, S), px = gun ? behind(o, seat, x0) : x0, eye = RIDES[o.kind].eye + py, yaw = gun ? -gun.side * H + THREE.MathUtils.clamp(gun.a + gun.side * H, -0.8, 0.8) : (q?.yaw ?? 0) - (o.yaw ?? 0), low = q?.crouched ? 0.45 : 0, dt = D.dt ?? 0; D.turn = D.turn === undefined || gun || inside ? yaw : D.turn + Math.atan2(Math.sin(yaw - D.turn), Math.cos(yaw - D.turn)) * Math.min(1, dt * 9); D.root.position.set(px, 0, pz); D.root.rotation.set(0, D.turn, 0); D.root.updateMatrixWorld(true); D.root.getWorldQuaternion(D.inv ??= new THREE.Quaternion()).invert();
   b.hips.rotation.set(0.08, 0, 0); b.spine.rotation.set(0.05, 0, 0); b.chest.rotation.set(gun ? 0.1 : 0, 0, 0); b.neck.rotation.set(gun ? -0.1 : 0, 0, 0); b.head.rotation.set(THREE.MathUtils.clamp(q?.pitch ?? 0, -0.6, 0.5) * 0.7 - 0.08, 0, 0); b.head.scale.setScalar(inside ? 0.001 : 1); b.hips.position.set(0, 0, 0); b.armL.scale.setScalar(b.armR.scale.setScalar(inside && !gun ? 0.001 : 1).x); D.root.updateMatrixWorld(true);
   b.neck.getWorldPosition(W3); D.root.worldToLocal(W3); b.hips.position.set(-W3.x, eye - low - 0.17 - W3.y - (inside ? 0.05 : 0), -W3.z + (inside ? 0.1 : 0)); D.root.updateMatrixWorld(true);
   const pace = gun ? 0 : q?.pace ?? 0, go = (D.go = (D.go ?? 0) + (Math.min(1, pace / 1.2) - (D.go ?? 0)) * Math.min(1, dt * 8)), w = (D.stepT = (D.stepT ?? 0) + pace * dt * 4.2);
   for (const [s, side] of [['L', -1], ['R', 1]]) {
-    D.reach(`leg${s}`, `shin${s}`, `foot${s}`, V(side * 0.13, RIG.carrier.floor + 0.09 + Math.max(0, Math.cos(w) * side) * 0.1 * go, side * (0.07 + Math.sin(w) * 0.2 * go)), V(side * 0.1, 0, -1), -1); b[`foot${s}`].quaternion.identity();
+    D.reach(`leg${s}`, `shin${s}`, `foot${s}`, V(side * 0.13, RIG[o.kind].floor + 0.09 + Math.max(0, Math.cos(w) * side) * 0.1 * go, side * (0.07 + Math.sin(w) * 0.2 * go)), V(side * 0.1, 0, -1), -1); b[`foot${s}`].quaternion.identity();
     if (!gun) { D.reach(`arm${s}`, `fore${s}`, `hand${s}`, V(side * 0.27, eye - low - 0.82, -0.04 - side * Math.sin(w) * 0.16 * go), V(side * 0.6, 0, 1), 1); b[`hand${s}`].quaternion.identity(); continue; }
-    const e = gun.hold[side < 0 ? 0 : 1].clone(); gun.slide.updateWorldMatrix(true, false); gun.slide.localToWorld(e); D.root.worldToLocal(e); const Z = side < 0 ? V(1, 0, 0) : V(0, 1, -0.3), up = V(side * 0.3, side < 0 ? -0.5 : 0.2, 0.9), Zh = (side < 0 ? Z : Z.negate()).normalize(), W = up.addScaledVector(Zh, -up.dot(Zh)).normalize(), X = V().crossVectors(W, Zh); G.setFromRotationMatrix(M4.makeBasis(X, W, Zh)); D.reach(`arm${s}`, `fore${s}`, `hand${s}`, e.sub(V(-side * 0.028, -0.082, 0).applyQuaternion(G)), V(side * 0.9, -0.7, 0.3), 1); b[`fore${s}`].getWorldQuaternion(Q).premultiply(D.inv).invert(); b[`hand${s}`].quaternion.copy(Q).multiply(G);
+    const e = gun.hold[side < 0 ? 0 : 1].clone(); gun.slide.updateWorldMatrix(true, false); gun.slide.localToWorld(e); D.root.worldToLocal(e); const low2 = side < 0 && !gun.spade, Z = low2 ? V(1, 0, 0) : V(0, 1, -0.3), up = V(side * 0.3, low2 ? -0.5 : 0.2, 0.9), Zh = (low2 ? Z : Z.negate()).normalize(), W = up.addScaledVector(Zh, -up.dot(Zh)).normalize(), X = V().crossVectors(W, Zh); G.setFromRotationMatrix(M4.makeBasis(X, W, Zh)); D.reach(`arm${s}`, `fore${s}`, `hand${s}`, e.sub(V(-side * 0.028, -0.082, 0).applyQuaternion(G)), V(side * 0.9, -0.7, 0.3), 1); b[`fore${s}`].getWorldQuaternion(Q).premultiply(D.inv).invert(); b[`hand${s}`].quaternion.copy(Q).multiply(G);
   }
 }
 
 export class RideView {
-  constructor(scene, map) { this.scene = scene; this.map = map; this.items = new Map(); this.men = new Map(); this.pads = map.zone ? [[HELI, 1], [CARRIER, 1.6], [HAULER, 2.3]].flatMap(([C, k]) => C.pads.map(([x, z]) => { const m = padMesh(k); m.position.set(x, 0, z); scene.add(m); return m; })) : []; this.lamp = new THREE.SpotLight('#ffeccb', 0, 60, 0.42, 0.6, 1.1); this.lamp.target.position.set(0, -0.6, -10); scene.add(this.lamp, this.lamp.target); }
+  constructor(scene, map) { this.scene = scene; this.map = map; this.items = new Map(); this.men = new Map(); this.pads = map.zone ? [[HELI, 1], [CARRIER, 1.6], [HAULER, 2.3], [GUNSHIP, 1.6]].flatMap(([C, k]) => C.pads.map(([x, z]) => { const m = padMesh(k); m.position.set(x, 0, z); scene.add(m); return m; })) : []; this.lamp = new THREE.SpotLight('#ffeccb', 0, 60, 0.42, 0.6, 1.1); this.lamp.target.position.set(0, -0.6, -10); scene.add(this.lamp, this.lamp.target); }
   get(uid) { return this.items.get(uid); }
   /** Точка очей на засобі, у світі. */
-  eye(o, seat, out, S = null) { const [x, y, z] = placeIn(o.kind, seat, S); if (o.ramp && seat > 1) { o.tilt.updateWorldMatrix(true, false); return o.tilt.localToWorld(out.set(x - Math.sign(x) * 0.16, RIDES[o.kind].eye + y, z)); } const stands = o.guns && seat > 1 && (seat < 4 || seat >= STAND), back = o.guns && seat > 3 && z < -1 && !stands; if (o.stick) o.tilt.updateWorldMatrix(true, false); else o.root.updateMatrixWorld(true); return o.tilt.localToWorld(out.set(x, RIDES[o.kind].eye + y, stands ? z : z + (back ? 0.16 : -0.16))); }
+  eye(o, seat, out, S = null) { const [x0, y, z] = placeIn(o.kind, seat, S), x = behind(o, seat, x0); if (bench(o, seat)) { o.tilt.updateWorldMatrix(true, false); return o.tilt.localToWorld(out.set(x - Math.sign(x) * 0.16, RIDES[o.kind].eye + y, z)); } const stands = o.guns && seat > 1 && (seat < 4 || seat >= STAND), back = o.guns && seat > 3 && z < -1 && !stands; if (o.stick) o.tilt.updateWorldMatrix(true, false); else o.root.updateMatrixWorld(true); return o.tilt.localToWorld(out.set(x, RIDES[o.kind].eye + y, stands ? z : z + (back ? 0.16 : -0.16))); }
   update(w, cam, dt, t, me, at, third, cars = null) {
     for (const m of this.pads) { m.visible = Math.hypot(m.position.x - cam.x, m.position.z - cam.z) < 700; if (m.visible) m.position.y = this.map.terrain.height(m.position.x, m.position.z) - 0.045; }
     const seen = new Set(), men = new Set(); let lit = null; for (const r of w.rides) {
       const far = Math.hypot(r.x - cam.x, r.z - cam.z); if (far > (RIDES[r.kind].air ? 1400 : RIDES[r.kind].boat ? 420 : 260)) continue; seen.add(r.uid); let o = this.items.get(r.uid); if (!o) { o = build(r.kind, r.tone ?? 0); this.items.set(r.uid, o); this.scene.add(o.root); }
       const K = RIDES[r.kind], crew = Object.entries(r.crew ?? {}).map(([s, id]) => [+s, id === me.id ? me : w.players.get(id)]).filter(([s, q]) => q?.ride?.uid === r.uid), pilot = crew.find(([s]) => s === 0)?.[1], S = pilot ? pilot.ride : { v: 0, lean: 0, steer: 0, pedal: 0, yaw: r.yaw, x: r.x, y: r.y, z: r.z, pitch: 0 };
-      if (K.air) { this.fly(o, r, pilot, pilot === me, me, at, dt, t, far); if (o.ramp && far < 260) { moveRamp(o, r, dt); strapDown(o, w.vehicles.filter((v) => v.lash?.k === 'r' && v.lash.uid === r.uid).map((v) => ({ uid: v.uid, x: v.lash.x, z: v.lash.z, yaw: v.lash.yaw, len: VEHICLES[v.type].len, wid: VEHICLES[v.type].wid }))); } if (o.guns) { const aims = {}; for (const [n, q] of crew) { const s = mounted(q); if (s && n < 4) aims[s] = swivel({ yaw: o.yaw }, s, q.yaw, q.pitch); } aimGuns(o, r, aims, dt); } if (r.lamp && (!lit || pilot === me)) lit = o; this.seat(o, crew, S, me, third, far, men, dt); continue; }
+      if (K.air) { this.fly(o, r, pilot, pilot === me, me, at, dt, t, far); if (o.ramp && far < 260) { moveRamp(o, r, dt); strapDown(o, w.vehicles.filter((v) => v.lash?.k === 'r' && v.lash.uid === r.uid).map((v) => ({ uid: v.uid, x: v.lash.x, z: v.lash.z, yaw: v.lash.yaw, len: VEHICLES[v.type].len, wid: VEHICLES[v.type].wid }))); } if (o.guns) { const aims = {}; for (const [n, q] of crew) { const s = mounted(q); if (s && n < 4) aims[s] = swivel({ yaw: o.yaw }, s, q.yaw, q.pitch); } (o.arms ? placeArms : aimGuns)(o, r, aims, dt); } if (o.pods) aimPods(o, r, pilot && rocketeer(pilot) ? bearing(pilot === me ? S : { yaw: o.yaw, pitch: o.pitch, lean: o.lean }, pilot.yaw, pilot.pitch) : null, dt); if (r.lamp && (!lit || pilot === me)) lit = o; this.seat(o, crew, S, me, third, far, men, dt); continue; }
       const own = pilot === me, yaw = S.yaw ?? r.yaw, k = own ? 1 : Math.min(1, dt * 12); o.yaw = o.yaw === null ? yaw : o.yaw + Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw)) * k; let x = r.x, y = r.y, z = r.z; if (pilot) { const P0 = own ? at : pilot, [a, b, c] = PLACES[r.kind][0], s = Math.sin(o.yaw), q = Math.cos(o.yaw); x = P0.x - a * q - c * s; y = P0.y - b; z = P0.z + a * s - c * q; }
       o.root.position.set(x, y, z); o.root.rotation.y = o.yaw; const T = this.map.terrain, ln = pilot ? S.lean ?? 0 : K.boat ? 0 : 0.17; o.lean = (o.lean ?? 0) + (ln - (o.lean ?? 0)) * Math.min(1, dt * 9);
       if (K.boat) { const wet = T.height(r.x, r.z) < -0.2, p = r.uid * 1.7; o.root.position.y += wet ? Math.sin(t * 0.9 + p) * 0.025 : 0.2; o.tilt.rotation.set(wet ? Math.sin(t * 0.8 + p) * 0.014 + Math.max(0, S.v) * (r.kind === 'motorboat' ? 0.011 : 0.003) : 0, 0, wet ? Math.sin(t * 1.1 + p) * 0.02 + o.lean : 0.14); }
@@ -163,12 +169,12 @@ export class RideView {
       this.seat(o, crew, S, me, third, far, men);
     }
     for (const id of [...this.men.keys()]) if (!men.has(id)) this.drop(id); for (const [id, o] of this.items) if (!seen.has(id)) { this.scene.remove(o.root); this.items.delete(id); }
-    this.lamp.distance = lit?.stick ? 190 : 60; this.lamp.angle = lit?.stick ? 0.5 : 0.42; this.lamp.intensity = lit ? lit.kind === 'bicycle' ? 26 : lit.stick ? 420 : 60 : 0; if (lit?.stick) { const n = lit.ramp ? -8.6 : lit.guns ? -3.9 : -1.95; lit.tilt.localToWorld(this.lamp.position.set(0, 0.45, n)); lit.tilt.localToWorld(this.lamp.target.position.set(0, -6, n - 12)); } else if (lit) { lit.front.localToWorld(this.lamp.position.set(0, 0.6, -0.15)); lit.front.localToWorld(this.lamp.target.position.set(0, -4.2, -11)); }
+    this.lamp.distance = lit?.stick ? 190 : 60; this.lamp.angle = lit?.stick ? 0.5 : 0.42; this.lamp.intensity = lit ? lit.kind === 'bicycle' ? 26 : lit.stick ? 420 : 60 : 0; if (lit?.stick) { const n = lit.ramp ? -8.6 : lit.pods ? -4.6 : lit.guns ? -3.9 : -1.95; lit.tilt.localToWorld(this.lamp.position.set(0, lit.pods ? 0.8 : 0.45, n)); lit.tilt.localToWorld(this.lamp.target.position.set(0, -6, n - 12)); } else if (lit) { lit.front.localToWorld(this.lamp.position.set(0, 0.6, -0.15)); lit.front.localToWorld(this.lamp.target.position.set(0, -4.2, -11)); }
   }
   /** Сідає в гелікоптер чи встає: шлях очей у координатах машини, як boarding() для авто. Час рахує екран сам. */
   step(o, q, seat, dt) {
     const R = q.ride, K = RIDES[o.kind], big = !!o.guns; o.steps ??= new Map(); let c = o.steps.get(q.id); if (!c || c.go !== R.go) o.steps.set(q.id, (c = { go: R.go, t: 0 })); c.t += dt;
-    const [px, py, pz] = placeIn(o.kind, seat, R), E = [px, K.eye + py, pz - (seat >= STAND ? 0 : 0.16)], e = Math.min(1, c.t / goTime(R)), k = R.go === 'out' ? 1 - e : e, u = k * k * (3 - 2 * k), side = (R.ax || px) < 0 ? -1 : 1, O = [R.ax, R.ay + 1.65, R.az], M = big ? [side * 1.25, seat < 2 ? 1.75 : 2, seat < 2 ? -2.5 : 0.3] : o.ramp ? seat < 2 ? [side * 1.5, 2.3, pz + 0.1] : [side * 0.7, 2.45, pz] : [side * 0.92, 1.66, seat < 2 ? -1.16 : 0.22], base = o.ramp && seat > 1 ? Math.sign(px) * H : 0, w = Math.min(1, k * 1.15);
+    const [px, py, pz] = placeIn(o.kind, seat, R), E = [px, K.eye + py, pz - (seat >= STAND ? 0 : 0.16)], e = Math.min(1, c.t / goTime(R)), k = R.go === 'out' ? 1 - e : e, u = k * k * (3 - 2 * k), side = (R.ax || px) < 0 ? -1 : 1, O = [R.ax, R.ay + 1.65, R.az], M = o.pods ? [side * 1.25, 2.55, -1.5] : big ? [side * 1.25, seat < 2 ? 1.75 : 2, seat < 2 ? -2.5 : 0.3] : o.ramp ? seat < 2 ? [side * 1.5, 2.3, pz + 0.1] : [side * 0.7, 2.45, pz] : [side * 0.92, 1.66, seat < 2 ? -1.16 : 0.22], base = bench(o, seat) ? Math.sign(px) * H : 0, w = Math.min(1, k * 1.15);
     return Object.assign(c, { eye: O.map((a, i) => { const m = 2 * M[i] - (a + E[i]) / 2; return a * (1 - u) ** 2 + 2 * m * u * (1 - u) + E[i] * u * u; }), turn: base + (R.go === 'out' ? -1.15 : 0.95) * side * (1 - w * w * (3 - 2 * w)), k, at: [R.ax, R.ay, R.az], S: E, side, drives: false });
   }
   /** Екіпаж на своїх місцях. */
@@ -192,7 +198,7 @@ export class RideView {
 }
 /** Для галереї: модель із сідоком. У «Хрущі» сідає вся команда. */
 export const showRide = (kind, tone, p, S = { v: 3, lean: 0, steer: 0, pedal: 1 }) => {
-  const o = build(kind, tone), R = { rot: 100, hp: 100, ...(S.heli ?? {}) }; if (o.stick) moveHeli(o, R, { rpm: 0, pitch: 0, lean: 0, ...R }, 1, 1); if (o.ramp) moveRamp(o, R, 1); if (o.guns) { o.yaw = 0; aimGuns(o, R, S.guns, 1); }
-  if (p) for (const i of o.ramp ? [0, 1, 2, 5, 7] : o.guns ? S.seats ?? [0, 1, 2, 3, 4, 7, 9, STAND] : Array.from({ length: kind === 'heli' ? 3 : 1 }, (_, q) => q)) { const D = new Driver(p); D.who = { yaw: 0.6, pitch: 0, pace: 0 }; o.tilt.add(D.root); if (o.crank) o.crank.rotation.x = -0.8; if (o.oars) o.oars.forEach((g, k) => { const s = k ? 1 : -1; g.rotation.set(0, s * 0.3, s * -0.25, 'YXZ'); }); o.root.updateMatrixWorld(true); pose(D, o, i, i >= STAND ? { ...S, wx: 0.1, wz: 0.5 } : S, i === S.eye); }
+  const o = build(kind, tone), R = { rot: 100, hp: 100, ...(S.heli ?? {}) }; if (o.stick) moveHeli(o, R, { rpm: 0, pitch: 0, lean: 0, ...R }, 1, 1); if (o.ramp) moveRamp(o, R, 1); if (o.guns) { o.yaw = 0; (o.arms ? placeArms : aimGuns)(o, R, S.guns, 1); if (o.arms) for (let i = 0; i < 30; i++) { placeArms(o, R, S.guns, 1); moveHeli(o, R, { rpm: 0, pitch: 0, lean: 0, ...R }, 1, 1); } if (o.pods) aimPods(o, R, S.pods, 1); }
+  if (p) for (const i of o.ramp ? [0, 1, 2, 5, 7] : o.guns ? S.seats ?? [0, 1, 2, 3, 4, 7, 9, STAND] : Array.from({ length: kind === 'heli' ? 3 : 1 }, (_, q) => q)) { const D = new Driver(p); D.who = { yaw: 0.6, pitch: 0, pace: 0 }; o.tilt.add(D.root); if (o.crank) o.crank.rotation.x = -0.8; if (o.oars) o.oars.forEach((g, k) => { const s = k ? 1 : -1; g.rotation.set(0, s * 0.3, s * -0.25, 'YXZ'); }); o.root.updateMatrixWorld(true); pose(D, o, i, i >= STAND ? { ...S, wx: 0.1, wz: o.pods ? -0.6 : 0.5 } : S, i === S.eye); }
   if (o.stick) { o.show = (d) => flightDeck(o, d); o.root.userData.o = o; } return o.root;
 };

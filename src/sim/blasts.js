@@ -1,4 +1,4 @@
-import { blastHeli, isHeli } from './heli.js';
+import { blastHeli, isHeli, rayHeli } from './heli.js';
 import { joltTrains } from './railway.js';
 import { BLAST } from './config.js';
 import { ITEMS } from './items.js';
@@ -21,11 +21,22 @@ export function arm(p, l) { const B = BLAST[ITEMS[l.it.item].blast]; l.by = p.id
 
 /** Що спрацьовує від дотику, а не за часом. */
 const CONTACT = new Set(['molotov', 'gren40', 'shellsmoke', 'shellfire', 'rocket']);
+/** Скільки метрів до авто, зомбі чи звіра на шляху, або t, якщо ближче нікого. */
+function meets(world, l, dx, dy, dz, t) {
+  for (const c of world.vehicles) if (Math.abs(c.x - l.x) < 9 && Math.abs(c.z - l.z) < 9) { const h = rayCar(c, l.x, l.y, l.z, dx, dy, dz); if (h !== null && h < t) t = h; }
+  for (const q of [...world.zombies, ...world.animals]) if (q.state !== 'dead') { const k = (q.x - l.x) * dx + (q.z - l.z) * dz; if (k > 0 && k < t + 0.4 && Math.hypot(q.x - l.x - dx * k, q.z - l.z - dz * k) < 0.5 && l.y + dy * k > q.y && l.y + dy * k < q.y + 1.9) t = Math.min(t, k); }
+  return t;
+}
+/** Ракета з повітря: чи влучить у щось на наступних max метрах. Тоді стає на місці влучання. own: машина, що її пустила. */
+export function struck(world, l, max, own) {
+  const v = Math.hypot(l.vx, l.vy, l.vz), dx = l.vx / v, dy = l.vy / v, dz = l.vz / v; let t = meets(world, l, dx, dy, dz, world.map.col.raycast(l.x, l.y, l.z, dx, dy, dz, max)?.t ?? max);
+  for (const r of world.rides) if (isHeli(r) && r.uid !== own && r.hp > 0) { const h = rayHeli(r, l.x, l.y, l.z, dx, dy, dz); if (h && h[0] < t) t = h[0]; } for (const p of world.players.values()) if (p.alive && p.vehicle === null && p.ride?.uid !== own) { const k = (p.x - l.x) * dx + (p.z - l.z) * dz; if (k > 0 && k < t && Math.hypot(p.x - l.x - dx * k, p.z - l.z - dz * k) < 0.5 && l.y + dy * k > p.y && l.y + dy * k < p.y + 1.9) t = k; }
+  if (t >= max) return false; const s = Math.max(0, t - 0.12); l.x += dx * s; l.y += dy * s; l.z += dz * s; return true;
+}
 /** Чи зачепило щось за цей крок: стіну, авто, істоту. Свого ставить одразу на місце удару. */
 function bumps(world, l, dt) {
   const v = Math.hypot(l.vx ?? 0, l.vy ?? 0, l.vz ?? 0); if (!l.fly || v < 3) return false; const dx = l.vx / v, dy = l.vy / v, dz = l.vz / v, max = v * dt + 0.15; let t = world.map.col.raycast(l.x, l.y, l.z, dx, dy, dz, max)?.t ?? max;
-  for (const c of world.vehicles) if (Math.abs(c.x - l.x) < 9 && Math.abs(c.z - l.z) < 9) { const h = rayCar(c, l.x, l.y, l.z, dx, dy, dz); if (h !== null && h < t) t = h; }
-  for (const q of [...world.zombies, ...world.animals]) if (q.state !== 'dead') { const k = (q.x - l.x) * dx + (q.z - l.z) * dz; if (k > 0 && k < t + 0.4 && Math.hypot(q.x - l.x - dx * k, q.z - l.z - dz * k) < 0.5 && l.y + dy * k > q.y && l.y + dy * k < q.y + 1.9) t = Math.min(t, k); }
+  t = meets(world, l, dx, dy, dz, t);
   if (t >= max) return false; const s = Math.max(0, t - 0.12); l.x += dx * s; l.y += dy * s; l.z += dz * s; return true;
 }
 

@@ -292,9 +292,9 @@ const ROLL = { free: 0.08, gear: 0.26 };
  * front: у скільки разів міцніше тримають убік рульові колеса (так просив власник: повертають авто, а не сунуть його вперед); skid: бокова хватка, поки тягнуть ручник чи корму зірвано;
  * free: як швидко гасне обертання, коли кермо відпущено; bite: на скільки вершин ковзання насправді тягне вивернуте колесо, хоч би як далеко його викрутили; keep: яку частку ходу, з'їденого боковим ковзанням, вертати (менше 1, інакше авто розганялося б самим кермом); back: як швидко кермо вертається рівно;
  * launch: у скільки разів дужче за звичайне тягне двигун на старті, burn: до якої швидкості, м/с, цього вистачає, щоб шліфувати асфальт (так просив власник: колеса мають шліфувати на прискоренні); smoke: скільки тяги втрачає гума, що димить на асфальті;
- * loose: скільки хватки вбік втрачає зірвана корма, heal: за скільки секунд вона вертається, calm: як занос гасне об землю.
+ * loose: скільки хватки вбік втрачає зірвана корма, heal: за скільки секунд вона вертається, calm: як занос гасне об землю, drift: на затягнутому ручнику: скільки хватки він забирає в задніх коліс, тоді loose і calm замість звичайних.
  */
-const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 6, burn: 12, smoke: 0.22, sides: 1.05, lat: 4.7, front: 1.65, skid: 1.46, loose: 0.34, heal: 1.1, calm: 1.1, hold: 5, free: 3.5, bite: 1.1, keep: 0.985, back: 0.95 };
+const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 6, burn: 12, smoke: 0.22, sides: 1.05, lat: 4.7, front: 1.65, skid: 1.46, loose: 0.34, heal: 1.1, calm: 1.1, hold: 5, free: 3.5, bite: 1.1, keep: 0.985, back: 0.95, drift: [0.4, 0.5, 0.8] };
 /**
  * Вага в повітрі, коли колеса відірвались. pull: у скільки разів дужче тягне вниз (heft: ще трохи за кожні 1000 кг понад 1200), drag: як опір повітря з'їдає хід за секунду,
  * nose: як швидко ніс хилиться туди, куди летить авто, front: наскільки важчий перед тягне його ще нижче, tilt: як гасне обертання; swing: з якої частки втраченої ваги все це діє; fall: м/с падіння без шкоди;
@@ -380,7 +380,7 @@ export function stepCar(world, v, dt) {
   // Корму зірвано (ручник, занос): гума не чіпляється назад умить, а повертає хватку десь за секунду
   const loose = (v.loose = Math.round(Math.max(0, Math.min(1, (v.loose ?? 0) + ((v.grab > 0.5 || drift > 0.6) && pace > 3 ? dt * 5 : -dt / TYRE.heal))) * 1000) / 1000);
   const holds = 1 - Math.max(v.grab, loose), bitten = TYRE.skid + (TYRE.lat - TYRE.skid) * holds; // додаткова хватка в поворотах не заважає ручнику зривати корму
-  const tyres = WHEELS.map(([sx], i) => { const F = i < 2, S = spots[i], q = load[i]; return { F, S, lx: sx * t, lz: F ? -bF : bR, cap: S.mu * (flats[i] ? 0.64 : 1) * lim(1.06 - 0.06 * q / (G / 4), 1.1) * (F ? 1 : TYRE.rear * (1 - v.grab * 0.3)) * (1 - v.float * (F ? 0.75 : 0.3)) * q, live: drives(i) && !v.neut }; });
+  const tyres = WHEELS.map(([sx], i) => { const F = i < 2, S = spots[i], q = load[i]; return { F, S, lx: sx * t, lz: F ? -bF : bR, cap: S.mu * (flats[i] ? 0.64 : 1) * lim(1.06 - 0.06 * q / (G / 4), 1.1) * (F ? 1 : TYRE.rear * (1 - v.grab * TYRE.drift[0])) * (1 - v.float * (F ? 0.75 : 0.3)) * q, live: drives(i) && !v.neut }; });
   for (let k = 0; k < n; k++) {
     let X0 = 0, Y0 = 0, N0 = 0; lost = 0;
     if (Math.abs(vf) > 1) { // вивернуте далі за вершину ковзання колесо тягне так, ніби стоїть рівно на вершині: повний кут на швидкості повертає, а не орє
@@ -398,7 +398,7 @@ export function stepCar(world, v, dt) {
         push = lerp(push, lim(push, spare * lerp(S.paved && d.electric ? 1.02 : lerp(2.6, S.paved ? 1.08 : 1.8, lim(pace / 18, 1)), 0.8, lim(Math.max(0, over - free) / 2.5, 1))), D.abs ? 1 : 0.5);
       }
       let w1 = rims[i] + gain * (push - f * kx); if (stop) { const l = gain * stop, held = Math.abs(w1) <= l; w1 = held ? 0 : w1 - Math.sign(w1) * l; } rims[i] = lim(w1, 90);
-      [kx, ky] = slipOf(S, F, rims[i], u, q); rho = Math.hypot(kx, ky); f = rho > 1e-6 ? cap * curve(rho, S.slide) / rho : 0; const X = f * kx * (gas && o.live && S.paved && !d.electric ? 1 - TYRE.smoke * (D.drive === 'awd' && !D.abs ? 2.8 : 1) * lim(Math.max(0, rho - 2) / 4, 1) : 1), Y = f * ky * bitten * (F ? 1 + (TYRE.front - 1) * holds : 1 - loose * TYRE.loose), Xb = F ? X * cs - Y * sn : X, Yb = F ? Y * cs + X * sn : Y; lost += Math.abs(Y * q); X0 += Xb; Y0 += Yb; dip += (F ? X * cs : X) / n;
+      [kx, ky] = slipOf(S, F, rims[i], u, q); rho = Math.hypot(kx, ky); f = rho > 1e-6 ? cap * curve(rho, S.slide) / rho : 0; const X = f * kx * (gas && o.live && S.paved && !d.electric ? 1 - TYRE.smoke * (D.drive === 'awd' && !D.abs ? 2.8 : 1) * lim(Math.max(0, rho - 2) / 4, 1) : 1), Y = f * ky * bitten * (F ? 1 + (TYRE.front - 1) * holds : 1 - loose * lerp(TYRE.loose, TYRE.drift[1], v.grab)), Xb = F ? X * cs - Y * sn : X, Yb = F ? Y * cs + X * sn : Y; lost += Math.abs(Y * q); X0 += Xb; Y0 += Yb; dip += (F ? X * cs : X) / n;
       N0 += Yb * lz + Xb * lx - (on[i] ? 0 : (0.25 + S.soft * 0.6) * Math.sign(vf) * Math.min(1, pace / 6) * load[i] / G * 4 * lx * (paved > 0 && paved < 1 ? 1 : 0)); // колесо на узбіччі тягне туди ж
       if (k === n - 1) { const rub = Math.hypot(rims[i] - u, F ? lim(q, Math.abs(u) * S.side * 1.2 + 0.5) : q); skid = Math.max(skid, lim((rho - 0.8) / 1.4, 1) * Math.min(1, rub / 3) * (rho > 0.8 ? 1 : 0)); if (o.live && gas) burn = Math.max(burn, lim((Math.abs(rims[i]) - Math.abs(u) - Math.max(0.35, Math.abs(u) * S.along * 0.8)) / 4, 1)); }
     }
@@ -406,7 +406,7 @@ export function stepCar(world, v, dt) {
     if (Math.abs(vf) > 4) X0 += Math.sign(vf) * lost * TYRE.keep * (1 - loose) * (1 - v.grab) / Math.abs(vf); // більшу частину ходу, яку з'їдає бокове ковзання, вертаю: поворот сам не гальмує, але й розігнати не може
     v.w += N0 / inert * hs; const turned = v.w * hs, c1 = Math.cos(turned), s1 = Math.sin(turned), a = vf + (X0 + gx) * hs, e = vs + (Y0 + gs) * hs; vf = a * c1 - e * s1; vs = e * c1 + a * s1; yaw += turned; as += Y0 / n;
   }
-  if (loose) v.w -= v.w * Math.min(1, dt * TYRE.calm * loose);
+  if (loose) v.w -= v.w * Math.min(1, dt * lerp(TYRE.calm, TYRE.drift[2], v.grab) * loose);
   const spun = v.w;
   if (p && !turnIn && !hand) v.w -= v.w * Math.min(1, dt * TYRE.free * lim(pace / 6, 1) * (1 - lim(v.loose ?? 0, 1))); // відпустив кермо: цупка гума швидко спиняє обертання, і авто не дзиґує
   if (tight && !hand) v.w -= v.w * Math.min(1, dt * TYRE.hold * tight);

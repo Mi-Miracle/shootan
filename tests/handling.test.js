@@ -68,6 +68,9 @@ test('ручник зриває корму поступово, і авто ви�
     c.go(0.25, 0, 0, look); assert.ok(slip(c.v) > wide * 0.35, `${t} ${way}: вирівнявся вмить, ${wide.toFixed(0)} і ${slip(c.v).toFixed(0)}`); c.go(3, 0.3, 0, look); assert.ok(slip(c.v) < 12, `${t} ${way}: не вирівнявся, ${slip(c.v).toFixed(0)}`); assert.ok(jerk < 18, `${t} ${way}: ривок ${jerk.toFixed(1)}`);
   }
 });
+test('на ручнику з вивернутими колесами корму заносить і авто розвертає', () => {
+  for (const t of ['zhiguli', 'golf', 'niva', 'raptor2', 'rhino', 'dune', 'hybrid']) for (const [way, turn, wide] of [[ROAD, 90, 25], [DIRT, 61, 19]]) { const c = track(t, way); c.until(13); const y = c.v.yaw; c.go(1, 0, 1, null, true); const a = Math.abs(c.v.yaw - y) * 57.3; assert.ok(a > turn && slip(c.v) > wide, `${t} ${way}: ${a.toFixed(0)} і ${slip(c.v).toFixed(0)}`); }
+});
 test('авто має вагу: у поворот входить і виходить з нього не вмить, і тримає рівну дугу', () => {
   for (const t of Object.keys(VEHICLES)) {
     const c = track(t, ROAD); c.until(12); c.go(0.1, 0.3, 1); const early = Math.abs(c.v.w); c.go(1, 0.3, 1); const mid = Math.abs(c.v.w); c.go(1, 0.3, 1); const late = Math.abs(c.v.w); assert.ok(early < mid * 0.45, `${t}: ${early.toFixed(2)} з ${mid.toFixed(2)}`); assert.ok(late > mid * 0.7 && late < mid * 1.4, `${t}: дуга гуляє, ${mid.toFixed(2)} і ${late.toFixed(2)}`);

@@ -44,7 +44,8 @@ import { meetCar, meetTrailer } from './decks.js';
 import { carry, carryCargo, drift, rest, stepAboard } from './aboard.js';
 import { stepMantle, tryMantle } from './climb.js';
 import { pushFromTrain, stepRail, trainGap } from './railway.js';
-import { aimHeli, checkBelt, finishBelt, heliAct, heliKey, heliPort, isHeli, keepAloft, mounted, partHeli, pushFromHeli, rayHeli, shootHeli, soak, startBelt, stepHelis, stepMount, useHeli } from './heli.js';
+import { hasHold, keepOff, meetHold } from './hold.js';
+import { aimHeli, checkBelt, holdShot, inBay, stepOut, wake, finishBelt, heliAct, heliKey, heliPort, isHeli, keepAloft, mounted, partHeli, pushFromHeli, rayHeli, shootHeli, soak, startBelt, stepHelis, stepMount, useHeli } from './heli.js';
 import { RIDES, dismount, gripping, makeRide, nearbyRides, rideLamp, stepRide, stepRides, useRide } from './rides.js';
 import { barred, carAct, fitAlarm, jolt, rattle, stepCars, useLid } from './carlock.js';
 import { makeWar, stepWar, unionAct, warLoad, warSave } from './war.js';
@@ -1073,6 +1074,7 @@ export class World {
     const v = this.carOf(p); p.vehicle = null; p.board = null;
     if (!v) return;
     const seat = p.seat ?? 'seat', ran = v.driver === p.id && running(v); if (v.driver === p.id) { v.driver = null; v.throttle = 0; v.horn = false; if (ran) { keepRunning(v); if (p.alive) this.say(p, v.alarm ? 'Двигун працює. Замкни авто брелком, і він заглухне' : 'Двигун працює: заглушити можна в меню авто (Alt)'); } } else if (v.riders) for (const k of Object.keys(v.riders)) if (v.riders[k] === p.id) delete v.riders[k]; p.seat = null;
+    if (v.lash?.k === 'r' || this.rides.some((r) => hasHold(r) && inBay(r, v))) { const r = this.rides.find((q) => (v.lash ? q.uid === v.lash.uid : hasHold(q) && inBay(q, v))); if (r && p.alive) { swingDoor(this, v, exitDoor(v, seat), true); stepOut(p, v, r, seatOf(v.type, seat).at[0] < 0 ? -1 : 1, exitAt(v, seat)); return this.emit({ type: 'enter', player: p.id, x: v.x, y: v.y, z: v.z }); } }
     const d = VEHICLES[v.type], side = (d.wid / 2 + 0.55) * (seatOf(v.type, seat).at[0] < 0 ? -1 : 1), mid = exitAt(v, seat); swingDoor(this, v, exitDoor(v, seat), true); const rolls = Math.abs(v.speed) > 1.5; if (rolls && seat === 'seat') v.coast = SEATS.coast;
     for (const [lx, lz] of [[side, mid], [-side, mid], [0, d.len / 2 + 0.6], [0, -d.len / 2 - 0.6]]) {
       const [x, z] = toWorld(v, lx, lz);
@@ -1154,7 +1156,7 @@ export class World {
   /** Один крок руху: авто, яке він веде, і він сам. */
   advance(p, I, dt) { const v = p.vehicle === null ? null : this.carOf(p); if (v?.driver === p.id) this.drive(v, dt); return this.movePlayer(p, I, dt); }
   /** Крок авто: водій не заїде на чужу приватну територію. */
-  drive(v, dt) { if (v.lash) return; const { x, z } = v; stepCar(this, v, dt); if (v.driver !== null && this.homes.length) { const p = this.players.get(v.driver); if (p) hold(this, p, v, x, z); } }
+  drive(v, dt) { if (v.lash) { const q = v.driver !== null && this.players.get(v.driver); if (q) wake(this, q, v); return; } const { x, z } = v; stepCar(this, v, dt); if (v.driver !== null && this.homes.length) { const p = this.players.get(v.driver); if (p) hold(this, p, v, x, z); } }
 
   stepPlayer(p, dt) {
     const c = PLAYER;
@@ -1213,7 +1215,7 @@ export class World {
       if ((p.climbWait = Math.max(0, (p.climbWait ?? 0) - dt)) === 0 && !p.action && !p.broken && mz > 0.3) for (const L of this.map.ladders) if (Math.abs(L.x - p.x) < 1 && Math.abs(L.z - p.z) < 1 && p.y < L.y1 - 1.1 && sin * L.nx + cos * L.nz > 0.7 && Math.abs((p.x - L.x) * L.nz - (p.z - L.z) * L.nx) < 0.4 && this.onLadder(p, L, 0.62) && !(burden(p) && bulky(p.gear.carry))) { this.grabLadder(p, L); break; }
       const ox = p.x, oz = p.z, stood = p.grounded, fell = p.vy;
       const buoyed = float(p, top, dt); this.map.col.move(p, c.radius, p.prone ? c.proneHeight : p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
-      for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 5 && Math.abs(q.z - p.z) < 5) meetCar(q, p, c.radius, c.step, stood, fell); for (const q of this.rides) if (q.kind === 'trailer' && q.uid !== p.cart && Math.abs(q.x - p.x) < 3 && Math.abs(q.z - p.z) < 3) meetTrailer(q, p, c.radius, c.step, stood, fell); else if (isHeli(q) && Math.abs(q.x - p.x) < 7 && Math.abs(q.z - p.z) < 7) pushFromHeli(q, p, c.radius); for (const t of this.trains) pushFromTrain(this.map, t, p, c.radius);
+      for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 5 && Math.abs(q.z - p.z) < 5) meetCar(q, p, c.radius, c.step, stood, fell); for (const q of this.rides) if (q.kind === 'trailer' && q.uid !== p.cart && Math.abs(q.x - p.x) < 3 && Math.abs(q.z - p.z) < 3) meetTrailer(q, p, c.radius, c.step, stood, fell); else if (hasHold(q)) { if (Math.abs(q.x - p.x) < 16 && Math.abs(q.z - p.z) < 16) meetHold(q, p, c.radius, c.step, stood, fell, p.on?.uid === q.uid); } else if (isHeli(q) && Math.abs(q.x - p.x) < 7 && Math.abs(q.z - p.z) < 7) pushFromHeli(q, p, c.radius); for (const t of this.trains) pushFromTrain(this.map, t, p, c.radius);
       if (buoyed) { p.landing = 0; p.grounded = true; } // вода тримає, як земля: руками можна працювати
       rest(this, p);
       p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; leanStep(this, p, sprint || wading || !p.grounded ? 0 : I.lean, dt, sprint || wading || !p.grounded ? 0 : I.bow); if (p.grounded && p.pace > 0.3 && p.pace < 15) deed(this, p, 'walk', p.pace * dt); if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
@@ -1264,7 +1266,7 @@ export class World {
     if (p.haven && forbids(this, p)) { p.cool = 0.3; p.burst = 0; return; }
     if (def.mag && I.low) { p.burst = 0; if (fresh && !(p.lowSaid > this.ticks)) { p.lowSaid = this.ticks + 240; this.say(p, 'Зброю опущено: тримай ПКМ, щоб підняти'); } return; }
     let from = null; if (car) { const cp = Math.cos(p.pitch), q = (p.room ? roomPort : portOf)(car, p, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp); if (q.wait) { p.burst = 0; if (fresh) this.say(p, q.wait); return; } from = q.at; } // крізь вікно авто
-    if (isHeli(p.ride) && def.mag) { const cp = Math.cos(p.pitch), q = heliPort(this, p, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp); if (q.wait) { p.burst = 0; if (fresh) this.say(p, q.wait); return; } from = q.at; } else if (isHeli(p.ride)) return;
+    if (isHeli(p.ride) && def.mag) { const cp = Math.cos(p.pitch), q = heliPort(this, p, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp); if (q.wait) { p.burst = 0; if (fresh) this.say(p, q.wait); return; } from = q.at; } else if (isHeli(p.ride)) return; else if (p.on?.k === 'r' && def.mag) { const cp = Math.cos(p.pitch), no = holdShot(this, p, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp); if (no) { p.burst = 0; if (fresh) this.say(p, no); return; } }
     const mode = def.auto ? modeOf(this.heldItem(p)) : null; if (fresh) p.burst = mode === 'burst' ? 3 : 0;
     if (!def.melee && !fresh && mode !== 'auto' && !(mode === 'burst' && p.burst > 0)) return; if (p.burst) p.burst--;
     const s = this.heldItem(p), own = subOn(s)?.it ?? s, load0 = own && def.mag ? own.shell ?? def.ammo : null;
@@ -1325,7 +1327,7 @@ export class World {
     const solid = this.map.col.raycast(x, y, z, dx, dy, dz, max), thin = this.map.soft.raycast(x, y, z, dx, dy, dz, max), wall = thin?.col && !(solid && solid.t <= thin.t) ? thin : solid;
     let t = wall ? wall.t : max, kind = wall?.kind ?? null, victim = null, head = false, car = null, beast = null;
     for (const v of this.vehicles) { if (p.vehicle === v.uid) continue; const h = rayCar(v, x, y, z, dx, dy, dz); if (h !== null && h < t) { t = h; kind = 'metal'; car = v; } }
-    let heli = null; for (const r of this.rides) if (isHeli(r) && p.ride?.uid !== r.uid) { const h = rayHeli(r, x, y, z, dx, dy, dz); if (h && h[0] < t) { t = h[0]; kind = 'metal'; car = null; heli = [r, h[1]]; } }
+    let heli = null; for (const r of this.rides) if (isHeli(r) && p.ride?.uid !== r.uid && p.on?.uid !== r.uid) { const h = rayHeli(r, x, y, z, dx, dy, dz); if (h && h[0] < t) { t = h[0]; kind = 'metal'; car = null; heli = [r, h[1]]; } }
     for (const b of this.zombies) {
       if (b.state === 'dead') continue;
       const fx = b.x - x, fz = b.z - z, along = fx * dx + fz * dz;
@@ -1434,6 +1436,7 @@ export class World {
     const live = this.zombies.filter((z) => z.state !== 'dead');
     separateZombies(live);
     for (const v of this.vehicles) for (const z of [...live, ...this.animals]) if (Math.abs(z.x - v.x) < 5 && Math.abs(z.z - v.z) < 5) pushFromCar(v, z, ZOMBIE.radius);
+    for (const r of this.rides) if (hasHold(r) && r.down) for (const z of [...live, ...this.animals]) if (Math.abs(z.x - r.x) < 12 && Math.abs(z.z - r.z) < 12) keepOff(r, z, ZOMBIE.radius);
     for (const p of this.players.values()) if (p.alive && p.vehicle === null) for (const z of live) {
       if (Math.abs(p.y - z.y) > 1.6) continue;
       const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 0.01;

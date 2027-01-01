@@ -14,7 +14,7 @@ import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
  * Track пам'ятає останній вигляд кожного поля кожної речі й крок, на якому воно змінилось; кожному гравцеві йде лише те, що змінилось відтоді, як він це бачив.
  */
 const HIDE = {
-  r: new Set(['noiseIn', 'strikeIn', 'clock', 'hx', 'hz', 'coll', 'dead']), t: new Set(['noiseIn', 'lookIn', 'countIn', 'block', 'man', 'tooted', 'foes', 'wait', 'to', 'lost', 'live', 'line']),
+  r: new Set(['massIn', 'sayIn', 'noiseIn', 'strikeIn', 'clock', 'hx', 'hz', 'coll', 'dead']), t: new Set(['noiseIn', 'lookIn', 'countIn', 'block', 'man', 'tooted', 'foes', 'wait', 'to', 'lost', 'live', 'line']),
   z: new Set(['foe', 'squad', 'pack', 'homeX', 'homeZ', 'timer', 'sense', 'stuck', 'dodge', 'dodgeSide', 'cool', 'growl', 'shift', 'step', 'lost', 'chunk', 'landing', 'grounded', 'speed', 'aware', 'uid2', 'no', 'path', 'ammo', 'nav', 'navIn', 'post', 'postIn', 'prey', 'preyIn', 'preyT', 'rob', 'robbed', 'rest', 'role', 'wing', 'fear', 'duck', 'patch', 'hide', 'meds', 'nades', 'nadeAt', 'burst', 'ready']),
   a: new Set(['box', 'homeX', 'homeZ', 'timer', 'sense', 'cool', 'cell', 'scare', 'grounded', 'tx', 'tz', 'ram', 'ramX', 'ramZ', 'ramIn']), v: new Set(['settled', 'bump', 'hornT', 'wailT', 'blinkT', 'radioT', 'newsT', 'newsN', 'odo', 'told', 'pulls', 'powerAt', 'genT', 'drip']), o: new Set(['code', 'tries']), // код замка не йде нікому: перевіряє його лише сервер
 };

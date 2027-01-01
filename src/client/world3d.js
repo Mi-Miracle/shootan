@@ -1,6 +1,7 @@
 import { VEHICLES } from '../sim/vehicles.js';
 import * as THREE from 'three';
 import { SMOKES } from '../sim/armory.js';
+import { HOLD, hasHold, outOf, toHull } from '../sim/hold.js';
 import { ITEMS } from '../sim/items.js';
 import { P, ball, cyl, merge, MATS } from './parts.js';
 import { BedView, StashView } from './garden3d.js';
@@ -17,7 +18,7 @@ import { smokeSize } from '../sim/blasts.js';
 const DROPS = 2600, BOX = 26;
 
 /** Дах над головою того, хто в житловій будці: туди дощ і сніг не малюємо. */
-const vans = (world, cam) => world.vehicles.filter((v) => VEHICLES[v.type].house && Math.hypot(v.x - cam.x, v.z - cam.z) < 5 && cam.y > v.y + 1.5 && cam.y < v.y + 3.5).map((v) => { const x = v.x + Math.sin(v.yaw) * 1.1, z = v.z + Math.cos(v.yaw) * 1.1; return { minX: x - 2.2, maxX: x + 2.2, minZ: z - 2.2, maxZ: z + 2.2 }; });
+const vans = (world, cam) => world.vehicles.filter((v) => VEHICLES[v.type].house && Math.hypot(v.x - cam.x, v.z - cam.z) < 5 && cam.y > v.y + 1.5 && cam.y < v.y + 3.5).map((v) => { const x = v.x + Math.sin(v.yaw) * 1.1, z = v.z + Math.cos(v.yaw) * 1.1; return { minX: x - 2.2, maxX: x + 2.2, minZ: z - 2.2, maxZ: z + 2.2 }; }).concat(world.rides.filter((r) => hasHold(r) && Math.abs(r.x - cam.x) < 14 && Math.abs(r.z - cam.z) < 14).flatMap((r) => { const [X, Y, Z] = toHull(r, cam.x, cam.y, cam.z); return Math.abs(X) > HOLD.wall || Y < 0 || Y > HOLD.roof || Z > HOLD.z1 + 2 ? [] : [-7, -5, -3, -1, 1, 3].map((z) => { const [x, , q] = outOf(r, 0, 2, z); return { minX: x - 1.9, maxX: x + 1.9, minZ: q - 1.9, maxZ: q + 1.9 }; }); }));
 /** Сигнальна ракета в небі: біла цятка в кольоровому сяйві. */
 let ray = null; const halo = (c) => {
   if (!ray) { const q = document.createElement('canvas'); q.width = q.height = 64; const x = q.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.12, 'rgba(255,255,255,.8)'); g.addColorStop(0.4, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); ray = new THREE.CanvasTexture(q); }

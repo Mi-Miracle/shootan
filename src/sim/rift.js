@@ -1,7 +1,7 @@
 import { glowAt } from './labs.js';
 import { havenAt } from './haven.js';
 import { deed } from './journal.js';
-import { CARRIER, HELI, RIFT } from './config.js';
+import { CARRIER, HAULER, HELI, RIFT } from './config.js';
 import { SAFE, auraAt, stainAt, stepMeters, stepRadiation } from './radiation.js';
 import { ITEMS } from './items.js';
 import { fallIll, retch } from './health.js';
@@ -34,7 +34,7 @@ const free = (world, x, z, r) => { const m = world.map; return m.terrain.height(
 function nest(world, i, j, reach, px, pz) {
   const m = world.map, big = !!m.zone, cell = RIFT.cell[big ? 1 : 0], n = world.storm.n, seed = m.cfg.seed, h = (k) => hash2(i * 7 + k, j * 13 + n * 31, seed + k * 17), H = m.cfg.size / 2 - 40;
   if (h(1) > RIFT.chance[big ? 1 : 0]) return null; const x = (i + 0.2 + h(2) * 0.6) * cell, z = (j + 0.2 + h(3) * 0.6) * cell; if (Math.abs(x) > H || Math.abs(z) > H || m.places.some((p) => SAFE.has(p.kind) && Math.hypot(p.x - x, p.z - z) < p.r + 35)) return null;
-  if (havenAt(m, x, z, 35) || [...HELI.pads, ...CARRIER.pads].some((q) => Math.abs(q[0] - x) < 25 && Math.abs(q[1] - z) < 25)) return null; if (Math.hypot(x - px, z - pz) > reach) return undefined; const list = [], count = 2 + Math.floor(h(4) * 3), main = KINDS[Math.floor(h(5) * KINDS.length)];
+  if (havenAt(m, x, z, 35) || [...HELI.pads, ...CARRIER.pads, ...HAULER.pads].some((q) => Math.abs(q[0] - x) < 25 && Math.abs(q[1] - z) < 25)) return null; if (Math.hypot(x - px, z - pz) > reach) return undefined; const list = [], count = 2 + Math.floor(h(4) * 3), main = KINDS[Math.floor(h(5) * KINDS.length)];
   for (let q = 0; q < count; q++) for (let t = 0; t < 4; t++) {
     const a = h(20 + q * 9 + t) * 6.283, d = q ? 9 + h(60 + q * 9 + t) * 14 : t * 5, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d, kind = h(90 + q) < 0.65 ? main : KINDS[Math.floor(h(110 + q) * KINDS.length)], R = RIFTS[kind];
     if (list.some((o) => Math.hypot(o.x - X, o.z - Z) < o.r + R.r + 1) || !free(world, X, Z, 1)) continue;

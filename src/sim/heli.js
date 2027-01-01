@@ -1,5 +1,5 @@
 import { clamp } from './rng.js';
-import { CARRIER, GUNSHIP, HAULER, HELI, SEATS } from './config.js';
+import { CARRIER, GUNSHIP, HAULER, HELI, ROCKETS, SEATS } from './config.js';
 import { SALON, STAND, salonOf } from './salon.js';
 import { checkPods, startPods } from './rockets.js';
 import { cargoOf, carryCargo, freeAll, lash, looseTrouble, settleAll, unlash } from './aboard.js';
@@ -209,9 +209,11 @@ export function aimHeli(world, p, eye, dx, dy, dz) {
   } return null;
 }
 const tools = (r) => r.hp < RIDES[r.kind].hp || r.eng < 100 || r.rot < 100, fills = (p, r) => { const c = p.gear.carry; return !!c && ITEMS[c.item].fluid === 'fuel' && r.hp > 0; };
+/** Машина служби на базі (r.own): замкнена, ключ у чергового. Так просив власник про все, що стоїть на КПП і базах. */
+export const sealed = (r) => !!r.own && r.hp > 0;
 /** E по машині ззовні: пальне, ремонт, двері; затиснуте E садить. */
 export function useHeli(world, p, f, hold) {
-  const r = f.ref, K = RIDES[r.kind], c = p.gear.carry;
+  const r = f.ref, K = RIDES[r.kind], c = p.gear.carry; if (sealed(r)) { world.emit({ type: 'clank', x: r.x, y: r.y + 1, z: r.z }); return world.say(p, 'Замкнено: машина служби бази'); }
   if (fills(p, r)) { const have = inside(c, 'fuel'), n = Math.min(have, K.tank - r.fuel); if (n < 0.05) return world.say(p, r.fuel > K.tank - 0.1 ? 'Баки повні' : 'Каністра порожня'); c.left = have - n < 0.05 ? 0 : have - n; if (!c.left && !ITEMS[c.item].refill) { p.gear.carry = null; world.tidy(p); } r.fuel = Math.round((r.fuel + n) * 10) / 10; world.emit({ type: 'use', player: p.id, kind: 'water' }); return world.say(p, `Залито ${n.toFixed(1)} л, у баках ${r.fuel.toFixed(0)} з ${K.tank}`); }
   if (r.hp <= 0) return world.say(p, 'Згоріла вщент, тут уже нічого лагодити');
   if (c?.item === 'toolbox' && tools(r) && !hold) { if (r.rpm > 0.1) return world.say(p, 'Спершу хай зупиниться гвинт'); r.hp = K.hp; r.eng = r.rot = 100; world.emit({ type: 'use', player: p.id, kind: 'service' }); return world.say(p, `${K.name}: двигун, гвинт і корпус полагоджено`); }
@@ -220,7 +222,7 @@ export function useHeli(world, p, f, hold) {
 }
 export const SPOTS = ['місце пілота', 'місце поруч із пілотом', 'заднє ліве місце', 'заднє праве місце'];
 export function heliWord(p, f) {
-  const r = f.ref, K = RIDES[r.kind]; if (r.hp <= 0) return 'Згорілий гелікоптер'; if (fills(p, r)) return `Залити пальне: ${r.fuel.toFixed(0)} з ${K.tank} л`; if (p.gear.carry?.item === 'toolbox' && tools(r)) return `Полагодити: двигун ${Math.round(r.eng)}%, гвинт ${Math.round(r.rot)}%, корпус ${Math.round(r.hp)}%`;
+  const r = f.ref, K = RIDES[r.kind]; if (r.hp <= 0) return 'Згорілий гелікоптер'; if (sealed(r)) return `Замкнено: ${K.name}</span><span class="sub">машина служби бази`; if (fills(p, r)) return `Залити пальне: ${r.fuel.toFixed(0)} з ${K.tank} л`; if (p.gear.carry?.item === 'toolbox' && tools(r)) return `Полагодити: двигун ${Math.round(r.eng)}%, гвинт ${Math.round(r.rot)}%, корпус ${Math.round(r.hp)}%`;
   if (f.ramp || f.panel) return `${r.ramp ? 'Підняти' : 'Опустити'} рампу${f.panel ? `</span><span class="sub">тримай <kbd>E</kbd>${r.tied ? 'зняти ремені з авто' : 'закріпити авто ременями'}` : ''}`; if (f.hatch) return `${r[DOOR[f.seat]] ? 'Засунути' : 'Відсунути'} двері${!f.inn ? '</span><span class="sub">тримай <kbd>E</kbd>зайти у відсік' : r.down ? '</span><span class="sub">тримай <kbd>E</kbd>вийти' : ''}`; if (f.inn) return `Сісти: ${f.seat < 2 ? SPOTS[f.seat] : 'лавка екіпажу'}`;
   const on = r[doorOf(r, f.seat)]; return `${f.seat < 2 && r.kind !== 'gunship' ? on ? 'Зачинити' : 'Відчинити' : on ? 'Засунути' : 'Відсунути'} двері</span><span class="sub">тримай <kbd>E</kbd>${salonOf(r) && f.seat > 1 ? 'зайти в салон' : `сісти: ${SPOTS[f.seat]}`}`;
 }
@@ -243,12 +245,14 @@ export function stepHelis(world, dt) {
     const o = makeRide(world, { kind, x: q[0], z: q[1], yaw: q[2] }); o.pad = id; o.fuel = Math.round(RIDES[kind].tank * R.range(0.2, 0.5)); o.hp = Math.round(R.range(60, 95)); o.eng = Math.round(R.range(45, 90)); o.rot = Math.round(R.range(60, 100)); world.rides.push(o); return o;
   }, gone = (r) => r?.dead !== undefined && world.time - r.dead > HELI.back && world.farFromPlayers(r.x, r.z, 150), drop = (r, id) => { world.rides.splice(world.rides.indexOf(r), 1); delete pads[id]; };
   HELI.pads.forEach((q, i) => { const r = world.rides.find((o) => o.pad === i); if (gone(r)) return drop(r, i); if (r || pads[i] || !near(q)) return; pads[i] = 1; put('heli', q, i); });
+  // Машини служби на базах за периметром: цілі, заправлені й замкнені (own), завжди на своєму місці
+  world.map.plan.structs.filter((s) => s.opt.craft).forEach((s, i) => { const id = `b${i}`, q = [s.x, s.z, -s.rot * Math.PI / 2], r = world.rides.find((o) => o.pad === id); if (gone(r)) return drop(r, id); if (r || ![...world.players.values()].some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 700) || !world.farFromPlayers(s.x, s.z, 7)) return; const o = put(s.opt.craft, q, id); Object.assign(o, { own: s.opt.own, tone: s.opt.tone, y: o.y + 0.1, fuel: Math.round(RIDES[s.opt.craft].tank * 0.9), hp: RIDES[s.opt.craft].hp, eng: 100, rot: 100 }); if (s.opt.craft === 'gunship') { o.beltL = o.beltR = GUNSHIP.belt; o.rockL = o.rockR = ROCKETS.pod; } });
   // «Хрущ» рідкісний: щоразу, як гравець підходить до військового майданчика, кидок раз на CARRIER.back годин; число в pads це час останнього кидка
   CARRIER.pads.forEach((q, i) => { const id = `c${i}`, r = world.rides.find((o) => o.pad === id); if (gone(r)) return drop(r, id); if (r || world.time - (pads[id] ?? -1e9) < CARRIER.back || !near(q)) return; pads[id] = world.time; if (world.rides.filter((o) => o.kind === 'carrier' && o.hp > 0).length > 1 || !R.chance(CARRIER.rare)) return; const o = put('carrier', q, id); o.beltL = R.int(0, 120); o.beltR = R.int(0, 120); });
   // «Рогач» один на всю Зону
   HAULER.pads.forEach((q, i) => { const id = `h${i}`, r = world.rides.find((o) => o.pad === id); if (gone(r)) return drop(r, id); if (r || world.time - (pads[id] ?? -1e9) < HAULER.back || !near(q)) return; pads[id] = world.time; if (world.rides.some((o) => o.kind === 'hauler' && o.hp > 0) || !R.chance(HAULER.rare)) return; const o = put('hauler', q, id); o.ramp = true; o.slope = 1; });
   // «Ґедзь» теж один на всю Зону, ракет у блоках лишилося кілька
-  GUNSHIP.pads.forEach((q, i) => { const id = `g${i}`, r = world.rides.find((o) => o.pad === id); if (gone(r)) return drop(r, id); if (r || world.time - (pads[id] ?? -1e9) < GUNSHIP.back || !near(q)) return; pads[id] = world.time; if (world.rides.some((o) => o.kind === 'gunship' && o.hp > 0) || !R.chance(GUNSHIP.rare)) return; const o = put('gunship', q, id); o.beltL = R.int(0, 90); o.beltR = R.int(0, 90); o.rockL = R.int(0, 4); o.rockR = R.int(0, 4); });
+  GUNSHIP.pads.forEach((q, i) => { const id = `g${i}`, r = world.rides.find((o) => o.pad === id); if (gone(r)) return drop(r, id); if (r || world.time - (pads[id] ?? -1e9) < GUNSHIP.back || !near(q)) return; pads[id] = world.time; if (world.rides.some((o) => o.kind === 'gunship' && !o.own && o.hp > 0) || !R.chance(GUNSHIP.rare)) return; const o = put('gunship', q, id); o.beltL = R.int(0, 90); o.beltR = R.int(0, 90); o.rockL = R.int(0, 4); o.rockR = R.int(0, 4); });
 }
 /** Завантажили гру посеред польоту: пілот лишається в кабіні, машина висить. */
 export function keepAloft(world, p) { const r = rideOf(world, p); if (!isHeli(r) || !flying(p.ride) && !flying(r)) return false; if (p.ride.seat === 0) { Object.assign(r, part(p.ride)); const B = p.ride; if (B.run) hoverAt(world, B); } return true; }

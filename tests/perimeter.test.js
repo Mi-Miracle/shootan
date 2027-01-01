@@ -12,6 +12,7 @@ import { ITEMS } from '../src/sim/items.js';
 import { LEAF, boomAt, gateAt, hasPass } from '../src/sim/post.js';
 import { POST } from '../src/sim/config.js';
 import { locked } from '../src/sim/carlock.js';
+import { heliWord, useHeli } from '../src/sim/heli.js';
 
 const map = generateZone(), T = map.terrain, { wall, fence, yard, high } = PERIMETER;
 const at = (x, z) => { const w = new World({ map, seed: 5 }), p = w.addPlayer('p'); p.x = x; p.z = z; w.life.visit(x, z); p.y = T.height(x, z); return [w, p]; };
@@ -82,4 +83,19 @@ test('За парканом довкола Дитяток живуть звич�
   }
   assert.ok(kinds.size >= 5, [...kinds].join());
   const life = at(0, 12000)[0].life, seen = new Set(); for (let ci = 0; ci < 4000; ci++) { const H = life.herdOf({ ci, place: null, out: true, x: -800, z: 12770 }); if (H) seen.add(H.type); } for (const t of ['wolf', 'bear']) assert.ok(!seen.has(t), `${t} біля самої бази`); for (const t of ['deer', 'hare', 'fox', 'boar', 'moose', 'horse']) assert.ok(seen.has(t), t);
+});
+test('На КПП і базах справжні бронетранспортери й гелікоптери: цілі, замкнені, без макетів', () => {
+  assert.ok(!map.plan.structs.some((s) => s.type === 'btr' && beyond(s.x, s.z, 0))); const count = (h, w) => w.vehicles.filter((v) => v.type === 'apc' && Math.hypot(v.x - h.x, v.z - h.z) < h.r).length;
+  for (const [id, apcs, craft] of [['kpp', 1, null], ['army', 3, 'gunship'], ['science', 0, 'heli']]) {
+    const h = HAVENS.find((q) => q.id === id), [w, p] = at(h.x, h.z); for (let i = 0; i < 80; i++) w.step(1 / 20); assert.equal(count(h, w), apcs, id);
+    for (const v of w.vehicles.filter((q) => q.type === 'apc')) { assert.ok(locked(v)); const c = Math.cos(v.yaw), s = Math.sin(v.yaw); for (const u of [-1.4, 0, 1.4]) for (let k = -3.9; k <= 3.9; k += 1.3) assert.ok(!blocked(v.x + u * c + k * s, v.z - u * s + k * c, T.height(v.x, v.z), 0.1), `${id}: бронетранспортер у перешкоді`); }
+    const R = w.rides.filter((r) => r.own); assert.deepEqual(R.map((r) => r.kind), craft ? [craft] : [], id); if (!craft) continue;
+    const r = R[0]; assert.equal(r.hp, 100); assert.ok(Math.abs(r.y - T.height(r.x, r.z) - 0.1) < 0.01); for (const hold of [false, true]) useHeli(w, p, { kind: 'heli', ref: r, seat: 0 }, hold); assert.ok(!p.ride && !r.frontL && !r.doorL); assert.match(heliWord(p, { ref: r, seat: 0 }), /Замкнено/);
+    Object.assign(p, { x: r.x + 2, z: r.z }); assert.ok(!w.nearbyBoxes(p).includes(r)); const n = w.rides.length; Object.assign(p, { x: h.x, z: h.z }); for (let i = 0; i < 80; i++) w.step(1 / 20); assert.equal(w.rides.length, n, 'другої машини не з\'являється');
+  }
+});
+test('Старе збереження: замість макетів приїжджають справжні машини, решта авто лишається, де була', () => {
+  const h = HAVENS.find((q) => q.id === 'army'), [w] = at(h.x, h.z), s = JSON.parse(JSON.stringify(w.save())), uaz = s.vehicles.find((v) => v.type === 'uaz' && v.alarm); s.dug = 3; s.vehicles = s.vehicles.filter((v) => v.type !== 'apc'); uaz.x += 300; s.rides = s.rides.filter((r) => !r.own);
+  const n = s.vehicles.length, v = new World({ map, seed: 5 }); assert.ok(v.load(s)); assert.equal(v.vehicles.length, n + 3); assert.equal(v.vehicles.filter((q) => q.type === 'apc' && locked(q)).length, 3); for (let i = 0; i < 80; i++) v.step(1 / 20); assert.equal(v.rides.filter((r) => r.own).length, 1);
+  const again = new World({ map, seed: 5 }); again.load(JSON.parse(JSON.stringify(v.save()))); assert.equal(again.vehicles.length, v.vehicles.length); for (let i = 0; i < 80; i++) again.step(1 / 20); assert.equal(again.rides.filter((r) => r.own).length, 1);
 });

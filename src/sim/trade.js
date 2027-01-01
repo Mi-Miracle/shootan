@@ -46,7 +46,7 @@ export function price(id) {
     case 'wear': return Math.round([60, 190, 620, 1900][d.tier ?? 0] * (0.55 + (d.armor ?? 0) * 3.2 + (d.cargo ? d.cargo[0] * d.cargo[1] / 45 : 0)) / 5) * 5;
     case 'module': return Math.round((60 + (d.armor ?? 0) * 3000 + (d.cargo ? d.cargo[0] * d.cargo[1] * 14 : 0)) / 5) * 5;
     case 'food': case 'drink': return Math.max(2, Math.round((d.food ?? 0) * 0.95 + Math.max(0, d.water ?? 0) * 0.45 + 2));
-    case 'find': return d.rare ? 4200 : 1100;
+    case 'find': return d.heart ? 7800 : d.rare ? 4200 : 1100;
     case 'seed': return 6;
     default: return 20 + cells * 8;
   }

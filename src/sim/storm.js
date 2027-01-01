@@ -1,3 +1,4 @@
+import { inPocket } from './breachdata.js';
 import { beyond } from './geography.js';
 import { RIFT, ZONE_LIFE } from './config.js';
 import { freeSpot } from './animals.js';
@@ -23,7 +24,7 @@ import { KINDS, makeZombie } from './zombies.js';
 
 /** Скільки неба падає на гравця: 1 просто неба, в авто менше, коли зачинено (cabinSky), у будинку скільки світить крізь вибиті вікна (skyIn), 0 в укритті. */
 export function openSky(world, p) {
-  if (p.mercy > 0) return 0; if (p.room) { const v = world.carOf(p); return v ? roomSky(v, p) : 1; }
+  if (p.mercy > 0 || inPocket(p.x)) return 0; if (p.room) { const v = world.carOf(p); return v ? roomSky(v, p) : 1; }
   if (p.y < world.map.terrain.height(p.x, p.z) - 1.5 && !world.map.terrain.denAt?.(p.x, p.z)) return 0; const b = buildingAt(world, p.x, p.z, p.y); if (!b) { const v = p.vehicle === null ? null : world.carOf(p); return v ? cabinSky(v) : p.vehicle !== null ? 0.5 : 1; }
   return skyIn(world, b, p.x, p.y, p.z);
 }
@@ -74,7 +75,7 @@ export function hideStep(world, z) {
 export function aftermath(world) {
   const r = world.rng; world.storm.rage = RIFT.rage;
   for (const p of world.players.values()) {
-    if (!p.alive) continue; const near = riftsNear(world, p.x, p.z, 165).filter((a) => a.find && !world.riftTaken.has(a.id)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, r.chance(0.4) ? 2 : 1);
+    if (!p.alive || inPocket(p.x)) continue; const near = riftsNear(world, p.x, p.z, 165).filter((a) => a.find && !world.riftTaken.has(a.id)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, r.chance(0.4) ? 2 : 1);
     near.forEach((a, i) => { world.riftTaken.add(a.id); const l = world.placeLoot(world.make(a.find.item), a.find.x, a.y + 3, a.find.z), d = Math.round(Math.hypot(l.x - p.x, l.z - p.z) / 10) * 10; l.fresh = true; world.emit({ type: 'reveal', x: l.x, y: l.y + 0.2, z: l.z }); if (!i) world.say(p, `Небо щось лишило просто неба: ${ITEMS[l.it.item].name.toLowerCase()}, ${d} м ${sideOf(l.x - p.x, l.z - p.z)}. Лежить у зсуві`); });
     if (havenAt(world.map, p.x, p.z, 120)) continue; const place = world.map.chunkAt?.(p.x, p.z)?.place;
     for (let n = r.int(...RIFT.prowl), i = 0; n > 0 && i < 30 && world.zombies.length < ZONE_LIFE.zombies + 6; i++) { const a = r.range(0, 6.283), d = r.range(80, 140), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (beyond(x, z, -3) || !freeSpot(world, x, z, 70)) continue; const b = makeZombie(world, x, z, pickMutant(r, place)); Object.assign(b, { state: 'search', tx: p.x + r.range(-25, 25), tz: p.z + r.range(-25, 25), timer: 25, aware: 0.4 }); world.zombies.push(b); n--; }

@@ -1,3 +1,4 @@
+import { inPocket, isPocket, pocketHeight } from './breachdata.js';
 import { OFFROAD, dentAt, dents } from './offroad.js';
 import { clamp, fbm, lerp, noise2, smoothstep } from './rng.js';
 import { Relief } from './relief.js';
@@ -139,13 +140,13 @@ export class ZoneTerrain {
     for (const t of this.tiles.values()) t.dents = undefined;
   }
   /** Чи точка далеко від споруд, доріг і поселень. */
-  wild(x, z, m) { return !!this.busy && !this.busy.has(Math.floor(z / 32) * 4096 + Math.floor(x / 32)) && !this.relief.near(this.relief.segs, x, z).some((o) => near(x, z, o.a, o.b) < o.w + m) && !this.towns.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 30); }
+  wild(x, z, m) { return !inPocket(x) && !!this.busy && !this.busy.has(Math.floor(z / 32) * 4096 + Math.floor(x / 32)) && !this.relief.near(this.relief.segs, x, z).some((o) => near(x, z, o.a, o.b) < o.w + m) && !this.towns.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 30); }
   dentsOf(t, cx, cz) { const x0 = cx * this.chunk - this.half, z0 = cz * this.chunk - this.half; return dents(this.seed, x0, z0, (x, z, r) => this.wild(x, z, r + OFFROAD.road) && this.plain(x, z, true) > OFFROAD.low); }
   /** Усі ями й горби ділянки: [яма, стовпець, рядок квадрата]. */
-  dentsIn(ci) { const cx = ci % this.n, cz = Math.floor(ci / this.n), t = this.tile(cx, cz), n = this.chunk / OFFROAD.block; if (t.dents === undefined) t.dents = this.dentsOf(t, cx, cz); return (t.dents ?? []).flatMap((d, k) => (d ? [[d, k % n, Math.floor(k / n)]] : [])); }
+  dentsIn(ci) { if (isPocket(ci)) return []; const cx = ci % this.n, cz = Math.floor(ci / this.n), t = this.tile(cx, cz), n = this.chunk / OFFROAD.block; if (t.dents === undefined) t.dents = this.dentsOf(t, cx, cz); return (t.dents ?? []).flatMap((d, k) => (d ? [[d, k % n, Math.floor(k / n)]] : [])); }
   /** Яма чи горб у точці, м. */
   bump(x, z) {
-    if (!this.busy || !this.relief) return 0; const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.deep - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), t = this.tile(cx, cz); if (t.dents === undefined) t.dents = this.dentsOf(t, cx, cz);
+    if (inPocket(x) || !this.busy || !this.relief) return 0; const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.deep - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), t = this.tile(cx, cz); if (t.dents === undefined) t.dents = this.dentsOf(t, cx, cz);
     const d = t.dents?.[Math.floor((Z - cz * this.chunk) / OFFROAD.block) * (this.chunk / OFFROAD.block) + Math.floor((X - cx * this.chunk) / OFFROAD.block)]; return d ? dentAt(d, x, z) : 0;
   }
   /** Виконує f на давній пласкій землі: так читають збереження, зроблені до пагорбів. */
@@ -154,7 +155,7 @@ export class ZoneTerrain {
   dig(list) { for (const d of list) { const k = this.keyOf(d.s.x, d.s.z); if (!this.dens.has(k)) this.dens.set(k, []); this.dens.get(k).push(d); } }
   keyOf(x, z) { return Math.floor((z + this.half) / this.chunk) * this.n + Math.floor((x + this.half) / this.chunk); }
   /** Сховок, на землі якого лежить точка, або null. */
-  denAt(x, z) { const l = this.dens.get(this.keyOf(x, z)); if (l) for (const d of l) { const A = d.area; if (x >= A.minX && x < A.maxX && z > A.minZ && z < A.maxZ) return d; } return null; }
+  denAt(x, z) { if (inPocket(x)) return null; const l = this.dens.get(this.keyOf(x, z)); if (l) for (const d of l) { const A = d.area; if (x >= A.minX && x < A.maxX && z > A.minZ && z < A.maxZ) return d; } return null; }
   /** Земля під тим, хто на висоті y: у сховку це його дно, деінде те саме, що height. */
   floor(x, z, y) {
     const d = this.dens.size ? this.denAt(x, z) : null, on = (o, m) => x >= o.minX - m && x < o.maxX + m && z > o.minZ - m && z < o.maxZ + m; if (d) { for (const o of d.open) if (on(o, 0)) return d.y - 1; if (y < d.roof && on(d.void, 0)) return d.y - 1; if (y < d.roof + 1 && y < d.y + d.sink - 0.05) for (const o of d.open) if (on(o, 0.3)) return d.y - 1; } return this.height(x, z);
@@ -204,6 +205,7 @@ export class ZoneTerrain {
   /** Висота, на якій стоять ноги: земля з насипами сховків або настил мосту. bare: лише земля. */
   height(x, z, bare = false) { const y = this.plain(x, z, bare) + (bare ? 0 : this.bump(x, z)), t = !bare && this.dens.size ? this.denAt(x, z)?.turf : null; return t ? y + t(x, z) : y; }
   plain(x, z, bare) {
+    if (inPocket(x)) return pocketHeight(x, z);
     const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.deep - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), H = this.tile(cx, cz);
     if (H.decks && !bare) for (const b of H.decks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return b.y;
     const gx = (X - cx * this.chunk) / 4, gz = (Z - cz * this.chunk) / 4, ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, n = this.cells + 1, i = iz * n + ix, b = H[i + 1], c = H[i + n];

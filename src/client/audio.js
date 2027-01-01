@@ -6,7 +6,7 @@ import { RATE, voice } from './voices.js';
 // Постріли, двигуни, двері авто, стартер і шини мають справжні записи (samples.js), решта звуків синтезується на льоту.
 /** Види звуків з окремою гучністю. OF: який метод до якого виду належить, решта це fx. Вид береться від найпершого виклику: клацання під час перезарядки це зброя. */
 export const BUSES = ['guns', 'beasts', 'steps', 'fx', 'cars', 'radio', 'amb', 'ui'];
-const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung', 'haul'], cars: ['toot', 'clatter', 'carDoor', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'clank', 'twang', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle', 'bubbles'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
+const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung', 'haul'], cars: ['toot', 'clatter', 'carDoor', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'clank', 'twang', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle', 'bubbles', 'breach', 'cross', 'rend'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
 export class Sound {
   constructor() { this.voices = {}; this.samples = new Samples(); this.motors = new Motors(this); this.mix = {}; this.cat = null; this.ctx = null; this.volume = 0.7; this.ear = { x: 0, y: 0, z: 0, yaw: 0 }; }
   start() {
@@ -48,6 +48,15 @@ export class Sound {
   fizzle(pos) { this.hiss(0.6, 5200, 0.22, { type: 'highpass', pos, range: 18 }); }
   /** Луна: той самий звук тричі, щоразу далі. */
   fold(pos) { for (let i = 0; i < 3; i++) this.tone(0.5, 760 - i * 120, 190, 0.16 / (i + 1), { type: 'triangle', delay: i * 0.16, top: 3000, pos: i ? pos : undefined, range: 60 }); this.hiss(0.5, 400, 0.4, { type: 'bandpass', end: 3800 }); }
+  /** Гул Розлому поблизу (near 0..1) і тиша його світу (inside): лише далекий дзвін криги, зрідка тріск. end: світ розпадається. */
+  breach(near, inside, end, dt) {
+    if (!this.ctx) return; const T = performance.now() / 1000; this.hum('breach', 52 + Math.sin(T * 0.6) * 4, near ** 1.5 * 0.11, 'triangle'); this.hum('breach2', 417 + Math.sin(T * 0.23) * 22, near ** 2 * 0.014); this.hum('icehush', 1310 + Math.sin(T * 0.11) * 40, inside ? 0.0035 : 0); this.hum('icelow', 38, inside ? (end ? 0.12 : 0.04) : 0, 'triangle');
+    if (inside && Math.random() < dt * (end ? 1.6 : 0.09)) { const f = 1400 + Math.random() * 1900; this.hiss(0.05, f * 1.6, end ? 0.5 : 0.16, { type: 'bandpass', q: 3 }); this.tone(0.9, f, f * 0.55, end ? 0.07 : 0.03, { type: 'triangle', top: 5200 }); if (end) this.tone(1.4, 74, 31, 0.35, { type: 'triangle' }); }
+  }
+  /** Хтось пройшов крізь Розлом; pos порожній: це сам гравець. */
+  cross(pos = null) { const o = { pos, range: 70 }; this.tone(0.8, 190, 1150, 0.2, { type: 'triangle', top: 4200, ...o }); this.tone(1.3, 64, 30, 0.5, { type: 'triangle', ...o }); this.hiss(0.9, 5200, 0.34, { type: 'bandpass', end: 700, ...o }); for (let i = 0; i < 4; i++) this.tone(0.5, 1700 + i * 430, 1300 + i * 300, 0.05, { delay: 0.25 + i * 0.09, top: 6000, ...o }); }
+  /** Розлом відкрився чи зімкнувся: далекий розкол повітря. near 0..1. */
+  rend(near, shut = false) { const v = 0.12 + near * 0.6; this.tone(shut ? 1.1 : 2.4, shut ? 160 : 48, shut ? 26 : 120, v, { type: 'triangle' }); this.hiss(shut ? 0.7 : 1.8, shut ? 3200 : 500, v * 0.7, { type: 'bandpass', end: shut ? 90 : 2600 }); for (let i = 0; i < 5; i++) this.tone(0.6, 2100 - i * 260, 900, v * 0.14, { delay: 0.1 + i * 0.07, top: 6000 }); }
   /** Зсув спрацював на камінець. */
   settle(kind, pos) { this.tone(0.7, { frost: 900, hush: 60, lift: 220, press: 48, acid: 300, echo: 640 }[kind] ?? 200, 40, 0.3, { type: 'triangle', top: 2500, pos, range: 60 }); this.hiss(0.6, kind === 'frost' ? 6000 : 700, 0.4, { type: 'bandpass', end: 200, pos, range: 60 }); }
   /**
@@ -90,7 +99,7 @@ export class Sound {
   ambience(t, night, rain = 0, roof = false, fire = 0, skid = 0, gale = 0.2) {
     if (this.ctx) { const n = this.ctx.currentTime; this.rain.g.gain.setTargetAtTime(rain * (roof ? 0.05 : 0.085), n, 0.4); this.rain.f.frequency.setTargetAtTime(roof ? 900 : 3200, n, 0.3); this.fire.g.gain.setTargetAtTime(fire * 0.11, n, 0.2); this.skid.g.gain.setTargetAtTime(skid * 0.4, n, 0.06); if (fire > 0.1 && Math.random() < fire * 0.09) this.hiss(0.03, 3500, 0.12 * fire, { type: 'bandpass', q: 2 }); }
     if (!this.ctx) return; const n = this.ctx.currentTime, w = 0.5 + 0.3 * Math.sin(t * 0.21) + 0.2 * Math.sin(t * 0.47);
-    this.gust.g.gain.setTargetAtTime((0.012 + w * 0.045 + gale * gale * (0.1 + w * 0.1)) * (roof ? 0.5 : 1), n, 0.5); this.gust.f.frequency.setTargetAtTime(240 + w * 320 + gale * 380, n, 0.5); this.crickets(night * (1 - Math.min(1, rain * 2)) * (roof ? 0.35 : 1), t);
+    this.gust.g.gain.setTargetAtTime((gale < 0 ? 0 : 0.012 + w * 0.045 + gale * gale * (0.1 + w * 0.1)) * (roof ? 0.5 : 1), n, 0.5); this.gust.f.frequency.setTargetAtTime(240 + w * 320 + Math.max(0, gale) * 380, n, 0.5); this.crickets(night * (1 - Math.min(1, rain * 2)) * (roof ? 0.35 : 1), t);
   }
   /** Цвіркуни: окремі, кожен зі свого місця в траві, з довгими паузами. Рівний тон тут звучав би як писк у вухах. */
   crickets(k, t) {

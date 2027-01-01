@@ -1,3 +1,5 @@
+import { CORE, POCKET, at, inPocket } from './breachdata.js';
+import { openBreach, pass as enter } from './breach.js';
 import { mendAll } from './refurbish.js';
 import { settleDoors } from './doors.js';
 import { isPane } from './windows.js';
@@ -125,7 +127,7 @@ function repair(w, p) {
 }
 function go(w, p, x, z) {
   delete p.sit;
-  const H = w.map.cfg.size / 2 - 30; if (!Number.isFinite(x) || !Number.isFinite(z)) return; x = clamp(x, -H, H); z = clamp(z, -H, H + (w.map.cfg.south ?? 0));
+  const H = w.map.cfg.size / 2 - 30; if (!Number.isFinite(x) || !Number.isFinite(z)) return; if (!inPocket(x)) { x = clamp(x, -H, H); z = clamp(z, -H, H + (w.map.cfg.south ?? 0)); }
   if (p.vehicle !== null) w.leaveCar(p); if (w.life) { w.life.visit(x, z); w.life.fresh = true; }
   let at = [x, z]; for (let r = 0; r < 60; r += 2) { const l = [...Array(r ? 12 : 1)].map((_, i) => [x + Math.cos(i * 0.52) * r, z + Math.sin(i * 0.52) * r]).find(([a, b]) => w.map.terrain.height(a, b) > 0.3 && !blocked(w, a, b, 0.6)); if (l) { at = l; break; } }
   Object.assign(p, { x: at[0], z: at[1], y: w.map.terrain.height(...at), vx: 0, vy: 0, vz: 0, climb: null, action: null, landing: 0, grounded: true });
@@ -148,6 +150,11 @@ export function cheat(w, p, a) {
     case 'home': { const f = buildFort(w, p, 'chest'); if (f) fortify(w, w.homes.find((h) => h.id === f.home)); break; }
     case 'mend': { const n = mendAll(w, p); w.say(p, n ? `Полагоджено меблів: ${n}` : 'Тут немає твоїх побитих меблів. Спершу займи дім'); break; }
     case 'airing': { const l = w.map.panes.filter((o) => isPane(o) && !w.broken.has(o.id) && Math.hypot(o.x - p.x, o.z - p.z) < 14 && Math.abs(o.y - p.y) < 2.5 && !w.boarded(o.pane) && !w.forts.some((f) => f.pane === paneKey(o.pane))), on = l.some((o) => !o.open); for (const o of l) w.doors.set(o.id, on ? 1 : 0); w.vents = (w.vents ?? 0) + 1; settleDoors(w, l); w.say(p, !l.length ? 'Поруч немає цілих вікон зі стулками' : on ? 'Вікна поруч відчинено' : 'Вікна поруч зачинено'); break; }
+    case 'breach': { // what: 'in' до порталу (немає: відкриває), 'heart' просто до Серця, 'new' новий Розлом просто перед гравцем
+      if (!w.life) break; let b = w.breach; if (a.what === 'new') { if (inPocket(p.x)) { w.say(p, 'Спершу вийди назовні'); break; } const s = spot(w, p, 9, 3.2); if (!s) { w.say(p, 'Тут немає вільного місця для порталу'); break; } openBreach(w, { x: s[0], z: s[1], yaw: Math.atan2(p.x - s[0], p.z - s[1]) }); break; }
+      if (!b || b.phase !== 'open') b = openBreach(w); if (!b) { w.say(p, 'Не знайшлося місця для Розлому'); break; } if (a.what === 'heart') { if (!inPocket(p.x)) enter(w, p); const c = at(CORE); go(w, p, c.x, c.z + 7); p.yaw = 0; w.say(p, 'Серце просто перед тобою'); break; }
+      if (inPocket(p.x)) { w.say(p, 'Ти вже за порталом'); break; } go(w, p, b.x + Math.sin(b.yaw) * 9, b.z + Math.cos(b.yaw) * 9); p.yaw = Math.atan2(p.x - b.x, p.z - b.z); w.say(p, 'Розлом просто перед тобою'); break;
+    }
     case 'happen': { const e = happen(w, p, a.kind || null); w.say(p, e ? `Подія: ${HAPPENINGS[e.kind].name}, ${Math.round(Math.hypot(e.x - p.x, e.z - p.z))} м` : 'Поруч немає вільного місця'); break; }
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
@@ -197,8 +204,8 @@ export function cheat(w, p, a) {
 export const topUp = (p) => { if (p.cheat?.calm) Object.assign(p, { food: 100, water: 100, stamina: 100, warmth: 90, wet: 0, winded: false }); };
 /** Політ: рух за поглядом, стіни не заважають. */
 export function stepFly(w, p, dt) {
-  const I = p.input, v = I.sprint ? 60 : 14, cp = Math.cos(p.pitch), s = Math.sin(p.yaw), c = Math.cos(p.yaw), oldX = p.x, oldZ = p.z, H = w.map.cfg.size / 2 - 5;
-  p.x = clamp(p.x + (I.mx * c - I.mz * s * cp) * v * dt, -H, H); p.z = clamp(p.z + (-I.mx * s - I.mz * c * cp) * v * dt, -H, H + (w.map.cfg.south ?? 0));
+  const I = p.input, v = I.sprint ? 60 : 14, cp = Math.cos(p.pitch), s = Math.sin(p.yaw), c = Math.cos(p.yaw), oldX = p.x, oldZ = p.z, far = inPocket(p.x), cx = far ? POCKET.x : 0, H = far ? POCKET.half - 14 : w.map.cfg.size / 2 - 5; // у світі Розлому свої межі
+  p.x = clamp(p.x + (I.mx * c - I.mz * s * cp) * v * dt, cx - H, cx + H); p.z = clamp(p.z + (-I.mx * s - I.mz * c * cp) * v * dt, -H, H + (far ? 0 : w.map.cfg.south ?? 0));
   p.y = clamp(p.y + (I.mz * Math.sin(p.pitch) + (I.jump ? 1 : 0) - (I.crouch ? 1 : 0)) * v * dt, Math.max(-0.5, w.map.terrain.height(p.x, p.z)), 400);
   p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = p.prone = false; p.mantle = null; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);
 }

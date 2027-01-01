@@ -1,3 +1,5 @@
+import { POCKET, inPocket } from './breachdata.js';
+import { clamp } from './rng.js';
 // Статичні перешкоди: box {minX,minY,minZ,maxX,maxY,maxZ} або cyl {cyl:true,x,z,r,minY,maxY}.
 const CELL = 8;
 const key = (cx, cz) => (cx + 4096) * 8192 + (cz + 4096);
@@ -35,8 +37,8 @@ export class Colliders {
   move(b, r, h, step, gravity, dt) {
     const near = this.near(b.x, b.z, r + 1);
     b.x += b.vx * dt; b.z += b.vz * dt;
-    const lim = this.terrain.half - 12, far = (this.terrain.south ?? this.terrain.half) - 12;
-    b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(far, b.z));
+    if (inPocket(b.x)) { b.x = clamp(b.x, POCKET.x - POCKET.half + 12, POCKET.x + POCKET.half - 12); b.z = clamp(b.z, POCKET.z - POCKET.half + 12, POCKET.z + POCKET.half - 12); } else { const lim = this.terrain.half - 12, far = (this.terrain.south ?? this.terrain.half) - 12;
+    b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(far, b.z)); }
 
     for (let pass = 0; pass < 2; pass++) for (const c of near) {
       if (c.maxY <= b.y + step || c.minY >= b.y + h) continue;

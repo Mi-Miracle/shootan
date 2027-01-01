@@ -1,3 +1,4 @@
+import { inPocket } from './breachdata.js';
 import { beyond } from './geography.js';
 import { makeAnimal } from './animals.js';
 import { explode, pourFire } from './blasts.js';
@@ -48,7 +49,7 @@ const farFromHome = (world, x, z, r) => !world.homes?.some((h) => Math.hypot(h.x
 const clearAt = (world, x, z, r) => !world.map.col.near(x, z, r).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r));
 /** Вільне місце неподалік гравця. roadside: просто на дорозі, тоді rot іде вздовж неї. */
 export function site(world, p, K = {}) {
-  const r = world.rng, m = world.map, T = m.terrain, [lo, hi] = K.close ? HAPPEN.close : HAPPEN.far;
+  if (inPocket(p.x)) return null; const r = world.rng, m = world.map, T = m.terrain, [lo, hi] = K.close ? HAPPEN.close : HAPPEN.far;
   for (let i = 0; i < 160; i++) {
     const a = r.range(0, TAU), d = r.range(lo, hi), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (m.chunkAt && !m.chunkAt(x, z)) continue;
     if (T.height(x, z) < 1.7 || (m.zone && beyond(x, z, -8)) || T.slope(x, z) > 0.32 || havenAt(m, x, z, HAPPEN.haven) || !farFromHome(world, x, z, HAPPEN.home) || buildingAt(world, x, z) || !world.farFromPlayers(x, z, lo * 0.8)) continue; let rot = r.range(0, TAU);
@@ -114,7 +115,7 @@ function stampede(world, e, p) {
   const r = world.rng, a = Math.atan2(p.z - e.z, p.x - e.x), prey = r.pick(['deer', 'boar', 'horse']), run = (type, back, n) => { for (let i = 0; i < n; i++) { const x = e.x - Math.cos(a) * back + r.range(-7, 7), z = e.z - Math.sin(a) * back + r.range(-7, 7); if (ground(world, x, z) < 1.5 || !clearAt(world, x, z, 0.8)) continue; const b = makeAnimal(world, type, x, z), s = r.range(-14, 14); Object.assign(b, { state: 'flee', timer: r.range(14, 20), tx: p.x + Math.cos(a) * 90 - Math.sin(a) * s, tz: p.z + Math.sin(a) * 90 + Math.cos(a) * s, sense: 3, herd: `ev${e.id}${type}` }); world.animals.push(b); } }; run(prey, 0, r.int(6, 9)); run('wolf', 26, r.int(3, 4));
 }
 function impact(world, e) {
-  explode(world, e.x, e.y + 0.4, e.z, { r: 6, dmg: 90, noise: 220 }, null, 'crash'); put(world, e, 'sputnik', 0, 0, 0, [0.35, 0, 0.5]); const rare = world.rng.chance(HAPPEN.relic) ? [[world.rng.pick(Object.keys(RELICS)), 1]] : []; crate(world, e, 'Відсік супутника', 1.6, 1.5, ['lab', 'garage', 'office'], [4, 6], [['battery', 1], ...rare]); stand(world, e);
+  explode(world, e.x, e.y + 0.4, e.z, { r: 6, dmg: 90, noise: 220 }, null, 'crash'); put(world, e, 'sputnik', 0, 0, 0, [0.35, 0, 0.5]); const rare = world.rng.chance(HAPPEN.relic) ? [[world.rng.pick(Object.keys(RELICS).filter((k) => !RELICS[k].heart)), 1]] : []; crate(world, e, 'Відсік супутника', 1.6, 1.5, ['lab', 'garage', 'office'], [4, 6], [['battery', 1], ...rare]); stand(world, e);
   for (const [a, s] of [[1.4, -1.2], [-1.6, 0.8]]) { const [x, z] = spotOf(e, a, s); pourFire(world, x, ground(world, x, z), z, null); } drawn(world, e, world.rng.int(2, 4)); e.patrol = 110;
 }
 function clash(world, e) { const [a, b] = world.rng.pick([['order', 'free'], ['order', 'free'], ['loner', 'bandit']]), A = spotOf(e, 17), B = spotOf(e, -17); team(world, e, 'a', a, ...A, world.rng.int(3, 4), B); team(world, e, 'b', b, ...B, world.rng.int(3, 4), A); crate(world, e, 'Покинутий ящик', 0, 0, ['military', 'soldier'], [2, 4]); stand(world, e); }

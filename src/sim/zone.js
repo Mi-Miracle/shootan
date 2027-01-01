@@ -81,7 +81,7 @@ export class ZoneMap {
 
     // Будівлі
     for (const s of bin.structs) {
-      const r = makeRng(Math.floor(hash2(s.x * 3, s.z * 3, 11) * 2 ** 31)), b = new Builder(s.type, s.x, T.height(s.x, s.z, true) - (DENS[s.type]?.sink ?? 0), s.z, s.rot);
+      const r = makeRng(Math.floor(hash2(s.x * 3, s.z * 3, 11) * 2 ** 31)), b = new Builder(s.type, s.x, T.height(s.x, s.z, true) - (DENS[s.type]?.sink ?? 0), s.z, s.rot); if (s.opt.kept) b.b.kept = true;
       if (s.type === 'canopy') { gasStation(b, ch); } else if (ZONE_BLOCKS[s.type]) ZONE_BLOCKS[s.type](b, r, s.opt, (x, z) => T.height(...b.rotXZ(x, z)) - b.b.y); else if (s.opt.home) home(b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS), s.opt.home); else TEMPLATES[s.type](b, s.opt.mat ?? r.pick(WALLS), s.opt.roof ?? r.pick(ROOFS));
       for (const p of b.b.props) if (LANDMARK.test(p.type)) p.far = true;
       for (const [px, pz, pr, ph, from = -1] of b.b.posts ?? []) { const [wx, wz] = b.rotXZ(px, pz); ch.cols.push({ cyl: true, x: wx, z: wz, r: pr, minY: b.b.y + from, maxY: b.b.y + ph, mat: 'metal' }); }

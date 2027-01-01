@@ -191,6 +191,8 @@ export const PEOPLE = { sight: 85, active: 190, shout: 55, hp: [90, 125], damage
 export const MATES = { ask: 14, wait: 30, count: 5, ring: 70, mercy: 25, wound: 0.75, head: 95, bleed: 0.45, team: 6, tasks: 5, near: 250, cut: 0.7 };
 export const TASKS = { most: 5, hours: 72, daily: 3 };
 /** Безпечні зони: охорона стріляє по зомбі за reach метрів, хибить кожен третій раз; push: на скільки метрів углиб межа ще відпихає зомбі. */
+/** Пост на КПП: за скільки метрів попереджають і де вже червона межа, скільки секунд на роздуми, як часто перевіряють, стрільба вартових, час ходу стулки й стріли. */
+export const POST = { warn: 32, red: 17, near: 15, grace: 7, leave: 45, again: 14, every: 0.2, reach: 62, aim: [0.8, 1.7], hit: 0.5, damage: [15, 26], gate: 4.5, boom: 1.6 };
 export const HAVEN = { reach: 52, rim: 20, aim: [0.7, 1.5], hit: 0.66, damage: 60, push: 4, scold: 2.5, seen: 230, bank: [10, 7] };
 /**
  * Торгівля в купонах. sell: яку частку ціни дає торговець, buy: скільки просить; [для новачка, для свого]. trust: на скільки купонів наторгувати, щоб стати своїм.

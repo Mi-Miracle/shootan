@@ -11,7 +11,7 @@ import { has } from './survival.js';
  * Друг підіймає (дія raise) або тягне (haul): хто тягне, має p.haul, кого тягнуть, той p.hauled. Рух тут лише в livePlayer: на екрані гравця онлайн нічого не вирішується.
  * Тіло загиблого: зомбі зі станом dead і полем body { who, name, at, rise }: контейнер із його речами, що може встати.
  */
-const FALLS = new Set(['zombie', 'quill', 'bullet', 'player', 'bleed', 'fall', 'crash', 'trap', 'blast', 'flames', 'bolt']); // решта вбиває одразу
+const FALLS = new Set(['zombie', 'quill', 'bullet', 'guard', 'player', 'bleed', 'fall', 'crash', 'trap', 'blast', 'flames', 'bolt']); // решта вбиває одразу
 export const LIMBS = { leg: { key: 'broken', name: 'Зламана нога', tell: 'Зламано ногу, потрібна шина', well: 'Нога зрослася' }, arm: { key: 'arm', name: 'Зламана рука', tell: 'Зламано руку: зброя ходить ходором. Потрібна шина', well: 'Рука зрослася' } };
 
 // ---------- переломи ----------

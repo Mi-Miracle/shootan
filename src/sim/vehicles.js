@@ -189,15 +189,17 @@ export function mountTrouble(v, slot, part, putting) {
 
 /** Чи має двигун радіатор: без нього охолоджує повітря. */
 export const cooled = (type) => slotsOf(type).includes('rad');
+/** spot.own: авто служби на КПП чи базі: ціле, заправлене, замкнене сигналізацією, чий брелок у чергового, а не в гравця. */
 export function makeCar(world, spot, ready) {
   const type = spot.type, v = { uid: world.newId(), type, x: spot.x, z: spot.z, y: world.map.terrain.height(spot.x, spot.z), yaw: spot.yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, susp: [0, 0, 0, 0], slip: 0, speed: 0, steer: 0, spin: 0,
-    hp: ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [], wear: freshWear(), water: ready ? 0.95 : 0.05 + hash2(spot.x, spot.z, 61) * 0.8, oil: ready ? 0.9 : 0.1 + hash2(spot.x, spot.z, 62) * 0.8 };
+    hp: spot.own ? 100 : ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (spot.own ? 0.9 : ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [], wear: freshWear(), water: ready ? 0.95 : 0.05 + hash2(spot.x, spot.z, 61) * 0.8, oil: ready ? 0.9 : 0.1 + hash2(spot.x, spot.z, 62) * 0.8 };
   for (const s of racksOf(type)) v.att[s] = null;
   if (spot.frame) { bareFrame(v); return v; }
   const miss = ready ? [] : ['battery', 'plug', 'wheel1', 'wheel3'].filter(() => world.rng.chance(0.42));
   if (!ready) RARE.forEach(([s, c], i) => { if (hash2(spot.x, spot.z, 40 + i) < c) miss.push(s); }); if (!ready && hash2(spot.x, spot.z, 64) < 0.5) miss.push('spare'); if (!ready) { if (hash2(spot.x, spot.z, 65) < 0.45) miss.push('spare1', 'spare2'); else if (hash2(spot.x, spot.z, 66) < 0.6) miss.push('spare2'); }
   for (const s of slotsOf(type)) v.att[s] = miss.includes(s) ? null : world.make(partFor(s));
   if (v.att.battery && !ready) v.att.battery.charge = Math.round((0.03 + hash2(spot.x, spot.z, 63) * 0.9) * 100) / 100; // покинуте авто: акумулятор міг і сісти
+  if (spot.own) { v.water = v.oil = 1; if (spot.paint) v.paint = { c: spot.paint, art: 'none' }; if (v.att.battery) v.att.battery.charge = 1; v.alarm = { on: true, owner: `own:${spot.own}`, mute: false }; }
   return v;
 }
 

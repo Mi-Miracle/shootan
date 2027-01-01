@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { P, ball, box, cap, cyl, lathe, merge, torus } from './parts.js';
 import { PROPS, letters, propMats } from './props3d.js';
+import { LEAF, boomAt, gateAt } from '../sim/post.js';
+import { GATE } from '../sim/perimeter.js';
 
 /*
  * Периметр Зони й бази «Дитятки-3» і «Дитятки-4»: ворота, дріт, ліхтарі, шлагбаум, купол науковців, гвинтокрил, щогла, намети.
- * Габарити мають збігатися з perimeter.js і bases.js. Перед моделі дивиться на +z. BoomView рухає стріли шлагбаумів: вони лише для очей, колізії не мають.
+ * Габарити мають збігатися з perimeter.js і bases.js. Перед моделі дивиться на +z. BoomView рухає стріли шлагбаумів і відсувну стулку воріт у великій стіні: на КПП їх веде сервер (post.js), на базах стріли лише для очей.
  */
 const H = Math.PI / 2, TAU = Math.PI * 2, ST = '#7d817f', DK = '#24262a', CON = '#94928a', GN = '#4c5a4a', KH = '#535d3c', KH2 = '#424a31', WH = '#d9d8d0', RED = '#a5281f', YL = '#c9a227', BK = '#1d1c18', WARM = '#ffe9b8', COLD = '#eaf2f6';
 const R = (i, s = 0) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -45,6 +47,11 @@ const THINGS = {
   wallsign: () => merge([b('metal', 1.5, 0.95, 0.03, '#b9b6a8', [0, 0.48, 0.015]), ...stripes(1.5, 0.1, 0, 0.035), ...letters('СТІЙ!', 0.26, RED, [0, 0.58, 0.033]), ...letters('ЗАБОРОНЕНА', 0.12, BK, [0, 0.37, 0.033]), ...letters('ЗОНА', 0.12, BK, [0, 0.17, 0.033])]),
   /** Пост на гребені стіни: залізна будка з прожектором. Лицем у Зону. */
   wallpost: () => merge([b('metal', 2.4, 0.14, 1.7, '#5a605c', [0, 0.07, 0]), b('metal', 2, 1.05, 1.3, GN, [0, 0.66, -0.05], undefined, 0.02), b('glass', 1.9, 0.75, 1.2, '#7d938c', [0, 1.55, -0.05]), ...[-1, 1].flatMap((s) => [-1, 1].map((q) => b('metal', 0.08, 0.85, 0.08, '#3e4a3d', [s * 0.95, 1.58, -0.05 + q * 0.6]))), b('metal', 2.4, 0.1, 1.7, '#4a4f4c', [0, 2.03, -0.02], [0.05, 0, 0]), ...lampHead([-0.6, 2.42, 0.45], 0.35, 1.3), ...lampHead([0.6, 2.42, 0.45], 0.35, 1.3), pole(0.03, 0.03, 0.35, ST, 2.05, -0.6, 0.42), pole(0.03, 0.03, 0.35, ST, 2.05, 0.6, 0.42), pole(0.015, 0.008, 2.2, ST, 2.05, 0.9, -0.5), P('glow', ball(0.06, 1), '#a8231c', [0.9, 4.27, -0.5])]),
+  /** Рейка в бетоні, якою їде стулка, 6 м, і двигун, що її тягне. */
+  gaterail: () => merge([b('matte', 6, 0.1, 0.9, CON, [0, 0.01, 0]), ...[-0.1, 0.1].map((z) => b('metal', 6, 0.05, 0.05, '#6b6e6c', [0, 0.08, z]))]),
+  gatemotor: () => merge([b('metal', 1, 1, 0.6, '#c8a13a', [0, 0.55, 0], undefined, 0.02), b('metal', 1.06, 0.08, 0.66, DK, [0, 1.08, 0]), b('matte', 1.2, 0.12, 0.8, CON, [0, 0.03, 0]), P('metal', cyl(0.22, 0.22, 0.12, 18), DK, [0, 0.55, 0.34], [H, 0, 0]), ...stripes(0.9, 0.12, 0.14, 0.31), P('glow', ball(0.07, 2), '#d8841c', [0.3, 1.2, 0]), rod([-0.4, 1.1, 0], [-0.4, 2.2, 0], 0.03, ST)]),
+  /** Естакада: дві колії зі схилами, верх на 0.85 м. */
+  carramp: () => merge([-0.85, 0.85].flatMap((x) => [b('metal', 0.6, 0.07, 5.4, '#6a6f5c', [x, 0.82, 0]), ...[-1, 1].map((s) => b('metal', 0.07, 0.14, 5.4, '#50553f', [x + s * 0.3, 0.84, 0])), ...[-2.5, 0, 2.5].flatMap((z) => [-0.24, 0.24].map((u) => b('metal', 0.08, 0.8, 0.08, '#50553f', [x + u, 0.4, z]))), ...[-1, 1].flatMap((s) => [beam([x - 0.2, 0.02, s * 5.2], [x - 0.2, 0.82, s * 2.7], 0.08, '#50553f'), beam([x + 0.2, 0.02, s * 5.2], [x + 0.2, 0.82, s * 2.7], 0.08, '#50553f'), ...n(7, (i) => b('metal', 0.58, 0.04, 0.12, '#6a6f5c', [x, 0.1 + i * 0.12, s * (5 - i * 0.37)], [s * 0.31, 0, 0]))]), ...stripes(0.6, 0.1, 0.77, 2.72).map((g) => { const m = g.userData.m; g.translate(x, 0, 0); g.userData.m = m; return g; })])),
   hazard: (w, h) => merge(stripes(+w, +h, 0, 0.004)),
   boompost: () => merge([b('metal', 0.38, 1.02, 0.42, '#c8c4b4', [0, 0.51, 0], undefined, 0.02), b('metal', 0.4, 0.05, 0.44, DK, [0, 1.04, 0]), ...[-1, 1].map((s) => b('matte', 0.3, 0.2, 0.006, RED, [0, 0.72, s * 0.213])), b('metal', 0.5, 0.06, 0.55, CON, [0, 0.02, 0]), P('glow', ball(0.055, 2), '#d8841c', [0.1, 1.12, 0])]),
   boomrest: () => merge([pole(0.045, 0.045, 0.9, '#c8c4b4'), ...[-1, 1].map((s) => b('metal', 0.1, 0.2, 0.03, DK, [0, 0.96, s * 0.09])), b('metal', 0.1, 0.04, 0.2, DK, [0, 0.89, 0]), b('metal', 0.3, 0.03, 0.3, CON, [0, 0.015, 0])]),
@@ -78,11 +85,18 @@ Object.assign(PROPS, THINGS);
 export class BoomView {
   constructor(scene, map) { this.scene = scene; this.map = map; this.arms = new Map(); this.geos = {}; }
   arm(w) { const L = w - 0.5; return (this.geos[w] ??= merge([...n(Math.round(L / 0.6), (i, k = Math.round(L / 0.6)) => b('metal', L / k, 0.13, 0.07, i % 2 ? WH : RED, [(i + 0.5) * L / k, 0, 0])), b('metal', 0.8, 0.3, 0.16, DK, [-0.5, 0, 0]), P('metal', cyl(0.07, 0.07, 0.3, 14), DK, [0, 0, 0], [H, 0, 0]), ...[0.35, 0.7].map((k) => P('glow', ball(0.04, 1), '#c8241a', [L * k, 0.09, 0]))])); }
+  /** Стулка головних воріт: їде рейкою вздовж стіни. */
+  leaf(world, cam, dt) {
+    const far = Math.hypot(GATE.x - cam.x, LEAF.z - cam.z) > 900; if (!this.map.zone || far) { if (this.door) this.door.visible = false; return; }
+    if (!this.door) { const m = (this.door = new THREE.Mesh(steelgate(LEAF.w, LEAF.h), propMats)); m.castShadow = m.receiveShadow = true; m.position.set(GATE.x, this.map.terrain.height(GATE.x, LEAF.z) + 0.1, LEAF.z); this.scene.add(m); this.slid = gateAt(world); }
+    this.door.visible = true; const k = gateAt(world); this.slid += Math.max(-dt * 0.4, Math.min(dt * 0.4, k - this.slid)); this.door.position.x = GATE.x + this.slid * LEAF.slide;
+  }
   /** Світ і камера: стріла стоїть, доки поруч хтось є. */
   update(world, cam, dt) {
     const seen = new Set();
     for (const o of this.map.buildings) { const B = o.boom; if (!B || Math.hypot(B.x - cam.x, B.z - cam.z) > 420) continue; seen.add(o); let a = this.arms.get(o); if (!a) { const m = new THREE.Mesh(this.arm(B.w), propMats), g = new THREE.Group(), turn = B.rot * H; m.castShadow = true; m.position.set(-B.w / 2 + 0.2, 1, 0); g.add(m); g.position.set(B.x, B.y, B.z); g.rotation.y = turn; this.scene.add(g); this.arms.set(o, (a = { m, g, k: 0, hold: 0 })); }
-      const near = (q, r) => Math.hypot(q.x - B.x, q.z - B.z) < r && Math.abs((q.y ?? B.y) - B.y) < 6; if ([...world.players.values()].some((p) => near(p, 12)) || world.vehicles.some((v) => near(v, 17) && Math.abs(v.speed ?? 0) > 0.4)) a.hold = 2.5; else a.hold -= dt; a.k = Math.max(0, Math.min(1, a.k + (a.hold > 0 ? dt / 1.6 : -dt / 2.2))); const e = a.k * a.k * (3 - 2 * a.k); a.m.rotation.z = e * 1.44; }
+      if (B.post) { const k = 1 - boomAt(world); a.k += Math.max(-dt * 1.4, Math.min(dt * 1.4, 1 - k - a.k)); a.hold = 0; } const near = (q, r) => Math.hypot(q.x - B.x, q.z - B.z) < r && Math.abs((q.y ?? B.y) - B.y) < 6; if (B.post) { /* піднімає вартовий */ } else if ([...world.players.values()].some((p) => near(p, 12)) || world.vehicles.some((v) => near(v, 17) && Math.abs(v.speed ?? 0) > 0.4)) a.hold = 2.5; else a.hold -= dt; if (!B.post) a.k = Math.max(0, Math.min(1, a.k + (a.hold > 0 ? dt / 1.6 : -dt / 2.2))); const e = a.k * a.k * (3 - 2 * a.k); a.m.rotation.z = e * 1.44; }
+    this.leaf(world, cam, dt);
     for (const [o, a] of this.arms) if (!seen.has(o)) { this.scene.remove(a.g); this.arms.delete(o); }
   }
 }

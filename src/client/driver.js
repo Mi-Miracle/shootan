@@ -12,7 +12,7 @@ const V = () => new THREE.Vector3(), a = V(), t = V(), d = V(), e = V(), n = V()
 export class Driver {
   constructor(p) {
     this.key = Driver.key(p); const g = p.gear, h = (this.h = new Human({ ...dressed(p.she ? { ...BASE, she: 1, tress: 'bob' } : BASE, g), head: 'doll' }, `p${[g.body ?? g.under, g.legs, g.feet].map((q) => q?.item ?? '').join()}`)); this.root = h.root; this.gas = 0; this.brake = 0; this.turn = 0;
-    for (const s of WORN) if (g[s] && !(s === 'under' && g.body)) putOn(h, g[s]); h.glove(gloveOf(g.hands), 0.85); for (const q of h.hands) q.rotation.z = 0; const b = h.b; this.rest = Object.fromEntries(['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'].map((k) => [k, b[k].position.clone()]));
+    for (const s of WORN) if (g[s] && !(s === 'under' && g.body)) putOn(h, g[s]); h.glove(gloveOf(g.hands), 0.85, g.hands); for (const q of h.hands) q.rotation.z = 0; const b = h.b; this.rest = Object.fromEntries(['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'].map((k) => [k, b[k].position.clone()]));
   }
   static key(p) { return WORN.concat('hands').map((s) => (p.gear[s] ? itemKey(p.gear[s]) : '')).join('|') + (p.she ? 'w' : ''); }
   /** Повертає кістку так, щоб її продовження йшло вздовж dir, а вісь згину дивилася вздовж hinge (координати тіла). */

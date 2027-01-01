@@ -4,6 +4,7 @@ import { P, ball, box, cap, cyl, detailed, lathe, merge, mergeGeometries, MATS, 
 import { clamp, hash2, lerp, noise2 } from '../sim/rng.js';
 import { NARROW, slender } from './women.js';
 import { GLOVES, RIGID, WEAR, pattern } from './wardrobe.js';
+import { SOIL, clothOf, fabricOf, gearMats, stamp, wornOf } from './fabric.js';
 import { bumpMap, clothMap, eyeCell, faceMap, hairMap, handJoints, heads, partGeo } from './people.js';
 
 /*
@@ -166,7 +167,7 @@ export const handGeo = (curl, side, tint = null, cell = 0, skin = SKIN) => memo(
     const l = Math.hypot(nx, ny, nz) || 1, fat = tint ? 0.0022 : 0; p.setXYZ(i, (x + (nx / l) * fat) * side, y + (ny / l) * fat, z + (nz / l) * fat); nr.setXYZ(i, (nx / l) * side, ny / l, nz / l); const q = tint ? 0.8 + noise2(y * 190, z * 160 + x * 90, 3) * 0.35 : 1; col.setXYZ(i, c.r * q, c.g * q, c.b * q); if (tint && Math.abs(b + 0.012) < 0.004) col.setXYZ(i, dark.r, dark.g, dark.b);
   }
   if (tint) g.attributes.uv.array.fill(0); if (side < 0) { const x = g.index.array; for (let i = 0; i < x.length; i += 3) { const q = x[i]; x[i] = x[i + 1]; x[i + 1] = q; } }
-  g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.seams = true; return g;
+  g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.seams = true; return stamp(g, 'cotton', 0, SOIL.feet);
 });
 
 const LOOKS = [ // [верх, фасон, штани, волосся, шкіра]
@@ -237,14 +238,14 @@ export const warmCuts = (looks) => { for (const o of looks) { const T = TOPS[o.c
 function skinned(o) {
   const s = bodyOf(o), [top, puff, more] = TOPS[o.cut] ?? TOPS.long, [low, wide] = LEGS[o.leg] ?? LEGS.pants, high = shaft(o), c = new THREE.Color(), out = [];
   const FINE = new Set(['shine', 'denim', 'flora', 'multi', 'quilt', 'yoke', 'panel', 'leaves']), fine = (name, t) => (t && !FINE.has(t[0]) ? memo(`fine${name}`, () => tessellate(partGeo(name), 0.0125)) : partGeo(name));
-  const add = (src, paint, bend) => { const g = src.clone(), p = g.attributes.position, n = g.attributes.normal, col = g.attributes.color; for (let i = 0; i < p.count; i++) { paint(p.getX(i), p.getY(i), p.getZ(i), c); col.setXYZ(i, c.r, c.g, c.b); bend?.(p, n, i); } out.push(g); };
+  const add = (src, paint, bend, kind = 'skin', zone = 0) => { const g = src.clone(), p = g.attributes.position, n = g.attributes.normal, col = g.attributes.color; for (let i = 0; i < p.count; i++) { paint(p.getX(i), p.getY(i), p.getZ(i), c); col.setXYZ(i, c.r, c.g, c.b); bend?.(p, n, i); } stamp(g, kind, zone, kind === 'skin' ? null : zone ? SOIL.legs : SOIL.top); out.push(g); };
   const swell = (k, wave) => (p, n, i) => { const y = p.getY(i), d = k + 0.007 * clamp((1.06 - y) / 0.06, 0, 1) + (wave ? Math.abs(Math.sin(y * 58)) * 0.007 - 0.003 : 0); p.setXYZ(i, p.getX(i) + n.getX(i) * d, y + n.getY(i) * d * 0.4, p.getZ(i) + n.getZ(i) * d); };
-  if (top) add(fine(`${s}.${top}`, o.tp), paintUpper(o), swell(puff, cutFor(o.cut).puff)); if (o.cut !== 'ghillie') add(partGeo(top ? `${s}.${top}.skin` : `${s}.bare`), paintUpper(o, true), top ? (p, n, i) => { const x = p.getX(i), y = p.getY(i), d = -0.013 * clamp((0.24 - Math.abs(x)) / 0.05, 0, 1) * clamp(((Math.abs(x) > 0.1 ? 1.53 : 1.475) - y) / 0.03, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, p.getZ(i) + n.getZ(i) * d); } : null);
-  if (more) { const g = extra(more, o.cut); add(o.fat ? fatten(g, null) : o.she ? slender(g, weights, AXES, o.vest) : g, paintUpper(o)); }
+  if (top) add(fine(`${s}.${top}`, o.tp), paintUpper(o), swell(puff, cutFor(o.cut).puff), o.tf ?? 'cotton'); if (o.cut !== 'ghillie') add(partGeo(top ? `${s}.${top}.skin` : `${s}.bare`), paintUpper(o, true), top ? (p, n, i) => { const x = p.getX(i), y = p.getY(i), d = -0.013 * clamp((0.24 - Math.abs(x)) / 0.05, 0, 1) * clamp(((Math.abs(x) > 0.1 ? 1.53 : 1.475) - y) / 0.03, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, p.getZ(i) + n.getZ(i) * d); } : null);
+  if (more) { const g = extra(more, o.cut); add(o.fat ? fatten(g, null) : o.she ? slender(g, weights, AXES, o.vest) : g, paintUpper(o), null, o.tf ?? 'cotton'); }
   add(fine(`${s}.${low}`, o.pp ?? (high ? ['boot'] : null)), paintLower(o), (p, n, i) => { // халяви: штани заправлено, гомілка обтягнута; пояс ховається під верх
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (y > 0.86) { const d = -0.014 * clamp((y - 0.86) / 0.06, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y, z + n.getZ(i) * d); return; } if (y > high + 0.05 || !high) { if (wide && y < 0.86) { const d = wide * clamp((0.86 - y) * 6, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y, z + n.getZ(i) * d); } return; }
     const sd = x < 0 ? -1 : 1, t = clamp((y - AN[1]) / (KN[1] - AN[1]), 0, 1), ax = sd * lerp(AN[0], KN[0], t), az = lerp(AN[2], KN[2], t) + 0.012 * bump(y, 0.32, 0.14), l = Math.hypot(x - ax, z - az) || 1, R = lerp(0.056, 0.07, clamp((y - 0.1) / 0.2, 0, 1)) + (y > high ? 0.012 : y > high - 0.025 ? 0.005 : 0), r = y > high ? Math.max(l, R) : R; p.setXYZ(i, ax + ((x - ax) / l) * r, y, az + ((z - az) / l) * r);
-  });
+  }, (x, y) => (y < high ? o.sf ?? 'leather' : o.lf ?? 'cotton'), 1);
   if (low === 'shorts') add(partGeo(`${s}.shorts.skin`), paintLower(o, true)); const g = mergeGeometries(out);
   if (o.vest) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), k = clamp((y - 1.02) / 0.06, 0, 1) * clamp((1.48 - y) / 0.05, 0, 1) * clamp((0.2 - Math.abs(p.getX(i))) / 0.03, 0, 1), m = 0.1; if (k && Math.abs(z) > m) p.setZ(i, lerp(z, Math.sign(z) * (m + (Math.abs(z) - m) * 0.3), k)); } } // під жилетом одяг притиснуто
   return g;
@@ -310,8 +311,8 @@ export const boot = (color, sole, kind = 'mid', side = 1, s = 'm') => memo(`b${c
   if (side < 0) { const x = g.index.array; for (let i = 0; i < x.length; i += 3) { const q = x[i]; x[i] = x[i + 1]; x[i + 1] = q; } } g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); g.userData.seams = true; return g;
 });
 
-const BUMP = { map: clothMap, normalMap: bumpMap, normalScale: new THREE.Vector2(1, -1) };
-export const clothMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, ...BUMP }), 'diffuseColor.rgb *= 1.8 + .4 * pN(vObj * vec3(420., 420., 420.));', '.0004 * pN(vObj * 70.) + .0003 * pN(vObj * 330.)');
+// Тканина: clothOf() у fabric.js
+export const clothMat = clothOf('cotton', 1);
 export const skinMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, map: clothMap }), 'diffuseColor.rgb *= 1.9 + .2 * pN(vObj * 300.);', '.00012 * pN(vObj * 420.)');
 export const faceMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, map: faceMap }), 'diffuseColor.rgb *= 1.92 + .16 * pN(vObj * 300.);', '.0001 * pN(vObj * 620.)');
 const eyeMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, map: faceMap }), 'diffuseColor.rgb *= 2.;'), hairMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, map: hairMap, alphaTest: 0.38, side: THREE.DoubleSide });
@@ -327,11 +328,11 @@ export class Human {
     const s = bodyOf(L), id = num(L.head ?? key), all = heads(s, L.gore), face = all[id % all.length], name = `${s}.head${face}`; this.she = !!L.she && !L.fat; this.root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(BONES.map((n) => this.b[n]));
     const wear = (geo, mat) => { geo.userData.seams = true; const q = new THREE.SkinnedMesh(geo, mat); this.root.add(q); q.bind(skeleton); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; return q; }, add = (geo, mat, bone) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; this.b[bone].add(q); return q; };
     const tone = `${L.skin}${L.hair}${L.seed}${!!L.shave}`, style = this.she ? STYLE[L.tress ?? 'plait'] : L.hair ? `short0${1 + (id >>> 3) % (L.hat ? 2 : 4)}` : null;
-    this.body = wear(memo(`${s}${key}${L.skin}${L.vest ? 'v' : ''}`, () => skinned(L)), clothMat); this.headMesh = wear(memo(`${name}${tone}`, () => headGeo(L, name)), faceMat); this.hair = wear(memo(`hair${name}${style}${tone}${!!L.hat}`, () => hairGeo(L, s, face, style)), hairMat); this.eyes = wear(eyeGeo(name, L.gore ? 'ice' : ['brown', 'blue', 'green', 'grey', 'darkbrown'][id % 5], L.gore ? '#cfc79c' : '#f4f1ec'), eyeMat); this.eyes.castShadow = this.hair.receiveShadow = false;
+    this.body = wear(memo(`${s}${key}${L.skin}${L.vest ? 'v' : ''}`, () => skinned(L)), clothOf('cotton', ...(L.worn ?? [2, 2, 2]))); this.headMesh = wear(memo(`${name}${tone}`, () => headGeo(L, name)), faceMat); this.hair = wear(memo(`hair${name}${style}${tone}${!!L.hat}`, () => hairGeo(L, s, face, style)), hairMat); this.eyes = wear(eyeGeo(name, L.gore ? 'ice' : ['brown', 'blue', 'green', 'grey', 'darkbrown'][id % 5], L.gore ? '#cfc79c' : '#f4f1ec'), eyeMat); this.eyes.castShadow = this.hair.receiveShadow = false;
     if (this.she) this.root.scale.set(0.94, 0.955, 0.94);
     if (!L.gore) { this.lids = add(memo(`lids${L.skin}`, () => merge([-1, 1].map((q) => P('matte', ball(ER * 1.12, 3), C(L.skin).multiplyScalar(0.86).getStyle(), [q * EYE[0], EYE[1], EYE[2]])))), MATS, 'head'); this.lids.visible = false; } // повіки, якими кліпають
     this.tone = L.gore ? '#'.concat(C(L.skin).lerp(BLOOD, 0.35).multiplyScalar(0.6).getHexString()) : L.skin; this.hands = ['L', 'R'].map((q) => { const o = add(handGeo(L.gore ? 0.45 : 0.3, q === 'L' ? -1 : 1, null, 0, this.tone), skinMat, `hand${q}`); o.rotation.z = q === 'L' ? -0.28 : 0.28; return o; });
-    this.shoes = ['L', 'R'].map((q) => add(boot(L.shoes ?? '#2b2622', L.sole ?? '#15130f', L.boot ?? 'low', q === 'L' ? -1 : 1, s), clothMat, `foot${q}`));
+    this.shoes = ['L', 'R'].map((q) => add(boot(L.shoes ?? '#2b2622', L.sole ?? '#15130f', L.boot ?? 'low', q === 'L' ? -1 : 1, s), clothOf(L.sf ?? 'leather', L.worn?.[2] ?? 2), `foot${q}`));
   }
   /** Живе тіло стоїть не нерухомо: дихає, переносить вагу, кліпає, роззирається. arms: чи вільні руки (їх поза вже задана). */
   alive(t, arms = null) {
@@ -341,7 +342,7 @@ export class Human {
     if (this.lids) this.lids.visible = (t * 0.27 + Math.sin(t * 0.13)) % 1 < 0.035;
   }
   /** Рукавички: та сама кисть, пофарбована. */
-  glove(color, curl = 0.3) { if (color || curl !== 0.3) this.hands.forEach((q, i) => { q.geometry = handGeo(curl, i ? 1 : -1, color, 0, this.tone); q.material = color ? clothMat : skinMat; }); }
+  glove(color, curl = 0.3, it = this.mitt) { this.mitt = it; if (color || curl !== 0.3) this.hands.forEach((q, i) => { q.geometry = handGeo(curl, i ? 1 : -1, color, 0, this.tone); q.material = color ? clothOf(fabricOf(it?.item, 'leather'), wornOf(it)) : skinMat; }); }
   attach(obj, bone, abs = null) { if (abs) { const o = B[bone][1]; obj.position.set(abs[0] - o[0], abs[1] - o[1], abs[2] - o[2]); } this.b[bone].add(obj); return obj; }
 }
 
@@ -351,20 +352,21 @@ export const zombieLook = (i, fat = false) => { const l = LOOKS[i % LOOKS.length
 export const wearBone = (id) => RIGID[id]?.[0];
 const SNUG = new Set(['beanie', 'cap', 'bandana', 'panama', 'beret', 'tankhelmet', 'mask', 'strawhat', 'hunthat', 'taccap']); // сидять поверх волосся
 /** Річ на кістці: група сіток. */
-export function wearMesh(id) {
-  const g = new THREE.Group(); for (const [geo, mat] of memo(`w${id}`, () => RIGID[id][1]())) { const q = new THREE.Mesh(geo, mat === 'cloth' ? clothMat : MATS); q.castShadow = true; g.add(q); } if (SNUG.has(id)) { g.scale.set(1.085, 1.15, 1.085); g.position.y = -0.0135; } return g;
+export function wearMesh(id, level = 0) {
+  const hardKind = fabricOf(id, 'cordura'), soft = fabricOf(id); // ремінці шолома й обвіс пластикові
+  const g = new THREE.Group(); for (const [geo, mat] of memo(`w${id}`, () => RIGID[id][1]())) { const q = new THREE.Mesh(geo, mat === 'cloth' ? clothOf(soft, level) : gearMats(hardKind === 'shell' ? 'rubber' : hardKind, level)); q.castShadow = true; g.add(q); } if (SNUG.has(id)) { g.scale.set(1.085, 1.15, 1.085); g.position.y = -0.0135; } return g;
 }
 /** Вигляд тіла з того, що вдягнено. base: що під одягом. */
-export const dressed = (base, gear) => { const look = { ...base }; for (const g of [gear.body ?? gear.under, gear.legs, gear.feet]) Object.assign(look, WEAR[g?.item]); look.hat = !!gear.head; look.vest = !!gear.vest; return look; };
+export const dressed = (base, gear) => { const look = { ...base }; const on = [gear.body ?? gear.under, gear.legs, gear.feet]; for (const g of on) Object.assign(look, WEAR[g?.item]); look.worn = on.map((g) => (g ? wornOf(g) : base.gore ? 2 : 1)); ['tf', 'lf', 'sf'].forEach((k, i) => { look[k] = fabricOf(on[i]?.item, i > 1 ? 'leather' : 'cotton'); }); look.hat = !!gear.head; look.vest = !!gear.vest; return look; };
 export const gloveOf = (it) => (it ? GLOVES[it.item] ?? '#94713f' : null);
 /** Складений одяг для землі й іконок. */
 export const foldedGeo = (id) => memo(`f${id}`, () => {
   const w = WEAR[id], short = w?.leg === 'shorts' || w?.cut === 'tee';
-  if (w?.shoes) { const g = boot(w.shoes, w.sole ?? '#15130f', w.boot), a = g.clone().translate(-0.062, 0.085, 0), b = g.clone().rotateY(0.15).translate(0.062, 0.085, 0.01); return { geo: [a, b], mat: clothMat }; }
+  if (w?.shoes) { const g = boot(w.shoes, w.sole ?? '#15130f', w.boot), a = g.clone().translate(-0.062, 0.085, 0), b = g.clone().rotateY(0.15).translate(0.062, 0.085, 0.01); return { geo: [a, b], mat: 'leather' }; }
   const c = C(w?.top ?? w?.pants ?? '#8a6f42'), glove = GLOVES[id];
-  if (glove) { const g = handGeo(0.12, 1, glove).clone(); return { geo: [g.clone().rotateZ(Math.PI / 2).rotateY(0.3).translate(-0.05, 0.03, -0.05), g.clone().rotateZ(Math.PI / 2).rotateY(-0.2).translate(-0.05, 0.045, 0.05)], mat: clothMat }; }
+  if (glove) { const g = handGeo(0.12, 1, glove).clone(); return { geo: [g.clone().rotateZ(Math.PI / 2).rotateY(0.3).translate(-0.05, 0.03, -0.05), g.clone().rotateZ(Math.PI / 2).rotateY(-0.2).translate(-0.05, 0.045, 0.05)], mat: 'leather' }; }
   const pants = !!w?.pants, W = pants ? 0.13 : 0.18;
   const f = (x, y, z) => { let d = 9; for (let i = 0; i < (pants ? 3 : 4) - (short ? 1 : 0) + (w?.cut === 'puffer' ? 1 : 0); i++) d = smin(d, rbox(x + Math.sin(i * 2.3) * 0.008, y, z, [0, 0.02 + i * 0.027, Math.sin(i * 3.1) * 0.008], [W, 0.0145, 0.14], 0.013), 0.006); if (!pants) d = smin(d, Math.max(Math.abs(Math.hypot(x, (z + 0.1) * 1.2) - 0.05) - 0.012, Math.abs(y - (short ? 0.085 : 0.112)) - 0.02), 0.02); return d + fold(x * 1.4, z * 1.3, y) * 0.8; };
-  return { geo: [mesh(f, [-0.22, -0.01, -0.19], [0.22, 0.19, 0.19], 0.0085, (x, y, z, q) => { q.copy(c); pattern(pants ? w.pp : w?.tp, x * 1.05, pants ? 0.62 + z * 1.6 : 1.27 - z * 1.05, pants ? y : -0.09, q); q.multiplyScalar(0.75 + noise2(x * 55, z * 55 + y * 30, 3) * 0.45); if (Math.abs(x) < 0.004 && z < 0 && !pants) q.multiplyScalar(0.4); })], mat: clothMat };
+  return { geo: [mesh(f, [-0.22, -0.01, -0.19], [0.22, 0.19, 0.19], 0.0085, (x, y, z, q) => { q.copy(c); pattern(pants ? w.pp : w?.tp, x * 1.05, pants ? 0.62 + z * 1.6 : 1.27 - z * 1.05, pants ? y : -0.09, q); q.multiplyScalar(0.75 + noise2(x * 55, z * 55 + y * 30, 3) * 0.45); if (Math.abs(x) < 0.004 && z < 0 && !pants) q.multiplyScalar(0.4); })], mat: 'cotton' };
 });
 export { WEAR, hash2, lerp, lathe };

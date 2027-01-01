@@ -35,9 +35,10 @@ export function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+  const rim = g.attributes.rim?.array;
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
   const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  for (let i = 0; i < n; i++) { const q = rim ? rim[i] : 1; a.set([c.r * q, c.g * q, c.b * q], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.userData.m = m;
   return g;
 }

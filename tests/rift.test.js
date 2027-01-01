@@ -16,6 +16,7 @@ const all = (w) => nestsNear(w, 0, 0, 1000, true).flatMap((q) => q.list);
 const stand = (p, x, y, z) => Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0, grounded: true, landing: 0 });
 /** Зсув потрібного виду: міняємо номер заграви, доки не знайдеться. */
 function rift(w, kind, pick = () => true) { for (let n = 0; n < 40; n++) { w.storm.n = n; w.riftCache = null; w.storm.n = n; const a = all(w).find((q) => q.kind === kind && pick(q)); if (a) return a; } throw new Error(`нема ${kind}`); }
+const hurl = (w, a) => w.stones.push({ id: 9998, x: a.x, y: a.y + 0.3, z: a.z, vx: 0, vy: 0, vz: 0, grounded: true, t: 0, hits: 0 });
 const said = (w, re) => w.drainEvents().some((e) => e.type === 'say' && re.test(e.text));
 
 test('Зсуви: сталі для зерна, на суші, не біля сіл, після заграви інші', () => {
@@ -36,11 +37,10 @@ test('Паморозь студить, німе коло забирає сили
   a = rift(w, 'hush'); stand(p, a.x, a.y, a.z); p.stamina = 100; run(w, 2); assert.ok(p.stamina < 60); w.noise(p.x, p.z, 50, p); assert.ok(p.loud < 6);
   a = rift(w, 'lift'); stand(p, a.x + 0.5, a.y, a.z); p.hp = 100; let top = 0; run(w, 1, () => { top = Math.max(top, p.y - a.y); }); assert.ok(top > 2, `висота ${top}`);
 });
-test('Камертон гуде біля знахідки й виводить її, футляр не пускає промені', () => {
-  const [w, p] = fresh(), a = rift(w, 'frost', (q) => q.find?.item === 'frostbead'); p.gear.carry = w.make('tuner'); p.held = null; stand(p, a.find.x + 15, a.y, a.find.z); run(w, 0.5); const far = p.hum; assert.ok(far > 0);
-  stand(p, a.find.x + 6, a.y, a.find.z); run(w, 0.5); assert.ok(p.hum > far); stand(p, a.find.x + 1, a.y, a.find.z); run(w, 0.5);
+test('Камінець виганяє знахідку зі зсуву, футляр не пускає промені', () => {
+  const [w, p] = fresh(), a = rift(w, 'frost', (q) => q.find?.item === 'frostbead'); p.held = null; stand(p, a.find.x + 1, a.y, a.find.z); run(w, 0.5); assert.ok(!w.riftTaken.has(a.id), 'сама не виходить'); stand(p, a.x + 9, a.y, a.z); hurl(w, a); run(w, 0.5);
   const l = [...w.loot.values()].find((q) => q.it.item === 'frostbead'); assert.ok(l, 'з\'явилася'); assert.ok(w.riftTaken.has(a.id));
-  run(w, 1); assert.equal([...w.loot.values()].filter((q) => q.it.item === 'frostbead').length, 1); p.gear.carry = null; w.action(1, { type: 'take', uid: l.it.uid }); run(w, 0.5); assert.equal(p.gift.bleed, 1, 'у кишені не діє'); assert.ok(p.gift.cold > 0 && p.gift.speed < 1, 'але студить і сковує');
+  run(w, 1); assert.equal([...w.loot.values()].filter((q) => q.it.item === 'frostbead').length, 1); p.gear.carry = null; stand(p, l.x + 0.8, a.y, l.z); w.action(1, { type: 'take', uid: l.it.uid }); stand(p, a.x + 9, a.y, a.z); run(w, 0.5); assert.equal(p.gift.bleed, 1, 'у кишені не діє'); assert.ok(p.gift.cold > 0 && p.gift.speed < 1, 'але студить і сковує');
   p.gear.waist = w.make('leadbelt'); p.gear.waist.att.activator = w.make('spark2'); const on = p.gear.waist.att.activator; w.action(1, { type: 'put', uid: l.it.uid, to: { kind: 'cargo', owner: on.uid, cx: 0, cy: 0 } }); run(w, 0.5); assert.ok(p.gift.bleed < 1 && p.gift.rad > 0, 'в активаторі діє');
   const c = w.make('leadcase'); assert.ok(c.cargo); w.dropNear(p, c); w.action(1, { type: 'put', uid: l.it.uid, to: { kind: 'cargo', owner: c.uid, cx: 0, cy: 0 } }); assert.equal(c.cargo[0]?.item, 'frostbead'); run(w, 0.5); assert.equal(p.gift.bleed, 1); assert.equal(p.gift.rad, 0);
 });
@@ -53,11 +53,12 @@ test('Нові зсуви: яма палить, гніт тягне, калюж�
   a = rift(w, 'burn'); p.gear.carry = null; p.held = null; w.stow(p, w.make('tossbolt', 3)); stand(p, a.x + 7, a.y, a.z); w.setInput(1, { yaw: Math.PI / 2, pitch: -0.5 }); run(w, 0.2); w.action(1, { type: 'throw' }); run(w, 1.2); assert.ok(w.spent.get(a.id) > w.ticks, 'болт розрядив'); assert.ok([...w.loot.values()].some((l) => l.it.item === 'tossbolt'), 'болт лежить');
   run(w, 1.2); stand(p, a.x, a.y, a.z); p.hp = 100; run(w, 2); assert.ok(p.hp > 99, 'можна пройти');
 });
-test('Знахідки: у кожної є добре й погане, діють за місткістю активатора, рідкісні бере не кожен детектор', () => {
+test('Знахідки: у кожної є добре й погане, діють за місткістю активатора, рідкісну дістає лише болт', () => {
   for (const id of Object.keys(RELICS)) { const t = traits(id); assert.ok(t.some((q) => q[1]) && (t.some((q) => !q[1]) || RELICS[id].rad > 0), id); assert.ok(t.every((q) => q[0] && !q[0].includes('#')), id); }
   for (const r of Object.values(RIFTS)) assert.ok(RELICS[r.find] && RELICS[r.rare].rare);
   const [w, p] = fresh(); p.gear.waist = w.make('tacbelt'); const A = (p.gear.waist.att.activator = w.make('spark1')); putInCargo(A, w.make('worldweight'), 0, 0); assert.equal(findSpace(A, w.make('suncore')), null); run(w, 0.5); assert.equal(p.gift.hurt, 0.5); assert.ok(p.gift.speed < 1);
-  const a = rift(w, 'lift', (q) => q.find?.item === 'skyfeather'); p.gear.carry = w.make('tuner'); stand(p, a.find.x + 1, a.y, a.find.z); p.hp = 100; p.fieldIn = 0; w.step(TICK); assert.ok(!w.riftTaken.has(a.id)); p.gear.carry = w.make('oracle'); stand(p, a.find.x + 1, a.y, a.find.z); p.fieldIn = 0; w.step(TICK); assert.ok(w.riftTaken.has(a.id)); assert.ok(p.scan.list.length);
+  const a = rift(w, 'lift', (q) => q.find?.item === 'skyfeather'); stand(p, a.x + 9, a.y, a.z); p.hp = 100; w.drainEvents(); hurl(w, a); run(w, 0.4); assert.ok(!w.riftTaken.has(a.id)); assert.ok(said(w, /кинь болт/)); w.stones = []; w.spent.clear();
+  const l = w.placeLoot(w.make('tossbolt'), a.x, a.y + 4, a.z); Object.assign(l, { y: a.y + 3, fly: true, vx: 0, vy: 0, vz: 0 }); run(w, 0.4); assert.ok(w.riftTaken.has(a.id), 'болт дістає рідкісну'); assert.ok([...w.loot.values()].some((q) => q.it.item === 'skyfeather'));
 });
 test('Радіація: набирається у гнізді, маска зменшує, йодар виводить, багато шкодить', () => {
   const [w, p] = fresh(), q = nestsNear(w, 0, 0, 1000, true)[0]; const clean = w.map.places.find((o) => o.kind === 'village'); assert.equal(fieldAt(w, clean.x, clean.z), 0);

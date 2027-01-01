@@ -4,7 +4,7 @@
  * Гола (у руках, кишені, сумці, без контейнера й активатора) шкодить: одні обпікають променями (raw, у RAW рази дужче), інші псують тіло (curse, без променів).
  * Множники: bleed, wind, quiet, fall, thirst, hunger, hurt (удари зомбі й звірів), speed, seen (як далеко видно), jump, ward (шкода від зсувів).
  * Додається за секунду: heal, blood, cold (скільки тепла забирає, мінус гріє), sink (скільки радіації вбирає).
- * rare: камертон і «Маячок» таких не беруть.
+ * rare: зі зсуву таку виганяє лише болт, камінця замало.
  */
 const R = (name, rad, gift, rare = false) => ({ name, kind: 'find', size: [1, 1], rad, gift, rare });
 export const RELICS = {
@@ -41,9 +41,5 @@ export const traits = (id, of = RELICS[id].gift) => Object.entries(of).map(([k, 
   const add = ['heal', 'blood', 'sink', 'cold'].includes(k), good = add ? (k === 'cold' ? v < 0 : v > 0) : MORE.has(k) ? v > 1 : v < 1, p = Math.round((v - 1) * 100);
   return [WORDS[k][good ? 0 : 1].replace('#', `${p > 0 ? '+' : '−'}${Math.abs(p)}%`), good];
 }).sort((a, b) => b[1] - a[1]);
-// Шукачі: hear метрів, reveal: зблизька виводить на світло, rare: чи бере рідкісні, screen: чи малює, rifts: чи показує самі зсуви
-export const SEEKERS = {
-  tuner: { hear: 38, reveal: 2.4, rare: false }, beeper: { hear: 30, reveal: 2, rare: false }, seeker: { hear: 45, reveal: 2.4, rare: true, screen: true }, oracle: { hear: 60, reveal: 3, rare: true, screen: true, rifts: true },
-};
 /** Чим шкодить гола знахідка: рядок для опису. */
 export const harm = (id) => (RELICS[id].raw ? 'сильно фонить' : traits(id, RELICS[id].curse).map(([t]) => t[0].toLowerCase() + t.slice(1)).join(', '));

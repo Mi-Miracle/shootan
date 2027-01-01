@@ -17,6 +17,7 @@ import { LORE, deft, knows } from './sundries.js';
 import { digStash, finishDig, readNote } from './stash.js';
 import { hurtAnimal, SPECIES, spawnAnimals, stepAnimal } from './animals.js';
 import { combos, inHands, isCloth, nearItems } from './combine.js';
+import { GONE_SCAN, SCANNERS } from './scanners.js';
 import { GONE_WEAR, batter, firmness, guardOf, struck, wornList, wornStats } from './wear.js';
 import { finishPaint, openPaint, startPaint } from './paints.js';
 import { gunner, portOf, steering } from './gunport.js';
@@ -552,7 +553,7 @@ export class World {
     if (d.kind === 'light') return this.lightTorch(p, it);
     if (it.item === 'alarm') return tweak(this, p, it, it.wait > 0 || it.ring > 0 ? 'off' : 'set', it.set ?? GADGET.alarm[1]);
     if (it.item === 'harmonica') return tweak(this, p, it, 'play'); if (METERS[it.item]) return tweak(this, p, it, 'power'); if (it.item === 'snare') return setSnare(this, p, f); if (TRAPS[it.item]) return setTrapDown(this, p, f); if (it.item === 'fishtrap') return setTrap(this, p, f);
-    if (['tuner', 'rod', 'spinrod'].includes(it.item)) { if (p.gear.carry !== it) return this.put(p, uid, { kind: 'gear', slot: 'carry' }); this.say(p, it.item !== 'tuner' ? 'Стань біля води, глянь на неї й тисни E' : 'Іди поволі й слухай: що ближче знахідка, то гучніше гуде'); return; }
+    if (['cricket', 'vane', 'helm', 'rod', 'spinrod'].includes(it.item)) { if (p.gear.carry !== it) return this.put(p, uid, { kind: 'gear', slot: 'carry' }); this.say(p, !SCANNERS[it.item] ? 'Стань біля води, глянь на неї й тисни E' : it.item === 'cricket' ? 'Іди й слухай: що ближче Серце, то частіше пищить' : 'Дивись на екран: він веде до Серця'); return; }
     if (d.kind === 'find') { this.say(p, 'Діє сама, поки лежить у кишені'); return; }
     if (d.sparks) return tweak(this, p, it, 'flick');
     if (d.view || d.blast) { if (p.gear.carry !== it) return this.put(p, uid, { kind: 'gear', slot: 'carry' }); this.say(p, d.view ? 'Тримай ПКМ, щоб дивитися' : 'T: кинути'); return; }
@@ -1459,12 +1460,12 @@ export class World {
     const players = [...this.players.values()].concat([...this.away.values()]).map(({ input, action, mantle, queue, turns, mute, ack, asleep, ...p }) => p);
     const zone = this.life?.save();
     const bodies = keepBodies(this), boxes = [...this.boxes.values()].filter((b) => b.mine || this.time - b.t < LOOT.boxHours);
-    return { v: 10, dug: 3, hills: 2, doors: [...this.doors], mended: [...this.mended], bodies, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, breach: this.breach ?? null, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, wires: this.wires, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, yearAt: this.yearAt ?? 0, rides: this.rides, pads: this.pads, yards: this.yards, trains: this.trains.map(({ live, crew, ...t }) => t), fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, coast: 0, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 11, dug: 3, hills: 2, doors: [...this.doors], mended: [...this.mended], bodies, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, breach: this.breach ?? null, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, wires: this.wires, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, yearAt: this.yearAt ?? 0, rides: this.rides, pads: this.pads, yards: this.yards, trains: this.trains.map(({ live, crew, ...t }) => t), fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, coast: 0, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   /** Збереження до магазинів і хвороб: кожна зброя дістає свій магазин, стара «хвороба» стає отруєнням. */
   upgrade(data) {
-    if (data.v < 10) this.renameWear(data); if (data.v < 9) this.rearm(data);
+    if (data.v < 11) this.renameScan(data); if (data.v < 10) this.renameWear(data); if (data.v < 9) this.rearm(data);
     this.nextId = Math.max(data.nextId, this.nextId);
     const old = data.v < 6, fix = (it) => { if (!it) return; legacyRod(this, it); if (ITEMS[it.item].cap) it.ammo ??= 0; if (old && fed(it.item)) { it.att ??= {}; const m = it.att.mag; if (!m || !fitsAtt(it, 'mag', m)) it.att.mag = this.make(magFor(it.item)); it.att.mag.ammo ??= 0; it.ammo = Math.min(it.ammo ?? 0, weaponStats(it).mag); } const d = ITEMS[it.item]; if (d.kind === 'weapon' || d.hp) it.cond ??= 100; if (Array.isArray(d.att)) it.att ??= {}; if (d.cargo) it.cargo ??= []; if (it.item === 'radio') tune(it); for (const c of [...it.cargo ?? [], ...Object.values(it.att ?? {})]) fix(c); };
     for (const p of data.players) { for (const g of Object.values(p.gear)) fix(g); if (p.sick > 0) p.ills = { poison: p.sick * 0.6 }; delete p.sick; }
@@ -1493,6 +1494,8 @@ export class World {
     for (const p of data.players) own(p, p.spill ??= []); for (const v of [...data.vehicles, ...data.bodies ?? [], ...data.boxes ?? []]) { const out = []; own(v, out); if (v.cargo) { this.repack(v, out); this.fitIn(v, out); } }
     for (const [k, q] of Object.entries(data)) if (!['players', 'vehicles', 'bodies', 'boxes', 'loot'].includes(k)) own(q, []); for (const l of [...data.loot]) { const out = []; own(l, out); for (const it of out) data.loot.push({ it, id: it.uid, x: l.x, y: l.y, z: l.z, rot: 0, spot: -1 }); }
   }
+  /** Збереження до сканерів Сердець: замість прибраних детекторів артефактів лежать сканери того самого розміру. */
+  renameScan(o) { if (!o || typeof o !== 'object') return; if (!Array.isArray(o) && typeof o.item === 'string' && GONE_SCAN[o.item]) o.item = GONE_SCAN[o.item]; for (const q of Object.values(o)) if (q && typeof q === 'object') this.renameScan(q); }
   /** Одяг і модулі, яких більше немає, стають найближчою заміною. */
   renameWear(o) { if (!o || typeof o !== 'object') return; if (!Array.isArray(o) && typeof o.item === 'string' && GONE_WEAR[o.item]) o.item = GONE_WEAR[o.item]; for (const q of Object.values(o)) if (q && typeof q === 'object') this.renameWear(q); }
   /** Збереження до класів одягу: модулі без гнізда переходять на іншу вдягнену річ або в сумку, вміст прибраних кишень теж, светр із сорочки стає кофтою. */
@@ -1543,7 +1546,7 @@ export class World {
   }
   load(data) {
     if (data?.v === 3) data = { ...data, v: 4, broken: [] }; // збереження до фізики руйнувань
-    if (![4, 5, 6, 7, 8, 9, 10].includes(data?.v) || data.seed !== this.map.cfg.seed) return false;
+    if (![4, 5, 6, 7, 8, 9, 10, 11].includes(data?.v) || data.seed !== this.map.cfg.seed) return false;
     data = lift(this, data); this.breach = data.breach ?? null; this.map.pocket = this.breach?.n ?? 0; this.beds = data.beds ?? []; this.upgrade(data); this.picked = new Map(data.picked ?? []); this.boxes = new Map((data.boxes ?? []).map((b) => [b.box, b]));
     for (const v of data.vehicles) v.wear ??= freshWear();
     this.labs = data.labs ?? {}; const moved = !data.labs ? ['lab', 'sarcophagus', 'gallery', 'reactor', ...DUG] : (data.dug ?? 0) < 1 ? DUG : []; if (this.life && (data.dug ?? 0) < 3) { const cells = new Set((data.dug ?? 0) === 2 ? [] : this.map.plan.structs.filter((s) => moved.includes(s.type)).map((s) => this.map.index(s.x, s.z))); for (const c of (data.dug ?? 0) < 2 ? ringCells(this.map) : []) cells.add(c); for (const c of baseCells(this.map)) cells.add(c); const old = (id) => !cells.has(Math.floor(id / 16384)); data = { ...data, broken: data.broken.filter(old), doors: data.doors?.filter(([id]) => old(id)), mended: data.mended?.filter(([id]) => old(id)), zone: { ...data.zone, taken: data.zone.taken.filter(([id]) => old(id)) } }; this.picked = new Map([...this.picked].filter(([id]) => typeof id !== 'number' || old(id))); for (const id of this.boxes.keys()) if (!old(id)) this.boxes.delete(id); } /* там, де тепер лабораторії, номери речей зсунулися */ if (this.life) this.life.load(data.zone); const park = this.life && (data.dug ?? 0) < 3;

@@ -25,11 +25,11 @@ export class Sound {
     const c = this.ctx; if (!c) return; this.hums ??= {}; let h = this.hums[name]; if (!h) { if (!vol) return; const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = o2.type = type; f.type = 'lowpass'; f.frequency.value = 1500; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(this.to); o.start(); o2.start(); h = this.hums[name] = { o, o2, g }; }
     const t = c.currentTime; h.o.frequency.setTargetAtTime(freq, t, 0.08); h.o2.frequency.setTargetAtTime(freq * 1.006 + 1.5, t, 0.08); h.g.gain.setTargetAtTime(vol, t, 0.12);
   }
-  /** Зсуви довкола, камертон у руках, дозиметр і заграва. near: { frost, static, hush, lift } 0..1; geiger: клацань за секунду, null: вимкнений. */
-  rifts(near, tuner, geiger, storm, dt, hushed, beep = null) {
+  /** Зсуви довкола, сканер у руках, дозиметр і заграва. near: { frost, static, hush, lift } 0..1; geiger: клацань за секунду, null: вимкнений. */
+  rifts(near, geiger, storm, dt, hushed, beep = null) {
     if (!this.ctx) return; const T = performance.now() / 1000; this.hum('frost', 1180 + Math.sin(T * 0.7) * 60, near.frost ** 2 * 0.012); this.hum('static', 100 + Math.sin(T * 11) * 2, near.static ** 2 * 0.035, 'sawtooth'); this.hum('lift', 66 + Math.sin(T * 1.7) * 9, near.lift ** 2 * 0.09, 'triangle'); this.hum('burn', 74 + Math.sin(T * 5.3) * 6, near.burn ** 2 * 0.06, 'sawtooth'); this.hum('press', 31 + Math.sin(T * 0.8) * 2, near.press ** 2 * 0.16, 'square'); this.hum('echo', 620 + Math.sin(T * 0.43) * 190, near.echo ** 2 * 0.014, 'triangle'); if (Math.random() < near.acid * dt * 7) this.tone(0.09, 160 + Math.random() * 180, 420, 0.09 * near.acid, { top: 1200 });
-    if (beep) { this.beepIn = (this.beepIn ?? 0) - dt; if (this.beepIn <= 0) { this.beepIn = 1.15 - beep.k; this.tone(0.05, beep.f, beep.f, 0.05 + beep.k * 0.05, { type: 'square', top: 5000 }); } }
-    this.hum('tuner', 392 + tuner * 262, tuner ** 1.5 * 0.075); this.hum('tuner2', (392 + tuner * 262) * 2.76, tuner ** 2 * 0.018); this.hum('storm', 46 + Math.sin(T * 0.9) * 5, storm * 0.16, 'sawtooth'); this.hum('storm2', 233 + Math.sin(T * 0.31) * 31, storm ** 2 * 0.03, 'triangle');
+    if (beep) { this.beepIn = (this.beepIn ?? 0) - dt; if (this.beepIn <= 0) { this.beepIn = 1.9 - beep.k * 1.8; this.tone(0.05, beep.f, beep.f, 0.05 + beep.k * 0.05, { type: 'square', top: 5000 }); } }
+    this.hum('storm', 46 + Math.sin(T * 0.9) * 5, storm * 0.16, 'sawtooth'); this.hum('storm2', 233 + Math.sin(T * 0.31) * 31, storm ** 2 * 0.03, 'triangle');
     if (Math.random() < near.static * dt * 9) this.hiss(0.03, 5200, 0.1 * near.static, { type: 'highpass' }); if (geiger !== null && Math.random() < geiger * dt) this.hiss(0.007, 3600, 0.16, { type: 'bandpass', q: 1.4 }); if (storm > 0.5 && Math.random() < dt * 0.35) this.hiss(2.6, 240, 0.4 * storm, { end: 70 });
     if (this.hushed !== hushed) { this.hushed = hushed; this.out.gain.setTargetAtTime(this.volume * (hushed ? 0.1 : 1), this.ctx.currentTime, 0.25); }
   }

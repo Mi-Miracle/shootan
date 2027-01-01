@@ -49,6 +49,6 @@ test('старе збереження: прибране замінено, зай
   s.loot.push({ id: 'xl', it: mk('gunbelt', { att: {} }), x: p.x, y: 0, z: p.z, rot: 0, spot: -1 });
   const w2 = new World({ map, seed: 9 }); assert.ok(w2.load(s)); const g = w2.players.get('p').gear, all = JSON.stringify([g, w2.lost, [...w2.loot.values()]].map((o) => o), (k, v) => v);
   for (const a of Object.keys(GONE_WEAR)) assert.ok(!all.includes(`"${a}"`), a); assert.equal(g.back.item, 'backpack'); assert.equal(g.hands.item, 'leathergloves'); assert.equal(g.body.item, 'sweater'); assert.equal(g.under, null);
-  assert.equal(g.melee?.item, 'knife'); for (const i of ['nails', 'bandage', 'fleece', 'kneepads', 'knifesheath']) assert.ok(all.includes(`"${i}"`), i); assert.equal(w2.save().v, 10);
+  assert.equal(g.melee?.item, 'knife'); for (const i of ['nails', 'bandage', 'fleece', 'kneepads', 'knifesheath']) assert.ok(all.includes(`"${i}"`), i); assert.equal(w2.save().v, 11);
   for (const o of Object.values(g)) for (const [k, a] of Object.entries(o?.att ?? {})) if (a) assert.ok(fitsAtt(o, k, a), `${o.item}: ${k}`);
 });

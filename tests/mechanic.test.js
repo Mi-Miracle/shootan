@@ -30,7 +30,7 @@ test('Деталь під прицілом: двері, двигун під ка
 test('Колесо руками: E знімає в руки, E ставить назад; двері й кришки E не краде', () => {
   for (const t in VEHICLES) {
     const { w, p, v } = start(t); p.world = w; for (const slot of ['wheel1', 'wheel4']) { look(p, v, slot); const f = w.findInteract(p); assert.deepEqual([f?.kind, f?.slot], ['wheel', slot], `${t} ${slot}`); }
-    const own = v.att.wheel1.uid; look(p, v, 'wheel1'); w.action('p', { type: 'interact' }); assert.ok(v.att.wheel1, 'не миттєво'); run(w, 5); assert.equal(v.att.wheel1, null, t); assert.equal(p.gear.carry?.uid, own, 'у руках, не в сумці');
+    const own = v.att.wheel1.uid; look(p, v, 'wheel1'); w.action('p', { type: 'interact' }); assert.ok(v.att.wheel1, 'не миттєво'); run(w, 5); assert.equal(v.att.wheel1, null, t); assert.equal(p.gear.carry?.uid, own, 'у руках, не в сумці'); for (const l of w.loot.values()) if (l.it.item === 'toolbox') { l.x = p.x + Math.sign(p.x); l.z = p.z; } // скринька випала з рук: хай лежить за спиною, не під прицілом
     look(p, v, 'wheel4'); w.action('p', { type: 'interact' }); run(w, 5); assert.ok(v.att.wheel4, 'руки зайняті'); look(p, v, 'wheel1'); w.action('p', { type: 'interact' }); run(w, 5); assert.equal(v.att.wheel1?.uid, own); assert.ok(!p.gear.carry);
     look(p, v, 'doorL'); assert.equal(w.findInteract(p)?.kind, 'car', `${t} двері`);
   }

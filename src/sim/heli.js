@@ -2,7 +2,7 @@ import { clamp } from './rng.js';
 import { CARRIER, GUNSHIP, HAULER, HELI, SEATS } from './config.js';
 import { SALON, STAND, salonOf } from './salon.js';
 import { checkPods, startPods } from './rockets.js';
-import { cargoOf, carryCargo, lash, lashAll, looseTrouble, unlash } from './aboard.js';
+import { cargoOf, carryCargo, freeAll, lash, looseTrouble, settleAll, unlash } from './aboard.js';
 import { HOLD, hasHold, keepOff, lowered, outOf, rampEnd, throughDoor, throughRamp, toHull, turned } from './hold.js';
 import { ITEMS } from './items.js';
 import { inside } from './fluids.js';
@@ -13,12 +13,12 @@ import { PLACES, RIDES, dismount, makeRide, placeAt, placeIn, rideOf } from './r
 
 /*
  * Гелікоптери: легкий «Бабка» (kind heli), середній транспортний «Хрущ» (carrier) важкий вантажний «Рогач» (hauler, відсік для авто: hold.js) і бойовий «Ґедзь» (gunship, ракети: rockets.js): політ спільний, числа й габарити кожного у FORM. Засіб із rides.js (прапорець air): стоїть у world.rides, пілот це місце 0.
- * Стан польоту B: x, y, z, vx, vy, vz, yaw, w, pitch (ніс угору +), lean (крен ліворуч +), rpm оберти гвинта 0..1, run двигун, stab стабілізація, hover (hx, hz) зависання, alt висота, яку тримає, або null, down стоїть на полозках.
+ * Стан польоту B: x, y, z, vx, vy, vz, yaw, w, pitch (ніс угору +), lean (крен ліворуч +), rpm оберти гвинта 0..1, run двигун, stab стабілізація, hover (hx, hz) зависання, hy висота зависання, alt висота, яку тримає (H), або null: вони незалежні, down стоїть на полозках.
  * Поки пілот летить, B лежить у p.ride, тож його екран рахує політ сам (fly без випадкового); встав, і B переходить у саму машину, її веде stepHelis.
  * Шкода: r.hp корпус, r.eng двигун, r.rot гвинт (0..100). Без двигуна гвинт крутить потік знизу: падаєш керовано, а Пробіл біля самої землі гасить удар.
  */
 const G = 9.81, IDLE = { mx: 0, mz: 0, lean: 0, jump: false, sink: false };
-const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'w', 'pitch', 'lean', 'rpm', 'run', 'stab', 'hover', 'hx', 'hz', 'alt', 'down', 'clock'];
+const STATE = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'yaw', 'w', 'pitch', 'lean', 'rpm', 'run', 'stab', 'hover', 'hx', 'hy', 'hz', 'alt', 'down', 'clock'];
 const part = (from) => Object.fromEntries(STATE.map((k) => [k, from[k]]));
 /** Двері за місцем: передні на завісах, задні відсувні. */
 export const DOOR = ['frontL', 'frontR', 'doorL', 'doorR'];
@@ -66,15 +66,16 @@ export function fly(world, B, r, I, dt, loose = false) {
   const wantColl = up ? 1 : dn ? 0 : 0.5; if (power) B.rpm = Math.min(1, B.rpm + dt / H.warm); else B.rpm = clamp(B.rpm + (B.down ? -0.14 : Math.max(0, -B.vy) * 0.03 - 0.1 - wantColl * wantColl * 0.42) * dt, 0, 1); if (stuck && live && (r.sayIn = (r.sayIn ?? 0) - dt) < 0) { r.sayIn = 2; tell(world, r, 'Авто стоїть на рампі: заженіть його всередину або виженіть'); }
 
   // Підйомна сила: power тримає бажану швидкість підйому, інакше важіль просто вгорі чи внизу
-  const tip = Math.max(0.5, Math.cos(B.pitch) * Math.cos(B.lean)), thin = 1 - clamp((B.y - H.ceil[0]) / (H.ceil[1] - H.ceil[0]), 0, 1) * 0.5, most = (H.most - tons * (H.heft ?? 0)) * (0.5 + 0.5 * clamp(r.eng / 70, 0, 1)) * thin; let coll;
+  const tip = Math.max(0.5, Math.cos(B.pitch) * Math.cos(B.lean)), thin = 1 - clamp((B.y - H.ceil[0]) / (H.ceil[1] - H.ceil[0]), 0, 1) * 0.5, most = (H.most - tons * (H.heft ?? 0)) * (0.5 + 0.5 * clamp(r.eng / 70, 0, 1)) * thin, grip = r.rot > 0 ? 0.55 + 0.45 * clamp(r.rot / 60, 0, 1) : 0; let coll;
   if (!power) coll = up ? 1.45 : dn ? 0.1 : loose ? 0.25 : 0.34;
   else if (B.down && !up) coll = 0.25;
   else if (B.down && !full) coll = 0.5;
   else {
-    let want = null; if (up) want = H.up; else if (dn) want = stab ? -clamp(hgt * 0.55, 0.9, H.fall) : -H.fall; else if (B.alt !== null) want = clamp((B.alt - B.y) * 0.9, -4, 4); else if (stab) want = 0;
-    if ((up || dn) && B.alt !== null) B.alt = B.y + B.vy * 0.5; coll = want === null ? 1 - B.vy * 0.03 : (1 + (want - B.vy) * 0.2) / tip; if (loose) coll = 0.55;
+    const keep = B.hover ? B.hy ?? B.alt ?? B.y : B.alt === null ? null : Math.max(B.alt, ridge(world, B, speed)); let want = null; if (up) want = H.up; else if (dn) want = stab ? -clamp(hgt * 0.55, 0.9, H.fall) : -H.fall; else if (keep !== null) want = clamp((keep - B.y) * 0.9, -4, H.up); else if (stab) want = 0;
+    if (up || dn) { const y = B.y + B.vy * 0.5; if (B.hover) B.hy = y; if (B.alt !== null) B.alt = y; } coll = want === null ? 1 - B.vy * 0.03 : (1 + (want - B.vy) * 0.2) / (tip * Math.max(0.5, B.rpm * B.rpm * grip)); if (loose) coll = 0.55;
   }
-  coll = clamp(coll, 0.1, Math.max(0.1, most)); B.coll = coll; const grip = r.rot > 0 ? 0.55 + 0.45 * clamp(r.rot / 60, 0, 1) : 0, lift = G * B.rpm * B.rpm * coll * grip;
+  // most це тяга просто вгору: нахилена машина тягне дужче, тож у крутому повороті не сиплеться (так просив власник)
+  coll = clamp(coll, 0.1, Math.max(0.1, power && !loose ? most / tip : most)); B.coll = Math.min(coll, H.most); const lift = G * B.rpm * B.rpm * coll * grip;
 
   // Нахил і поворот
   const [wx, wz] = windAt(world), rf = -((B.vx - wx) * sn + (B.vz - wz) * cs), rs = (B.vx - wx) * cs - (B.vz - wz) * sn, df = rf * (0.02 + Math.abs(rf) * 0.0011) * H.drag, ds = rs * (0.08 + Math.abs(rs) * 0.006) * H.drag;
@@ -97,13 +98,15 @@ export function fly(world, B, r, I, dt, loose = false) {
   B.x += B.vx * dt; B.y += B.vy * dt; B.z += B.vz * dt; const T = world.map.terrain, lim = T.half - 20, far = (T.south ?? T.half) - 20; B.x = clamp(B.x, -lim, lim); B.z = clamp(B.z, -lim, far);
   bump(world, B, r, dt);
   const floor = under(world, B), hit = -B.vy;
-  if (B.y <= floor + (B.down ? 0.12 : 0) && B.vy <= 0.01) { const was = B.down; B.y = floor; B.vy = 0; B.down = true; if (!was) { B.hover = false; B.alt = null; if (live) land(world, B, r, hit, speed); } }
-  else if (B.y > floor + 0.02) { if (B.down && live && hasHold(r) && lashAll(world, r)) tell(world, r, 'Авто закріплено ременями'); B.down = false; }
+  if (B.y <= floor + (B.down ? 0.12 : 0) && B.vy <= 0.01) { const was = B.down; B.y = floor; B.vy = 0; B.down = true; if (!was) { B.hover = false; B.alt = null; if (live) settleAll(world, r); if (live) land(world, B, r, hit, speed); } }
+  else if (B.y > floor + 0.02) { if (B.down && live && hasHold(r) && freeAll(world, r)) tell(world, r, 'Авто у відсіку без ременів: закріпи на щиті або постав на ручник'); B.down = false; }
   if (live && B.y < -0.9 && T.height(B.x, B.z) < -0.6 && r.eng > 0) { B.run = false; r.eng = 0; world.emit({ type: 'splash', x: B.x, y: 0, z: B.z }); tell(world, r, 'Машина тоне! Двигун залило'); }
   B.v = Math.round(-(B.vx * Math.sin(B.yaw) + B.vz * Math.cos(B.yaw)) * 50) / 50;
-  if (!live) return; if (B.run) r.fuel = Math.max(0, r.fuel - H.burn * (0.4 + 0.6 * coll) * dt); if (B.run && !r.fuel) { B.run = false; tell(world, r, 'Пальне скінчилося! Тримай Ctrl, а біля землі Пробіл'); }
+  if (!live) return; if (B.run) r.fuel = Math.max(0, r.fuel - H.burn * (0.4 + 0.6 * B.coll) * dt); if (B.run && !r.fuel) { B.run = false; tell(world, r, 'Пальне скінчилося! Тримай Ctrl, а біля землі Пробіл'); }
   if ((r.noiseIn = (r.noiseIn ?? 0) - dt) < 0) { r.noiseIn = 0.7; if (B.rpm > 0.3) world.noise(B.x, B.z, H.noise * B.rpm * clamp(1.2 - hgt / 260, 0.25, 1), { id: null, x: B.x, z: B.z }); }
 }
+/** Найвищий пагорб попереду плюс запас: утримання висоти не врізається в гору, а переходить її й вертається на свою висоту. */
+function ridge(world, B, speed) { if (speed < 6) return -1e9; const T = world.map.terrain, dx = B.vx / speed, dz = B.vz / speed; let y = -1e9; for (let i = 0; i <= 8; i++) { const d = speed * i * 0.75; y = Math.max(y, T.height(B.x + dx * d, B.z + dz * d)); } return y + HELI.over; }
 /** Усі на борту: хто сидить, хто стоїть у відсіку, хто в закріпленому авто. */
 const crewOf = (world, r) => (hasHold(r) ? [...world.players.values()].filter((q) => q.alive && (q.ride?.uid === r.uid || (q.on?.k === 'r' && q.on.uid === r.uid) || (q.vehicle !== null && world.carOf(q)?.lash?.uid === r.uid))) : Object.values(r.crew).map((id) => world.players.get(id)).filter((q) => q?.ride?.uid === r.uid));
 const tell = (world, r, text) => { for (const q of crewOf(world, r)) world.say(q, text); };
@@ -148,7 +151,7 @@ export function rayHeli(r, x, y, z, dx, dy, dz) {
 export function soak(world, p, dmg) { const r = isHeli(p.ride) && rideOf(world, p); if (!r || !world.rng.chance(FORM[r.kind].C.cover)) return dmg; shootHeli(world, r, dmg, world.rng.chance(0.25)); world.emit({ type: 'thump', car: true, x: r.x, y: r.y + 1.4, z: r.z }); return 0; }
 
 /** Зависнути там, де встигне спинитися. */
-function hoverAt(world, B) { const k = Math.hypot(B.vx, B.vz) / 5.2; B.hover = true; B.hx = B.x + B.vx * k; B.hz = B.z + B.vz * k; B.alt ??= Math.max(B.y + B.vy * 0.5, under(world, B) + 1.5); }
+function hoverAt(world, B) { const k = Math.hypot(B.vx, B.vz) / 5.2; B.hover = true; B.hx = B.x + B.vx * k; B.hz = B.z + B.vz * k; B.hy = B.alt ?? Math.max(B.y + B.vy * 0.5, under(world, B) + 1.5); }
 
 // ---------- люди ----------
 /** Скільки триває посадка чи вихід; fast: стрибок у повітрі. У p.ride: go 'in' | 'out' | null, gt скільки минуло, [ax, ay, az] де стояв чи стане, в осях машини. */
@@ -193,7 +196,7 @@ export function heliAct(world, p, a) {
   if (a.do === 'stab') { S.stab = !S.stab; return tellOn(S.stab, 'Стабілізація ввімкнена', 'Стабілізація вимкнена: нахил тримаєш сам'); }
   if (!flying(S)) return world.say(p, 'Автопілот працює лише в повітрі');
   if (a.do === 'hover') { S.hover = !S.hover; if (S.hover) hoverAt(world, S); return tellOn(S.hover, 'Зависання: тримаю місце', 'Зависання вимкнено'); }
-  if (a.do === 'alt') { S.alt = S.alt === null ? S.y + S.vy * 0.5 : null; if (S.alt === null) S.hover = false; return tellOn(S.alt !== null, `Тримаю висоту ${Math.round(S.y - Math.max(0, world.map.terrain.height(S.x, S.z)))} м`, 'Висоту більше не тримаю'); }
+  if (a.do === 'alt') { S.alt = S.alt === null ? S.y + S.vy * 0.5 : null; return tellOn(S.alt !== null, `Тримаю висоту ${Math.round(S.y - Math.max(0, world.map.terrain.height(S.x, S.z)))} м`, 'Висоту більше не тримаю'); }
 }
 
 // ---------- ззовні ----------
@@ -218,7 +221,7 @@ export function useHeli(world, p, f, hold) {
 export const SPOTS = ['місце пілота', 'місце поруч із пілотом', 'заднє ліве місце', 'заднє праве місце'];
 export function heliWord(p, f) {
   const r = f.ref, K = RIDES[r.kind]; if (r.hp <= 0) return 'Згорілий гелікоптер'; if (fills(p, r)) return `Залити пальне: ${r.fuel.toFixed(0)} з ${K.tank} л`; if (p.gear.carry?.item === 'toolbox' && tools(r)) return `Полагодити: двигун ${Math.round(r.eng)}%, гвинт ${Math.round(r.rot)}%, корпус ${Math.round(r.hp)}%`;
-  if (f.ramp || f.panel) return `${r.ramp ? 'Підняти' : 'Опустити'} рампу${f.panel ? `</span><span class="sub">тримай <kbd>E</kbd>${r.load ? 'зняти ремені з авто' : 'закріпити авто ременями'}` : ''}`; if (f.hatch) return `${r[DOOR[f.seat]] ? 'Засунути' : 'Відсунути'} двері${!f.inn ? '</span><span class="sub">тримай <kbd>E</kbd>зайти у відсік' : r.down ? '</span><span class="sub">тримай <kbd>E</kbd>вийти' : ''}`; if (f.inn) return `Сісти: ${f.seat < 2 ? SPOTS[f.seat] : 'лавка екіпажу'}`;
+  if (f.ramp || f.panel) return `${r.ramp ? 'Підняти' : 'Опустити'} рампу${f.panel ? `</span><span class="sub">тримай <kbd>E</kbd>${r.tied ? 'зняти ремені з авто' : 'закріпити авто ременями'}` : ''}`; if (f.hatch) return `${r[DOOR[f.seat]] ? 'Засунути' : 'Відсунути'} двері${!f.inn ? '</span><span class="sub">тримай <kbd>E</kbd>зайти у відсік' : r.down ? '</span><span class="sub">тримай <kbd>E</kbd>вийти' : ''}`; if (f.inn) return `Сісти: ${f.seat < 2 ? SPOTS[f.seat] : 'лавка екіпажу'}`;
   const on = r[doorOf(r, f.seat)]; return `${f.seat < 2 && r.kind !== 'gunship' ? on ? 'Зачинити' : 'Відчинити' : on ? 'Засунути' : 'Відсунути'} двері</span><span class="sub">тримай <kbd>E</kbd>${salonOf(r) && f.seat > 1 ? 'зайти в салон' : `сісти: ${SPOTS[f.seat]}`}`;
 }
 /** Звідки вилетить куля пасажира: { at } або { at, wait: чому не можна }. Ззаду стріляють крізь відсунуті двері свого боку. */
@@ -269,20 +272,20 @@ export function stepOut(p, v, r, side, mid) {
   const V = VEHICLES[v.type], a = v.yaw - r.yaw, s = Math.sin(a), c = Math.cos(a), [cx, , cz] = toHull(r, v.x, v.y, v.z), w = V.wid / 2 + 0.38, l = V.len / 2 + 0.4;
   for (const [x, z] of [[side * w, mid], [-side * w, mid], [0, l], [0, -l]]) { const X = cx + x * c + z * s, Z = cz - x * s + z * c; if (Math.abs(X) > HOLD.wall - 0.25 || Z < HOLD.nose + 0.4 || Z > HOLD.z1 - 0.3) continue; return placeOn(p, r, X, Z); } placeOn(p, r, 0, HOLD.z0 - 0.7);
 }
-/** Рампу вниз або вгору. Піднімаючись, вона сама закріплює все, що стоїть у відсіку. */
+/** Рампу вниз або вгору. Ременів вона не чіпає: закріплюють лише руками (так просив власник). */
 function moveRamp(world, p, r) {
-  if (r.hp <= 0) return; if (r.ramp) { const { half } = cargoOf(world, r); if (half) return world.say(p, 'На рампі стоїть авто: заженіть його всередину або виженіть'); } r.ramp = !r.ramp; const n = r.ramp ? 0 : lashAll(world, r), [x, y, z] = outOf(r, 0, 1.2, HOLD.z1); world.emit({ type: 'ramp', x, y, z, open: r.ramp }); world.noise(x, z, 26, p); world.say(p, r.ramp ? 'Рампа опускається' : n ? 'Рампа піднімається, авто закріплено ременями' : 'Рампа піднімається');
+  if (r.hp <= 0) return; if (r.ramp) { const { half } = cargoOf(world, r); if (half) return world.say(p, 'На рампі стоїть авто: заженіть його всередину або виженіть'); } r.ramp = !r.ramp; const [x, y, z] = outOf(r, 0, 1.2, HOLD.z1); world.emit({ type: 'ramp', x, y, z, open: r.ramp }); world.noise(x, z, 26, p); world.say(p, r.ramp ? 'Рампа опускається' : 'Рампа піднімається');
 }
 /** Щит у відсіку: зняти ремені з усіх авто або закріпити всі. */
 function straps(world, p, r) {
-  const { aboard, half } = cargoOf(world, r), held = aboard.filter((v) => v.lash); if (!aboard.length) return world.say(p, half ? 'Авто має стояти у відсіку повністю' : 'У відсіку немає авто');
+  const { aboard, half } = cargoOf(world, r), held = aboard.filter((v) => v.lash && !v.lash.free); if (!aboard.length) return world.say(p, half ? 'Авто має стояти у відсіку повністю' : 'У відсіку немає авто');
   if (held.length) { for (const v of held) { const no = looseTrouble(world, v); if (no) return world.say(p, no); unlash(world, v); } return world.say(p, 'Ремені знято'); } for (const v of aboard) { const no = lash(world, r, v); if (no) return world.say(p, no); } world.say(p, 'Авто закріплено ременями');
 }
-/** Водій рушає в закріпленому авто: на землі з опущеною рампою ремені знімаються самі, інакше каже, чому не можна. */
-export function wake(world, p, v) { if (v.lash?.k !== 'r' || !(p.input.mz > 0) || world.replica) return; const no = looseTrouble(world, v); if (!no) { unlash(world, v); v.settled = false; return world.say(p, 'Ремені знято, можна їхати'); } if (!(p.lashSaid > world.ticks)) { p.lashSaid = world.ticks + 180; world.say(p, `Авто закріплено. ${no}`); } }
+/** Водій рушає в закріпленому авто: на землі з опущеною рампою ремені знімаються самі, інакше нагадує про щит. */
+export function wake(world, p, v) { if (v.lash?.k !== 'r' || !(p.input.mz > 0) || world.replica) return; const r = world.rides.find((q) => q.uid === v.lash.uid); if (!r || (r.down && lowered(r))) { unlash(world, v); return world.say(p, 'Ремені знято, можна їхати'); } if (!(p.lashSaid > world.ticks)) { p.lashSaid = world.ticks + 180; world.say(p, 'Авто закріплено: зніми ремені на щиті у відсіку'); } }
 function stepRamp(world, r, dt) {
   const to = r.ramp ? 1 : 0; if (r.slope !== to) r.slope = Math.round(clamp(r.slope + Math.sign(to - r.slope) * dt / HAULER.ramp, 0, 1) * 1e4) / 1e4;
-  if ((r.massIn = (r.massIn ?? 0) - dt) < 0) { r.massIn = 0.4; let m = 0; for (const v of world.vehicles) if (v.lash?.k === 'r' && v.lash.uid === r.uid) m += VEHICLES[v.type].mass; r.load = m; }
+  if ((r.massIn = (r.massIn ?? 0) - dt) < 0) { r.massIn = 0.4; let m = 0, tied = false; for (const v of world.vehicles) if (v.lash?.k === 'r' && v.lash.uid === r.uid) { m += VEHICLES[v.type].mass; tied ||= !v.lash.free; } r.load = m; r.tied = tied; }
 }
 /** Той, хто стоїть у відсіку, дивиться на крісло, лавку чи щит рампи. */
 function aimHold(world, p, r, eye, dx, dy, dz) {

@@ -76,3 +76,16 @@ test('Гелікоптер: Z і C хилять убік, миша тягне р
   const { packInput, readInput } = await import('../src/net/wire.js'); assert.equal(readInput(packInput({ ...KEY, lean: 0.35 })).lean, 0.35); assert.equal(readInput(packInput({ ...KEY, lean: -1 })).lean, -1);
   const half = crew(), full = crew(); for (const [c, lean] of [[half, 0.4], [full, 1]]) { climb(c, 5); spin(c, 3, { lean }); assert.ok(c.p.ride.lean < -0.05); } assert.ok(half.p.ride.lean > full.p.ride.lean + 0.1, 'слабше тягне, менше хилить'); const S = full.p.ride; assert.ok(S.vx * Math.cos(S.yaw) - S.vz * Math.sin(S.yaw) > 4, 'їде праворуч');
 });
+
+test('Гелікоптери: у повороті на повному ходу не сиплються, Пробіл піднімає, навіть побиті', () => {
+  const { w } = crew(), T = w.map.terrain, I = { mx: 1, mz: 1, lean: 0, jump: false, sink: false }; T.height = T.floor = () => 5; w.map.col.near = () => []; w.emit = () => {};
+  for (const kind of ['heli', 'carrier', 'hauler', 'gunship']) for (const [eng, rot] of [[100, 100], [50, 50]]) for (const alt of [null, 150]) {
+    const r = makeRide(w, { kind, x: 0, z: 0, yaw: 0 }); Object.assign(r, { hp: 100, eng, rot, fuel: 1e5, y: 150, run: true, rpm: 1, down: false, alt, stab: true }); const go = (s, q) => { for (let i = 0; i < s * 60; i++) fly(w, r, r, { ...I, ...q }, 1 / 60); };
+    go(12, { mx: 0 }); go(8, {}); go(5, { mx: -1, lean: 1 }); assert.ok(Math.abs(r.y - 150) < 1, `${kind} ${eng}: ${r.y}`); go(8, { jump: true }); assert.ok(r.y > 160, `${kind} ${eng} Пробіл: ${r.y}`); if (alt) { const y = r.y; go(6, { mx: 0 }); assert.ok(Math.abs(r.y - y) < 4 && Math.abs(r.y - r.alt) < 0.3, 'лишає нову висоту'); }
+  }
+});
+test('Гелікоптер: утримання висоти переходить пагорб і не залежить від зависання', () => {
+  const c = crew(), { w, p } = c, T = w.map.terrain, act = (k) => w.action(p.id, { type: 'heli', do: k }); T.height = T.floor = (x, z) => 5 + 60 * Math.exp(-(((z + 500) / 90) ** 2)); T.half = 1e4; w.map.col.near = () => []; Object.assign(p.ride, { x: 0, z: 0, y: 5 }); climb(c, 6); spin(c, 3);
+  act('hover'); assert.equal(p.ride.alt, null); act('alt'); assert.ok(p.ride.hover && p.ride.alt !== null, 'H не знімає зависання'); const y = p.ride.alt; assert.ok(y < 60); let low = 99, top = 0; spin(c, 22, { mz: 1 }, () => { low = Math.min(low, p.ride.y - T.height(p.ride.x, p.ride.z)); top = Math.max(top, p.ride.y); });
+  assert.ok(p.ride.z < -700 && low > 5, `над пагорбом ${low}`); assert.ok(top > 65); spin(c, 12, { mz: 1 }); assert.ok(Math.abs(p.ride.y - y) < 1, `вернувся ${p.ride.y} ${y}`); assert.ok(!p.ride.hover && p.ride.alt !== null);
+});

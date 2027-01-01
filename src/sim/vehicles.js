@@ -332,19 +332,21 @@ export function rubOf(v) {
     return Math.max(0, Math.hypot(ws[i] - u, q) - 0.8 - Math.abs(u) * 0.16);
   });
 }
+/** Підлога відсіку в польоті: сухий метал, хоч би що було внизу під машиною. */
+const HULL = { weather: {}, map: { wayAt: () => 1 } };
 export function stepCar(world, v, dt) {
-  const d = VEHICLES[v.type], D = DRIVE[v.type], p = v.driver === null ? null : world.players.get(v.driver), I = p?.board ? { ...p.input, mz: 0, mx: 0, jump: !p.board.fast } : p?.input, T = world.map.terrain;
+  const d = VEHICLES[v.type], D = DRIVE[v.type], p = v.driver === null ? null : world.players.get(v.driver), I = p?.board ? { ...p.input, mz: 0, mx: 0, jump: !p.board.fast } : p?.input, T = world.map.terrain, floor = v.lash ? HULL : world;
   if (!p && v.settled) return;
   const ok = p && !v.cut && !carTrouble(v), pedal = I?.mz ?? 0, dir = (v.sel ?? 1) < 0 ? -1 : 1; if (ok && pedal > 0 && !v.neut && Math.abs(v.speed) < 0.6) v.park = false; // рушив: ручник відпускається сам
   // W лише газ (куди, каже вибрана передача), S лише гальма
-  const gas = ok && !v.neut && pedal > 0 ? pedal * dir : 0, braking = pedal < 0, bay = bayFor(world, v), held0 = parked(v) && !(!p && (v.led || v.coast > 0)), hand = !!I?.jump || held0, h = d.h * 0.36;
+  const gas = ok && !v.neut && pedal > 0 ? pedal * dir : 0, braking = pedal < 0, near = bayFor(world, v), bay = near && (near.down || v.lash?.uid === near.uid) ? near : null, held0 = parked(v) && !(!p && (v.led || v.coast > 0)), hand = !!I?.jump || held0, h = d.h * 0.36;
   v.throttle = ok && v.neut ? Math.max(0, pedal) : gas; v.brake = braking; v.locked = hand && !!p; if (v.coast) v.coast = p || Math.abs(v.speed) < 0.5 ? 0 : Math.max(0, v.coast - dt); // вистрибнули на ходу: котиться саме
 
   // Підвіска: колеса обмацують справжню дорогу з її тріщинами й вибоїнами
   const t = d.track / 2, b = d.base / 2, sum = Math.abs(v.speed); let up = 0, tp = 0, tr = 0, paved = 0;
   const spring = travel(v.type), R = D.ride, flats = flatTyres(v), blown = flats.filter(Boolean).length, load = [0, 0, 0, 0], on = [], spots = [];
   WHEELS.forEach(([sx, sz], i) => {
-    const lx = sx * t, lz = sz * b, [wx, wz] = toWorld(v, lx, lz); const way = wayAt(world.map, wx, wz); on[i] = way > 0; paved += on[i] ? 0.25 : 0; spots[i] = surfaceAt(world, v.type, way); if (way !== 1) spots[i].mu *= patch(wx, wz, D.tread);
+    const lx = sx * t, lz = sz * b, [wx, wz] = toWorld(v, lx, lz); const way = wayAt(floor.map, wx, wz); on[i] = way > 0; paved += on[i] ? 0.25 : 0; spots[i] = surfaceAt(floor, v.type, way); if (way !== 1) spots[i].mu *= patch(wx, wz, D.tread);
     const low = v.att[`wheel${i + 1}`]?.flat ? CRASH.flatDrop : 0; // спущене колесо просідає
     const soil = T.height(wx, wz), land = bay ? roadAt(bay, wx, wz, v.y - lz * v.pitch + lx * v.roll, soil) : soil, c = land + (land > soil ? 0 : ontop(world.map, v.type, wx, wz, land) + ripple(wx, wz, way) * lim(sum / 4, 1)) - low - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
     v.susp[i] = Math.max(-spring.sag, c);
@@ -352,7 +354,7 @@ export function stepCar(world, v, dt) {
     const half = d.mid ? 0.5 : 1; up += q * half; tp += -lz * q * half; tr += lx * q * half; load[i] = q * half;
   });
   if (d.mid) WHEELS.forEach(([sx, sz], n) => { // 8×8: дві середні осі несуть другу половину ваги; їхня тяга додається сусідньому крайньому колесу
-    const i = n + 4, lx = sx * t, lz = d.mid[sz < 0 ? 0 : 1], [wx, wz] = toWorld(v, lx, lz), way = wayAt(world.map, wx, wz), y0 = v.y - lz * v.pitch + lx * v.roll, soil = T.height(wx, wz), land = bay ? roadAt(bay, wx, wz, y0, soil) : soil, c = land + (land > soil ? 0 : ontop(world.map, v.type, wx, wz, land) + ripple(wx, wz, way) * lim(sum / 4, 1)) - y0, was = v.susp[i] ?? 0;
+    const i = n + 4, lx = sx * t, lz = d.mid[sz < 0 ? 0 : 1], [wx, wz] = toWorld(v, lx, lz), way = wayAt(floor.map, wx, wz), y0 = v.y - lz * v.pitch + lx * v.roll, soil = T.height(wx, wz), land = bay ? roadAt(bay, wx, wz, y0, soil) : soil, c = land + (land > soil ? 0 : ontop(world.map, v.type, wx, wz, land) + ripple(wx, wz, way) * lim(sum / 4, 1)) - y0, was = v.susp[i] ?? 0;
     v.susp[i] = Math.max(-spring.sag, c); const q = c < -spring.sag ? 0 : Math.max(0, spring.stiff * (c + spring.sag) + DAMP * D.damp * blowOff(lim((v.susp[i] - was) / dt, 5), R?.eat ?? 0.8) + (c > spring.stop ? STIFF * 5 * (c - spring.stop) : 0)) * 0.5; up += q; tp += -lz * q; tr += lx * q; load[n] += q;
   });
   if (R) for (const i of [0, 2]) if (load[i] && load[i + 1]) tr -= 2 * t * R.bar * STIFF * 0.5 * lim(v.susp[i] - v.susp[i + 1], 0.25); // стабілізатор: зовнішнє колесо тисне на внутрішнє, і кузов не валиться
@@ -364,7 +366,7 @@ export function stepCar(world, v, dt) {
 
   let fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); const rx = -fz, rz = fx;
   let vf = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz;
-  const { road, paved: hard, film, soft, mu: mu0 } = surface(world, v), pace = Math.abs(vf), mu = mu0 * (1 - blown * 0.09), max = d.max * (hard ? 1 : road ? 0.6 + d.off * 0.4 : d.off * (1 - soft * (0.5 - D.tread * 0.32))) * (v.hp < 25 ? 0.6 : 1) * (1 - blown * 0.13);
+  const { road, paved: hard, film, soft, mu: mu0 } = surface(floor, v), pace = Math.abs(vf), mu = mu0 * (1 - blown * 0.09), max = d.max * (hard ? 1 : road ? 0.6 + d.off * 0.4 : d.off * (1 - soft * (0.5 - D.tread * 0.32))) * (v.hp < 25 ? 0.6 : 1) * (1 - blown * 0.13);
   // На глибокій воді передні колеса спливають: важчі авто тримаються довше
   v.float = hard && film > 0.35 ? lim(Math.max(0, pace - 13 - d.mass / 500) / 8, 1) * film : 0;
 
@@ -512,7 +514,7 @@ export function stepCar(world, v, dt) {
   const fast = Math.hypot(v.vx, v.vz); if (fast < 3) return;
   const hitter = p ?? { id: null, x: v.x, z: v.z, kills: 0 };
   for (const [list, hurt] of [[world.zombies, 'hurtZombie'], [world.animals, 'hurtAnimal']]) for (const z of list) {
-    if (z.state === 'dead' || Math.abs(z.x - v.x) > 4 || Math.abs(z.z - v.z) > 4 || carDistance(v, z.x, z.z) > 0.3) continue;
+    if (z.state === 'dead' || Math.abs((z.y ?? v.y) - v.y) > 4 || Math.abs(z.x - v.x) > 4 || Math.abs(z.z - v.z) > 4 || carDistance(v, z.x, z.z) > 0.3) continue;
     world[hurt](z, fast * 11, hitter, v.vx / fast * fast * 0.35, v.vz / fast * fast * 0.35, true); if (z.state === 'dead') { z.vy = Math.min(5, fast * 0.32); z.grounded = false; }
     const m = z.type === 'cow' || z.type === 'deer' ? 0.72 : z.type ? 0.93 : 0.9; world.emit({ type: 'thump', x: z.x, y: z.y + 0.9, z: z.z }); if (fast > 8) crackSome(world, v, z.x, z.z, fast); v.vx *= m; v.vz *= m; v.hp = Math.max(0, v.hp - (m < 0.8 ? 8 : 1.2) / sturdy(v));
   }

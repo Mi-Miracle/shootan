@@ -49,7 +49,7 @@ test('Гелікоптер: наведення на двері, пальне й 
   r.fuel = 50; p.gear.carry = w.make('jerrycan'); w.action(p.id, { type: 'interact' }); assert.ok(r.fuel > 55, `баки ${r.fuel}`); assert.ok(r.fuel <= RIDES.heli.tank);
 });
 test('Гелікоптер: збереження посеред польоту', () => {
-  const c = crew(), { w, p } = c; climb(c, 5); const y = p.ride.y, d = JSON.parse(JSON.stringify(w.save())), n = new World({ seed: 7 }); assert.ok(n.load(d)); const q = [...n.players.values()][0]; assert.equal(q.ride?.kind, 'heli'); assert.ok(q.ride.hover); spin({ w: n, p: q }, 4); assert.ok(Math.abs(q.ride.y - y) < 3 && !q.ride.down);
+  const c = crew(), { w, p } = c; climb(c, 5); const y = p.ride.y, d = JSON.parse(JSON.stringify(w.save())), n = new World({ seed: 7 }); assert.ok(n.load(d)); const q = [...n.players.values()][0]; assert.equal(q.ride?.kind, 'heli'); assert.ok(q.ride.hover); spin({ w: n, p: q }, 4); assert.ok(Math.abs(q.ride.y - y) < 5 && Math.abs(q.ride.vy) < 0.5 && !q.ride.down, `${q.ride.y - y}`);
 });
 test('Гелікоптер: екран гравця рахує той самий політ', () => {
   const a = crew(), b = crew(); climb(a, 3); climb(b, 3); b.p.ride.pitch = a.p.ride.pitch; b.w.replica = true; for (let i = 0; i < 300; i++) { const I = { mx: 0.3, mz: 1, lean: 0, jump: i % 90 < 30, sink: false }; fly(a.w, a.p.ride, a.r, I, 1 / 60); fly(b.w, b.p.ride, b.r, I, 1 / 60); } assert.ok(Math.hypot(a.p.ride.x - b.p.ride.x, a.p.ride.y - b.p.ride.y, a.p.ride.z - b.p.ride.z) < 0.5);

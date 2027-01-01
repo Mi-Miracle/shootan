@@ -1,7 +1,7 @@
 import { ARMORY_PRICE } from './armory.js';
 import { DIVEPRICE } from './divegear.js';
 import { giveFob, myAlarms, stripAlarm } from './carlock.js';
-import { TRADE } from './config.js';
+import { APC, TRADE } from './config.js';
 import { dayRng, forbids, havenAt, havensOf } from './haven.js';
 import { freshHealth } from './health.js';
 import { deed } from './journal.js';
@@ -56,7 +56,7 @@ const rest = (it, d) => { const all = d.gas ? 1 : d.uses ?? d.life ?? d.sparks ?
 const state = (it) => (it.cond === undefined ? 1 : 0.25 + 0.75 * clamp(it.cond, 0, 100) / 100);
 /** Повна ціна речі разом із модулями, набоями й тим, що всередині. */
 export function value(it) {
-  const d = ITEMS[it.item]; let v = price(it.item) * (d.kind === 'money' ? 1 : state(it) * rest(it, d)) * it.count;
+  const d = ITEMS[it.item]; let v = price(it.item) * (it.studied ? APC.lab.gain : 1) * (d.kind === 'money' ? 1 : state(it) * rest(it, d)) * it.count;
   if (it.ammo && d.ammo) v += price(d.ammo) * it.ammo; for (const a of Object.values(it.att ?? {})) if (a) v += value(a); for (const c of it.cargo ?? []) v += value(c); return v;
 }
 
@@ -83,7 +83,7 @@ const TRADERS = {
 /** Бази за периметром торгують серйозніше за селище: своє слово, більше грошей і кращий товар. */
 export const SPECIAL = {
   orest: { sure: [['passsci', 3]] },
-  kovtun: { only: true, text: 'Армійський склад: стволи й магазини. Є те, чого в селищі не побачиш', cash: 16000, n: 22, sure: [['passmil', 3], ['ak', 1], ['magak', 3], ['ammo545', 90], ['ammo545ap', 30], ['grenade', 2], ['cleankit', 2]], pool: ['ak12', 'akm', 'ak47', 'm4', 'svd', 'pkm', 'vss', 'mp5', 'glock', 'colt', 'saiga', 'fort221', 'sks', 'ammo39', 'ammo556', 'ammo762', 'ammo939', 'ammo12', 'ammo919', 'ammo45', 'ammo762ap', 'ammo556ap', 'bigmag', 'drumak', 'magakm', 'extakm', 'mag556', 'ext556', 'magsvd', 'boxpkm', 'magvss', 'magmp5', 'magsaiga', 'magglock', 'magcolt', 'flashbang', 'rgd', 'smokecan', 'gunkit'] },
+  kovtun: { only: true, text: 'Армійський склад: стволи й магазини. Є те, чого в селищі не побачиш', cash: 16000, n: 22, sure: [['passmil', 3], ['ak', 1], ['magak', 3], ['ammo545', 90], ['ammo545ap', 30], ['grenade', 2], ['cleankit', 2], ['shell23', 40]], pool: ['ak12', 'akm', 'ak47', 'm4', 'svd', 'pkm', 'vss', 'mp5', 'glock', 'colt', 'saiga', 'fort221', 'sks', 'ammo39', 'ammo556', 'ammo762', 'ammo939', 'ammo12', 'ammo919', 'ammo45', 'ammo762ap', 'ammo556ap', 'bigmag', 'drumak', 'magakm', 'extakm', 'mag556', 'ext556', 'magsvd', 'boxpkm', 'magvss', 'magmp5', 'magsaiga', 'magglock', 'magcolt', 'flashbang', 'rgd', 'smokecan', 'gunkit'] },
   dziuba: { only: true, text: 'Набої ящиками й усе, що чіпляють на ствол', cash: 12000, n: 20, sure: [['ammo545', 120], ['ammo762', 60], ['ammo12', 24], ['ammo9', 60], ['gunoil', 2], ['reddot', 1]], pool: ['scope', 'silencer', 'comp', 'brake', 'flashhider', 'bipod', 'grip', 'gunlight', 'griprub', 'stockfold', 'ammo39', 'ammo556', 'ammo939', 'ammo919', 'ammo45', 'ammo545ap', 'ammo762ap', 'ammo556ap', 'ammo12ap', 'ammo9ap', 'magak', 'magakm', 'mag556', 'magsvd', 'magvss', 'boxpkm', 'bigmag', 'drumak', 'grenade', 'rgd', 'smokecan', 'flashbang', 'sigred', 'siggreen', 'cleankit', 'whetstone'] },
   ilona: { only: true, text: 'Купуємо все, що народжує Зона. Продаємо те, у чому туди йдуть', cash: 22000, n: 16, sure: [['passsci', 3], ['dosimeter', 1], ['cricket', 1], ['filtercombo', 2], ['iodide', 5], ['leadcase', 1], ['marrow', 1]], pool: ['vane', 'helm', 'radiometer', 'spectro', 'hosemask', 'panomask', 'rebreather', 'ecosuit', 'ecopants', 'barrier', 'barrierpants', 'sealgloves', 'sealboots', 'filtergas', 'filterdust', 'sorbent', 'flush', 'wardpen', 'decon', 'spark2', 'spark3', 'spark4', 'leadshell', 'leadtwin', 'leadtri', 'leadseven', 'leadeight', 'leadnine', 'bloodmeter', 'lens', 'circuit', 'oxycell', 'seekerbelt', 'leadlining'] },
   savych: { text: 'Аптека й шпиталь при науковому корпусі', cash: 8000, n: 20, sure: [['medkit', 2], ['suture', 2], ['morphine', 1], ['saline', 2]], pool: ['adrenaline', 'bloodbag', 'marrow', 'flush', 'bloodmeter', 'ivset', 'medpack'] },

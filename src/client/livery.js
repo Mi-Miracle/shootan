@@ -16,6 +16,7 @@ export const FRAME = {
   dune: { s: 0.84, up: 0.13, F: -2.95, R: 2.98, hood: [-2.55, -1.42], roof: [-0.2, 0.72], door: [-1.05, 0.6], ax: 1.786, belt: 1.36, num: '404' },
   hybrid: { s: 0.87, up: -0.267, F: -2.64, R: 2.64, hood: [-2.24, -1.44], roof: [-0.11, 1.15], door: [-1.03, 1.12], ax: 1.55, belt: 1.4, num: '05' },
   chumak: { s: 1.72, up: -0.02, F: -2.25, R: 2.29, hood: [-2.16, -1.98], roof: [-1.86, -1.02], door: [-0.7, 1.9], ax: 1.31, belt: 1.14, num: '18' },
+  apc: { s: 1.72, up: -0.02, F: -2.297, R: 2.24, hood: [-2.2, -1.72], roof: [-1.3, 1.0], door: [-0.55, 1.5], ax: 1.42, belt: 1.3, num: '23' }, apclab: { s: 1.72, up: -0.02, F: -2.297, R: 2.24, hood: [-2.2, -1.72], roof: [-1.3, 1.0], door: [-0.55, 1.5], ax: 1.42, belt: 1.3, num: '08' },
   truck: { s: 1.35, up: 0.056, F: -2.58, R: 2.6, hood: [-2.22, -1.2], roof: [-2.22, -1.2], door: [-0.82, 0.86], ax: 1.48, belt: 1.37, num: '502' },
 };
 const mix = (a, b, k) => a + (b - a) * k, sat = (v) => Math.max(0, Math.min(1, v)), step = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
@@ -241,6 +242,12 @@ PAINT.milky = (A) => {
 const camo = (A, layers) => A.both((z, q, top) => { let c = null; layers.forEach(([hex, edge, size], i) => { const u = z * size + i * 13.7 + (top ? 5.3 : 0), v = (top ? Math.abs(q) + 1.6 : 2.6 - q) * size * 1.5, n = fbm(u + (noise(u * 6, v * 6) - 0.5) * 0.3, v, 3); if (n > edge) c = hex; }); return c && [...c, 1]; }, 1);
 PAINT.forest = (A) => camo(A, [[rgb('#5d6239'), 0.53, 1.5], [rgb('#46351f'), 0.55, 1.35], [rgb('#1a1d17'), 0.6, 1.7]]);
 PAINT.desert = (A) => camo(A, [[rgb('#c4ae80'), 0.52, 1.4], [rgb('#7b5f3a'), 0.57, 1.5], [rgb('#4f412c'), 0.65, 1.9]]);
+PAINT.science = (A) => { // сірий низ, помаранчева смуга з тонким кантом, косі смуги на кормі, значок із колбою
+  const { F, R, door, roof } = A.f, O = '#d9861c', G = '#5d676a', K = '#22282a', W1 = '#f3f5f2', hatch = (g, x0, x1, y0, h, t = 0.11) => { g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, h); g.clip(); g.fillStyle = O; g.fillRect(x0, y0, x1 - x0, h); g.fillStyle = K; for (let x = x0 - h; x < x1 + h; x += t) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x + t / 2, y0); g.lineTo(x + t / 2 + h, y0 + h); g.lineTo(x + h, y0 + h); g.fill(); } g.restore(); };
+  A.side((g) => { g.fillStyle = G; g.fillRect(F, 0.55, R - F, 0.345); g.fillStyle = O; g.fillRect(F, 0.905, R - F, 0.07); g.fillStyle = K; g.fillRect(F, 0.985, R - F, 0.012); hatch(g, R - 0.3, R, 1.0, 0.5);
+    const x = -0.36, y = 1.24; g.fillStyle = W1; g.strokeStyle = O; g.lineWidth = 0.014; g.beginPath(); g.arc(x, y, 0.085, 0, TAU); g.fill(); g.stroke(); g.fillStyle = K; g.beginPath(); g.moveTo(x - 0.014, y + 0.052); g.lineTo(x + 0.014, y + 0.052); g.lineTo(x + 0.014, y + 0.012); g.lineTo(x + 0.046, y - 0.046); g.lineTo(x - 0.046, y - 0.046); g.lineTo(x - 0.014, y + 0.012); g.fill(); g.fillStyle = O; g.fillRect(x - 0.033, y - 0.04, 0.066, 0.026); });
+  A.top((g) => { g.fillStyle = O; for (const s of [-1, 1]) g.fillRect(F, s * 0.47 - 0.02, R - F, 0.04); });
+};
 PAINT.police = (A) => { // синя смуга з написом, жовтий кант, шашки
   const { F, R, door, hood, roof, ax } = A.f, B = '#123f8f', Y = '#f2c21a', W1 = '#f1f3f3', [[a, b], [c, d]] = flips(A.type, 'police'), y = 1.03, h = 0.25;
   A.side((g) => {

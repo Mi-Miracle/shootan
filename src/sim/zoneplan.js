@@ -162,7 +162,9 @@ export function makePlan(cfg, roads, terrain) {
   for (const [x, z, yaw] of [[NPP[0] + 120, NPP[1] + 190, 1.5], [CHB2[0] + 60, CHB2[1] - 60, 0.4], [YANIV[0] + 60, YANIV[1] - 50, 1.6], [PRIPYAT[0] + 60, PRIPYAT[1] + 760, 0.2]]) park('rhino', x, z, yaw); // останнє
   for (const [x, z, yaw] of [[TOWN[0] - 60, TOWN[1] + 60, 1.57], [DUGA[0] - 60, DUGA[1] - 120, 0.5], [CHB2[0] - 40, CHB2[1] + 90, 1.4], [YANIV[0] - 40, YANIV[1] + 90, 0.3]]) park('nomad', x, z, yaw);
   for (const [x, z, yaw] of [[TOWN[0] + 120, TOWN[1] - 70, 0.2], [DUGA[0] + 70, DUGA[1] + 110, 1.3], [NPP[0] - 120, NPP[1] + 210, 0.6], [YANIV[0] + 110, YANIV[1] + 80, 1.5]]) park('dune', x, z, yaw);
-  for (const [x, z, yaw] of [[TOWN[0] - 130, TOWN[1] + 60, 1.4], [PRIPYAT[0] - 150, PRIPYAT[1] + 300, 0.3], [CHB2[0] - 40, CHB2[1] + 90, 1.2], [YANIV[0] - 60, YANIV[1] - 70, 1.5]]) park('chumak', x, z, yaw); // найновіше завжди в кінець
+  for (const [x, z, yaw] of [[TOWN[0] - 130, TOWN[1] + 60, 1.4], [PRIPYAT[0] - 150, PRIPYAT[1] + 300, 0.3], [CHB2[0] - 40, CHB2[1] + 90, 1.2], [YANIV[0] - 60, YANIV[1] - 70, 1.5]]) park('chumak', x, z, yaw);
+  for (const [x, z, yaw] of [[CHB2[0] + 110, CHB2[1] + 40, 0.8], [NPP[0] + 190, NPP[1] + 150, 1.5], [TOWN[0] - 190, TOWN[1] - 60, 0.3]]) park('apc', x, z, yaw);
+  for (const [x, z, yaw] of [[NPP[0] - 190, NPP[1] + 170, 0.2], [YANIV[0] + 150, YANIV[1] - 80, 1.5], [DUGA[0] - 110, DUGA[1] + 60, 0.9]]) park('apclab', x, z, yaw); // найновіше завжди в кінець
   // За периметром: дороги, великий паркан, бази. Усе після решти, щоб стара мапа не зсунулася
   for (const r of outerRoads()) { roads.push(r); for (let i = 1; i < r.pts.length; i++) roadIn(r.pts[i - 1], r.pts[i], r.w); }
   const P = { mines, structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, rings, onRoad, taken, roads }; placePerimeter({ add, fence, prop, car, pad, hall }, P, terrain); placeBases({ add, street, pad, prop, car, ring, hall }, ZONE_PLACES, P, terrain);

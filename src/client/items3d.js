@@ -255,7 +255,7 @@ function split(id) {
 }
 
 /** Кілька набоїв лежать розсипом, стільки, скільки їх є; від шести це вже коробка. */
-export const looseCount = (it) => (ITEMS[it.item].kind === 'ammo' && it.item !== 'bolt' && it.item !== 'rocket' && it.count < 6 ? it.count : 0);
+export const looseCount = (it) => (ITEMS[it.item].kind === 'ammo' && it.item !== 'bolt' && it.item !== 'rocket' && it.item !== 'shell23' && it.count < 6 ? it.count : 0);
 const SPOT = [[0, 0, 0.1], [0.02, 0.008, -0.25], [-0.021, 0.004, 0.35], [0.041, -0.006, 0.15], [-0.042, -0.005, -0.3]];
 const looseGeo = (id, n) => geoOf(`${id}-${n}`, () => { const wide = ITEMS[id].base === 'gren40' ? 2.1 : ITEMS[id].blast ? 1.5 : ['ammo12', 'ammo127', 'ammo145'].includes(ITEMS[id].base ?? id) ? 1.25 : 0.8; return SPOT.slice(0, n).flatMap(([x, z, a]) => looseRound(id).map((g) => g.rotateY(a).translate(x * wide, 0, z))); });
 

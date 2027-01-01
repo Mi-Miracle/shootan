@@ -71,6 +71,7 @@ import { isChair } from './chairs.js';
 import { aimPart, aimWheel, finishWheel, usePart, useWheel } from './mechanic.js';
 import { racksOf } from './racks.js';
 import { aimGun, useGun } from './gunrack.js';
+import { atPost, checkShells, finishGrab, finishShells, finishStudy, finishTube, launchSmoke, startShells, stepPost as stepTurret } from './apc.js';
 import { aimRoom, outOf, clawsIn, furnish, goOutside, houseSpot, placeInside, roomOf, roomPort, seated, stepHouse, stepRoom, useRoom } from './camper.js';
 import { hitCar, freshWear, matterOf, mend, paintOf, panesOnRay, smash, maul, wound } from './damage.js';
 import { rayCylinder, raySphere } from './physics.js';
@@ -257,7 +258,7 @@ export class World {
         if (v) { cabinAct(this, p, { do: 'lights' }); break; } if (rideLamp(this, p)) break; toggleLight(this, p);
         this.emit({ type: 'click', player: id }); break;
       }
-      case 'cabin': cabinAct(this, p, a); break; case 'heli': heliAct(this, p, a); break;
+      case 'cabin': cabinAct(this, p, a); break; case 'heli': heliAct(this, p, a); break; case 'smoke': if (atPost(p)) launchSmoke(this, p, this.carOf(p)); break;
       case 'interact': this.interact(p, !!a.hold); break;
       case 'labcode': { const o = this.map.breakables[a.id]; if (o && isLabDoor(o.kind) && Math.hypot(o.x - p.x, o.z - p.z) < 4 && /^\d{4}$/.test(a.code)) labDoor(this, p, o, a.code); break; }
       case 'lock': lockAct(this, p, a); break; case 'mate': mateAct(this, p, a); break; case 'emote': emote(this, p, a.k); break;
@@ -354,7 +355,7 @@ export class World {
   // Зброю з рук заради знайденого не ховаємо
   giveOrDrop(p, it) { if (!this.stow(p, it, true, p.held === null)) this.dropNear(p, it); }
   dropNear(p, it) {
-    if (p.room) { const v = this.carOf(p); if (v) { const [x, y, z] = p.room.up ? outOf(v, 1.6, 2.6, 2) : outOf(v, -0.6, 1.2, 4.7); this.placeLoot(it, x, y, z); return; } } // з будки випадає надвір
+    if (p.room) { const v = this.carOf(p); if (v) { const R = roomOf(v), [x, y, z] = outOf(v, ...(p.room.up ? R.climb : R.drop)); this.placeLoot(it, x, y, z); return; } } // з будки випадає надвір
     const r = this.rng.range(-0.5, 0.5), f = this.rng.range(0.7, 1.1);
     const [dx, dz] = drift(this, p); // Річ справді падає: летить, відскакує й котиться
     const l = this.placeLoot(it, p.x, p.y + 0.9, p.z), s = Math.sin(p.yaw + r), c = Math.cos(p.yaw + r);
@@ -609,7 +610,7 @@ export class World {
 
   /** Подивитися, скільки приблизно набоїв: магазин виймають на долоню, барабан відкидають. */
   startCheck(p) {
-    if (mounted(p)) return checkBelt(this, p);
+    if (mounted(p)) return checkBelt(this, p); if (atPost(p)) return checkShells(this, p);
     if (p.action || steering(this, p)) return;
     const load = burden(p), it = load && ITEMS[load.item].cap ? load : this.heldItem(p), d = it && ITEMS[it.item]; if (!d?.cap && !d?.mag) { this.say(p, 'Візьми в руки зброю або магазин'); return; }
     if (fed(it.item) && !it.att.mag) { this.say(p, 'Магазина немає'); return; }
@@ -617,7 +618,7 @@ export class World {
   }
 
   startReload(p, dry = false) {
-    if (mounted(p)) return startBelt(this, p);
+    if (mounted(p)) return startBelt(this, p); if (atPost(p)) return startShells(this, p);
     const s = this.heldItem(p), def = this.weaponOf(p), load = burden(p);
     if (s?.jam && !p.action) { p.action = { type: 'unjam', uid: s.uid, t: 0, dur: 1.2 }; this.emit({ type: 'reload', player: p.id, dur: 1.2 }); return; }
     if (p.action?.type === 'rounds') { const A = p.action, m = !A.out && load && ITEMS[load.item].cap && this.gunFor(p, load); p.action = null; if (m) this.startSwap(p, m, load); return; } // R ще раз: досить набивати, магазин на місце
@@ -683,7 +684,7 @@ export class World {
   unknownBag(p) { return this.bagsOf(p).find((b) => !b.known) ?? null; }
 
   finishAction(p) {
-    const a = p.action; p.action = null; if (a.type === 'raise') return finishRaise(this, p, a.id); if (a.type === 'belt') return finishBelt(this, p);
+    const a = p.action; p.action = null; if (a.type === 'raise') return finishRaise(this, p, a.id); if (a.type === 'belt') return finishBelt(this, p); if (a.type === 'shells') return finishShells(this, p); if (a.type === 'tube') return finishTube(this, p); if (a.type === 'grab') return finishGrab(this, p, a); if (a.type === 'study') return finishStudy(this, p, a);
     if (a.type === 'eject') return this.finishEject(p, a.uid); if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id); if (a.type === 'mend') return finishMend(this, p, a.id); if (a.type === 'strip') return finishStrip(this, p, a.id);
     if (a.type === 'trap') return finishTrap(this, p, a); if (a.type === 'disarm') return finishDisarm(this, p, a); if (a.type === 'unsnag') { p.snag = 0; return; } if (a.type === 'dig') return finishDig(this, p, a.id);
     if (a.type === 'cap') return finishCap(this, p, a); if (a.type === 'cells') return finishCells(this, p, a); if (a.type === 'paint') return finishPaint(this, p, a); if (a.type === 'lid') return finishLid(this, p, a);
@@ -1257,7 +1258,7 @@ export class World {
   }
 
   stepWeapon(p, sprint, dt) {
-    if (mounted(p)) { p.strike = null; p.burst = 0; if (p.input.fire && p.haven && forbids(this, p)) { p.cool = 0.3; return; } return stepMount(this, p, dt); }
+    if (mounted(p)) { p.strike = null; p.burst = 0; if (p.input.fire && p.haven && forbids(this, p)) { p.cool = 0.3; return; } return stepMount(this, p, dt); } if (atPost(p)) { p.strike = null; p.burst = 0; return stepTurret(this, p, dt); }
     if (p.strike && (p.strike.t -= dt) <= 0) { const { def, item, uid } = p.strike; p.strike = null; this.strike(p, def, item, uid); }
     const I = p.input, def = this.weaponOf(p), hard = !!def.melee && !!I.ads && !I.fire, press = I.fire || hard, fresh = press && !p.trigger; // ПКМ з холодною зброєю: сильний удар
     p.trigger = press;

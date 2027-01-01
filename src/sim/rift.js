@@ -1,7 +1,7 @@
 import { glowAt } from './labs.js';
 import { havenAt } from './haven.js';
 import { deed } from './journal.js';
-import { CARRIER, HAULER, HELI, RIFT } from './config.js';
+import { CARRIER, HAULER, HELI, RIFT, TIME } from './config.js';
 import { SAFE, auraAt, stainAt, stepMeters, stepRadiation } from './radiation.js';
 import { ITEMS } from './items.js';
 import { fallIll, retch } from './health.js';
@@ -19,7 +19,7 @@ import { aftermath, alarm, callOut, openSky, shockwave, standDown } from './stor
  * кожна заграва пересуває гнізда й ховає в них нові знахідки.
  * frost: повітря кусає холодом; static: б'є того, хто рухається швидко, навпочіпки пройдеш; hush: з'їдає звук і сили; lift: підкидає вгору;
  * burn: чекає на рух і б'є стовпом полум'я, між спалахами є мить пробігти; press: тягне до середини, а там чавить; acid: калюжа, що роз'їдає взуття й ноги, її можна перестрибнути;
- * echo: луна місця, закидає на десяток метрів убік. Камінець чи болт змушує будь-який зсув спрацювати вхолосту, і він на кілька секунд ущухає (world.spent), а схована в ньому знахідка проступає з землі (unearth).
+ * echo: луна місця, закидає на десяток метрів убік. Кожен зсув дихає: раз на хвилину-півтори сам ущухає на кільканадцять секунд (lullOf, world.spent), і тоді знахідка проступає з землі, а не взяли, то пірнає назад (breathe). Кинуте в зсув нічого не робить: так просив власник.
  */
 export const RIFTS = {
   frost: { name: 'Паморозь', r: 5.5, find: 'frostbead', rare: 'icelung', hint: 'Повітря кусає холодом' }, static: { name: 'Сухий грім', r: 5, find: 'stormseed', rare: 'thundereye', hint: 'Волосся стає дибки. Іди навпочіпки' },
@@ -40,7 +40,7 @@ function nest(world, i, j, reach, px, pz) {
   for (let q = 0; q < count; q++) for (let t = 0; t < 4; t++) {
     const a = h(20 + q * 9 + t) * 6.283, d = q ? 9 + h(60 + q * 9 + t) * 14 : t * 5, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d, kind = h(90 + q) < 0.65 ? main : KINDS[Math.floor(h(110 + q) * KINDS.length)], R = RIFTS[kind];
     if (list.some((o) => Math.hypot(o.x - X, o.z - Z) < o.r + R.r + 1) || !free(world, X, Z, 1)) continue;
-    const b = h(130 + q) * 6.283, f = R.r * 0.55; list.push({ id: `${i},${j},${n},${q}`, kind, x: X, y: m.terrain.height(X, Z), z: Z, r: R.r, find: h(150 + q) < 0.62 ? { item: h(190 + q) < RIFT.black ? 'blackpebble' : h(170 + q) < RIFT.rare ? R.rare : R.find, x: X + Math.cos(b) * f, z: Z + Math.sin(b) * f } : null }); break;
+    const f = R.r * 0.55, [fx, fz] = [0, 1, 2, 3, 4, 5].map((g) => h(130 + q) * 6.283 + g * 1.047).map((b) => [X + Math.cos(b) * f, Z + Math.sin(b) * f]).find(([u, v]) => free(world, u, v, 0.6)) ?? [X, Z]; list.push({ id: `${i},${j},${n},${q}`, kind, x: X, y: m.terrain.height(X, Z), z: Z, r: R.r, find: h(150 + q) < 0.62 ? { item: h(190 + q) < RIFT.black ? 'blackpebble' : h(170 + q) < RIFT.rare ? R.rare : R.find, x: fx, z: fz } : null }); break;
   }
   return list.length ? { x, z, r: 34, level: 0.18 + h(6) * 0.35, list } : null;
 }
@@ -103,15 +103,36 @@ function fold(world, p, a) {
     const from = { x: p.x, y: p.y, z: p.z }; Object.assign(p, { x, z, y: world.map.terrain.height(x, z) + 0.05, vx: 0, vy: 0, vz: 0, landing: 0, zapIn: 1.5, action: null }); p.stamina = Math.max(0, p.stamina - 30); world.emit({ type: 'fold', player: p.id, from, x, y: p.y, z }); world.noise(from.x, from.z, 18); return;
   }
 }
-/** Камінь чи болт змушує зсув спрацювати вхолосту. */
+/** Чи зсув зараз мовчить. */
 export const charged = (world, a) => (world.spent?.get(a.id) ?? -1) > world.ticks;
-/** Розряджений зсув віддає знахідку: вона проступає з землі. Рідкісна сидить глибше, її виганяє лише залізо (болт). */
-function unearth(world, p, a, iron) {
-  if (!a.find || world.riftTaken.has(a.id)) return; if (ITEMS[a.find.item].rare && !iron) { if (world.time - (p.deepAt ?? -9) > 0.3) { p.deepAt = world.time; world.say(p, 'Тут є щось глибше. Камінця замало, кинь болт'); } return; }
-  world.riftTaken.add(a.id); deed(world, p, 'find'); const l = world.placeLoot(world.make(a.find.item), a.find.x, a.y + 3, a.find.z); world.emit({ type: 'reveal', x: l.x, y: l.y + 0.2, z: l.z }); world.say(p, `Проступило з землі: ${ITEMS[l.it.item].name}`);
+/** Подих зсуву: у кожного власний лад із зерна й місця. Додатне: скільки секунд ще мовчатиме, від'ємне: за скільки вщухне. */
+export function lullOf(world, a) {
+  const seed = world.map.cfg.seed, x = Math.round(a.x * 10), z = Math.round(a.z * 10), h = (k) => hash2(x + k, z, seed + 900 + k), [every, still] = [RIFT.every, RIFT.still].map(([m, n], k) => m + (n - m) * h(k));
+  const t = (world.ticks + h(2) * every) % every; return t < still ? still - t : t - every;
+}
+/** Зсув ущух: знахідка проступає з землі. Рідкісна виходить лише вночі. */
+function rise(world, a, T) {
+  if (!a.find || world.riftTaken.has(a.id)) return; const near = [...world.players.values()].filter((p) => p.alive && Math.hypot(p.x - a.x, p.z - a.z) < 30), night = world.hour >= TIME.dusk || world.hour < TIME.dawn;
+  if (ITEMS[a.find.item].rare && !night) { for (const p of near) if (world.time - (p.deepAt ?? -9) > 0.5) { p.deepAt = world.time; world.say(p, 'Земля тут ледь світиться зсередини. Таке виходить лише вночі'); } return; }
+  world.riftTaken.add(a.id); const l = world.placeLoot(world.make(a.find.item), a.find.x, a.y + 3, a.find.z); T.find = l.it.uid; world.emit({ type: 'reveal', x: l.x, y: l.y + 0.2, z: l.z });
+  for (const p of near) world.say(p, `Проступило з землі: ${ITEMS[l.it.item].name}. Хапай, доки зсув мовчить`);
+}
+/** Зсуви вщухають і прокидаються; чого не забрали, те пірнає назад у землю. */
+function breathe(world) {
+  const B = (world.lulls ??= new Map());
+  for (const p of world.players.values()) for (const a of riftsNear(world, p.x, p.z, 90)) {
+    if (B.has(a.id)) continue; const left = lullOf(world, a); if (left < 1) continue; const T = { a, end: world.ticks + left }; B.set(a.id, T); world.spent.set(a.id, T.end); world.emit({ type: 'settle', kind: a.kind, id: a.id, x: a.x, y: a.y, z: a.z, r: a.r }); rise(world, a, T);
+  }
+  for (const [id, T] of B) {
+    const a = T.a, l = T.find && [...world.loot.values()].find((q) => q.it.uid === T.find);
+    if (T.find && !l) { T.find = null; const p = [...world.players.values()].filter((q) => q.alive).sort((m, n) => Math.hypot(m.x - a.x, m.z - a.z) - Math.hypot(n.x - a.x, n.z - a.z))[0]; if (p && Math.hypot(p.x - a.x, p.z - a.z) < 20) deed(world, p, 'find'); }
+    if (!T.warn && T.end - world.ticks < 3) { T.warn = true; for (const p of world.players.values()) if (p.alive && Math.hypot(p.x - a.x, p.z - a.z) < a.r + 1) world.say(p, `${RIFTS[a.kind].name} прокидається. Виходь`); }
+    if (T.end > world.ticks && id.split(',')[2] === `${world.storm.n}`) continue;
+    B.delete(id); if (l) { for (const [k, q] of world.loot) if (q === l) world.loot.delete(k); world.riftTaken.delete(id); }
+  }
 }
 
-/** Заграва, розряди від каміння й зомбі в зсувах. */
+/** Заграва, подих зсувів і зомбі, що в них забрели. */
 export function stepStorm(world, dt) {
   const S = world.storm; world.ticks = (world.ticks ?? 0) + dt; S.t -= dt; if (S.rage > 0) S.rage -= dt; callOut(world);
   if (S.phase === 'warn' && !S.soon && S.t < 25) { S.soon = true; world.emit({ type: 'storm', phase: 'soon' }); for (const p of world.players.values()) if (p.alive && p.open > 0.4) world.say(p, 'Чверть хвилини до заграви. Просто неба не вижити'); }
@@ -121,14 +142,13 @@ export function stepStorm(world, dt) {
   else if (S.phase === 'warn' && S.t <= 0) { S.phase = 'peak'; S.t = RIFT.peak; S.wave = 0; world.emit({ type: 'storm', phase: 'peak' }); for (const p of world.players.values()) if (p.alive && p.open > 0.02) world.say(p, p.open > 0.4 ? 'Заграва палить шкіру. Під дах, негайно!' : 'Небо дістає крізь вибите вікно. Відійди вглиб від вікон'); }
   else if (S.phase === 'peak' && S.t <= 0) { S.phase = 'calm'; S.told = false; for (const p of world.players.values()) p.den = null; S.t = world.rng.range(...RIFT.calm); S.n++; world.riftTaken.clear(); world.spent?.clear(); world.emit({ type: 'storm', phase: 'calm' }); for (const p of world.players.values()) if (p.alive) deed(world, p, 'storm'); for (const p of world.players.values()) world.say(p, 'Заграва згасла. Зсуви вже на нових місцях, а зомбі люті'); standDown(world); aftermath(world); }
   const to = S.phase === 'peak' ? 1 : S.phase === 'warn' ? 0.35 * (1 - S.t / RIFT.warn) : 0; S.k += clamp(to - S.k, -dt * 0.12, dt * 0.2);
-  if ((world.riftIn = (world.riftIn ?? 0) - dt) > 0) return; world.riftIn = 0.2; world.spent ??= new Map();
+  if ((world.riftIn = (world.riftIn ?? 0) - dt) > 0) return; world.riftIn = 0.2; world.spent ??= new Map(); breathe(world);
   for (const p of world.players.values()) for (const a of riftsNear(world, p.x, p.z, 90)) if (!charged(world, a)) {
-    const s = world.stones.find((q) => Math.hypot(q.x - a.x, q.z - a.z) < a.r) ?? [...world.loot.values()].find((l) => l.fly && Math.hypot(l.x - a.x, l.z - a.z) < a.r), z = !s && ['static', 'burn', 'press'].includes(a.kind) && world.zombies.find((q) => q.state !== 'dead' && (a.kind !== 'static' || Math.hypot(q.vx ?? 0, q.vz ?? 0) > 2.3) && Math.hypot(q.x - a.x, q.z - a.z) < a.r), q = s || z; if (!q) continue;
-    if (s) { const iron = s.it?.item === 'tossbolt'; world.spent.set(a.id, world.ticks + RIFT.still[iron ? 1 : 0]); if (iron) world.say(p, `${RIFTS[a.kind].name}: на ${RIFT.still[1]} секунд вщухло`); unearth(world, p, a, iron); }
-    if (a.kind === 'burn') { ignite(world, a); if (z) world.hurtZombie(z, 45, { id: null, kills: 0, x: a.x, z: a.z }, 0, 0, false); continue; }
-    if (a.kind === 'press') { if (z) { const l = Math.hypot(z.x - a.x, z.z - a.z); if (l < a.r * 0.4) world.hurtZombie(z, 40, { id: null, kills: 0, x: a.x, z: a.z }, 0, 0, false); else { z.x += (a.x - z.x) / l * 0.4; z.z += (a.z - z.z) / l * 0.4; } continue; } }
-    if (a.kind !== 'static') { if (s) world.emit({ type: 'settle', kind: a.kind, id: a.id, x: a.x, y: a.y, z: a.z, r: a.r }); continue; }
-    if (!s) world.spent.set(a.id, world.ticks + 2); world.emit({ type: 'zap', id: a.id, x: q.x, y: q.y + (z ? 1 : 0.1), z: q.z, from: a }); world.noise(a.x, a.z, 30); if (z) world.hurtZombie(z, 70, { id: null, kills: 0, x: a.x, z: a.z }, 0, 0, false);
+    if (!['static', 'burn', 'press'].includes(a.kind)) continue; const z = world.zombies.find((q) => q.state !== 'dead' && (a.kind !== 'static' || Math.hypot(q.vx ?? 0, q.vz ?? 0) > 2.3) && Math.hypot(q.x - a.x, q.z - a.z) < a.r); if (!z) continue;
+    const hit = (n) => world.hurtZombie(z, n, { id: null, kills: 0, x: a.x, z: a.z }, 0, 0, false);
+    if (a.kind === 'burn') { ignite(world, a); hit(45); continue; }
+    if (a.kind === 'press') { const l = Math.hypot(z.x - a.x, z.z - a.z); if (l < a.r * 0.4) hit(40); else { z.x += (a.x - z.x) / l * 0.4; z.z += (a.z - z.z) / l * 0.4; } continue; }
+    world.spent.set(a.id, world.ticks + 2); world.emit({ type: 'zap', id: a.id, x: z.x, y: z.y + 1, z: z.z, from: a }); world.noise(a.x, a.z, 30); hit(70);
   }
 }
 export function startStorm(world) { const S = world.storm; S.phase = 'warn'; S.t = RIFT.warn; S.soon = false; S.told = false; alarm(world); world.emit({ type: 'storm', phase: 'warn' }); for (const p of world.players.values()) world.say(p, 'Від станції завили ревуни: іде заграва. Є півтори хвилини, шукай підвал або дах'); }

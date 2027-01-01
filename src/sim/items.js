@@ -62,7 +62,6 @@ export const ITEMS = {
   cricket: { name: 'Сканер «Цвіркун»', kind: 'gadget', size: [1, 2] },
   vane: { name: 'Сканер «Флюгер»', kind: 'gadget', size: [2, 2] },
   helm: { name: 'Сканер «Штурман»', kind: 'gadget', size: [2, 2] },
-  tossbolt: { name: 'Болти зі стрічкою', kind: 'material', stack: 20, size: [1, 1] },
   // Вудки: test: скільки кілограмів тримає, throw: як далеко кидає, reel: швидкість підмотування, rig: з чим її знаходять. Снасті tackle: hold кг, frail: шанс зламатися на рибі, rank: що чіпляти першим
   rod: { name: 'Вудка', kind: 'gadget', size: [5, 1], att: ['line', 'hook', 'float'], hp: 60, test: 6, throw: 7, reel: 1, rig: ['gutline', 'bonehook'] },
   spinrod: { name: 'Спінінг', kind: 'gadget', size: [5, 1], att: ['line', 'hook', 'float'], hp: 110, test: 15, throw: 15, reel: 1.5, rig: ['fishline', 'spoonlure'] },
@@ -332,8 +331,8 @@ for (const [t, rows] of Object.entries({
 })) LOOT_TABLES[t].push(...rows);
 // Для радіації, зсувів і полювання
 for (const [t, rows] of Object.entries({
-  home: [['cells', 6, 1, 4], ['penlight', 4, 1, 1], ['torchlight', 1.2, 1, 1], ['dosimeter', 1.2, 1, 1], ['rod', 1.5, 1, 1]], shop: [['cells', 9, 2, 6], ['penlight', 4, 1, 1], ['torchlight', 2, 1, 1], ['rod', 2, 1, 1]], medical: [['iodar', 7, 1, 3], ['dosimeter', 2, 1, 1]], farm: [['snare', 4, 1, 2], ['rod', 3, 1, 1]], garage: [['cells', 5, 1, 4], ['torchlight', 4, 1, 1], ['searchlight', 1.6, 1, 1], ['tossbolt', 9, 4, 12], ['cricket', 1, 1, 1], ['dosimeter', 1.5, 1, 1], ['rod', 1.5, 1, 1]],
-  military: [['cells', 6, 2, 6], ['searchlight', 1.6, 1, 1], ['cricket', 3, 1, 1], ['vane', 1.4, 1, 1], ['helm', 0.4, 1, 1], ['dosimeter', 5, 1, 1], ['iodar', 5, 1, 3], ['leadcase', 2.5, 1, 1]], hunter: [['snare', 6, 1, 2]], worker: [['tossbolt', 6, 3, 8]], soldier: [['cricket', 0.8, 1, 1], ['iodar', 3, 1, 2], ['dosimeter', 2, 1, 1]], medic: [['iodar', 5, 1, 3]], lab: [['iodar', 8, 1, 4], ['dosimeter', 8, 1, 1], ['leadcase', 5, 1, 1], ['cricket', 5, 1, 1], ['vane', 4, 1, 1], ['helm', 1.5, 1, 1], ['tossbolt', 4, 5, 12]],
+  home: [['cells', 6, 1, 4], ['penlight', 4, 1, 1], ['torchlight', 1.2, 1, 1], ['dosimeter', 1.2, 1, 1], ['rod', 1.5, 1, 1]], shop: [['cells', 9, 2, 6], ['penlight', 4, 1, 1], ['torchlight', 2, 1, 1], ['rod', 2, 1, 1]], medical: [['iodar', 7, 1, 3], ['dosimeter', 2, 1, 1]], farm: [['snare', 4, 1, 2], ['rod', 3, 1, 1]], garage: [['cells', 5, 1, 4], ['torchlight', 4, 1, 1], ['searchlight', 1.6, 1, 1], ['cricket', 1, 1, 1], ['dosimeter', 1.5, 1, 1], ['rod', 1.5, 1, 1]],
+  military: [['cells', 6, 2, 6], ['searchlight', 1.6, 1, 1], ['cricket', 3, 1, 1], ['vane', 1.4, 1, 1], ['helm', 0.4, 1, 1], ['dosimeter', 5, 1, 1], ['iodar', 5, 1, 3], ['leadcase', 2.5, 1, 1]], hunter: [['snare', 6, 1, 2]], worker: [['cells', 6, 1, 3]], soldier: [['cricket', 0.8, 1, 1], ['iodar', 3, 1, 2], ['dosimeter', 2, 1, 1]], medic: [['iodar', 5, 1, 3]], lab: [['iodar', 8, 1, 4], ['dosimeter', 8, 1, 1], ['leadcase', 5, 1, 1], ['cricket', 5, 1, 1], ['vane', 4, 1, 1], ['helm', 1.5, 1, 1]],
 })) LOOT_TABLES[t].push(...rows);
 // Рибальські снасті
 for (const [t, rows] of Object.entries({ home: [['fishline', 1.5, 1, 1], ['fishhook', 1.8, 1, 4], ['bobber', 1.2, 1, 2]], shop: [['fishline', 3, 1, 2], ['fishhook', 3, 2, 6], ['bobber', 2, 1, 2], ['spoonlure', 1.6, 1, 2], ['spinrod', 0.9, 1, 1], ['tacklebox', 1, 1, 1]], farm: [['fishline', 3, 1, 1], ['fishhook', 4, 1, 5], ['worm', 4, 4, 10], ['keepnet', 2, 1, 1], ['fishtrap', 2, 1, 1]], garage: [['spinrod', 1.2, 1, 1], ['braidline', 1.2, 1, 1], ['spoonlure', 2, 1, 2], ['tacklebox', 1.6, 1, 1], ['keepnet', 1.2, 1, 1]], hunter: [['fishline', 3, 1, 1], ['fishhook', 4, 1, 4], ['braidline', 1.5, 1, 1], ['worm', 3, 3, 8]] })) LOOT_TABLES[t].push(...rows);

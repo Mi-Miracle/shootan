@@ -132,7 +132,6 @@ export const RECIPES = {
   leadnine: { cat: 'gear', name: 'Контейнер на дев\'ять знахідок', need: { battery: 3, tin: 3, scrap: 3 }, tool: 'toolbox', out: ['leadnine', 1], time: 13, about: 'У підсумок або просто в рюкзак' },
   leadten: { cat: 'gear', name: 'Контейнер на десять знахідок', need: { battery: 4, tin: 3, scrap: 4 }, tool: 'toolbox', out: ['leadten', 1], time: 14, about: 'У підсумок або просто в рюкзак' },
   leadcase: { cat: 'gear', name: 'Контейнер на чотири знахідки', need: { battery: 1, tin: 1 }, tool: 'toolbox', out: ['leadcase', 1], time: 7, about: 'Пластини старого акумулятора не пускають радіацію знахідок' },
-  tossbolt: { cat: 'tool', name: 'Болти зі стрічкою', need: { scrap: 1, cloth: 1 }, out: ['tossbolt', 6], time: 3, about: 'Кинь у зсув: він спрацює вхолосту й ущухне на 14 секунд' },
   cricket: { cat: 'tool', name: 'Сканер «Цвіркун»', need: { alarm: 1, wire: 3, scrap: 1 }, tool: 'toolbox', out: ['cricket', 1], time: 8, about: 'Дзвоник від будильника пищить частіше, що ближче Серце' },
   shadebrew: { cat: 'med', name: 'Настій тіні', need: { veilgland: 1, bottle: 1, water: 1 }, fire: true, out: ['shadebrew', 2], time: 7, about: 'П\'ятдесят секунд тебе майже не видно' },
   springbrew: { cat: 'med', name: 'Настій стрибуна', need: { springtendon: 1, bottle: 1, water: 1 }, fire: true, out: ['springbrew', 2], time: 7, about: 'Стрибок вищий, падіння м\'якше: півтори хвилини' },

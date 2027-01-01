@@ -12,7 +12,7 @@ export const SCANNERS = {
   cricket: { lvl: 1, hear: 700 }, vane: { lvl: 2, hear: 1600, arrow: true }, helm: { lvl: 3, hear: 3200, arrow: true, map: true, traps: 80 },
 };
 /** Чим стали детектори артефактів у старих збереженнях. */
-export const GONE_SCAN = { tuner: 'cricket', beeper: 'cricket', seeker: 'vane', oracle: 'helm' };
+export const GONE_SCAN = { tuner: 'cricket', beeper: 'cricket', seeker: 'vane', oracle: 'helm', tossbolt: 'nails' };
 const beats = (i) => !!i && (!!ITEMS[i.item]?.heart || (i.cargo ?? []).some(beats) || Object.values(i.att ?? {}).some(beats));
 /** Куди веде сканер із цього місця: { x, z, kind: 'heart' | 'gate' | 'exit', d } або null. */
 export function goalOf(world, p) {

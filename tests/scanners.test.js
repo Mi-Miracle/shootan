@@ -34,7 +34,7 @@ test('Стежка: крізь крижаний лабіринт не йде к�
   const far = pathTo(flat, { x: 0, z: 0 }, { x: 3000, z: 0 }); assert.ok(far.at(-1)[0] > 100 && far.at(-1)[0] < 200);
 });
 test('Детекторів більше немає: у старому збереженні на їхньому місці сканери', () => {
-  for (const [was, now] of Object.entries(GONE_SCAN)) { assert.ok(!ITEMS[was] && !RECIPES[was], was); assert.ok(ITEMS[now] && SCANNERS[now]); }
-  const [w, p] = fresh(); hold(w, p, 'vane'); w.stow(p, w.make('cricket')); w.placeLoot(w.make('helm'), p.x, p.y, p.z); const old = JSON.parse(JSON.stringify(w.save()).replaceAll('"item":"cricket"', '"item":"beeper"').replaceAll('"item":"vane"', '"item":"seeker"').replaceAll('"item":"helm"', '"item":"oracle"')); old.v = 10;
-  const q = new World({ map, seed: 3 }); assert.ok(q.load(old)); const r = q.players.get('a'), has = [...allItems(r)].map((i) => i.item); assert.equal(r.gear.carry.item, 'vane'); assert.ok(has.includes('cricket')); assert.ok([...q.loot.values()].some((l) => l.it.item === 'helm')); assert.ok(!JSON.stringify(q.save()).match(/"item":"(tuner|beeper|seeker|oracle)"/)); q.step(TICK);
+  for (const [was, now] of Object.entries(GONE_SCAN)) { assert.ok(!ITEMS[was] && !RECIPES[was], was); assert.ok(ITEMS[now] && (SCANNERS[now] || was === 'tossbolt')); }
+  const [w, p] = fresh(); hold(w, p, 'vane'); w.stow(p, w.make('cricket')); w.stow(p, w.make('nails', 7)); w.placeLoot(w.make('helm'), p.x, p.y, p.z); const old = JSON.parse(JSON.stringify(w.save()).replaceAll('"item":"cricket"', '"item":"beeper"').replaceAll('"item":"vane"', '"item":"seeker"').replaceAll('"item":"helm"', '"item":"oracle"').replaceAll('"item":"nails"', '"item":"tossbolt"')); old.v = 10;
+  const q = new World({ map, seed: 3 }); assert.ok(q.load(old)); const r = q.players.get('a'), has = [...allItems(r)].map((i) => i.item); assert.equal(r.gear.carry.item, 'vane'); assert.ok(has.includes('cricket') && has.includes('nails')); assert.ok([...q.loot.values()].some((l) => l.it.item === 'helm')); assert.ok(!JSON.stringify(q.save()).match(/"item":"(tuner|beeper|seeker|oracle|tossbolt)"/)); q.step(TICK);
 });

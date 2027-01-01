@@ -57,7 +57,7 @@ export class Sound {
   cross(pos = null) { const o = { pos, range: 70 }; this.tone(0.8, 190, 1150, 0.2, { type: 'triangle', top: 4200, ...o }); this.tone(1.3, 64, 30, 0.5, { type: 'triangle', ...o }); this.hiss(0.9, 5200, 0.34, { type: 'bandpass', end: 700, ...o }); for (let i = 0; i < 4; i++) this.tone(0.5, 1700 + i * 430, 1300 + i * 300, 0.05, { delay: 0.25 + i * 0.09, top: 6000, ...o }); }
   /** Розлом відкрився чи зімкнувся: далекий розкол повітря. near 0..1. */
   rend(near, shut = false) { const v = 0.12 + near * 0.6; this.tone(shut ? 1.1 : 2.4, shut ? 160 : 48, shut ? 26 : 120, v, { type: 'triangle' }); this.hiss(shut ? 0.7 : 1.8, shut ? 3200 : 500, v * 0.7, { type: 'bandpass', end: shut ? 90 : 2600 }); for (let i = 0; i < 5; i++) this.tone(0.6, 2100 - i * 260, 900, v * 0.14, { delay: 0.1 + i * 0.07, top: 6000 }); }
-  /** Зсув спрацював на камінець. */
+  /** Зсув ущух. */
   settle(kind, pos) { this.tone(0.7, { frost: 900, hush: 60, lift: 220, press: 48, acid: 300, echo: 640 }[kind] ?? 200, 40, 0.3, { type: 'triangle', top: 2500, pos, range: 60 }); this.hiss(0.6, kind === 'frost' ? 6000 : 700, 0.4, { type: 'bandpass', end: 200, pos, range: 60 }); }
   /**
    * Ревуни перед загравою: кожен набирає висоту, тримає й спадає, один за одним не в лад. list: [[x, z]…], k: гучність 0..1 (0 змовкають), dull: 1 надворі, менше під дахом і під землею.

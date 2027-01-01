@@ -38,7 +38,7 @@ const GLASS = (x, y, z) => Math.min(
   Math.max(rr(Math.abs(x), y, 0.442, 1.925, 0.418, 0.465, 0.09), z + 2.66), // лобове, зі стійкою посередині
   Math.max(both(rr(y, z, 0.8, -3.7, 0.33, 0.47, 0.14), 0.17 - Math.abs(x), 0.1), z + 3.2), // великі нижні вікна: з-під ніг на борт
   Math.max(both(rr(z, y, HINGE + 0.475, 1.8, 0.425, 0.5, 0.12), 0.52 * (y - 1.62) - (z - HINGE) + 0.05, 0.08), 0.86 - Math.abs(x)),
-  both(both(both(1.27 - y, z - HINGE + 0.04, 0.05), z - HINGE - 0.52 * (y - 1.62) + 0.04, 0.05), Math.max(0.9 - Math.abs(x), y - 2.26), 0.05), // бічне між лобовим і дверима
+  both(both(1.27 - y, z - HINGE - 0.52 * Math.max(0, y - 1.62) + 0.04, 0.05), Math.max(0.9 - Math.abs(x), y - 2.33), 0.05), // бічне між лобовим і дверима: до самого даху
   Math.max(rr(Math.abs(z - MID), y, 0.46, 1.78, 0.34, 0.34, 0.12), SIDE(x)), Math.max(rr(z, y, 1.9, 1.78, 0.34, 0.34, 0.12), SIDE(x)), Math.max(rr(z, y, -1.62, 1.78, 0.26, 0.34, 0.12), SIDE(x)));
 const { split, sheet, rim, grid } = hullKit(surf, AWAY, [GLASS, (x, y, z) => GLASS(x, y, z) - 0.025, DOOR, FRONT], [118, 84], 0.003);
 

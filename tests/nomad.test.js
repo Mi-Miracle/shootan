@@ -22,6 +22,6 @@ test('Скриня стає на дах окремою річчю, а запас
   const box = w.make('woodchest'); p.gear.carry = box; p.held = box.uid; w.action('p', { type: 'put', uid: box.uid, to: { kind: 'att', owner: v.uid, slot: 'rack1' } }); assert.equal(v.att.rack1?.uid, box.uid); assert.ok(!p.gear.carry);
   assert.ok(!rackFree(v, 'rack3') && !rackFree(v, 'rack4')); assert.ok(rackFree(v, 'rack5')); v.att.spare1 = v.att.spare2 = null; assert.ok(rackFree(v, 'rack3'));
 });
-test('Кочівники стоять у Зоні й не чіпають решти авто', () => {
-  const cars = new ZoneMap().plan.cars.filter((c) => c.z < 11664), l = cars.filter((c) => c.type === 'nomad'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-18, -14), l);
+test('У «Кочівника» п’ять можливих місць у Зоні', () => {
+  const l = new ZoneMap().plan.cars.filter((c) => c.z < 11664 && c.type === 'nomad'); assert.deepEqual(l.map((c) => c.rare), [0, 1, 2, 3, 4]);
 });

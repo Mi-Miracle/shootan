@@ -1,7 +1,7 @@
 import { chairName, isChair } from './chairs.js';
 import { ATT, ITEMS, partFor } from './items.js';
 import { PARTSPOTS } from './partspots.js';
-import { spareClash } from './racks.js';
+import { bedSpares, inBoot, spareClash } from './racks.js';
 import { barred, rattle } from './carlock.js';
 import { aimCar, doorOpen, doorsOf } from './seats.js';
 import { VEHICLES, carDistance, mountTrouble, slotsOf, toLocal } from './vehicles.js';
@@ -52,6 +52,8 @@ function hidden(v, o, d, t) {
   const V = VEHICLES[v.type], W = V.wid / 2, L = V.len / 2, cab = V.cabin[1];
   for (let k = 0; k < t; k += 0.04) { const x = Math.abs(o[0] + d[0] * k), y = o[1] + d[1] * k, z = o[2] + d[2] * k; if (x > W || Math.abs(z) > L || y < 0.1 || y > V.h) continue; if (z < cab ? true : y < V.belt - 0.04 && (x > W - 0.16 || z > L - 0.12)) return true; } return false;
 }
+/** Запаску в багажнику беруть ззаду крізь підняту ляду, ту, що висить на борту, з цього ж боку. */
+const covered = (v, o, d, t) => { const S = bedSpares(v.type); return S.boot ? inBoot(v, o, d) : S.flank ? o[0] > S.spare1[0] : hidden(v, o, d, t); };
 /** Колесо чи запаска під прицілом: { v, slot, it }; порожнє місце (it: null) лише з колесом у руках. */
 export function aimWheel(world, p, eye, dx, dy, dz) {
   if (p.vehicle !== null || p.ride || p.down > 0) return null; const mine = wheelInHands(p); let best = null, near = REACH;
@@ -61,7 +63,7 @@ export function aimWheel(world, p, eye, dx, dy, dz) {
       if (!isWheel(slot) || (!v.att[slot] && !mine)) continue; const B = spotOf(v.type, slot); if (!B) continue; let t = null;
       if (slot.startsWith('wheel')) { // на осі: дивитися збоку, у коло самого колеса
         const k = Math.sign(B[0] + B[1]), x = k * V.wid / 2, R = V.wheelR; if (ox * k < V.wid / 2 - 0.05 || d[0] * k >= -1e-6) continue; const q = Math.max(0, (x - ox) / d[0]); if (Math.hypot(o[1] + d[1] * q - R, oz + d[2] * q - (B[4] + B[5]) / 2) < R + 0.02) t = q;
-      } else { if (V.rear && !v.open?.trunk && v.att.trunk) continue; if (!v.att[slot] && spareClash(v, slot)) continue; t = box(o, d, B, 0.02); if (t !== null && slot !== 'spare' && hidden(v, o, d, t)) t = null; }
+      } else { if (V.rear && !v.open?.trunk && v.att.trunk) continue; if (!v.att[slot] && spareClash(v, slot)) continue; t = box(o, d, B, 0.02); if (t !== null && slot !== 'spare' && covered(v, o, d, t)) t = null; }
       if (t !== null && t < near) { near = t; best = { v, slot, it: v.att[slot] ?? null }; }
     }
   } return best;

@@ -1,6 +1,6 @@
 import { stockApc } from './apc.js';
 import { HOLD, bayFor, roadAt, toHull, wallsFor } from './hold.js';
-import { BATTERY, CRASH, MATTER, YEAR } from './config.js';
+import { BATTERY, CLASS, CRASH, MATTER, YEAR } from './config.js';
 import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash } from './damage.js';
 import { partFor } from './items.js';
 import { hash2 } from './rng.js';
@@ -14,7 +14,7 @@ import { can, ease } from './skills.js';
 /** Класи авто за номером cls. Лише «Топ» заводиться з брелка (remote). */
 export const CLASSES = ['Простий', 'Робочий', 'Міський', 'Потужний', 'Топ'];
 /** Міцність за класом: у скільки разів менше шкодять удари, кулі й зомбі. */
-export const STURDY = [1.6, 2.2, 1.85, 2.6, 3.2];
+export const STURDY = CLASS.sturdy;
 export const sturdy = (v) => STURDY[VEHICLES[v.type].cls] * (VEHICLES[v.type].armor ?? 1);
 export const VEHICLES = {
   niva: { mass: 1200, name: 'Лугова', cls: 0, len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 31, accel: 3.3, off: 0.85, belt: 0.99, cabin: [-0.62, 1.7], hood: true, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },

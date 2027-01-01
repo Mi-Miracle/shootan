@@ -1,5 +1,6 @@
 import { ROWS, noChair } from './chairs.js';
 import { CABIN, PLAYER, SEATS } from './config.js';
+import { goBack } from './apc.js';
 import { VEHICLES, carTrouble, toLocal, toWorld } from './vehicles.js';
 
 /*
@@ -15,7 +16,7 @@ import { VEHICLES, carTrouble, toLocal, toWorld } from './vehicles.js';
 export const DOORS = {
   niva: [[-0.6, 0.48]], volga: [[-0.66, 0.34], [0.34, 1.22]], bus: [[-1.9, -0.76], [0.14, 1.08]], zhiguli: [[-0.68, 0.28], [0.28, 1.12]], lanos: [[-0.76, 0.26], [0.26, 1.125]], pickup: [[-0.92, 0.08], [0.08, 0.88]], van: [[-1.46, -0.34], [-0.34, 0.92]],
   zaz: [[-0.72, 0.36]], golf: [[-0.72, 0.28], [0.28, 1.16]], uaz: [[-0.62, 0.3], [0.3, 1.1]], raptor: [[-1.2, -0.09], [-0.09, 0.98]], raptor2: [[-1.22, -0.09], [-0.09, 1.02]], raptor3: [[-1.08, -0.03], [-0.03, 0.92]], rhino: [[-1.24, -0.16], [-0.16, 0.84]], nomad: [[-1.1, -0.04], [-0.04, 0.93]], dune: [[-0.9, 0.52]],
-  coach: [[-2.94, -1.56], [-0.52, 0.54]], hybrid: [[-0.92, 0.19], [0.19, 1.12]], truck: [[-3.1, -1.84]], chumak: [[-3.2, -1.94]],
+  coach: [[-2.94, -1.56], [-0.52, 0.54]], hybrid: [[-0.92, 0.19], [0.19, 1.12]], truck: [[-3.1, -1.84]], chumak: [[-3.2, -1.94]], apc: [[-2.3, -1.32]], apclab: [[-2.3, -1.32]],
 };
 export const LEAVES = ['doorL', 'doorR', 'rearL', 'rearR'];
 /** Двері цієї моделі. */
@@ -79,6 +80,7 @@ export function aimCar(v, x, eye, z, dx, dy, dz, reach = 2.6) {
 }
 /** Маршрутка: на яке вільне крісло дивиться пасажир із салону. */
 export function aimSeat(v, p) {
+  if (VEHICLES[v.type].post) { const a = p.yaw - v.yaw; return Math.cos(a) * Math.cos(p.pitch) < -0.55 ? 'room' : null; } // бронетранспортер: оглянувся, і E веде у відсік
   if (!AISLE[v.type] || !/^(stand|r)/.test(p.seat ?? '')) return null; const me = spotOf(v, p), a = p.yaw - v.yaw, cp = Math.cos(p.pitch), d = [-Math.sin(a) * cp, Math.sin(p.pitch), -Math.cos(a) * cp]; let best = null, score = 0.9;
   for (const q of seatsOf(v.type)) { if (q.stand || q.id === 'seat' || q.id === 'pass' || q.id === p.seat || noChair(v, q.id)) continue; const w = [q.at[0] - me[0], q.at[1] - 0.55 - me[1], q.at[2] + 0.05 - me[2]], l = Math.hypot(...w), k = (w[0] * d[0] + w[1] * d[1] + w[2] * d[2]) / l; if (k > score) { score = k; best = q.id; } } return best;
 }
@@ -107,7 +109,7 @@ export function stepBoard(world, p, dt) {
 /** E у салоні: коротко відчинити чи зачинити свої двері (у маршрутці сісти в крісло, на яке дивишся), довго (hold) вийти. На ходу так само, лише довге E із зачиненими дверима спершу їх відчиняє, а вже наступне це стрибок. */
 export function getOut(world, p, hold = false) {
   const v = world.carOf(p); if (!v) return world.leaveCar(p); if (p.board) return; const seat = p.seat ?? 'seat', d = exitDoor(v, seat), rides = Math.abs(v.speed) > 1.5;
-  if (!hold) { const q = aimSeat(v, p); if (q) return switchSeat(world, p, v, q); if (v.att[d] === null) return world.say(p, 'Дверей немає'); return swingDoor(world, v, d, !v.open?.[d]); }
+  if (!hold) { const q = aimSeat(v, p); if (q === 'room') return goBack(world, p, v); if (q) return switchSeat(world, p, v, q); if (v.att[d] === null) return world.say(p, 'Дверей немає'); return swingDoor(world, v, d, !v.open?.[d]); }
   if (rides && !doorOpen(v, d)) { swingDoor(world, v, d, true); return world.say(p, 'Двері відчинено. Затисни E ще раз: вистрибнути на ходу'); }
   if (!doorOpen(v, d)) swingDoor(world, v, d, true); board(world, p, v, seat, d, true);
 }

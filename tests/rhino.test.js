@@ -61,5 +61,5 @@ test('Броня: скло й кузов тримають довше, пасаж
   const q = start('rhino').v; bareFrame(q); assert.equal(q.att.spare1, null);
 });
 test('Носороги стоять у Зоні й не чіпають решти авто', () => {
-  const cars = new ZoneMap().plan.cars.filter((c) => c.z < 11664), l = cars.filter((c) => c.type === 'rhino'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-16, -12), l);
+  const cars = new ZoneMap().plan.cars.filter((c) => c.z < 11664), l = cars.filter((c) => c.type === 'rhino'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-22, -18), l);
 });

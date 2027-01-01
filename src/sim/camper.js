@@ -6,8 +6,10 @@ import { ease } from './skills.js';
 import { quaff } from './health.js';
 import { barred, rattle } from './carlock.js';
 import { rackFits } from './racks.js';
+import { VEHICLES } from './vehicles.js';
 import { holdsWater, makeFire } from './camp.js';
 import { eyeOf, turnHob } from './household.js';
+import { apcWord, goForward, loadTube, standUp, startStudy, stepApc, takeSeat, usePost } from './apc.js';
 import { lieDown } from './pastimes.js';
 
 /*
@@ -25,7 +27,7 @@ const R3 = (n) => Math.round(n * 1000) / 1000;
 
 /** Початковий стан будки. fresh: справна машина, інакше покинута. */
 export function furnish(world, v, fresh = true) {
-  const R = roomOf(v); if (!R || v.house) return v.house; const store = {}; for (const [id, T] of Object.entries(R.things)) if (T.store) store[id] = { uid: world.newId(), box: `car:${id}`, kind: id === 'fridge' ? 'icebox' : 'cupboard', name: T.name, pockets: T.store, cargo: [], att: {}, mine: true };
+  const R = roomOf(v); if (!R || v.house) return v.house; const store = {}; for (const [id, T] of Object.entries(R.things)) if (T.store) store[id] = { uid: world.newId(), box: `car:${id}`, kind: id === 'fridge' ? 'icebox' : 'cupboard', name: T.name, pockets: T.store, cargo: [], att: {}, mine: true, ...(T.only && { only: [T.only] }) };
   return (v.house = { power: fresh ? 0.8 : 0.15, gen: false, water: fresh ? CAMPER.tank : 6, light: false, heat: false, shut: {}, hatch: false, store });
 }
 
@@ -42,7 +44,7 @@ export function placeInside(p, v) { const R = roomOf(v), q = p.room; [p.x, p.y, 
 function ray(o, d, B) { let t0 = 0, t1 = Infinity; for (let i = 0; i < 3; i++) { const lo = B[i * 2], hi = B[i * 2 + 1]; if (Math.abs(d[i]) < 1e-9) { if (o[i] < lo || o[i] > hi) return null; continue; } const a = (lo - o[i]) / d[i], b = (hi - o[i]) / d[i]; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); if (t0 > t1) return null; } return t0; }
 
 // ---------- зайти й вийти ----------
-const at = (v, more) => { const [x, y, z] = outOf(v, 0, 2.3, 3.4); return { x, y, z, ...more }; };
+const at = (v, more) => { const [x, y, z] = outOf(v, ...roomOf(v).air); return { x, y, z, ...more }; };
 /** Зі світу: двері ззаду або люк на даху під прицілом. { kind: 'camper', ref, id: 'door' | 'hatch' } */
 export function houseSpot(world, p, eye, dx, dy, dz) {
   if (p.vehicle !== null || p.ride) return null; let best = null, near = 3.2;
@@ -60,10 +62,9 @@ export function goInside(world, p, v, hatch = false) {
 /** Вийти: на землю за дверима або (roof) на дах крізь люк. */
 export function goOutside(world, p, roof = false) {
   const v = world.vehicles.find((q) => q.uid === p.vehicle), R = roomOf(v); for (const k of Object.keys(v?.riders ?? {})) if (v.riders[k] === p.id) delete v.riders[k];
-  p.vehicle = p.seat = null; delete p.room; if (!R) return; const H = R.hatch, [x, y, z] = roof ? outOf(v, H.x + 0.65, R.out.y1 + 0.08, H.z) : outOf(v, (R.door.x0 + R.door.x1) / 2, R.floor, VEH_BACK); Object.assign(p, { x, z, vx: v.vx * 0.8, vz: v.vz * 0.8, vy: 0, grounded: false, landing: 0, crouched: false });
+  p.vehicle = p.seat = null; p.spot = null; delete p.room; if (!R) return; const H = R.hatch, [x, y, z] = roof ? outOf(v, H.x + 0.65, R.out.y1 + 0.08, H.z) : outOf(v, (R.door.x0 + R.door.x1) / 2, R.floor, R.back); Object.assign(p, { x, z, vx: v.vx * 0.8, vz: v.vz * 0.8, vy: 0, grounded: false, landing: 0, crouched: false });
   p.y = roof ? y : Math.max(world.map.terrain.floor?.(x, z, y) ?? world.map.terrain.height(x, z), v.y + 0.3); world.emit({ type: 'enter', player: p.id, ran: true, x: v.x, y: v.y, z: v.z });
 }
-const VEH_BACK = 4.55;
 
 // ---------- рух ----------
 /** Крок у будці: ходить між меблями в осях авто, виходить крізь відчинені двері, з люка вилазить на дах. */
@@ -71,6 +72,7 @@ export function stepRoom(world, p, v, I, dt) {
   const R = roomOf(v), q = p.room, C = PLAYER, r = 0.22; p.prone = false; p.grounded = true; p.landing = 0; p.pace = 0; p.lean = p.bow = 0; p.stamina = Math.min(100, p.stamina + C.staminaRegen * dt);
   const l = Math.hypot(I.mx, I.mz), go = l > 0.1, jump = I.jump && !p.jumped; p.jumped = I.jump;
   if (q.lie) { if (go || jump || I.crouch) { delete q.lie; q.x = 0; q.z = R.things.bed.box[5] + r + 0.02; } else { q.x = R.bed.x; q.z = R.bed.z; } p.vx = p.vz = p.vy = 0; p.crouched = false; return placeInside(p, v); }
+  if (q.post || q.sit) { if (q.sit && (jump || go)) standUp(p, R.things[q.sit]); p.crouched = false; p.vx = p.vz = p.vy = 0; return placeInside(p, v); }
   if (q.up) { q.x = R.hatch.x; q.z = R.hatch.z; p.crouched = false; p.vx = p.vz = p.vy = 0; if (jump) { if (Math.abs(v.speed) > 3) world.say(p, 'На ходу з люка не вилазь'); else return goOutside(world, p, true); } if (I.crouch) { delete q.up; } return placeInside(p, v); }
   p.crouched = !!I.crouch; const a = p.yaw - v.yaw, k = (l > 1 ? 1 / l : 1) * C.walk * CAMPER.pace * (p.crouched ? 0.6 : 1) * (p.action || p.broken ? 0.55 : 1), sn = Math.sin(a), cs = Math.cos(a), ox = q.x, oz = q.z; let x = ox, z = oz;
   if (go) { x += (I.mx * cs - I.mz * sn) * k * dt; z += (-I.mx * sn - I.mz * cs) * k * dt; }
@@ -82,18 +84,18 @@ export function stepRoom(world, p, v, I, dt) {
 // ---------- справи ----------
 /** На що дивиться гравець у будці: { kind: 'camper', ref, id } або null. */
 export function aimRoom(world, p) {
-  const v = world.carOf(p), R = roomOf(v); if (!R) return null; const q = p.room; if (q.lie) return { kind: 'camper', ref: v, id: 'bed' }; if (q.up) return { kind: 'camper', ref: v, id: 'hatch' };
+  const v = world.carOf(p), R = roomOf(v); if (!R) return null; const q = p.room; if (q.lie) return { kind: 'camper', ref: v, id: 'bed' }; if (q.post) return { kind: 'camper', ref: v, id: 'console' }; if (q.up) return { kind: 'camper', ref: v, id: 'hatch' };
   const cp = Math.cos(p.pitch), [dx, dz] = turnIn(v, -Math.sin(p.yaw) * cp, -Math.cos(p.yaw) * cp), d = [dx, Math.sin(p.pitch), dz], o = [q.x, eyeOf(p), q.z]; let best = null, near = CAMPER.reach; const hit = (id, B) => { const t = ray(o, d, B); if (t !== null && t < near) { near = t; best = id; } };
   for (const [id, T] of Object.entries(R.things)) { let B = T.box; if (T.rack && v.att[id]) B = [B[0], B[1], B[2], Math.max(B[3], (ITEMS[v.att[id].item].dim?.[1] ?? 0.4) + 0.14), B[4], B[5]]; hit(id, B); }
-  const X = R.x; for (const [id, W] of Object.entries(R.windows)) hit(id, W.side < 0 ? [-X - 0.08, -X + 0.02, W.y0, W.y1, W.z0, W.z1] : [X - 0.02, X + 0.08, W.y0, W.y1, W.z0, W.z1]);
-  const D = R.door, H = R.hatch; hit('door', [D.x0, D.x1, 0, D.top, R.z1 - 0.02, R.z1 + 0.1]); hit('hatch', [H.x - H.half, H.x + H.half, R.ceil - R.floor - 0.12, R.ceil - R.floor + 0.1, H.z - H.half, H.z + H.half]); return best && { kind: 'camper', ref: v, id: best };
+  if (q.sit && best === q.sit) near = CAMPER.reach; const X = R.wall; for (const [id, W] of Object.entries(R.windows)) hit(id, W.side < 0 ? [-X - 0.08, -X + 0.02, W.y0, W.y1, W.z0, W.z1] : [X - 0.02, X + 0.08, W.y0, W.y1, W.z0, W.z1]);
+  const D = R.door, H = R.hatch; hit('door', [D.x0, D.x1, 0, D.top, R.z1 - 0.02, R.z1 + 0.1]); hit('hatch', [H.x - H.half, H.x + H.half, R.ceil - R.floor - 0.12, R.ceil - R.floor + 0.1, H.z - H.half, H.z + H.half]); best ??= q.sit ?? null; return best && { kind: 'camper', ref: v, id: best };
 }
 export const stoveOf = (world, v) => world.fires.find((f) => f.car === v.uid) ?? null;
 /** Плита авто як вогнище: з'являється, коли в будку хтось зайшов. */
 function hearth(world, v) { let f = stoveOf(world, v); if (!f) { f = makeFire(world, v.x, v.y + 1.6, v.z, 0); Object.assign(f, { gas: true, level: 3, car: v.uid, on: false, amp: v.house.power }); world.fires.push(f); } return f; }
 /** Чи тягне мережа будки: є заряд, або генератор працює. */
 export const juice = (v) => !!v.house && (v.house.power > 0 || v.house.gen);
-const dry = (world, p) => world.say(p, 'Немає струму: заведи генератор у будці або двигун вантажівки');
+const dry = (world, p) => world.say(p, 'Немає струму: заведи двигун або генератор, якщо він є');
 
 /** E: усі справи в будці й біля її дверей. hold: E затиснуто. */
 export function useRoom(world, p, f, hold = false) {
@@ -107,9 +109,10 @@ export function useRoom(world, p, f, hold = false) {
   if (id === 'bed') { if (!p.room.lie) { if (guests(v).some((g) => g !== p.id && world.players.get(g)?.room?.lie)) return say('Тут уже хтось є'); p.action = null; p.room.lie = true; stepRoom(world, p, v, { mx: 0, mz: 0 }, 0.01); return world.emit({ type: 'sat', player: p.id, lie: true, yaw: v.yaw + Math.PI / 2, x: p.x, y: p.y, z: p.z }); } if (Math.abs(v.speed) > 1) return say('На ходу не заснути'); return lieDown(world, p); }
   if (T?.store) return world.emit({ type: 'open', player: p.id, uid: h.store[id].uid, mat: id === 'fridge' ? 'metal' : 'wood', big: false, x: p.x, y: p.y + 1, z: p.z });
   if (id === 'stove') { const F = hearth(world, v); F.amp = h.gen ? Math.max(0.01, h.power) : h.power; if (c) return world.useFire(p, F); if (!F.on && !juice(v)) return dry(world, p); return void turnHob(world, p, F); }
+  if (T?.post) return usePost(world, p, v, T, id); if (T?.sit) return takeSeat(world, p, v, T, id); if (T?.pass) return goForward(world, p, v, T.pass); if (id === 'tubes') return loadTube(world, p, v); if (id === 'lab') return startStudy(world, p, v);
   if (id === 'sink') return wash(world, p, v, c);
   if (id === 'table') return world.emit({ type: 'craftdesk', player: p.id });
-  if (id === 'power') { if (!h.gen && v.fuel < 0.5) return say('Бак порожній: генератор п\'є пальне вантажівки'); h.gen = !h.gen; world.emit({ type: 'gen', ...at(v), on: h.gen }); return world.noise(v.x, v.z, CAMPER.genNoise, p); }
+  if (id === 'power') { if (!h.gen && v.fuel < 0.5) return say('Бак порожній: генератор п\'є пальне машини'); h.gen = !h.gen; world.emit({ type: 'gen', ...at(v), on: h.gen }); return world.noise(v.x, v.z, CAMPER.genNoise, p); }
   if (id === 'heater' || id === 'lamp') { const k = id === 'lamp' ? 'light' : 'heat'; if (!h[k] && !juice(v)) return dry(world, p); h[k] = !h[k]; return tick(); }
   if (R.windows[id]) { if (h.shut[id]) delete h.shut[id]; else h.shut[id] = true; world.noise(v.x, v.z, 6); return world.emit({ type: 'window', ...at(v), open: !h.shut[id] }); }
   if (Math.abs(v.speed) > 0.5) return say('Спершу зупини авто'); // скрині й зброю не переставляють на ходу
@@ -132,10 +135,10 @@ function wash(world, p, v, c) {
 export function stepHouse(world, v, step, runs) {
   const R = roomOf(v); if (!R) return; const h = furnish(world, v), C = CAMPER, f = stoveOf(world, v), who = guests(v);
   if (h.gen) { v.fuel = Math.max(0, v.fuel - C.genFuel * step); if (v.fuel <= 0) { h.gen = false; world.emit({ type: 'gen', ...at(v), on: false }); } else if ((v.genT = (v.genT ?? 0) - step) < 0) { v.genT = 3; world.noise(v.x, v.z, C.genNoise); } }
-  const fed = h.gen || runs, use = C.fridge + (h.light ? C.light : 0) + (h.heat ? C.heater : 0) + (f?.on ? C.stove : 0); v.powerAt = (v.powerAt ?? h.power) + ((fed ? C.charge : 0) - use) * step; v.powerAt = Math.max(0, Math.min(1, v.powerAt)); const n = Math.round(v.powerAt * 100) / 100; if (n !== h.power) h.power = n; if (v.powerAt > 0 && n === 0) h.power = 0.01;
+  const fed = h.gen || runs, use = stepApc(world, v, step) + (R.things.fridge ? C.fridge : 0) + (h.light ? C.light : 0) + (h.heat ? C.heater : 0) + (f?.on ? C.stove : 0); v.powerAt = (v.powerAt ?? h.power) + ((fed ? C.charge : 0) - use) * step; v.powerAt = Math.max(0, Math.min(1, v.powerAt)); const n = Math.round(v.powerAt * 100) / 100; if (n !== h.power) h.power = n; if (v.powerAt > 0 && n === 0) h.power = 0.01;
   if (!h.power && !h.gen) { h.light = false; h.heat = false; } if (world.weather.rain > 0.1 && h.water < C.tank) { v.drip = (v.drip ?? 0) + world.weather.rain * C.rain * step; if (v.drip >= 1) { v.drip -= 1; h.water = Math.min(C.tank, h.water + 1); } }
   if (h.hatch && !who.some((id) => world.players.get(id)?.room?.up)) h.hatch = false;
-  if (f) { f.amp = h.gen ? Math.max(0.01, h.power) : h.power; const [x, y, z] = outOf(v, -0.83, R.floor, 0.63); if (Math.hypot(f.x - x, f.z - z) > 0.05) { f.x = R3(x); f.y = R3(y); f.z = R3(z); } }
+  if (f) { f.amp = h.gen ? Math.max(0.01, h.power) : h.power; const S = R.things.stove.box, [x, y, z] = outOf(v, (S[0] + S[1]) / 2, R.floor, (S[4] + S[5]) / 2); if (Math.hypot(f.x - x, f.z - z) > 0.05) { f.x = R3(x); f.y = R3(y); f.z = R3(z); } }
 }
 /** Чи холодить холодильник будки. */
 export const icy = (v) => juice(v);
@@ -144,13 +147,13 @@ export const icy = (v) => juice(v);
 /** Скільки будка відкрита світу: 0 усе зачинено, 1 стоїть у люку. */
 export function openness(v, p) { const h = v.house ?? { shut: {} }, R = roomOf(v); if (p.room?.up) return 1; const l = Object.keys(R.windows), n = l.filter((w) => !h.shut[w]).length / l.length; return Math.min(0.9, (doorway(v) ? 0.35 : 0) + n * 0.4 + (n && h.light ? 0.15 : 0)); }
 /** Частка неба, що дістає в будку під загравою. */
-export const roomSky = (v, p) => { const k = openness(v, p); return k >= 1 ? 1 : k <= 0 ? CAMPER.sky : CAMPER.sky + k * 0.4; };
+export const roomSky = (v, p) => { const k = openness(v, p), low = VEHICLES[v.type].sky ?? CAMPER.sky; return k >= 1 ? 1 : k <= 0 ? low : low + k * (VEHICLES[v.type].sky === undefined || doorway(v) ? 0.4 : low); };
 /** Тепло в будці: градусів до надвірної. */
 export const roomHeat = (v, air, p) => { if (p.room.up) return 2; const h = v.house ?? {}; return (doorway(v) ? 2 : 7 + Math.max(0, 6 - air) * 0.5) + (h.heat && (h.power > 0 || h.gen) ? CAMPER.heat + Math.max(0, 4 - air) * 0.75 : 0); };
 /** Чи дістане зомбі знадвору до гравця в будці: лише крізь відчинені двері, впритул до порога. */
 export function clawsIn(v, p, x, z) { const R = roomOf(v), [lx, lz] = inTo(v, x, z); return !!p.room && !p.room.up && doorway(v) && p.room.z > R.z1 - 1.1 && lz > R.out.z1 && lz < R.out.z1 + 1.6 && lx > R.door.x0 - 0.5 && lx < R.door.x1 + 0.5; }
 /** Куди йти зомбі: до порога. */
-export function toDoorstep(v, x, z) { const R = roomOf(v), [lx, lz] = inTo(v, x, z), hx = R.out.x + 0.55, hz = 4.6, mid = (R.door.x0 + R.door.x1) / 2, w = (a, b) => { const q = outOf({ ...v, pitch: 0, roll: 0 }, a, 0, b); return [q[0], q[2]]; }; if (lz > R.out.z1 + 0.1) return [...w(mid, hz), Math.abs(lx - mid) < 0.7]; return [...w((lx < 0 ? -1 : 1) * hx, Math.abs(lx) < R.out.x + 0.2 && lz < 0 ? -4.6 : hz), false]; }
+export function toDoorstep(v, x, z) { const R = roomOf(v), [lx, lz] = inTo(v, x, z), hx = R.out.x + 0.55, hz = R.back + 0.05, mid = (R.door.x0 + R.door.x1) / 2, w = (a, b) => { const q = outOf({ ...v, pitch: 0, roll: 0 }, a, 0, b); return [q[0], q[2]]; }; if (lz > R.out.z1 + 0.1) return [...w(mid, hz), Math.abs(lx - mid) < 0.7]; return [...w((lx < 0 ? -1 : 1) * hx, Math.abs(lx) < R.out.x + 0.2 && lz < 0 ? -4.6 : hz), false]; }
 
 // ---------- стрільба ----------
 /** Крізь що дивиться стрілець у будці: { at } або { at, wait }. */
@@ -167,9 +170,10 @@ export function roomPort(v, p, dx, dy, dz) {
 /** Підказка під прицілом. */
 export function roomWord(world, p, f) {
   const v = f.ref, h = v.house ?? { shut: {}, store: {} }, R = roomOf(v), id = f.id, T = R.things[id], c = burden(p), pc = `${Math.round((h.power ?? 0) * 100)}%`, sub = (t) => `</span><span class="sub">${t}`;
-  if (!p.room) return id === 'hatch' ? 'Залізти в люк будки' : doorway(v) ? `Зайти в будку${v.att.trunk ? sub('тримай <kbd>E</kbd>зачинити двері') : ''}` : 'Відчинити двері будки';
+  if (!p.room) return id === 'hatch' ? 'Залізти в люк' : doorway(v) ? `Зайти ${R.things.console ? 'у відсік' : 'в будку'}${v.att.trunk ? sub('тримай <kbd>E</kbd>зачинити двері') : ''}` : `Відчинити двері ${R.things.console ? 'відсіку' : 'будки'}`;
   if (id === 'door') return v.open?.trunk ? `Зачинити двері${sub('щоб вийти, просто йди вперед')}` : 'Відчинити двері';
-  if (id === 'hatch') return p.room.up ? `Спуститися в будку${sub('<kbd>Space</kbd>вилізти на дах')}` : 'Стати в люк на даху';
+  if (id === 'hatch') return p.room.up ? `Спуститися${sub('<kbd>Space</kbd>вилізти на дах')}` : 'Стати в люк на даху';
+  if (T && (T.post || T.sit || T.pass || id === 'tubes' || id === 'lab')) return apcWord(world, p, v, id, T, sub);
   if (id === 'bed') return p.room.lie ? 'Заснути' : 'Лягти на ліжко';
   if (T?.store) return `Відчинити: ${T.name.toLowerCase()}${id === 'fridge' ? sub(juice(v) ? 'холодить, їжа не псується' : 'немає струму') : ''}`;
   if (id === 'stove') { const F = stoveOf(world, v), pot = c && (ITEMS[c.item].cook || ITEMS[c.item].boils); return pot ? `Поставити на плиту: ${ITEMS[c.item].name.toLowerCase()}` : `${F?.on ? 'Вимкнути' : 'Увімкнути'} плиту${sub('тримай <kbd>E</kbd>посуд і що готується')}`; }

@@ -64,7 +64,7 @@ export const freshRad = () => ({ rad: 0, dose: 0, dust: 0, inner: 0, field: 0, b
 /** Рахує дозу за секунду й усі три канали. cover: 1 просто неба, менше під дахом і в авто; sky: заграва 0..1; G: дія знахідок. */
 export function stepRadiation(world, p, dt, cover, sky, G) {
   p.dust ??= 0; p.inner ??= 0; const W = wornStats(p), M = p.meds, wet = p.open === 1 ? world.weather.rain : 0, run = p.pace > 5 ? 1.5 : 1, car = p.vehicle !== null;
-  const roof = car ? 0.3 : p.open > 0.5 ? 1 : 0.35, dusty = p.field * roof + sky * 0.5, air = dusty * (1 - wet * 0.6), up = lifted(p); if (up && air > 0.15 && world.time - (p.lidSaid ?? -9) > 1) { p.lidSaid = world.time; world.say(p, 'Маску відхилено, і в легені йде брудне повітря. Пити крізь протигаз можна з питною трубкою'); }
+  const roof = car ? Math.min(0.3, cover * 0.6) : p.open > 0.5 ? 1 : 0.35, dusty = p.field * roof + sky * 0.5, air = dusty * (1 - wet * 0.6), up = lifted(p); if (up && air > 0.15 && world.time - (p.lidSaid ?? -9) > 1) { p.lidSaid = world.time; world.say(p, 'Маску відхилено, і в легені йде брудне повітря. Пити крізь протигаз можна з питною трубкою'); }
   stepFilters(world, p, dt, air); p.air0 = air;
   const settle = dusty * RAD.settle * (1 - W.seal) * run; let off = RAD.dustFade; if (wet) off += wet * RAD.rain; if (!car && !p.ride && (p.swim || p.y < 0.05 && world.map.terrain.height(p.x, p.z) < -0.2)) off += RAD.wade * (p.field > 0.1 ? 0.2 : 1);
   p.dust = clamp(p.dust + (settle - off) * dt, 0, 100);

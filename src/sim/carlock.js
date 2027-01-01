@@ -30,7 +30,7 @@ export function fobCars(world, p) {
   const l = []; for (const v of world.vehicles) { if (!v.alarm) continue; const d = carDistance(v, p.x, p.z), fob = fobFor(p, v); if (fob) l.push({ v, d, ok: d < ALARM.range }); } return l.sort((a, b) => a.d - b.d);
 }
 /** Частка неба крізь салон: зачинене авто береже краще. */
-export const cabinSky = (v) => ALARM.sky[v.open?.win || agape(v) || Object.values(v.wear.glass).some(Boolean) ? 1 : 0];
+export const cabinSky = (v) => { const open = v.open?.win || agape(v) || Object.values(v.wear.glass).some(Boolean); return open ? ALARM.sky[1] : VEHICLES[v.type].sky ?? ALARM.sky[0]; };
 export const airy = (v) => !!v.open?.win;
 
 const at = (v, more) => ({ x: v.x, y: v.y + 0.9, z: v.z, ...more });

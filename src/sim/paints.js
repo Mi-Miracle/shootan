@@ -8,14 +8,14 @@ import { allItems } from './inventory.js';
  */
 export const PAINTS = {
   black: { name: 'Чорний лак', c: '#08090b', fin: 'gloss' }, graphite: { name: 'Графіт мат', c: '#2b2e32', fin: 'matte' }, pearl: { name: 'Білі перли', c: '#e4e8ea', fin: 'metal' }, silver: { name: 'Рідке срібло', c: '#9da4aa', fin: 'metal' },
-  sand: { name: 'Пустеля мат', c: '#a88f62', fin: 'matte' }, olive: { name: 'Олива мат', c: '#474e30', fin: 'matte' }, cherry: { name: 'Стигла вишня', c: '#6d0710', fin: 'candy' }, orange: { name: 'Жар', c: '#c8470f', fin: 'candy' },
+  sand: { name: 'Пустеля мат', c: '#a88f62', fin: 'matte' }, amber: { name: 'Сигнальна жовта', c: '#c8920f', fin: 'matte' }, olive: { name: 'Олива мат', c: '#474e30', fin: 'matte' }, cherry: { name: 'Стигла вишня', c: '#6d0710', fin: 'candy' }, orange: { name: 'Жар', c: '#c8470f', fin: 'candy' },
   blue: { name: 'Глибина', c: '#0b2f86', fin: 'candy' }, lime: { name: 'Отрута', c: '#6d9e12', fin: 'candy' }, teal: { name: 'Морська хвиля', c: '#0b5a5c', fin: 'metal' }, violet: { name: 'Хамелеон ніч', c: '#2a1160', to: '#0a8f8a', fin: 'flip' }, copper: { name: 'Хамелеон жар-птиця', c: '#7a1d10', to: '#c79a1c', fin: 'flip' }, emerald: { name: 'Хамелеон скарабей', c: '#06402c', to: '#5a2fb0', fin: 'flip' },
   white: { name: 'Біла', c: '#d8d8d2', fin: 'plain' }, cream: { name: 'Кремова', c: '#c9bd96', fin: 'plain' }, yellow: { name: 'Жовта', c: '#c4931c', fin: 'plain' }, carrot: { name: 'Морквяна', c: '#b9531c', fin: 'plain' }, red: { name: 'Червона', c: '#9c1f19', fin: 'plain' },
   wine: { name: 'Бордова', c: '#541820', fin: 'plain' }, brown: { name: 'Шоколадна', c: '#4f3423', fin: 'plain' }, khaki: { name: 'Хакі', c: '#5b5d3c', fin: 'plain' }, green: { name: 'Зелена', c: '#27552f', fin: 'plain' }, mint: { name: 'М\'ятна', c: '#7aa38f', fin: 'plain' },
   sky: { name: 'Блакитна', c: '#6b95b5', fin: 'plain' }, navy: { name: 'Синя', c: '#1c3763', fin: 'plain' }, grey: { name: 'Сіра', c: '#6c7175', fin: 'plain' }, coal: { name: 'Чорна', c: '#17181a', fin: 'plain' },
 };
 export const ARTS = {
-  none: { name: 'Без малюнка' }, falcon: { name: 'Крила сапсана' }, fire: { name: 'Справжній вогонь' }, wolf: { name: 'Вовча ніч' }, skull: { name: 'Череп у диму' }, storm: { name: 'Заграва' }, dragon: { name: 'Луска дракона' }, claws: { name: 'Слід пазурів' }, petryk: { name: 'Петриківка' }, neon: { name: 'Неон' }, space: { name: 'Туманність' }, race: { name: 'Гоночні смуги' }, rally: { name: 'Ралі з номером' }, raid: { name: 'Пустельний марафон' }, milky: { name: 'Чумацький шлях' }, police: { name: 'Поліція' }, forest: { name: 'Лісовий камуфляж' }, desert: { name: 'Пустельний камуфляж' },
+  none: { name: 'Без малюнка' }, falcon: { name: 'Крила сапсана' }, fire: { name: 'Справжній вогонь' }, wolf: { name: 'Вовча ніч' }, skull: { name: 'Череп у диму' }, storm: { name: 'Заграва' }, dragon: { name: 'Луска дракона' }, claws: { name: 'Слід пазурів' }, petryk: { name: 'Петриківка' }, neon: { name: 'Неон' }, space: { name: 'Туманність' }, race: { name: 'Гоночні смуги' }, rally: { name: 'Ралі з номером' }, raid: { name: 'Пустельний марафон' }, milky: { name: 'Чумацький шлях' }, police: { name: 'Поліція' }, forest: { name: 'Лісовий камуфляж' }, desert: { name: 'Пустельний камуфляж' }, science: { name: 'Наукова експедиція' },
 };
 /** Що вийшло з майстерні: одне з цього за номером v.color. */
 const STOCK = {
@@ -26,6 +26,8 @@ const STOCK = {
   dune: [['sand', 'raid'], ['pearl', 'raid'], ['blue', 'raid'], ['graphite', 'raid'], ['orange', 'raid']],
   hybrid: [['pearl', 'police']],
   chumak: [['blue', 'milky'], ['graphite', 'milky'], ['cherry', 'milky'], ['pearl', 'rally'], ['orange', 'rally']],
+  apc: [['olive', 'forest'], ['olive', 'none'], ['sand', 'desert']],
+  apclab: [['pearl', 'science'], ['amber', 'science']],
   truck: [['orange', 'rally'], ['blue', 'rally'], ['pearl', 'rally'], ['graphite', 'storm'], ['cherry', 'fire'], ['olive', 'claws']],
 };
 /** Чи кладуть на це авто аерографію. Решту фарбують звичайною емаллю в один колір. */

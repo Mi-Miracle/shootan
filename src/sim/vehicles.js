@@ -1,3 +1,4 @@
+import { stockApc } from './apc.js';
 import { HOLD, bayFor, roadAt, toHull, wallsFor } from './hold.js';
 import { BATTERY, CRASH, MATTER, YEAR } from './config.js';
 import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash } from './damage.js';
@@ -36,6 +37,8 @@ export const VEHICLES = {
   hybrid: { mass: 1380, name: 'Тихоня', cls: 4, remote: true, electric: true, len: 4.5, wid: 1.78, h: 1.52, base: 2.7, track: 1.53, wheelR: 0.32, max: 48, accel: 13, off: 0.42, belt: 0.95, cabin: [-1.16, 1.95], hood: true, cargo: [9, 5], tank: 60, seat: [-0.37, 1.1, -0.1], lamp: [0.62, 0.7] },
   truck: { mass: 8200, name: 'Велет', cls: 4, remote: true, len: 7, wid: 2.5, h: 2.86, base: 4, track: 2.06, wheelR: 0.62, max: 33, accel: 6.6, off: 0.9, belt: 1.9, cabin: [-3.24, -1.52], hood: false, cargo: [12, 12], tank: 210, seat: [-0.62, 2.24, -2.3], lamp: [0.9, 1.24] },
   chumak: { mass: 10400, name: 'Чумак', cls: 4, remote: true, len: 8, wid: 2.5, h: 2.95, base: 4.5, track: 2.04, wheelR: 0.66, max: 30, accel: 5.8, off: 0.92, belt: 1.92, cabin: [-3.34, -1.62], hood: false, house: [-1.42, 3.74, 1.4, 3.5], cargo: [10, 8], tank: 260, seat: [-0.62, 2.28, -2.4], lamp: [0.9, 1.26] }, // house: житлова будка [z0, z1, y0, y1], camper.js
+  apc: { mass: 12800, name: 'Валун', cls: 4, remote: true, armor: 3.2, post: 'turret', shield: 0.25, sky: 0.04, len: 7.9, wid: 2.84, h: 2.72, base: 4.9, mid: [-0.95, 0.95], track: 2.4, wheelR: 0.6, max: 27, accel: 5.2, off: 0.95, belt: 1.5, cabin: [-2.85, -1.2], hood: false, house: [-1.25, 3.85, 0.72, 2.72], cargo: [10, 7], tank: 300, seat: [-0.5, 2.06, -1.75], lamp: [0.92, 1.62] },
+  apclab: { mass: 12200, name: 'Ковчег', cls: 4, remote: true, armor: 2.2, post: 'arm', shield: 0.04, sky: 0, len: 7.9, wid: 2.84, h: 2.72, base: 4.9, mid: [-0.95, 0.95], track: 2.4, wheelR: 0.6, max: 26, accel: 5.2, off: 0.95, belt: 1.5, cabin: [-2.85, -1.2], hood: false, house: [-1.25, 3.85, 0.72, 2.72], cargo: [10, 7], tank: 300, seat: [-0.5, 2.06, -1.75], lamp: [0.92, 1.62] }, // mid: z двох середніх осей (8×8); post: пульт у відсіку (apc.js); shield: яка частка променів проходить крізь броню, sky: скільки неба заграви
 };
 /** Заливні горловини [x, y, z] від середини авто: water радіатор, oil двигун, fuel бак; battery: акумулятор під капотом. Модель рахує їх із форми кузова (build() у vehicles3d.js): нове авто потребує запису, розбіжність пише в консоль ?v=cars. */
 export const PORTS = {
@@ -50,6 +53,7 @@ export const PORTS = {
   nomad: { battery: [0.6, 1.193, -1.435], water: [0.18, 1.216, -2.095], oil: [0.05, 1.164, -1.518], fuel: [0.914, 1.225, 2.26] },
   dune: { battery: [0.6, 1.208, -1.233], water: [0.18, 1.114, -2.031], oil: [0.05, 1.062, -1.399], fuel: [0.945, 0.86, 0.72] },
   coach: { water: [0.3, 1.12, -3.2], oil: [-0.3, 1.12, -3.2], fuel: [1.063, 1.19, 2.45] }, hybrid: { battery: [0.6, 0.804, -1.371], fuel: [0.854, 0.748, 1.64] }, truck: { water: [0.3, 1.66, -3.329], oil: [-0.3, 1.66, -3.329], fuel: [1.213, 1.79, 2.89] }, chumak: { water: [0.3, 1.66, -3.78], oil: [-0.3, 1.66, -3.78], fuel: [1.213, 1.29, 3.3] },
+  apc: { water: [0.3, 1.727, -3.294], oil: [-0.3, 1.727, -3.294], fuel: [1.36, 1.72, 3.2] }, apclab: { water: [0.3, 1.727, -3.294], oil: [-0.3, 1.727, -3.294], fuel: [1.36, 1.72, 3.2] },
 };
 /**
  * Вдача кожного авто. drive: ведучі колеса; front: частка ваги спереду; brake: гальма, м/с²; grip: як чіпко шини й ходова тримають дорогу (1 добре; прості авто менше, «Топ» більше); play: люфт керма й розбита ходова (0 точне кермо, 1 авто гуляє по дорозі, а ями смикають кермо); tread: протектор (земля, багно);
@@ -77,6 +81,8 @@ export const DRIVE = {
   coach: { drive: 'rwd', gears: 5, soft: 0.85, thirst: 1.7, front: 0.46, grip: 0.74, play: 0.45, brake: 6.4, tread: 0.5, turn: 0.78, quick: 3, sway: 1.55, damp: 0.95, rev: 0.7, note: 'Невеликий автобус на десять місць: задній привід, високий і валкий. Везе всю компанію, але на землі слабкий' },
   hybrid: { drive: 'fwd', gears: 1, abs: true, soft: 0.8, ride: { eat: 0.62, bar: 0.8, comp: 0.6, reb: 1.9, dive: 0.6, calm: 2.4 }, thirst: 1.05, front: 0.56, grip: 1.12, play: 0.02, brake: 10.8, tread: 0.34, turn: 1.04, quick: 7.4, sway: 0.72, damp: 1.15, rev: 0.7, quiet: 0.12, note: 'Поліцейський електромобіль: рве з місця без передач і майже без звуку, на гальмах повертає заряд. Живиться від розетки біля генератора, на заправці або від акумулятора в руках. Поза дорогою безпорадний' },
   truck: { drive: 'awd', gears: 6, abs: true, soft: 0.58, ride: { eat: 0.5, bar: 1, comp: 0.55, reb: 1.4, dive: 0.6, calm: 2.4, deep: 0.23 }, thirst: 2.8, front: 0.55, grip: 1, play: 0.05, brake: 9, tread: 1, turn: 0.74, quick: 4, sway: 1.35, damp: 1.3, rev: 0.7, note: 'Ралійна вантажівка: повний привід, величезні колеса, кузов на сім великих скринь. Розганяється важко, зате майже нічого не відчуває' },
+  apc: { drive: 'awd', gears: 6, abs: true, soft: 0.5, ride: { eat: 0.5, bar: 1.3, comp: 0.6, reb: 1.5, dive: 0.5, calm: 2.8, deep: 0.24 }, thirst: 3.6, front: 0.5, grip: 0.98, play: 0.04, brake: 8.8, tread: 1, turn: 0.74, quick: 3.6, sway: 1.15, damp: 1.45, rev: 0.7, note: 'Бронетранспортер 8×8: усі вісім коліс ведучі, тягне скрізь' },
+  apclab: { drive: 'awd', gears: 6, abs: true, soft: 0.5, ride: { eat: 0.55, bar: 1.2, comp: 0.55, reb: 1.45, dive: 0.5, calm: 2.9, deep: 0.25 }, thirst: 3.5, front: 0.5, grip: 0.97, play: 0.04, brake: 8.6, tread: 1, turn: 0.73, quick: 3.6, sway: 1.1, damp: 1.45, rev: 0.7, note: 'Пересувна лабораторія 8×8: м\'який хід, усі колеса ведучі' },
   chumak: { drive: 'awd', gears: 6, abs: true, soft: 0.52, ride: { eat: 0.45, bar: 1.15, comp: 0.55, reb: 1.45, dive: 0.55, calm: 2.6, deep: 0.25 }, thirst: 3.1, front: 0.52, grip: 0.97, play: 0.05, brake: 8.6, tread: 1, turn: 0.72, quick: 3.8, sway: 1.45, damp: 1.35, rev: 0.7, note: 'Ралійна вантажівка-будинок: повний привід, високий кліренс, а в будці ліжко, плита, холодильник, стіл і місце на все добро. Важка, тож розганяється неквапом' },
 };
 /** Хід підвіски: м'які пружини (soft менше 1) просідають і випрямляються більше. */
@@ -192,9 +198,9 @@ export function mountTrouble(v, slot, part, putting) {
 export const cooled = (type) => slotsOf(type).includes('rad');
 /** spot.own: авто служби на КПП чи базі: ціле, заправлене, замкнене сигналізацією, чий брелок у чергового, а не в гравця. */
 export function makeCar(world, spot, ready) {
-  const type = spot.type, v = { uid: world.newId(), type, x: spot.x, z: spot.z, y: world.map.terrain.height(spot.x, spot.z), yaw: spot.yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, susp: [0, 0, 0, 0], slip: 0, speed: 0, steer: 0, spin: 0,
+  const type = spot.type, v = { uid: world.newId(), type, x: spot.x, z: spot.z, y: world.map.terrain.height(spot.x, spot.z), yaw: spot.yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, susp: VEHICLES[type].mid ? Array(8).fill(0) : [0, 0, 0, 0], slip: 0, speed: 0, steer: 0, spin: 0,
     hp: spot.own ? 100 : ready ? 85 : world.rng.int(35, 80), fuel: VEHICLES[type].tank * (spot.own ? 0.9 : ready ? 0.5 : world.rng.range(0.03, 0.3)), lights: false, driver: null, throttle: 0, color: hash2(spot.x, spot.z, 5), att: {}, cargo: [], wear: freshWear(), water: ready ? 0.95 : 0.05 + hash2(spot.x, spot.z, 61) * 0.8, oil: ready ? 0.9 : 0.1 + hash2(spot.x, spot.z, 62) * 0.8 };
-  for (const s of racksOf(type)) v.att[s] = null;
+  for (const s of racksOf(type)) v.att[s] = null; if (VEHICLES[type].post) stockApc(v, ready || !!spot.own);
   if (spot.frame) { bareFrame(v); return v; }
   const miss = ready ? [] : ['battery', 'plug', 'wheel1', 'wheel3'].filter(() => world.rng.chance(0.42));
   if (!ready) RARE.forEach(([s, c], i) => { if (hash2(spot.x, spot.z, 40 + i) < c) miss.push(s); }); if (!ready && hash2(spot.x, spot.z, 64) < 0.5) miss.push('spare'); if (!ready) { if (hash2(spot.x, spot.z, 65) < 0.45) miss.push('spare1', 'spare2'); else if (hash2(spot.x, spot.z, 66) < 0.6) miss.push('spare2'); }
@@ -307,7 +313,7 @@ const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, step
 const AIR = { pull: 1.6, heft: 0.12, drag: 0.09, nose: 5, front: 1.3, tilt: 1.8, swing: 0.35, fall: 7.8, kick: 1.4, sit: 9 };
 const curve = (k, slide) => (k < 1 ? k * (2 - k) : slide + (1 - slide) / (1 + (k - 1) * (k - 1) * 0.5));
 /** Кліренс, м: під кузовом пройде те, що не вище (низ порогів sill із carspecs.js мінус 5 см). Нове авто потребує запису. */
-export const CLEAR = { niva: 0.32, volga: 0.26, bus: 0.38, zhiguli: 0.25, lanos: 0.22, pickup: 0.45, van: 0.28, zaz: 0.24, golf: 0.23, uaz: 0.45, raptor: 0.57, raptor2: 0.59, raptor3: 0.75, rhino: 0.45, nomad: 0.59, dune: 0.51, coach: 0.43, hybrid: 0.24, truck: 0.87, chumak: 0.9 };
+export const CLEAR = { niva: 0.32, volga: 0.26, bus: 0.38, zhiguli: 0.25, lanos: 0.22, pickup: 0.45, van: 0.28, zaz: 0.24, golf: 0.23, uaz: 0.45, raptor: 0.57, raptor2: 0.59, raptor3: 0.75, rhino: 0.45, nomad: 0.59, dune: 0.51, coach: 0.43, hybrid: 0.24, truck: 0.87, chumak: 0.9, apc: 0.6, apclab: 0.6 };
 /** Низькі перешкоди (offroad.js) заввишки до SCRAPE переповзе й низьке авто, але чиркне дном: гальмує й трохи б'ється. */
 const SCRAPE = 0.4, passes = (type, c) => c.over && c.h <= Math.max(CLEAR[type], SCRAPE);
 /** Наскільки колесо піднято над землею: стоїть на камені, пеньку чи колоді. */
@@ -343,7 +349,11 @@ export function stepCar(world, v, dt) {
     const soil = T.height(wx, wz), land = bay ? roadAt(bay, wx, wz, v.y - lz * v.pitch + lx * v.roll, soil) : soil, c = land + (land > soil ? 0 : ontop(world.map, v.type, wx, wz, land) + ripple(wx, wz, way) * lim(sum / 4, 1)) - low - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
     v.susp[i] = Math.max(-spring.sag, c);
     const q = c < -spring.sag ? 0 : Math.max(0, spring.stiff * (c + spring.sag) + DAMP * D.damp * (R ? (v.susp[i] > was ? R.comp : R.reb) : 1) * blowOff(lim((v.susp[i] - was) / dt, 5), R?.eat ?? 0.8) + ((R && c > spring.stop * 0.6 ? STIFF * 1.4 * (c - spring.stop * 0.6) : 0) + (c > spring.stop ? STIFF * 5 * (c - spring.stop) : 0)) * (v.susp[i] >= was ? 1 : 0.25)); // відбійник з'їдає удар, а не підкидає авто назад
-    up += q; tp += -lz * q; tr += lx * q; load[i] = q;
+    const half = d.mid ? 0.5 : 1; up += q * half; tp += -lz * q * half; tr += lx * q * half; load[i] = q * half;
+  });
+  if (d.mid) WHEELS.forEach(([sx, sz], n) => { // 8×8: дві середні осі несуть другу половину ваги; їхня тяга додається сусідньому крайньому колесу
+    const i = n + 4, lx = sx * t, lz = d.mid[sz < 0 ? 0 : 1], [wx, wz] = toWorld(v, lx, lz), way = wayAt(world.map, wx, wz), y0 = v.y - lz * v.pitch + lx * v.roll, soil = T.height(wx, wz), land = bay ? roadAt(bay, wx, wz, y0, soil) : soil, c = land + (land > soil ? 0 : ontop(world.map, v.type, wx, wz, land) + ripple(wx, wz, way) * lim(sum / 4, 1)) - y0, was = v.susp[i] ?? 0;
+    v.susp[i] = Math.max(-spring.sag, c); const q = c < -spring.sag ? 0 : Math.max(0, spring.stiff * (c + spring.sag) + DAMP * D.damp * blowOff(lim((v.susp[i] - was) / dt, 5), R?.eat ?? 0.8) + (c > spring.stop ? STIFF * 5 * (c - spring.stop) : 0)) * 0.5; up += q; tp += -lz * q; tr += lx * q; load[n] += q;
   });
   if (R) for (const i of [0, 2]) if (load[i] && load[i + 1]) tr -= 2 * t * R.bar * STIFF * 0.5 * lim(v.susp[i] - v.susp[i + 1], 0.25); // стабілізатор: зовнішнє колесо тисне на внутрішнє, і кузов не валиться
   const total = Math.min(1.8, up / G);

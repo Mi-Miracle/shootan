@@ -36,7 +36,7 @@ export function makeItem(uid, item, count = 1, extra = {}) {
 }
 
 /** Чи бере це сховище такі речі: у підсумок для магазинів яблуко не покладеш. */
-export const accepts = (owner, it) => { const o = owner.item && ITEMS[owner.item].only; return !o || o.includes(ITEMS[it.item].kind) || o.includes(it.item) || (!!ITEMS[it.item].fish && o.includes('fish')); };
+export const accepts = (owner, it) => { const o = owner.only ?? (owner.item && ITEMS[owner.item].only); return !o || o.includes(ITEMS[it.item].kind) || o.includes(it.item) || (!!ITEMS[it.item].fish && o.includes('fish')); };
 /** Річ із чимось усередині: у сумку її вже не покладеш. */
 export const loaded = (it) => (!!it.cargo?.length && !ITEMS[it.item].shield) || /* закритий контейнер із знахідками лягає в сумку повним */ !!it.soup || (ITEMS[it.item].kind === 'cookware' && it.water > 0) || (ITEMS[it.item].kind === 'wear' && Object.values(it.att ?? {}).some(Boolean));
 
@@ -79,6 +79,12 @@ export const sparks = (it) => (ITEMS[it.item].sparks ? it.left ?? ITEMS[it.item]
 /** Скільки штук item дає ця річ. */
 export const worth = (it, item) => (it.item === item ? it.count : item === 'matches' ? sparks(it) : 0);
 export const countItem = (p, item) => { let n = 0; for (const it of allItems(p)) n += worth(it, item); return n; };
+/** Усе в багажнику машини разом із тим, що лежить у скринях і сумках: [список, річ]. lists: вміст багажника, скринь, шаф. */
+export function* trunkItems(lists) { for (const l of lists) for (const it of [...l]) { yield [l, it]; if (it.cargo) yield* trunkItems([it.cargo]); } }
+/** Скільки в багажнику речей, що пасують (ok(річ)). */
+export const trunkCount = (lists, ok) => { let n = 0; for (const [, it] of trunkItems(lists)) if (ok(it)) n += it.count; return n; };
+/** Бере з багажника до n штук і каже, скільки взято. Так заряджається зброя самої машини. */
+export function trunkTake(lists, ok, n) { let got = 0; for (const [l, it] of trunkItems(lists)) { if (got >= n) break; if (!ok(it)) continue; const k = Math.min(it.count, n - got); it.count -= k; got += k; if (!it.count) l.splice(l.indexOf(it), 1); } return got; }
 export const hasItem = (p, uid) => { for (const it of allItems(p)) if (it.uid === uid) return it; return null; };
 
 /** Забирає до n штук: спершу з рук, потім із сумок. Повертає, скільки забрали. */

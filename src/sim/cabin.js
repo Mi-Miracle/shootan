@@ -1,3 +1,4 @@
+import { launchSmoke } from './apc.js';
 import { BATTERY, CABIN } from './config.js';
 import { broadcast } from './radio.js';
 import { patrol } from './paints.js';
@@ -59,6 +60,7 @@ export function cabinAct(world, p, a) {
   if (a.do === 'neutral') { v.neut = !v.neut; v.settled = false; world.emit({ type: 'gear', player: p.id, n: 0 }); return say(v.neut ? 'Нейтраль: авто котиться вільно' : 'Передачу ввімкнено'); }
   if (a.do === 'gearbox') { v.man = !!a.n; v.sel = v.gear || (v.sel < 0 ? -1 : 1); return; }
   if (a.do === 'shift') { const no = pickGear(v, a.n > 0 ? 1 : -1); if (no) return say(no); world.emit({ type: 'gear', player: p.id, n: v.neut ? 0 : v.sel }); return; }
+  if (a.do === 'smoke') return launchSmoke(world, p, v);
   if (!power) return say(v.att.battery ? 'Акумулятор сів: у салоні все мертве' : 'Немає акумулятора: у салоні все мертве');
   switch (a.do) {
     case 'lights': { const n = a.n === undefined ? (!v.lights ? 1 : v.high ? 0 : 2) : a.n | 0; v.lights = n > 0; v.high = n > 1; return click(); }

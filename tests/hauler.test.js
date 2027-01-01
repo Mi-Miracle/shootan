@@ -6,7 +6,7 @@ import { makeCar, VEHICLES } from '../src/sim/vehicles.js';
 import { PLACES, RIDES, makeRide } from '../src/sim/rides.js';
 import { aimHeli, boardHeli, heliWord, holdShot, placeOn } from '../src/sim/heli.js';
 import { HOLD, lowered, outOf, toHull } from '../src/sim/hold.js';
-import { cargoOf } from '../src/sim/aboard.js';
+import { cargoOf, lash, unlash } from '../src/sim/aboard.js';
 
 // Рівне порожнє поле: лише машина, авто й люди
 const map = generateWorld(), T = map.terrain; T.height = T.floor = () => 5; T.slope = () => 0; map.isRoad = () => true; map.buildingAt = () => null; map.col.near = () => []; map.soft.near = () => [];
@@ -30,7 +30,7 @@ test('«Рогач»: піднята рампа і борти не пускаю�
   const { w, p, r } = start(false), v = car(w, 'niva', 0, 16); w.enterCar(p, v); spin(w, 5, { [p.id]: { mz: 0.5 } }); assert.ok(v.z > HOLD.z1 + 2, `${v.z}`); const u = car(w, 'niva', 12, 0, Math.PI / 2); w.leaveCar(p); w.enterCar(p, u); spin(w, 5, { [p.id]: { mz: 0.5 } }); assert.ok(u.x > HOLD.out + 1.5, `${u.x}`); assert.equal(r.x, 0);
 });
 test('«Рогач»: авто летить закріплене, не рухається у відсіку, а на землі саме виїжджає', () => {
-  const { w, p, r } = start(), v = car(w, 'raptor2', 0.1, 15); loadUp(w, p, v, 0.5); const q = pilot(w, r); act(w, q, 'ramp'); spin(w, 4); assert.equal(r.slope, 0); assert.equal(v.lash?.uid, r.uid); assert.ok(r.load > 2000);
+  const { w, p, r } = start(), v = car(w, 'raptor2', 0.1, 15); loadUp(w, p, v, 0.5); const q = pilot(w, r); act(w, q, 'ramp'); spin(w, 4); assert.equal(r.slope, 0); assert.ok(!v.lash, 'рампа сама не закріплює'); assert.equal(lash(w, r, v), null); spin(w, 0.5); assert.ok(r.load > 2000 && r.tied);
   const at = toHull(r, v.x, v.y, v.z); rise(w, q); assert.ok(r.y > 20, `${r.y}`); spin(w, 9, { [q.id]: { mz: 1, mx: 0.6 } }); assert.ok(Math.hypot(r.x, r.z) > 60); toHull(r, v.x, v.y, v.z).forEach((n, i) => assert.ok(Math.abs(n - at[i]) < 0.02, `зсув ${i}: ${n} ${at[i]}`)); assert.ok(Math.abs(Math.sin(v.yaw - r.yaw)) < 0.05); assert.equal(p.vehicle, v.uid, 'водій сидить у своєму авто');
   const was = { ...v.lash }; spin(w, 1, { [p.id]: { mz: 1 } }); assert.deepEqual(v.lash, was, 'у польоті не від\'їде');
   act(w, q, 'hover'); spin(w, 9); spin(w, 40, { [q.id]: { sink: true } }); assert.ok(r.down && r.hp > 95, `сів ${r.y} ${r.hp}`); act(w, q, 'ramp'); spin(w, 4); assert.ok(lowered(r)); spin(w, 0.2, { [p.id]: { mz: 1 } }); assert.ok(!v.lash, 'ремені знято');
@@ -71,7 +71,7 @@ test('«Рогач»: вийшов з авто у відсіку й лишивс
   const { w, p, r } = start(), v = car(w, 'niva', 0, 15); loadUp(w, p, v); w.leaveCar(p); spin(w, 0.5); assert.equal(p.on?.uid, r.uid); const [x, y, z] = toHull(r, p.x, p.y, p.z); assert.ok(Math.abs(x) < HOLD.wall && Math.abs(y - HOLD.floor) < 0.05 && z < HOLD.z1);
 });
 test('«Рогач»: збереження посеред польоту', () => {
-  const { w, p, r } = start(), v = car(w, 'niva', 0, 15); loadUp(w, p, v); const q = pilot(w, r); act(w, q, 'ramp'); spin(w, 4); rise(w, q, 5); act(w, q, 'hover'); spin(w, 3); assert.ok(p.vehicle === v.uid);
+  const { w, p, r } = start(), v = car(w, 'niva', 0, 15); loadUp(w, p, v); const q = pilot(w, r); act(w, q, 'ramp'); spin(w, 4); lash(w, r, v); rise(w, q, 5); act(w, q, 'hover'); spin(w, 3); assert.ok(p.vehicle === v.uid);
   const d = JSON.parse(JSON.stringify(w.serialize?.() ?? w.save())), n = new World({ map, seed: 5 }); (n.restore ?? n.load).call(n, d); const R = n.rides.find((o) => o.uid === r.uid), V = n.vehicles.find((o) => o.uid === v.uid); assert.equal(V.lash?.uid, R.uid); n.zombies = []; for (let i = 0; i < 120; i++) n.step(1 / 60); assert.ok(Math.abs(R.y - r.y) < 3, `висить ${R.y} ${r.y}`); assert.ok(Math.abs(toHull(R, V.x, V.y, V.z)[1] - HOLD.floor) < 0.3);
 });
 test('«Рогач» онлайн: один веде, другий сидить в авто у відсіку', async () => {
@@ -80,7 +80,7 @@ test('«Рогач» онлайн: один веде, другий сидить 
   const run = (sec, A = {}, B = {}) => { for (let i = 0; i < sec / TICK; i++) { now++; const due = wires.filter((q) => q[0] <= now); wires = wires.filter((q) => q[0] > now); for (const [, fn, s] of due) fn(s); host.step(); all.forEach((g, k) => { g.r.send({ ...KEY, ...(k ? B : A) }); g.r.update(TICK); }); } };
   add('Пілот'); add('Друг'); add('Стоїть'); run(1.5); const [a, b, c] = all.map((g) => W.players.get(g.r.id)), q = HELI.pads[0], r = makeRide(W, { kind: 'hauler', x: q[0], z: q[1] - 30, yaw: 0 }); Object.assign(r, { hp: 100, eng: 100, rot: 100, fuel: 600 }); W.rides.push(r); for (const p of [a, b, c]) Object.assign(p, { x: r.x - 3, y: r.y, z: r.z - 7, cheat: { god: true } });
   const v = makeCar(W, { type: 'niva', x: r.x, z: r.z + 1, yaw: 0 }, true); v.y = r.y + HOLD.floor; W.vehicles.push(v); boardHeli(W, a, r, 0); W.enterCar(b, v); placeOn(c, r, 1.4, -3); run(2.5);
-  all[0].r.act({ type: 'heli', do: 'engine' }); run(19); run(7, { jump: true }); run(4, { mz: 1 }); assert.ok(!a.ride.down, 'летить'); assert.equal(v.lash?.uid, r.uid, 'авто закріпилося саме'); assert.ok(r.y > q[1] * 0 + W.map.terrain.height(r.x, r.z) + 5); assert.equal(b.vehicle, v.uid); assert.equal(c.on?.uid, r.uid, 'стоїть на борту');
+  all[0].r.act({ type: 'heli', do: 'engine' }); run(19); run(7, { jump: true }); const at = { ...v.lash }; run(4, { mz: 1 }); assert.ok(!a.ride.down, 'летить'); assert.ok(v.lash?.free && v.lash.uid === r.uid, 'авто летить без ременів'); assert.ok(Math.hypot(v.lash.x - at.x, v.lash.z - at.z) < 0.1, 'і стоїть на ручнику'); assert.ok(r.y > q[1] * 0 + W.map.terrain.height(r.x, r.z) + 5); assert.equal(b.vehicle, v.uid); assert.equal(c.on?.uid, r.uid, 'стоїть на борту');
   for (const g of all) { const R = g.r.world.rides.find((o) => o.kind === 'hauler'), V = g.r.world.vehicles.find((o) => o.uid === v.uid); assert.equal(V.lash?.uid, r.uid); assert.ok(R && Math.hypot(V.x - outOf(R, 0, 1, 1)[0], V.z - outOf(R, 0, 1, 1)[2]) < 2.5, 'на екрані авто у відсіку'); } const M = all[2].r.me; assert.equal(M.on?.uid, r.uid); assert.ok(Math.abs(M.on.x - c.on.x) < 0.2 && Math.abs(M.on.z - c.on.z) < 0.2);
 });
 test('«Рогач»: майданчики рівні, вільні, позаду є куди під’їхати, на Зону лише один', async () => {
@@ -92,3 +92,18 @@ test('«Рогач»: майданчики рівні, вільні, позад�
   const [x, z] = HAULER.pads[0]; let n = 0; for (let i = 0; i < 300; i++) { let s = (i * 9301 + 49297) % 233280; const R = () => ((s = (s * 9301 + 49297) % 233280) / 233280); R(); R(); const w = { rides: [], vehicles: [], time: 10, map, weather: { wind: 0 }, players: new Map([[1, { id: 1, x: x + 60, z }]]), newId: () => 1, farFromPlayers: () => true, rng: { next: R, range: (a, b) => a + (b - a) * R(), int: (a, b) => a + Math.floor(R() * (b - a + 1)), chance: (q) => R() < q, pick: (l) => l[0] } }; stepHelis(w, 1); const got = w.rides.filter((r) => r.kind === 'hauler'); n += got.length; if (got.length) assert.ok(lowered(got[0])); } assert.ok(n > 60 && n < 180, `з'явився ${n} із 300`);
 });
 test('«Рогач»: під дощем у відсіку сухо', () => { const { w, p, r } = start(); w.weather.rain = 1; placeOn(p, r, 0, 0); p.wet = 0; spin(w, 8, {}, () => { w.weather.rain = 1; }); assert.ok(p.wet < 0.01); p.on = null; Object.assign(p, { x: 20, y: 5, z: 20 }); spin(w, 8, {}, () => { w.weather.rain = 1; }); assert.ok(p.wet > 0.02, `${p.wet}`); });
+
+/** У повітрі з авто у відсіку: free без ременів. */
+const aloft = (type, free, sec = 8) => { const { w, p, r } = start(), v = car(w, type, 0, 15); loadUp(w, p, v, 0.5); w.leaveCar(p); const q = pilot(w, r); act(w, q, 'ramp'); spin(w, 4); if (!free) assert.equal(lash(w, r, v), null); rise(w, q, sec); return { w, p, r, v, q }; };
+test('«Рогач»: незакріплене авто на ручнику тримається в польоті, після посадки знову звичайне', () => {
+  const { w, r, v, q } = aloft('niva', true); assert.ok(v.lash?.free && !r.tied); spin(w, 8, { [q.id]: { mz: 1, mx: 0.7 } }); spin(w, 3, { [q.id]: { mz: -1 } }); const [x, y, z] = toHull(r, v.x, v.y, v.z); assert.ok(Math.abs(x) < 1 && z > HOLD.z0 && z < HOLD.z1 && Math.abs(y - HOLD.floor) < 0.3, `${x} ${y} ${z}`); assert.ok(v.hp > 90, `${v.hp}`);
+  act(w, q, 'hover'); spin(w, 9); spin(w, 40, { [q.id]: { sink: true } }); assert.ok(r.down); assert.ok(!v.lash); assert.ok(Math.abs(v.y - r.y - HOLD.floor) < 0.2); assert.deepEqual(cargoOf(w, r).aboard, [v]);
+});
+test('«Рогач»: ремені знімають у повітрі зі щита й закріплюють знову', () => {
+  const { w, p, r, v, q } = aloft('niva', false); act(w, q, 'hover'); spin(w, 6); placeOn(p, r, -1.2, 3.2); const e = [p.x, p.y + 1.62, p.z], t = outOf(r, HOLD.panel[0], HOLD.panel[1] + HOLD.floor, HOLD.panel[2]), d = t.map((n, i) => n - e[i]); p.pitch = Math.asin(d[1] / Math.hypot(...d)); p.yaw = Math.atan2(-d[0], -d[2]); spin(w, 0.1);
+  assert.match(heliWord(p, w.findInteract(p)), /зняти ремені/); w.action(p.id, { type: 'interact', hold: true }); assert.ok(v.lash.free, 'знято'); spin(w, 1); assert.match(heliWord(p, w.findInteract(p)), /закріпити/); w.action(p.id, { type: 'interact', hold: true }); assert.ok(v.lash && !v.lash.free, 'закріплено');
+});
+test('«Рогач»: у повітрі авто без ременів з’їжджає відкритою рампою й падає з ходом машини', () => {
+  const { w, p, r, v, q } = aloft('niva', false, 10); act(w, q, 'ramp'); spin(w, 4); spin(w, 4, { [q.id]: { mz: 0.5 } }); w.enterCar(p, v); p.cheat = { god: true }; assert.equal(unlash(w, v), null); for (let i = 0; i < 2; i++) w.action(p.id, { type: 'cabin', do: 'shift', n: -1 }); let out = null; spin(w, 8, { [p.id]: { mz: 1 }, [q.id]: { mz: 0.3 } }, () => { if (!v.lash && !out) out = { h: r.y - v.y, v: Math.hypot(v.vx, v.vz), y: v.y }; });
+  assert.ok(out && out.y > 10, 'виїхало в повітрі'); assert.ok(out.v > 3, `летить із ходом машини ${out.v}`); assert.ok(v.y < 7, `на землі ${v.y}`); assert.ok(r.hp > 95 && !r.down); assert.equal(p.vehicle, v.uid);
+});

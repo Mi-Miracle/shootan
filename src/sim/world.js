@@ -44,7 +44,7 @@ import { stepTow, towSpot, useTow } from './tow.js';
 import { stepWires, useWire, wireSpot, wireUp } from './wires.js';
 import { finishYard, stepYards, useYard, yardOf } from './yards.js';
 import { meetCar, meetTrailer } from './decks.js';
-import { carry, carryCargo, drift, rest, stepAboard } from './aboard.js';
+import { carry, carryCargo, drift, rest, rollAboard, stepAboard } from './aboard.js';
 import { stepMantle, tryMantle } from './climb.js';
 import { pushFromTrain, stepRail, trainGap } from './railway.js';
 import { hasHold, keepOff, meetHold } from './hold.js';
@@ -1160,7 +1160,7 @@ export class World {
   /** Один крок руху: авто, яке він веде, і він сам. */
   advance(p, I, dt) { const v = p.vehicle === null ? null : this.carOf(p); if (v?.driver === p.id) this.drive(v, dt); return this.movePlayer(p, I, dt); }
   /** Крок авто: водій не заїде на чужу приватну територію. */
-  drive(v, dt) { if (v.lash) { const q = v.driver !== null && this.players.get(v.driver); if (q) wake(this, q, v); return; } const { x, z } = v; stepCar(this, v, dt); if (v.driver !== null && this.homes.length) { const p = this.players.get(v.driver); if (p) hold(this, p, v, x, z); } }
+  drive(v, dt) { if (v.lash?.free) return rollAboard(this, v, dt, () => stepCar(this, v, dt)); if (v.lash) { const q = v.driver !== null && this.players.get(v.driver); if (q) wake(this, q, v); return; } const { x, z } = v; stepCar(this, v, dt); if (v.driver !== null && this.homes.length) { const p = this.players.get(v.driver); if (p) hold(this, p, v, x, z); } }
 
   stepPlayer(p, dt) {
     const c = PLAYER;

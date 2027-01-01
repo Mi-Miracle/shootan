@@ -1,5 +1,6 @@
 /*
  * Працюючі дзеркала авто гравця: два бічні й салонне. Кожне має свою маленьку камеру, що дивиться назад, і малює сцену ще раз у власну текстуру; на склі вона лежить перевернута зліва направо, як і має бути.
+ * Кабіна гелікоптера «Рогач» має такі самі: модель дає mirrors і part (GLASSES у hauler3d.js), а місце може мати свій розмір size (множники ширини й висоти), fov, out, down.
  * Скло трохи опукле, як у справжніх бічних: видно ширше, ніж у плоскому. Де висить скло, каже MIRRORS_AT моделі (build() у vehicles3d.js), решта авто лишаються з простим блиском.
  * Дорого коштує кожне малювання сцени, тож малюються лише дзеркала, які зараз видно, і не всі щокадру: LEVELS.
  */
@@ -26,7 +27,7 @@ export class Mirrors {
   hang(m, uid) {
     if (this.uid === uid && this.model === m) return; this.leave(); this.uid = uid; this.model = m; const L = LEVELS[this.level];
     for (const o of this.all) {
-      const at = m.mirrors[o.k], on = m.part[at?.on]?.mesh; if (!on) continue; o.rt ??= new THREE.WebGLRenderTarget(L.width, Math.round(L.width / o.cam.aspect), { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
+      const at = m.mirrors[o.k], on = m.part[at?.on]?.mesh; if (!on) continue; const [kx, ky] = at.size ?? [1, 1], aspect = o.K.w * kx / (o.K.h * ky); if (Math.abs(aspect - o.cam.aspect) > 1e-6) { o.rt?.dispose(); o.rt = null; o.cam.aspect = aspect; } o.cam.fov = at.fov ?? o.K.fov; o.at = { out: o.K.out, down: o.K.down, drop: o.K.drop ?? 0, ...at }; o.mesh.scale.set(kx, ky, 1); o.rt ??= new THREE.WebGLRenderTarget(L.width, Math.round(L.width / o.cam.aspect), { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
       o.mesh.material.map = o.rt.texture; o.mesh.material.needsUpdate = true; o.mesh.rotation.set(at.tilt ?? 0, at.yaw ?? 0, 0, 'ZYX'); o.mesh.position.set(...at.p); o.near = at.near; on.add(o.mesh);
     }
   }
@@ -42,8 +43,8 @@ export class Mirrors {
     for (const i of go) this.shoot(this.all[i]); if (body) body.visible = was; for (const o of this.all) o.mesh.visible = o.fresh; r.setRenderTarget(to);
   }
   shoot(o) {
-    const { cam, K, mesh } = o, on = mesh.parent, s = o.k === 'L' ? -1 : o.k === 'R' ? 1 : 0; cam.near = o.near; cam.position.copy(mesh.position); cam.position.x += s * 0.03; cam.position.y -= K.drop ?? 0; on.localToWorld(cam.position);
-    this.v.set(mesh.position.x + s * 0.03 + Math.sin(K.out) * s, mesh.position.y - (K.drop ?? 0) - Math.sin(K.down), mesh.position.z + Math.cos(K.out)); on.localToWorld(this.v); cam.up.set(0, 1, 0).applyQuaternion(on.getWorldQuaternion(this.q)); cam.lookAt(this.v); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const { cam, at: K, mesh } = o, on = mesh.parent, s = o.k === 'L' ? -1 : o.k === 'R' ? 1 : 0; cam.near = o.near; cam.position.copy(mesh.position); cam.position.x += s * 0.03; cam.position.y -= K.drop; on.localToWorld(cam.position);
+    this.v.set(mesh.position.x + s * 0.03 + Math.sin(K.out) * s, mesh.position.y - K.drop - Math.sin(K.down), mesh.position.z + Math.cos(K.out)); on.localToWorld(this.v); cam.up.set(0, 1, 0).applyQuaternion(on.getWorldQuaternion(this.q)); cam.lookAt(this.v); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.r.setRenderTarget(o.rt); this.r.clear(); this.r.render(this.scene, cam); o.fresh = true;
   }
 }

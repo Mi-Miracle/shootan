@@ -151,11 +151,11 @@ export const BREAK = {
   hay: { mat: 'hay', vol: 1.4, noise: 8 }, hayroll: { mat: 'hay', vol: 2.8, noise: 10 }, tyres: { mat: 'rubber', vol: 0.12, noise: 12 }, sandbags: { mat: 'sand', vol: 1.5, noise: 14 },
 };
 /* Пошкодження авто: from: швидкість удару (м/с), з якої лишаються вм'ятини; depth: метрів на 1 м/с; решта: пороги для деталей. */
-export const CRASH = { from: 2.5, depth: 0.026, maxDepth: 0.5, dents: 16, holes: 24, lamp: 4, mirror: 3, window: 5.5, bumperLoose: 5, bumperOff: 9, hoodUp: 7, hoodOff: 14, windshield: 6, tyre: 9, bend: 8, doorOff: 11, flatDrop: 0.075 };
+export const CRASH = { from: 2.5, depth: 0.021, maxDepth: 0.5, dents: 16, holes: 24, lamp: 4, mirror: 3, window: 10, bumperLoose: 5, bumperOff: 9, hoodUp: 7, hoodOff: 14, windshield: 9.5, tyre: 9, bend: 8, doorOff: 13, flatDrop: 0.075, pane: 90, web: [14, 6] };
 // Зомбі й звірі б'ють по авто: скільки ударів (за шкодою) тримають вікно й двері, найглибша вм'ятина, частка шкоди двигуну, шанс тріснути лобовому
 /** Броньоване авто (armor у VEHICLES): скільки шкоди витримує бокова чи задня шибка, у скільки разів довше її б'ють зомбі й частка куль по салону, що дістають людей за бронею. */
 export const ARMOR = { glass: 420, maul: 6, leak: 0.06 };
-export const MAUL = { glass: 22, door: 130, dent: 0.075, motor: 0.3, front: 0.35 };
+export const MAUL = { glass: 65, door: 130, dent: 0.075, motor: 0.3, front: 0.25 };
 
 // Світловий день довгий (від dawn до dusk година триває day секунд), ніч минає вдвічі швидше. secondsPerHour: середнє за добу, для строків у годинах
 /** Пори року: days ігрових діб у році, settle і melt: як швидко лягає й тане сніг. */

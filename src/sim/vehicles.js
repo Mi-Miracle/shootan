@@ -12,7 +12,7 @@ import { can, ease } from './skills.js';
 /** Класи авто за номером cls. Лише «Топ» заводиться з брелка (remote). */
 export const CLASSES = ['Простий', 'Робочий', 'Міський', 'Потужний', 'Топ'];
 /** Міцність за класом: у скільки разів менше шкодять удари, кулі й зомбі. */
-export const STURDY = [1.2, 1.7, 1.4, 2, 2.5];
+export const STURDY = [1.6, 2.2, 1.85, 2.6, 3.2];
 export const sturdy = (v) => STURDY[VEHICLES[v.type].cls] * (VEHICLES[v.type].armor ?? 1);
 export const VEHICLES = {
   niva: { mass: 1200, name: 'Лугова', cls: 0, len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 31, accel: 3.3, off: 0.85, belt: 0.99, cabin: [-0.62, 1.7], hood: true, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },
@@ -444,7 +444,7 @@ export function stepCar(world, v, dt) {
 
   // Удари об світ та інші машини
   const [r, ring] = circles(v);
-  const blow = (hit, x, z, k, mat) => { if (hit > 2.5) { if (!p) jolt(world, v, null); const soft = p ? ease(p, 'drive', 'crash') : 1; v.hp = Math.max(0, v.hp - (hit - 2.5) * 3 * k * soft / sturdy(v)); world.emit({ type: 'crash', x, y: v.y + 0.6, z, hit, mat }); world.noise(x, z, 14 + hit * 2, p); if (p && hit > 10 && !can(p, 'brace')) world.hurt(p, (hit - 10) * 4 * k * soft, 'crash'); } };
+  const blow = (hit, x, z, k, mat) => { if (hit > 2.5) { if (!p) jolt(world, v, null); const soft = p ? ease(p, 'drive', 'crash') : 1; v.hp = Math.max(0, v.hp - (hit - 2.5) * 2.5 * k * soft / sturdy(v)); world.emit({ type: 'crash', x, y: v.y + 0.6, z, hit, mat }); world.noise(x, z, 14 + hit * 2, p); if (p && hit > 10 && !can(p, 'brace')) world.hurt(p, (hit - 10) * 4 * k * soft, 'crash'); } };
   let scrape = 0;
   for (const at of ring) {
     let [cx, cz] = at;

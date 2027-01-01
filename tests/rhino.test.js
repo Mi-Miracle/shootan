@@ -56,7 +56,7 @@ test('Зброя на задньому склі: повісити з рук і �
 });
 test('Броня: скло й кузов тримають довше, пасажирів прикрито, доки скло ціле', () => {
   const shots = (type) => { const { w, v } = start(type); let n = 0; while (!v.wear.glass.left && n < 200) { hitCar(w, v, -VEHICLES[type].wid / 2, 5 + VEHICLES[type].belt + 0.15, 0.2, ITEMS.ak, null); n++; } return n; };
-  const a = shots('rhino'), b = shots('raptor3'); assert.ok(a >= 8 && a < 60, `${a}`); assert.ok(b <= 2, `${b}`);
+  const a = shots('rhino'), b = shots('raptor3'); assert.ok(a >= 8 && a < 60, `${a}`); assert.ok(b >= 2 && b <= 5 && a > b * 3, `${b}`);
   const { v } = start('rhino'); assert.ok(plated(v, -10, 0)); v.open = { doorL: true }; assert.ok(!plated(v, -10, 0)); assert.ok(plated(v, 10, 0)); v.wear.glass.right = 1; assert.ok(!plated(v, 10, 0)); assert.ok(!plated(start('raptor3').v, 10, 0));
   const q = start('rhino').v; bareFrame(q); assert.equal(q.att.spare1, null);
 });

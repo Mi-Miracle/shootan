@@ -76,7 +76,7 @@ function siege(lx, lz, t, type = 'niva') {
   for (let i = 0; i < t; i++) { const hp = p.hp; w.hurt(p, 10, 'zombie', false, { x, z }); if (p.hp < hp) hits++; p.hp = 100; } return { w, p, v, hits };
 }
 test('Зомбі й авто: доки двері водія цілі, водій неушкоджений, а страждає машина', () => {
-  const a = siege(-1.3, 0.1, 5); assert.equal(a.hits, 0); assert.ok(a.v.att.doorL && a.v.wear.glass.left && a.v.wear.dents.length); const b = siege(-1.3, 0.1, Math.ceil(MAUL.door * STURDY[0] / 10) + 4); assert.ok(b.v.att.doorL === null && b.hits >= 3, 'двері вибито, і тепер дістають'); assert.ok([...b.w.loot.values()].some((l) => l.it.item === 'door'), 'двері лежать поруч');
+  assert.ok(!siege(-1.3, 0.1, 5).v.wear.glass.left, 'скло тримає перші удари'); const a = siege(-1.3, 0.1, 8); assert.equal(a.hits, 0); assert.ok(a.v.att.doorL && a.v.wear.glass.left && a.v.wear.dents.length); const b = siege(-1.3, 0.1, Math.ceil(MAUL.door * STURDY[0] / 10) + 4); assert.ok(b.v.att.doorL === null && b.hits >= 3, 'двері вибито, і тепер дістають'); assert.ok([...b.w.loot.values()].some((l) => l.it.item === 'door'), 'двері лежать поруч');
   assert.equal(siege(0, 2.6, 60).hits, 0, 'по багажнику'); const c = siege(1.3, 0.1, 60); assert.equal(c.hits, 0, 'з боку пасажира'); assert.equal(c.v.att.doorR, null); const d = siege(0, -2.4, 40); assert.equal(d.hits, 0); assert.ok(d.v.hp < 100 && d.v.att.doorL);
 });
 test('Зомбі й авто: справжній зомбі біля дверей виламує їх, і лише тоді кусає', () => {

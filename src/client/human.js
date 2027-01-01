@@ -3,8 +3,9 @@ import { capsule, ellipsoid, mesh, rbox, smax, smin } from './sdf.js';
 import { P, ball, box, cap, cyl, detailed, lathe, merge, mergeGeometries, MATS, torus } from './parts.js';
 import { clamp, hash2, lerp, noise2 } from '../sim/rng.js';
 import { NARROW, slender } from './women.js';
-import { GLOVES, RIGID, WEAR, pattern } from './wardrobe.js';
-import { SOIL, clothOf, fabricOf, gearMats, stamp, wornOf } from './fabric.js';
+import { GLOVES, RIGID, WEAR, camoAt, pattern } from './wardrobe.js';
+import { Fit } from './fit.js';
+import { camoOf, SOIL, clothOf, fabricOf, gearMats, stamp, wornOf } from './fabric.js';
 import { bumpMap, clothMap, eyeCell, faceMap, hairMap, handJoints, heads, partGeo } from './people.js';
 
 /*
@@ -237,15 +238,15 @@ const bodyOf = (o) => (o.fat ? 'b' : o.she ? 'f' : 'm');
 export const warmCuts = (looks) => { for (const o of looks) { const T = TOPS[o.cut]; if (T?.[2]) extra(T[2], o.cut); } };
 function skinned(o) {
   const s = bodyOf(o), [top, puff, more] = TOPS[o.cut] ?? TOPS.long, [low, wide] = LEGS[o.leg] ?? LEGS.pants, high = shaft(o), c = new THREE.Color(), out = [];
-  const FINE = new Set(['shine', 'denim', 'flora', 'multi', 'quilt', 'yoke', 'panel', 'leaves']), fine = (name, t) => (t && !FINE.has(t[0]) ? memo(`fine${name}`, () => tessellate(partGeo(name), 0.0125)) : partGeo(name));
-  const add = (src, paint, bend, kind = 'skin', zone = 0) => { const g = src.clone(), p = g.attributes.position, n = g.attributes.normal, col = g.attributes.color; for (let i = 0; i < p.count; i++) { paint(p.getX(i), p.getY(i), p.getZ(i), c); col.setXYZ(i, c.r, c.g, c.b); bend?.(p, n, i); } stamp(g, kind, zone, kind === 'skin' ? null : zone ? SOIL.legs : SOIL.top); out.push(g); };
+  const FINE = new Set(['shine', 'denim', 'camo', 'ubacs', 'quilt', 'yoke', 'panel', 'leaves']), fine = (name, t) => (t && !FINE.has(t[0]) ? memo(`fine${name}`, () => tessellate(partGeo(name), 0.0125)) : partGeo(name));
+  const add = (src, paint, bend, kind = 'skin', zone = 0, camo = '') => { const g = src.clone(), p = g.attributes.position, n = g.attributes.normal, col = g.attributes.color; for (let i = 0; i < p.count; i++) { paint(p.getX(i), p.getY(i), p.getZ(i), c); col.setXYZ(i, c.r, c.g, c.b); bend?.(p, n, i); } stamp(g, kind, zone, kind === 'skin' ? null : zone ? SOIL.legs : SOIL.top, camo); out.push(g); };
   const swell = (k, wave) => (p, n, i) => { const y = p.getY(i), d = k + 0.007 * clamp((1.06 - y) / 0.06, 0, 1) + (wave ? Math.abs(Math.sin(y * 58)) * 0.007 - 0.003 : 0); p.setXYZ(i, p.getX(i) + n.getX(i) * d, y + n.getY(i) * d * 0.4, p.getZ(i) + n.getZ(i) * d); };
-  if (top) add(fine(`${s}.${top}`, o.tp), paintUpper(o), swell(puff, cutFor(o.cut).puff), o.tf ?? 'cotton'); if (o.cut !== 'ghillie') add(partGeo(top ? `${s}.${top}.skin` : `${s}.bare`), paintUpper(o, true), top ? (p, n, i) => { const x = p.getX(i), y = p.getY(i), d = -0.013 * clamp((0.24 - Math.abs(x)) / 0.05, 0, 1) * clamp(((Math.abs(x) > 0.1 ? 1.53 : 1.475) - y) / 0.03, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, p.getZ(i) + n.getZ(i) * d); } : null);
-  if (more) { const g = extra(more, o.cut); add(o.fat ? fatten(g, null) : o.she ? slender(g, weights, AXES, o.vest) : g, paintUpper(o), null, o.tf ?? 'cotton'); }
+  if (top) add(fine(`${s}.${top}`, o.tp), paintUpper(o), swell(puff, cutFor(o.cut).puff), o.tf ?? 'cotton', 0, camoAt(o.tp)); if (o.cut !== 'ghillie') add(partGeo(top ? `${s}.${top}.skin` : `${s}.bare`), paintUpper(o, true), top ? (p, n, i) => { const x = p.getX(i), y = p.getY(i), d = -0.013 * clamp((0.24 - Math.abs(x)) / 0.05, 0, 1) * clamp(((Math.abs(x) > 0.1 ? 1.53 : 1.475) - y) / 0.03, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, p.getZ(i) + n.getZ(i) * d); } : null);
+  if (more) { const g = extra(more, o.cut); add(o.fat ? fatten(g, null) : o.she ? slender(g, weights, AXES, o.vest) : g, paintUpper(o), null, o.tf ?? 'cotton', 0, camoAt(o.tp)); }
   add(fine(`${s}.${low}`, o.pp ?? (high ? ['boot'] : null)), paintLower(o), (p, n, i) => { // халяви: штани заправлено, гомілка обтягнута; пояс ховається під верх
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (y > 0.86) { const d = -0.014 * clamp((y - 0.86) / 0.06, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y, z + n.getZ(i) * d); return; } if (y > high + 0.05 || !high) { if (wide && y < 0.86) { const d = wide * clamp((0.86 - y) * 6, 0, 1); p.setXYZ(i, x + n.getX(i) * d, y, z + n.getZ(i) * d); } return; }
     const sd = x < 0 ? -1 : 1, t = clamp((y - AN[1]) / (KN[1] - AN[1]), 0, 1), ax = sd * lerp(AN[0], KN[0], t), az = lerp(AN[2], KN[2], t) + 0.012 * bump(y, 0.32, 0.14), l = Math.hypot(x - ax, z - az) || 1, R = lerp(0.056, 0.07, clamp((y - 0.1) / 0.2, 0, 1)) + (y > high ? 0.012 : y > high - 0.025 ? 0.005 : 0), r = y > high ? Math.max(l, R) : R; p.setXYZ(i, ax + ((x - ax) / l) * r, y, az + ((z - az) / l) * r);
-  }, (x, y) => (y < high ? o.sf ?? 'leather' : o.lf ?? 'cotton'), 1);
+  }, (x, y) => (y < high ? o.sf ?? 'leather' : o.lf ?? 'cotton'), 1, high && camoAt(o.pp) ? (x, y) => (y < high ? '' : camoAt(o.pp)) : camoAt(o.pp));
   if (low === 'shorts') add(partGeo(`${s}.shorts.skin`), paintLower(o, true)); const g = mergeGeometries(out);
   if (o.vest) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), k = clamp((y - 1.02) / 0.06, 0, 1) * clamp((1.48 - y) / 0.05, 0, 1) * clamp((0.2 - Math.abs(p.getX(i))) / 0.03, 0, 1), m = 0.1; if (k && Math.abs(z) > m) p.setZ(i, lerp(z, Math.sign(z) * (m + (Math.abs(z) - m) * 0.3), k)); } } // під жилетом одяг притиснуто
   return g;
@@ -322,7 +323,7 @@ export const tinted = (m, c) => { const q = m.clone(); q.onBeforeCompile = m.onB
 /** Скелет із сіткою. look: { top, cut, pants, hair, skin, gore, seed, shoes, fat, shave: без щетини, crowd: грубша сітка для тих, на кого не дивляться впритул } */
 export class Human {
   constructor(look, key) {
-    const L = look; this.root = new THREE.Group(); this.b = {};
+    const L = look; this.look = L; this.root = new THREE.Group(); this.b = {};
     for (const [n, [parent, p]] of Object.entries(B)) { const q = new THREE.Bone(), o = parent ? B[parent][1] : [0, 0, 0]; q.position.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); q.name = n; this.b[n] = q; if (parent) this.b[parent].add(q); }
     this.root.add(this.b.hips); this.hipY = HIP; if (L.she && !L.fat) { this.b.armL.position.x += NARROW; this.b.armR.position.x -= NARROW; }
     const s = bodyOf(L), id = num(L.head ?? key), all = heads(s, L.gore), face = all[id % all.length], name = `${s}.head${face}`; this.she = !!L.she && !L.fat; this.root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(BONES.map((n) => this.b[n]));
@@ -351,13 +352,23 @@ export const zombieLook = (i, fat = false) => { const l = LOOKS[i % LOOKS.length
 /** На якій кістці сидить тверда річ; undefined: це тканина, вона фарбує саме тіло. */
 export const wearBone = (id) => RIGID[id]?.[0];
 const SNUG = new Set(['beanie', 'cap', 'bandana', 'panama', 'beret', 'tankhelmet', 'mask', 'strawhat', 'hunthat', 'taccap']); // сидять поверх волосся
-/** Річ на кістці: група сіток. */
-export function wearMesh(id, level = 0) {
+const CHEST_Y = 1.24;
+/** Мірка тіла h у його одязі: один раз на тіло й крій. Огрядного не міряємо: zombies3d.js розтягує на ньому звичайну річ. */
+export function fitOf(h) {
+  if (!h || h.look.fat || !h.body?.geometry?.attributes.skinIndex) return memo('fit', () => { let g; try { g = partGeo('m.plain').clone(); } catch { g = mesh((x, y, z) => trunk(x, y, z, 0.012), [-0.25, 0.85, -0.22], [0.25, 1.62, 0.22], 0.02, () => {}); } return new Fit([[g, 0]], ''); });
+  const L = h.look, k = `${h.she ? 'f' : 'm'}${L.cut}${L.vest ? 'v' : ''}`; return memo(`fit${k}`, () => new Fit([[h.body.geometry, 0]], k));
+}
+/** Мірка разом із жилетом id: рюкзак сідає вже поверх нього. */
+export const fitOver = (F, id) => (wearBone(id) === 'chest' ? memo(`fit${F.key}+${id}`, () => F.over(rigid(id, F).map(([g]) => [g, CHEST_Y]), id)) : F);
+const rigid = (id, F) => memo(`w${id}${F?.key ?? ''}`, () => { const l = RIGID[id][1](F); l.pack = F?.pack ?? 0; return l; });
+export function wearMesh(id, level = 0, F = null) {
+  // річ на кістці: група сіток; F: мірка тіла, на яке її вдягають (лише для грудей і спини)
+  if (wearBone(id) === 'chest') F ??= fitOf(null); else F = null;
   const hardKind = fabricOf(id, 'cordura'), soft = fabricOf(id); // ремінці шолома й обвіс пластикові
-  const g = new THREE.Group(); for (const [geo, mat] of memo(`w${id}`, () => RIGID[id][1]())) { const q = new THREE.Mesh(geo, mat === 'cloth' ? clothOf(soft, level) : gearMats(hardKind === 'shell' ? 'rubber' : hardKind, level)); q.castShadow = true; g.add(q); } if (SNUG.has(id)) { g.scale.set(1.085, 1.15, 1.085); g.position.y = -0.0135; } return g;
+  const g = new THREE.Group(); const L = rigid(id, F), camo = camoOf(id); g.userData.pack = L.pack; for (const [geo, mat] of L) { const q = new THREE.Mesh(geo, mat === 'cloth' ? clothOf(soft, level, level, level, camo) : gearMats(hardKind === 'shell' ? 'rubber' : hardKind, level, camo)); q.castShadow = true; g.add(q); } if (SNUG.has(id)) { g.scale.set(1.085, 1.15, 1.085); g.position.y = -0.0135; } return g;
 }
 /** Вигляд тіла з того, що вдягнено. base: що під одягом. */
-export const dressed = (base, gear) => { const look = { ...base }; const on = [gear.body ?? gear.under, gear.legs, gear.feet]; for (const g of on) Object.assign(look, WEAR[g?.item]); look.worn = on.map((g) => (g ? wornOf(g) : base.gore ? 2 : 1)); ['tf', 'lf', 'sf'].forEach((k, i) => { look[k] = fabricOf(on[i]?.item, i > 1 ? 'leather' : 'cotton'); }); look.hat = !!gear.head; look.vest = !!gear.vest; return look; };
+export const dressed = (base, gear) => { const look = { ...base }; const on = [gear.body ?? gear.under, gear.legs, gear.feet]; for (const g of on) Object.assign(look, WEAR[g?.item]); look.worn = on.map((g) => (g ? wornOf(g) : base.gore ? 2 : 1)); ['tf', 'lf', 'sf'].forEach((k, i) => { look[k] = fabricOf(on[i]?.item, i > 1 ? 'leather' : 'cotton'); }); look.hat = !!gear.head; look.vest = gear.vest?.item; return look; };
 export const gloveOf = (it) => (it ? GLOVES[it.item] ?? '#94713f' : null);
 /** Складений одяг для землі й іконок. */
 export const foldedGeo = (id) => memo(`f${id}`, () => {

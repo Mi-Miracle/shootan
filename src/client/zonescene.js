@@ -156,7 +156,7 @@ export function buildZone(map, scene, renderer, sky) {
   const picks = new PickSync((k) => patches.get(Math.floor(+k.slice(1) / 16384))?.flip);
   const sync = (w) => {
     if (w !== world) { picks.reset(); world = w; for (const ci of [...patches.keys()]) drop(ci); work = null; seenBroken.clear(); mends = new Map(w.mended); }
-    for (const [id, n] of w.mended) if (mends.get(id) !== n) { mends.set(id, n); seenBroken.delete(id); const o = map.breakables[id]; if (o) patches.get(Math.floor(id / 16384))?.mend(o); } // полагоджене
+    for (const [id, n] of w.mended) if (mends.get(id) !== n) { mends.set(id, n); if (!n) continue; seenBroken.delete(id); const o = map.breakables[id]; if (o) patches.get(Math.floor(id / 16384))?.mend(o); } // полагоджене
     if (seenBroken.size !== w.broken.size) for (const id of w.broken) if (!seenBroken.has(id)) { seenBroken.add(id); patches.get(Math.floor(id / 16384))?.flip(id, true, w.broken); }
     picks.update(w); doors(w);
   };

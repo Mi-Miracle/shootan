@@ -23,7 +23,7 @@ export const RECIPES = {
   ...SUNDRY_RECIPES, ...TRAPRECIPES, ...ARMORY_RECIPES, ...DIVERECIPES,
   // Дім: ставиться просто на місці (base.js)
   homechest: { cat: 'home', name: 'Скриня дому', need: { board: 6, nails: 8 }, tool: 'hammer', fort: 'chest', time: 7, about: 'З неї починається дім. Постав у хаті, квартирі чи кімнаті багатоповерхівки: зомбі там більше не з\'являться, а після смерті можна повернутися' },
-  homeboards: { cat: 'home', name: 'Забити вікно', need: { board: 3, nails: 6 }, tool: 'hammer', fort: 'boards', time: 4, about: 'Стань перед вікном. Ні погляд, ні заграва крізь дошки не дістануть' },
+  homeboards: { cat: 'home', name: 'Забити вікно', need: { board: 3, nails: 6 }, tool: 'hammer', fort: 'boards', time: 4, about: 'Стань перед вікном. Дошки б\'ють до стулок: вікно далі відчиняється зсередини (E), а зачинене не пускає ні погляду, ні заграви' },
   homedoor: { cat: 'home', name: 'Двері на завісах', need: { board: 6, nails: 6, scrap: 1 }, tool: 'hammer', fort: 'door', time: 7, about: 'Стань навпроти прорізу. Зачинені двері зомбі не відчинить' },
   homegate: { cat: 'home', name: 'Ворота', need: { board: 8, scrap: 5, nails: 10 }, tool: 'hammer', fort: 'gate', time: 10, about: 'Для широкого проїзду: у паркані, гаражі чи стодолі. Авто проходить' },
   homegen: { cat: 'home', name: 'Генератор', need: { gen: 1, plug: 1, scrap: 6, wire: 2 }, tool: 'toolbox', fort: 'gen', time: 12, about: 'Дає струм усьому, що ввімкнено в нього дротами. Пальне з каністри, бак на сорок літрів' },

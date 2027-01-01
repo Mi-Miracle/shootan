@@ -1,6 +1,6 @@
 import { leafAt, settleDoors, useLeaf } from './doors.js';
 import { useWindow, windowAt } from './windows.js';
-import { finishMend, mendAt, settleMends, startMend } from './refurbish.js';
+import { finishMend, finishStrip, mendAt, settleMends, startMend, startStrip, stripAt } from './refurbish.js';
 import { lamps, stepLight, toggleLight, toggleNv } from './light.js';
 import { deed } from './journal.js';
 import { forbids, havenAt, havensOf, insult, stepFolk, stepHaven } from './haven.js';
@@ -60,7 +60,7 @@ import { finned, float, stepDive, swimMove, swimState } from './dive.js';
 import { isLabDoor, labDoor, labSwitch, readLab, stepLabs } from './labs.js';
 import { STORES, TAPS, aimAt, openStore, spill, stuff, tapWater } from './boxes.js';
 import { isChair } from './chairs.js';
-import { aimWheel, finishWheel, usePart, useWheel } from './mechanic.js';
+import { aimPart, aimWheel, finishWheel, usePart, useWheel } from './mechanic.js';
 import { racksOf } from './racks.js';
 import { aimGun, useGun } from './gunrack.js';
 import { aimRoom, outOf, clawsIn, furnish, goOutside, houseSpot, placeInside, roomOf, roomPort, seated, stepHouse, stepRoom, useRoom } from './camper.js';
@@ -237,7 +237,7 @@ export class World {
       case 'don': this.don(p, a.uid); break;
       case 'take': { const f = this.locate(p, a.uid); if (f && f.where.kind !== 'gear') this.takeItem(p, f); break; }
       case 'mount': this.mount(p, a.owner, a.slot); break;
-      case 'part': usePart(this, p); break;
+      case 'part': { const o = aimPart(this, p) ? null : stripAt(this, p); if (o) startStrip(this, p, o); else usePart(this, p); break; }
       case 'sort': this.sortCargo(p, a.uid); break;
       case 'stow': { const f = this.locate(p, a.uid), o = this.locate(p, a.to)?.it ?? [...this.nearbyCars(p), ...this.nearbyBodies(p), ...this.nearbyFires(p), ...this.nearbyBoxes(p)].find((q) => q.uid === a.to), s = f && o?.cargo && findSpace(o, f.it); if (s) this.put(p, a.uid, { kind: 'cargo', owner: o.uid, ...s }); else if (f) this.say(p, 'Немає місця'); break; }
       case 'gather': this.gather(p); break;
@@ -674,7 +674,7 @@ export class World {
 
   finishAction(p) {
     const a = p.action; p.action = null; if (a.type === 'raise') return finishRaise(this, p, a.id);
-    if (a.type === 'eject') return this.finishEject(p, a.uid); if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id); if (a.type === 'mend') return finishMend(this, p, a.id);
+    if (a.type === 'eject') return this.finishEject(p, a.uid); if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id); if (a.type === 'mend') return finishMend(this, p, a.id); if (a.type === 'strip') return finishStrip(this, p, a.id);
     if (a.type === 'trap') return finishTrap(this, p, a); if (a.type === 'disarm') return finishDisarm(this, p, a); if (a.type === 'unsnag') { p.snag = 0; return; } if (a.type === 'dig') return finishDig(this, p, a.id);
     if (a.type === 'cap') return finishCap(this, p, a); if (a.type === 'cells') return finishCells(this, p, a); if (a.type === 'paint') return finishPaint(this, p, a); if (a.type === 'lid') return finishLid(this, p, a);
     if (a.type === 'wheel') { grow(this, p, 'repair', SKILL.xp.wrench); return finishWheel(this, p, a); }
@@ -785,7 +785,7 @@ export class World {
     if (best) return best;
     for (const c of [...this.map.col.near(p.x, p.z, 2), ...this.map.soft.near(p.x, p.z, 2)]) { const o = c.brk !== undefined && !c.gone && this.map.breakables[c.brk]; if (!o || o.ruin || !REST[o.kind] || Math.abs(o.y - p.y) > 1.6) continue; if (p.sit?.id === o.id) { if (!best && SLEEP.beds.includes(o.kind)) best = { kind: 'bed', ref: o }; continue; } const [x, y, z] = o.cols?.length ? aimAt(o, p.x, eye, p.z, dx, dy, dz) : [o.x, o.y + 0.5, o.z]; test('bed', o, x, Math.min(y, o.y + 0.7), z, 2.4); }
     if (!best && this.homes.length) { const o = mendAt(this, p, eye, dx, dy, dz); if (o) return { kind: 'mend', ref: o }; }
-    if (!best) { const o = windowAt(this, p, eye, dx, dy, dz); if (o) return { kind: 'window', ref: o }; }
+    if (!best) { const o = windowAt(this, p, eye, dx, dy, dz); if (o) { const f = this.forts.find((q) => q.pane && q.pane === paneKey(o.pane)); return f ? { kind: 'fort', ref: f } : { kind: 'window', ref: o }; } }
     if (!best) { const f = gateway(this, p); if (f) return { kind: 'ward', ref: f }; } // межа чужої території: набрати код
     return best;
   }

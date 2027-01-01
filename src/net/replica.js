@@ -36,7 +36,7 @@ export class Replica {
     if (m.welcome) { this.id = m.welcome; this.server = m.server; this.name = m.name; return; } if (m.t === undefined || !this.id) return; const w = this.world, first = !this.base;
     this.since = 0; if (first || Math.abs(m.t - NET.delay - this.clock) > 40) this.clock = m.t - NET.delay; this.tick = m.t; w.ticks = m.k; if (m.who) this.who = m.who;
     const had = w.mended; if (m.w) for (const [k, v] of Object.entries(m.w)) w[k] = unwrap(v);
-    if (m.w?.mended) for (const [id, n] of w.mended) if (had.get(id) !== n) { w.broken.delete(id); const o = this.map.breakables[id]; if (o) settleMend(w, o); }
+    if (m.w?.mended) for (const [id, n] of w.mended) if (had.get(id) !== n && n) { w.broken.delete(id); const o = this.map.breakables[id]; if (o) settleMend(w, o); }
     if (m.b) for (const id of m.b) { w.broken.add(id); const o = this.map.breakables[id]; if (o) for (const c of o.cols) c.gone = true; }
     if (m.w?.doors) settleDoors(w, [...w.doors.keys()].map((id) => this.map.breakables[id]).filter(Boolean));
     if (m.x) for (const [kind, l] of Object.entries(m.x)) for (const id of l) this.drop(kind, id);
@@ -48,7 +48,7 @@ export class Replica {
     const L = this.live[kind], key = String(id); let o = L.get(key), fresh = !o; if (!o) { o = kind === 'p' ? { id, gear: {}, players: 1, ills: {}, meds: {} } : {}; L.set(key, o); (this.changed ??= new Set()).add(kind); }
     const truth = o.truth ?? null; for (const [k, v] of Object.entries(set)) { const q = MOVES[kind] && COPY.includes(k) && !fresh; if (k.startsWith('gear.')) o.gear[k.slice(5)] = v; else if (!q) o[k] = v; if (truth) truth[k] = clone(v); } if (gone) for (const k of gone) { if (k.startsWith('gear.')) o.gear[k.slice(5)] = null; else delete o[k]; if (truth) delete truth[k]; }
     if (MOVES[kind]) { if (fresh) Object.defineProperty(o, 'buf', { value: [], enumerable: false, writable: true }); const B = o.buf, last = B.at(-1), s = { t }; for (const k of COPY) s[k] = set[k] ?? last?.[k] ?? o[k] ?? 0; if (kind === 'p') s.on = set.on !== undefined ? set.on : gone?.includes('on') ? null : last?.on ?? null; if (last && t - last.t > NET.every * 5) B.push({ ...last, t: t - NET.every }); B.push(s); if (B.length > 12) B.shift(); }
-    if (kind === 'o') { if (o.pane) this.world.sealed.add(o.pane); settleFort(this.world, o); } if (kind === 'e' && (fresh || set.props) && o.props) hulls(this.map, o);
+    if (kind === 'o') { if (o.pane) this.world.sealed[o.open ? 'delete' : 'add'](o.pane); settleFort(this.world, o); } if (kind === 'e' && (fresh || set.props) && o.props) hulls(this.map, o);
   }
   lists(kinds) {
     const w = this.world; for (const k of kinds) { if (!this.changed?.has(k)) continue; this.changed.delete(k); const [name, how] = KINDS[k], L = this.live[k]; if (how === 'map') { if (k === 'p') { w.players = new Map(L); if (this.id) w.players.set(this.id, this.me); } else w[name] = new Map([...L.values()].map((o) => [k === 'l' ? o.id : o.box, o])); } else if (how === 'list') w[name].list = [...L.values()]; else w[name] = [...L.values()]; }

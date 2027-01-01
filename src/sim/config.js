@@ -88,7 +88,8 @@ export const SKILL = { base: 16, curve: 1.8, keep: 0.65, sneakBy: 24, gain: { sp
 /* Вікна (windows.js): w і h: які завширшки й заввишки мають стулки, swing: на скільки радіан відчиняються, noise: як далеко чути */
 export const WINDOWS = { swing: 1.5, w: [0.55, 3.2], h: 1.9, noise: 5 };
 /* Ремонт меблів удома (refurbish.js): need: на одну частку, per: скільки м³ матеріалу в частці, most: щонайбільше часток, lift, time і each: секунди */
-export const MENDING = { wood: { need: { board: 1, nails: 3 }, per: 0.06, most: 4 }, metal: { need: { scrap: 1, nails: 2 }, per: 0.025, most: 3 }, concrete: { need: { glue: 1 }, per: 0.02, most: 1 }, lift: 1.5, time: 2.5, each: 1, reach: 2.4, noise: 14, xp: 5 };
+export const MENDING = { wood: { need: { board: 1, nails: 3 }, per: 0.06, most: 4 }, metal: { need: { scrap: 1, nails: 2 }, per: 0.025, most: 3 }, concrete: { need: { glue: 1 }, per: 0.02, most: 1 }, lift: 1.5, time: 2.5, each: 1, reach: 2.4, noise: 14, xp: 5,
+  tools: ['hammer', 'crowbar', 'axe'], parts: { bed: { cloth: 2, spring: 1 }, sofa: { cloth: 3, spring: 2 }, armchair: { cloth: 2, spring: 1 }, cot: { cloth: 1 }, medbed: { cloth: 1 }, crib: { cloth: 1 }, gurney: { cloth: 1 }, tv: { circuit: 1, wire: 2 }, fridge: { wire: 2 }, washer: { wire: 2, spring: 1 }, console: { circuit: 2, wire: 3 }, lamp: { wire: 1 }, piano: { wire: 3 } } } /* parts: що ще лишається з розібраного */;
 export const DOORS = { swing: 1.62, case: 0.045, shut: 0.5, reach: 2.3, noise: 7, knock: 0.95, claw: [22, 38] };
 export const BASE = { area: 420, yard: 24, reach: 2.8, door: 1.75, gate: 5.6, most: 90, chest: [10, 9], tank: 40, burn: 0.9, calm: 9, take: 2.6 };
 // Охоронний пристрій і кодові замки (guard.js). ring: на скільки метрів навколо хати територія; room: те саме для квартири; near: коли господар дізнається про чужого, tell: не частіше ніж раз на стільки секунд; tries, wait: спроб і секунд блокування; noise: як голосно кричить замок

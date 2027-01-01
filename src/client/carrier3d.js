@@ -20,7 +20,7 @@ const STEP = [[-4.6, 1.02, 0.98, 0.03, 2.2], [-4.57, 1.15, 0.83, 0.3, 2.3], [-4.
 /** Довжина дуги вздовж верху: за нею йде параметр u, тож на носі сітка не рідша. */
 const LEN = STEP.reduce((l, q, i) => { l.push(i ? l[i - 1] + Math.hypot(q[0] - STEP[i - 1][0], q[1] - STEP[i - 1][1], (q[3] - STEP[i - 1][3]) * 0.6) : 0); return l; }, []);
 /** Монотонна кубічна крива крізь точки: без горбів між перерізами. */
-function curve(X, Y) {
+export function curve(X, Y) {
   const n = X.length, d = X.slice(1).map((x, i) => (Y[i + 1] - Y[i]) / (x - X[i])), m = Y.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i])));
   return (x) => { let i = 0; while (i < n - 2 && x > X[i + 1]) i++; const h = X[i + 1] - X[i], t = Math.max(0, Math.min(1, (x - X[i]) / h)), a = t * t, b = a * t; return (2 * b - 3 * a + 1) * Y[i] + (b - 2 * a + t) * h * m[i] + (3 * a - 2 * b) * Y[i + 1] + (b - a) * h * m[i + 1]; };
 }
@@ -46,7 +46,7 @@ const { split, sheet, rim, grid } = hullKit(surf, AWAY, [GLASS, (x, y, z) => GLA
 /** Плями: плавні хвилі трьох напрямів, межі рвані. */
 const wave = (x, y, z, s) => Math.sin(z * 1.55 + y * 1.1 + s) + Math.sin(z * 0.8 - y * 1.9 + x * 0.9 + s * 2.3) + 0.7 * Math.sin(x * 2.1 + z * 2.6 + y * 0.7 + s * 1.7) + 0.35 * Math.sin(z * 5.3 + y * 4.1 + s * 3.1) + 0.28 * Math.sin(y * 6.7 - z * 3.9 + x * 3 + s);
 /** Ріже трикутники сітки за f < 0: [всередині, зовні]. Завеликі спершу дрібнішають. */
-function cut(geo, f, max = 0.16) {
+export function cut(geo, f, max = 0.16) {
   const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, n = g.attributes.normal, two = [[], []], at = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), put = (l, ...q) => { for (const v of q) l.push(v); };
   const tri = (A, B, C, deep) => {
     const e = [[A, B, C], [B, C, A], [C, A, B]].map((q) => [Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1], q[0][2] - q[1][2]), q]).sort((a, b) => b[0] - a[0])[0]; if (deep < 9 && e[0] > max) { const [X, Y, Z] = e[1], M = at(X, Y, 0.5); tri(X, M, Z, deep + 1); tri(M, Y, Z, deep + 1); return; }

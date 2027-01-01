@@ -1,3 +1,4 @@
+import { HOLD, bayFor, roadAt, toHull, wallsFor } from './hold.js';
 import { BATTERY, CRASH, MATTER, YEAR } from './config.js';
 import { breakForce, crumple, crackSome, flatTyres, freshWear, matterOf, smash } from './damage.js';
 import { partFor } from './items.js';
@@ -283,6 +284,7 @@ function strike(v, rx, rz, nx, nz, bounce, other = null, ox = 0, oz = 0) {
   if (other) { other.vx -= nx * j / od.mass; other.vz -= nz * j / od.mass; other.w = lim(other.w - j * on / (I(od) * od.mass), 4); other.settled = false; }
   return -vn;
 }
+const lim2 = (v, a, b) => Math.max(a, Math.min(b, v));
 const circles = (v) => { const d = VEHICLES[v.type], r = d.wid / 2 * 0.96, off = d.len / 2 - r; return [r, [-off, 0, off].map((k) => toWorld(v, 0, k))]; };
 
 /** Опір коченню, м/с²: на нейтралі авто котиться від найменшого поштовху й схилу, на передачі тримає ще й двигун. */
@@ -329,7 +331,7 @@ export function stepCar(world, v, dt) {
   if (!p && v.settled) return;
   const ok = p && !v.cut && !carTrouble(v), pedal = I?.mz ?? 0, dir = (v.sel ?? 1) < 0 ? -1 : 1; if (ok && pedal > 0 && !v.neut && Math.abs(v.speed) < 0.6) v.park = false; // рушив: ручник відпускається сам
   // W лише газ (куди, каже вибрана передача), S лише гальма
-  const gas = ok && !v.neut && pedal > 0 ? pedal * dir : 0, braking = pedal < 0, held0 = parked(v) && !(!p && (v.led || v.coast > 0)), hand = !!I?.jump || held0, h = d.h * 0.36;
+  const gas = ok && !v.neut && pedal > 0 ? pedal * dir : 0, braking = pedal < 0, bay = bayFor(world, v), held0 = parked(v) && !(!p && (v.led || v.coast > 0)), hand = !!I?.jump || held0, h = d.h * 0.36;
   v.throttle = ok && v.neut ? Math.max(0, pedal) : gas; v.brake = braking; v.locked = hand && !!p; if (v.coast) v.coast = p || Math.abs(v.speed) < 0.5 ? 0 : Math.max(0, v.coast - dt); // вистрибнули на ходу: котиться саме
 
   // Підвіска: колеса обмацують справжню дорогу з її тріщинами й вибоїнами
@@ -338,7 +340,7 @@ export function stepCar(world, v, dt) {
   WHEELS.forEach(([sx, sz], i) => {
     const lx = sx * t, lz = sz * b, [wx, wz] = toWorld(v, lx, lz); const way = wayAt(world.map, wx, wz); on[i] = way > 0; paved += on[i] ? 0.25 : 0; spots[i] = surfaceAt(world, v.type, way); if (way !== 1) spots[i].mu *= patch(wx, wz, D.tread);
     const low = v.att[`wheel${i + 1}`]?.flat ? CRASH.flatDrop : 0; // спущене колесо просідає
-    const land = T.height(wx, wz), c = land + ontop(world.map, v.type, wx, wz, land) + ripple(wx, wz, way) * lim(sum / 4, 1) - low - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
+    const soil = T.height(wx, wz), land = bay ? roadAt(bay, wx, wz, v.y - lz * v.pitch + lx * v.roll, soil) : soil, c = land + (land > soil ? 0 : ontop(world.map, v.type, wx, wz, land) + ripple(wx, wz, way) * lim(sum / 4, 1)) - low - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
     v.susp[i] = Math.max(-spring.sag, c);
     const q = c < -spring.sag ? 0 : Math.max(0, spring.stiff * (c + spring.sag) + DAMP * D.damp * (R ? (v.susp[i] > was ? R.comp : R.reb) : 1) * blowOff(lim((v.susp[i] - was) / dt, 5), R?.eat ?? 0.8) + ((R && c > spring.stop * 0.6 ? STIFF * 1.4 * (c - spring.stop * 0.6) : 0) + (c > spring.stop ? STIFF * 5 * (c - spring.stop) : 0)) * (v.susp[i] >= was ? 1 : 0.25)); // відбійник з'їдає удар, а не підкидає авто назад
     up += q; tp += -lz * q; tr += lx * q; load[i] = q;
@@ -378,7 +380,7 @@ export function stepCar(world, v, dt) {
   // Шини, кожна окремо: колесо має власні оберти, тож буксує, блокується й чіпляється саме. Сила йде лише від ковзання: спершу зривається гума, тоді вже повертає кузов
   let cs = Math.cos(v.steer), sn = Math.sin(v.steer), lost = 0; const bF = cs0, bR = b * 2 * D.front, inert = (d.len ** 2 + d.wid ** 2) / 12 * TYRE.sides, n = Math.max(1, Math.round(dt * TYRE.steps)), hs = dt / n; // dip: лише газ і гальма, бо поворот ходу не з'їдає, тож і носом не клює
   let as = 0, dip = 0, skid = 0, slipR = 0, burn = 0, yaw = v.yaw;
-  const slope = (T.height(v.x + fx * 1.5, v.z + fz * 1.5) - T.height(v.x - fx * 1.5, v.z - fz * 1.5)) / 3, side = (T.height(v.x + rx, v.z + rz) - T.height(v.x - rx, v.z - rz)) / 2, gx = -G * 0.75 * lim(slope, 0.8) * total, gs = -G * 0.75 * lim(side, 0.8) * total * (pace + Math.abs(vs) > 0.6 ? 1 : 0);
+  const hgt = (x, z) => (bay ? roadAt(bay, x, z, v.y, T.height(x, z)) : T.height(x, z)), slope = (hgt(v.x + fx * 1.5, v.z + fz * 1.5) - hgt(v.x - fx * 1.5, v.z - fz * 1.5)) / 3, side = (hgt(v.x + rx, v.z + rz) - hgt(v.x - rx, v.z - rz)) / 2, gx = -G * 0.75 * lim(slope, 0.8) * total, gs = -G * 0.75 * lim(side, 0.8) * total * (pace + Math.abs(vs) > 0.6 ? 1 : 0);
   // Корму зірвано (ручник, занос): гума не чіпляється назад умить, а повертає хватку десь за секунду
   const loose = (v.loose = Math.round(Math.max(0, Math.min(1, (v.loose ?? 0) + ((v.grab > 0.5 || drift > 0.6) && pace > 3 ? dt * 5 : -dt / TYRE.heal))) * 1000) / 1000);
   const holds = 1 - Math.max(v.grab, loose), bitten = TYRE.skid + (TYRE.lat - TYRE.skid) * holds; // додаткова хватка в поворотах не заважає ручнику зривати корму
@@ -440,7 +442,7 @@ export function stepCar(world, v, dt) {
   v.pv *= 1 - Math.min(1, 1.2 * (R?.calm ?? 1) * dt); v.rv *= 1 - Math.min(1, 1.6 * (R?.calm ?? 1) * dt);
   if (v.pv > 0) { const rear = v.pitch - lim(slope, 0.8), hung = Math.max(v.susp[0], v.susp[1], v.susp[2], v.susp[3]) > -spring.sag && Math.min(v.susp[2], v.susp[3]) <= -spring.sag; if (hung) v.pv = Math.min(v.pv, AIR.kick); if (rear > 0) v.pv *= 1 - Math.min(1, AIR.sit * lim(rear / 0.1, 1) * dt); } // приземлився носом: важкий перед не дає пружинам закинути його вгору
   v.pitch = lim(v.pitch + v.pv * dt, 0.85); v.roll = lim(v.roll + v.rv * dt, 0.75);
-  const g0 = T.height(v.x, v.z); if (v.y < g0 - 0.3) { v.y = g0 - 0.3; v.vy = Math.max(0, v.vy); }
+  const g0 = hgt(v.x, v.z); if (v.y < g0 - 0.3) { v.y = g0 - 0.3; v.vy = Math.max(0, v.vy); }
   if (fall < -AIR.fall && total > 1.5 && !(v.bump > 0)) { v.bump = 1; v.hp = Math.max(0, v.hp + (fall + AIR.fall) * 3 / sturdy(v)); world.emit({ type: 'crash', x: v.x, y: v.y, z: v.z, hit: -fall }); }
   v.bump = Math.max(0, (v.bump ?? 0) - dt);
 
@@ -472,8 +474,12 @@ export function stepCar(world, v, dt) {
       const hit = strike(v, cx - nx * r - v.x, cz - nz * r - v.z, nx, nz, M.bounce); blow(hit, cx - nx * r, cz - nz * r, M.hard, mat); crumple(world, v, cx - nx * r, cz - nz * r, nx, nz, hit, mat, wide);
     }
   }
+  if (bay) for (const at of circles(v)[1]) for (const [x0, x1, z0, z1] of wallsFor(bay)) { // борти гелікоптера, зсередини й ззовні
+    const [px, py, pz] = toHull(bay, at[0], v.y, at[1]); if (py > HOLD.roof || py + d.h < HOLD.belly) break; const qx = lim2(px, x0, x1), qz = lim2(pz, z0, z1); let nx = px - qx, nz = pz - qz, l = Math.hypot(nx, nz); if (l >= r) continue; if (l < 1e-4) { nx = Math.sign(px) || 1; nz = 0; l = 1e-4; } else { nx /= l; nz /= l; }
+    const s = Math.sin(bay.yaw), c = Math.cos(bay.yaw), wx = nx * c + nz * s, wz = -nx * s + nz * c, hit = strike(v, at[0] - wx * l - v.x, at[1] - wz * l - v.z, wx, wz, 0.1); v.x += wx * (r - l); v.z += wz * (r - l); at[0] += wx * (r - l); at[1] += wz * (r - l); blow(hit, at[0] - wx * r, at[1] - wz * r, 0.7, 'metal'); crumple(world, v, at[0] - wx * r, at[1] - wz * r, wx, wz, hit, 'metal', 0.6);
+  }
   if (scrape) { const sp = Math.hypot(v.vx, v.vz), k = 1 - Math.min(0.5, dt * scrape * 14); v.vx *= k; v.vz *= k; if (sp > 3 && !(v.bump > 0)) { v.bump = 0.7; v.hp = Math.max(0, v.hp - scrape * sp * 0.25 / sturdy(v)); world.emit({ type: 'crash', x: v.x, y: v.y + 0.2, z: v.z, hit: 2.8, mat: 'metal' }); } } // чиркнуло дном
-  for (const o of world.vehicles) if (o !== v && !o.lash && Math.abs(o.x - v.x) < 6 && Math.abs(o.z - v.z) < 6 && Math.abs(o.y - v.y) < 1.8) {
+  for (const o of world.vehicles) if (o !== v && (!o.lash || o.lash.k === 'r') && Math.abs(o.x - v.x) < 6 && Math.abs(o.z - v.z) < 6 && Math.abs(o.y - v.y) < 1.8) {
     const [q, other] = circles(o);
     for (const [ax, az] of circles(v)[1]) for (const [bx, bz] of other) {
       let nx = ax - bx, nz = az - bz; const l = Math.hypot(nx, nz) || 1; if (l >= r + q) continue; nx /= l; nz /= l;

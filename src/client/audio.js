@@ -6,7 +6,7 @@ import { RATE, voice } from './voices.js';
 // Постріли, двигуни, двері авто, стартер і шини мають справжні записи (samples.js), решта звуків синтезується на льоту.
 /** Види звуків з окремою гучністю. OF: який метод до якого виду належить, решта це fx. Вид береться від найпершого виклику: клацання під час перезарядки це зброя. */
 export const BUSES = ['guns', 'beasts', 'steps', 'fx', 'cars', 'radio', 'amb', 'ui'];
-const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung', 'haul'], cars: ['toot', 'clatter', 'carDoor', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'clank', 'twang', 'glide', 'crash', 'bang'], radio: ['transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle', 'bubbles', 'breach', 'cross', 'rend'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
+const OF = { guns: ['shot', 'reload', 'boom'], beasts: ['speak', 'growl', 'dying', 'scream', 'animal', 'bite', 'whisper'], steps: ['step', 'rung', 'haul'], cars: ['toot', 'clatter', 'carDoor', 'road', 'thud', 'starter', 'idle', 'wail', 'chirp', 'clank', 'twang', 'glide', 'crash', 'bang'], radio: ['peep', 'transmit', 'air', 'song'], amb: ['thunder', 'ambience', 'rifts', 'howl', 'surge', 'crickets', 'plane', 'wind', 'zap', 'flare', 'fold', 'settle', 'bubbles', 'breach', 'cross', 'rend'], ui: ['click', 'paper', 'pickup', 'key', 'code', 'coins', 'flick'] };
 export class Sound {
   constructor() { this.voices = {}; this.samples = new Samples(); this.motors = new Motors(this); this.mix = {}; this.cat = null; this.ctx = null; this.volume = 0.7; this.ear = { x: 0, y: 0, z: 0, yaw: 0 }; }
   start() {
@@ -149,6 +149,8 @@ export class Sound {
     if (item === 'step') { this.click(0.26, 0.24); this.click(0.42, 0.26); } if (knob) { this.click(0.5); this.click(0.85); } if (pump) { this.click(0.3, 0.24); this.click(0.48, 0.26); }
   }
   coins() { [0, 0.05, 0.11, 0.19].forEach((d, i) => this.tone(0.09, 2500 + i * 340, 2300 + i * 300, 0.06, { type: 'triangle', delay: d, top: 7000 })); this.hiss(0.12, 3000, 0.1, { type: 'bandpass', q: 0.8, delay: 0.02 }); }
+  /** Писк рації: натиснули кнопку (два тони вгору) або відпустили (один нижчий). */
+  peep(down, v = 0.1) { const o = { type: 'triangle', top: 4200 }; this.click(0, v); if (down) { this.tone(0.07, 1250, 1250, v, o); this.tone(0.1, 1750, 1750, v, { ...o, delay: 0.075 }); } else this.tone(0.11, 980, 980, v, o); }
   click(delay = 0, v = 0.16) { this.hiss(0.035, 2600, v, { type: 'bandpass', q: 3, delay }); }
   /** how: mag магазин, eject лише вийняти, slide пістолет; решта клацає. */
   reload(dur, how) {

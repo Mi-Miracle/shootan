@@ -7,7 +7,7 @@ import { flightDeck } from './heli3d.js';
 /*
  * Політ очима гравця: клавіші пілота, попередження про землю й перешкоди, вітер від гвинта, дим побитого двигуна. Саму фізику рахує sim/heli.js.
  */
-const KEYS = { KeyR: 'engine', KeyX: 'hover', KeyZ: 'alt', KeyB: 'stab', KeyQ: 'seat' };
+const KEYS = { KeyR: 'engine', KeyX: 'hover', KeyH: 'alt', KeyB: 'stab', KeyQ: 'seat' };
 /** Дія за клавішею в кабіні або null. */
 export const flightKey = (me, c) => (me.ride?.kind !== 'heli' || !KEYS[c] || (me.ride.seat > 0 && c !== 'KeyQ') ? null : { type: 'heli', do: KEYS[c] });
 /** Висота над тим, що внизу. */
@@ -20,11 +20,11 @@ export function danger(w, B, r) {
   if (r.fuel < RIDES.heli.tank * 0.08) return { text: 'Пального майже немає', rush: 0 }; if (r.rot < 40) return { text: 'Гвинт побито: сідай', rush: 0 }; return r.eng < 40 ? { text: 'Двигун побито: тягне слабко', rush: 0 } : null;
 }
 export class Flight {
-  constructor(sound, fx, hud) { Object.assign(this, { sound, fx, hud, beep: 0, puff: 0, ask: 0, warn: null }); }
+  constructor(sound, fx, hud) { Object.assign(this, { sound, fx, hud, stick: null, beep: 0, puff: 0, ask: 0, warn: null }); }
   /** view: модель гелікоптера гравця або null. */
   update(w, me, view, third, cam, dt, go) {
     const S = me.ride?.kind === 'heli' && me.alive ? me.ride : null, r = S && w.rides.find((q) => q.uid === S.uid), B = S && (S.seat ? r : S), data = r ? readings(B, r, heightOf(w, B), RIDES.heli.tank) : null; if (r && (this.ask -= dt) < 0) { this.ask = 0.15; this.warn = danger(w, B, r); } if (!r) this.warn = null;
-    if (view && data) flightDeck(view, data); this.hud.flight(data, S, this.warn, third, r); if (!go) return; if (r && S.seat < 2 && this.warn?.rush > 0 && (this.beep -= dt) < 0) { this.beep = 0.62 - this.warn.rush * 0.46; this.sound.tone(0.07, 1320, 1320, 0.11, { type: 'square' }); }
+    if (view && data) flightDeck(view, data); this.hud.flight(data, S, this.warn, third, r, this.stick); if (!go) return; if (r && S.seat < 2 && this.warn?.rush > 0 && (this.beep -= dt) < 0) { this.beep = 0.62 - this.warn.rush * 0.46; this.sound.tone(0.07, 1320, 1320, 0.11, { type: 'square' }); }
     if ((this.puff -= dt) > 0) return; this.puff = 0.045; for (const q of w.rides) {
       if (q.kind !== 'heli' || Math.hypot(q.x - cam.x, q.z - cam.z) > 180) continue; const sn = Math.sin(q.yaw), cs = Math.cos(q.yaw);
       if (q.hp > 0 && q.eng < 45 && (q.rpm > 0.1 || q.eng <= 0 && !q.down) && Math.random() < 0.5) this.fx.smoke(q.x + sn * 1.8, q.y + 2.6, q.z + cs * 1.8, q.eng < 15 ? '#1c1b1a' : '#77746e', 0.5, 2.2, 1.1, 0.5); if (q.hp <= 0 && w.time - (q.dead ?? w.time) < 2 && Math.random() < 0.35) this.fx.smoke(q.x, q.y + 1, q.z, '#1a1918', 1.1, 3.4, 2.2, 0.5);

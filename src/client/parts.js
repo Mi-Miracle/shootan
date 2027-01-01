@@ -49,7 +49,7 @@ export const slab = (m, pts, h, c, p = [0, 0, 0], bev = 0.0015, rot) => { const 
 /** Перефарбовує частину по вершинах: f(x, y, z, колір) міняє колір на місці. */
 export function tint(g, f) { const p = g.attributes.position, a = g.attributes.color, c = new THREE.Color(); for (let i = 0; i < p.count; i++) { f(p.getX(i), p.getY(i), p.getZ(i), c.setRGB(a.getX(i), a.getY(i), a.getZ(i))); a.setXYZ(i, c.r, c.g, c.b); } return g; }
 
-const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint', 'glow', ...SKINS.map((k) => `gun:${k}`)];
+const KINDS = ['matte', 'metal', 'wood', 'glass', 'label', 'paint', 'glow', ...SKINS.map((k) => `gun:${k}`), 'ice'];
 /** Позначає частини як кришку, яку можна відкрутити. */
 export const lidOf = (...l) => l.flat(9).map((g) => { g.userData.part = 'lid'; return g; });
 export function merge(parts) {
@@ -103,6 +103,10 @@ export const mats = {
   glass: std({ roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.55 }),
   paint: carPaint('#7f8a86', 0.3),
   label: new THREE.MeshStandardMaterial({ roughness: 0.6, vertexColors: true }),
+  // Крига: колір вершин це те, що вмерзло; прожилки, білі краї, іній на всьому, що дивиться вгору. Снігу з season.js не потребує (plain)
+  ice: Object.assign(detailed(std({ roughness: 0.2, emissive: '#06141d' }), `{ vec3 iN = normalize(vNormal), iC = diffuseColor.rgb; float fr = pow(1. - abs(dot(normalize(vViewPosition), iN)), 2.), n1 = pN(vObj * 2.3), n3 = pN(vObj * 31.), dark = smoothstep(.06, .012, iC.r), near = smoothstep(.05, .012, length(fwidth(vObj))), vein = smoothstep(.02, 0., abs(pN(vObj * vec3(9., 3.4, 9.) + 2. * n1) - .5)) * smoothstep(.45, .7, pN(vObj * 4. + 7.));
+    diffuseColor.rgb = mix(iC * .62 + vec3(.012, .04, .06), vec3(.3, .48, .6), .16 + .2 * n1 + .5 * fr * (1. - dark * .5)); diffuseColor.rgb += vec3(.32, .42, .48) * vein * near * .45;
+    float top = smoothstep(.35, .85, dot(iN, viewMatrix[1].xyz)) * (1. - dark * .97); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6, .68, .76), clamp(top * (.5 + .6 * n3) + smoothstep(.62, .8, n1 * .5 + n3 * .5) * .45 * near * (1. - dark * .9), 0., .9)); }`, '.006 * pN(vObj * 19.)'), { userData: { plain: true } }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }), // світиться сам
   ...gunMats, // готова зброя з фактурами
 };

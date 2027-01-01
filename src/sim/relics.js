@@ -16,11 +16,14 @@ export const RELICS = {
   voidbell: R('Глухий дзвін', 0.22, { quiet: 0.12, seen: 0.75, wind: 0.7 }, true), skyfeather: R('Небесне перо', 0.2, { jump: 1.3, fall: 0.1, hurt: 1.35 }, true),
   suncore: R('Ядро жару', 0.3, { heal: 0.3, cold: -0.25, hunger: 1.9 }, true), worldweight: R('Осердя ваги', 0.25, { hurt: 0.5, speed: 0.84, jump: 0.8 }, true),
   bitterroot: R('Гіркий корінь', 0.2, { blood: 0.18, sink: 0.15, hunger: 1.6 }, true), twinshard: R('Скалка-близнюк', 0.26, { seen: 0.45, quiet: 0.7, bleed: 1.7 }, true),
+  // Серце Розлому: уламок Першокаменя, одне на весь світ за порталом (breach.js), у зсувах його немає
+  frostheart: { ...R('Крижане Серце', 0.16, { hurt: 0.6, bleed: 0.2, wind: 1.3, cold: 0.1, thirst: 1.3 }, true), heart: true },
   // майже лихо: випадає замість іншої
   blackpebble: R('Чорна галька', 0.45, { ward: 0.3, heal: -0.25, wind: 0.75 }),
 };
 export const RAW = 2.5;
 const CURSES = {
+  frostheart: { cold: 0.3, speed: 0.95 },
   frostbead: { cold: 0.45, speed: 0.92 }, hushstone: { quiet: 1.8, seen: 1.3 }, airstone: { fall: 2, wind: 0.55 }, emberheart: { heal: -0.25, thirst: 2 }, leadtear: { speed: 0.78, jump: 0.7 },
   greenbile: { bleed: 2.2, blood: -0.12 }, mirrorchip: { seen: 1.7 }, icelung: { cold: 0.6, wind: 0.6 }, voidbell: { quiet: 2.2, hunger: 2 }, skyfeather: { hurt: 1.6 }, worldweight: { speed: 0.62, jump: 0.5 }, twinshard: { bleed: 2, heal: -0.2 },
 };

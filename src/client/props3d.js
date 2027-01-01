@@ -123,4 +123,4 @@ export function letters(text, h, color, [x0, y0, z0], m = 'matte', fine = 1) { /
   return out;
 }
 /** Ті самі матеріали, але зі снігом: лише для нерухомого на мапі. */
-export const propMats = MATS.map((m) => { if (m.transparent || !m.isMeshStandardMaterial) return m; const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return snowy(c); });
+export const propMats = MATS.map((m) => { if (m.transparent || m.userData.plain || !m.isMeshStandardMaterial) return m; const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return snowy(c); });

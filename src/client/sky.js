@@ -57,6 +57,7 @@ export class Sky {
   setShadowRange(r) { this.range = r; const c = this.sun.shadow.camera; Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); c.updateProjectionMatrix(); }
 
   update(hour, focus, t, weather = {}, storm = 0) {
+    if (this.ice) { hour = 8; storm = 0; t = 0; this.bolt = 0; }
     const fog = weather.fog ?? 0, flakes = weather.snowing ?? 0, rain = Math.max(weather.rain ?? 0, flakes * 0.75, fog * 0.6), snow = weather.snow ?? 0; this.rain = rain;
     const a = sunAngle(hour), el = Math.sin(a), dir = new THREE.Vector3(Math.cos(a) * 0.9, el, 0.42).normalize();
     let i = 0; while (i < KEYS.length - 2 && el > KEYS[i + 1][0]) i++;
@@ -65,6 +66,7 @@ export class Sky {
     this.sun.color.lerpColors(A[3], B[3], k); this.sun.intensity = lerp(A[4], B[4], k);
     this.hemi.color.lerpColors(A[5], B[5], k); this.hemi.intensity = lerp(A[6], B[6], k);
     this.day = smoothstep(-0.12, 0.2, el); this.env = lerp(0.07, 0.5, this.day); this.scene.environmentIntensity = this.env;
+    if (this.ice) { dir.set(-0.42, 0.34, -0.84).normalize(); this.top.set('#16283c'); this.horizon.set('#7793aa'); this.sun.color.set('#cfe2ff'); this.sun.intensity = 1.5; this.hemi.color.set('#9fbdd8'); this.hemi.intensity = 1.15; this.day = 0.75; this.env = this.scene.environmentIntensity = 0.42; } // світ Розлому: сутінки, що застигли назавжди
     if (rain > 0) { const g = lerp(0.05, 0.19, this.day), c = new THREE.Color(g * 0.95, g, g * 1.05); this.top.lerp(c.clone().multiplyScalar(0.8), rain * 0.9); this.horizon.lerp(c, rain * 0.85); this.sun.intensity *= 1 - rain * 0.72; this.hemi.intensity *= 1 - rain * 0.28; }
     if (fog > 0.01 || flakes > 0.01) { const g = lerp(0.045, 0.5, this.day), c = new THREE.Color(g * 0.97, g, g * 1.02), k = Math.max(fog * 0.85, flakes * 0.55); this.horizon.lerp(c, k); this.top.lerp(c, k * 0.9); this.sun.intensity *= 1 - fog * 0.6; } this.hemi.intensity *= 1 + snow * 0.18; // сніг відбиває небо
     if (this.bolt > 0) { this.bolt = Math.max(0, this.bolt - 0.045); const f = this.bolt * (0.6 + 0.4 * Math.sin(t * 90)); this.hemi.intensity += f * 5; this.horizon.lerp(C('#cdd6f2'), f * 0.55); this.top.lerp(C('#aab6e0'), f * 0.6); }
@@ -72,11 +74,11 @@ export class Sky {
     if (this.under > 0.01) { const u = this.under; this.hemi.intensity *= 1 - u * 0.8; this.env *= 1 - u * 0.72; this.scene.environmentIntensity = this.env; this.sun.intensity *= 1 - u * 0.9; } // у підвалі небо не світить
     if (this.deep > 0.01) { const u = 1 - this.deep * (this.lit ? 0.72 : 0.93); this.hemi.intensity *= u; this.env *= u; this.scene.environmentIntensity = this.env; this.sun.intensity *= 1 - this.deep; } // лабораторія: сама темрява
     this.scene.fog.density = this.haze * (1 + rain * 1.63) + (fog ** 1.5 * 0.034 + flakes * (0.005 + (weather.wind ?? 0) * 0.021)) * (1 - (this.deep ?? 0));
-    this.scene.fog.color.copy(this.horizon); if (this.deep > 0.01) this.scene.fog.color.multiplyScalar(1 - this.deep * 0.97);
+    if (this.ice) this.scene.fog.density = 0.0085; this.scene.fog.color.copy(this.horizon); if (this.deep > 0.01) this.scene.fog.color.multiplyScalar(1 - this.deep * 0.97);
     if (this.wet > 0.01) { const k = this.wet, g = (this.deep > 0.3 ? 0.012 : 0.03 + 0.3 * this.day), c = new THREE.Color(g * 0.28, g * 0.62, g * 0.6); this.horizon.lerp(c, k); this.top.lerp(c, k); this.scene.fog.color.lerp(c, k); this.scene.fog.density = lerp(this.scene.fog.density, this.clear ? 0.075 : 0.2, k); this.sun.intensity *= 1 - k * 0.7; this.hemi.color.lerp(C('#5fa39a'), k); this.hemi.intensity *= 1 - k * 0.35; } // під водою
     this.u.sunDir.value.copy(dir); this.u.sunCol.value.copy(this.sun.color); this.u.night.value = 1 - smoothstep(-0.16, 0.04, el); this.u.t.value = t;
     // Вночі світить місяць з протилежного боку
-    const L = el > -0.05 ? dir.clone().setY(Math.max(dir.y, 0.14)) : new THREE.Vector3(-dir.x, Math.max(0.35, -dir.y), -dir.z);
+    const L = this.ice || el > -0.05 ? dir.clone().setY(Math.max(dir.y, 0.14)) : new THREE.Vector3(-dir.x, Math.max(0.35, -dir.y), -dir.z);
     L.normalize();
     const texel = this.range * 2 / this.sun.shadow.mapSize.x, snap = (v) => Math.round(v / (texel * 8)) * texel * 8;
     this.sun.target.position.set(snap(focus.x), snap(focus.y), snap(focus.z)); this.sun.position.copy(this.sun.target.position).addScaledVector(L, 130);

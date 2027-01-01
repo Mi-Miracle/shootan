@@ -7,6 +7,7 @@ import { cleared, wallLine } from '../sim/perimeter.js';
 import { ZONE_BLOCKS } from '../sim/blocks.js';
 import { Builder } from '../sim/worldgen.js';
 import { LANDMARK } from '../sim/zone.js';
+import { inPocket } from '../sim/breachdata.js';
 import { Grass, PickSync, buildPatch, crowdStep, groundMaterial, lodStep, makeWater, plantGeo, propGeo } from './scenery.js';
 import { Crowd, allow } from './lod.js';
 import { propMats } from './props3d.js';
@@ -23,6 +24,7 @@ const clampTo = (v) => Math.max(-0.9, Math.min(0.9, v));
 /** Колір землі в точці (лінійний RGB). */
 const G1 = new THREE.Color();
 export function groundColor(x, z, h, sl, out, o) {
+  if (inPocket(x)) { const k = 0.86 + noise2(x / 9, z / 9, 44) * 0.2; out[o] = 0.3 * k; out[o + 1] = 0.37 * k; out[o + 2] = 0.46 * k; return; } // сніг світу Розлому
   const n = fbm(x / 34, z / 34, 41, 2), big = noise2(x / 110, z / 110, 43); let r = lerp(92, 134, n * 0.6 + big * 0.4), g = lerp(94, 114, n), b = lerp(52, 66, n); // суха осіння трава
   const f = woods(x, z) * 0.6, red = redness(x, z) * 0.7; r = lerp(r, 74, f); g = lerp(g, 74, f); b = lerp(b, 42, f); r = lerp(r, 118, red); g = lerp(g, 78, red); b = lerp(b, 48, red);
   const sand = smoothstep(2.4, 1.1, h + (n - 0.5) * 1.2); r = lerp(r, 176, sand); g = lerp(g, 160, sand); b = lerp(b, 122, sand); const wet = smoothstep(0.35, -0.2, h); r = lerp(r, 104, wet); g = lerp(g, 98, wet); b = lerp(b, 78, wet);
@@ -55,7 +57,7 @@ function matOf(kind) { const G = plantGeo.kit(); plantGeo(kind); return [G.bark,
 const facadeTexture = () => { const t = new THREE.CanvasTexture(shadeCanvas(128, (g, n) => { g.fillStyle = '#b3b1a6'; g.fillRect(0, 0, n, n); g.fillStyle = 'rgba(60,58,52,.5)'; g.fillRect(0, 0, n, 3); g.fillRect(0, 0, 3, n); g.fillStyle = '#2a3138'; g.fillRect(n * 0.26, n * 0.24, n * 0.48, n * 0.44); })); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 export function buildZone(map, scene, renderer, sky) {
-  const time = { value: 0 }, T = map.terrain, half = map.cfg.size / 2, south = T.south, N = map.n, rows = map.rows, patches = new Map(), cards = bakeCards(renderer); sky.haze = 0.0021;
+  const time = { value: 0 }, T = map.terrain, half = map.cfg.size / 2, south = T.south, N = map.n, rows = map.rows, patches = new Map(), cards = bakeCards(renderer), before = new Set(scene.children); sky.haze = 0.0021;
   const flag = new Uint8Array(N * rows), done = new THREE.DataTexture(flag, N, rows, THREE.RedFormat); done.unpackAlignment = 1; done.needsUpdate = true; const gate = (by) => ({ by, map: { value: done }, size: map.cfg.size, deep: T.deep });
 
   // ---------- далека земля: сітка 47 м на всю Зону, щоб пагорби здалеку мали ту саму форму, що й зблизька ----------
@@ -168,8 +170,11 @@ export function buildZone(map, scene, renderer, sky) {
     for (const [id, open] of w.doors) { const p = patches.get(Math.floor(id / 16384)); if (!p) continue; const A = (p.doorK ??= new Map()), was = A.get(id), o = map.breakables[id]; if ((!o?.leaf && !o?.pane) || was === open || w.broken.has(id)) continue; const from = was ?? 1 - open, k = open > from ? Math.min(1, from + dt * 2.6) : Math.max(0, from - dt * 3.2); A.set(id, k); p.swing(o, k * k * (3 - 2 * k)); }
   };
   const look = (id) => patches.get(Math.floor(id / 16384))?.look(id) ?? [];
+  /** У світі Розлому далекої землі, лісу, орієнтирів і води немає: їх ховаємо, поки камера там. */
+  const ours = scene.children.filter((o) => !before.has(o)); let away = false;
   const update = (cam) => {
-    eye.copy(cam); const own = map.chunkAt(cam.x, cam.z); build(own && !patches.has(own.ci) ? 400 : 5); forest(cam.x, cam.z); grass.update(cam.x, cam.z); allow(60); for (const p of patches.values()) { lodStep(p.lods, cam, reach); crowdStep(p.lods, cam); } for (const c of marks) c.step(cam); water.position.x = water.at.x = cam.x; water.position.z = water.at.y = cam.z;
+    if (inPocket(cam.x) !== away) { away = !away; for (const o of ours) o.visible = !away; }
+    eye.copy(cam); const own = map.chunkAt(cam.x, cam.z); build(own && !patches.has(own.ci) ? 400 : 5); if (!away) { forest(cam.x, cam.z); grass.update(cam.x, cam.z); } allow(60); for (const p of patches.values()) { lodStep(p.lods, cam, reach); crowdStep(p.lods, cam); } for (const c of marks) c.step(cam); water.position.x = water.at.x = cam.x; water.position.z = water.at.y = cam.z;
   };
   return { grass, water, time, update, sync, look, build, patches, setReach: (v) => { reach = v; for (const p of patches.values()) for (const l of p.lods) l.on = -1; } };
 }

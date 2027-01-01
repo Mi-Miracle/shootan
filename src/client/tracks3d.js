@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildingAt } from '../sim/senses.js';
 import { VEHICLES, rubOf, wayAt } from '../sim/vehicles.js';
 import { rutOf } from './press.js';
+import { airIn } from '../sim/breachdata.js';
 
 /* Сліди на снігу: відбитки ніг людей, зомбі й звірів і колії авто. Лише те, що пройшло на очах; старі поволі засипає. Без снігу колеса лишають колію на землі (rut): у багні глибоку й надовго, на сухому ледь помітну; кожна картка блякне сама (aRut: коли з'явилась, скільки живе, сила). Плоскі картки лежать трохи над землею. */
 const MAX = 1400, FAR = 60, M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), N3 = new THREE.Vector3(), TW = new THREE.Quaternion();
@@ -38,7 +39,7 @@ export class Tracks {
   }
   /** Де колесо ковзає чи буксує, там слід: чорна гума на сухому асфальті, видерта земля на ґрунті. Кожне колесо веде власну смугу за справжнім рухом, тож занос видно дугою. */
   slides(world, cam) {
-    if ((world.weather.snow ?? 0) > 0.22) return;
+    if ((airIn(world, cam.x).snow ?? 0) > 0.22) return;
     for (const v of world.vehicles) {
       if (!v.ws || Math.abs(v.x - cam.x) > FAR || Math.abs(v.z - cam.z) > FAR || Math.hypot(v.vx, v.vz) < 0.2 || v.y > this.map.terrain.height(v.x, v.z) + 0.5) continue; const V = VEHICLES[v.type], c = Math.cos(v.yaw), s = Math.sin(v.yaw);
       rubOf(v).forEach((r, i) => {
@@ -50,7 +51,7 @@ export class Tracks {
   }
   update(world, cam, t = 0) {
     this.now.value = t; this.ruts(world, cam); this.slides(world, cam); for (const k of FADE) this.sets[k].im.visible = this.sets[k].n > 0;
-    const snow = world.weather.snow ?? 0, on = snow > 0.22; for (const [k, s] of Object.entries(this.sets)) { if (FADE.includes(k)) continue; s.im.visible = on; s.im.material.opacity = Math.min(1, snow * 1.3); if (!on) s.n = s.im.count = 0; } if (!on) { if (this.last.size > 200) this.last.clear(); return; } const near = (o) => Math.abs(o.x - cam.x) < FAR && Math.abs(o.z - cam.z) < FAR;
+    const snow = airIn(world, cam.x).snow ?? 0, on = snow > 0.22; for (const [k, s] of Object.entries(this.sets)) { if (FADE.includes(k)) continue; s.im.visible = on; s.im.material.opacity = Math.min(1, snow * 1.3); if (!on) s.n = s.im.count = 0; } if (!on) { if (this.last.size > 200) this.last.clear(); return; } const near = (o) => Math.abs(o.x - cam.x) < FAR && Math.abs(o.z - cam.z) < FAR;
     for (const p of world.players.values()) if (p.alive && p.vehicle === null && !p.ride && p.grounded !== false && !p.on && near(p)) this.walk(`p${p.id}`, p, 'foot', p.pace > 5 ? 1.15 : 0.72, 0.15, 0.36, 0.1);
     for (const z of world.zombies) if (z.state !== 'dead' && near(z)) this.walk(`z${z.id}`, z, 'foot', 0.68, 0.16, 0.37, 0.12); for (const a of world.animals) if (a.state !== 'dead' && near(a)) this.walk(`a${a.id}`, a, 'paw', 0.4, 0.11, 0.15, 0.1);
     for (const v of world.vehicles) if (near(v) && Math.abs(v.speed) > 0.4 && v.y < this.map.terrain.height(v.x, v.z) + 0.6) { const c = Math.cos(v.yaw), s = Math.sin(v.yaw), a = this.last.get(`v${v.uid}`); if (a && Math.hypot(v.x - a.x, v.z - a.z) < 0.55) continue; this.last.set(`v${v.uid}`, { x: v.x, z: v.z }); for (const k of [-0.72, 0.72]) this.put('tyre', v.x + c * k + s * 1.2, v.z - s * k + c * 1.2, v.yaw, 0.22, 0.62); }

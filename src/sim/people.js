@@ -56,7 +56,7 @@ const START = { x: -896, z: 10299 }; // біля селища новачків �
 
 /** Загони, що сьогодні стоять чи йдуть цією ділянкою. */
 export function squadsOf(world, ch) {
-  if (ch.out) return [];
+  if (ch.out || ch.pocket) return [];
   const m = world.map, day = Math.floor(world.time / 24), out = SQUADS.filter((s) => m.cell(s.x) === m.cell(ch.x) && m.row(s.z) === m.row(ch.z)).flatMap((s) => { const c = world.war?.camps[s.key]; return c && !c.side ? [] : [{ ...s, side: c?.side ?? s.side, n: c && !s.boss ? Math.max(1, Math.min(s.n, c.n)) : s.n, boss: c && c.side !== s.side ? undefined : s.boss, kind: 'camp' }]; }); if (out.length || Math.hypot(ch.x - START.x, ch.z - START.z) < 900) return out;
   const r = makeRng(Math.floor(hash2(ch.ci, day * 13 + 5, m.cfg.seed + 611) * 2 ** 31)), roll = r.next(); if (ch.place || roll > PEOPLE.ambush + PEOPLE.roam) return out;
   if (roll < PEOPLE.ambush) { // засідка: лише там, де ділянкою йде дорога

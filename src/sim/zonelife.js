@@ -1,3 +1,4 @@
+import { inPocket, isPocket } from './breachdata.js';
 import { settleDoors } from './doors.js';
 import { settleMends } from './refurbish.js';
 import { makeRide, rideSpots } from './rides.js';
@@ -35,7 +36,9 @@ export class ZoneLife {
   keeps(l) { return l.spot < 0; }
 
   /** Одразу складає все ближнє навколо точки (поява, завантаження). */
-  visit(x, z) { this.map.focus([{ x, z }, ...this.world.players.values()].filter((p) => Number.isFinite(p.x)), 9); this.meet(); }
+  visit(x, z) { this.turn(); this.map.focus([{ x, z }, ...this.world.players.values()].filter((p) => Number.isFinite(p.x)), 9); this.meet(); }
+  /** Який Розлом зараз лежить у кишені мапи. */
+  turn() { this.map.pocket = this.world.breach?.n ?? 0; }
   // Ділянки, яких цей світ ще не бачив (мапа могла скласти їх для титульного краєвиду чи попередньої гри)
   meet() { for (const ch of this.map.chunks.values()) if (ch.life !== this) { ch.life = this; this.arrive(ch); } }
   // Ділянку щойно складено: прибрати зламане, поставити авто
@@ -44,13 +47,13 @@ export class ZoneLife {
     const kept = ch.buildings.filter((b) => b.hearth).map((b) => b.hearth); w.fires = w.fires.filter((f) => !f.keep || this.map.index(f.x, f.z) !== ch.ci || kept.some((h) => Math.hypot(f.x - h.x, f.z - h.z) < 1)); // селище переїхало, старе вогнище ні
     for (const b of ch.buildings) if (b.hearth) { let f = w.fires.find((q) => Math.hypot(q.x - b.hearth.x, q.z - b.hearth.z) < 1); if (!f) w.fires.push(f = makeFire(w, b.hearth.x, this.map.terrain.height(b.hearth.x, b.hearth.z), b.hearth.z)); f.level = Math.max(2, f.level); f.keep = true; } // вогнище селища не гасне
     if (!this.seen.has(ch.ci)) { this.seen.add(ch.ci); for (const c of ch.cars) w.vehicles.push(makeCar(w, c, c.ready || !!c.own)); }
-    if (!this.wheels.has(ch.ci)) { this.wheels.add(ch.ci); for (const s of rideSpots(this.map, ch, this.map.cfg.seed)) w.rides.push(makeRide(w, s)); } // велосипеди, мотоцикли, човни; у старих збереженнях теж
+    if (!ch.pocket && !this.wheels.has(ch.ci)) { this.wheels.add(ch.ci); for (const s of rideSpots(this.map, ch, this.map.cfg.seed)) w.rides.push(makeRide(w, s)); } // велосипеди, мотоцикли, човни; у старих збереженнях теж
   }
 
   step(dt) {
     const w = this.world; this.herdIn -= dt; if ((this.wait -= dt) > 0) return; this.wait = 0.25;
-    const at = [...w.players.values()]; if (!at.length) return; this.map.focus(at, 1); this.meet(); if (w.replica) return; const cap = ZONE_LIFE.zombies * Math.min(3, at.length);
-    const near = (ci) => at.some((p) => Math.abs(this.map.cell(p.x) - ci % this.map.n) <= ZONE_LIFE.active && Math.abs(this.map.row(p.z) - Math.floor(ci / this.map.n)) <= ZONE_LIFE.active);
+    const at = [...w.players.values()]; if (!at.length) return; this.turn(); this.map.focus(at, 1); this.meet(); if (w.replica) return; const cap = ZONE_LIFE.zombies * Math.min(3, at.length);
+    const near = (ci) => isPocket(ci) ? this.map.chunks.has(ci) && at.some((p) => inPocket(p.x)) : at.some((p) => !inPocket(p.x) && Math.abs(this.map.cell(p.x) - ci % this.map.n) <= ZONE_LIFE.active && Math.abs(this.map.row(p.z) - Math.floor(ci / this.map.n)) <= ZONE_LIFE.active);
     for (const ci of this.active.keys()) if (!near(ci)) this.sleep(ci);
     let one = this.fresh ? 99 : 1; for (const ch of this.map.chunks.values()) if (!this.active.has(ch.ci) && near(ch.ci) && one-- > 0) this.wake(ch); this.fresh = false;
     w.zombies = w.zombies.filter((z) => z.body || !w.farFromPlayers(z.x, z.z, 460)); 
@@ -95,6 +98,7 @@ export class ZoneLife {
 
   /** Чиє це пасовище: { type, n } або null. Залежить лише від ділянки. */
   herdOf(ch) {
+    if (ch.pocket) return null;
     if (ch.out) { // за периметром звірі лише звичайні; довкола Дитяток їх густо, а хижаки тримаються осторонь людей
       const W = ANIMALS.outside, d = Math.min(...HAVENS.filter((h) => beyond(h.x, h.z)).map((h) => Math.hypot(h.x - ch.x, h.z - ch.z) - h.r)); if (hash2(ch.ci, 47, 61) > (d < W.near ? W.odds[0] : W.odds[1])) return null;
       const L = Object.entries(W.herd).filter(([t]) => d > W.shy || !SPECIES[t].hunter); let k = hash2(ch.ci, 53, 67) * L.reduce((s, [, [w]]) => s + w, 0); const [type, [, n]] = L.find(([, [w]]) => (k -= w) < 0) ?? L[0]; return { type, n };

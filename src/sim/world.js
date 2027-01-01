@@ -1,3 +1,5 @@
+import { expel, stepBreach } from './breach.js';
+import { inPocket } from './breachdata.js';
 import { leafAt, settleDoors, useLeaf } from './doors.js';
 import { useWindow, windowAt } from './windows.js';
 import { finishMend, finishStrip, mendAt, settleMends, startMend, startStrip, stripAt } from './refurbish.js';
@@ -149,9 +151,9 @@ export class World {
   }
 
   /** Гравець вийшов із гри онлайн: речі й місце чекають на нього. */
-  leave(id) { const p = this.players.get(id); if (!p) return; if (p.duel) forfeit(this, p); p.emote = null; p.asks = []; if (p.vehicle !== null) this.leaveCar(p); partHeli(this, p); dismount(this, p); p.action = null; delete p.queue; this.players.delete(id); this.away.set(id, p); }
+  leave(id) { const p = this.players.get(id); if (!p) return; if (p.duel) forfeit(this, p); p.emote = null; p.asks = []; if (p.vehicle !== null) this.leaveCar(p); partHeli(this, p); dismount(this, p); if (inPocket(p.x)) expel(this, p); p.action = null; delete p.queue; this.players.delete(id); this.away.set(id, p); }
   /** Повернувся: стає там, де вийшов. */
-  comeBack(id) { const p = this.away.get(id); if (!p) return null; this.away.delete(id); Object.assign(p, { input: { ...NO_INPUT }, vehicle: null, on: null, action: null, board: null }); this.players.set(id, p); this.life?.visit(p.x, p.z); return p; }
+  comeBack(id) { const p = this.away.get(id); if (!p) return null; this.away.delete(id); Object.assign(p, { input: { ...NO_INPUT }, vehicle: null, on: null, action: null, board: null }); if (this.breach?.phase === 'shut') expel(this, p); this.players.set(id, p); this.life?.visit(p.x, p.z); return p; }
 
   /** Місце появи на великій мапі: околиця випадкового села, де є куди поставити авто. */
   zoneSpawn(at) {
@@ -1431,7 +1433,7 @@ export class World {
     for (const v of this.vehicles) if (v.driver !== null && this.players.get(v.driver)?.queue) continue; else if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) this.drive(v, dt);
     carryCargo(this);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
-    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepWar(this, dt); stepLabs(this, dt); stepBodies(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepCars(this, dt); stepTow(this, dt); stepWires(this, dt); stepRides(this); stepHelis(this, dt); stepRail(this, dt); stepAboard(this); stepYards(this, dt); stepTraps(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt); stepPost(this, dt); stepWalks(this.map, this.ticks);
+    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepWar(this, dt); stepLabs(this, dt); stepBodies(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepCars(this, dt); stepTow(this, dt); stepWires(this, dt); stepRides(this); stepHelis(this, dt); stepRail(this, dt); stepAboard(this); stepYards(this, dt); stepTraps(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt); stepPost(this, dt); stepWalks(this.map, this.ticks); stepBreach(this, dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
     const live = this.zombies.filter((z) => z.state !== 'dead');
     separateZombies(live);
@@ -1457,7 +1459,7 @@ export class World {
     const players = [...this.players.values()].concat([...this.away.values()]).map(({ input, action, mantle, queue, turns, mute, ack, asleep, ...p }) => p);
     const zone = this.life?.save();
     const bodies = keepBodies(this), boxes = [...this.boxes.values()].filter((b) => b.mine || this.time - b.t < LOOT.boxHours);
-    return { v: 10, dug: 3, hills: 2, doors: [...this.doors], mended: [...this.mended], bodies, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, wires: this.wires, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, yearAt: this.yearAt ?? 0, rides: this.rides, pads: this.pads, yards: this.yards, trains: this.trains.map(({ live, crew, ...t }) => t), fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, coast: 0, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 10, dug: 3, hills: 2, doors: [...this.doors], mended: [...this.mended], bodies, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, storm: this.storm, breach: this.breach ?? null, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, wires: this.wires, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, yearAt: this.yearAt ?? 0, rides: this.rides, pads: this.pads, yards: this.yards, trains: this.trains.map(({ live, crew, ...t }) => t), fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, coast: 0, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   /** Збереження до магазинів і хвороб: кожна зброя дістає свій магазин, стара «хвороба» стає отруєнням. */
@@ -1542,7 +1544,7 @@ export class World {
   load(data) {
     if (data?.v === 3) data = { ...data, v: 4, broken: [] }; // збереження до фізики руйнувань
     if (![4, 5, 6, 7, 8, 9, 10].includes(data?.v) || data.seed !== this.map.cfg.seed) return false;
-    data = lift(this, data); this.beds = data.beds ?? []; this.upgrade(data); this.picked = new Map(data.picked ?? []); this.boxes = new Map((data.boxes ?? []).map((b) => [b.box, b]));
+    data = lift(this, data); this.breach = data.breach ?? null; this.map.pocket = this.breach?.n ?? 0; this.beds = data.beds ?? []; this.upgrade(data); this.picked = new Map(data.picked ?? []); this.boxes = new Map((data.boxes ?? []).map((b) => [b.box, b]));
     for (const v of data.vehicles) v.wear ??= freshWear();
     this.labs = data.labs ?? {}; const moved = !data.labs ? ['lab', 'sarcophagus', 'gallery', 'reactor', ...DUG] : (data.dug ?? 0) < 1 ? DUG : []; if (this.life && (data.dug ?? 0) < 3) { const cells = new Set((data.dug ?? 0) === 2 ? [] : this.map.plan.structs.filter((s) => moved.includes(s.type)).map((s) => this.map.index(s.x, s.z))); for (const c of (data.dug ?? 0) < 2 ? ringCells(this.map) : []) cells.add(c); for (const c of baseCells(this.map)) cells.add(c); const old = (id) => !cells.has(Math.floor(id / 16384)); data = { ...data, broken: data.broken.filter(old), doors: data.doors?.filter(([id]) => old(id)), mended: data.mended?.filter(([id]) => old(id)), zone: { ...data.zone, taken: data.zone.taken.filter(([id]) => old(id)) } }; this.picked = new Map([...this.picked].filter(([id]) => typeof id !== 'number' || old(id))); for (const id of this.boxes.keys()) if (!old(id)) this.boxes.delete(id); } /* там, де тепер лабораторії, номери речей зсунулися */ if (this.life) this.life.load(data.zone); const park = this.life && (data.dug ?? 0) < 3;
     for (const id of data.broken) { const o = this.map.breakables[id]; if (!o) { if (this.life) this.broken.add(id); continue; } this.broken.add(id); for (const c of o.cols) c.gone = true; } this.doors = new Map(data.doors ?? []); settleDoors(this); this.mended = new Map(data.mended ?? []); settleMends(this);

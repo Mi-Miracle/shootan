@@ -13,6 +13,7 @@ import { itemKey, itemModel } from './items3d.js';
 import { HotSigns } from './hotsigns.js';
 import { FISH } from '../sim/fishing.js';
 import { smokeSize } from '../sim/blasts.js';
+import { airIn } from '../sim/breachdata.js';
 
 /* Дощ, вогнища й кинуте каміння. */
 const DROPS = 2600, BOX = 26;
@@ -52,7 +53,7 @@ export class World3D {
   }
   /** Сніг: пластівці, у хуртовину летять майже вбік. */
   snowfall(world, cam, dt, t) {
-    const k = world.weather.snowing ?? 0, wind = world.weather.wind ?? 0; this.flakes.visible = k > 0.03; if (!this.flakes.visible) return; this.drift += dt * (0.4 + wind * 9); const a = this.flakes.geometry.attributes.position.array, n = Math.floor(DROPS * Math.min(1, k * (0.7 + wind * 0.5))), wrap = (v, m) => ((v % m) + m) % m, roofs = this.map.buildings.filter((b) => b.inside && Math.abs(b.x - cam.x) < 200 && cam.x > b.inside.minX - 26 && cam.x < b.inside.maxX + 26 && cam.z > b.inside.minZ - 26 && cam.z < b.inside.maxZ + 26 && !b.deep).map((b) => b.inside).concat(vans(world, cam)), under = this.map.terrain.height(cam.x, cam.z) > cam.y;
+    const W = airIn(world, cam.x), k = W.snowing ?? 0, wind = W.wind ?? 0; this.flakes.visible = k > 0.03; if (!this.flakes.visible) return; this.drift += dt * (0.4 + wind * 9); const a = this.flakes.geometry.attributes.position.array, n = Math.floor(DROPS * Math.min(1, k * (0.7 + wind * 0.5))), wrap = (v, m) => ((v % m) + m) % m, roofs = this.map.buildings.filter((b) => b.inside && Math.abs(b.x - cam.x) < 200 && cam.x > b.inside.minX - 26 && cam.x < b.inside.maxX + 26 && cam.z > b.inside.minZ - 26 && cam.z < b.inside.maxZ + 26 && !b.deep).map((b) => b.inside).concat(vans(world, cam)), under = this.map.terrain.height(cam.x, cam.z) > cam.y;
     for (let i = 0; i < n; i++) { const s = this.seed[i], sw = Math.sin(t * 0.9 + i) * 0.35, x = cam.x - BOX / 2 + wrap(s[0] + this.drift * (0.8 + s[3] * 0.3) + sw - cam.x, BOX), z = cam.z - BOX / 2 + wrap(s[2] + this.drift * 0.4 + Math.cos(t * 0.7 + i) * 0.35 - cam.z, BOX), y = cam.y - 5 + wrap(s[1] - t * (1 + wind * 0.8) * s[3] - cam.y, 14), hid = under || roofs.some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ - 0.3 && z < r.maxZ + 0.3), o = i * 3; a[o] = x; a[o + 1] = hid ? -99 : y; a[o + 2] = z; }
     this.flakes.geometry.setDrawRange(0, n); this.flakes.geometry.attributes.position.needsUpdate = true;
   }
@@ -62,7 +63,7 @@ export class World3D {
     flameMat.uniforms.t.value = t;
     this.snowfall(world, cam, dt, t);
     // Дощ навколо камери; під дахом краплі не падають
-    const k = world.weather.rain; this.rain.visible = k > 0.03;
+    const k = airIn(world, cam.x).rain; this.rain.visible = k > 0.03;
     if (this.rain.visible) {
       const a = this.rain.geometry.attributes.position.array, n = Math.floor(DROPS * Math.min(1, k * 1.1)), roofs = this.map.buildings.filter((b) => b.inside && Math.hypot(b.x - cam.x, b.z - cam.z) < 32).map((b) => b.inside).concat(vans(world, cam)), wrap = (v, m) => ((v % m) + m) % m;
       for (let i = 0; i < n; i++) {

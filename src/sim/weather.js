@@ -1,3 +1,4 @@
+import { inPocket } from './breachdata.js';
 import { clamp, makeRng } from './rng.js';
 import { BOLT, WEATHER, YEAR } from './config.js';
 import { airAt, frostOf, seasonAt } from './season.js';
@@ -37,7 +38,7 @@ export function stepWeather(world, dt) {
 }
 /** Блискавка: здебільшого далеко, часом поруч у дерево. */
 export function strike(world, close = false) {
-  const r = world.rng, ps = [...world.players.values()].filter((p) => p.alive); if (!ps.length) return null; const p = r.pick(ps), a = r.range(0, 6.283), near = close || r.chance(BOLT.near), d = near ? r.range(28, 110) : 200 + r.range(0, 1) ** 1.6 * 2200; let x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, tree = null;
+  const r = world.rng, ps = [...world.players.values()].filter((p) => p.alive && !inPocket(p.x)); if (!ps.length) return null; const p = r.pick(ps), a = r.range(0, 6.283), near = close || r.chance(BOLT.near), d = near ? r.range(28, 110) : 200 + r.range(0, 1) ** 1.6 * 2200; let x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, tree = null;
   if (near) { tree = world.map.trees.filter((t) => t.brk !== undefined && !world.broken.has(t.brk) && Math.hypot(t.x - p.x, t.z - p.z) > 14 && Math.hypot(t.x - x, t.z - z) < 45).sort((m, n) => n.s - m.s)[0]; if (tree) { x = tree.x; z = tree.z; } }
   const y = world.map.terrain.height(x, z); world.emit({ type: 'bolt', x, y, z, far: true, k: r.range(0.6, 1) }); if (!near) return { x, z };
   if (tree) { smash(world, tree.brk, Math.cos(a), Math.sin(a), 6); (world.blazes ??= []).push({ id: world.newId(), x, y: y + 0.05, z, r: 1.3, t: BOLT.burn, tick: 0 }); } world.noise(x, z, BOLT.noise);

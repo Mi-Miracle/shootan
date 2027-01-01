@@ -22,7 +22,7 @@ export const TABS = {
   food: ['Їжа', { meat: 'М\'ясо', fish: 'Риба', plant: 'Овочі й фрукти', wild: 'Гриби й трави', dish: 'Страви й консерви', shop: 'Крамниця', drink: 'Напої' }],
   med: ['Медицина', { wound: 'Рани', blood: 'Кров', pill: 'Ліки', rad: 'Радіація', brew: 'Настої' }],
   thing: ['Речі', { tool: 'Знаряддя', gear: 'Прилади й світло', mat: 'Матеріали', home: 'Дім і табір', box: 'Скрині й столи', find: 'Знахідки', hunt: 'Рибалка й полювання', garden: 'Город', junk: 'Книги й мотлох', deal: 'Гроші й посилки', other: 'Інше' }],
-  car: ['Транспорт', { cars: 'Авто', wheels: 'Двоколісні й причепи', boats: 'Човни', rail: 'Залізниця', part: 'Деталі й рідини' }],
+  car: ['Транспорт', { cars: 'Авто', wheels: 'Двоколісні й причепи', boats: 'Човни', air: 'Гелікоптери', rail: 'Залізниця', part: 'Деталі й рідини' }],
   life: ['Істоти', { zombie: 'Зомбі', mutant: 'Мутанти', people: 'Люди', animal: 'Звірі', beast: 'Мутовані звірі' }],
   world: ['Світ', { time: 'Час і пора року', sky: 'Погода', event: 'Події', own: 'Дім і город' }],
   go: ['Місця', { quick: 'До найближчого', town: 'Міста й села', site: 'Об\'єкти' }],
@@ -98,7 +98,7 @@ function deeds(places) {
       ties: [['Навички', [act('Навички: усі або нічого', 'skills', 'Десятий рівень або з нуля')]], ['Угруповання й торговці', [act('Друг або ворог угруповань', 'rep', 'Перемикає ставлення всіх'), act('Служба в угрупованні', 'union', 'Вступити, далі вище звання'), act('Свій для торговців', 'trust', 'Перемикає довіру, оновлює товар')]], ['Завдання', [act('Виконати взяті завдання', 'done'), act('До цілі завдання', 'goal')]]],
     },
     kit: Object.fromEntries(Object.keys(TABS.kit[1]).map((k) => [k, kits(k)])),
-    car: { cars: [...cars, ['Догляд', [FIX]]], wheels: [['', of(RIDES, spawn('ride'), (d) => !d.rail && !d.boat)]], boats: [['', of(RIDES, spawn('ride'), (d) => d.boat)]], rail: [['', [...of(RIDES, spawn('ride'), (d) => d.rail), act('До потяга', 'train', 'По черзі до кожного')]]] },
+    car: { cars: [...cars, ['Догляд', [FIX]]], wheels: [['', of(RIDES, spawn('ride'), (d) => !d.rail && !d.boat && !d.air)]], air: [['', of(RIDES, spawn('ride'), (d) => d.air)]], boats: [['', of(RIDES, spawn('ride'), (d) => d.boat)]], rail: [['', [...of(RIDES, spawn('ride'), (d) => d.rail), act('До потяга', 'train', 'По черзі до кожного')]]] },
     life: {
       zombie: [['', [...walkers, ...of(KINDS, spawn('zombie', true), (d) => !d.human && !d.mutant)]], CLEAR], mutant: [['', of(KINDS, spawn('zombie', true), (d) => d.mutant)], CLEAR],
       people: [['Загін поруч', of(SIDES, spawn('squad', true))], ['Війна', [act('Штурм табору', 'war', 'Перенесе до найближчого табору')]], CLEAR],

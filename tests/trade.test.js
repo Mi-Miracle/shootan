@@ -79,7 +79,7 @@ test('Продаж і купівля: купони, решта, здача, то
   assert.ok(p.trust > 0 && p.deeds.trade > 0); assert.equal(S.cash, cash - pay + cost);
 });
 test('Міна: частину стосу за товар, без зайвих купонів', () => {
-  const [w, p] = fresh(), f = visit(w, p, 'pavuk'), it = have(w, p, 'powder', 8), S = counterOf(w, f), band = S.stock.find((q) => q.item === 'tossbolt'), had = countItem(p, 'tossbolt'), own = countItem(p, 'powder'); w.action(1, { type: 'trade', with: 'pavuk', sell: [{ uid: it.uid, n: 6 }], buy: [{ uid: band.uid, n: 1 }] }); const e = w.drainEvents().find((q) => q.type === 'traded'); assert.ok(e.ok, e.text); assert.equal(countItem(p, 'powder'), own - 6); assert.equal(countItem(p, 'tossbolt'), had + 1); assert.equal(countItem(p, 'coupon'), e.net);
+  const [w, p] = fresh(), f = visit(w, p, 'pavuk'), it = have(w, p, 'powder', 8), S = counterOf(w, f), band = S.stock.find((q) => q.item === 'nails'), had = countItem(p, 'nails'), own = countItem(p, 'powder'); w.action(1, { type: 'trade', with: 'pavuk', sell: [{ uid: it.uid, n: 6 }], buy: [{ uid: band.uid, n: 1 }] }); const e = w.drainEvents().find((q) => q.type === 'traded'); assert.ok(e.ok, e.text); assert.equal(countItem(p, 'powder'), own - 6); assert.equal(countItem(p, 'nails'), had + 1); assert.equal(countItem(p, 'coupon'), e.net);
 });
 test('Торговець перевіряє все сам: чужі номери, відстань, порожні кишені, повні сумки', () => {
   const [w, p] = fresh(), f = visit(w, p, 'porokh'), S = counterOf(w, f), gun = S.stock.find((q) => q.item === 'pistol'), before = JSON.stringify(S.stock.map((q) => q.uid)); assert.ok(gun);

@@ -344,7 +344,7 @@ export function magMouth(key, geo, ammo) {
 }
 
 /** Модель предмета з усіма модифікаціями. */
-const SCREEN = { seeker: [0.056, 0.0312, -0.026], oracle: [0.074, 0.0332, -0.022], spectro: [0.084, 0.0332, -0.018] }; // бік, висота, зсув екрана
+const SCREEN = { vane: [0.062, 0.0312, -0.022], helm: [0.09, 0.0332, -0.018], spectro: [0.084, 0.0332, -0.018] }; // бік, висота, зсув екрана
 const hide = (g, name) => { const q = g.getObjectByName(name); if (q) q.visible = false; };
 export function itemModel(it) {
   const id = it.item, d = ITEMS[id], g = new THREE.Group(), add = (geo, mat = MATS) => { const q = new THREE.Mesh(geo, mat); q.castShadow = true; g.add(q); return q; };

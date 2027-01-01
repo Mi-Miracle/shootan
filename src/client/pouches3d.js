@@ -1,4 +1,5 @@
-import { ball, box, cyl, P, torus } from './parts.js';
+import { ball, cyl, P, torus } from './parts.js';
+import { sewn as box } from './sewn.js';
 
 /*
  * Підсумки, сумки для набоїв, навісні сумки, кобура й піхви. Перед це -z, низ підсумка на y = 0.

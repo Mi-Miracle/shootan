@@ -30,7 +30,7 @@ class Mate extends Man {
     this.p = p; this.full = keyOf(p); this.hot = 0; this.held = held; if (held && !gun && bulky(held)) { const m = itemModel(held), box = new THREE.Box3().setFromObject(m), s = box.getSize(new THREE.Vector3()), g = (this.big = new THREE.Group()); m.position.sub(box.getCenter(new THREE.Vector3())); g.add(m); g.scale.setScalar(Math.min(1, 0.7 / Math.max(s.x, s.y, s.z))); g.position.set(0, 1.02, -0.34 - Math.min(0.2, s.z / 2 * g.scale.x)); this.root.add(g); } else if (held && !gun) { const m = itemModel(held), two = !!ITEMS[held.item].melee; m.position.set(-0.03, -0.09, 0); m.rotation.set(two ? -1.85 : -1.4, 0, 0); this.h.b.handR.add(m); if (two) this.fist(0.9); this.tool = m; }
     this.name = tag(p.name ?? ''); this.name.position.y = 2.02; this.root.add(this.name);
   }
-  fist(curl) { this.h.glove(gloveOf(this.p.gear.hands), curl); }
+  fist(curl) { this.h.glove(gloveOf(this.p.gear.hands), curl, this.p.gear.hands); }
   /** Сидить (руки між колін) або лежить на спині. */
   rest3(s, t) {
     const b = this.h.b; this.yaw = s.yaw; this.how = s.lie ? 'lie' : 'log'; if (s.lie) { const f = this.f; this.f = { x: s.x - Math.sin(s.yaw) * 0.55, y: s.y + 0.05, z: s.z - Math.cos(s.yaw) * 0.55 }; this.lie(t); this.f = f; this.name.position.y = 1.2; return; }

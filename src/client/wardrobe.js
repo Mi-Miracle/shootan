@@ -1,7 +1,8 @@
 import { POUCH_MODELS } from './pouches3d.js';
 import * as THREE from 'three';
 import { capsule, ellipsoid, mesh, rbox, smax, smin } from './sdf.js';
-import { P, ball, box, cap, cyl, lathe, merge, torus } from './parts.js';
+import { ribbon, sack, sewn as box } from './sewn.js';
+import { P, ball, cap, cyl, lathe, merge, torus } from './parts.js';
 import { clamp, noise2 } from '../sim/rng.js';
 import { headShape, trunk } from './human.js';
 
@@ -100,17 +101,21 @@ const lens = (s, x = 0.034, r = 0.028) => [P('metal', cyl(r, r + 0.002, 0.018, 2
 
 // ---------- жилети й рюкзаки (у метрах фігури) ----------
 const pouch = (x, y, z, c, w = 0.075, h = 0.1, ry = 0) => [P('matte', box(w, h, 0.045, 0.012), c, [x, y, z], [0, ry, 0]), P('matte', box(w * 1.03, h * 0.36, 0.05, 0.012), c, [x, y + h * 0.34, z], [0, ry, 0]), P('metal', box(0.012, 0.01, 0.006), '#1b1b18', [x, y + h * 0.17, z - 0.026], [0, ry, 0])];
+const WRAP = 1.1;
+/** Стропа, що лежить на вигнутій плиті завтовшки t. */
+const tape = (w, h, t, s) => ribbon([-1, -0.5, 0, 0.5, 1].map((k) => { const x = k * w / 2; return [x * s, 0, -s * (t / 2 + t * 0.12 * (1 - k * k) + 0.0005 - WRAP * x * x)]; }), h, 0.005, 6, [0, s * 0.4]);
 /** Бронежилет: дві плити, плечі, боки, рядки строп для підсумків. */
 function armor(c, dark, { w = 0.29, h = 0.33, t = 0.05, y = 1.27, sides = 0.16, molle = 3, bib = 0 } = {}) {
-  return [P('matte', box(w, h, t, 0.02), c, [0, y, -0.142], [0.04, 0, 0]), P('matte', box(w, h + 0.02, t, 0.02), c, [0, y, 0.14]),
-    ...both((s) => [P('matte', box(0.055, 0.03, 0.25, 0.01), dark, [s * 0.1, 1.475, 0]), ...(sides ? [P('matte', box(0.03, sides, 0.24, 0.01), dark, [s * 0.175, 1.19, 0])] : [P('matte', box(0.02, 0.035, 0.26, 0.004), dark, [s * 0.17, 1.17, 0])]), ...(bib ? [P('matte', box(0.085, 0.09, 0.2, 0.025), c, [s * 0.205, 1.41, 0.005], [0, 0, -s * 0.55])] : [])]),
-    ...Array.from({ length: molle }, (_, i) => [P('matte', box(w * 0.92, 0.014, 0.006, 0.002), dark, [0, y - h * 0.36 + i * 0.045, -0.142 - t / 2 - 0.004], [0.04, 0, 0]), P('matte', box(w * 0.92, 0.014, 0.006, 0.002), dark, [0, y - h * 0.3 + i * 0.07, 0.14 + t / 2 + 0.002])]).flat()];
+  const flank = (x, yy, hh, tt) => [P('matte', ribbon([[w * 0.44 * x, yy, -0.118], [0.158 * x, yy, -0.085], [0.18 * x, yy, 0], [0.158 * x, yy, 0.088], [w * 0.44 * x, yy, 0.118]], hh, tt, 8), dark)];
+  return [P('matte', sack(w, h, t, 0.02, { puff: 0.12, wrap: WRAP }), c, [0, y, -0.142], [0.04, 0, 0]), P('matte', sack(w, h + 0.02, t, 0.02, { puff: 0.12, wrap: -WRAP }), c, [0, y, 0.14]),
+    ...both((s) => [P('matte', ribbon([[s * 0.1, 1.4, -0.14], [s * 0.104, 1.468, -0.098], [s * 0.11, 1.494, 0], [s * 0.104, 1.47, 0.095], [s * 0.1, 1.4, 0.14]], 0.055, 0.016, 8), dark), ...flank(s, sides ? 1.19 : 1.17, sides || 0.035, sides ? 0.02 : 0.008), ...(bib ? [P('matte', box(0.085, 0.09, 0.2, 0.025), c, [s * 0.205, 1.41, 0.005], [0, 0, -s * 0.55])] : [])]),
+    ...Array.from({ length: molle }, (_, i) => [P('matte', tape(w * 0.9, 0.016, t, 1), dark, [0, y - h * 0.36 + i * 0.045, -0.142], [0.04, 0, 0]), P('matte', tape(w * 0.9, 0.016, t, -1), dark, [0, y - h * 0.3 + i * 0.07, 0.14])]).flat()];
 }
 /** М'який жилет за формою тулуба. */
 const vestShape = (g = 0.036, low = 0.99) => (x, y, z) => { const ax = Math.abs(x), d = trunk(x, y, z, g); return Math.max(Math.abs(d + 0.006) - 0.009, low - y, y - 1.475, -(Math.hypot((ax - 0.2) * 1.5, y - 1.38) - 0.105), z < 0 ? Math.min(0.03 + Math.max(0, y - 1.25) * 0.28 - ax, 9) : -1, Math.hypot(x, (y - 1.5) * 0.8) < 0.09 && z < 0 ? 0.01 : -1); };
 const soft = (color, paint, g, low) => down(shell(vestShape(g, low), [-0.24, 0.94, -0.22], [0.24, 1.5, 0.22], 0.0125, color, paint));
 const yoke = (c) => both((s) => [P('matte', box(0.035, 0.3, 0.012, 0.004), c, [s * 0.1, 1.34, -0.125], [-0.12, 0, s * 0.12]), P('matte', box(0.035, 0.02, 0.26, 0.006), c, [s * 0.115, 1.488, 0]), P('matte', box(0.035, 0.34, 0.012, 0.004), c, [s * 0.09, 1.32, 0.137], [0, 0, -s * 0.25])]);
-const straps = (c = '#22231c') => both((s) => [P('matte', torus(0.13, 0.017, 22, Math.PI * 1.1), c, [s * 0.108, 1.345, -0.004], [0, H, 0.05], [1.28, 1.17, 1.5])]);
+const straps = (c = '#22231c') => both((s) => [P('matte', ribbon([[0.085, 1.4, 0.15], [0.1, 1.478, 0.075], [0.11, 1.5, -0.005], [0.114, 1.455, -0.085], [0.122, 1.36, -0.136], [0.14, 1.25, -0.136]].map(([x, y, z]) => [x * s, y, z]), 0.055, 0.016, 10), c), P('matte', ribbon([[0.14, 1.26, -0.136], [0.165, 1.17, -0.105], [0.188, 1.12, -0.01], [0.17, 1.085, 0.09], [0.13, 1.07, 0.15]].map(([x, y, z]) => [x * s, y, z]), 0.024, 0.006, 8), c)]);
 /** Рюкзак: корпус, клапан, кишеня, лямки. o: molle (рядки строп), lid2, bottom (нижнє відділення), mark (хрест), side. */
 function pack(id, c, o = {}) {
   const [w, h, d] = PACKS[id], k = o.dark ?? '#22231c', y = 1.46 - h / 2 + (o.up ?? 0), z = 0.135 + d / 2, back = z + d / 2;

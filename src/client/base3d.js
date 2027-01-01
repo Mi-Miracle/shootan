@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lit } from '../sim/base.js';
 import { P, ball, box, cyl, merge, torus } from './parts.js';
 import { propMats } from './props3d.js';
+import { WINDOWS } from '../sim/config.js';
 import { HOMEWARE, genset, standStove } from './homeware3d.js';
 import { stripGeo } from './wires3d.js';
 import { itemModel } from './items3d.js';
@@ -19,9 +20,9 @@ function leaf(w, h, s, metal) {
 }
 const jamb = (w, h) => merge([...[-1, 1].map((s) => b('wood', 0.07, h, 0.15, W[1], [s * (w / 2 - 0.035), h / 2, 0], undefined, 0.006)), b('wood', w, 0.07, 0.15, W[1], [0, h - 0.035, 0], undefined, 0.006)]);
 const post = (w, h) => merge([...[-1, 1].flatMap((s) => [P('metal', cyl(0.055, 0.055, h + 0.1, 14), '#575a55', [s * (w / 2 - 0.05), h / 2, 0]), P('metal', ball(0.06, 2), DK, [s * (w / 2 - 0.05), h + 0.06, 0])])]);
-/** Дошки навхрест на вікні, трохи врізнобіч. */
-function boards(w, h, seed) {
-  const k = Math.max(3, Math.round(h / 0.21)); return merge([...n(k, (i) => { const a = Math.sin(seed * 3.1 + i * 2.7) * 0.045, y = (i + 0.5) * h / k; return [-1, 1].flatMap((s) => [b('wood', w + 0.24, 0.165, 0.024, W[(i + (s > 0 ? 2 : 0)) % 4], [Math.sin(seed + i) * 0.03, y, s * 0.085], [0, 0, a], 0.003), nail(-w / 2 - 0.05, y, s * 0.099), nail(w / 2 + 0.05, y, s * 0.099)]); }), b('wood', Math.hypot(w, h) * 0.98, 0.14, 0.024, W[0], [0, h / 2, 0.112], [0, 0, Math.atan2(h, w)], 0.003)]);
+/** Дошки на одній стулці вікна: від завіс (x = 0) до середини вікна, з обох боків скла: знадвору з поперечками, зсередини вужчі, щоб видно було раму й ручку. o: у який бік по z двір. */
+function boards(w, h, seed, o) {
+  const k = Math.max(3, Math.round(h / 0.2)), q = h / k; return merge([...n(k, (i) => { const a = Math.sin(seed * 3.1 + i * 2.7) * 0.02, y = (i + 0.5) * q, c = W[(i * 3 + seed + 8) % 4]; return [b('wood', w - 0.01 - Math.abs(Math.sin(seed + i)) * 0.015, q - 0.012, 0.022, c, [w / 2, y, o * 0.042], [0, 0, a], 0.003), ...[0.16, 0.84].map((u) => nail(w * u, y, o * 0.079))]; }), ...n(k, (i) => { const c = W[(i * 5 + seed + 9) % 4], y = (i + 0.5) * q, m = w - 0.17, l = i && i < k - 1 ? q - 0.014 : q - 0.05; return [b('wood', m, l, 0.02, c, [w / 2 - 0.005, y + (i ? i < k - 1 ? 0 : -0.02 : 0.02), -o * 0.04], [0, 0, Math.cos(seed * 2.3 + i) * 0.012], 0.003), ...[0.12, 0.88].map((u) => nail(0.08 + m * u, y, -o * 0.052))]; }), ...[0.16, 0.84].map((u) => b('wood', 0.09, h - 0.1, 0.022, W[1], [w * u, h / 2, o * 0.064], undefined, 0.003)), b('wood', Math.hypot(w * 0.6, h * 0.8), 0.08, 0.018, W[3], [w / 2, h / 2, o * 0.062], [0, 0, Math.atan2(h * 0.8, w * 0.6)], 0.003)]);
 }
 const FIXED = {
   /** Велика дорожня скриня: дошки, залізні пасмуги, замок, ручки. */
@@ -48,7 +49,7 @@ export class BaseView {
     if (f.kind === 'door' || f.kind === 'gate') {
       const two = f.kind === 'gate', in_ = two ? 0.11 : 0.07, L = (f.w - in_ * 2) / (two ? 2 : 1) - 0.01, T = f.h - (two ? 0.05 : 0.09); root.add(mesh(`j${two}${w}${h}`, () => (two ? post : jamb)(f.w, f.h)));
       v.leaves = (two ? [1, -1] : [1]).map((s) => { const m = mesh(`l${two}${s}${w}${h}`, () => leaf(L, T, s, two)); m.position.set(-s * (f.w / 2 - in_), 0.015, 0); m.userData.s = s; root.add(m); return m; });
-    } else if (f.kind === 'boards') root.add(mesh(`b${w}${h}${f.id % 5}`, () => boards(f.w, f.h, f.id % 5))); else { root.add((v.body = mesh(f.kind, FIXED[f.kind]))); if (f.kind === 'strip') { v.pilot = new THREE.Mesh(LED, DARK); v.pilot.position.set(0.203, 0.058, 0); v.pilot.scale.setScalar(0.7); root.add(v.pilot); } if (f.kind === 'ward') { v.led = new THREE.Mesh(LED, GREEN); v.led.position.set(0.14, 0.945, 0.12); root.add(v.led); } if (f.kind === 'bulb') { v.glass = new THREE.Mesh(GLASS, OFF); root.add(v.glass); } }
+    } else if (f.kind === 'boards') v.shut = [-1, 1].map((s) => { const o = s * (f.inn ?? 1), m = mesh(`b${w}${h}${f.id % 5}${o}${s}`, () => boards(f.w / 2 - 0.045, f.h, f.id % 5 + s, o)); m.position.x = s * (f.w / 2 - 0.041); m.userData.s = s; root.add(m); return m; }); else { root.add((v.body = mesh(f.kind, FIXED[f.kind]))); if (f.kind === 'strip') { v.pilot = new THREE.Mesh(LED, DARK); v.pilot.position.set(0.203, 0.058, 0); v.pilot.scale.setScalar(0.7); root.add(v.pilot); } if (f.kind === 'ward') { v.led = new THREE.Mesh(LED, GREEN); v.led.position.set(0.14, 0.945, 0.12); root.add(v.led); } if (f.kind === 'bulb') { v.glass = new THREE.Mesh(GLASS, OFF); root.add(v.glass); } }
     this.scene.add(root); this.live.set(f.id, v); return v;
   }
   /** Коробка коду на дверях чи скрині: з'являється разом із замком. */
@@ -71,6 +72,7 @@ export class BaseView {
     const ids = new Set(), on = []; this.hum -= dt; const tick = this.hum < 0; if (tick) this.hum = 0.085;
     for (const f of world.forts) {
       const d = Math.hypot(f.x - cam.x, f.z - cam.z); if (d > 160) continue; ids.add(f.id); const v = this.live.get(f.id) ?? this.build(f);
+      if (v.shut) { v.a = f.open ? Math.min(1, v.a + dt * 2.6) : Math.max(0, v.a - dt * 3.2); const k = v.a * v.a * (3 - 2 * v.a); for (const m of v.shut) m.rotation.y = (m.userData.s > 0 ? Math.PI : 0) + m.userData.s * (f.inn ?? 1) * k * WINDOWS.swing; }
       if (v.leaves) { v.a += ((f.open ? 1 : 0) - v.a) * Math.min(1, dt * 7); for (const m of v.leaves) m.rotation.y = v.a * 1.75 * (f.side ?? 1) * m.userData.s; }
       if (v.lock !== !!f.lock) { v.lock = !!f.lock; this.pad(v, f); } if (v.led) v.led.material = t % 1.6 < 0.2 ? DARK : f.lock ? GREEN : RED; if (v.locks) for (const q of v.locks) q.children[0].material = f.lock === 'new' ? t % 0.8 < 0.4 ? DARK : GREEN : f.open && f.kind !== 'chest' ? GREEN : RED;
       if (v.pilot) v.pilot.material = !f.off && lit(world, f) ? RED : DARK;

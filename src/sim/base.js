@@ -1,6 +1,6 @@
 import { ajar } from './doors.js';
-import { latch } from './windows.js';
-import { BASE, GUARD } from './config.js';
+import { inward, isPane, latch, setWindow } from './windows.js';
+import { BASE, GUARD, WINDOWS } from './config.js';
 import { raise } from './guests.js';
 import { askAt, claims, kin, passes, wardOf, welcome } from './guard.js';
 import { havenAt } from './haven.js';
@@ -63,7 +63,7 @@ export function fortSpot(world, p, kind) {
   if (p.vehicle !== null) return 'Спершу вийди з авто';
   if (kind === 'chest') { const l = lodging(world, p); if (typeof l === 'string') return l; if (world.homes.some((h) => within(h, p.x, p.y, p.z))) return 'Тут уже чийсь дім'; if (world.homes.some((h) => wardOf(world, h) && l.rects.some((r) => [[r.minX, r.minZ], [r.maxX, r.maxZ], [r.minX, r.maxZ], [r.maxX, r.minZ]].some(([x, z]) => claims(world, h, x, p.y, z))))) return 'Це чужа приватна територія'; if (world.homes.some((h) => h.owner === p.id)) return 'Дім у тебе вже є. Щоб переїхати, розбери його скриню'; const s = floorSpot(world, p, 0.45); return s ? { ...s, home: l } : 'Скрині тут тісно, відійди від меблів'; }
   const h = buildHome(world, p); if (!h) return 'Це роблять удома. Спершу постав скриню дому'; if (world.forts.filter((f) => f.home === h.id).length >= BASE.most) return 'Дім уже забудовано вщерть';
-  if (kind === 'boards') { const q = windowOf(world, p); return !q ? 'Стань перед вікном і подивися на нього' : world.boarded(q) ? 'Це вікно вже забите' : { x: q.x, y: q.y - q.h / 2, z: q.z, rot: q.rot, w: q.w, h: q.h, pane: paneKey(q), brk: q.brk }; }
+  if (kind === 'boards') { const q = windowOf(world, p); return !q ? 'Стань перед вікном і подивися на нього' : world.boarded(q) || world.forts.some((f) => f.pane === paneKey(q)) ? 'Це вікно вже забите' : { x: q.x, y: q.y - q.h / 2, z: q.z, rot: q.rot, w: q.w, h: q.h, pane: paneKey(q), inn: q.inn, brk: q.brk }; }
   if (kind === 'door' || kind === 'gate') { const o = openingOf(world, p); if (!o) return 'Стань навпроти прорізу у стіні чи паркані'; if (world.forts.some((f) => (f.kind === 'door' || f.kind === 'gate') && Math.hypot(f.x - o.x, f.z - o.z) < 0.7 && Math.abs(f.y - o.y) < 1)) return 'Тут уже стоять двері'; if (kind === 'door' && o.w > BASE.door) return 'Для дверей проріз заширокий, тут потрібні ворота'; if (kind === 'gate' && o.w <= BASE.door) return 'Для воріт завузько, тут стануть двері'; return o; }
   if (kind === 'ward') { if (h.owner !== p.id) return 'Пристрій ставить господар дому'; if (wardOf(world, h)) return 'Охоронний пристрій тут уже працює'; if (!within(h, p.x, p.y, p.z)) return 'Пристрій ставлять у самому домі'; if (!h.unit && world.homes.some((o) => o !== h && !o.unit && o.rects.some((r) => h.rects.some((q) => r.minX < q.maxX + GUARD.ring && r.maxX > q.minX - GUARD.ring && r.minZ < q.maxZ + GUARD.ring && r.maxZ > q.minZ - GUARD.ring)))) return 'Надто близько чужий дім'; }
   if (kind === 'bulb') { const [x, z] = ahead(p, 0.5), c = world.map.col.raycast(x, p.y + 1.5, z, 0, 1, 0, 4); return c?.col ? { x, y: p.y + 1.5 + c.t, z, rot: 0 } : 'Лампу вішають на стелю'; }
@@ -74,13 +74,13 @@ export function fortSpot(world, p, kind) {
 export const paneKey = (q) => `${q.x.toFixed(1)},${q.y.toFixed(1)},${q.z.toFixed(1)}`;
 const slabOf = (f, t) => { const X = Math.abs(Math.cos(f.rot)) * f.w / 2 + Math.abs(Math.sin(f.rot)) * t, Z = Math.abs(Math.sin(f.rot)) * f.w / 2 + Math.abs(Math.cos(f.rot)) * t; return { minX: f.x - X, maxX: f.x + X, minZ: f.z - Z, maxZ: f.z + Z, minY: f.y, maxY: f.y + f.h }; };
 const colsOf = (f) => ({
-  boards: () => [{ ...slabOf(f, 0.09), mat: 'wood' }], door: () => (f.open ? [] : [{ ...slabOf(f, 0.05), mat: 'wood' }]), gate: () => (f.open ? [] : [{ ...slabOf(f, 0.07), mat: 'metal' }]), bulb: () => [], strip: () => [],
+  boards: () => (f.open ? [] : [{ ...slabOf(f, 0.09), mat: 'wood' }]), door: () => (f.open ? [] : [{ ...slabOf(f, 0.05), mat: 'wood' }]), gate: () => (f.open ? [] : [{ ...slabOf(f, 0.07), mat: 'metal' }]), bulb: () => [], strip: () => [],
   chest: () => [{ cyl: true, x: f.x, z: f.z, r: 0.4, minY: f.y, maxY: f.y + 0.62, mat: 'wood' }], gen: () => [{ cyl: true, x: f.x, z: f.z, r: 0.38, minY: f.y, maxY: f.y + 0.72, mat: 'metal' }], ward: () => [{ cyl: true, x: f.x, z: f.z, r: 0.24, minY: f.y, maxY: f.y + 1.2, mat: 'metal' }],
   stove: () => [{ cyl: true, x: f.x, z: f.z, r: 0.36, minY: f.y, maxY: f.y + 0.8, mat: 'metal' }], fridge: () => [{ cyl: true, x: f.x, z: f.z, r: 0.32, minY: f.y, maxY: f.y + 0.95, mat: 'metal' }], charger: () => [{ cyl: true, x: f.x, z: f.z, r: 0.22, minY: f.y, maxY: f.y + 0.4, mat: 'metal' }],
 })[f.kind]();
 export function settleFort(world, f) { raise(world.map, `f${f.id}`, colsOf(f)); }
 /** Після завантаження: усі двері й дошки на місце. */
-export function wakeBase(world) { world.sealed = new Set(world.forts.filter((f) => f.pane).map((f) => f.pane)); for (const f of world.forts) settleFort(world, f); }
+export function wakeBase(world) { world.sealed = new Set(world.forts.filter((f) => f.pane && !f.open).map((f) => f.pane)); for (const f of world.forts) settleFort(world, f); }
 
 export function buildFort(world, p, kind, from = null) { // from: річ, яку ставлять із рук
  
@@ -93,13 +93,22 @@ export function buildFort(world, p, kind, from = null) { // from: річ, яку
 }
 /** Чит: одразу забити всі вікна дому й повісити заправлений генератор. */
 export function fortify(world, h) {
-  for (const b of world.map.buildings) for (const q of b.panes ?? []) if (within(h, q.x, q.y - 1, q.z, 0.5) && !world.boarded(q)) { latch(world, q); const f = { id: world.newId(), home: h.id, kind: 'boards', x: q.x, y: q.y - q.h / 2, z: q.z, rot: q.rot, w: q.w, h: q.h, pane: paneKey(q) }; world.sealed.add(f.pane); world.forts.push(f); settleFort(world, f); }
+  for (const b of world.map.buildings) for (const q of b.panes ?? []) if (within(h, q.x, q.y - 1, q.z, 0.5) && !world.boarded(q)) { latch(world, q); const f = { id: world.newId(), home: h.id, kind: 'boards', x: q.x, y: q.y - q.h / 2, z: q.z, rot: q.rot, w: q.w, h: q.h, pane: paneKey(q), inn: q.inn }; world.sealed.add(f.pane); world.forts.push(f); settleFort(world, f); }
 }
 /** Дім щойно зайняли: з нього йдуть мертві й нічийний лут більше не з'являється. */
 function tidyHome(world, h) { world.zombies = world.zombies.filter((z) => z.side || z.state === 'chase' || z.state === 'dead' || !within(h, z.x, z.y, z.z)); }
 
 // ---------- дії ----------
 const body = (world, f) => { const c = slabOf(f, 0.4), hit = (o) => o.x > c.minX && o.x < c.maxX && o.z > c.minZ && o.z < c.maxZ && Math.abs(o.y - f.y) < 1.7; return [...world.players.values()].some((q) => q.alive && hit(q)) || world.zombies.some((q) => q.state !== 'dead' && hit(q)) || world.vehicles.some((v) => Math.hypot(v.x - f.x, v.z - f.z) < 2.6); };
+/** Забите вікно: дошки прибито до стулок, тож воно відчиняється разом із ними. Засувка зсередини. */
+function useBoards(world, p, f) {
+  const b = world.map.buildings.find((q) => q.panes?.some((s) => paneKey(s) === f.pane)), q = b?.panes.find((s) => paneKey(s) === f.pane); f.inn ??= q ? q.inn ?? inward(b, q) : 1;
+  if (((p.x - f.x) * Math.sin(f.rot) + (p.z - f.z) * Math.cos(f.rot)) * f.inn <= 0) return world.say(p, 'Вікно забите дошками й замкнене на засувку зсередини');
+  if (f.open) { const c = slabOf(f, 0.3), hit = (o) => o.x > c.minX && o.x < c.maxX && o.z > c.minZ && o.z < c.maxZ && o.y > f.y - 0.6 && o.y < f.y + f.h; if ([...world.players.values()].some((o) => o.alive && hit(o)) || world.zombies.some((o) => o.state !== 'dead' && hit(o))) return world.say(p, 'У вікні хтось є'); }
+  const o = q?.brk !== undefined && world.map.breakables[q.brk]; if (!f.open && o && !world.broken.has(o.id) && !isPane(o)) return world.say(p, 'Ця шибка глуха: відчинити нічого');
+  f.open = !f.open; if (f.open) world.sealed.delete(f.pane); else world.sealed.add(f.pane); settleFort(world, f);
+  if (isPane(o) && !world.broken.has(o.id)) setWindow(world, o, f.open, p); else { world.vents = (world.vents ?? 0) + 1; world.emit({ type: 'hinge', kind: 'window', open: f.open, x: f.x, y: f.y + f.h / 2, z: f.z }); world.noise(f.x, f.z, WINDOWS.noise, p); }
+}
 export function useFort(world, p, f) {
   const h = world.homes.find((q) => q.id === f.home); if (!h) return;
   if (f.kind === 'stove' || f.kind === 'fridge' || f.kind === 'charger') { if (kin(h, p) || !wardOf(world, h)) useAppliance(world, p, f); else world.say(p, 'Це чужа приватна територія'); return; }
@@ -111,6 +120,7 @@ export function useFort(world, p, f) {
     if (can && f.fuel < BASE.tank - 5) { if (!can.lid) return startLid(world, p, can); const n = Math.min(BASE.tank - f.fuel, inside(can, 'fuel')); f.fuel += n; can.left = inside(can, 'fuel') - n; world.emit({ type: 'glug', x: f.x, y: f.y + 0.6, z: f.z, what: 'fuel' }); world.say(p, `Генератор заправлено: ${Math.round(f.fuel)} л`); return; }
     f.on = !f.on; world.emit({ type: 'gen', on: f.on, x: f.x, y: f.y + 0.5, z: f.z }); return; }
   if (f.kind === 'strip') { f.off = !f.off; world.emit({ type: 'plugged', x: f.x, y: f.y, z: f.z }); return; }
+  if (f.kind === 'boards') return useBoards(world, p, f);
   if (f.kind === 'bulb') world.say(p, lit(world, f) ? 'Світить' : 'Лампа без струму: увімкни подовжувач у кінець її шнура, він спускається стіною');
 }
 /** Розібрати: частина матеріалів вертається. Скриня забирає з собою весь дім. */

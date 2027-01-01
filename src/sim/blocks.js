@@ -32,8 +32,9 @@ const W = (at, w = 1.5, y0 = 0.9, y1 = 2.3) => ({ at, w, y0, y1 }), D = (at, w =
 /** Сходи на поверх: майданчик біля фасаду (z = zf), два марші вглиб. Глибина 4.18. */
 export const STAIR = { half: 1.35, land: 1.6, deep: 4.18 };
 export function flight(b, sx, zf, y) {
-  const S = STAIR; for (let i = 1; i <= 4; i++) { b.box(sx - 0.69, y + 0.3 * (i - 1), zf - S.land - 0.32 * (i - 0.5), 1.32, 0.3, 0.32, 'concrete'); b.box(sx + 0.69, y + 1.5 + 0.3 * (i - 1), zf - 2.88 + 0.32 * (i - 0.5), 1.32, 0.3, 0.32, 'concrete'); }
-  b.box(sx, y + 1.3, zf - 3.53, S.half * 2 + 0.02, 0.2, 1.32, 'concrete'); b.box(sx, y, zf - 2.24, 0.07, 2.6, 1.28, 'paintG');
+  const S = STAIR; const t = 0.14; for (let i = 1; i <= 4; i++) { b.box(sx - 0.69, y + 0.3 * (i - 1) - t, zf - S.land - 0.32 * (i - 0.5), 1.32, 0.3 + t, 0.324, 'concrete'); b.box(sx + 0.69, y + 1.5 + 0.3 * (i - 1) - t, zf - 2.88 + 0.32 * (i - 0.5), 1.32, 0.3 + t, 0.324, 'concrete'); } // t: сходинка заходить під попередню, щоб крізь марш не світилося
+  b.box(sx, y + 1.5 - 0.44, zf - 3.53, S.half * 2 + 0.02, 0.44, 1.32, 'concrete'); b.box(sx, y + FLOOR - 0.44, zf - S.land + 0.054, S.half * 2, 0.3, 0.12, 'concrete'); // майданчик і балка під наступним перекриттям сягають останньої сходинки
+  b.box(sx, y, zf - 2.24, 0.07, FLOOR + LAP, 1.29, 'paintG'); // стінка між маршами суцільна на всю висоту
 }
 /** Вихід сходів на дах. */
 function hut(b, sx, zf, y, mat) {
@@ -87,6 +88,7 @@ function roofTop(b, rng, w, d, y, keep) {
 /** Житлова панелька: під'їзди по 15 м, по дві квартири на поверсі. slogan: напис на даху. */
 export function panel(b, rng, { floors = 5, sections = 3, mat = 'panel', slogan = null }) {
   const w = sections * 15, d = 12, H = FLOOR, S = STAIR, zf = d / 2, back = zf - S.deep, mid = Array.from({ length: sections }, (_, i) => (i + 0.5) * 15 - w / 2), paper = () => rng.pick(['paperA', 'paperB', 'paperC', 'paperD', 'plasterW']); base(b, w, d); b.b.paper = paper(); b.b.h = floors * H + 0.8;
+  const roofed = (f, s) => (f === floors - 1 && s === mid[0] ? 0.104 : LAP); // під виходом на дах стіна сходів сягає даху
   for (let f = 0; f < floors; f++) {
     const y = f * H + 0.1;
     facade(b, 'x', zf, -w / 2, w / 2, y, H, mid.flatMap((s) => [...(f ? [-1, 1].flatMap((k) => [{ at: s + k * 3.75, w: 0.8, y0: 0, y1: 2.2 }, W(s + k * 4.95, 1.3)]) : [W(s - 4.4), W(s + 4.4)]), f ? W(s, 1.2) : { at: s, w: 1.25, y0: 0, y1: 2.2, door: true }]), mat);
@@ -94,8 +96,8 @@ export function panel(b, rng, { floors = 5, sections = 3, mat = 'panel', slogan 
     for (const s of [-1, 1]) b.box(s * w / 2, y, 0, 0.25, H, d + 0.25, mat);
     if (f) { slab(b, w, d, y, mid, 0.2, 'concrete', EDGE); for (const s of mid) for (const k of [-4.4, 4.4]) balcony(b, rng, s + k, zf, y, rng.chance(0.3)); }
     inner(b, () => mid.forEach((s, si) => {
-      flight(b, s, zf, y); for (const k of [-1, 1]) facade(b, 'z', s + k * S.half, back, zf, y, H - 0.2, [{ ...D(zf - 0.85), leaf: rng.chance(0.6) }], 'paintG', 0.14);
-      b.box(s, y, back, S.half * 2, H - 0.2, 0.14, 'paintG'); b.box(s, y, (back - zf) / 2, 0.16, H - 0.2, back + zf, 'plasterW'); if (si) b.box(s - 7.5, y, 0, 0.18, H - 0.2, d - 0.24, 'plasterW');
+      flight(b, s, zf, y); for (const k of [-1, 1]) facade(b, 'z', s + k * S.half, back, zf, y, H + roofed(f, s), [{ ...D(zf - 0.85), leaf: rng.chance(0.6) }], 'paintG', 0.14);
+      b.box(s, y, back, S.half * 2, H + roofed(f, s), 0.14, 'paintG'); b.box(s, y, (back - zf) / 2, 0.16, H - 0.2, back + zf, 'plasterW'); if (si) b.box(s - 7.5, y, 0, 0.18, H - 0.2, d - 0.24, 'plasterW');
     }));
     for (const s of mid) for (const k of [-1, 1]) flat(b, rng, s, k, y, paper());
     lift(b, f * H, () => { for (const s of mid) if (rng.chance(0.5)) b.prop(rng.pick(['rubble', 'papers', 'bottles']), s + rng.range(-0.7, 0.7), zf - 0.6, 0); });
@@ -124,7 +126,7 @@ export function hall(b, rng, { floors = 3, bays = 7, mat = 'plasterY', use = 'of
     if (f) slab(b, w, d, y, sx, 0.2, 'concrete', EDGE);
     inner(b, () => {
       for (const i of all) {
-        if (st.includes(i)) { const s = X(i) - 1.4; flight(b, s, zf, y); b.box(s, y, back, S.half * 2, H - 0.2, 0.14, 'paintG'); b.box(s - 0.15, y, C, 2.9, H - 0.2, 0.14, 'paintG'); b.box(X(i) - 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'paintG'); b.box(X(i) + 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'paintG'); }
+        if (st.includes(i)) { const s = X(i) - 1.4, up = f === floors - 1 && s === sx[0] ? 0.104 : LAP; flight(b, s, zf, y); b.box(s, y, back, S.half * 2 + 0.14, H + up, 0.14, 'paintG'); b.box(s - 1.44, y, (back + zf - S.land) / 2, 0.32, H + up, zf - S.land - back + 0.14, 'paintG'); b.box(s + S.half, y, (back + zf - S.land) / 2, 0.14, H + up, zf - S.land - back + 0.14, 'paintG'); b.box(s - 0.15, y, C, 2.9, H - 0.2, 0.14, 'paintG'); b.box(X(i) - 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'paintG'); b.box(X(i) + 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'paintG'); }
         else facade(b, 'x', C, X(i) - 3, X(i) + 3, y, H - 0.2, [leaf(X(i) + 1.9)], 'paintG', 0.14);
         facade(b, 'x', -C, X(i) - 3, X(i) + 3, y, H - 0.2, [leaf(X(i) - 1.9)], 'paintG', 0.14); if (i) { b.box(X(i) - 3, y, -(zf + C) / 2, 0.14, H - 0.2, zf - C, 'plasterW'); if (!st.includes(i) && !st.includes(i - 1)) b.box(X(i) - 3, y, (zf + C) / 2, 0.14, H - 0.2, zf - C, 'plasterW'); }
       }

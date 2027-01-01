@@ -68,13 +68,16 @@ function* buildingMeshes(map, group, lods) {
     tints = palette(b); const ground = b.y;
     const plates = new Map(); for (const o of b.boxes) if (o.maxY - o.minY < 0.4 && o.maxX - o.minX > 1 && o.maxZ - o.minZ > 1) for (const y of new Set([o.minY, o.maxY].map((v) => Math.round(v * 20)))) { const l = plates.get(y); if (l) l.push(o); else plates.set(y, [o]); }
     const covered = (o, y) => [-1, 0, 1].some((d) => plates.get(Math.round(y * 20) + d)?.some((p) => p !== o && y > p.minY - 0.01 && y < p.maxY + 0.01 && p.minX < o.minX + 0.01 && p.maxX > o.maxX - 0.01 && p.minZ < o.minZ + 0.01 && p.maxZ > o.maxZ - 0.01));
+    const rows = new Map(); for (const o of b.boxes) if (o.mat !== 'hidden') for (let r = Math.floor(o.minY / 3); r <= Math.floor(o.maxY / 3); r++) { const l = rows.get(r); if (l) l.push(o); else rows.set(r, [o]); }
+    /** Чи торець стіни в точці впирається в інший шматок. */
+    const butts = (o, x, y, z) => !!rows.get(Math.floor(y / 3))?.some((q) => q !== o && x > q.minX - 0.01 && x < q.maxX + 0.01 && y > q.minY && y < q.maxY && z > q.minZ - 0.01 && z < q.maxZ + 0.01);
     for (const o of b.boxes) {
       if (o.mat === 'hidden') continue; own = o.inner ? mine : null;
-      const wall = paper && !o.ghost && !o.inner && o.minY < b.y + (b.h ?? 99) - 0.75 && WALLS.includes(o.mat), base = I && !o.inner && o.maxY < b.y + 0.2, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2; X[0] = o.minX; X[1] = o.maxX; Y[0] = o.minY; Y[1] = o.maxY; Z[0] = o.minZ; Z[1] = o.maxZ; const tall = Y[1] - Y[0] > 0.4, tx = tall && X[1] - X[0] < 0.35, tz = tall && !tx && Z[1] - Z[0] < 0.35; // стіна: її торці на волосину вужчі, інакше в стику двох шматків миготить світла риска
+      const wall = paper && !o.ghost && !o.inner && o.minY < b.y + (b.h ?? 99) - 0.75 && WALLS.includes(o.mat), base = I && !o.inner && o.maxY < b.y + 0.2, cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2; X[0] = o.minX; X[1] = o.maxX; Y[0] = o.minY; Y[1] = o.maxY; Z[0] = o.minZ; Z[1] = o.maxZ; const tall = Y[1] - Y[0] > 0.4, tx = tall && X[1] - X[0] < 0.35, tz = tall && !tx && Z[1] - Z[0] < 0.35; // стіна: торці, що впираються в іншу, на волосину вужчі, інакше в стику двох шматків миготить світла риска
       for (let f = 0; f < 6; f++) { // усередині шпалери, зовні фасад, знизу цоколь
         const [nx, ny, nz] = SIDES[f]; let mat = o.mat; if (o.inner && ny && covered(o, Y[ny > 0 ? 1 : 0])) continue; // торець, що впирається в перекриття, не видно; край над сходами й між маршами видно
         if (base) mat = f === 2 ? o.mat : 'concrete'; else if (wall) { const x = nx ? X[nx > 0 ? 1 : 0] : cx, z = nz ? Z[nz > 0 ? 1 : 0] : cz; if (x > I.minX + 0.01 && x < I.maxX - 0.01 && z > I.minZ + 0.01 && z < I.maxZ - 0.01) mat = paper; }
-        low = o.inner || mat === paper || b.deep || b.den ? -1e4 : ground; const to = bucket(mat, b.x, b.z), ex = tx && !nx ? RIM : 0, ez = tz && !nz ? RIM : 0; for (const [i, j, k] of CORNERS[f]) to.tri(X[i] + (i ? -ex : ex), Y[j], Z[k] + (k ? -ez : ez), nx, ny, nz);
+        low = o.inner || mat === paper || b.deep || b.den ? -1e4 : ground; const to = bucket(mat, b.x, b.z), rim = (tx && nz) || (tz && nx) ? butts(o, nx ? X[nx > 0 ? 1 : 0] : cx, (Y[0] + Y[1]) / 2, nz ? Z[nz > 0 ? 1 : 0] : cz) : ny !== 0, ex = tx && !nx && rim ? RIM : 0, ez = tz && !nz && rim ? RIM : 0; for (const [i, j, k] of CORNERS[f]) to.tri(X[i] + (i ? -ex : ex), Y[j], Z[k] + (k ? -ez : ez), nx, ny, nz);
       }
     }
     own = null; low = -1e4; dress(b, (mat, fine) => (fine ? fineBucket : bucket)(mat, b.x, b.z), tints);

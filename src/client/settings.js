@@ -74,7 +74,7 @@ export function change(o, k, v, dpr = 1) { if (k === 'quality') return usePreset
 const fits = (s, v) => (s.type === 'flag' ? typeof v === 'boolean' : s.type === 'pick' ? s.opts.some(([q]) => q === v) : typeof v === 'number' && v >= s.min && v <= s.max);
 /** Збережене → повний набір. Незнайоме й зіпсоване стає звичайним, старе збереження знало лише «якість» із трьох. */
 export function restore(saved, dpr = 1) {
-  const S = saved && typeof saved === 'object' ? saved : {}, o = { v: 2, keys: S.keys && typeof S.keys === 'object' ? S.keys : {}, she: S.she === 1 ? 1 : 0, shoulder: S.shoulder !== false }; for (const s of ITEMS_OF) o[s.k] = fits(s, S[s.k]) ? S[s.k] : S.v === 2 && s.gfx ? PRESETS[S.quality]?.[s.k] ?? s.def : s.def; /* нове графічне: з обраного набору */
+  const S = saved && typeof saved === 'object' ? saved : {}, o = { v: 2, keys: S.keys && typeof S.keys === 'object' ? S.keys : {}, she: S.she === 1 ? 1 : 0, shoulder: S.shoulder !== false, stick: S.stick === true }; for (const s of ITEMS_OF) o[s.k] = fits(s, S[s.k]) ? S[s.k] : S.v === 2 && s.gfx ? PRESETS[S.quality]?.[s.k] ?? s.def : s.def; /* нове графічне: з обраного набору */
   if (S.v !== 2 || !fits(ITEMS_OF[0], S.quality)) usePreset(o, PRESETS[S.quality] ? S.quality : 'mid', dpr); return o;
 }
 export const reset = (o, tab, dpr = 1) => { for (const s of TABS.find(([id]) => id === tab)[2]) if (s.k) o[s.k] = s.def; if (tab === 'gfx') usePreset(o, 'mid', dpr); return o; };

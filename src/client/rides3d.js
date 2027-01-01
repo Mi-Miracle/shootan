@@ -4,6 +4,7 @@ import { HELI, TOW } from '../sim/config.js';
 import { VEHICLES } from '../sim/vehicles.js';
 import { MATS, P, ball, box, cap, cyl, lathe, merge, torus } from './parts.js';
 import { Driver } from './driver.js';
+import { goTime } from '../sim/heli.js';
 import { FLOOR, buildHeli, flightDeck, moveHeli, padMesh } from './heli3d.js';
 
 /*
@@ -127,7 +128,7 @@ export class RideView {
     const seen = new Set(), men = new Set(); let lit = null; for (const r of w.rides) {
       const far = Math.hypot(r.x - cam.x, r.z - cam.z); if (far > (RIDES[r.kind].air ? 1400 : RIDES[r.kind].boat ? 420 : 260)) continue; seen.add(r.uid); let o = this.items.get(r.uid); if (!o) { o = build(r.kind, r.tone ?? 0); this.items.set(r.uid, o); this.scene.add(o.root); }
       const K = RIDES[r.kind], crew = Object.entries(r.crew ?? {}).map(([s, id]) => [+s, id === me.id ? me : w.players.get(id)]).filter(([s, q]) => q?.ride?.uid === r.uid), pilot = crew.find(([s]) => s === 0)?.[1], S = pilot ? pilot.ride : { v: 0, lean: 0, steer: 0, pedal: 0, yaw: r.yaw, x: r.x, y: r.y, z: r.z, pitch: 0 };
-      if (K.air) { this.fly(o, r, pilot, pilot === me, me, at, dt, t, far); if (r.lamp && (!lit || pilot === me)) lit = o; this.seat(o, crew, S, me, third, far, men); continue; }
+      if (K.air) { this.fly(o, r, pilot, pilot === me, me, at, dt, t, far); if (r.lamp && (!lit || pilot === me)) lit = o; this.seat(o, crew, S, me, third, far, men, dt); continue; }
       const own = pilot === me, yaw = S.yaw ?? r.yaw, k = own ? 1 : Math.min(1, dt * 12); o.yaw = o.yaw === null ? yaw : o.yaw + Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw)) * k; let x = r.x, y = r.y, z = r.z; if (pilot) { const P0 = own ? at : pilot, [a, b, c] = PLACES[r.kind][0], s = Math.sin(o.yaw), q = Math.cos(o.yaw); x = P0.x - a * q - c * s; y = P0.y - b; z = P0.z + a * s - c * q; }
       o.root.position.set(x, y, z); o.root.rotation.y = o.yaw; const T = this.map.terrain, ln = pilot ? S.lean ?? 0 : K.boat ? 0 : 0.17; o.lean = (o.lean ?? 0) + (ln - (o.lean ?? 0)) * Math.min(1, dt * 9);
       if (K.boat) { const wet = T.height(r.x, r.z) < -0.2, p = r.uid * 1.7; o.root.position.y += wet ? Math.sin(t * 0.9 + p) * 0.025 : 0.2; o.tilt.rotation.set(wet ? Math.sin(t * 0.8 + p) * 0.014 + Math.max(0, S.v) * (r.kind === 'motorboat' ? 0.011 : 0.003) : 0, 0, wet ? Math.sin(t * 1.1 + p) * 0.02 + o.lean : 0.14); }
@@ -145,11 +146,17 @@ export class RideView {
       this.seat(o, crew, S, me, third, far, men);
     }
     for (const id of [...this.men.keys()]) if (!men.has(id)) this.drop(id); for (const [id, o] of this.items) if (!seen.has(id)) { this.scene.remove(o.root); this.items.delete(id); }
-    this.lamp.distance = lit?.stick ? 190 : 60; this.lamp.angle = lit?.stick ? 0.5 : 0.42; this.lamp.intensity = lit ? lit.kind === 'bicycle' ? 26 : lit.stick ? 420 : 60 : 0; if (lit?.stick) { lit.tilt.localToWorld(this.lamp.position.set(0, 0.45, -1.5)); lit.tilt.localToWorld(this.lamp.target.position.set(0, -6, -14)); } else if (lit) { lit.front.localToWorld(this.lamp.position.set(0, 0.6, -0.15)); lit.front.localToWorld(this.lamp.target.position.set(0, -4.2, -11)); }
+    this.lamp.distance = lit?.stick ? 190 : 60; this.lamp.angle = lit?.stick ? 0.5 : 0.42; this.lamp.intensity = lit ? lit.kind === 'bicycle' ? 26 : lit.stick ? 420 : 60 : 0; if (lit?.stick) { lit.tilt.localToWorld(this.lamp.position.set(0, 0.45, -1.95)); lit.tilt.localToWorld(this.lamp.target.position.set(0, -6, -14)); } else if (lit) { lit.front.localToWorld(this.lamp.position.set(0, 0.6, -0.15)); lit.front.localToWorld(this.lamp.target.position.set(0, -4.2, -11)); }
+  }
+  /** Сідає в гелікоптер чи встає: шлях очей у координатах машини, як boarding() для авто. Час рахує екран сам. */
+  step(o, q, seat, dt) {
+    const R = q.ride, K = RIDES[o.kind]; o.steps ??= new Map(); let c = o.steps.get(q.id); if (!c || c.go !== R.go) o.steps.set(q.id, (c = { go: R.go, t: 0 })); c.t += dt;
+    const [px, py, pz] = PLACES[o.kind][seat], E = [px, K.eye + py, pz - 0.16], e = Math.min(1, c.t / goTime(R)), k = R.go === 'out' ? 1 - e : e, u = k * k * (3 - 2 * k), side = (R.ax || px) < 0 ? -1 : 1, O = [R.ax, R.ay + 1.65, R.az], M = [side * 0.92, 1.66, seat < 2 ? -0.55 : 0.62], w = Math.min(1, k * 1.15);
+    return Object.assign(c, { eye: O.map((a, i) => { const m = 2 * M[i] - (a + E[i]) / 2; return a * (1 - u) ** 2 + 2 * m * u * (1 - u) + E[i] * u * u; }), turn: (R.go === 'out' ? -1.15 : 0.95) * side * (1 - w * w * (3 - 2 * w)), k, at: [R.ax, R.ay, R.az], S: E, side, drives: false });
   }
   /** Екіпаж на своїх місцях. */
-  seat(o, crew, S, me, third, far, men) {
-      for (const [seat, q] of crew) { if (!q.gear || !q.alive || far > 160) continue; const key = Driver.key(q); let D = this.men.get(q.id); if (D && D.key !== key) { this.drop(q.id); D = null; } if (!D) { D = new Driver(q); this.men.set(q.id, D); } if (D.root.parent !== o.tilt) o.tilt.add(D.root); men.add(q.id); pose(D, o, seat, S, q === me && !third); }
+  seat(o, crew, S, me, third, far, men, dt = 0) {
+      for (const [seat, q] of crew) { if (!q.gear || !q.alive || far > 160) continue; const key = Driver.key(q); let D = this.men.get(q.id); if (D && D.key !== key) { this.drop(q.id); D = null; } if (!D) { D = new Driver(q); this.men.set(q.id, D); } if (D.root.parent !== o.tilt) o.tilt.add(D.root); men.add(q.id); const B = q.ride.go ? this.step(o, q, seat, dt) : o.steps?.delete(q.id) && null; if (B) { D.board(null, { floor: RIG[o.kind].floor, rim: { position: V() } }, q === me && !third, B); continue; } pose(D, o, seat, S, q === me && !third); }
   }
   /** Гелікоптер: своя машина йде точно за пілотом, чужа плавно за знімками сервера. */
   fly(o, r, pilot, own, me, at, dt, t, far) {

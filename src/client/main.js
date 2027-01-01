@@ -182,13 +182,13 @@ const input = new Input(canvas, {
     if ((c === 'ShiftLeft' || c === 'ControlLeft') && (!open || open === 'car') && conn.world.carOf(conn.me)?.driver === conn.me.id) { conn.act({ type: 'cabin', do: 'shift', n: c === 'ShiftLeft' ? 1 : -1 }); return; }
     if ((c === 'KeyX' || c === 'KeyZ') && (!open || open === 'car') && conn.world.carOf(conn.me)?.driver === conn.me.id) { conn.act({ type: 'cabin', do: c === 'KeyX' ? 'park' : 'neutral' }); return; }
     if (open && !(open === 'car' && ['KeyF', 'KeyH', 'KeyV', 'KeyE'].includes(c))) { if (open === 'inv') hud.inv.key(c); return; }
-    { const a = flightKey(conn.me, c); if (a) { conn.act(a); return; } if (input.fly && ['KeyG', 'KeyT', 'KeyU'].includes(c)) return; }
+    { const a = flightKey(conn.me, c); if (a) { if (a.do === 'hover') input.level(); conn.act(a); return; } if (input.fly && c === 'KeyT') { const on = (input.stick.on = !input.stick.on); input.level(); opts.stick = on; keep(); sound.click(0, 0.1); hud.say(on ? 'Миша веде гелікоптер: вперед ніс униз, убік поворот. Alt: озирнутися, ПКМ: ручка рівно' : 'Миша знову повертає погляд'); return; } if (input.fly && ['KeyG', 'KeyU', 'KeyZ', 'KeyC'].includes(c)) return; }
     if (/^Digit[1-8]$/.test(c)) conn.act({ type: 'hot', i: +c[5] - 1 }); else if (c === 'KeyV' && (seated(conn.me) || conn.me.ride)) third = !third;
     else if (c === 'KeyH') { if (seated(conn.me)) conn.act({ type: 'cabin', do: 'horn', n: 1 }); }
     else { if (c === 'KeyE' && useKey(true)) return; if (c === 'KeyR') return loadKey(true); const a = { KeyE: 'interact', KeyF: 'light', KeyG: 'drop', KeyT: 'throw', KeyX: 'holster', KeyB: 'check', KeyN: 'nv', KeyZ: 'mode', KeyU: 'part' }[c]; if (a) conn.act({ type: a }); else if (c === 'KeyQ') join(); }
   },
 }, binds);
-voice.onMode = (m) => { opts.voice = m; keep(); };
+flight.stick = input.stick; voice.onMode = (m) => { opts.voice = m; keep(); };
 /** Мапа паперова: розгортається, лише коли вона є з собою. */
 let down = 0; // наскільки камера під землею
 function openMap() { if (has(conn.me, 'map')) { setOpen('map'); sound.paper(); } else hud.say('Мапи немає. Шукай паперову в будинках, крамницях і на заправках'); }
@@ -337,7 +337,7 @@ function sharpen() { const q = opts.scale * governor.k * Math.min(2, dpr()); if 
 function apply() {
   const S = SHADOWS[opts.shadow]; sharpen(); mirrors.set(opts.mirror); post.set({ ao: opts.ao, bloom: opts.bloom, rays: opts.rays, aa: opts.aa, sharp: opts.sharp, color: opts.color, vig: opts.vig }); sky.setShadows(S); shadowEvery = S?.every ?? 1; lod.shadow = S?.range ?? 0;
   if (scenery.grass.density !== opts.grass) { scenery.grass.density = opts.grass; scenery.grass.last = null; } if (reachNow !== opts.far) scenery.setReach(reachNow = opts.far); zombies.range = opts.crowd; folk.range = Math.min(opts.crowd, 130); folk.near = opts.crowd + 20;
-  Object.assign(input, { sens: opts.sens, aim: opts.aim, flip: opts.invert ? -1 : 1, raw: opts.raw, tapAim: opts.aimkey === 'tap', tapRun: opts.runkey === 'tap', shoulder: opts.shoulder !== false });
+  Object.assign(input, { sens: opts.sens, aim: opts.aim, flip: opts.invert ? -1 : 1, raw: opts.raw, tapAim: opts.aimkey === 'tap', tapRun: opts.runkey === 'tap', shoulder: opts.shoulder !== false }); input.stick.on = !!opts.stick;
   sound.setMix({ ...Object.fromEntries(BUSES.map((k) => [k, opts[`v_${k}`]])), night: opts.night, mono: opts.mono }); hearing(); radio.mode = opts.airing; voice.mode = opts.voice; voice.volume = opts.voices;
   document.documentElement.style.setProperty('--hud', opts.hud); hud.nomark = !opts.mark; hud.$('compass').hidden = !opts.compass; meter.hidden = !opts.stats; resize();
   keep();
@@ -493,7 +493,7 @@ function handle(e) {
     case 'clank': sound.clank(e); break; case 'plugged': sound.tone(0.05, 900, 380, 0.14, { type: 'square', pos: e, range: 16, top: 2600 }); sound.hiss(0.05, 2400, 0.25, { type: 'bandpass', q: 2, pos: e, range: 16, delay: 0.03 }); break; case 'twang': sound.twang(e); break;
     case 'crash': sound.crash(e, e.hit); fx.matter(e, 'metal', Math.min(40, 6 + e.hit * 2)); if (e.mat && e.mat !== 'metal') fx.matter(e, e.mat, 12); if (me.vehicle !== null || me.ride?.kind === 'heli' && Math.hypot(e.x - me.x, e.z - me.z) < 7) shake = Math.min(1, shake + e.hit / 14); break;
     case 'skids': sound.bang(e); fx.smoke(e.x, e.y + 0.2, e.z, '#8f7d5e', 1.4, 1.2, 0.4, 0.2 + e.k * 0.3); if (me.ride?.kind === 'heli' && Math.hypot(e.x - me.x, e.z - me.z) < 6) shake = Math.min(1, shake + 0.1 + e.k * 0.5); break;
-    case 'slide': sound.carDoor(e, e.open); sound.hiss(0.45, 420, 0.16, { type: 'bandpass', q: 1.4, end: e.open ? 760 : 300, pos: e, range: 25 }); break;
+    case 'slide': sound.carDoor(e, e.open); if (e.swing) break; sound.hiss(0.45, 420, 0.16, { type: 'bandpass', q: 1.4, end: e.open ? 760 : 300, pos: e, range: 25 }); break;
     case 'spool': sound.starter(e); break;
     case 'thump': if (e.car) { sound.bang(e); fx.matter(e, 'metal', 6); if (me.vehicle !== null && Math.hypot(e.x - me.x, e.z - me.z) < 4) shake = Math.min(1, shake + 0.22); break; } sound.hit(e); fx.burst({ ...e, kind: 'flesh' }, 8); break;
     case 'open': sound.open(e, e.mat, e.big); if (mine && !open) peek(e.uid); break;
@@ -543,7 +543,10 @@ let squint = 0, carTick = 0, soar = 0, boxAsk = null; // boxAsk: якому ав
 /** Верхи чи в човні: камера їде із засобом, погляд повертається разом із ним. */
 function onRide(w, me, p, dt, s, dx, dy) {
   const S = me.ride, K = RIDES[S.kind], o = (K.rail ? trains : rides).get(S.uid); if (!o) return; o.armed = me.held !== null; if (rideYaw !== null) input.yaw += Math.atan2(Math.sin(o.yaw - rideYaw), Math.cos(o.yaw - rideYaw)); rideYaw = o.yaw; idleLook = Math.abs(dx) + Math.abs(dy) > 0 ? 0 : idleLook + dt;
-  if (S.seat === 0 && idleLook > 1.4 && Math.abs(S.v) > 2) { const off = Math.atan2(Math.sin(input.yaw - o.yaw), Math.cos(input.yaw - o.yaw)), k = Math.min(1, dt * 2.2); input.yaw -= off * k; input.pitch += (-0.06 - input.pitch) * k; }
+  if (K.air && S.seat === 0 && input.flies && !input.keys.has('AltLeft')) { const off = Math.atan2(Math.sin(input.yaw - o.yaw), Math.cos(input.yaw - o.yaw)), k = Math.min(1, dt * 6); input.yaw -= off * k; input.pitch += ((third ? -0.06 : -0.14) - input.pitch) * k; } else if (S.seat === 0 && idleLook > 1.4 && Math.abs(S.v) > 2) { const off = Math.atan2(Math.sin(input.yaw - o.yaw), Math.cos(input.yaw - o.yaw)), k = Math.min(1, dt * 2.2); input.yaw -= off * k; input.pitch += (-0.06 - input.pitch) * k; }
+  const B = K.air && S.go && !third ? o.steps?.get(me.id) : null; if (B) { // сідає чи встає: очі йдуть разом із тілом
+    o.tilt.localToWorld(camera.position.set(...B.eye)); const dip = Math.sin(Math.PI * B.k), off = Math.atan2(Math.sin(o.yaw + B.turn - input.yaw), Math.cos(o.yaw + B.turn - input.yaw)), k = Math.min(1, dt * 7); input.yaw += off * k; input.pitch += (-0.08 - dip * 0.4 - input.pitch) * k; camera.rotation.set(input.pitch, input.yaw, dip * 0.12 * B.side); return;
+  }
   if (third) { const cp = Math.cos(input.pitch - 0.12), L = K.air ? 13 : K.boat ? 7 : 4.2, d = new THREE.Vector3(Math.sin(input.yaw) * cp, -Math.sin(input.pitch - 0.12), Math.cos(input.yaw) * cp), y = p.y + (K.air ? 2.2 : 1.5), hit = map.col.raycast(p.x, y, p.z, d.x, d.y, d.z, L), l = Math.max(1, hit ? hit.t - 0.3 : L); camera.position.set(p.x + d.x * l, y + d.y * l, p.z + d.z * l); camera.position.y = Math.max(camera.position.y, map.terrain.height(camera.position.x, camera.position.z) + 0.4, 0.4); camera.rotation.set(input.pitch - 0.12, input.yaw, 0); return; }
   if (K.rail) { trains.eye(o, S.seat, K.eye, camera.position); camera.position.y += Math.sin(t * 17) * Math.min(1, Math.abs(o.v) / 9) * 0.006 * opts.shake; camera.rotation.set(input.pitch + (Math.random() - 0.5) * s, input.yaw, 0); return; }
   if (K.air) { // погляд закріплено в кабіні; ззаду він лишається рівним, бо звідти стріляють
@@ -582,7 +585,7 @@ function frame(now) {
   if (conn.online && conn.state === 'off' && started) { if (serverAt()) { sessionStorage.setItem('shutan-pals', conn.lost); location.reload(); return; } started = false; setMode('menu'); drawMenu(conn.lost); } // з ярлика: чистий старт меню з поясненням
   const go = mode === 'play' || (started && conn.online); // онлайн світ не чекає, поки ти в меню
   if (go) {
-    { const g = me.held !== null && hasItem(me, me.held); input.gun = !!g && !!ITEMS[g.item].mag; input.wet = !!me.cheat?.fly; input.water(input.wet || !me.alive ? 0 : me.swim ?? 0); const v = me.vehicle === null ? null : conn.world.carOf(me); input.fly = me.ride?.kind === 'heli' && me.ride.seat === 0; input.drive = v?.driver === me.id || input.fly; if (input.drive && v && !!v.man !== (opts.gearbox === 'hand') && boxAsk !== `${v.uid}${opts.gearbox}`) { boxAsk = `${v.uid}${opts.gearbox}`; conn.act({ type: 'cabin', do: 'gearbox', n: opts.gearbox === 'hand' ? 1 : 0 }); } if (!input.drive) boxAsk = null; } input.tick(); const I = input.read();
+    { const g = me.held !== null && hasItem(me, me.held); input.gun = !!g && !!ITEMS[g.item].mag; input.wet = !!me.cheat?.fly; input.water(input.wet || !me.alive ? 0 : me.swim ?? 0); const v = me.vehicle === null ? null : conn.world.carOf(me); input.fly = me.ride?.kind === 'heli' && me.ride.seat === 0; if (input.fly) { input.pace = Math.hypot(me.ride.vx, me.ride.vz); input.steady = me.ride.stab; } input.drive = v?.driver === me.id || input.fly; if (input.drive && v && !!v.man !== (opts.gearbox === 'hand') && boxAsk !== `${v.uid}${opts.gearbox}`) { boxAsk = `${v.uid}${opts.gearbox}`; conn.act({ type: 'cabin', do: 'gearbox', n: opts.gearbox === 'hand' ? 1 : 0 }); } if (!input.drive) boxAsk = null; } input.tick(dt); const I = input.read();
     conn.send(I);
     // Віддача підкидає приціл і частково повертається
     const up = recoil * Math.min(1, dt * 16); recoil -= up; back += up * 0.72; const side = drift * Math.min(1, dt * 16); drift -= side; input.yaw += side; const down = back * Math.min(1, dt * (recoil > 0.004 ? 1.5 : 6)); back -= down; input.pitch = Math.min(1.54, input.pitch + up - down); // постріл підкидає приціл, тоді він сам вертається майже на місце
@@ -648,7 +651,7 @@ function frame(now) {
   if ((lootIn -= dt) < 0) { lootIn = 0.15; syncLoot(w, camera.position.x, camera.position.z); }
 
   if (frames % shadowEvery === 0) renderer.shadowMap.needsUpdate = true; renderer.info.reset(); mirrors.render(glassy, car?.uid, camera, glassy?.men[me.seat]?.root); post.render(scene, camera, sky); if (pane) post.hole(pane, camera);
-  const shooter = !!car && !third && !!gunner(w, me) && (me.held !== null || !!me.gear.carry || ['rounds', 'reload', 'eject', 'check', 'unjam'].includes(me.action?.type)); if (started && me.alive && (!car || shooter) && !me.board && open !== 'paint' && !gripping(me) && !(me.ride && (third || (me.ride.seat === 0 && me.ride.pedal)))) {
+  const shooter = !!car && !third && !!gunner(w, me) && (me.held !== null || !!me.gear.carry || ['rounds', 'reload', 'eject', 'check', 'unjam'].includes(me.action?.type)); if (started && me.alive && (!car || shooter) && !me.board && open !== 'paint' && !gripping(me) && !me.ride?.go && !(me.ride && (third || (me.ride.seat === 0 && me.ride.pedal)))) {
     const chore = choreOf(me.action) ?? gestOf(me); vm.set(me.climb || me.mantle || me.swim === 2 || (me.swim && me.pace > 0.35 && !me.action && !input.raised) ? null : chore ? choreItem(me, chore) : me.action?.type === 'use' ? hasItem(me, me.action.uid) : me.action?.type === 'rounds' ? hasItem(me, me.action.uid) : me.gear.carry ?? w.heldItem(me), me.gear); vm.update(go ? dt : 0, me, { dx, dy, ads: input.aiming, low: input.gun && !input.raised, cam: camera }, sky, camera.aspect);
     extra.tip = vm.tip ? vm.toWorld(vm.tip, camera) : null; { const A = me.action, r = A?.type === 'fish' && A.reeling ? A.fight ? 9 + A.fight.pull * 8 : 7 : 0; if (r && (reelIn -= dt * r) < 0) { reelIn = 1; sound.hiss(0.014, 2300 + (A.fight?.pull ?? 0) * 1500, 0.07, { type: 'bandpass', q: 4 }); } }
     renderer.clearDepth(); renderer.render(vm.scene, vm.cam);

@@ -7,7 +7,7 @@ import { VEHICLES, STURDY, frontLid, sturdy, toLocal, toWorld } from './vehicles
 
 /* Руйнування: матеріали, крихкі речі у світі, вм'ятини, скло й деталі автомобілів. */
 
-const WALL = { plasterW: 'brick', plasterY: 'brick', plasterB: 'brick', brick: 'brick', wood: 'wood', trim: 'concrete', roofR: 'wood', roofG: 'wood', roofB: 'wood', floor: 'wood' };
+const WALL = { freshW: 'brick', freshG: 'brick', plasterW: 'brick', plasterY: 'brick', plasterB: 'brick', brick: 'brick', wood: 'wood', trim: 'concrete', roofR: 'wood', roofG: 'wood', roofB: 'wood', floor: 'wood' };
 /** Назва матеріалу перешкоди. */
 export const matterOf = (c) => { const m = c?.stuff ?? c?.mat; return MATTER[m] ? m : WALL[m] ?? 'concrete'; };
 

@@ -2,7 +2,7 @@ import { ITEMS } from '../sim/items.js';
 import { countItem } from '../sim/inventory.js';
 import { TASKS, TRADE, WAR } from '../sim/config.js';
 import { RANKS, rankOf } from '../sim/war.js';
-import { TRADERS, askFor, charge, counterOf, goods, grudgeOf, payFor, payout, services, trustOf, vendorNear, wantsOf, weigh } from '../sim/trade.js';
+import { TRADERS, shopOf, askFor, charge, counterOf, goods, grudgeOf, payFor, payout, services, trustOf, vendorNear, wantsOf, weigh } from '../sim/trade.js';
 import { SIDES, repName } from '../sim/people.js';
 import { givesWork, goalText, greeting, offers, progress, ready } from '../sim/tasks.js';
 import { itemKey } from './items3d.js';
@@ -50,7 +50,7 @@ export class TradeUI {
   }
   update(world, me, dt) {
     if (this.el.hidden) return; for (const img of [...this.el.querySelectorAll('img[data-key]')].slice(0, ICON)) { const it = this.lazy.get(img.dataset.key) ?? null; if (it) img.src = this.icons.get(it); delete img.dataset.key; }
-    if (this.wait-- > 0) return; this.wait = 8; const f = vendorNear(world, me, this.with); if (!f) return; this.head(world, me, f); if (this.view === 'work') return this.work(world, me, f); const S = counterOf(world, f), T = TRADERS[f.kind], cash = countItem(me, 'coupon'), mine = [...goods(world, me)];
+    if (this.wait-- > 0) return; this.wait = 8; const f = vendorNear(world, me, this.with); if (!f) return; this.head(world, me, f); if (this.view === 'work') return this.work(world, me, f); const S = counterOf(world, f), T = shopOf(f), cash = countItem(me, 'coupon'), mine = [...goods(world, me)];
     this.own = new Map(mine.map((g) => [g.it.uid, g])); this.ware = new Map([...S.stock, ...S.back].map((it) => [it.uid, it])); for (const [m, all] of [[this.sell, this.own], [this.buy, this.ware]]) for (const [uid, n] of m) { const q = all.get(uid), k = Math.min(n, q?.it?.count ?? q?.count ?? 0); if (k) m.set(uid, k); else m.delete(uid); }
     const jobs = services(world, me, f), sour = grudgeOf(world, me, f), sig = JSON.stringify([f.id, cash, S.cash, S.day, me.trust, mine.map((g) => [g.it.uid, g.it.count, g.it.cond | 0, g.it.ammo, g.it.cargo?.length]), S.stock.length, S.back.length, [...this.ware.values()].map((i) => i.count), this.list(this.sell), this.list(this.buy), this.note, jobs, sour]); if (sig === this.sig) return; this.sig = sig; this.lazy = new Map(); this.over = null;
     const want = wantsOf(world, f), q = weigh(world, me, f, { sell: this.list(this.sell), buy: this.list(this.buy) }), $ = this.$; this.shut = new Map();

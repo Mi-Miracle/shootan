@@ -17,7 +17,7 @@ class Atlas {
   constructor(map) {
     this.map = map; const N = (this.n = map.n), T = map.terrain, H = N * STEP / 2, m = N * 2 + 1, rough = T.rough(m); this.half = H; this.cost = new Float32Array(N * N).fill(1.6); this.at = new Array(N * N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, mid = rough[(j * 2 + 1) * m + i * 2 + 1]; let wet = 0; for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) if (rough[(j * 2 + b) * m + i * 2 + a] < 1.4) wet++; this.at[k] = [(i + 0.5) * STEP - H, (j + 0.5) * STEP - H]; if (mid < 1.4 || wet > 2) this.cost[k] = Infinity; else if (wet) this.cost[k] = 6; }
-    for (const r of map.roads) if (r.kind !== 'rail') for (const [x, z] of r.pts) { const k = this.key(x, z), c = this.at[k]; this.cost[k] = r.kind === 'dirt' ? 0.75 : 0.6; const old = c.road; if (!old || Math.hypot(x - c.mx, z - c.mz) < old) Object.assign(c, { road: Math.hypot(x - ((k % N + 0.5) * STEP - H), z - ((Math.floor(k / N) + 0.5) * STEP - H)), mx: (k % N + 0.5) * STEP - H, mz: (Math.floor(k / N) + 0.5) * STEP - H, 0: x, 1: z }); }
+    for (const r of map.roads) if (r.kind !== 'rail' && !r.late) for (const [x, z] of r.pts) { const k = this.key(x, z), c = this.at[k]; this.cost[k] = r.kind === 'dirt' ? 0.75 : 0.6; const old = c.road; if (!old || Math.hypot(x - c.mx, z - c.mz) < old) Object.assign(c, { road: Math.hypot(x - ((k % N + 0.5) * STEP - H), z - ((Math.floor(k / N) + 0.5) * STEP - H)), mx: (k % N + 0.5) * STEP - H, mz: (Math.floor(k / N) + 0.5) * STEP - H, 0: x, 1: z }); }
   }
   key(x, z) { const f = (v) => clamp(Math.floor((v + this.half) / STEP), 0, this.n - 1); return f(z) * this.n + f(x); }
   dry(x, z) { return this.cost[this.key(x, z)] < 50; }

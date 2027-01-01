@@ -26,6 +26,18 @@ export const LOOK = {
   mlynar: { hair: '#6d675d', wear: 'vatnyk wadded kirza cap' }, orest: { hair: '#8f8b82', wear: 'suitjacket slacks shoes' }, hnat: { hair: '#b0aca2', wear: 'fieldjacket milpants kirza ushanka' },
   sirnyk: { hair: '#7a4a2a', wear: 'hoodie jeans hiking beanie' }, zhuk: { hair: '#1f1b18', wear: 'denim jeans boots' }, lom: { hair: '#4a3826', wear: 'vatnyk workpants kirza' }, kulko: { hair: '#5a4632', wear: 'telnyashka cargopants workboots cap' }, sonya: { hair: '#c9a468', she: 1, tress: 'long', wear: 'sweater cargopants hiking' }, tysha: { hair: '#2a2420', wear: 'tshirt jeans workboots' },
 };
+/** Вояки «Дитяток-4» і науковці «Дитяток-3», кому не дали власного вигляду. */
+const wearing = (l) => ({ ...l, wear: l.wear.split(' ').filter((id) => ITEMS[id]).join(' ') });
+const SOLDIERS = [{ hair: '#3a2d22', wear: 'milcoat milpants boots pilotka' }, { hair: '#2a231d', wear: 'fieldjacket milpants boots taccap belt' }, { hair: '#6a5a48', wear: 'milcoat milpants kirza beret' }].map(wearing);
+const ARMED = [{ hair: '#2a231d', wear: 'milcoat milpants boots platevest helmet gloves' }, { hair: '#4a3826', wear: 'fieldjacket milpants boots chestrig helmet gloves' }].map(wearing);
+const LAB = [{ hair: '#3a2d22', wear: 'medcoat slacks shoes' }, { hair: '#6a5a48', wear: 'ecosuit ecopants gumboots respirator rubbergloves' }, { hair: '#5a4a3c', wear: 'medcoat jeans hiking' }].map(wearing);
+Object.assign(LOOK, {
+  ilona: { hair: '#8a8178', she: 1, tress: 'bun', wear: 'medcoat slacks shoes' }, savych: { hair: '#b0aca2', wear: 'medcoat slacks shoes' }, halya: { hair: '#7a4a2a', she: 1, tress: 'bun', wear: 'shirt slacks shoes' }, tymish: { hair: '#4a3826', wear: 'workjacket workpants workboots cap' },
+  hai: { hair: '#a8a49a', wear: 'suitjacket slacks shoes' }, yurko: { hair: '#2b211c', wear: 'medcoat jeans sneakers' }, vira: { hair: '#c9a468', she: 1, tress: 'long', wear: 'medcoat jeans sneakers rubbergloves' }, bohdan: { hair: '#5a4a3c', wear: 'ecosuit ecopants gumboots rubbergloves' }, panas: { hair: '#6d675d', wear: 'sweater cargopants hiking' }, stepan: { hair: '#3a2d22', wear: 'tshirt trackpants sneakers' },
+  lab1: { hair: '#5a3a24', she: 1, tress: 'bob', wear: 'puffer jeans hiking' }, lab2: { hair: '#7a4a2a', wear: 'hoodie cargopants hiking' }, hod2: { hair: '#2a211b', she: 1, tress: 'long', wear: 'raincoat cargopants hiking backpack' }, hod3: { hair: '#3a2d22', wear: 'hazmat rubberpants gumboots gasmask rubbergloves' }, hod4: { hair: '#4a3826', wear: 'workjacket workpants workboots cap gloves' },
+  kovtun: { hair: '#6d675d', wear: 'milcoat milpants boots beret' }, oksana: { hair: '#6e3420', she: 1, tress: 'bun', wear: 'milcoat milpants boots' }, rud: { hair: '#8a4a2a', wear: 'workjacket workpants workboots gloves' }, bublyk: { hair: '#4a3826', wear: 'tshirt milpants boots' }, sych: { hair: '#8f8b82', wear: 'vatnyk milpants kirza ushanka' }, koval: { hair: '#5a4a3c', wear: 'milcoat milpants boots beret tacbelt' },
+  son1: { hair: '#2a231d', wear: 'telnyashka milpants boots' }, son2: { hair: '#6a5a48', wear: 'tshirt milpants boots' }, instr: { hair: '#3a2d22', wear: 'gorka gorkapants boots beret' }, serzh: { hair: '#2a231d', wear: 'milcoat milpants boots beret tacbelt' }, kins: { hair: '#4a3826', wear: 'milcoat milpants boots beret tacbelt' }, ahod1: { hair: '#8f8b82', wear: 'milcoat milpants boots taccap' }, ahod2: { hair: '#5a4632', wear: 'workjacket milpants boots tankhelmet gloves' },
+});
 const GUARDS = [
   { hair: '#2a231d', wear: 'gorka gorkapants boots platevest mask sfera gloves' }, { hair: '#3a2d22', wear: 'milcoat milpants boots chestrig beret gloves' },
   { hair: '#4a4038', wear: 'fieldjacket milpants boots platevest taccap shemagh gloves' }, { hair: '#1f1b18', wear: 'milcoat milpants boots vest helmet gloves' },
@@ -45,12 +57,12 @@ export class Folk {
   /** Однаковий ключ: однакове обличчя й одяг. */
   static guise(f) { const k = num(f.id); return `${k % GUARDS.length}|${k % 3}`; }
   constructor(f) {
-    const guard = f.kind === 'guard', k = num(f.id), L = guard ? GUARDS[k % GUARDS.length] : f.look ?? LOOK[f.id] ?? LOOK.sirnyk, gear = {}; if (f.gear) { for (const s of ['head', 'face', 'under', 'body', 'vest', 'legs', 'feet', 'waist', 'back', 'hands']) if (f.gear[s]) gear[s] = f.gear[s]; } else for (const id of L.wear.split(' ')) gear[ITEMS[id].slots[0]] = { item: id, uid: 0, att: {}, cond: 100 };
+    const guard = f.kind === 'guard', k = num(f.id), arms = guard || !!f.armed, pool = f.armed ? ARMED : { soldier: SOLDIERS, scientist: LAB }[f.kind], L = guard ? GUARDS[k % GUARDS.length] : f.look ?? LOOK[f.id] ?? (pool ? pool[k % pool.length] : LOOK.sirnyk), gear = {}; if (f.gear) { for (const s of ['head', 'face', 'under', 'body', 'vest', 'legs', 'feet', 'waist', 'back', 'hands']) if (f.gear[s]) gear[s] = f.gear[s]; } else for (const id of L.wear.split(' ')) gear[ITEMS[id].slots[0]] = { item: id, uid: 0, att: {}, cond: 100 };
     gear.body ??= gear.under; delete gear.under; if (!gear.body) delete gear.body; // під курткою сорочки не видно
     const face = guard ? `folk${k % 3}` : L.face !== undefined ? `folk${L.face}` : `folk-${f.id}`, base = { top: '#8f8d80', cut: 'tee', pants: '#4b4a46', shoes: '#4a3a2c', hair: L.hair, skin: SKINS[k % 3], she: !!L.she, tress: L.tress ?? TRESS[k % TRESS.length], crowd: true, seed: k % 9, head: face };
     if (guard) { base.hair = ['#2a231d', '#4a3826', '#6a5a48'][k % 3]; } const h = (this.h = new Human(dressed(base, gear), `${face}${['body', 'legs', 'feet'].map((s) => gear[s]?.item).join()}`)); this.root = h.root; this.gear = []; this.f = f; this.k = k % 97;
-    for (const it of Object.values(gear)) if (it !== gear.hands) this.gear.push(...putOn(h, it)); h.glove(gloveOf(gear.hands), f.gun || guard ? 'g0.0165' : 0.3); if (!L.she) this.root.scale.setScalar(0.98 + (k % 5) * 0.011);
-    if (guard || f.gun) { Object.assign(this, f.gun ? holdOf(f.gun.item) : { hands: HANDS, low: REST, up: AIM }); this.behind = gear.back ? 0.19 + (PACKS[gear.back.item]?.[2] ?? 0.13) : 0.17; this.gun = f.gun ? itemModel(f.gun) : rifle(); this.root.add(this.gun); h.glove(gloveOf(gear.hands), 0.85); for (const q of h.hands) q.rotation.z = 0; } this.rest = Object.fromEntries(['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'].map((n) => [n, h.b[n].position.clone()])); this.pose(f.pose); this.root.position.set(f.x, f.y, f.z); this.yaw = f.yaw; this.turn = 0; this.nod = 0; this.ready = 0; this.kick = 0;
+    for (const it of Object.values(gear)) if (it !== gear.hands) this.gear.push(...putOn(h, it)); h.glove(gloveOf(gear.hands), f.gun || arms ? 'g0.0165' : 0.3); if (!L.she) this.root.scale.setScalar(0.98 + (k % 5) * 0.011);
+    if (arms || f.gun) { Object.assign(this, f.gun ? holdOf(f.gun.item) : { hands: HANDS, low: REST, up: AIM }); this.behind = gear.back ? 0.19 + (PACKS[gear.back.item]?.[2] ?? 0.13) : 0.17; this.gun = f.gun ? itemModel(f.gun) : rifle(); this.root.add(this.gun); h.glove(gloveOf(gear.hands), 0.85); for (const q of h.hands) q.rotation.z = 0; } this.rest = Object.fromEntries(['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'].map((n) => [n, h.b[n].position.clone()])); this.pose(f.pose); this.root.position.set(f.x, f.y, f.z); this.yaw = f.yaw; this.turn = 0; this.nod = 0; this.ready = 0; this.kick = 0;
   }
   /** Сидить, лежить чи стоїть. Ноги згинаються до підлоги, гітара лягає на коліна. */
   pose(k) {
@@ -101,9 +113,10 @@ export class Folk {
   stunt(s, fast = false) { this.trick = s; this.quick = fast; }
   /** me: очі гравця; S: куди дивиться охорона, { foe, x, z }. */
   update(me, S, dt, t) {
-    const { h, f } = this, b = h.b, q = Math.min(1, dt * 5), T = t + this.k * 1.7, dx = me.x - f.x, dz = me.z - f.z, d = Math.hypot(dx, dz), armed = !!this.gun, foe = armed && S?.foe != null;
-    const want = foe ? Math.atan2(-(S.x - f.x), -(S.z - f.z)) : f.yaw + (armed && d > 7 && !f.gear ? Math.sin(T * 0.16) * 0.7 : 0); this.yaw += wrap(want - this.yaw) * Math.min(1, dt * (foe ? 7 : f.man ? 6 : 1.6)); this.root.rotation.y = this.yaw;
-    const off = wrap(Math.atan2(-dx, -dz) - this.yaw), see = !foe && !f.gear && d < 9 && Math.abs(off) < 1.9; this.turn += ((see ? clamp(off, -1.15, 1.15) : 0) - this.turn) * q; this.nod += ((see ? clamp(Math.atan2(me.y - (f.y + 1.62), Math.max(0.6, d)), -0.5, 0.4) : 0) - this.nod) * q; this.ready += ((foe ? 1 : 0) - this.ready) * Math.min(1, dt * 6); this.kick = Math.max(0, this.kick - dt * 7);
+    const { h, f } = this, b = h.b, q = Math.min(1, dt * 5), T = t + this.k * 1.7, dx = me.x - f.x, dz = me.z - f.z, d = Math.hypot(dx, dz), armed = !!this.gun, foe = armed && (S?.foe != null || (f.aims && !S));
+    if (f.walk) { const P = this.root.position, e = Math.min(1, dt * 12); if (Math.hypot(f.x - P.x, f.z - P.z) > 3) P.set(f.x, f.y, f.z); else P.set(P.x + (f.x - P.x) * e, P.y + (f.y - P.y) * e, P.z + (f.z - P.z) * e); }
+    const want = foe && S ? Math.atan2(-(S.x - f.x), -(S.z - f.z)) : f.yaw + (armed && d > 7 && !f.gear && !f.walk && !f.aims ? Math.sin(T * 0.16) * 0.7 : 0); this.yaw += wrap(want - this.yaw) * Math.min(1, dt * (foe ? 7 : f.man ? 6 : f.walk ? 4 : 1.6)); this.root.rotation.y = this.yaw;
+    const off = wrap(Math.atan2(-dx, -dz) - this.yaw), see = !foe && !f.gear && !f.deed && d < 9 && Math.abs(off) < 1.9; this.turn += ((see ? clamp(off, -1.15, 1.15) : 0) - this.turn) * q; this.nod += ((see ? clamp(Math.atan2(me.y - (f.y + 1.62), Math.max(0.6, d)), -0.5, 0.4) : 0) - this.nod) * q; this.ready += ((foe ? 1 : 0) - this.ready) * Math.min(1, dt * 6); this.kick = Math.max(0, this.kick - dt * 7);
     if (this.how === 'lie') return this.lie(T); const A = this.ready, B = 1 - A, still = this.lute || this.how === 'sit' || this.how === 'log'; h.alive(T, armed ? null : 0.07); if (!still) this.stance(dt, T, see && d < 4.5); const free = B * (see ? 0.3 : 1); b.chest.rotation.y = b.chest.rotation.y * B + this.turn * 0.22; b.neck.rotation.y = b.neck.rotation.y * free + this.turn * 0.3; b.head.rotation.y = b.head.rotation.y * free + this.turn * 0.48; b.head.rotation.x += this.nod;
     if (armed && this.off) this.sling(); else if (armed) { // спокійно тримає впоперек грудей, у бою до плеча
       const g = this.gun, R = this.low, U = this.up; g.visible = true; const mix = (i) => R[i] * B + U[i] * A; b.head.rotation.x -= A * 0.12; b.head.rotation.z = -A * 0.14; b.chest.rotation.y -= A * 0.25; g.position.lerpVectors(R[0], U[0], A); g.position.y += Math.sin(T * 1.6) * 0.004; g.position.z += this.kick * 0.025; g.rotation.set(mix(1) + this.kick * 0.03, mix(2), 0, 'YXZ'); this.root.updateMatrixWorld(true); g.position.add(this.root.worldToLocal(b.chest.getWorldPosition(C)).sub(CHEST)); this.hold(); // зброя йде за грудьми
@@ -111,7 +124,13 @@ export class Folk {
   }
   /** Чим зайнятий той, хто стоїть: розмовляє з гравцем, склав руки або переминається; охорона просто дихає. */
   stance(dt, T, talk) {
+    if (this.f.walk) return this.stroll(dt, T);
     const m = (this.moves ??= new Mover()), k = this.k % 5, n = this.gun ? 'idle' : talk ? 'talk' : k === 1 || k === 3 ? 'fold' : k === 4 && Math.sin(T * 0.05) > 0.5 ? 'phone' : 'idle'; m.play(n, dt, { fade: 0.5, start: this.k % 9 * 0.27, rate: 0.9 }).pose(this.h, this.gun ? 0.5 * (1 - this.ready) : 1); if (this.trick && !this.trick.step(this.h, dt)) this.trick = null;
+  }
+  /** Ходить базою: крокує, а на зупинці робить свою справу. */
+  stroll(dt, T) {
+    const f = this.f, m = (this.moves ??= new Mover()), go = f.pace > 0.1, W = go ? null : DEEDS[f.deed]; if (go) m.stroll(f.pace, dt); else if (W?.clip) m.play(W.clip, dt, { span: W.span, loop: !W.span, fade: 0.4, rate: 0.8 }); else m.play('idle', dt, { fade: 0.4, start: this.k % 7 * 0.3 });
+    this.off = !!W; m.pose(this.h, this.gun && !this.off ? 0.7 * (1 - this.ready) : 1); this.hands3 = (this.hands3 ?? 0) + ((W?.hands ? 1 : 0) - (this.hands3 ?? 0)) * Math.min(1, dt * 5); if (this.hands3 > 0.02) this.busy('work', T, this.hands3);
   }
 }
 
@@ -150,7 +169,7 @@ const worn = (z) => Object.values(z.att).map((a) => (a ? itemKey(a) : '')).join(
 export class FolkView {
   constructor(scene, map) {
     this.scene = scene; this.map = new Map(); this.range = 130; this.near = 190; this.next = 0; const L = havensOf(map); // у меню складаємо всіх наперед: перше обличчя рахується довго
-    this.wait = [...L.flatMap((h) => h.folk), ...L.flatMap((h) => Array.from({ length: h.watch.length }, (_, i) => ({ id: `${h.id}-g${i}`, kind: 'guard' }))).filter((f, i, l) => l.findIndex((o) => Folk.guise(o) === Folk.guise(f)) === i), ...Object.entries(OUTFITS).flatMap(([side, l]) => l.map((_, i) => ({ id: `warm${side}${i}`, kind: 'man', look: outfit(side, i) })))].reverse();
+    this.wait = [...L.flatMap((h) => [...h.folk, ...(h.walks ?? []).filter((w) => w.kind !== 'guard').map(({ id, kind, name, armed }) => ({ id, kind, name, armed }))]), ...L.flatMap((h) => Array.from({ length: h.watch.length }, (_, i) => ({ id: `${h.id}-g${i}`, kind: 'guard' }))).filter((f, i, l) => l.findIndex((o) => Folk.guise(o) === Folk.guise(f)) === i), ...Object.entries(OUTFITS).flatMap(([side, l]) => l.map((_, i) => ({ id: `warm${side}${i}`, kind: 'man', look: outfit(side, i) })))].reverse();
   }
   shot(id) { const b = this.map.get(id); if (b) b.kick = 1; }
   toss(id) { this.map.get(id)?.stunt(hurl()); }

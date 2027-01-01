@@ -5,7 +5,9 @@ import { home } from './village.js';
 import { HAVENS, settle } from './haven.js';
 import { placeStores } from './boxes.js';
 import { LOOT } from './config.js';
-import { ZONE, ZONE_PLACES, ZoneTerrain, redness, segDistance, woods, zoneRoads } from './geography.js';
+import { trod } from './walks.js';
+import { cleared } from './perimeter.js';
+import { ZONE, ZONE_PLACES, beyond, ZoneTerrain, redness, segDistance, woods, zoneRoads } from './geography.js';
 import { ZONE_BLOCKS } from './blocks.js';
 import { Colliders } from './physics.js';
 import { fbm, hash2, makeRng } from './rng.js';
@@ -28,18 +30,20 @@ export const LANDMARK = /^(stack|duga:|cooling|ferris|pylon)/; // видно з�
 export class ZoneMap {
   constructor(cfg = ZONE) {
     this.cfg = cfg; this.zone = true; this.places = ZONE_PLACES.map((p) => ({ ...p })); this.roads = zoneRoads(); this.terrain = new ZoneTerrain(cfg, this.places, this.roads); this.plan = makePlan(cfg, this.roads, this.terrain); this.terrain.raise(this.places, this.plan.structs); this.terrain.dent(this.plan); this.terrain.dig(this.plan.structs.filter((s) => DENS[s.type]).map((s) => denOf(s, () => this.terrain.height(s.x, s.z, true))));
-    this.col = new Colliders(this.terrain); this.soft = new Colliders(this.terrain); this.n = cfg.size / cfg.chunk; this.chunks = new Map(); this.breakables = {}; this.lootSpots = {}; this.carSpots = []; this.version = 0; for (const k of LISTS) this[k] = [];
+    this.col = new Colliders(this.terrain); this.soft = new Colliders(this.terrain); this.n = cfg.size / cfg.chunk; this.rows = (cfg.size + (cfg.south ?? 0)) / cfg.chunk; this.chunks = new Map(); this.breakables = {}; this.lootSpots = {}; this.carSpots = []; this.version = 0; for (const k of LISTS) this[k] = [];
     this.bins = new Map(); const bin = (ci) => { if (!this.bins.has(ci)) this.bins.set(ci, { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], mines: [], roads: [], pads: [] }); return this.bins.get(ci); };
     for (const k of ['structs', 'fences', 'props', 'wells', 'cars', 'wrecks', 'mines']) for (const o of this.plan[k]) bin(this.index(o.x, o.z))[k].push(o);
-    for (const r of this.roads) for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], m = r.w + 6, c0 = this.cell(Math.min(a[0], b[0]) - m), c1 = this.cell(Math.max(a[0], b[0]) + m), d0 = this.cell(Math.min(a[1], b[1]) - m), d1 = this.cell(Math.max(a[1], b[1]) + m); for (let z = d0; z <= d1; z++) for (let x = c0; x <= c1; x++) bin(z * this.n + x).roads.push({ a, b, w: r.w, kind: r.kind, r, i }); }
-    for (const p of this.plan.pads) for (let z = this.cell(p.z - p.d - 3); z <= this.cell(p.z + p.d + 3); z++) for (let x = this.cell(p.x - p.w - 3); x <= this.cell(p.x + p.w + 3); x++) bin(z * this.n + x).pads.push(p);
+    for (const r of this.roads) for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], m = r.w + 6, c0 = this.cell(Math.min(a[0], b[0]) - m), c1 = this.cell(Math.max(a[0], b[0]) + m), d0 = this.row(Math.min(a[1], b[1]) - m), d1 = this.row(Math.max(a[1], b[1]) + m); for (let z = d0; z <= d1; z++) for (let x = c0; x <= c1; x++) bin(z * this.n + x).roads.push({ a, b, w: r.w, kind: r.kind, r, i }); }
+    for (const p of this.plan.pads) for (let z = this.row(p.z - p.d - 3); z <= this.row(p.z + p.d + 3); z++) for (let x = this.cell(p.x - p.w - 3); x <= this.cell(p.x + p.w + 3); x++) bin(z * this.n + x).pads.push(p);
     // Тінь будівлі, що заходить на сусідні ділянки: там не ростуть дерева
-    for (const s of this.plan.structs) if (s.w > 60 || s.d > 60) for (let z = this.cell(s.z - s.d / 2); z <= this.cell(s.z + s.d / 2); z++) for (let x = this.cell(s.x - s.w / 2); x <= this.cell(s.x + s.w / 2); x++) (bin(z * this.n + x).shade ??= []).push(s);
+    for (const s of this.plan.structs) if (s.w > 60 || s.d > 60) for (let z = this.row(s.z - s.d / 2); z <= this.row(s.z + s.d / 2); z++) for (let x = this.cell(s.x - s.w / 2); x <= this.cell(s.x + s.w / 2); x++) (bin(z * this.n + x).shade ??= []).push(s);
     // Точки появи: околиці сіл і дороги на краю Зони
     this.spawns = []; const r = makeRng(cfg.seed + 5); for (const p of this.places) if (p.kind === 'village') for (let i = 0; i < 4; i++) { const a = r.range(0, 6.28), x = p.x + Math.cos(a) * (p.r + 60), z = p.z + Math.sin(a) * (p.r + 60); if (this.terrain.at(x, z) > 2 && !this.plan.onRoad(x, z, 2, 2) && !this.plan.taken(x, z, 4, 4)) this.spawns.push({ x, z }); }
   }
   cell(v) { return Math.max(0, Math.min(this.n - 1, Math.floor((v + this.cfg.size / 2) / this.cfg.chunk))); }
-  index(x, z) { return this.cell(z) * this.n + this.cell(x); }
+  /** Рядок ділянок: на південь мапа довша, ніж широка. */
+  row(v) { return Math.max(0, Math.min(this.rows - 1, Math.floor((v + this.cfg.size / 2) / this.cfg.chunk))); }
+  index(x, z) { return this.row(z) * this.n + this.cell(x); }
   chunkAt(x, z) { return this.chunks.get(this.index(x, z)); }
 
   /** Складає ділянку, якщо її ще немає. */
@@ -53,9 +57,9 @@ export class ZoneMap {
   refresh() { if (!this.dirty) return; this.dirty = false; this.version++; const all = [...this.chunks.values()]; for (const k of LISTS) this[k] = all.flatMap((c) => c[k]); }
   /** Тримає ділянки навколо точок: ближні одразу, далекі по budget за виклик. */
   focus(points, budget = 1, far = 2) {
-    const want = []; for (const { x, z } of points) { const cx = this.cell(x), cz = this.cell(z); for (let j = -far; j <= far; j++) for (let i = -far; i <= far; i++) { const X = cx + i, Z = cz + j; if (X < 0 || Z < 0 || X >= this.n || Z >= this.n) continue; const ci = Z * this.n + X; if (!this.chunks.has(ci)) { const o = this.origin(ci), d = Math.max(Math.abs(o.x - x), Math.abs(o.z - z)) - 128; want.push([d, ci]); } } }
+    const want = []; for (const { x, z } of points) { const cx = this.cell(x), cz = this.row(z); for (let j = -far; j <= far; j++) for (let i = -far; i <= far; i++) { const X = cx + i, Z = cz + j; if (X < 0 || Z < 0 || X >= this.n || Z >= this.rows) continue; const ci = Z * this.n + X; if (!this.chunks.has(ci)) { const o = this.origin(ci), d = Math.max(Math.abs(o.x - x), Math.abs(o.z - z)) - 128; want.push([d, ci]); } } }
     want.sort((a, b) => a[0] - b[0]); let n = 0; for (const [d, ci] of want) { if (d > 90 && n >= budget) break; n++; this.load(ci); }
-    if (this.chunks.size > points.length * (far * 2 + 1) ** 2) for (const ci of [...this.chunks.keys()]) { const o = this.origin(ci); if (points.every((p) => Math.abs(this.cell(p.x) - this.cell(o.x)) > far + 1 || Math.abs(this.cell(p.z) - this.cell(o.z)) > far + 1)) this.drop(ci); }
+    if (this.chunks.size > points.length * (far * 2 + 1) ** 2) for (const ci of [...this.chunks.keys()]) { const o = this.origin(ci); if (points.every((p) => Math.abs(this.cell(p.x) - this.cell(o.x)) > far + 1 || Math.abs(this.row(p.z) - this.row(o.z)) > far + 1)) this.drop(ci); }
     this.refresh(); return want.length - n;
   }
   /** Середина ділянки. */
@@ -65,7 +69,7 @@ export class ZoneMap {
   wayAt(x, z) { const ch = this.chunkAt(x, z); return ch ? ch.mask[Math.floor(z - ch.z0) * 256 + Math.floor(x - ch.x0)] : 0; }
   isRoad(x, z) { const ch = this.chunkAt(x, z); if (!ch) return false; return !!ch.mask[Math.floor(z - ch.z0) * 256 + Math.floor(x - ch.x0)]; }
   /** Споруда в точці. Підземелля (deep) знаходиться лише для того, хто справді внизу: y треба передавати, інакше йдеться про поверхню. */
-  buildingAt(x, z, y) { const cx = this.cell(x), cz = this.cell(z); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of this.chunks.get((cz + j) * this.n + cx + i)?.rooms ?? []) { const I = b.inside; if (x >= I.minX && x < I.maxX && z > I.minZ && z < I.maxZ && !(b.deep && !(y < this.terrain.height(x, z) - 1.4))) return b; } return undefined; }
+  buildingAt(x, z, y) { const cx = this.cell(x), cz = this.row(z); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of this.chunks.get((cz + j) * this.n + cx + i)?.rooms ?? []) { const I = b.inside; if (x >= I.minX && x < I.maxX && z > I.minZ && z < I.maxZ && !(b.deep && !(y < this.terrain.height(x, z) - 1.4))) return b; } return undefined; }
 
   build(ci) {
     const O = this.origin(ci), T = this.terrain, bin = this.bins.get(ci) ?? { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], mines: [], roads: [], pads: [] }, x0 = O.x - 128, z0 = O.z - 128, rng = makeRng(Math.floor(hash2(ci, 7, this.cfg.seed) * 2 ** 31));
@@ -91,7 +95,7 @@ export class ZoneMap {
     for (const [a, b] of this.plan.wires) if (a.live && ch.props.includes(a.live)) ch.wires.push([a.live, b.live && ch.props.includes(b.live) ? b.live : { x: b.x, y: T.height(b.x, b.z), z: b.z, rot: b.rot }]);
 
     // Рослини: сітка зі зсувом, густота від шуму
-    const shade = [...bin.structs, ...bin.shade ?? []], built = (x, z, m) => bin.pads.some((p) => Math.abs(p.x - x) < p.w && Math.abs(p.z - z) < p.d && hash2(x, z, 5) > 0.12) || shade.some((s) => Math.abs(s.x - x) < s.w / 2 + m && Math.abs(s.z - z) < s.d / 2 + m), town = this.places.filter((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 190), roadNear = (x, z, m) => bin.roads.some((r) => segDistance(x, z, r.a, r.b) < r.w + m);
+    const shade = [...bin.structs, ...bin.shade ?? []], built = (x, z, m) => bin.pads.some((p) => Math.abs(p.x - x) < p.w && Math.abs(p.z - z) < p.d && hash2(x, z, 5) > 0.12) || shade.some((s) => Math.abs(s.x - x) < s.w / 2 + m && Math.abs(s.z - z) < s.d / 2 + m) || cleared(x, z) || bases.some((p) => Math.abs(x - p.x) < 107 && Math.abs(z - p.z) < 86 && hash2(x, z, 78) > 0.2) || paths.some((h) => trod(h, x, z)), bases = this.places.filter((p) => p.kind === 'base' && Math.hypot(p.x - O.x, p.z - O.z) < 330), paths = HAVENS.filter((h) => h.walks && Math.abs(h.x - O.x) < 128 + h.r && Math.abs(h.z - O.z) < 128 + h.r), town = this.places.filter((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 190), roadNear = (x, z, m) => bin.roads.some((r) => segDistance(x, z, r.a, r.b) < r.w + m);
     const inTown = (x, z) => town.some((p) => !['redforest', 'cabin'].includes(p.kind) && (p.flat ? Math.abs(x - p.x) < p.flat[0] && Math.abs(z - p.z) < p.flat[1] : Math.hypot(x - p.x, z - p.z) < p.r)), plant = (list, o) => { list.push(o); return o; };
     const G = 48, cell = 256 / G; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
       const x = x0 + (i + rng.next()) * cell, z = z0 + (j + rng.next()) * cell, roll = rng.next(), kind = rng.next(), size = rng.range(0.8, 1.45), rot = rng.range(0, 6.28), y = T.height(x, z); if (y < 1.9) continue;
@@ -109,7 +113,7 @@ export class ZoneMap {
     placeOrchard(here, (x, z, r) => ch.cols.filter((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : c.minX < x + r && c.maxX > x - r && c.minZ < z + r && c.maxZ > z - r)), (c) => ch.cols.push(c));
     ch.breakables = makeBreakables(ch, (c) => ch.softs.push(c), ch.base); ch.cols.push(...nailUp(ch.buildings), ...doorCols(ch.breakables)); sowWild(here); adopt(ch.breakables, ch.trees, ch.bushes, ch.base); ch.panes = ch.breakables.filter((o) => o.flat); ch.rooms = ch.buildings.filter((b) => b.inside); ch.ladders = ch.buildings.flatMap((b) => b.ladders);
     ch.lootSpots = []; for (const b of ch.buildings) for (const l of b.loot) ch.lootSpots.push({ ...l, chance: LOOT.zoneChance }); ch.spots = ch.rooms.flatMap((b) => b.spots ?? []);
-    const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1, camp: 2, factory: 6, lab: 7, army: 8 }[P.kind] ?? 1 : bin.roads.length ? 1.2 : 0.4; ch.place = P?.kind ?? null;
+    const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1, base: 0, camp: 2, factory: 6, lab: 7, army: 8 }[P.kind] ?? 1 : bin.roads.length ? 1.2 : 0.4; ch.place = P?.kind ?? null; ch.out = beyond(O.x, O.z, 100); if (ch.out) ch.danger = 0;
     const reach = HAVENS.filter((h) => Math.abs(h.x - O.x) < 128 + h.r && Math.abs(h.z - O.z) < 128 + h.r), mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256, room = (x, z) => Math.abs(x - O.x) < 125 && Math.abs(z - O.z) < 125, lane = (x, z) => bin.roads.some((r) => segDistance(x, z, r.a, r.b) < r.w / 2 + 1); ch.folk = []; ch.banks = [];
     if (reach.length) Object.assign(ch, settle({ buildings: ch.buildings, terrain: T, isRoad: here.isRoad, mine, room, lane, near: (x, z, r) => ch.cols.filter((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : c.minX < x + r && c.maxX > x - r && c.minZ < z + r && c.maxZ > z - r)), add: (c) => ch.cols.push(c), prop: (o) => ch.props.push(o) }, reach)); // останнє: номери вже роздано
     // Бездоріжжя: каміння, пеньки й повалені дерева. Номерів не мають, тож стають після всього

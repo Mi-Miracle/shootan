@@ -46,6 +46,7 @@ export function slab(b, w, d, y, stairs, th = 0.2, mat = 'concrete', e = 0) {
   for (const sx of stairs) { const a = sx - S.half; b.box((cur + a) / 2, y - th, (back + Z) / 2, a - cur, th, Z - back, mat); b.box(sx, y - th, d / 2 - (S.land + e) / 2, S.half * 2, th, S.land - e, mat); cur = sx + S.half; }
   b.box((cur + X) / 2, y - th, (back + Z) / 2, X - cur, th, Z - back, mat);
 }
+export { base as ground };
 function base(b, w, d, floor = 'concrete') {
   b.b.w = w; b.b.d = d; b.b.slim = true; b.box(0, -1.9, 0, w + 0.3, 2, d + 0.3, floor);
   const [ax, az] = b.rotXZ(-w / 2, -d / 2), [bx, bz] = b.rotXZ(w / 2, d / 2); b.b.inside = { minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) }; b.b.spots = [];
@@ -113,7 +114,7 @@ export function panel(b, rng, { floors = 5, sections = 3, mat = 'panel', slogan 
 }
 const USE = {
   school: ['school', ['classroom', 'classroom', 'classroom', 'classroom', 'library', 'office', 'gym']], kinder: ['school', ['cotroom', 'cotroom', 'playroom', 'playroom', 'canteen']], hospital: ['medical', ['ward', 'ward', 'ward', 'surgery', 'office', 'lab']],
-  hotel: ['home', ['hotel', 'hotel', 'hotel', 'hotel', 'office']], office: ['office', ['office', 'office', 'office', 'office', 'control', 'canteen']], barracks: ['military', ['dorm', 'dorm', 'dorm', 'armory', 'canteen', 'office']], lab: ['military', ['lab', 'lab', 'control', 'office', 'surgery', 'armory']],
+  post: ['military', ['dorm', 'office', 'armory', 'canteen']], hotel: ['home', ['hotel', 'hotel', 'hotel', 'hotel', 'office']], office: ['office', ['office', 'office', 'office', 'office', 'control', 'canteen']], barracks: ['military', ['dorm', 'dorm', 'dorm', 'armory', 'canteen', 'office']], lab: ['military', ['lab', 'lab', 'control', 'office', 'surgery', 'armory']],
 };
 /** Громадська будівля: коридор посередині, кімнати обабіч. use: ключ з USE. */
 export function hall(b, rng, { floors = 3, bays = 7, mat = 'plasterY', use = 'office' }) {

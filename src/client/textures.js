@@ -77,6 +77,7 @@ const painters = {
 };
 
 const DEFS = {
+  freshW: [painters.plaster('#dcdad2'), 3], freshG: [painters.plaster('#a9ab8c'), 3], // щойно пофарбоване: стоїть лише там, де живуть, тому не старіє
   plasterW: [painters.plaster('#cfc8b8'), 3], plasterY: [painters.plaster('#c9ae74'), 3], plasterB: [painters.plaster('#8fa3a6'), 3],
   brick: [painters.brick([158, 82, 60]), 2], wood: [painters.planks('#7d6248', 'rgba(20,12,6,.7)'), 1.6], floor: [painters.planks('#7a5b3c', 'rgba(20,12,6,.6)'), 1.8],
   concrete: [painters.plaster('#9a9a94'), 3], ceil: [painters.flat('#b0a998'), 2], dirt: [painters.flat('#6d573e', 40), 3],

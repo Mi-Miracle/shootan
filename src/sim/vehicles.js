@@ -479,7 +479,7 @@ export function stepCar(world, v, dt) {
       const hit = strike(v, ax - nx * r - v.x, az - nz * r - v.z, nx, nz, 0.15, o, bx + nx * q - o.x, bz + nz * q - o.z); if (hit > 2.5) { blow(hit, ax - nx * r, az - nz * r, 0.7, 'metal'); jolt(world, o, p); o.hp = Math.max(0, o.hp - (hit - 2.5) * 2 / sturdy(o)); crumple(world, v, ax - nx * r, az - nz * r, nx, nz, hit * 0.8, 'metal', 0.5); crumple(world, o, bx + nx * q, bz + nz * q, -nx, -nz, hit * 0.8, 'metal', 0.5); }
     }
   }
-  const edge = T.half - 14; v.x = lim(v.x, edge); v.z = lim(v.z, edge);
+  const edge = T.half - 14; v.x = lim(v.x, edge); v.z = Math.max(-edge, Math.min((T.south ?? T.half) - 14, v.z));
 
   fx = -Math.sin(v.yaw); fz = -Math.cos(v.yaw); v.speed = v.vx * fx + v.vz * fz; v.spin += v.speed / d.wheelR * dt;
   v.rest = !p && Math.hypot(v.vx, v.vz) < (hand ? 0.06 : 0.015) && Math.abs(v.vy) + Math.abs(v.pv) + Math.abs(v.rv) + Math.abs(v.w) < 0.05 ? (v.rest ?? 0) + dt : 0; v.settled = v.rest > 0.5;

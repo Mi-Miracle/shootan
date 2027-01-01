@@ -2,7 +2,8 @@ import { snowy } from './season.js';
 import * as THREE from 'three';
 import { fbm, hash2, lerp, noise2, smoothstep } from '../sim/rng.js';
 import { dentAt } from '../sim/offroad.js';
-import { redness, segDistance, woods } from '../sim/geography.js';
+import { PERIMETER, redness, segDistance, woods } from '../sim/geography.js';
+import { cleared, wallLine } from '../sim/perimeter.js';
 import { ZONE_BLOCKS } from '../sim/blocks.js';
 import { Builder } from '../sim/worldgen.js';
 import { LANDMARK } from '../sim/zone.js';
@@ -33,7 +34,7 @@ function distant(m, k = 1, gate = null) {
   const old = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? '';
   m.onBeforeCompile = (s, r) => {
     old?.call(m, s, r); if (k < 1) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1. - exp(-fogDensity * fogDensity * ${(k * k).toFixed(4)} * vFogDepth * vFogDepth));`);
-    if (gate) { s.uniforms.uDone = gate.map; const at = { vertex: 'vec2 gw = (modelMatrix * vec4(transformed, 1.)).xz;', instance: 'vec2 gw = instanceMatrix[3].xz;', attribute: 'vec2 gw = aAt;' }[gate.by]; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vG; ${gate.by === 'attribute' ? 'attribute vec2 aAt;' : ''}`).replace('#include <project_vertex>', `${at} vG = gw / ${gate.size.toFixed(1)} + .5;\n#include <project_vertex>`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D uDone;').replace('void main() {', 'void main() {\nif (texture2D(uDone, vG).r > .5) discard;'); }
+    if (gate) { s.uniforms.uDone = gate.map; const at = { vertex: 'vec2 gw = (modelMatrix * vec4(transformed, 1.)).xz;', instance: 'vec2 gw = instanceMatrix[3].xz;', attribute: 'vec2 gw = aAt;' }[gate.by]; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vG; ${gate.by === 'attribute' ? 'attribute vec2 aAt;' : ''}`).replace('#include <project_vertex>', `${at} vG = (gw + ${(gate.size / 2).toFixed(1)}) / vec2(${gate.size.toFixed(1)}, ${gate.deep.toFixed(1)});\n#include <project_vertex>`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D uDone;').replace('void main() {', 'void main() {\nif (vG.y < 1. && texture2D(uDone, vG).r > .5) discard;'); }
   };
   m.customProgramCacheKey = () => `${key}|far${k}|${gate?.by}`; return m;
 }
@@ -54,19 +55,19 @@ function matOf(kind) { const G = plantGeo.kit(); plantGeo(kind); return [G.bark,
 const facadeTexture = () => { const t = new THREE.CanvasTexture(shadeCanvas(128, (g, n) => { g.fillStyle = '#b3b1a6'; g.fillRect(0, 0, n, n); g.fillStyle = 'rgba(60,58,52,.5)'; g.fillRect(0, 0, n, 3); g.fillRect(0, 0, 3, n); g.fillStyle = '#2a3138'; g.fillRect(n * 0.26, n * 0.24, n * 0.48, n * 0.44); })); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 export function buildZone(map, scene, renderer, sky) {
-  const time = { value: 0 }, T = map.terrain, half = map.cfg.size / 2, N = map.n, patches = new Map(), cards = bakeCards(renderer); sky.haze = 0.0016;
-  const flag = new Uint8Array(N * N), done = new THREE.DataTexture(flag, N, N, THREE.RedFormat); done.needsUpdate = true; const gate = (by) => ({ by, map: { value: done }, size: map.cfg.size });
+  const time = { value: 0 }, T = map.terrain, half = map.cfg.size / 2, south = T.south, N = map.n, rows = map.rows, patches = new Map(), cards = bakeCards(renderer); sky.haze = 0.0016;
+  const flag = new Uint8Array(N * rows), done = new THREE.DataTexture(flag, N, rows, THREE.RedFormat); done.unpackAlignment = 1; done.needsUpdate = true; const gate = (by) => ({ by, map: { value: done }, size: map.cfg.size, deep: T.deep });
 
   // ---------- далека земля: сітка 47 м на всю Зону, щоб пагорби здалеку мали ту саму форму, що й зблизька ----------
-  const FN = 513, FS = map.cfg.size / (FN - 1), far = T.rough(FN); { // великі річки й озеро теж тут, дрібниці ні
-    const pos = new Float32Array(FN * FN * 3), col = new Float32Array(FN * FN * 3), idx = []; for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const k = j * FN + i, x = i * FS - half, z = j * FS - half, h = far[k]; pos.set([x, h - 0.7, z], k * 3); const a = i < FN - 1 ? far[k + 1] - h : 0, b = j < FN - 1 ? far[k + FN] - h : 0; groundColor(x, z, h, Math.hypot(a, b) / FS * 1.3, col, k * 3); const w = woods(x, z) * 0.35; for (let c = 0; c < 3; c++) col[k * 3 + c] *= 0.86 - w; if (i < FN - 1 && j < FN - 1) idx.push(k, k + FN, k + 1, k + 1, k + FN, k + FN + 1); }
+  const FN = 513, FS = map.cfg.size / (FN - 1), FM = FN + Math.ceil(map.cfg.south / FS / 64) * 64, far = T.rough(FN, FM - FN); { // великі річки й озеро теж тут, дрібниці ні
+    const pos = new Float32Array(FN * FM * 3), col = new Float32Array(FN * FM * 3), idx = []; for (let j = 0; j < FM; j++) for (let i = 0; i < FN; i++) { const k = j * FN + i, x = i * FS - half, z = j * FS - half, h = far[k]; pos.set([x, h - 0.7, z], k * 3); const a = i < FN - 1 ? far[k + 1] - h : 0, b = j < FM - 1 ? far[k + FN] - h : 0; groundColor(x, z, h, Math.hypot(a, b) / FS * 1.3, col, k * 3); const w = woods(x, z) * 0.35; for (let c = 0; c < 3; c++) col[k * 3 + c] *= 0.86 - w; if (i < FN - 1 && j < FM - 1) idx.push(k, k + FN, k + 1, k + 1, k + FN, k + FN + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const mat = distant(snowy(new THREE.MeshLambertMaterial({ vertexColors: true }), { ground: true, far: true }), 1, gate('vertex')), Q = 64;
-    for (let J = 0; J < FN - 1; J += Q) for (let I = 0; I < FN - 1; I += Q) { // квадрати по 3 км: те, що за спиною, відеокарта не чіпає
+    for (let J = 0; J < FM - 1; J += Q) for (let I = 0; I < FN - 1; I += Q) { // квадрати по 3 км: те, що за спиною, відеокарта не чіпає
       const part = new THREE.BufferGeometry(), own = [], box = new THREE.Box3(), v = new THREE.Vector3(); for (let j = J; j < J + Q; j++) { const o = (j * (FN - 1) + I) * 6; own.push(...idx.slice(o, o + Q * 6)); } for (const k of ['position', 'normal', 'color']) part.setAttribute(k, g.attributes[k]); part.setIndex(own);
       for (const k of own) box.expandByPoint(v.fromArray(pos, k * 3)); part.boundingBox = box; part.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); scene.add(new THREE.Mesh(part, mat));
     }
   }
-  const farHeight = (x, z) => { const X = Math.min(FN - 1.001, Math.max(0, (x + half) / FS)), Z = Math.min(FN - 1.001, Math.max(0, (z + half) / FS)), i = X | 0, j = Z | 0, fx = X - i, fz = Z - j, k = j * FN + i; return lerp(lerp(far[k], far[k + 1], fx), lerp(far[k + FN], far[k + FN + 1], fx), fz); };
+  const farHeight = (x, z) => { const X = Math.min(FN - 1.001, Math.max(0, (x + half) / FS)), Z = Math.min(FM - 1.001, Math.max(0, (z + half) / FS)), i = X | 0, j = Z | 0, fx = X - i, fz = Z - j, k = j * FN + i; return lerp(lerp(far[k], far[k + 1], fx), lerp(far[k + FN], far[k + FN + 1], fx), fz); };
 
   // ---------- далекий ліс ----------
   const tufts = Object.fromEntries(Object.entries(cards).map(([kind, { geo, mat }]) => { const g = mergeGeometries([[0, 0, 1.15], [6.5, 3, 1], [-5, 5.5, 1.25], [1, -7, 1.05]].map(([x, z, s], i) => geo.clone().rotateY(i * 0.7).scale(s, s, s).translate(x, 0, z))), m = distant(snowy(mat.clone(), { leaf: 'tree', far: true }), 1, gate('instance')); m.map = mat.map; const im = new THREE.InstancedMesh(g, m, TUFTS); im.count = 0; im.frustumCulled = false; scene.add(im); return [kind, im]; }));
@@ -74,7 +75,7 @@ export function buildZone(map, scene, renderer, sky) {
   const forest = (cx, cz) => { // ближні клітинки відкидає шейдер, коли ділянку вже складено
     const key = `${Math.round(cx / 128)}|${Math.round(cz / 128)}`; if (key === forestAt) return; forestAt = key; const n = { pine: 0, birch: 0, red: 0 }, near = town.filter((p) => Math.hypot(p.x - cx, p.z - cz) < p.r + SPAN), i0 = Math.floor((cx - SPAN) / STEP), i1 = Math.ceil((cx + SPAN) / STEP), j0 = Math.floor((cz - SPAN) / STEP), j1 = Math.ceil((cz + SPAN) / STEP);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const h = hash2(i, j, 91), x = (i + h) * STEP, z = (j + hash2(i, j, 92)) * STEP, d = Math.hypot(x - cx, z - cz); if (d > SPAN || d < 300 || Math.abs(x) > half || Math.abs(z) > half) continue; const inside = near.some((p) => Math.hypot(p.x - x, p.z - z) < p.r); if (hash2(i, j, 93) > (inside ? 0.06 : woods(x, z) * 0.95)) continue;
+      const h = hash2(i, j, 91), x = (i + h) * STEP, z = (j + hash2(i, j, 92)) * STEP, d = Math.hypot(x - cx, z - cz); if (d > SPAN || d < 300 || Math.abs(x) > half || z < -half || z > south || cleared(x, z)) continue; const inside = near.some((p) => Math.hypot(p.x - x, p.z - z) < p.r); if (hash2(i, j, 93) > (inside ? 0.06 : woods(x, z) * 0.95)) continue;
       const y = farHeight(x, z); if (y < 2) continue; const red = redness(x, z) > 0.5, kind = red ? 'red' : fbm(x / 260, z / 260, map.cfg.seed + 77, 2) > 0.56 ? 'birch' : 'pine', im = tufts[kind], a = h * 6.28, s = 1.05 + hash2(i, j, 94) * 0.45, c = Math.cos(a) * s, q = Math.sin(a) * s; if (n[kind] < TUFTS) im.instanceMatrix.array.set([c, 0, -q, 0, 0, s, 0, 0, q, 0, c, 0, x, y - 0.9, z, 1], n[kind]++ * 16);
     }
     for (const k of Object.keys(n)) { tufts[k].count = n[k]; tufts[k].instanceMatrix.needsUpdate = true; }
@@ -90,6 +91,7 @@ export function buildZone(map, scene, renderer, sky) {
       else if (s.type === 'panel' || (s.type === 'hall' && s.h > 8)) cube(s.x - s.w / 2 + 0.6, y - 1, s.z - s.d / 2 + 1, s.x + s.w / 2 - 0.6, y + s.h, s.z + s.d / 2 - 1, s.type === 'panel' ? [1, 1, 1] : (TINT[s.opt.mat] ?? TINT.panel).map((v) => v * 1.7), true, at);
       else if (['culture', 'store', 'pool', 'works', 'church', 'firehouse', 'stand', 'hangar'].includes(s.type)) cube(s.x - s.w / 2 + 1, y - 1, s.z - s.d / 2 + 1, s.x + s.w / 2 - 1, y + (s.type === 'church' ? 9 : s.type === 'firehouse' ? 6 : s.h || 6), s.z + s.d / 2 - 1, s.type === 'works' || s.type === 'firehouse' ? TINT.brick : TINT.plasterW, false, at);
     }
+    for (const o of wallLine(32)) { const e = o.len / 2, [hx, hz] = o.axis === 'x' ? [e, 0.45] : [0.45, e], y = T.at(o.x, o.z), k = 0.92 + hash2(o.x, o.z, 7) * 0.16; cube(o.x - hx, y - 3, o.z - hz, o.x + hx, Math.max(y, 0.5) + PERIMETER.high, o.z + hz, TINT.concrete.map((v) => v * k), false, [o.x, o.z]); } // велика стіна видна здалеку
     for (const [list, tex] of [[win, facadeTexture()], [plain, null]]) if (list.length) { const m = new THREE.Mesh(mergeGeometries(list), distant(snowy(new THREE.MeshLambertMaterial({ vertexColors: true, map: tex }), { far: true }), 0.5, gate('attribute'))); m.frustumCulled = false; scene.add(m); }
     // Орієнтири не міняються ні зблизька, ні здалеку
     const farMats = propMats.map((m) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return distant(c, 0.42); }), sets = new Map();

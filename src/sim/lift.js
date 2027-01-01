@@ -24,7 +24,7 @@ export function lift(world, data) {
   }
   // Номери: порівнюємо ту саму ділянку на давній і на теперішній землі
   const cells = new Map(), names = (l) => l.map((o) => `${o.kind ?? o.table ?? ''}|${o.x.toFixed(2)}|${o.z.toFixed(2)}`), cell = (id) => {
-    const ci = Math.floor(id / STEP); if (cells.has(ci)) return cells.get(ci); if (ci < 0 || ci >= map.n * map.n) return null; if (!shifts(map, ci)) { cells.set(ci, null); return null; } const live = map.plan.props.filter((p) => map.index(p.x, p.z) === ci).map((p) => [p, p.live]), pick = (c) => [names(c.breakables), names(c.lootSpots)], old = T.flat(() => pick(map.build(ci))), now = pick(map.chunks.get(ci) ?? map.build(ci)); for (const [p, l] of live) p.live = l;
+    const ci = Math.floor(id / STEP); if (cells.has(ci)) return cells.get(ci); if (ci < 0 || ci >= map.n * map.rows) return null; if (!shifts(map, ci)) { cells.set(ci, null); return null; } const live = map.plan.props.filter((p) => map.index(p.x, p.z) === ci).map((p) => [p, p.live]), pick = (c) => [names(c.breakables), names(c.lootSpots)], old = T.flat(() => pick(map.build(ci))), now = pick(map.chunks.get(ci) ?? map.build(ci)); for (const [p, l] of live) p.live = l;
     const links = old.map((l, i) => { if (l.length === now[i].length && l.every((k, j) => k === now[i][j])) return null; const at = new Map(); now[i].forEach((k, j) => { if (!at.has(k)) at.set(k, []); at.get(k).push(j); }); return l.map((k) => at.get(k)?.shift() ?? -1); }); cells.set(ci, links); return links;
   };
   const moved = (id, i) => { const l = cell(id)?.[i]; if (!l) return id; const j = l[id % STEP] ?? -1; return j < 0 ? null : Math.floor(id / STEP) * STEP + j; };

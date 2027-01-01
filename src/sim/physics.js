@@ -35,8 +35,8 @@ export class Colliders {
   move(b, r, h, step, gravity, dt) {
     const near = this.near(b.x, b.z, r + 1);
     b.x += b.vx * dt; b.z += b.vz * dt;
-    const lim = this.terrain.half - 12;
-    b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(lim, b.z));
+    const lim = this.terrain.half - 12, far = (this.terrain.south ?? this.terrain.half) - 12;
+    b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(far, b.z));
 
     for (let pass = 0; pass < 2; pass++) for (const c of near) {
       if (c.maxY <= b.y + step || c.minY >= b.y + h) continue;

@@ -29,7 +29,7 @@ const have = (w, p, id, n = 1, more = {}) => { const it = w.make(id, n, more); w
 const deal = (w, p, id, sell, buy = []) => { w.drainEvents(); w.action(1, { type: 'trade', with: id, sell: sell.map((it) => ({ uid: it.uid, n: it.count })), buy }); return w.drainEvents().find((e) => e.type === 'traded'); };
 
 test('У селищі всі на місцях: торговець у підвалі, решта по хатах, до кожного можна підійти', () => {
-  fresh(); assert.equal(HAVENS.length, 1); const here = map.folk.filter((f) => f.haven === H.id);
+  fresh(); assert.deepEqual(HAVENS.map((h) => h.id), ['novice', 'kpp', 'science', 'army']); const here = map.folk.filter((f) => f.haven === H.id);
   for (const o of H.folk) {
     const f = here.find((q) => q.id === o.id); assert.ok(f, `немає ${o.id}`); assert.equal(havenAt(map, f.x, f.z), H, f.id); if (f.pose === 'lie') continue; const l = f.pose === 'sit' ? 1.9 : 1.6;
     const ok = [0, 0.5, -0.5, 1, -1, 1.6, -1.6].some((a) => { const x = f.x - Math.sin(f.yaw + a) * l, z = f.z - Math.cos(f.yaw + a) * l; return !map.col.near(x, z, 0.3).some((c) => c.maxY > f.y + 0.6 && c.minY < f.y + 1.6 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 0.3 : x > c.minX - 0.3 && x < c.maxX + 0.3 && z > c.minZ - 0.3 && z < c.maxZ + 0.3)); }); assert.ok(ok, `до ${f.id} не підійти`);

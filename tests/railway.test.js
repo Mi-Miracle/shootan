@@ -14,7 +14,7 @@ const by = (w, p, t, side = 6) => { const c = carsOf(map, t)[0], x = c.x + Math.
 test('Колія: відрізки не перетинаються, біля кожної зупинки поміст, що не стоїть на рейках', () => {
   const spans = LINES.map((l) => l.stops.map(([x, z]) => K.near(x, z))); for (const [i, s] of spans.entries()) { assert.ok(s[0] < s[1] && s[1] < s[2]); if (i) assert.ok(s[0] - spans[i - 1][2] > 60, `${LINES[i].id}`); }
   const l = map.plan.structs.filter((s) => s.type === 'halt'); assert.equal(l.length, 12, 'помости'); for (const s of l) { let d = Infinity; for (let q = K.near(s.x, s.z) - 60, e = q + 120; q < e; q += 1) { const [x, z] = K.at(q); d = Math.min(d, Math.hypot(Math.max(0, Math.abs(x - s.x) - s.w / 2), Math.max(0, Math.abs(z - s.z) - s.d / 2))); } assert.ok(d > 1.5 && d < 5, `поміст ${s.x} ${s.z}: ${d}`); }
-  for (const s of map.plan.structs) if (s.type !== 'bridge' && s.type !== 'wagon') { const k = K.near(s.x, s.z), [x, z] = K.at(k); assert.ok(Math.abs(x - s.x) > s.w / 2 || Math.abs(z - s.z) > s.d / 2, `${s.type} на колії`); }
+  for (const s of map.plan.structs) if (!['bridge', 'wagon', 'greatwall', 'slabgate'].includes(s.type)) { const k = K.near(s.x, s.z), [x, z] = K.at(k); assert.ok(Math.abs(x - s.x) > s.w / 2 || Math.abs(z - s.z) > s.d / 2, `${s.type} на колії`); }
 });
 test('Поїзди ходять між зупинками самі, з екіпажем поблизу й без нього вдалині', () => {
   const [w, p] = fresh(); w.step(); assert.equal(w.trains.length, 4); const t = w.trains.find((q) => q.line === 'mid'), s0 = w.trains.map((q) => q.s); for (const q of w.trains) q.wait = 0; run(w, 60); for (const [i, q] of w.trains.entries()) assert.ok(Math.abs(q.s - s0[i]) > 300, `${q.line} ${q.s - s0[i]}`);

@@ -30,7 +30,7 @@ function at(S, id, stand) { const T = R.things[id], W = R.windows[id], c = T ? m
 
 test('Чумак: топ, лебідка, власний малюнок, чотири в Зоні в кінці списку', () => {
   const V = VEHICLES.chumak; assert.equal(V.cls, 4); assert.ok(V.remote && V.house && ARTS.milky); const looks = new Set(); for (let uid = 1; uid < 30; uid++) looks.add(lookOf({ type: 'chumak', uid, color: uid * 0.034 % 1 }).art); assert.ok(looks.has('milky'));
-  const cars = new ZoneMap().plan.cars, l = cars.filter((c) => c.type === 'chumak'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-4), l); assert.equal(RACKS.chumak.length, 3); assert.equal(Object.keys(GUNRACKS.chumak).length, 3); for (const [s] of RACKS.chumak) assert.ok(rackFits('chumak', s, ITEMS.woodchest), s);
+  const cars = new ZoneMap().plan.cars.filter((c) => c.z < 11664), l = cars.filter((c) => c.type === 'chumak'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-4), l); assert.equal(RACKS.chumak.length, 3); assert.equal(Object.keys(GUNRACKS.chumak).length, 3); for (const [s] of RACKS.chumak) assert.ok(rackFits('chumak', s, ITEMS.woodchest), s);
 });
 test('Нерухоме в будці не налазить одне на одне, прохід вільний', () => {
   const l = Object.entries(R.things).filter(([, T]) => T.solid || T.store); for (const [a, A] of l) for (const [b, B] of l) if (a < b) assert.ok([0, 2, 4].some((k) => A.box[k + 1] <= B.box[k] + 1e-6 || B.box[k + 1] <= A.box[k] + 1e-6), `${a} і ${b}`); for (const [n, T] of l) assert.ok(T.box[0] >= -R.x - 1e-6 && T.box[1] <= R.x + 1e-6 && T.box[4] >= R.z0 - 1e-6 && T.box[5] <= R.z1 + 1e-6 && T.box[3] <= R.ceil - R.floor, n);

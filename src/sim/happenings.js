@@ -1,3 +1,4 @@
+import { beyond } from './geography.js';
 import { makeAnimal } from './animals.js';
 import { explode, pourFire } from './blasts.js';
 import { fill } from './boxes.js';
@@ -50,7 +51,7 @@ export function site(world, p, K = {}) {
   const r = world.rng, m = world.map, T = m.terrain, [lo, hi] = K.close ? HAPPEN.close : HAPPEN.far;
   for (let i = 0; i < 160; i++) {
     const a = r.range(0, TAU), d = r.range(lo, hi), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (m.chunkAt && !m.chunkAt(x, z)) continue;
-    if (T.height(x, z) < 1.7 || T.slope(x, z) > 0.32 || havenAt(m, x, z, HAPPEN.haven) || !farFromHome(world, x, z, HAPPEN.home) || buildingAt(world, x, z) || !world.farFromPlayers(x, z, lo * 0.8)) continue; let rot = r.range(0, TAU);
+    if (T.height(x, z) < 1.7 || (m.zone && beyond(x, z, -8)) || T.slope(x, z) > 0.32 || havenAt(m, x, z, HAPPEN.haven) || !farFromHome(world, x, z, HAPPEN.home) || buildingAt(world, x, z) || !world.farFromPlayers(x, z, lo * 0.8)) continue; let rot = r.range(0, TAU);
     if (K.road) { const best = Array.from({ length: 16 }, (_, k) => k * Math.PI / 16).find((q) => [-13, -7, 0, 7, 13].every((l) => m.isRoad(x + Math.sin(q) * l, z + Math.cos(q) * l) && clearAt(world, x + Math.sin(q) * l, z + Math.cos(q) * l, 1.6))); if (best === undefined) continue; rot = best; } else if (m.isRoad(x, z) || !clearAt(world, x, z, i < 110 ? 5 : 2.6)) continue;
     return { x, y: T.height(x, z), z, rot };
   }

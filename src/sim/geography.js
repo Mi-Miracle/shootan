@@ -6,7 +6,12 @@ import { Relief } from './relief.js';
  * Зона відчуження в масштабі 1:1. Початок координат: 51.325° пн. ш., 30.15° сх. д.; x на схід, z на південь, метри.
  * Положення місць близькі до справжніх, вулиці спрощено до сітки (стіни в грі паралельні осям).
  */
-export const ZONE = { seed: 1986, size: 24064, chunk: 256, zone: true };
+/* size: сторона квадрата самої Зони; south: смуга за периметром на півдні (КПП «Дитятки» й бази). Стовпців ділянок стільки ж, рядків більше, тому номери старих ділянок ті самі. */
+export const ZONE = { seed: 1986, size: 24064, south: 1536, chunk: 256, zone: true };
+/** Периметр: wall бетонна стіна заввишки high (п'ять поверхів), fence звичайний паркан із плит назовні від неї; side: відстань від середини мапи на заході, сході й півночі, south: z на півдні, по обидва боки КПП «Дитятки». gate: середина головних воріт. Споруди: perimeter.js. */
+export const PERIMETER = { high: 16, thick: 1.1, wall: { side: 11972, south: 11664 }, fence: { side: 11996, south: 11772 }, yard: [-1152, -1004] };
+/** Чи точка за великою стіною, на «великій землі». */
+export const beyond = (x, z, m = 0) => z > PERIMETER.wall.south + m || z < -PERIMETER.wall.side - m || Math.abs(x) > PERIMETER.wall.side + m;
 export const PRIPYAT = [-6470, -8840], NPP = [-3554, -7150], TOWN = [5000, 5415], DUGA = [-6050, 2330], CHB2 = [-5500, 1850], YANIV = [-7000, -7480], TOWERS = [-2184, -6183];
 
 /** Ревуни: щогли із сиренами в серці Зони. Виють перед загравою (storm.js), чути їх по всій мапі (howl в audio.js). */
@@ -46,6 +51,8 @@ export const ZONE_PLACES = [
   { name: 'Тінистий яр (Темна долина)', kind: 'factory', plan: 'darkv', x: 6300, z: -3200, r: 140, flat: [136, 115, 11.5] },
   { name: 'Стара заводь (Затон)', kind: 'camp', plan: 'zaton', x: 440, z: -4000, r: 130, flat: [125, 105, 3.2] },
   { name: 'Завод «Сатурн» (Юпітер)', kind: 'factory', plan: 'jup', x: -9700, z: 2900, r: 175, flat: [172, 132, 9.5] },
+  // За периметром: late означає, що рельєф і план решти мапи їх не помічають
+  { name: 'Дитятки-3 (наукова база)', kind: 'base', base: 'science', late: true, x: -800, z: 12770, r: 104, flat: [100, 84, 9.5] }, { name: 'Дитятки-4 (військова база)', kind: 'base', base: 'army', late: true, x: -1720, z: 12770, r: 112, flat: [108, 92, 9.5] },
   { name: 'Колгосп «Полісся»', kind: 'farm', x: -7700, z: 6050, r: 60 },
   { name: 'Ферма', kind: 'farm', x: 3000, z: 7350, r: 60 }, { name: 'Ферма', kind: 'farm', x: 8300, z: -900, r: 60 },
   { name: 'Лісництво', kind: 'farm', x: -3350, z: 5650, r: 60 },
@@ -103,6 +110,9 @@ function smooth(pts, step = 26) {
   }
   out.push(pts.at(-1)); return out;
 }
+/** Дороги за периметром: продовження траси й під'їзди до воріт баз. Їх додає план після всього, тож стара мапа лишається на місці. */
+const OUTER = [R('asphalt', 3.6, [[-1250, 12300], [-1282, 12430], [-1260, 12770], [-1230, 13100], [-1240, 13560], [-1240, 13900]]), R('asphalt', 3, [[-1260, 12770], [-1100, 12770], [-905, 12770]]), R('asphalt', 3, [[-1260, 12770], [-1420, 12770], [-1607, 12770]])];
+export const outerRoads = () => OUTER.map(({ kind, w, raw }) => ({ kind, w, pts: smooth(raw), late: true }));
 export const zoneRoads = () => LINES.map(({ kind, w, raw }) => ({ kind, w, pts: smooth(raw) }));
 
 const near = (px, pz, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t); };
@@ -111,9 +121,9 @@ const touches = (a, b, m, x0, z0, x1, z1) => Math.min(a[0], b[0]) - m < x1 && Ma
 /** Рельєф Полісся: рахується плитками 256 м тоді, коли до них дійшла черга. Спершу земля майже пласка, на ній складається план споруд; далі raise() додає пагорби (relief.js). */
 export class ZoneTerrain {
   constructor(cfg, places, roads) {
-    this.size = cfg.size; this.half = cfg.size / 2; this.seed = cfg.seed; this.chunk = cfg.chunk; this.cell = 4; this.cells = cfg.chunk / 4; this.n = cfg.size / cfg.chunk; this.tiles = new Map();
+    this.size = cfg.size; this.half = cfg.size / 2; this.south = this.half + (cfg.south ?? 0); this.deep = cfg.size + (cfg.south ?? 0); this.seed = cfg.seed; this.chunk = cfg.chunk; this.cell = 4; this.cells = cfg.chunk / 4; this.n = cfg.size / cfg.chunk; this.tiles = new Map();
     this.roads = roads; this.flats = places.filter((p) => p.flat || ['village', 'farm', 'checkpoint'].includes(p.kind)).map((p) => (p.flat ? { x: p.x, z: p.z, w: p.flat[0], d: p.flat[1], y: p.flat[2], m: 130 } : { x: p.x, z: p.z, w: p.r, d: p.r, y: null, m: 90 }));
-    this.all = this.feats(-this.half, -this.half, this.half, this.half);
+    this.all = this.feats(-this.half, -this.half, this.half, this.south);
     this.last = null; this.lastKey = -1; this.dens = new Map();
     for (const p of places) p.y = this.at(p.x, p.z);
   }
@@ -135,7 +145,7 @@ export class ZoneTerrain {
   dentsIn(ci) { const cx = ci % this.n, cz = Math.floor(ci / this.n), t = this.tile(cx, cz), n = this.chunk / OFFROAD.block; if (t.dents === undefined) t.dents = this.dentsOf(t, cx, cz); return (t.dents ?? []).flatMap((d, k) => (d ? [[d, k % n, Math.floor(k / n)]] : [])); }
   /** Яма чи горб у точці, м. */
   bump(x, z) {
-    if (!this.busy || !this.relief) return 0; const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.size - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), t = this.tile(cx, cz); if (t.dents === undefined) t.dents = this.dentsOf(t, cx, cz);
+    if (!this.busy || !this.relief) return 0; const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.deep - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), t = this.tile(cx, cz); if (t.dents === undefined) t.dents = this.dentsOf(t, cx, cz);
     const d = t.dents?.[Math.floor((Z - cz * this.chunk) / OFFROAD.block) * (this.chunk / OFFROAD.block) + Math.floor((X - cx * this.chunk) / OFFROAD.block)]; return d ? dentAt(d, x, z) : 0;
   }
   /** Виконує f на давній пласкій землі: так читають збереження, зроблені до пагорбів. */
@@ -174,10 +184,10 @@ export class ZoneTerrain {
     return h;
   }
   bit(x, z) { const i = Math.floor(x / 512), j = Math.floor(z / 512), k = j * 4096 + i; let F = this.bits.get(k); if (!F) this.bits.set(k, F = this.feats(i * 512, j * 512, i * 512 + 512, j * 512 + 512)); return F; }
-  /** Груба сітка n × n на всю Зону: великі форми й вода, без насипів під дорогами. */
-  rough(n) {
-    const out = new Float32Array(n * n), s = this.size / (n - 1), K = 16, roads = this.roads; this.roads = [];
-    for (let J = 0; J < n; J += K) for (let I = 0; I < n; I += K) { const x0 = I * s - this.half, z0 = J * s - this.half, F = this.feats(x0, z0, x0 + K * s, z0 + K * s); for (let j = J; j < Math.min(n, J + K); j++) for (let i = I; i < Math.min(n, I + K); i++) out[j * n + i] = this.at(i * s - this.half, j * s - this.half, F, true); }
+  /** Груба сітка n × n на всю Зону: великі форми й вода, без насипів під дорогами. more: ще стільки рядків на південь. */
+  rough(n, more = 0) {
+    const m = n + more, out = new Float32Array(n * m), s = this.size / (n - 1), K = 16, roads = this.roads; this.roads = [];
+    for (let J = 0; J < m; J += K) for (let I = 0; I < n; I += K) { const x0 = I * s - this.half, z0 = J * s - this.half, F = this.feats(x0, z0, x0 + K * s, z0 + K * s); for (let j = J; j < Math.min(m, J + K); j++) for (let i = I; i < Math.min(n, I + K); i++) out[j * n + i] = this.at(i * s - this.half, j * s - this.half, F, true); }
     this.roads = roads; return out;
   }
   tile(cx, cz) {
@@ -194,7 +204,7 @@ export class ZoneTerrain {
   /** Висота, на якій стоять ноги: земля з насипами сховків або настил мосту. bare: лише земля. */
   height(x, z, bare = false) { const y = this.plain(x, z, bare) + (bare ? 0 : this.bump(x, z)), t = !bare && this.dens.size ? this.denAt(x, z)?.turf : null; return t ? y + t(x, z) : y; }
   plain(x, z, bare) {
-    const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.size - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), H = this.tile(cx, cz);
+    const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.deep - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), H = this.tile(cx, cz);
     if (H.decks && !bare) for (const b of H.decks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return b.y;
     const gx = (X - cx * this.chunk) / 4, gz = (Z - cz * this.chunk) / 4, ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, n = this.cells + 1, i = iz * n + ix, b = H[i + 1], c = H[i + n];
     if (fx + fz <= 1) { const a = H[i]; return a + (b - a) * fx + (c - a) * fz; }

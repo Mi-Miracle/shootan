@@ -143,7 +143,7 @@ plantGeo.kit = greenery;
 /** far: картки дерев для великої мапи (kind → { geo, mat }). */
 function* plants(map, group, lods, note, cardsOf = null) {
   const G = greenery(), { bark, stone, leaf } = G, CH = map.zone ? 64 : 80, ox = map.ox ?? 0, oz = map.oz ?? 0;
-  const sets = { pine: [], birch: [], red: [], bush: map.bushes, rock: map.rocks, orchard: map.props.filter((p) => isFruit(p.type)) };
+  const sets = { pine: [], birch: [], red: [], bush: map.bushes, rock: map.stones?.length ? [...map.rocks, ...map.stones] : map.rocks, orchard: map.props.filter((p) => isFruit(p.type)) };
   for (const t of map.trees) sets[t.type].push(t);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), col = new THREE.Color(), at = V(0, 0, 0), sc = V(1, 1, 1);
   for (const [kind, list] of Object.entries(sets)) {
@@ -153,7 +153,7 @@ function* plants(map, group, lods, note, cardsOf = null) {
       const make = (geo, mat, leafy, near) => {
         if (!geo) return null; const im = new THREE.InstancedMesh(geo, mat, c.length);
         c.forEach((o, i) => {
-          m4.compose(at.set(o.x - ox, o.y - (kind === 'rock' ? 0.05 : 0.12), o.z - oz), q.setFromAxisAngle(up, o.rot), sc.set(o.s, o.s * (0.9 + hash2(i, 3, 1) * 0.25), o.s)); im.setMatrixAt(i, m4); note(o.brk, im, i, m4, near);
+          m4.compose(at.set(o.x - ox, o.y - (kind === 'rock' ? 0.05 : 0.12), o.z - oz), q.setFromAxisAngle(up, o.rot), sc.set(o.s, o.s * (o.k ?? 0.9 + hash2(i, 3, 1) * 0.25), o.s)); im.setMatrixAt(i, m4); note(o.brk, im, i, m4, near);
           im.setColorAt(i, leafy ? col.setRGB(0.86 + hash2(i, 7, 2) * 0.32, 0.88 + hash2(i, 5, 2) * 0.2, 0.8 + hash2(i, 9, 2) * 0.25) : col.setScalar(0.85 + hash2(i, 5, 2) * 0.2));
         });
         im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; group.add(im); return im;
@@ -196,7 +196,7 @@ export const propGeo = (type) => { if (GEOS[type]) return GEOS[type]; const [nam
 function* details(map, group, lods, note, breakables) {
   const CH = map.zone ? 64 : 90, ROOM = 32, ox = map.ox ?? 0, oz = map.oz ?? 0, sets = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1);
   // room: річ у кімнаті, її видно лише зблизька й на сусідніх поверхах
-  const put = (type, x, y, z, rot, scale = one, brk, after = false, room = false, side = 0) => { const c = room ? ROOM : CH, k = `${Math.floor(x / c)}|${Math.floor(z / c)}|${type}|${room ? Math.floor(y / 6) : ''}`; if (!sets.has(k)) sets.set(k, []); const m = m4.compose(V(x - ox, y, z - oz), q.setFromAxisAngle(up, rot), scale).clone(); m.brk = brk; m.after = after; m.side = side; sets.get(k).push(m); };
+  const put = (type, x, y, z, rot, scale = one, brk, after = false, room = false, side = 0) => { const c = room ? ROOM : CH, k = `${Math.floor(x / c)}|${Math.floor(z / c)}|${type}|${room ? Math.floor(y / 6) : ''}`; if (!sets.has(k)) sets.set(k, []); const m = m4.compose(V(x - ox, y, z - oz), q.setFromAxisAngle(up, rot), scale).clone(); m.brk = brk; m.after = after; m.side = side; sets.get(k).push(m); return m; };
   for (const p of map.props) if (isFruit(p.type)) put(`fruits:${p.type}`, p.x, p.y, p.z, p.rot, V(p.s, p.s, p.s), `f${p.brk}`); else put(p.type, p.x, p.y, p.z, p.rot, one, p.brk);
   for (const w of map.wells) put('well', w.x, w.y, w.z, hash2(w.x, w.z, 1) * 6, one, w.brk);
   for (const b of map.buildings) {
@@ -259,7 +259,8 @@ function decor(map, put) {
     }
   }
   // Ліс: пеньки, колоди, гриби, каміння
-  map.trees.forEach((t, i) => { const h = hash2(t.x, t.z, 11), a = h * 40, x = t.x + Math.cos(a) * 1.7, z = t.z + Math.sin(a) * 1.7, type = h < 0.035 ? 'stump' : h < 0.06 ? 'log' : h < 0.17 ? null : h < 0.24 ? 'pebbles' : null; if (!type || T.slope(x, z) > 0.35 || T.height(x, z) < 2 || map.isRoad(x, z) || map.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 11)) return; put(type, x, T.height(x, z), z, i); });
+  const tip = new THREE.Quaternion(); for (const [type, x, y, z, rot, lean, s] of map.litter ?? []) { const m = put(type, x, y, z, rot); m.compose(V(x - (map.ox ?? 0), y, z - (map.oz ?? 0)), tip.setFromEuler(new THREE.Euler(0, rot, lean, 'YXZ')), V(s, s, s)); } // справжні перешкоди: offroad.js
+  map.trees.forEach((t, i) => { const h = hash2(t.x, t.z, 11), a = h * 40, x = t.x + Math.cos(a) * 1.7, z = t.z + Math.sin(a) * 1.7, type = h < 0.035 ? 'stump' : h < 0.06 ? 'log' : h < 0.17 ? null : h < 0.24 ? 'pebbles' : null; if (!type || (map.litter && type !== 'pebbles') || T.slope(x, z) > 0.35 || T.height(x, z) < 2 || map.isRoad(x, z) || map.buildings.some((b) => Math.hypot(b.x - x, b.z - z) < 11)) return; put(type, x, T.height(x, z), z, i); });
   for (const t of map.trees) if (t.wild) { const w = t.wild; put(`wild:${w.item}`, w.x, w.y, w.z, t.x * 9, undefined, w.key); } for (const b of map.bushes) if (b.berry) put(`berry:${b.berry.item}`, b.x, b.y - 0.12 * 0, b.z, b.rot, V(b.s, b.s, b.s), b.berry.key); // дари лісу: зникають, коли їх забрано
   for (const r of map.rocks) if (hash2(r.x, r.z, 3) > 0.5) { const x = r.x + r.s + 0.4, z = r.z; put('pebbles', x, T.height(x, z), z, r.rot); }
 }

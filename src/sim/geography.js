@@ -1,3 +1,4 @@
+import { OFFROAD, dentAt, dents } from './offroad.js';
 import { clamp, fbm, lerp, noise2, smoothstep } from './rng.js';
 import { Relief } from './relief.js';
 
@@ -118,8 +119,24 @@ export class ZoneTerrain {
   }
   /** Підіймає пагорби: викликати один раз, коли план Зони готовий. Після цього ноги, колеса й будинки стоять уже на новій землі. */
   raise(places, structs) {
+    this.towns = places.filter((p) => !['redforest', 'cabin'].includes(p.kind));
     for (const q of RIVERS) q.line ??= smooth(q.pts, 120); this.relief = new Relief({ seed: this.seed, half: this.half, places, structs, roads: this.roads, rivers: RIVERS, pond: { a: POND.a, b: POND.b, w: POND.w }, decks: BRIDGES });
     this.bits = new Map(); this.tiles.clear(); this.lastKey = -1; for (const p of places) p.y = this.at(p.x, p.z);
+  }
+  /** Ями й горби (offroad.js) лише на дикій землі: запам'ятовує, де стоїть щось із плану Зони. */
+  dent(plan) {
+    this.busy = new Set(); const c = OFFROAD.clear, S = 32; for (const k of ['structs', 'props', 'wells', 'cars', 'wrecks', 'fences', 'pads']) for (const o of plan[k]) { const w = (k === 'pads' ? o.w : (o.w ?? 0) / 2) + c, d = (k === 'pads' ? o.d : (o.d ?? 0) / 2) + c; for (let j = Math.floor((o.z - d) / S); j <= Math.floor((o.z + d) / S); j++) for (let i = Math.floor((o.x - w) / S); i <= Math.floor((o.x + w) / S); i++) this.busy.add(j * 4096 + i); }
+    for (const t of this.tiles.values()) t.dents = undefined;
+  }
+  /** Чи точка далеко від споруд, доріг і поселень. */
+  wild(x, z, m) { return !!this.busy && !this.busy.has(Math.floor(z / 32) * 4096 + Math.floor(x / 32)) && !this.relief.near(this.relief.segs, x, z).some((o) => near(x, z, o.a, o.b) < o.w + m) && !this.towns.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 30); }
+  dentsOf(t, cx, cz) { const x0 = cx * this.chunk - this.half, z0 = cz * this.chunk - this.half; return dents(this.seed, x0, z0, (x, z, r) => this.wild(x, z, r + OFFROAD.road) && this.plain(x, z, true) > OFFROAD.low); }
+  /** Усі ями й горби ділянки: [яма, стовпець, рядок квадрата]. */
+  dentsIn(ci) { const cx = ci % this.n, cz = Math.floor(ci / this.n), t = this.tile(cx, cz), n = this.chunk / OFFROAD.block; if (t.dents === undefined) t.dents = this.dentsOf(t, cx, cz); return (t.dents ?? []).flatMap((d, k) => (d ? [[d, k % n, Math.floor(k / n)]] : [])); }
+  /** Яма чи горб у точці, м. */
+  bump(x, z) {
+    if (!this.busy || !this.relief) return 0; const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.size - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), t = this.tile(cx, cz); if (t.dents === undefined) t.dents = this.dentsOf(t, cx, cz);
+    const d = t.dents?.[Math.floor((Z - cz * this.chunk) / OFFROAD.block) * (this.chunk / OFFROAD.block) + Math.floor((X - cx * this.chunk) / OFFROAD.block)]; return d ? dentAt(d, x, z) : 0;
   }
   /** Виконує f на давній пласкій землі: так читають збереження, зроблені до пагорбів. */
   flat(f) { const { relief, tiles, dens } = this; this.relief = null; this.tiles = new Map(); this.dens = new Map(); this.lastKey = -1; try { return f(); } finally { Object.assign(this, { relief, tiles, dens, lastKey: -1 }); } }
@@ -175,7 +192,7 @@ export class ZoneTerrain {
     this.lastKey = key; return (this.last = t);
   }
   /** Висота, на якій стоять ноги: земля з насипами сховків або настил мосту. bare: лише земля. */
-  height(x, z, bare = false) { const y = this.plain(x, z, bare), t = !bare && this.dens.size ? this.denAt(x, z)?.turf : null; return t ? y + t(x, z) : y; }
+  height(x, z, bare = false) { const y = this.plain(x, z, bare) + (bare ? 0 : this.bump(x, z)), t = !bare && this.dens.size ? this.denAt(x, z)?.turf : null; return t ? y + t(x, z) : y; }
   plain(x, z, bare) {
     const X = clamp(x + this.half, 0, this.size - 1e-3), Z = clamp(z + this.half, 0, this.size - 1e-3), cx = Math.floor(X / this.chunk), cz = Math.floor(Z / this.chunk), H = this.tile(cx, cz);
     if (H.decks && !bare) for (const b of H.decks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return b.y;

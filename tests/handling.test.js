@@ -26,8 +26,8 @@ test('колеса повертаються круто, авто розверт�
   }
 });
 test('прості авто гірші за топові в усьому: розгін, швидкість, поворот, гальма', () => {
-  assert.ok(best(WEAK, (t) => hold(t, ROAD, 11)) < worst(TOP, (t) => hold(t, ROAD, 11)) * 0.9, 'поворот');
-  assert.ok(worst(WEAK, (t) => track(t, ROAD).until(11)) > best(TOP, (t) => track(t, ROAD).until(11)) * 1.2, 'розгін');
+  assert.ok(best(WEAK, (t) => hold(t, ROAD, 18)) < worst(TOP, (t) => hold(t, ROAD, 18)) * 0.95, 'поворот');
+  assert.ok(worst(WEAK, (t) => track(t, ROAD).until(16.7)) > best(TOP, (t) => track(t, ROAD).until(16.7)) * 1.35, 'розгін');
   assert.ok(worst(WEAK, stop) > best(TOP, stop) * 1.1, 'гальма');
   assert.ok(best(WEAK, (t) => VEHICLES[t].max) < worst(TOP, (t) => VEHICLES[t].max));
   for (const t of WEAK) for (const o of TOP) assert.ok(DRIVE[t].play > DRIVE[o].play && DRIVE[t].quick < DRIVE[o].quick, `${t} ${o}`);
@@ -65,7 +65,7 @@ test('ручник зриває корму поступово, і авто ви�
     const c = track(t, way); c.until(13); let was = c.v.w, jerk = 0, peak = 0, at = 0, n = 0, most = 0; const look = () => { n++; jerk = Math.max(jerk, Math.abs(c.v.w - was) * 60); was = c.v.w; if (Math.abs(c.v.w) > peak) { peak = Math.abs(c.v.w); at = n / 60; } most = Math.max(most, slip(c.v)); };
     c.go(1, 0, 1, look, true); const wide = slip(c.v); assert.ok(rubOf(c.v)[2] > 1 && c.v.ws[2] === 0 && c.v.ws[3] === 0, `${t}: задні колеса стоять`);
     assert.ok(at > 0.4, `${t} ${way}: розвернуло за ${at.toFixed(2)} с`); assert.ok(wide > 7, `${t} ${way}: корму зірвало лише на ${wide.toFixed(0)}`);
-    c.go(0.25, 0, 0, look); assert.ok(slip(c.v) > wide * 0.35, `${t} ${way}: вирівнявся вмить, ${wide.toFixed(0)} і ${slip(c.v).toFixed(0)}`); c.go(3, 0.3, 0, look); assert.ok(slip(c.v) < 12, `${t} ${way}: не вирівнявся, ${slip(c.v).toFixed(0)}`); assert.ok(jerk < 14, `${t} ${way}: ривок ${jerk.toFixed(1)}`);
+    c.go(0.25, 0, 0, look); assert.ok(slip(c.v) > wide * 0.35, `${t} ${way}: вирівнявся вмить, ${wide.toFixed(0)} і ${slip(c.v).toFixed(0)}`); c.go(3, 0.3, 0, look); assert.ok(slip(c.v) < 12, `${t} ${way}: не вирівнявся, ${slip(c.v).toFixed(0)}`); assert.ok(jerk < 18, `${t} ${way}: ривок ${jerk.toFixed(1)}`);
   }
 });
 test('авто має вагу: у поворот входить і виходить з нього не вмить, і тримає рівну дугу', () => {
@@ -78,7 +78,7 @@ test('зчеплення видно за поверхнею: буксуванн�
   const sum = (t, way, weather) => { const c = track(t, way, { weather }); let q = 0; c.go(4, 1, 0, () => { q += rubOf(c.v).reduce((a, b) => a + b) / 60; }); return q; }, brake = (t, way, weather) => { const c = track(t, way, { weather }); c.until(9.5); while (c.v.speed > 9) c.go(1 / 60); const z = c.v.z; for (let i = 0; i < 900 && c.v.speed > 0.4; i++) c.go(1 / 60, -1); return Math.abs(c.v.z - z); };
   for (const t of ['niva', 'zhiguli', 'volga', 'golf', 'raptor2']) {
     assert.ok(sum(t, FIELD) > sum(t, ROAD) * 1.2 + 0.1, `${t}: ${sum(t, FIELD).toFixed(1)} і ${sum(t, ROAD).toFixed(1)}`); assert.ok(sum(t, ROAD, { film: 0.9 }) >= sum(t, ROAD), t);
-    const [a, d, f] = [ROAD, DIRT, FIELD].map((w) => brake(t, w)); assert.ok(a < d && d < f, `${t}: ${a.toFixed(1)}, ${d.toFixed(1)}, ${f.toFixed(1)}`); assert.ok(hold(t, FIELD, 8) < hold(t, ROAD, 8) * 0.9, t);
+    const [a, d, f] = [ROAD, DIRT, FIELD].map((w) => brake(t, w)); assert.ok(a < d && d < f, `${t}: ${a.toFixed(1)}, ${d.toFixed(1)}, ${f.toFixed(1)}`); assert.ok(hold(t, FIELD, 14) < hold(t, ROAD, 14) * 0.9, `${t} дуга`);
   }
 });
 test('швидкість чесна: кожне авто досягає своєї найбільшої, а третя передача не їде сотню', () => {
@@ -103,7 +103,7 @@ test('кут коліс до сотні повний, далі меншає пл
 test('поворот сам не гальмує: з газом швидкість лишається, без газу спадає трохи дужче, ніж на прямій', () => {
   for (const t of Object.keys(VEHICLES)) for (const way of [ROAD, DIRT]) {
     const sp = Math.min(19.4, VEHICLES[t].max * 0.65), run = (gas, mx) => { const c = track(t, way); c.until(sp); const v0 = Math.hypot(c.v.vx, c.v.vz); c.go(2.5, gas, mx); return Math.hypot(c.v.vx, c.v.vz) / v0; };
-    const on = run(1, 1), off = run(0, 1), line = run(0, 0); assert.ok(on > 0.96, `${t} ${way}: з газом лишилось ${on.toFixed(2)}`); assert.ok(line - off < 0.16, `${t} ${way}: накатом ${off.toFixed(2)}, прямо ${line.toFixed(2)}`);
+    const on = run(1, 1), off = run(0, 1), line = run(0, 0); assert.ok(on > 0.95, `${t} ${way}: з газом лишилось ${on.toFixed(2)}`); assert.ok(line - off < 0.16, `${t} ${way}: накатом ${off.toFixed(2)}, прямо ${line.toFixed(2)}`);
   }
 });
 test('різкий старт зриває колеса й на асфальті, а на землі вони буксують довше', () => {

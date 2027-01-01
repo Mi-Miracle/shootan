@@ -38,5 +38,5 @@ test('Рельєф: давнє збереження підіймається р�
   assert.ok(ci >= 0); d.broken = [ci * 16384 + k];
   const n = new World({ map, seed: 5 }); assert.ok(n.load(d)); const q = n.players.get('p'), c2 = n.vehicles.find((o) => o.uid === v.uid), l2 = [...n.loot.values()].find((o) => o.id === box.id);
   assert.ok(Math.abs(q.y - on(q.x, q.z)) < 0.05, 'гравець на землі'); assert.ok(Math.abs(c2.y - on(c2.x, c2.z) - 0.3) < 0.05, 'авто'); assert.ok(Math.abs(l2.y - on(l2.x, l2.z) - lift) < 0.05, 'річ'); assert.ok(n.boarded(pane), 'вікно лишилося забитим'); assert.ok(Math.abs(n.homes[0].y0 - b.y + 1) < 0.1); assert.deepEqual([...n.broken], [ci * 16384 + now.indexOf(was[k])]);
-  const again = JSON.parse(JSON.stringify(n.save())); assert.equal(again.hills, 1); const m = new World({ map, seed: 5 }); assert.ok(m.load(again)); assert.ok(Math.abs(m.players.get('p').y - q.y) < 0.01, 'вдруге не підіймає');
+  const again = JSON.parse(JSON.stringify(n.save())); assert.equal(again.hills, 2); const m = new World({ map, seed: 5 }); assert.ok(m.load(again)); assert.ok(Math.abs(m.players.get('p').y - q.y) < 0.01, 'вдруге не підіймає');
 });

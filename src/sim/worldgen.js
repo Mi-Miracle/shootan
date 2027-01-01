@@ -1,3 +1,4 @@
+import { ROCK } from './offroad.js';
 import { doorCols } from './doors.js';
 import { adopt, placeOrchard, sowWild } from './wild.js';
 import { canOpen, inward } from './windows.js';
@@ -453,7 +454,7 @@ export function makeBreakables({ buildings, props, wells, trees, rocks, bushes }
   }
   for (const o of props) { if (o.late) continue; if (BREAK[o.type]) breaks(o.type, o, o.col ? [o.col] : []); delete o.col; }
   for (const w of wells) { breaks('well', w, [w.col]); delete w.col; }
-  for (const [kind, list] of [['tree', trees], ['rock', rocks], ['bush', bushes]]) for (const t of list) { breaks(kind, t, t.col ? [t.col] : [], { s: t.s, tree: t.type, vol: BREAK[kind].vol * (kind === 'bush' ? 1 : t.s ** 3) }); delete t.col; }
+  for (const [kind, list] of [['tree', trees], ['rock', rocks], ['bush', bushes]]) for (const t of list) { breaks(kind, t, t.col ? [t.col] : [], { s: t.s, tree: t.type, vol: BREAK[kind].vol * (kind === 'bush' ? 1 : t.s ** 3) }); if (kind === 'rock') for (const c of breakables.at(-1).cols) { c.over = true; c.h = t.s * ROCK; } delete t.col; }
   for (const o of props) if (o.late) { breaks(o.type, o, [o.col]); delete o.col; }
   for (const b of buildings) for (const l of b.leaves) if (l.late) leaf(l);
   return breakables;

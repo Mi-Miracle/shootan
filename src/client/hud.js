@@ -1,3 +1,4 @@
+import { Panel } from './flightdeck.js';
 import { doorOpen, exitDoor } from '../sim/seats.js';
 import { homeOf } from '../sim/base.js';
 import { knownTo } from '../sim/happenings.js';
@@ -51,6 +52,7 @@ export class Hud {
         <div class="act" id="act"><span></span><div><i></i></div></div>
         <div class="stats">${Object.entries(SHAPES).map(([k, d]) => `<div class="st" id="s-${k}"><u></u><svg viewBox="0 0 24 24"><defs><clipPath id="c-${k}"><rect x="0" y="0" width="24" height="24"/></clipPath></defs><path class="bg" d="${d}"/><path class="fg" d="${d}" clip-path="url(#c-${k})"/></svg></div>`).join('')}</div>
         <div class="ills" id="ills"></div><div class="sense" id="sense"><div id="eye"><svg viewBox="0 0 24 24"><path d="${EYE}"/></svg><i></i></div><div id="ear"><svg viewBox="0 0 24 24"><path d="${EAR}"/></svg><i></i></div></div><div class="stam"><i id="stam"></i></div><div class="stam lung" id="lung"><i></i></div><div class="bar" id="bar"></div>
+        <div class="flydash" id="flydash" hidden><p id="fl-w"></p><canvas id="fl-c" width="640" height="384"></canvas><p class="k" id="fl-k"></p></div>
         <div class="dash" id="dash" hidden><div class="spd"><b id="d-s">0</b>км/год</div><b id="d-g" class="gear drv" title="Передача"></b><div class="meter"><i id="d-f"></i></div><p id="d-t"></p><p class="k"><kbd>E</kbd><span id="d-out">двері, тримати: вийти</span> <span class="drv"><kbd>W</kbd>газ <kbd>S</kbd>гальма <kbd>R</kbd>двигун <kbd>Shift</kbd><kbd>Ctrl</kbd>передачі й задня <kbd>Z</kbd>нейтраль <kbd>X</kbd>ручник</span> <kbd>Alt</kbd>меню авто <kbd>V</kbd>камера <span class="drv"><kbd>F</kbd>фари <kbd>H</kbd>сигнал <kbd>Пробіл</kbd>ручник</span><span class="psg"><kbd>1</kbd><kbd>2</kbd>зброя у вікно</span></p></div>
       </div>
       <nav class="tabs" id="tabs" hidden><button data-t="inv">Інвентар</button><button data-t="notes">Блокнот</button><button data-t="radio">Рація</button><button data-t="map">Мапа</button><button data-t="">Закрити</button></nav>
@@ -75,6 +77,12 @@ export class Hud {
     const sig = own + freq + open + l.map((q) => q.name + q.radio).join('|'); if (sig === this.vsig) return; this.vsig = sig; this.rig.talk = l.filter((q) => q.radio).map((q) => q.name).join(', ') || (own === 2 ? 'передача' : ''); const row = (t, cls) => Object.assign(document.createElement('div'), { textContent: t, className: cls }); this.$('voice').replaceChildren(...l.map((q) => row(q.name, q.radio ? 'air' : 'near')), ...(own ? [row(own === 2 ? `Говориш у рацію, ${freq} МГц` : 'Говориш', own === 2 ? 'air own' : 'near own')] : open ? [row('Мікрофон увімкнено', 'near idle')] : []));
   }
   chat(name, text) { const l = document.createElement('div'); if (name) { const b = document.createElement('b'); b.textContent = `${name}: `; l.append(b); } else l.className = 'news'; l.append(text); this.$('lines').append(l); while (this.$('lines').children.length > 7) this.$('lines').firstChild.remove(); setTimeout(() => l.classList.add('old'), 14000); }
+  /** Прилади гелікоптера внизу ліворуч: d покази (flightdeck.js) або null. У кабіні видно саму дошку, тож на екрані лишаються попередження й клавіші. */
+  flight(d, S, warn, third, r) {
+    this.set('flp', !!d && S.seat === 0, (v) => { this.root.classList.toggle('pilot', v); }); this.set('fl', !!d, (v) => { this.$('flydash').hidden = !v; }); if (!d) return; this.set('fl3', third || S.seat > 0, (v) => { this.$('fl-c').hidden = !v; }); if (third || S.seat > 0) { this.deck ??= new Panel(0, 0, this.$('fl-c')); this.deck.draw(d); }
+    this.set('flw', warn?.text ?? '', (v) => { this.$('fl-w').textContent = v; }); const lead = S.seat === 0, keys = lead ? d.down ? [['R', d.run ? 'заглушити' : 'двигун'], ['Пробіл', 'злет'], ['E', 'тримати: вийти'], ['Q', 'пересісти']] : [['W'], ['S', 'нахил'], ['A'], ['D', 'поворот'], ['Пробіл', 'угору'], ['Ctrl', 'униз'], ['X', d.hover ? 'відпустити' : 'зависнути'], ['Z', d.hold ? 'висоту відпустити' : 'тримати висоту'], ['B', d.stab ? 'без стабілізації' : 'стабілізація'], [','], ['.', 'убік'], ['F', 'фара']] : [['E', S.seat > 1 ? `${r[S.seat === 2 ? 'doorL' : 'doorR'] ? 'засунути' : 'відсунути'} двері, тримати: вийти` : 'взяти керування, тримати: вийти'], ['Q', 'пересісти']];
+    this.set('flk', this.binds.text(`<span>${[...keys, ['V', 'камера']].map(([k, n], i, l) => `<kbd>${k}</kbd>${n ?? ''}${n && l[i + 1] ? '</span> <span>' : ''}`).join('')}</span>`), (v) => { this.$('fl-k').innerHTML = v; });
+  }
   hint() { const e = this.$('hint'); e.innerHTML = this.binds.text(this.hinted ??= e.innerHTML); const k = this.el0 ??= this.root.querySelector('#dash .k'); k.innerHTML = this.binds.text(this.dashed ??= k.innerHTML); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   /** Засліпило: білий екран, що поволі тане. k: 0..1. */
   blind(k) { const q = (this.white ??= document.body.appendChild(Object.assign(document.createElement('div'), { id: 'blind' }))); q.getAnimations().forEach((a) => a.cancel()); q.animate([{ opacity: Math.min(1, k * 1.2) }, { opacity: Math.min(1, k), offset: 0.35 * k }, { opacity: 0 }], { duration: 900 + 4600 * k, easing: 'ease-in' }); }

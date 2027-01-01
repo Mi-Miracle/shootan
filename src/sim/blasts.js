@@ -1,3 +1,4 @@
+import { blastHeli } from './heli.js';
 import { joltTrains } from './railway.js';
 import { BLAST } from './config.js';
 import { ITEMS } from './items.js';
@@ -44,6 +45,7 @@ export function explode(world, x, y, z, B, by, kind = 'grenade') {
   for (const a of [...world.animals]) if (a.state !== 'dead' && Math.abs(a.x - x) < B.r) { const [, dx, dz, k] = at(a); if (k && open(a, 0.5)) hurtAnimal(world, a, B.dmg * k, by ?? { ...NOBODY, x, z }, dx, dz); }
   for (const p of world.players.values()) if (p.alive && p.vehicle === null) { const [, , , k] = at(p); if (k && open(p, 0.9)) world.hurt(p, B.dmg * k * 0.75, 'blast', k > 0.25, { x, z }); }
   for (const v of world.vehicles) if (Math.hypot(v.x - x, v.z - z) < B.r) for (let i = 0; i < 8; i++) { const a = i * 0.785; if (Math.hypot(v.x - x, v.z - z) < B.r * 0.75) hitCar(world, v, v.x + (x - v.x) * 0.4 + Math.cos(a) * 0.4, v.y + 0.5 + (i % 3) * 0.35, v.z + (z - v.z) * 0.4 + Math.sin(a) * 0.4, { damage: B.car ?? 90 }, by); }
+  for (const r of world.rides) if (r.kind === 'heli' && r.hp > 0) { const [, , , k] = at(r); if (k) blastHeli(world, r, B.dmg * k); }
   const hit = new Set(); for (const c of world.map.col.near(x, z, B.r * 0.6)) if (c.brk !== undefined && !c.gone && !hit.has(c.brk)) { hit.add(c.brk); const o = world.map.breakables[c.brk], [d, dx, dz] = at({ x: o.x, y, z: o.z }); wound(world, c.brk, B.dmg * 2.4 * Math.max(0.15, 1 - d / B.r), dx, dz, by); }
   for (let i = 0; i < 24; i++) { const a = i * 0.2618; for (const q of panesOnRay(world, x, y + 1, z, Math.cos(a), 0, Math.sin(a), B.r * 1.5)) if (q.mat === 'glass') smash(world, q.id, Math.cos(a), Math.sin(a), 6, by); }
 }

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { PLACES, RIDES } from '../sim/rides.js';
-import { TOW } from '../sim/config.js';
+import { HELI, TOW } from '../sim/config.js';
 import { VEHICLES } from '../sim/vehicles.js';
 import { MATS, P, ball, box, cap, cyl, lathe, merge, torus } from './parts.js';
 import { Driver } from './driver.js';
+import { FLOOR, buildHeli, flightDeck, moveHeli, padMesh } from './heli3d.js';
 
 /*
  * Велосипед, мотоцикл, човни (sim/rides.js) і ті, хто на них їде. Нуль на землі (в човна на воді) під серединою, перед до -z.
@@ -14,7 +15,7 @@ const RIG = {
   trailer: { },
   bicycle: { wheel: 0.34, front: [0, 0.34, -0.56], back: [0, 0.34, 0.5], axis: 0.32, crank: [0, 0.29, 0.03], grip: [0.27, 0.72, 0.13], bend: -0.42, lamp: true },
   moto: { wheel: 0.33, front: [0, 0.33, -0.78], back: [0, 0.33, 0.62], axis: 0.42, grip: [0.36, 0.74, 0.17], bend: -0.24, pegs: [[0.24, 0.27, 0.02], [0.24, 0.32, 0.42]], lamp: [0, 0.55, 0.0] },
-  rowboat: { floor: 0.09, oar: [0.68, 0.5, -0.32] }, motorboat: { floor: 0.1, helm: [0.32, 0.74, -0.24] },
+  rowboat: { floor: 0.09, oar: [0.68, 0.5, -0.32] }, heli: { floor: FLOOR }, motorboat: { floor: 0.1, helm: [0.32, 0.74, -0.24] },
 };
 const PAINT = { trailer: ['#3f5a3a', '#4a5058', '#6d4a1f', '#2c4a5e', '#5b1f1c'], bicycle: ['#7d2b26', '#2c4a5e', '#3f5a3a', '#8a6a2a', '#5a5f63'], moto: ['#5b1f1c', '#23303a', '#36412c', '#3a3a3c', '#6d4a1f'], rowboat: ['#5f7a80', '#6d6a4e', '#7a4a38', '#4d6350', '#80806f'], motorboat: ['#c9ccc4', '#a9b9bd', '#c2b89c', '#9aa79a', '#b7b7b7'] };
 /** Трубка між двома точками. */
@@ -80,6 +81,7 @@ function hull(L, B, top, deep, out, inn, floor) {
 
 const cache = new Map(); const geo = (k, f) => { if (!cache.has(k)) cache.set(k, merge(f())); return cache.get(k); };
 function build(kind, tone) {
+  if (kind === 'heli') return buildHeli(tone);
   const c = PAINT[kind][tone % 5], R = RIG[kind], key = `${kind}${tone % 5}`; let M = null; const made = () => (M ??= MAKE[kind](c)), mesh = (n, f, up, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo(key + n, f), MATS); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; up.add(m); return m; };
   const root = new THREE.Group(), tilt = new THREE.Group(), o = { root, tilt, kind, wheels: [], floor: R.floor ?? 0, spin: 0, turn: 0, stroke: 0, yaw: null }; root.add(tilt); mesh('b', () => made().body, tilt);
   if (R.wheel) {
@@ -97,9 +99,9 @@ function wake() { if (!foam) { const c = document.createElement('canvas'); c.wid
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), G = new THREE.Quaternion(), W3 = V();
 /** Посадити тіло: seat місце, inside дивимося його очима, pedal фаза педалей чи весел. */
 function pose(D, o, seat, S, inside) {
-  const h = D.h, b = h.b, K = RIDES[o.kind], R = RIG[o.kind], [px, py, pz] = PLACES[o.kind][seat], boat = !!K.boat, lead = seat === 0, bow = boat ? (o.oars && lead ? Math.sin(o.stroke) * 0.22 - 0.1 : 0.05) : lead ? (o.kind === 'moto' ? -0.2 : -0.34) : -0.05;
+  const h = D.h, b = h.b, K = RIDES[o.kind], R = RIG[o.kind], [px, py, pz] = PLACES[o.kind][seat], boat = !!K.boat || !!K.air, lead = seat === 0, bow = boat ? (o.oars && lead ? Math.sin(o.stroke) * 0.22 - 0.1 : 0.05) : lead ? (o.kind === 'moto' ? -0.2 : -0.34) : -0.05;
   D.root.position.set(0, 0, 0); D.root.rotation.set(0, 0, 0); D.root.updateMatrixWorld(true); D.root.getWorldQuaternion(D.inv ??= new THREE.Quaternion()).invert(); const eye = K.eye + py, sway = (S.lean ?? 0) * 0.3;
-  b.hips.rotation.set(bow * 0.6, 0, sway * 0.4); b.spine.rotation.set(bow * 0.5, 0, sway * 0.3); b.chest.rotation.set(bow * 0.3, 0, 0); b.neck.rotation.set(-bow * 0.7, 0, -sway * 0.3); b.head.rotation.set(-bow * 0.6, 0, -sway * 0.4); b.head.scale.setScalar(inside ? 0.001 : 1); b.hips.position.set(0, 0, 0); D.root.updateMatrixWorld(true);
+  b.hips.rotation.set(bow * 0.6, 0, sway * 0.4); b.spine.rotation.set(bow * 0.5, 0, sway * 0.3); b.chest.rotation.set(bow * 0.3, 0, 0); b.neck.rotation.set(-bow * 0.7, 0, -sway * 0.3); b.head.rotation.set(-bow * 0.6, 0, -sway * 0.4); b.head.scale.setScalar(inside ? 0.001 : 1); b.hips.position.set(0, 0, 0); if (o.stick) b.armL.scale.setScalar(b.armR.scale.setScalar(inside && !lead && o.armed ? 0.001 : 1).x); D.root.updateMatrixWorld(true);
   b.neck.getWorldPosition(W3); D.root.worldToLocal(W3); b.hips.position.set(px - W3.x, eye - 0.17 - W3.y - (inside ? 0.05 : 0), pz - 0.06 - W3.z + (inside ? 0.07 : 0)); if (!boat) { b.hips.position.y += Math.max(0, K.sit + py + 0.06 - b.hips.position.y); } D.root.updateMatrixWorld(true);
   const hand = (s, side, at, Z, up) => { const Zh = Z.normalize(), W = up.addScaledVector(Zh, -up.dot(Zh)).normalize(), X = V().crossVectors(W, Zh); G.setFromRotationMatrix(M4.makeBasis(X, W, Zh)); const wrist = at.sub(V(-side * 0.028, -0.082, 0).applyQuaternion(G)); D.reach(`arm${s}`, `fore${s}`, `hand${s}`, wrist, V(side * 0.9, -0.55, 0.4), 1); b[`fore${s}`].getWorldQuaternion(Q).premultiply(D.inv).invert(); b[`hand${s}`].quaternion.copy(Q).multiply(G); };
   const foot = (s, side, at, pole, tip = 0) => { D.reach(`leg${s}`, `shin${s}`, `foot${s}`, at, pole, -1); b[`shin${s}`].getWorldQuaternion(Q).premultiply(D.inv).invert(); b[`foot${s}`].quaternion.copy(Q).multiply(G.setFromAxisAngle(V(1, 0, 0), tip)); };
@@ -108,6 +110,7 @@ function pose(D, o, seat, S, inside) {
     else if (R.crank && lead) { const a = o.crank.rotation.x, y = -side * 0.17 * Math.cos(a), z = -side * 0.17 * Math.sin(a); foot(s, side, V(side * 0.115, R.crank[1] + y + 0.11, R.crank[2] + z + 0.06), V(side * 0.12, 0.35, -1), 0.1 - Math.sin(a) * side * 0.2); }
     else { const g = R.pegs[Math.min(1, seat)], down = lead && Math.abs(S.v) < 0.6 && side < 0; foot(s, side, down ? V(-0.34, 0.09, 0.05) : V(side * g[0], g[1] + 0.11, g[2] + 0.04), V(side * 0.3, 0.4, -1), 0); }
     if (lead && R.grip) { const e = V(side * R.grip[0], R.grip[1], R.grip[2]); o.front.updateWorldMatrix(true, false); o.front.localToWorld(e); D.root.worldToLocal(e); hand(s, side, e, V(side, 0, 0.35).applyAxisAngle(V(0, 1, 0), o.front.rotation.y), V(side * 0.15, 0.35, 0.9)); }
+    else if (lead && o.stick) { const left = side < 0, g = left ? o.lever : o.stick, e = (left ? o.hold : o.grip).clone(); g.updateWorldMatrix(true, false); g.localToWorld(e); D.root.worldToLocal(e); hand(s, side, e, left ? V(0, -0.42, 0.9) : V(0, -1, 0.15), left ? V(-0.25, 0.85, 0.35) : V(0.35, 0.1, 0.9)); }
     else if (lead && o.oars) { const g = o.oars[side < 0 ? 0 : 1], e = V(-side * 0.56, 0, 0); g.updateWorldMatrix(true, false); g.localToWorld(e); D.root.worldToLocal(e); hand(s, side, e, V(side, 0, 0), V(side * 0.1, 0.3, 0.9)); }
     else if (lead && R.helm) { const t = -(S.steer ?? 0) * 0.9, a = (side < 0 ? Math.PI - 0.3 : 0.3) + t, c = Math.cos(0.6), n = Math.sin(0.6), T = V(-Math.sin(a) * side, Math.cos(a) * side * c, -Math.cos(a) * side * n); hand(s, side, V(R.helm[0] + Math.cos(a) * 0.15, R.helm[1] + Math.sin(a) * 0.15 * c, R.helm[2] - Math.sin(a) * 0.15 * n), T.negate(), V(side * 0.12, -0.3, 0.9)); }
     else { D.reach(`arm${s}`, `fore${s}`, `hand${s}`, V(px + side * 0.14, eye - 0.52, pz - 0.28), V(side * 0.8, -0.8, 0.5), 1); b[`hand${s}`].quaternion.set(0.1, 0, 0, 1).normalize(); }
@@ -115,14 +118,16 @@ function pose(D, o, seat, S, inside) {
 }
 
 export class RideView {
-  constructor(scene, map) { this.scene = scene; this.map = map; this.items = new Map(); this.men = new Map(); this.lamp = new THREE.SpotLight('#ffeccb', 0, 60, 0.42, 0.6, 1.1); this.lamp.target.position.set(0, -0.6, -10); scene.add(this.lamp, this.lamp.target); }
+  constructor(scene, map) { this.scene = scene; this.map = map; this.items = new Map(); this.men = new Map(); this.pads = map.zone ? HELI.pads.map(([x, z]) => { const m = padMesh(); m.position.set(x, 0, z); scene.add(m); return m; }) : []; this.lamp = new THREE.SpotLight('#ffeccb', 0, 60, 0.42, 0.6, 1.1); this.lamp.target.position.set(0, -0.6, -10); scene.add(this.lamp, this.lamp.target); }
   get(uid) { return this.items.get(uid); }
   /** Точка очей на засобі, у світі. */
-  eye(o, seat, out) { const [x, y, z] = PLACES[o.kind][seat]; o.root.updateMatrixWorld(true); return o.tilt.localToWorld(out.set(x, RIDES[o.kind].eye + y, z - 0.16)); }
+  eye(o, seat, out) { const [x, y, z] = PLACES[o.kind][seat]; if (o.stick) o.tilt.updateWorldMatrix(true, false); else o.root.updateMatrixWorld(true); return o.tilt.localToWorld(out.set(x, RIDES[o.kind].eye + y, z - 0.16)); }
   update(w, cam, dt, t, me, at, third, cars = null) {
+    for (const m of this.pads) { m.visible = Math.hypot(m.position.x - cam.x, m.position.z - cam.z) < 700; if (m.visible) m.position.y = this.map.terrain.height(m.position.x, m.position.z) - 0.045; }
     const seen = new Set(), men = new Set(); let lit = null; for (const r of w.rides) {
-      const far = Math.hypot(r.x - cam.x, r.z - cam.z); if (far > (RIDES[r.kind].boat ? 420 : 260)) continue; seen.add(r.uid); let o = this.items.get(r.uid); if (!o) { o = build(r.kind, r.tone ?? 0); this.items.set(r.uid, o); this.scene.add(o.root); }
+      const far = Math.hypot(r.x - cam.x, r.z - cam.z); if (far > (RIDES[r.kind].air ? 1400 : RIDES[r.kind].boat ? 420 : 260)) continue; seen.add(r.uid); let o = this.items.get(r.uid); if (!o) { o = build(r.kind, r.tone ?? 0); this.items.set(r.uid, o); this.scene.add(o.root); }
       const K = RIDES[r.kind], crew = Object.entries(r.crew ?? {}).map(([s, id]) => [+s, id === me.id ? me : w.players.get(id)]).filter(([s, q]) => q?.ride?.uid === r.uid), pilot = crew.find(([s]) => s === 0)?.[1], S = pilot ? pilot.ride : { v: 0, lean: 0, steer: 0, pedal: 0, yaw: r.yaw, x: r.x, y: r.y, z: r.z, pitch: 0 };
+      if (K.air) { this.fly(o, r, pilot, pilot === me, me, at, dt, t, far); if (r.lamp && (!lit || pilot === me)) lit = o; this.seat(o, crew, S, me, third, far, men); continue; }
       const own = pilot === me, yaw = S.yaw ?? r.yaw, k = own ? 1 : Math.min(1, dt * 12); o.yaw = o.yaw === null ? yaw : o.yaw + Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw)) * k; let x = r.x, y = r.y, z = r.z; if (pilot) { const P0 = own ? at : pilot, [a, b, c] = PLACES[r.kind][0], s = Math.sin(o.yaw), q = Math.cos(o.yaw); x = P0.x - a * q - c * s; y = P0.y - b; z = P0.z + a * s - c * q; }
       o.root.position.set(x, y, z); o.root.rotation.y = o.yaw; const T = this.map.terrain, ln = pilot ? S.lean ?? 0 : K.boat ? 0 : 0.17; o.lean = (o.lean ?? 0) + (ln - (o.lean ?? 0)) * Math.min(1, dt * 9);
       if (K.boat) { const wet = T.height(r.x, r.z) < -0.2, p = r.uid * 1.7; o.root.position.y += wet ? Math.sin(t * 0.9 + p) * 0.025 : 0.2; o.tilt.rotation.set(wet ? Math.sin(t * 0.8 + p) * 0.014 + Math.max(0, S.v) * (r.kind === 'motorboat' ? 0.011 : 0.003) : 0, 0, wet ? Math.sin(t * 1.1 + p) * 0.02 + o.lean : 0.14); }
@@ -137,12 +142,22 @@ export class RideView {
       if (o.engine) { o.engine.rotation.y = (S.steer ?? 0) * 0.45; o.screw.rotation.z += dt * (r.on ? 9 + Math.abs(S.v) * 5 : 0); }
       if (K.boat && (pilot || o.wake)) { if (!o.wake) { o.wake = wake(); o.root.add(o.wake); } const q = Math.min(1, Math.abs(S.v) / K.max); o.wake.material.opacity = q * 0.8; o.wake.visible = q > 0.08; o.wake.position.z = r.kind === 'motorboat' ? 1.9 : 1.4; o.wake.scale.set(1.6 + q * (r.kind === 'motorboat' ? 4 : 1), 1, 1.5 + q * (r.kind === 'motorboat' ? 11 : 2.5)); }
       const on = !!r.lamp && !!o.lens; if (o.lens) o.lens.material.color.set(on ? '#fff3d6' : '#5c5a50'); if (on && (!lit || own)) lit = o; o.root.updateMatrixWorld(true); o.root.traverse((m) => { if (m.isMesh) m.castShadow = far < 45 && m !== o.wake; });
-      for (const [seat, q] of crew) { if (!q.gear || !q.alive || far > 160) continue; const key = Driver.key(q); let D = this.men.get(q.id); if (D && D.key !== key) { this.drop(q.id); D = null; } if (!D) { D = new Driver(q); this.men.set(q.id, D); } if (D.root.parent !== o.tilt) o.tilt.add(D.root); men.add(q.id); pose(D, o, seat, S, q === me && !third); }
+      this.seat(o, crew, S, me, third, far, men);
     }
     for (const id of [...this.men.keys()]) if (!men.has(id)) this.drop(id); for (const [id, o] of this.items) if (!seen.has(id)) { this.scene.remove(o.root); this.items.delete(id); }
-    this.lamp.intensity = lit ? lit.kind === 'bicycle' ? 26 : 60 : 0; if (lit) { lit.front.localToWorld(this.lamp.position.set(0, 0.6, -0.15)); lit.front.localToWorld(this.lamp.target.position.set(0, -4.2, -11)); }
+    this.lamp.distance = lit?.stick ? 190 : 60; this.lamp.angle = lit?.stick ? 0.5 : 0.42; this.lamp.intensity = lit ? lit.kind === 'bicycle' ? 26 : lit.stick ? 420 : 60 : 0; if (lit?.stick) { lit.tilt.localToWorld(this.lamp.position.set(0, 0.45, -1.5)); lit.tilt.localToWorld(this.lamp.target.position.set(0, -6, -14)); } else if (lit) { lit.front.localToWorld(this.lamp.position.set(0, 0.6, -0.15)); lit.front.localToWorld(this.lamp.target.position.set(0, -4.2, -11)); }
+  }
+  /** Екіпаж на своїх місцях. */
+  seat(o, crew, S, me, third, far, men) {
+      for (const [seat, q] of crew) { if (!q.gear || !q.alive || far > 160) continue; const key = Driver.key(q); let D = this.men.get(q.id); if (D && D.key !== key) { this.drop(q.id); D = null; } if (!D) { D = new Driver(q); this.men.set(q.id, D); } if (D.root.parent !== o.tilt) o.tilt.add(D.root); men.add(q.id); pose(D, o, seat, S, q === me && !third); }
+  }
+  /** Гелікоптер: своя машина йде точно за пілотом, чужа плавно за знімками сервера. */
+  fly(o, r, pilot, own, me, at, dt, t, far) {
+    const S = own ? me.ride : r, yaw = S.yaw, turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k, p = o.root.position; if (own) { const [a, b, c] = PLACES.heli[0], s = Math.sin(yaw), q = Math.cos(yaw); p.set(at.x - a * q - c * s, at.y - b, at.z + a * s - c * q); o.yaw = o.yaw === null ? yaw : turn(o.yaw, yaw, Math.min(1, dt * 24)); }
+    else { const jump = o.yaw === null || Math.hypot(p.x - r.x, p.y - r.y, p.z - r.z) > 15, k = jump ? 1 : Math.min(1, dt * 9); if (!jump && !r.down) { p.x += (r.vx ?? 0) * dt; p.y += (r.vy ?? 0) * dt; p.z += (r.vz ?? 0) * dt; } p.x += (r.x - p.x) * k; p.y += (r.y - p.y) * k; p.z += (r.z - p.z) * k; o.yaw = jump ? yaw : turn(o.yaw, yaw, k); }
+    const k = Math.min(1, dt * (own ? 20 : 9)); o.pitch += (S.pitch - o.pitch) * k; o.lean += (S.lean - o.lean) * k; o.root.rotation.y = o.yaw; const shiver = S.rpm > 0.1 ? Math.sin(t * 47) * 0.0012 * S.rpm : 0; o.tilt.rotation.set(o.pitch + shiver, 0, o.lean + shiver); moveHeli(o, r, S, dt, t); o.root.updateMatrixWorld(true); if (o.cast !== far < 90) { o.cast = far < 90; o.root.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = o.cast; }); }
   }
   drop(id) { const D = this.men.get(id); D.root.removeFromParent(); D.h.body?.skeleton?.dispose(); this.men.delete(id); }
 }
 /** Для галереї: модель із сідоком. */
-export const showRide = (kind, tone, p, S = { v: 3, lean: 0, steer: 0, pedal: 1 }) => { const o = build(kind, tone); if (p) for (let i = 0; i < 1; i++) { const D = new Driver(p); o.tilt.add(D.root); if (o.crank) o.crank.rotation.x = -0.8; if (o.oars) o.oars.forEach((g, k) => { const s = k ? 1 : -1; g.rotation.set(0, s * 0.3, s * -0.25, 'YXZ'); }); o.root.updateMatrixWorld(true); pose(D, o, i, S, false); } return o.root; };
+export const showRide = (kind, tone, p, S = { v: 3, lean: 0, steer: 0, pedal: 1 }) => { const o = build(kind, tone); if (p) for (let i = 0; i < (kind === 'heli' ? 3 : 1); i++) { const D = new Driver(p); o.tilt.add(D.root); if (o.crank) o.crank.rotation.x = -0.8; if (o.oars) o.oars.forEach((g, k) => { const s = k ? 1 : -1; g.rotation.set(0, s * 0.3, s * -0.25, 'YXZ'); }); o.root.updateMatrixWorld(true); pose(D, o, i, S, false); } if (o.stick) { const q = S.heli ?? {}; moveHeli(o, { rot: 100, ...q }, { rpm: 0, pitch: 0, lean: 0, ...q }, 1, 1); o.show = (d) => flightDeck(o, d); o.root.userData.o = o; } return o.root; };

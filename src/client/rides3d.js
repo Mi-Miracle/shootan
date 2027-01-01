@@ -193,6 +193,6 @@ export class RideView {
 /** Для галереї: модель із сідоком. У «Хрущі» сідає вся команда. */
 export const showRide = (kind, tone, p, S = { v: 3, lean: 0, steer: 0, pedal: 1 }) => {
   const o = build(kind, tone), R = { rot: 100, hp: 100, ...(S.heli ?? {}) }; if (o.stick) moveHeli(o, R, { rpm: 0, pitch: 0, lean: 0, ...R }, 1, 1); if (o.ramp) moveRamp(o, R, 1); if (o.guns) { o.yaw = 0; aimGuns(o, R, S.guns, 1); }
-  if (p) for (const i of o.ramp ? [0, 1, 2, 5, 6] : o.guns ? S.seats ?? [0, 1, 2, 3, 4, 7, 9, STAND] : Array.from({ length: kind === 'heli' ? 3 : 1 }, (_, q) => q)) { const D = new Driver(p); D.who = { yaw: 0.6, pitch: 0, pace: 0 }; o.tilt.add(D.root); if (o.crank) o.crank.rotation.x = -0.8; if (o.oars) o.oars.forEach((g, k) => { const s = k ? 1 : -1; g.rotation.set(0, s * 0.3, s * -0.25, 'YXZ'); }); o.root.updateMatrixWorld(true); pose(D, o, i, i >= STAND ? { ...S, wx: 0.1, wz: 0.5 } : S, i === S.eye); }
+  if (p) for (const i of o.ramp ? [0, 1, 2, 5, 7] : o.guns ? S.seats ?? [0, 1, 2, 3, 4, 7, 9, STAND] : Array.from({ length: kind === 'heli' ? 3 : 1 }, (_, q) => q)) { const D = new Driver(p); D.who = { yaw: 0.6, pitch: 0, pace: 0 }; o.tilt.add(D.root); if (o.crank) o.crank.rotation.x = -0.8; if (o.oars) o.oars.forEach((g, k) => { const s = k ? 1 : -1; g.rotation.set(0, s * 0.3, s * -0.25, 'YXZ'); }); o.root.updateMatrixWorld(true); pose(D, o, i, i >= STAND ? { ...S, wx: 0.1, wz: 0.5 } : S, i === S.eye); }
   if (o.stick) { o.show = (d) => flightDeck(o, d); o.root.userData.o = o; } return o.root;
 };

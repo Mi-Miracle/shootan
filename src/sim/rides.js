@@ -24,11 +24,11 @@ export const RIDES = {
   drezyna: { name: 'Мотодрезина', rail: true, grid: [8, 5], seats: 3, max: 11, eye: 1.62, sit: 0, r: 1.4, hp: 160 },
   heli: { name: 'Гелікоптер «Бабка»', air: true, lamp: true, grid: [8, 5], seats: 4, max: 55, eye: 1.74, sit: 0.92, r: 1, tank: 120, hp: 100 },
   carrier: { name: 'Гелікоптер «Хрущ»', air: true, lamp: true, grid: [10, 10], seats: 12, max: 44, eye: 1.78, sit: 0.92, r: 1.5, tank: 320, hp: 100 },
-  hauler: { name: 'Гелікоптер «Рогач»', air: true, lamp: true, grid: [10, 14], seats: 10, max: 38, eye: 1.3, sit: 0.42, r: 2.1, tank: 700, hp: 100 },
+  hauler: { name: 'Гелікоптер «Рогач»', air: true, lamp: true, grid: [10, 14], seats: 8, max: 38, eye: 1.3, sit: 0.42, r: 2.1, tank: 700, hp: 100 },
   train: { name: 'Мотовоз', rail: true, grid: [10, 8], seats: 4, max: 9, eye: 1.62, sit: 0, r: 1.4, hp: 420 },
 };
 /** Де сидять пасажири: [вбік, вгору, назад]. */
-export const PLACES = { hauler: [[-0.75, 0.85, -7.35], [0.75, 0.85, -7.35], ...[-6, -5.45, -4.9, -4.35].flatMap((z) => [-1.38, 1.38].map((x) => [x, 0.85, z]))], carrier: [[-0.5, 0, -2.5], [0.5, 0, -2.5], [-0.42, 0.36, -0.72], [0.42, 0.36, -0.72], ...[-1.75, 1.85].flatMap((z) => [-0.81, -0.27, 0.27, 0.81].map((x) => [x, 0, z]))], heli: [[-0.37, 0, -0.95], [0.37, 0, -0.95], [-0.37, 0, 0.6], [0.37, 0, 0.6]], trailer: [], bicycle: [[0, 0, 0.18]], moto: [[0, 0, 0.12], [0, 0.06, 0.52]], rowboat: [[0, 0, 0.1], [0, 0, 1.15], [0, 0.02, -1.15]], motorboat: [[0.32, 0, 0.42], [-0.38, 0, 0.42], [0.38, 0, 1.3], [-0.38, 0, 1.3]] };
+export const PLACES = { hauler: [[-0.75, 0.85, -7.35], [0.75, 0.85, -7.35], ...[-5.25, -4.73, -4.21].flatMap((z) => [-1.38, 1.38].map((x) => [x, 0.85, z]))], carrier: [[-0.5, 0, -2.5], [0.5, 0, -2.5], [-0.42, 0.36, -0.72], [0.42, 0.36, -0.72], ...[-1.75, 1.85].flatMap((z) => [-0.81, -0.27, 0.27, 0.81].map((x) => [x, 0, z]))], heli: [[-0.37, 0, -0.95], [0.37, 0, -0.95], [-0.37, 0, 0.6], [0.37, 0, 0.6]], trailer: [], bicycle: [[0, 0, 0.18]], moto: [[0, 0, 0.12], [0, 0.06, 0.52]], rowboat: [[0, 0, 0.1], [0, 0, 1.15], [0, 0.02, -1.15]], motorboat: [[0.32, 0, 0.42], [-0.38, 0, 0.42], [0.38, 0, 1.3], [-0.38, 0, 1.3]] };
 export const rideOf = (world, p) => (p.ride ? (RIDES[p.ride.kind].rail ? world.trains : world.rides).find((r) => r.uid === p.ride.uid) ?? null : null);
 /** Обидві руки зайняті кермом: ні стріляти, ні перезаряджати. */
 export const gripping = (p) => !!p.ride && !RIDES[p.ride.kind].boat && p.ride.seat === 0;

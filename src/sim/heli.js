@@ -1,7 +1,7 @@
 import { clamp } from './rng.js';
 import { CARRIER, HAULER, HELI, SEATS } from './config.js';
 import { cargoOf, carryCargo, lash, lashAll, looseTrouble, unlash } from './aboard.js';
-import { HOLD, hasHold, keepOff, lowered, outOf, rampEnd, throughRamp, toHull, turned } from './hold.js';
+import { HOLD, hasHold, keepOff, lowered, outOf, rampEnd, throughDoor, throughRamp, toHull, turned } from './hold.js';
 import { ITEMS } from './items.js';
 import { inside } from './fluids.js';
 import { explode, pourFire } from './blasts.js';
@@ -25,13 +25,14 @@ const ease = (a, b, k) => a + (b - a) * Math.min(1, k);
  * Габарити й числа кожної машини. C числа з config.js; feet точки шасі [вбік, назад], за якими шукаємо землю; pad півширина опори, e плече нахилу на землі; hull кола корпусу [назад, радіус, знизу, згори]; top висота гвинта; near на скільки метрів шукати перешкоди;
  * cars: де корпус упирається в авто [назад]; balls: де влучають кулі [назад, висота, радіус, чи це гвинт]; box: у що цілиться той, хто стоїть зовні [x, y0, y1, z0, z1]; body: крізь що не пройти [півширина, z0, z1, згори]; doors [z, висота]: де передні й задні двері.
  */
+const mid = ([a, b]) => (a + b) / 2;
 export const FORM = {
   heli: { C: HELI, feet: [[0, 0], [0.9, -1.3], [-0.9, -1.3], [0.9, 1.1], [-0.9, 1.1]], pad: 0.9, e: 1, hull: [[-1.4, 0.95, 0.35, 2.3], [-0.4, 1, 0.35, 2.5], [0.6, 1, 0.35, 2.7], [2.8, 0.35, 1.4, 2.1], [5.2, 0.4, 1, 3]], top: 2.85, near: 6.2, cars: [0], far: 6.5,
     balls: [[-1.25, 1.3, 0.95, false], [-0.3, 1.35, 1, false], [0.6, 1.35, 1, false], [0.4, 2.45, 0.45, true], [3.2, 1.8, 0.28, false], [5.4, 1.9, 0.5, true]], box: [0.95, 0.3, 2.5, -2.35, 1.5], body: [[0.85, -2.3, 1.5, 2.4]], split: -0.58, out: 1.55, exit: [-1.2, 0.25], door: [1, -1.25, 0.22] },
   carrier: { C: CARRIER, feet: [[0, 0], [1.45, -1.9], [-1.45, -1.9], [0, -1.9], [0, 6]], pad: 1.4, e: 2, hull: [[-3.5, 0.95, 0.45, 2.1], [-2.4, 1.25, 0.45, 2.7], [-1, 1.3, 0.45, 2.75], [0.5, 1.3, 0.45, 2.75], [2, 1.3, 0.45, 2.75], [3.6, 1, 0.8, 2.75], [5.6, 0.55, 1.2, 2.7], [7.6, 0.4, 1.6, 3], [9.2, 0.5, 1.7, 4.4]], top: 3.72, near: 10.5, cars: [-3, -0.5, 2, 5.5], far: 10.5,
     balls: [[-3.3, 1.3, 1, false], [-2, 1.55, 1.15, false], [-0.6, 1.55, 1.15, false], [0.8, 1.55, 1.15, false], [2.2, 1.55, 1.15, false], [0.6, 3, 0.75, false], [0, 3.6, 0.5, true], [4.2, 1.85, 0.75, false], [6.2, 2, 0.45, false], [8.6, 2.6, 0.8, true]], box: [1.24, 0.4, 2.7, -4.1, 2.7], body: [[1.2, -4.3, 3.4, 2.7], [0.5, 3.4, 6.4, 2.4]], split: -1.7, out: 1.85, exit: [-2.45, 0.25], door: [1.2, -2.5, -0.15] },
   hauler: { C: HAULER, feet: [[0, 0], [1.95, 1.2], [-1.95, 1.2], [0, -6.9]], pad: 1.8, e: 3, hull: [[-7.7, 1.35, 0.5, 3.7], [-5.6, 1.9, 0.4, 4.9], [-3, 2, 0.4, 4.9], [0, 2, 0.4, 5], [3, 2, 0.4, 4.9], [5.4, 1.7, 1.6, 4.9], [8, 0.95, 3, 4.9], [11, 0.6, 3.4, 5], [13.8, 0.6, 3.5, 7.4]], top: 6.3, near: 16, cars: [-6, -2, 2], far: 16,
-    balls: [[-7.7, 2.2, 1.4, false], [-5.6, 2.7, 1.9, false], [-2.6, 2.7, 2, false], [0.4, 2.7, 2, false], [3.2, 2.7, 1.9, false], [-0.4, 5.4, 0.9, false], [0, 6.2, 0.6, true], [6.4, 4, 1, false], [9.6, 4.1, 0.6, false], [13.8, 5.4, 0.9, true]], box: [2.06, 0.4, 4.2, -9, 4.6], body: [], split: -5.4, out: 2.6, exit: [-7.6, 0], door: [1.9, -7.6, 0] },
+    balls: [[-7.7, 2.2, 1.4, false], [-5.6, 2.7, 1.9, false], [-2.6, 2.7, 2, false], [0.4, 2.7, 2, false], [3.2, 2.7, 1.9, false], [-0.4, 5.4, 0.9, false], [0, 6.2, 0.6, true], [6.4, 4, 1, false], [9.6, 4.1, 0.6, false], [13.8, 5.4, 0.9, true]], box: [2.06, 0.4, 4.2, -9, 4.6], body: [], split: -5.4, out: 2.6, exit: [-7.6, 0], door: [1.9, -7.6, mid(HOLD.hatch)] },
 };
 export { outOf };
 export const isHeli = (r) => !!r && !!RIDES[r.kind]?.air;
@@ -195,7 +196,7 @@ export function aimHeli(world, p, eye, dx, dy, dz) {
   for (const r of world.rides) {
     if (!isHeli(r)) continue; if (hasHold(r) && p.on && (p.on.uid === r.uid || world.vehicles.some((v) => v.uid === p.on.uid && v.lash?.uid === r.uid))) { const f = aimHold(world, p, r, eye, dx, dy, dz); if (f) return f; continue; } const wide = hasHold(r) ? 14 : 7; if (Math.abs(r.x - p.x) > wide || Math.abs(r.z - p.z) > wide || Math.abs(r.y - p.y) > 2.4) continue; const [X, Y0, Y1, Z0, Z9] = FORM[r.kind].box, Z1 = hasHold(r) && !lowered(r) ? Math.min(rampEnd(r), 6.4) : Z9; const [lx, lz] = into(r, p.x, p.z), s = Math.sin(r.yaw), c = Math.cos(r.yaw), ax = dx * c - dz * s, az = dx * s + dz * c, oy = eye - r.y; let t0 = 0, t1 = 2.6;
     for (const [o, d, lo, hi] of [[lx, ax, -X, X], [oy, dy, Y0, Y1], [lz, az, Z0, Z1]]) { if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) t1 = -1; continue; } const a = (lo - o) / d, b = (hi - o) / d; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); } if (t0 > t1) continue;
-    const z = lz + az * t0, left = lx < 0; if (hasHold(r) && z > FORM.hauler.split) return { kind: 'heli', ref: r, seat: -1, ramp: true }; return { kind: 'heli', ref: r, seat: (z > FORM[r.kind].split ? 2 : 0) + (left ? 0 : 1) };
+    const z = lz + az * t0, left = lx < 0; if (hasHold(r) && z > FORM.hauler.split) return { kind: 'heli', ref: r, seat: -1, ramp: true }; if (hasHold(r) && z > HOLD.hatch[0] - 0.1) return { kind: 'heli', ref: r, seat: left ? 2 : 3, hatch: true }; return { kind: 'heli', ref: r, seat: (z > FORM[r.kind].split ? 2 : 0) + (left ? 0 : 1) };
   } return null;
 }
 const tools = (r) => r.hp < RIDES[r.kind].hp || r.eng < 100 || r.rot < 100, fills = (p, r) => { const c = p.gear.carry; return !!c && ITEMS[c.item].fluid === 'fuel' && r.hp > 0; };
@@ -205,13 +206,13 @@ export function useHeli(world, p, f, hold) {
   if (fills(p, r)) { const have = inside(c, 'fuel'), n = Math.min(have, K.tank - r.fuel); if (n < 0.05) return world.say(p, r.fuel > K.tank - 0.1 ? 'Баки повні' : 'Каністра порожня'); c.left = have - n < 0.05 ? 0 : have - n; if (!c.left && !ITEMS[c.item].refill) { p.gear.carry = null; world.tidy(p); } r.fuel = Math.round((r.fuel + n) * 10) / 10; world.emit({ type: 'use', player: p.id, kind: 'water' }); return world.say(p, `Залито ${n.toFixed(1)} л, у баках ${r.fuel.toFixed(0)} з ${K.tank}`); }
   if (r.hp <= 0) return world.say(p, 'Згоріла вщент, тут уже нічого лагодити');
   if (c?.item === 'toolbox' && tools(r) && !hold) { if (r.rpm > 0.1) return world.say(p, 'Спершу хай зупиниться гвинт'); r.hp = K.hp; r.eng = r.rot = 100; world.emit({ type: 'use', player: p.id, kind: 'service' }); return world.say(p, `${K.name}: двигун, гвинт і корпус полагоджено`); }
-  if (f.ramp) return moveRamp(world, p, r); if (f.panel) return hold ? straps(world, p, r) : moveRamp(world, p, r); if (f.inn) return boardHeli(world, p, r, f.seat);
+  if (f.ramp) return moveRamp(world, p, r); if (f.panel) return hold ? straps(world, p, r) : moveRamp(world, p, r); if (f.hatch) return useHatch(world, p, r, f, hold); if (f.inn) return boardHeli(world, p, r, f.seat);
   if (!hold) return swing(world, r, f.seat); if (!r[DOOR[f.seat]]) swing(world, r, f.seat); if (r.kind === 'carrier' && f.seat > 1) { const n = spare(world, r); return n < 0 ? world.say(p, 'У салоні тісно') : boardHeli(world, p, r, n, f.seat); } boardHeli(world, p, r, taken(world, r, f.seat) && !taken(world, r, f.seat ^ 1) ? f.seat ^ 1 : f.seat);
 }
 export const SPOTS = ['місце пілота', 'місце поруч із пілотом', 'заднє ліве місце', 'заднє праве місце'];
 export function heliWord(p, f) {
   const r = f.ref, K = RIDES[r.kind]; if (r.hp <= 0) return 'Згорілий гелікоптер'; if (fills(p, r)) return `Залити пальне: ${r.fuel.toFixed(0)} з ${K.tank} л`; if (p.gear.carry?.item === 'toolbox' && tools(r)) return `Полагодити: двигун ${Math.round(r.eng)}%, гвинт ${Math.round(r.rot)}%, корпус ${Math.round(r.hp)}%`;
-  if (f.ramp || f.panel) return `${r.ramp ? 'Підняти' : 'Опустити'} рампу${f.panel ? `</span><span class="sub">тримай <kbd>E</kbd>${r.load ? 'зняти ремені з авто' : 'закріпити авто ременями'}` : ''}`; if (f.inn) return `Сісти: ${f.seat < 2 ? SPOTS[f.seat] : 'лавка екіпажу'}`;
+  if (f.ramp || f.panel) return `${r.ramp ? 'Підняти' : 'Опустити'} рампу${f.panel ? `</span><span class="sub">тримай <kbd>E</kbd>${r.load ? 'зняти ремені з авто' : 'закріпити авто ременями'}` : ''}`; if (f.hatch) return `${r[DOOR[f.seat]] ? 'Засунути' : 'Відсунути'} двері${!f.inn ? '</span><span class="sub">тримай <kbd>E</kbd>зайти у відсік' : r.down ? '</span><span class="sub">тримай <kbd>E</kbd>вийти' : ''}`; if (f.inn) return `Сісти: ${f.seat < 2 ? SPOTS[f.seat] : 'лавка екіпажу'}`;
   const on = r[DOOR[f.seat]]; return `${f.seat < 2 ? on ? 'Зачинити' : 'Відчинити' : on ? 'Засунути' : 'Відсунути'} двері</span><span class="sub">тримай <kbd>E</kbd>${r.kind === 'carrier' && f.seat > 1 ? 'зайти в салон' : `сісти: ${SPOTS[f.seat]}`}`;
 }
 /** Звідки вилетить куля пасажира: { at } або { at, wait: чому не можна }. Ззаду стріляють крізь відсунуті двері свого боку. */
@@ -248,6 +249,11 @@ export function partHeli(world, p) { if (p.on?.k === 'r') { const r = world.ride
 function standIn(p, r, seat) { const [x, , z] = PLACES.hauler[seat] ?? [0, 0, -5]; placeOn(p, r, Math.sign(x) * (seat < 2 ? 0.35 : 0.5), seat < 2 ? HOLD.nose + 0.4 : z); }
 /** Ставить гравця на підлогу відсіку. */
 export function placeOn(p, r, x, z) { p.on = { k: 'r', uid: r.uid, x, z, h: HOLD.floor }; [p.x, p.y, p.z] = outOf(r, x, HOLD.floor, z); p.vx = p.vy = p.vz = 0; p.flung = 0; p.landing = 0; p.grounded = true; }
+/** Бокові двері відсіку: коротко відсунути чи засунути, затиснуто зайти або вийти. Крізь відчинені й просто ходять. */
+function useHatch(world, p, r, f, hold) {
+  const k = DOOR[f.seat], s = f.seat % 2 ? 1 : -1, z = mid(HOLD.hatch); if (!hold || (f.inn && !r.down)) return swing(world, r, f.seat); if (!r[k]) swing(world, r, f.seat); if (!f.inn) return placeOn(p, r, s * 0.9, z);
+  const [x, , q] = outOf(r, s * (HOLD.out + HOLD.stair + 0.3), 0, z); p.on = null; p.x = x; p.z = q; p.y = world.map.terrain.floor(x, q, r.y + 0.5); p.vx = p.vy = p.vz = 0; p.flung = 0; p.grounded = true;
+}
 /** Чи стоїть авто у відсіку (хоч би середина). */
 export function inBay(r, v) { const [x, y, z] = toHull(r, v.x, v.y, v.z); return Math.abs(x) < HOLD.wall && z > HOLD.z0 && z < HOLD.z1 && Math.abs(y - HOLD.floor) < 0.7; }
 /** Вийшов з авто у відсіку: стає поруч із ним, де є місце, інакше до лавок екіпажу. side: з якого боку його двері. */
@@ -274,10 +280,10 @@ function stepRamp(world, r, dt) {
 function aimHold(world, p, r, eye, dx, dy, dz) {
   const E = toHull(r, p.x, p.y, p.z), d = turned(r, dx, dy, dz); E[1] += eye - p.y; let best = null, score = 0.88;
   const look = (x, y, z, o, k = 0) => { const v = [x - E[0], y - E[1], z - E[2]], n = Math.hypot(...v); if (n > 2.5) return; const q = (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / n - k; if (q > score) { score = q; best = { kind: 'heli', ref: r, seat: -1, ...o }; } };
-  PLACES.hauler.forEach(([x, y, z], i) => { if (!taken(world, r, i)) look(x, y + 0.6, z, { seat: i, inn: true }); }); look(...[HOLD.panel[0], HOLD.panel[1] + HOLD.floor, HOLD.panel[2]], { panel: true }); return best;
+  PLACES.hauler.forEach(([x, y, z], i) => { if (!taken(world, r, i)) look(x, y + 0.6, z, { seat: i, inn: true }); }); look(...[HOLD.panel[0], HOLD.panel[1] + HOLD.floor, HOLD.panel[2]], { panel: true }); for (const s of [-1, 1]) look(s * 1.85, 1.95, mid(HOLD.hatch), { seat: s < 0 ? 2 : 3, hatch: true, inn: true }); return best;
 }
-/** Постріл того, хто стоїть у відсіку: лише крізь отвір опущеної рампи. Повертає, чому не можна, або null. */
-export function holdShot(world, p, dx, dy, dz) { const r = p.on?.k === 'r' && world.rides.find((q) => q.uid === p.on.uid); if (!hasHold(r)) return null; const o = toHull(r, p.x, p.y, p.z); o[1] += eyeH(p); return throughRamp(r, o, turned(r, dx, dy, dz)) === null ? 'Стріляти звідси можна лише крізь опущену рампу' : null; }
+/** Постріл того, хто стоїть у відсіку: крізь отвір опущеної рампи або відчинені бокові двері. Повертає, чому не можна, або null. */
+export function holdShot(world, p, dx, dy, dz) { const r = p.on?.k === 'r' && world.rides.find((q) => q.uid === p.on.uid); if (!hasHold(r)) return null; const o = toHull(r, p.x, p.y, p.z); o[1] += eyeH(p); const d = turned(r, dx, dy, dz); return throughRamp(r, o, d) === null && throughDoor(r, o, d) === null ? 'Стріляти звідси можна лише крізь відчинені двері чи опущену рампу' : null; }
 const eyeH = (p) => (p.crouched ? 1.05 : 1.62);
 
 // ---------- салон «Хруща» ----------

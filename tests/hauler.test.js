@@ -4,7 +4,7 @@ import { generateWorld } from '../src/sim/worldgen.js';
 import { World } from '../src/sim/world.js';
 import { makeCar, VEHICLES } from '../src/sim/vehicles.js';
 import { PLACES, RIDES, makeRide } from '../src/sim/rides.js';
-import { aimHeli, boardHeli, heliWord, placeOn } from '../src/sim/heli.js';
+import { aimHeli, boardHeli, heliWord, holdShot, placeOn } from '../src/sim/heli.js';
 import { HOLD, lowered, outOf, toHull } from '../src/sim/hold.js';
 import { cargoOf } from '../src/sim/aboard.js';
 
@@ -50,8 +50,22 @@ test('«Рогач»: крізь опущену рампу в повітрі м�
 test('«Рогач»: крісла й щит рампи зсередини, E ззовні', () => {
   const { w, p, r } = start(false); Object.assign(p, { x: -2.6, z: 1, y: 5 }); let f = aimHeli(w, p, 6.6, 1, -0.05, 0); assert.ok(f.ramp); assert.match(heliWord(p, f), /Опустити рампу/); p.yaw = -Math.PI / 2; spin(w, 0.1); w.action(p.id, { type: 'interact' }); spin(w, 4); assert.ok(lowered(r));
   placeOn(p, r, 0, HOLD.nose + 0.6); const look = (x, y, z) => { const e = [p.x, p.y + 1.62, p.z], d = [x - e[0], y - e[1], z - e[2]], l = Math.hypot(...d); p.pitch = Math.asin(d[1] / l); p.yaw = Math.atan2(-d[0], -d[2]); spin(w, 0.1); }; look(...outOf(r, -0.75, 1.45, -7.35)); f = w.findInteract(p); assert.equal(f.seat, 0); w.action(p.id, { type: 'interact' }); spin(w, 1.5); assert.equal(p.ride?.seat, 0);
-  act(w, p, 'seat'); assert.ok(!p.ride && p.on?.uid === r.uid, 'Q: устав у відсік'); placeOn(p, r, 0, -5); look(...outOf(r, 1.38, 1.45, -4.9)); w.action(p.id, { type: 'interact' }); spin(w, 1.5); assert.equal(p.ride?.seat, 5 + 0 === p.ride?.seat ? 5 : p.ride?.seat); assert.ok(p.ride.seat > 1); w.action(p.id, { type: 'interact' }); spin(w, 1.5); assert.ok(!p.ride && p.on?.uid === r.uid, 'устав із лавки');
+  act(w, p, 'seat'); assert.ok(!p.ride && p.on?.uid === r.uid, 'Q: устав у відсік'); placeOn(p, r, 0, -5); look(...outOf(r, 1.38, 1.45, -4.73)); w.action(p.id, { type: 'interact' }); spin(w, 1.5); assert.equal(p.ride?.seat, 5 + 0 === p.ride?.seat ? 5 : p.ride?.seat); assert.ok(p.ride.seat > 1); w.action(p.id, { type: 'interact' }); spin(w, 1.5); assert.ok(!p.ride && p.on?.uid === r.uid, 'устав із лавки');
   const v = car(w, 'niva', 0, 0); v.y = r.y + HOLD.floor; spin(w, 1); placeOn(p, r, -1.2, 3.2); look(...outOf(r, HOLD.panel[0], HOLD.panel[1] + HOLD.floor, HOLD.panel[2])); f = w.findInteract(p); assert.ok(f?.panel, JSON.stringify(f?.kind)); w.action(p.id, { type: 'interact', hold: true }); assert.ok(v.lash, 'закріпив'); w.action(p.id, { type: 'interact', hold: true }); assert.ok(!v.lash, 'зняв');
+});
+test('«Рогач»: бокові двері: зачинені тримають, відчиненими заходять сходинками й виходять, у повітрі вистрибують', () => {
+  for (const s of [-1, 1]) {
+    const { w, p, r } = start(false), z = (HOLD.hatch[0] + HOLD.hatch[1]) / 2, k = s < 0 ? 'doorL' : 'doorR', walk = { mz: 1, yaw: -s * -Math.PI / 2 }; Object.assign(p, { x: s * 4, y: 5, z: z + 0.15, yaw: walk.yaw });
+    spin(w, 2, { [p.id]: walk }); assert.ok(p.x * s > HOLD.out, `зачинені не пускають: ${p.x}`); const f = aimHeli(w, p, 6.6, -s, 0, 0); assert.ok(f.hatch); assert.match(heliWord(p, f), /Відсунути двері/); w.action(p.id, { type: 'interact' }); assert.equal(r[k], true); assert.ok(!r[s < 0 ? 'doorR' : 'doorL']);
+    spin(w, 0.9, { [p.id]: walk }); let h = toHull(r, p.x, p.y, p.z); assert.equal(p.on?.uid, r.uid, `зайшов: ${h}`); assert.ok(Math.abs(h[1] - HOLD.floor) < 0.02); assert.ok(Math.abs(h[0]) < 1.7);
+    spin(w, 2, { [p.id]: { mz: 1, yaw: walk.yaw + Math.PI } }); assert.ok(!p.on && p.x * s > HOLD.out + 0.5 && Math.abs(p.y - 5) < 0.02, `вийшов: ${p.x} ${p.y}`); assert.ok(p.hp > 99);
+    w.action(p.id, { type: 'interact', hold: true }); spin(w, 0.2, { [p.id]: { yaw: walk.yaw } }); Object.assign(p, { x: s * 2.9, z, yaw: walk.yaw }); spin(w, 0.1); w.action(p.id, { type: 'interact', hold: true }); assert.equal(p.on?.uid, r.uid, 'затиснуте E заводить у відсік');
+    assert.equal(holdShot(w, p, s, 0, 0), null); assert.match(holdShot(w, p, -s, 0, 0), /відчинені двері/);
+    const q = pilot(w, r); rise(w, q, 9); act(w, q, 'hover'); spin(w, 2); assert.equal(p.on?.uid, r.uid, 'у польоті стоїть'); let fell = false; spin(w, 3, { [p.id]: { mz: 1, yaw: r.yaw + walk.yaw + Math.PI } }, () => { fell ||= !p.on && r.y - p.y > 1; }); assert.ok(fell, 'вистрибнув');
+  }
+});
+test('«Рогач»: обтічник над колесами й лавки', () => {
+  const { w, p } = start(false); Object.assign(p, { x: 6, y: 5, z: 1 }); spin(w, 3, { [p.id]: { mz: 1, yaw: Math.PI / 2 } }); assert.ok(p.x > HOLD.bulge - 0.3, `${p.x}`); for (const [x, , z] of PLACES.hauler.slice(2)) assert.ok(z - 0.3 > HOLD.hatch[1] - 0.1 && Math.abs(x) < HOLD.wall, 'лавка не перегороджує двері');
 });
 test('«Рогач»: вийшов з авто у відсіку й лишився на борту', () => {
   const { w, p, r } = start(), v = car(w, 'niva', 0, 15); loadUp(w, p, v); w.leaveCar(p); spin(w, 0.5); assert.equal(p.on?.uid, r.uid); const [x, y, z] = toHull(r, p.x, p.y, p.z); assert.ok(Math.abs(x) < HOLD.wall && Math.abs(y - HOLD.floor) < 0.05 && z < HOLD.z1);

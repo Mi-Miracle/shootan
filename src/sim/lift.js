@@ -13,9 +13,10 @@ export function shifts(map, ci) {
 }
 
 export function lift(world, data) {
-  const map = world.map, T = map.terrain; if (!map.zone || !T.relief || data.hills) return data; data = structuredClone(data);
+  const map = world.map, T = map.terrain; if (!map.zone || !T.relief || data.hills > 1) return data; data = structuredClone(data);
   // Висота: спершу збираємо всі точки, бо давню землю складаємо один раз
   const all = [], walk = (o) => { if (!o || typeof o !== 'object') return; if (!Array.isArray(o) && ['x', 'y', 'z'].every((k) => Number.isFinite(o[k]))) all.push(o); for (const [k, q] of Object.entries(o)) if (q && typeof q === 'object' && !SKIP.has(k)) walk(q); }; walk(data);
+  for (const o of all) o.y += T.bump(o.x, o.z); if (data.hills) { data.hills = 2; return data; } // hills 1: землю вже піднято, та ще не було ям і горбів
   const spots = [...all, ...data.homes ?? []], was = T.flat(() => spots.map((o) => T.height(o.x, o.z, true))), rise = new Map(spots.map((o, i) => [o, T.height(o.x, o.z, true) - was[i]]));
   for (const o of all) o.y += rise.get(o); for (const h of data.homes ?? []) for (const k of ['y0', 'y1']) if (Number.isFinite(h[k])) h[k] += rise.get(h);
   for (const f of data.forts ?? []) if (f.pane) { // дошки тримаються свого вікна
@@ -31,5 +32,5 @@ export function lift(world, data) {
   data.broken = data.broken.map((id) => moved(id, 0)).filter((id) => id !== null); data.doors = each(data.doors, 0); if (data.zone) data.zone.taken = each(data.zone.taken, 1);
   data.boxes = (data.boxes ?? []).filter((b) => typeof b.box !== 'number' || (b.box = moved(b.box, 0)) !== null);
   data.picked = (data.picked ?? []).filter(([k]) => { const id = typeof k === 'number' ? k : +String(k).slice(1); return !Number.isFinite(id) || !cell(id)?.[0]; }); // ягоди й гриби на зсунутих ділянках просто виросли знову
-  data.hills = 1; return data;
+  data.hills = 2; return data;
 }

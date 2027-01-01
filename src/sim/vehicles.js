@@ -15,24 +15,24 @@ export const CLASSES = ['Простий', 'Робочий', 'Міський', '�
 export const STURDY = [1.2, 1.7, 1.4, 2, 2.5];
 export const sturdy = (v) => STURDY[VEHICLES[v.type].cls] * (VEHICLES[v.type].armor ?? 1);
 export const VEHICLES = {
-  niva: { mass: 1200, name: 'Лугова', cls: 0, len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 31, accel: 3.95, off: 0.85, belt: 0.99, cabin: [-0.62, 1.7], hood: true, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },
+  niva: { mass: 1200, name: 'Лугова', cls: 0, len: 3.75, wid: 1.68, h: 1.64, base: 2.2, track: 1.42, wheelR: 0.34, max: 31, accel: 3.3, off: 0.85, belt: 0.99, cabin: [-0.62, 1.7], hood: true, cargo: [8, 4], tank: 42, seat: [-0.36, 1.2, 0.14] },
   volga: { mass: 1450, name: 'Десна', cls: 2, len: 4.75, wid: 1.8, h: 1.48, base: 2.8, track: 1.47, wheelR: 0.33, max: 38, accel: 4.9, off: 0.55, belt: 0.93, cabin: [-0.68, 1.4], hood: true, cargo: [8, 5], tank: 55, seat: [-0.38, 1.08, 0.2] },
   bus: { mass: 1900, name: 'Хлібниця', cls: 1, len: 4.4, wid: 1.94, h: 2.08, base: 2.3, track: 1.45, wheelR: 0.37, max: 26, accel: 4, off: 0.75, belt: 1.32, cabin: [-2.02, 2.1], hood: false, cargo: [8, 8], tank: 70, seat: [-0.45, 1.62, -1.15], lamp: [0.68, 0.88] },
   zhiguli: { mass: 1080, name: 'Синевир', cls: 0, len: 4.13, wid: 1.66, h: 1.44, base: 2.42, track: 1.38, wheelR: 0.31, max: 35, accel: 4, off: 0.55, belt: 0.91, cabin: [-0.74, 1.34], hood: true, cargo: [7, 4], tank: 39, seat: [-0.36, 1.06, 0.12] },
   lanos: { mass: 1070, name: 'Левада', cls: 2, len: 4.08, wid: 1.68, h: 1.43, base: 2.52, track: 1.42, wheelR: 0.3, max: 41, accel: 6.2, off: 0.45, belt: 0.94, cabin: [-0.96, 1.72], hood: true, cargo: [7, 4], tank: 48, seat: [-0.36, 1.07, 0.02] },
-  pickup: { mass: 1950, name: 'Пікап', cls: 1, len: 5.05, wid: 1.8, h: 1.78, base: 2.95, track: 1.52, wheelR: 0.38, max: 36, accel: 3.8, off: 0.88, belt: 1.16, cabin: [-1.0, 0.96], hood: true, cargo: [10, 8], tank: 75, seat: [-0.4, 1.37, -0.08] },
+  pickup: { mass: 1950, name: 'Пікап', cls: 1, len: 5.05, wid: 1.8, h: 1.78, base: 2.95, track: 1.52, wheelR: 0.38, max: 36, accel: 2.7, off: 0.88, belt: 1.16, cabin: [-1.0, 0.96], hood: true, cargo: [10, 8], tank: 75, seat: [-0.4, 1.37, -0.08] },
   van: { mass: 1750, name: 'Бусик', cls: 1, len: 4.75, wid: 1.86, h: 1.95, base: 2.92, track: 1.58, wheelR: 0.33, max: 34, accel: 5.1, off: 0.55, belt: 1.16, cabin: [-1.6, 2.24], hood: true, cargo: [10, 9], tank: 80, seat: [-0.45, 1.42, -0.5], lamp: [0.63, 0.72] },
   zaz: { mass: 840, name: 'Січовик', cls: 0, len: 3.77, wid: 1.57, h: 1.4, base: 2.16, track: 1.26, wheelR: 0.3, max: 29, accel: 4.1, off: 0.72, belt: 0.88, cabin: [-0.8, 1.1], hood: true, rear: true, cargo: [6, 4], tank: 40, seat: [-0.33, 1.04, 0.1], lamp: [0.57, 0.63] },
   golf: { mass: 960, name: 'Крокет', cls: 2, len: 4.05, wid: 1.7, h: 1.42, base: 2.48, track: 1.43, wheelR: 0.3, max: 46, accel: 7.2, off: 0.5, belt: 0.93, cabin: [-0.86, 1.76], hood: true, cargo: [7, 5], tank: 55, seat: [-0.36, 1.07, 0.04], lamp: [0.585, 0.64] },
-  uaz: { mass: 1650, name: 'Лісник', cls: 1, len: 4.1, wid: 1.76, h: 1.9, base: 2.38, track: 1.45, wheelR: 0.39, max: 29, accel: 4.7, off: 0.92, belt: 1.15, cabin: [-0.68, 1.9], hood: true, cargo: [8, 6], tank: 78, seat: [-0.4, 1.45, 0.06], lamp: [0.55, 0.87] },
+  uaz: { mass: 1650, name: 'Лісник', cls: 1, len: 4.1, wid: 1.76, h: 1.9, base: 2.38, track: 1.45, wheelR: 0.39, max: 29, accel: 4.2, off: 0.92, belt: 1.15, cabin: [-0.68, 1.9], hood: true, cargo: [8, 6], tank: 78, seat: [-0.4, 1.45, 0.06], lamp: [0.55, 0.87] },
   raptor: { mass: 2600, name: 'Хижак', cls: 3, len: 6, wid: 2.1, h: 2, base: 3.66, track: 1.8, wheelR: 0.45, max: 44, accel: 9.4, off: 0.95, belt: 1.34, cabin: [-1.34, 1.06], hood: true, cargo: [12, 8], tank: 98, seat: [-0.46, 1.6, -0.36], lamp: [0.8, 0.99] },
   raptor2: { mass: 2750, name: 'Сапсан', cls: 4, remote: true, len: 5.95, wid: 2.2, h: 2.05, base: 3.69, track: 1.88, wheelR: 0.46, max: 47, accel: 10.6, off: 0.97, belt: 1.42, cabin: [-1.36, 1.08], hood: true, cargo: [12, 8], tank: 110, seat: [-0.48, 1.67, -0.34], lamp: [0.8, 1.12] },
   raptor3: { mass: 2150, name: 'Яструб', cls: 4, remote: true, len: 5.2, wid: 2.04, h: 2.14, base: 3.42, track: 1.74, wheelR: 0.48, max: 50, accel: 12.4, off: 0.98, belt: 1.49, cabin: [-1.2, 1.02], hood: true, cargo: [11, 7], tank: 80, seat: [-0.44, 1.74, -0.24], lamp: [0.72, 1.19] },
   rhino: { mass: 3400, name: 'Носоріг', cls: 4, remote: true, armor: 1.8, len: 5.5, wid: 2.1, h: 2, base: 3.4, track: 1.72, wheelR: 0.45, max: 40, accel: 8.4, off: 0.96, belt: 1.34, cabin: [-1.42, 0.98], hood: true, cargo: [11, 7], tank: 120, seat: [-0.46, 1.62, -0.42], lamp: [0.75, 0.98] },
   nomad: { mass: 2350, name: 'Кочівник', cls: 4, remote: true, len: 5.3, wid: 2, h: 2.12, base: 3.3, track: 1.7, wheelR: 0.47, max: 43, accel: 9.8, off: 0.98, belt: 1.42, cabin: [-1.24, 1.02], hood: true, cargo: [12, 8], tank: 140, seat: [-0.44, 1.7, -0.28], lamp: [0.74, 1.08] },
   dune: { mass: 1950, name: 'Бархан', cls: 4, remote: true, len: 4.9, wid: 2.2, h: 1.92, base: 3, track: 1.85, wheelR: 0.47, max: 52, accel: 13.4, off: 0.99, belt: 1.27, cabin: [-1.06, 0.84], hood: true, cargo: [8, 5], tank: 130, seat: [-0.4, 1.53, 0.0], lamp: [0.68, 1.0] },
-  coach: { mass: 4300, name: 'Маршрутка', cls: 2, len: 6.6, wid: 2.16, h: 2.62, base: 3.6, track: 1.78, wheelR: 0.42, max: 28, accel: 4, off: 0.5, belt: 1.42, cabin: [-3.08, 3.12], hood: false, cargo: [12, 9], tank: 105, seat: [-0.55, 1.76, -2.18], lamp: [0.76, 0.92] },
-  hybrid: { mass: 1380, name: 'Тихоня', cls: 4, remote: true, electric: true, len: 4.5, wid: 1.78, h: 1.52, base: 2.7, track: 1.53, wheelR: 0.32, max: 48, accel: 12.4, off: 0.42, belt: 0.95, cabin: [-1.16, 1.95], hood: true, cargo: [9, 5], tank: 60, seat: [-0.37, 1.1, -0.1], lamp: [0.62, 0.7] },
+  coach: { mass: 4300, name: 'Маршрутка', cls: 2, len: 6.6, wid: 2.16, h: 2.62, base: 3.6, track: 1.78, wheelR: 0.42, max: 28, accel: 4.2, off: 0.5, belt: 1.42, cabin: [-3.08, 3.12], hood: false, cargo: [12, 9], tank: 105, seat: [-0.55, 1.76, -2.18], lamp: [0.76, 0.92] },
+  hybrid: { mass: 1380, name: 'Тихоня', cls: 4, remote: true, electric: true, len: 4.5, wid: 1.78, h: 1.52, base: 2.7, track: 1.53, wheelR: 0.32, max: 48, accel: 13, off: 0.42, belt: 0.95, cabin: [-1.16, 1.95], hood: true, cargo: [9, 5], tank: 60, seat: [-0.37, 1.1, -0.1], lamp: [0.62, 0.7] },
   truck: { mass: 8200, name: 'Велет', cls: 4, remote: true, len: 7, wid: 2.5, h: 2.86, base: 4, track: 2.06, wheelR: 0.62, max: 33, accel: 6.6, off: 0.9, belt: 1.9, cabin: [-3.24, -1.52], hood: false, cargo: [12, 12], tank: 210, seat: [-0.62, 2.24, -2.3], lamp: [0.9, 1.24] },
   chumak: { mass: 10400, name: 'Чумак', cls: 4, remote: true, len: 8, wid: 2.5, h: 2.95, base: 4.5, track: 2.04, wheelR: 0.66, max: 30, accel: 5.8, off: 0.92, belt: 1.92, cabin: [-3.34, -1.62], hood: false, house: [-1.42, 3.74, 1.4, 3.5], cargo: [10, 8], tank: 260, seat: [-0.62, 2.28, -2.4], lamp: [0.9, 1.26] }, // house: житлова будка [z0, z1, y0, y1], camper.js
 };
@@ -290,11 +290,11 @@ const ROLL = { free: 0.08, gear: 0.26 };
  * wheel і motor: маховик колеса й двигуна з трансмісією, у частках маси авто: через них колеса розкручуються й спиняються не вмить; steps: кроків шин на секунду.
  * lat: убік гума тримає міцніше, ніж уздовж; hold: як швидко гасне дуга, крутіша за хватку гуми;
  * front: у скільки разів міцніше тримають убік рульові колеса (так просив власник: повертають авто, а не сунуть його вперед); skid: бокова хватка, поки тягнуть ручник чи корму зірвано;
- * bite: на скільки вершин ковзання насправді тягне вивернуте колесо, хоч би як далеко його викрутили; keep: яку частку ходу, з'їденого боковим ковзанням, вертати (менше 1, інакше авто розганялося б самим кермом); back: як швидко кермо вертається рівно;
+ * free: як швидко гасне обертання, коли кермо відпущено; bite: на скільки вершин ковзання насправді тягне вивернуте колесо, хоч би як далеко його викрутили; keep: яку частку ходу, з'їденого боковим ковзанням, вертати (менше 1, інакше авто розганялося б самим кермом); back: як швидко кермо вертається рівно;
  * launch: у скільки разів дужче за звичайне тягне двигун на старті, burn: до якої швидкості, м/с, цього вистачає, щоб шліфувати асфальт (так просив власник: колеса мають шліфувати на прискоренні); smoke: скільки тяги втрачає гума, що димить на асфальті;
  * loose: скільки хватки вбік втрачає зірвана корма, heal: за скільки секунд вона вертається, calm: як занос гасне об землю.
  */
-const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 4.4, burn: 9, smoke: 0.16, sides: 1.05, lat: 2.4, front: 1.6, skid: 1.46, loose: 0.34, heal: 1.1, calm: 1.1, hold: 5, bite: 1.1, keep: 0.97, back: 0.95 };
+const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, steps: 240, launch: 6, burn: 12, smoke: 0.22, sides: 1.05, lat: 4.7, front: 1.65, skid: 1.46, loose: 0.34, heal: 1.1, calm: 1.1, hold: 5, free: 3.5, bite: 1.1, keep: 0.985, back: 0.95 };
 /**
  * Вага в повітрі, коли колеса відірвались. pull: у скільки разів дужче тягне вниз (heft: ще трохи за кожні 1000 кг понад 1200), drag: як опір повітря з'їдає хід за секунду,
  * nose: як швидко ніс хилиться туди, куди летить авто, front: наскільки важчий перед тягне його ще нижче, tilt: як гасне обертання; swing: з якої частки втраченої ваги все це діє; fall: м/с падіння без шкоди;
@@ -302,6 +302,14 @@ const TYRE = { rear: 1.22, stiff: 0.8, wheel: 0.012, motor: 0.03, low: 2.5, step
  */
 const AIR = { pull: 1.6, heft: 0.12, drag: 0.09, nose: 5, front: 1.3, tilt: 1.8, swing: 0.35, fall: 7.8, kick: 1.4, sit: 9 };
 const curve = (k, slide) => (k < 1 ? k * (2 - k) : slide + (1 - slide) / (1 + (k - 1) * (k - 1) * 0.5));
+/** Кліренс, м: під кузовом пройде те, що не вище (низ порогів sill із carspecs.js мінус 5 см). Нове авто потребує запису. */
+export const CLEAR = { niva: 0.32, volga: 0.26, bus: 0.38, zhiguli: 0.25, lanos: 0.22, pickup: 0.45, van: 0.28, zaz: 0.24, golf: 0.23, uaz: 0.45, raptor: 0.57, raptor2: 0.59, raptor3: 0.75, rhino: 0.45, nomad: 0.59, dune: 0.51, coach: 0.43, hybrid: 0.24, truck: 0.87, chumak: 0.9 };
+/** Низькі перешкоди (offroad.js) заввишки до SCRAPE переповзе й низьке авто, але чиркне дном: гальмує й трохи б'ється. */
+const SCRAPE = 0.4, passes = (type, c) => c.over && c.h <= Math.max(CLEAR[type], SCRAPE);
+/** Наскільки колесо піднято над землею: стоїть на камені, пеньку чи колоді. */
+function ontop(map, type, x, z, ground) {
+  let y = 0; for (const list of [map.col, map.soft]) for (const c of list.near(x, z, 1)) { if (!passes(type, c)) continue; const flat = c.r * 0.6, reach = c.r * 0.4 + 0.2 + c.h * 0.7, k = 1 - (Math.hypot(x - c.x, z - c.z) - flat) / reach; if (k > 0) y = Math.max(y, (c.maxY - ground) * (k >= 1 ? 1 : k * k * (3 - 2 * k))); } return y;
+}
 /** Скільки ковзає під колесом: [уздовж, убік] у частках вершини. ws: швидкість обода, u і q: швидкість самого колеса вздовж і вбік. */
 const slipOf = (S, F, ws, u, q) => { const d = Math.max(Math.abs(u), Math.abs(ws) * 0.5, TYRE.low), y = -q / Math.max(Math.abs(u), TYRE.low) / (S.side * (F ? 1 : TYRE.stiff)); return [(ws - u) / d / S.along, y, d]; };
 /** Педалі й ручник: нога тисне не вмить. */
@@ -328,7 +336,7 @@ export function stepCar(world, v, dt) {
   WHEELS.forEach(([sx, sz], i) => {
     const lx = sx * t, lz = sz * b, [wx, wz] = toWorld(v, lx, lz); const way = wayAt(world.map, wx, wz); on[i] = way > 0; paved += on[i] ? 0.25 : 0; spots[i] = surfaceAt(world, v.type, way); if (way !== 1) spots[i].mu *= patch(wx, wz, D.tread);
     const low = v.att[`wheel${i + 1}`]?.flat ? CRASH.flatDrop : 0; // спущене колесо просідає
-    const c = T.height(wx, wz) + ripple(wx, wz, way) * lim(sum / 4, 1) - low - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
+    const land = T.height(wx, wz), c = land + ontop(world.map, v.type, wx, wz, land) + ripple(wx, wz, way) * lim(sum / 4, 1) - low - (v.y - lz * v.pitch + lx * v.roll), was = v.susp[i];
     v.susp[i] = Math.max(-spring.sag, c);
     const q = c < -spring.sag ? 0 : Math.max(0, spring.stiff * (c + spring.sag) + DAMP * D.damp * (R ? (v.susp[i] > was ? R.comp : R.reb) : 1) * blowOff(lim((v.susp[i] - was) / dt, 5), R?.eat ?? 0.8) + ((R && c > spring.stop * 0.6 ? STIFF * 1.4 * (c - spring.stop * 0.6) : 0) + (c > spring.stop ? STIFF * 5 * (c - spring.stop) : 0)) * (v.susp[i] >= was ? 1 : 0.25)); // відбійник з'їдає удар, а не підкидає авто назад
     up += q; tp += -lz * q; tr += lx * q; load[i] = q;
@@ -361,12 +369,13 @@ export function stepCar(world, v, dt) {
   const spinning = whirl(), rise = shiftGear(v, vf, gas, ok, dt) * heft, power = Math.abs(v.foot);
   const last = gas < 0 ? gearTop(v.type, -BACKS) : max, need = Math.min(0.7, (0.35 + last * (hard ? 0.022 : road ? 0.045 : 0.07) + last * last * 0.0008) / (d.accel * 1.25)), fade = Math.max(0, 1 - Math.max(0, spinning * dir / last) ** D.rev * (1 - need)); // need: скільки тяги лишається на найбільшій швидкості, щоб її справді досягти
   const against = ok && !v.neut && vf * dir < -1, past = ok && !v.neut && !against && manual(v) ? pace / gearTop(v.type, v.gear || 1) - (dir < 0 ? 1 : 1.05) : 0, drags = against ? 1.6 : lim(Math.max(0, past) * 2.5, 2.2); // передача проти ходу або занизька: авто гальмує двигуном
-  const torque = braking ? 0 : gas && !(past > 0) ? Math.sign(gas) * power * d.accel * (gas < 0 ? 0.75 : 1.3 * rise) * fade * (1 + (against ? 0 : TYRE.launch) * power * power * Math.max(0, 1 - pace / (hard ? TYRE.burn : 11)) * (d.electric ? 0.4 : 1)) // зчеплення кидають: рушаючи, двигун тягне дужче, ніж тримає гума
+  const torque = braking ? 0 : gas && !(past > 0) ? Math.sign(gas) * power * d.accel * (gas < 0 ? 0.75 : 1.3 * rise) * fade * (1 + (against ? 0 : TYRE.launch) * power * power * Math.max(0, 1 - pace / (hard ? TYRE.burn : 11)) * (d.electric ? 0.6 : 1)) // зчеплення кидають: рушаючи, двигун тягне дужче, ніж тримає гума
     * Math.max(0.12, 1 - Math.max(0, (spinning - vf) * Math.sign(gas) - (hard ? 8 : 10)) / (hard ? 8 : 10)) : ok && !v.neut && pace > 1.5 ? -Math.sign(vf) * (0.2 + (manual(v) ? 1.2 : 0.6) * rpmOf(v) + drags) : 0;
   const wheels = D.drive === 'awd' ? 4 : 2; let sumLoad = 0; for (const q of load) sumLoad += q; const press = braking ? D.brake * 1.15 * (0.4 + heft * 0.6) * v.stop : 0;
 
   // Шини, кожна окремо: колесо має власні оберти, тож буксує, блокується й чіпляється саме. Сила йде лише від ковзання: спершу зривається гума, тоді вже повертає кузов
-  let cs = Math.cos(v.steer), sn = Math.sin(v.steer), lost = 0; const bF = cs0, bR = b * 2 * D.front, inert = (d.len ** 2 + d.wid ** 2) / 12 * TYRE.sides, n = Math.max(1, Math.round(dt * TYRE.steps)), hs = dt / n; let af = 0, as = 0, skid = 0, slipR = 0, burn = 0, yaw = v.yaw;
+  let cs = Math.cos(v.steer), sn = Math.sin(v.steer), lost = 0; const bF = cs0, bR = b * 2 * D.front, inert = (d.len ** 2 + d.wid ** 2) / 12 * TYRE.sides, n = Math.max(1, Math.round(dt * TYRE.steps)), hs = dt / n; // dip: лише газ і гальма, бо поворот ходу не з'їдає, тож і носом не клює
+  let as = 0, dip = 0, skid = 0, slipR = 0, burn = 0, yaw = v.yaw;
   const slope = (T.height(v.x + fx * 1.5, v.z + fz * 1.5) - T.height(v.x - fx * 1.5, v.z - fz * 1.5)) / 3, side = (T.height(v.x + rx, v.z + rz) - T.height(v.x - rx, v.z - rz)) / 2, gx = -G * 0.75 * lim(slope, 0.8) * total, gs = -G * 0.75 * lim(side, 0.8) * total * (pace + Math.abs(vs) > 0.6 ? 1 : 0);
   // Корму зірвано (ручник, занос): гума не чіпляється назад умить, а повертає хватку десь за секунду
   const loose = (v.loose = Math.round(Math.max(0, Math.min(1, (v.loose ?? 0) + ((v.grab > 0.5 || drift > 0.6) && pace > 3 ? dt * 5 : -dt / TYRE.heal))) * 1000) / 1000);
@@ -386,19 +395,20 @@ export function stepCar(world, v, dt) {
       let [kx, ky, d0] = slipOf(S, F, rims[i], u, q), rho = Math.hypot(kx, ky), f = rho > 1e-6 ? cap * curve(rho, S.slide) / rho : 0; const grip = cap * (rho < 1 ? 2 - rho : S.slide / rho + 0.15) / (d0 * S.along), gain = hs / (mass + hs * grip); // неявний крок: інакше колесо тремтить
       if (gas && o.live && (D.abs || pace > 5)) { // електроніка дорогих авто не дає колесам крутитись безмежно, але старт із димом і ґрунт з-під коліс лишає; у простих це робить нога водія, та гірше
         const spare = cap * Math.sqrt(Math.max(F ? 0.06 : 0.3, 1 - Math.min(1, ky * ky))), free = S.paved ? (d.electric ? 3 : lerp(8, 2.4, lim(pace / 18, 1))) : 9, over = Math.abs(rims[i] - u);
-        push = lerp(push, lim(push, spare * lerp(S.paved && d.electric ? 1.15 : lerp(2.6, S.paved ? 1.08 : 1.8, lim(pace / 18, 1)), 0.8, lim(Math.max(0, over - free) / 2.5, 1))), D.abs ? 1 : 0.5);
+        push = lerp(push, lim(push, spare * lerp(S.paved && d.electric ? 1.02 : lerp(2.6, S.paved ? 1.08 : 1.8, lim(pace / 18, 1)), 0.8, lim(Math.max(0, over - free) / 2.5, 1))), D.abs ? 1 : 0.5);
       }
       let w1 = rims[i] + gain * (push - f * kx); if (stop) { const l = gain * stop, held = Math.abs(w1) <= l; w1 = held ? 0 : w1 - Math.sign(w1) * l; } rims[i] = lim(w1, 90);
-      [kx, ky] = slipOf(S, F, rims[i], u, q); rho = Math.hypot(kx, ky); f = rho > 1e-6 ? cap * curve(rho, S.slide) / rho : 0; const X = f * kx * (gas && o.live && S.paved && !d.electric ? 1 - TYRE.smoke * lim(Math.max(0, rho - 2) / 4, 1) : 1), Y = f * ky * bitten * (F ? 1 + (TYRE.front - 1) * holds : 1 - loose * TYRE.loose), Xb = F ? X * cs - Y * sn : X, Yb = F ? Y * cs + X * sn : Y; lost += Math.abs(Y * q); X0 += Xb; Y0 += Yb;
+      [kx, ky] = slipOf(S, F, rims[i], u, q); rho = Math.hypot(kx, ky); f = rho > 1e-6 ? cap * curve(rho, S.slide) / rho : 0; const X = f * kx * (gas && o.live && S.paved && !d.electric ? 1 - TYRE.smoke * (D.drive === 'awd' && !D.abs ? 2.8 : 1) * lim(Math.max(0, rho - 2) / 4, 1) : 1), Y = f * ky * bitten * (F ? 1 + (TYRE.front - 1) * holds : 1 - loose * TYRE.loose), Xb = F ? X * cs - Y * sn : X, Yb = F ? Y * cs + X * sn : Y; lost += Math.abs(Y * q); X0 += Xb; Y0 += Yb; dip += (F ? X * cs : X) / n;
       N0 += Yb * lz + Xb * lx - (on[i] ? 0 : (0.25 + S.soft * 0.6) * Math.sign(vf) * Math.min(1, pace / 6) * load[i] / G * 4 * lx * (paved > 0 && paved < 1 ? 1 : 0)); // колесо на узбіччі тягне туди ж
       if (k === n - 1) { const rub = Math.hypot(rims[i] - u, F ? lim(q, Math.abs(u) * S.side * 1.2 + 0.5) : q); skid = Math.max(skid, lim((rho - 0.8) / 1.4, 1) * Math.min(1, rub / 3) * (rho > 0.8 ? 1 : 0)); if (o.live && gas) burn = Math.max(burn, lim((Math.abs(rims[i]) - Math.abs(u) - Math.max(0.35, Math.abs(u) * S.along * 0.8)) / 4, 1)); }
     }
     if (D.abs || D.drive === 'awd') for (const a of [0, 2]) if (tyres[a].live) { const m = (rims[a] + rims[a + 1]) / 2, z = Math.min(1, hs * 9); rims[a] += (m - rims[a]) * z; rims[a + 1] += (m - rims[a + 1]) * z; } // блокування диференціала
     if (Math.abs(vf) > 4) X0 += Math.sign(vf) * lost * TYRE.keep * (1 - loose) * (1 - v.grab) / Math.abs(vf); // більшу частину ходу, яку з'їдає бокове ковзання, вертаю: поворот сам не гальмує, але й розігнати не може
-    v.w += N0 / inert * hs; const turned = v.w * hs, c1 = Math.cos(turned), s1 = Math.sin(turned), a = vf + (X0 + gx) * hs, e = vs + (Y0 + gs) * hs; vf = a * c1 - e * s1; vs = e * c1 + a * s1; yaw += turned; af += X0 / n; as += Y0 / n;
+    v.w += N0 / inert * hs; const turned = v.w * hs, c1 = Math.cos(turned), s1 = Math.sin(turned), a = vf + (X0 + gx) * hs, e = vs + (Y0 + gs) * hs; vf = a * c1 - e * s1; vs = e * c1 + a * s1; yaw += turned; as += Y0 / n;
   }
   if (loose) v.w -= v.w * Math.min(1, dt * TYRE.calm * loose);
   const spun = v.w;
+  if (p && !turnIn && !hand) v.w -= v.w * Math.min(1, dt * TYRE.free * lim(pace / 6, 1) * (1 - lim(v.loose ?? 0, 1))); // відпустив кермо: цупка гума швидко спиняє обертання, і авто не дзиґує
   if (tight && !hand) v.w -= v.w * Math.min(1, dt * TYRE.hold * tight);
   if (D.abs && p && !hand && pace > 6) v.w -= v.w * Math.min(1, dt * 5 * lim(Math.max(0, Math.abs((vs + v.w * bR) / Math.max(1, vf)) - 0.12) / 0.2, 1)); // стабілізація: притримує корму
   { const askew = Math.abs(Math.atan2(vs, Math.abs(vf) + 0.1)); if (p) v.w -= v.w * Math.min(1, dt * 1.6 * lim(Math.max(0, askew - 0.35) / 0.5, 1)); } // розвернуте боком авто гребе всіма шинами, і дзиґою не крутиться
@@ -410,7 +420,7 @@ export function stepCar(world, v, dt) {
   const roll = v.neut ? ROLL.free : ok ? 0.35 : ROLL.gear, drag = (((held0 && pace < 1.5) || (braking && pace < 0.5) ? 9 * mu : roll) + pace * (hard ? 0.022 : road ? 0.045 : 0.07) + vf * vf * 0.0008 + (hard ? film * 0.25 : soft * (1.15 - D.tread) * 0.8) + (v.bog ?? 0) * 3) * total + (v.y < -0.25 ? 12 : 0);
   vf = Math.sign(vf) * Math.max(0, Math.abs(vf) - drag * dt);
   if (Math.abs(vf) + Math.abs(vs) < 0.25 && !gas) { v.w *= 1 - Math.min(1, dt * 10); vs *= 1 - Math.min(1, dt * 10); }
-  v.ax = Math.round(lerp(v.ax ?? 0, lim(af, 14), Math.min(1, dt * 12)) * 100) / 100; v.ay = Math.round(lerp(v.ay ?? 0, lim(as, 16), Math.min(1, dt * 12)) * 100) / 100;
+  v.ax = Math.round(lerp(v.ax ?? 0, lim(dip, 14), Math.min(1, dt * 12)) * 100) / 100; v.ay = Math.round(lerp(v.ay ?? 0, lim(as, 16), Math.min(1, dt * 12)) * 100) / 100;
   v.ws = rims.map((q) => (Math.abs(q) < 0.02 ? 0 : Math.round(q * 1000) / 1000));
   v.slip = total > 0.2 ? Math.abs(slipR) + v.spinout * 4 : 0;
   v.vx = fx * vf + rx1 * vs; v.vz = fz * vf + rz1 * vs;
@@ -424,7 +434,7 @@ export function stepCar(world, v, dt) {
     const k = 1 - Math.min(1, AIR.drag * air * dt); v.vx *= k; v.vz *= k;
     if (vf > 2) { const aim = lim(Math.atan2(Math.min(0, v.vy), vf) - (D.front - 0.35) * 0.25 * AIR.front * lim(Math.max(0, -v.vy) / 3, 1), 0.5); v.pv += ((aim - v.pitch) * AIR.nose - v.pv * AIR.tilt) * air * dt; }
   }
-  v.pv += (tp + lim(af, 12) * h * 1.5 * D.sway * (R?.dive ?? 1)) / (d.len ** 2 / 10) * dt; v.rv += (tr + lim(lim(as * 1.15, 12) * h * D.sway, G * t * 0.42)) / (d.wid ** 2 / 4.2) * dt;
+  v.pv += (tp + lim(dip, 12) * h * 1.5 * D.sway * (R?.dive ?? 1)) / (d.len ** 2 / 10) * dt; v.rv += (tr + lim(lim(as * 1.15, 12) * h * D.sway, G * t * 0.42)) / (d.wid ** 2 / 4.2) * dt;
   v.pv *= 1 - Math.min(1, 1.2 * (R?.calm ?? 1) * dt); v.rv *= 1 - Math.min(1, 1.6 * (R?.calm ?? 1) * dt);
   if (v.pv > 0) { const rear = v.pitch - lim(slope, 0.8), hung = Math.max(v.susp[0], v.susp[1], v.susp[2], v.susp[3]) > -spring.sag && Math.min(v.susp[2], v.susp[3]) <= -spring.sag; if (hung) v.pv = Math.min(v.pv, AIR.kick); if (rear > 0) v.pv *= 1 - Math.min(1, AIR.sit * lim(rear / 0.1, 1) * dt); } // приземлився носом: важкий перед не дає пружинам закинути його вгору
   v.pitch = lim(v.pitch + v.pv * dt, 0.85); v.roll = lim(v.roll + v.rv * dt, 0.75);
@@ -435,13 +445,15 @@ export function stepCar(world, v, dt) {
   // Удари об світ та інші машини
   const [r, ring] = circles(v);
   const blow = (hit, x, z, k, mat) => { if (hit > 2.5) { if (!p) jolt(world, v, null); const soft = p ? ease(p, 'drive', 'crash') : 1; v.hp = Math.max(0, v.hp - (hit - 2.5) * 3 * k * soft / sturdy(v)); world.emit({ type: 'crash', x, y: v.y + 0.6, z, hit, mat }); world.noise(x, z, 14 + hit * 2, p); if (p && hit > 10 && !can(p, 'brace')) world.hurt(p, (hit - 10) * 4 * k * soft, 'crash'); } };
+  let scrape = 0;
   for (const at of ring) {
     let [cx, cz] = at;
-    for (const c of world.map.soft.near(cx, cz, r)) if (Math.hypot(cx - c.x, cz - c.z) < r + c.r * 0.6 && c.maxY > v.y + 0.1 && c.minY < v.y + d.h) { // стільці, кущі, лавки, двері: зносить, якщо вистачає сили
+    for (const c of world.map.soft.near(cx, cz, r)) if (Math.hypot(cx - c.x, cz - c.z) < r + c.r * 0.6 && c.maxY > v.y + 0.1 && c.minY < v.y + d.h && !passes(v.type, c)) { // стільці, кущі, лавки, двері: зносить, якщо вистачає сили
       const sp = Math.hypot(v.vx, v.vz), kj = d.mass * sp * sp / 2000, need = breakForce(world, c); if (sp < 1 || kj < need) continue;
       const k = Math.sqrt(1 - need / kj); smash(world, c.brk, v.vx / sp, v.vz / sp, sp, p); v.vx *= k; v.vz *= k; if (need > 2) blow(Math.min(sp, 2.6 + need * 0.1), c.x, c.z, 0.5, matterOf(c));
     }
     for (const c of world.map.col.near(cx, cz, r)) {
+      if (passes(v.type, c)) { if (c.h > CLEAR[v.type] && Math.hypot(cx - c.x, cz - c.z) < d.wid / 2) scrape = Math.max(scrape, c.h - CLEAR[v.type]); continue; }
       if (c.maxY < v.y + 0.4 || c.minY > v.y + d.h) continue;
       const qx = c.cyl ? c.x : Math.max(c.minX, Math.min(c.maxX, cx)), qz = c.cyl ? c.z : Math.max(c.minZ, Math.min(c.maxZ, cz)), rr = r + (c.cyl ? c.r : 0);
       let nx = cx - qx, nz = cz - qz; const dist = Math.hypot(nx, nz);
@@ -458,6 +470,7 @@ export function stepCar(world, v, dt) {
       const hit = strike(v, cx - nx * r - v.x, cz - nz * r - v.z, nx, nz, M.bounce); blow(hit, cx - nx * r, cz - nz * r, M.hard, mat); crumple(world, v, cx - nx * r, cz - nz * r, nx, nz, hit, mat, wide);
     }
   }
+  if (scrape) { const sp = Math.hypot(v.vx, v.vz), k = 1 - Math.min(0.5, dt * scrape * 14); v.vx *= k; v.vz *= k; if (sp > 3 && !(v.bump > 0)) { v.bump = 0.7; v.hp = Math.max(0, v.hp - scrape * sp * 0.25 / sturdy(v)); world.emit({ type: 'crash', x: v.x, y: v.y + 0.2, z: v.z, hit: 2.8, mat: 'metal' }); } } // чиркнуло дном
   for (const o of world.vehicles) if (o !== v && !o.lash && Math.abs(o.x - v.x) < 6 && Math.abs(o.z - v.z) < 6 && Math.abs(o.y - v.y) < 1.8) {
     const [q, other] = circles(o);
     for (const [ax, az] of circles(v)[1]) for (const [bx, bz] of other) {

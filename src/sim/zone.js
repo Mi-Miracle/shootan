@@ -1,3 +1,4 @@
+import { strew } from './offroad.js';
 import { adopt, placeOrchard, sowWild } from './wild.js';
 import './landmarks.js';
 import { home } from './village.js';
@@ -21,12 +22,12 @@ import { makePlan } from './zoneplan.js';
  * Номери крихких речей і місць для луту: номер ділянки × STEP + порядковий.
  */
 export const STEP = 16384;
-const LISTS = ['buildings', 'trees', 'bushes', 'rocks', 'props', 'wells', 'pumps', 'wires', 'panes', 'ladders', 'folk', 'banks'];
+const LISTS = ['buildings', 'trees', 'bushes', 'rocks', 'props', 'wells', 'pumps', 'wires', 'panes', 'ladders', 'folk', 'banks', 'stones', 'litter'];
 export const LANDMARK = /^(stack|duga:|cooling|ferris|pylon)/; // видно здалеку, малюються окремо від ділянок
 
 export class ZoneMap {
   constructor(cfg = ZONE) {
-    this.cfg = cfg; this.zone = true; this.places = ZONE_PLACES.map((p) => ({ ...p })); this.roads = zoneRoads(); this.terrain = new ZoneTerrain(cfg, this.places, this.roads); this.plan = makePlan(cfg, this.roads, this.terrain); this.terrain.raise(this.places, this.plan.structs); this.terrain.dig(this.plan.structs.filter((s) => DENS[s.type]).map((s) => denOf(s, () => this.terrain.height(s.x, s.z, true))));
+    this.cfg = cfg; this.zone = true; this.places = ZONE_PLACES.map((p) => ({ ...p })); this.roads = zoneRoads(); this.terrain = new ZoneTerrain(cfg, this.places, this.roads); this.plan = makePlan(cfg, this.roads, this.terrain); this.terrain.raise(this.places, this.plan.structs); this.terrain.dent(this.plan); this.terrain.dig(this.plan.structs.filter((s) => DENS[s.type]).map((s) => denOf(s, () => this.terrain.height(s.x, s.z, true))));
     this.col = new Colliders(this.terrain); this.soft = new Colliders(this.terrain); this.n = cfg.size / cfg.chunk; this.chunks = new Map(); this.breakables = {}; this.lootSpots = {}; this.carSpots = []; this.version = 0; for (const k of LISTS) this[k] = [];
     this.bins = new Map(); const bin = (ci) => { if (!this.bins.has(ci)) this.bins.set(ci, { structs: [], fences: [], props: [], wells: [], cars: [], wrecks: [], mines: [], roads: [], pads: [] }); return this.bins.get(ci); };
     for (const k of ['structs', 'fences', 'props', 'wells', 'cars', 'wrecks', 'mines']) for (const o of this.plan[k]) bin(this.index(o.x, o.z))[k].push(o);
@@ -111,6 +112,9 @@ export class ZoneMap {
     const P = town.find((p) => Math.hypot(p.x - O.x, p.z - O.z) < p.r + 40); ch.danger = P ? { city: 7, npp: 8, town: 4, village: 4, military: 8, rail: 5, dump: 6, checkpoint: 4, farm: 3, duga: 5, towers: 4, redforest: 1, cabin: 1, camp: 2, factory: 6, lab: 7, army: 8 }[P.kind] ?? 1 : bin.roads.length ? 1.2 : 0.4; ch.place = P?.kind ?? null;
     const reach = HAVENS.filter((h) => Math.abs(h.x - O.x) < 128 + h.r && Math.abs(h.z - O.z) < 128 + h.r), mine = (x, z) => x >= x0 && x < x0 + 256 && z >= z0 && z < z0 + 256, room = (x, z) => Math.abs(x - O.x) < 125 && Math.abs(z - O.z) < 125, lane = (x, z) => bin.roads.some((r) => segDistance(x, z, r.a, r.b) < r.w / 2 + 1); ch.folk = []; ch.banks = [];
     if (reach.length) Object.assign(ch, settle({ buildings: ch.buildings, terrain: T, isRoad: here.isRoad, mine, room, lane, near: (x, z, r) => ch.cols.filter((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : c.minX < x + r && c.maxX > x - r && c.minZ < z + r && c.maxZ > z - r)), add: (c) => ch.cols.push(c), prop: (o) => ch.props.push(o) }, reach)); // останнє: номери вже роздано
+    // Бездоріжжя: каміння, пеньки й повалені дерева. Номерів не мають, тож стають після всього
+    const taken = new Colliders(T); for (const c of ch.cols) taken.add(c); const parked = [...bin.cars, ...bin.wrecks, ...bin.mines];
+    Object.assign(ch, strew({ x0, z0, ci, seed: this.cfg.seed, woods, town: inTown, height: (x, z) => T.height(x, z), add: (c) => { ch.cols.push(c); taken.add(c); }, ok: (x, z, m) => !built(x, z, m + 1.5) && !roadNear(x, z, m + 0.6) && !taken.near(x, z, m).some((c) => (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + m : c.minX < x + m && c.maxX > x - m && c.minZ < z + m && c.maxZ > z - m)) && !parked.some((o) => Math.hypot(o.x - x, o.z - z) < 5 + m) && !reach.some((h) => Math.hypot(h.x - x, h.z - z) < h.r) && !(T.dens.size && T.denAt(x, z)) }));
     return ch;
   }
 }

@@ -9,15 +9,17 @@ import { ANIMALS, BASE, BEAST, LOOT, PEOPLE, TIME, ZOMBIE, ZONE_LIFE } from './c
 import { makeFire } from './camp.js';
 import { stuff } from './boxes.js';
 import { rollLoot } from './items.js';
-import { havenAt } from './haven.js';
+import { HAVENS, havenAt } from './haven.js';
 import { hash2, makeRng } from './rng.js';
 import { STEP } from './zone.js';
 import { makeCar } from './vehicles.js';
 import { makePack, rollZombie } from './zombies.js';
-import { beyond } from './geography.js';
+import { PERIMETER, beyond } from './geography.js';
 import { muster, squadsOf } from './people.js';
 
 const HAUNT = new Set(['npp', 'redforest', 'dump', 'lab', 'duga', 'factory']); // де мутованих звірів не менше, ніж у лісі
+/** Чи точка вже за зовнішнім парканом, а не в коридорі між ним і стіною. */
+const fenced = (x, z) => beyond(x, z) && (z > PERIMETER.fence.south + 8 || z < -PERIMETER.fence.side - 8 || Math.abs(x) > PERIMETER.fence.side + 8);
 const BACK = ZOMBIE.respawnTime / TIME.secondsPerHour, BRED = ANIMALS.respawn / TIME.secondsPerHour; // повернення вбитих в ігрових годинах
 
 /*
@@ -93,7 +95,10 @@ export class ZoneLife {
 
   /** Чиє це пасовище: { type, n } або null. Залежить лише від ділянки. */
   herdOf(ch) {
-    if (ch.out) { const k = hash2(ch.ci, 47, 61); return ch.place || k > 0.24 ? null : k < 0.1 ? { type: 'deer', n: 2 } : { type: 'hare', n: 1 }; } // за периметром звірі звичайні
+    if (ch.out) { // за периметром звірі лише звичайні; довкола Дитяток їх густо, а хижаки тримаються осторонь людей
+      const W = ANIMALS.outside, d = Math.min(...HAVENS.filter((h) => beyond(h.x, h.z)).map((h) => Math.hypot(h.x - ch.x, h.z - ch.z) - h.r)); if (hash2(ch.ci, 47, 61) > (d < W.near ? W.odds[0] : W.odds[1])) return null;
+      const L = Object.entries(W.herd).filter(([t]) => d > W.shy || !SPECIES[t].hunter); let k = hash2(ch.ci, 53, 67) * L.reduce((s, [, [w]]) => s + w, 0); const [type, [, n]] = L.find(([, [w]]) => (k -= w) < 0) ?? L[0]; return { type, n };
+    }
     const hot = stainAt(this.map, ch.x, ch.z) + (spotsNear(this.map, ch.x, ch.z, 100).length ? 0.1 : 0); if (hash2(ch.ci, 41, 73) < BEAST.odds[hot > 0.05 ? 0 : 1] * (ch.place && !HAUNT.has(ch.place) ? 0.35 : 1)) { const t = pickBeast(hash2(ch.ci, 43, 79)); return { type: t, n: HERDS[t][0] }; }
     const r = makeRng(Math.floor(hash2(ch.ci, 19, 58) * 2 ** 31)), wild = !ch.place || ['redforest', 'cabin'].includes(ch.place), farm = ['farm', 'village'].includes(ch.place); if (!r.chance(wild ? 0.42 : farm ? 0.75 : 0.3)) return null;
     let k = r.next() * 100; const odds = wild ? [['deer', 20], ['boar', 16], ['hare', 18], ['fox', 12], ['wolf', 11], ['moose', 8], ['horse', 7], ['bear', 5], ['dog', 3]] : farm ? [['chicken', 45], ['cow', 30], ['dog', 15], ['fox', 10]] : [['dog', 75], ['fox', 25]];
@@ -108,7 +113,7 @@ export class ZoneLife {
     for (const ch of this.map.chunks.values()) {
       const H = this.herdOf(ch), mates = live.get(ch.ci) ?? []; if (!H) continue; const first = !this.herded.has(ch.ci); let need = H.n - mates.length - this.culls.filter(([c]) => c === ch.ci).length; if (need <= 0) continue;
       const far = SPECIES[H.type].hunter ? 120 : 80, m = mates[0]; let at = m && w.farFromPlayers(m.x, m.z, far) ? [m.x, m.z] : null;
-      for (let i = 0; i < 12 && !at; i++) { const x = ch.x + r.range(-118, 118), z = ch.z + r.range(-118, 118); if (beyond(x, z) === !!ch.out && freeSpot(w, x, z, far)) at = [x, z]; }
+      for (let i = 0; i < 12 && !at; i++) { const x = ch.x + r.range(-118, 118), z = ch.z + r.range(-118, 118); if ((ch.out ? fenced(x, z) : !beyond(x, z)) && freeSpot(w, x, z, far)) at = [x, z]; }
       if (!at) continue; this.herded.add(ch.ci); if (!first) need = 1; for (let t = 0; need > 0 && t < 20; t++) { const x = at[0] + r.range(-6, 6), z = at[1] + r.range(-6, 6); if (!freeSpot(w, x, z, far * 0.85)) continue; need--; w.animals.push(Object.assign(makeAnimal(w, H.type, x, z), { herd: `z${ch.ci}`, cell: ch.ci })); }
     }
   }

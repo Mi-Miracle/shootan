@@ -56,7 +56,7 @@ export const ABOARD = { safe: 7, hurt: 3.5, margin: 0.45, high: 7, torn: 1.6, la
 export const RADIO = { min: 1360, max: 1740, step: 0.05, pause: [25, 45], log: 30 };
 // Дрібні речі, секунд: на скільки заводять будильник, скільки він дзвонить і як далеко (м), мелодія на гармошці й скільки сил вона дає біля вогню, фальшфеєр і як далеко його видно, лампа на повному жирі; throwUp: з якою силою кидають річ
 // Що кидають: fuse секунд до спрацювання, r метрів, dmg шкода в центрі, noise як далеко чутно; burn: скільки горить пляшка, dmg і self за секунду зомбі й гравцеві; last: скільки тримається дим
-export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 }, gren40: { fuse: 7, r: 6, dmg: 190, noise: 130 }, rgd: { fuse: 3.2, r: 6.5, dmg: 190, noise: 120 }, flashbang: { fuse: 2.2, r: 11, stun: 5, noise: 90 }, firebomb: { fuse: 2.6, r: 3.4, burn: 24, noise: 40 }, shellsmoke: { fuse: 7, noise: 9 }, shellfire: { fuse: 7, r: 2.8, burn: 16, noise: 40 }, rocket: { fuse: 6, r: 8.5, dmg: 420, car: 420, noise: 200, fall: 2.2 }, signal: { fuse: 1.25, burn: 32, sink: 1.5, fall: 7 }, mine: { r: 6.5, dmg: 260, noise: 140 }, shell23: { r: 2.4, dmg: 85, car: 60, noise: 90 } };
+export const BLAST = { petard: { fuse: 1.8, r: 3, stun: 0.6, noise: 70 }, grenade: { fuse: 3.4, r: 8, dmg: 230, noise: 130 }, molotov: { fuse: 9, r: 2.4, burn: 15, dmg: 34, self: 16, noise: 24 }, smokecan: { fuse: 1.4, r: 5.5, last: 32, noise: 9 }, gren40: { fuse: 7, r: 6, dmg: 190, noise: 130 }, rgd: { fuse: 3.2, r: 6.5, dmg: 190, noise: 120 }, flashbang: { fuse: 2.2, r: 11, stun: 5, noise: 90 }, firebomb: { fuse: 2.6, r: 3.4, burn: 24, noise: 40 }, shellsmoke: { fuse: 7, noise: 9 }, shellfire: { fuse: 7, r: 2.8, burn: 16, noise: 40 }, rocket: { fuse: 6, r: 8.5, dmg: 420, car: 420, noise: 200, fall: 2.2 }, airrocket: { r: 6, dmg: 210, car: 260, noise: 190 }, signal: { fuse: 1.25, burn: 32, sink: 1.5, fall: 7 }, mine: { r: 6.5, dmg: 260, noise: 140 }, shell23: { r: 2.4, dmg: 85, car: 60, noise: 90 } };
 // Відмички: time секунд на замок, snap шанс зламати (замок лишається замкненим), noise як далеко чутно
 export const PICKS = { time: 9, snap: 0.42, noise: 4 };
 export const GADGET = { alarm: [15, 30, 60, 180], ring: 12, loud: 45, tune: 6, cheer: 8, flare: 60, flareSeen: 30, lamp: 900, throwUp: 12, shatter: 26 };
@@ -217,6 +217,12 @@ export const CARRIER = { ...HELI, rotor: 7.4, warm: 12, up: 5.2, fall: 5.5, tilt
  * rare, back: як у «Хруща», але на всю Зону щонайбільше один.
  */
 export const HAULER = { ...HELI, rotor: 10.6, warm: 17, up: 4.2, fall: 4.8, tilt: 0.28, brake: 0.2, turn: 0.55, soft: 3.3, burn: 0.34, noise: 300, boom: 180, cover: 0.85, drag: 1.45, most: 1.34, nimble: 0.42, tough: 0.26, heft: 0.018, lag: 0.03, ramp: 3.2, rare: 0.4, back: 96, pads: [[-2704, 1556, -0.79], [-11348, -4942, 0.39]] };
+/**
+ * Бойовий гелікоптер «Ґедзь»: швидший за «Хруща», міцніший за «Бабку», два турельні кулемети в дверях і ракети. Числа й рідкість як у «Рогача»: один на всю Зону.
+ * ROCKETS: pod ракет у блоці, rate секунд між пусками, speed м/с, fall як провисає, fuse скільки летить, spread розкид у градусах, side, up, down на скільки радіанів блок повертається за поглядом, load секунд на ракету.
+ */
+export const GUNSHIP = { ...HELI, rotor: 6.4, warm: 10, up: 6.2, fall: 6, tilt: 0.4, brake: 0.28, turn: 1, soft: 3, burn: 0.16, noise: 230, boom: 170, cover: 0.8, drag: 1.1, most: 1.42, nimble: 0.8, tough: 0.45, rare: 0.3, back: 96, belt: 200, gun: CARRIER.gun, pads: [[6288, -3206, 0.8], [-5472, 1854, 0], [-9699, 2907, 1.57]] };
+export const ROCKETS = { pod: 19, rate: 0.24, speed: 150, fall: 3, fuse: 5, spread: 0.8, side: 0.14, up: 0.1, down: 0.42, load: 0.3, noise: 150 };
 export const RIDE = { trailer: 0.24,  bikes: 0.34, moto: 0.36, boats: 0.9, motor: 0.3, fall: 6.5, hurt: 4.2 };
 /**
  * Люди Зони. sight: наскільки далеко бачать гравця вдень, shout: на яку відстань загін чує своїх, damage: частка шкоди набою, що дістається гравцеві, aim: скільки секунд ціляться до першого пострілу,

@@ -5,7 +5,7 @@ import { ITEMS } from './items.js';
  * eat, dress, craft, pick, high, open, dig, sow, reap, pour, kneel, reload, push.
  */
 const USE = { food: 'eat', drink: 'eat', medical: 'dress' }, ACT = {
-  reload: 'reload', belt: 'reload', shells: 'reload', tube: 'craft', grab: 'craft', study: 'craft', eject: 'reload', unjam: 'reload', rounds: 'craft', check: 'craft', craft: 'craft', lid: 'craft', cap: 'craft', cells: 'craft', paint: 'craft', wrench: 'craft',
+  reload: 'reload', belt: 'reload', pods: 'craft', shells: 'reload', tube: 'craft', grab: 'craft', study: 'craft', eject: 'reload', unjam: 'reload', rounds: 'craft', check: 'craft', craft: 'craft', lid: 'craft', cap: 'craft', cells: 'craft', paint: 'craft', wrench: 'craft',
   wheel: 'kneel', build: 'kneel', raise: 'kneel', mend: 'kneel', strip: 'kneel', skin: 'kneel', trap: 'kneel', disarm: 'kneel', unsnag: 'kneel', dig: 'dig', open: 'open', fluid: 'pour',
 };
 export function deedOf(p) {

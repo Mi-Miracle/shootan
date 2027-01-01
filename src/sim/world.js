@@ -49,6 +49,7 @@ import { stepMantle, tryMantle } from './climb.js';
 import { pushFromTrain, stepRail, trainGap } from './railway.js';
 import { hasHold, keepOff, meetHold } from './hold.js';
 import { aimHeli, checkBelt, holdShot, inBay, stepOut, wake, finishBelt, heliAct, heliKey, heliPort, isHeli, keepAloft, mounted, partHeli, pushFromHeli, rayHeli, shootHeli, soak, startBelt, stepHelis, stepMount, useHeli } from './heli.js';
+import { finishPods, rocketeer, stepDarts, stepPods } from './rockets.js';
 import { RIDES, dismount, gripping, makeRide, nearbyRides, rideLamp, stepRide, stepRides, useRide } from './rides.js';
 import { barred, carAct, fitAlarm, jolt, rattle, stepCars, useLid } from './carlock.js';
 import { makeWar, stepWar, unionAct, warLoad, warSave } from './war.js';
@@ -685,7 +686,7 @@ export class World {
   unknownBag(p) { return this.bagsOf(p).find((b) => !b.known) ?? null; }
 
   finishAction(p) {
-    const a = p.action; p.action = null; if (a.type === 'raise') return finishRaise(this, p, a.id); if (a.type === 'belt') return finishBelt(this, p); if (a.type === 'shells') return finishShells(this, p); if (a.type === 'tube') return finishTube(this, p, a.n); if (a.type === 'grab') return finishGrab(this, p, a); if (a.type === 'study') return finishStudy(this, p, a);
+    const a = p.action; p.action = null; if (a.type === 'raise') return finishRaise(this, p, a.id); if (a.type === 'belt') return finishBelt(this, p); if (a.type === 'pods') return finishPods(this, p); if (a.type === 'shells') return finishShells(this, p); if (a.type === 'tube') return finishTube(this, p, a.n); if (a.type === 'grab') return finishGrab(this, p, a); if (a.type === 'study') return finishStudy(this, p, a);
     if (a.type === 'eject') return this.finishEject(p, a.uid); if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id); if (a.type === 'mend') return finishMend(this, p, a.id); if (a.type === 'strip') return finishStrip(this, p, a.id);
     if (a.type === 'trap') return finishTrap(this, p, a); if (a.type === 'disarm') return finishDisarm(this, p, a); if (a.type === 'unsnag') { p.snag = 0; return; } if (a.type === 'dig') return finishDig(this, p, a.id);
     if (a.type === 'cap') return finishCap(this, p, a); if (a.type === 'cells') return finishCells(this, p, a); if (a.type === 'paint') return finishPaint(this, p, a); if (a.type === 'lid') return finishLid(this, p, a);
@@ -1042,7 +1043,7 @@ export class World {
       else if (!s.grounded) { s.vy -= 12 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; }
     }
     this.stones = this.stones.filter((s) => s.t < 8);
-    stepBlasts(this, dt);
+    stepBlasts(this, dt); stepDarts(this, dt);
     for (const l of this.loot.values()) if (l.fly || l.fuse !== undefined) {
       if (l.fuse !== undefined && stepFuse(this, l, dt)) continue; if (!l.fly) continue;
       if (l.glide) { l.y = Math.max(this.map.terrain.floor(l.x, l.z, l.y) + 0.1, l.y - BLAST.signal.sink * dt); l.x += this.weather.wind ? Math.sin(l.id) * 0.4 * dt : 0; continue; } // ракета спускається на парашуті
@@ -1255,6 +1256,7 @@ export class World {
 
     stepBoard(this, p, dt); if (p.action?.type === 'rounds') this.stepRounds(p, dt); else if (p.action?.type === 'fluid') stepPour(this, p, dt); else if (p.action?.type === 'fish' && (stepFish(this, p, dt), true)); else if (p.action && (p.action.t += dt / (p.action.type === 'use' ? 1 : shaky(p) ** 0.6)) >= p.action.dur) this.finishAction(p);
     shutLid(this, p); p.cool -= dt;
+    if (rocketeer(p)) { if (p.input.fire && p.haven && forbids(this, p)) p.cool = 0.3; stepPods(this, p, dt); }
     if (!steering(this, p) && !p.climb && !p.mantle && !gripping(p) && !(p.swim === 2 && !this.weaponOf(p).melee) && !(p.ride?.pedal && p.ride.seat === 0)) { if (p.queue && this.rewind && p.input.fire) this.rewind(p, () => this.stepWeapon(p, sprint, dt)); else this.stepWeapon(p, sprint, dt); }
   }
 

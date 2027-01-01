@@ -684,7 +684,7 @@ export class World {
   unknownBag(p) { return this.bagsOf(p).find((b) => !b.known) ?? null; }
 
   finishAction(p) {
-    const a = p.action; p.action = null; if (a.type === 'raise') return finishRaise(this, p, a.id); if (a.type === 'belt') return finishBelt(this, p); if (a.type === 'shells') return finishShells(this, p); if (a.type === 'tube') return finishTube(this, p); if (a.type === 'grab') return finishGrab(this, p, a); if (a.type === 'study') return finishStudy(this, p, a);
+    const a = p.action; p.action = null; if (a.type === 'raise') return finishRaise(this, p, a.id); if (a.type === 'belt') return finishBelt(this, p); if (a.type === 'shells') return finishShells(this, p); if (a.type === 'tube') return finishTube(this, p, a.n); if (a.type === 'grab') return finishGrab(this, p, a); if (a.type === 'study') return finishStudy(this, p, a);
     if (a.type === 'eject') return this.finishEject(p, a.uid); if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id); if (a.type === 'mend') return finishMend(this, p, a.id); if (a.type === 'strip') return finishStrip(this, p, a.id);
     if (a.type === 'trap') return finishTrap(this, p, a); if (a.type === 'disarm') return finishDisarm(this, p, a); if (a.type === 'unsnag') { p.snag = 0; return; } if (a.type === 'dig') return finishDig(this, p, a.id);
     if (a.type === 'cap') return finishCap(this, p, a); if (a.type === 'cells') return finishCells(this, p, a); if (a.type === 'paint') return finishPaint(this, p, a); if (a.type === 'lid') return finishLid(this, p, a);

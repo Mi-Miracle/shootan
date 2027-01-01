@@ -59,6 +59,10 @@ test('Димова завіса: залп трьох, касети пустію�
   const S = post(enter(start())), { w, p, v } = S; w.action('p', { type: 'smoke' }); assert.equal(w.smokes.length, 3); assert.equal(v.tubes, 3); w.action('p', { type: 'smoke' }); assert.equal(v.tubes, 3, 'не частіше'); run(w, 1.5); w.action('p', { type: 'smoke' }); assert.equal(v.tubes, 0); assert.ok(w.smokes.every((s) => Math.hypot(s.x - v.x, s.z - v.z) > 3.5)); use(w); assert.ok(!p.room.post);
   p.gear.carry = null; w.stow(p, w.make('smokecan', 1), true, false); at(S, 'tubes', [0.1, 2.5]); use(w); run(w, 2); assert.ok(v.tubes === 1, `${v.tubes}`);
 });
+test('Гармата й касети заряджаються з багажника самі, і зі скрині в ньому теж', () => {
+  const S = post(enter(start())), { w, p, v } = S, B = w.make('woodchest'); look(p, [30, 0.5, 0]); run(w, 3); B.cargo.push(w.make('shell23', 20)); v.cargo.push(B, w.make('shell23', 20)); v.belt = 1; v.hot = 0; run(w, 1, { fire: true }); assert.equal(p.action?.type, 'shells', 'сама, без нового натискання'); run(w, APC.gun.load + 0.2); assert.ok(v.belt >= 38 && v.belt <= 40, `${v.belt}`); assert.equal(B.cargo.length, 0); assert.ok(!v.cargo.some((i) => i.item === 'shell23'));
+  v.tubes = 0; v.cargo.push(w.make('smokecan', 2), w.make('smokered', 2)); w.action('p', { type: 'smoke' }); assert.equal(p.action?.type, 'tube'); run(w, APC.smoke.load * 3 + 0.3); assert.equal(v.tubes, 3); assert.equal(v.cargo.filter((i) => i !== B).reduce((n, i) => n + i.count, 0), 1);
+});
 /** Ставить машину поруч зі справжнім зсувом зі знахідкою. */
 function nearRift() {
   const S = start('apclab', 0), { w, v } = S; w.storm.t = 1e9; const road = map.isRoad; map.isRoad = () => false; try { for (let n = 0; n < 40; n++) { w.storm.n = n; w.riftCache = null; const a = nestsNear(w, 0, 0, 1000, true).flatMap((q) => q.list).find((q) => q.find && !ITEMS[q.find.item].rare); if (!a) continue; w.ticks += lullOf(w, a) + 0.01; w.spent?.clear(); v.y = 5; v.x = a.find.x - 3.4; v.z = a.find.z + 0.2; const [px, pz] = toWorld(v, 0, 5.1); S.p.x = px; S.p.z = pz; run(w, 0.5); return { ...S, a }; } } finally { map.isRoad = road; } return null;

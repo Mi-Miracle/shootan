@@ -5,7 +5,7 @@ import { HOLD, hasHold, keepOff, lowered, outOf, rampEnd, throughDoor, throughRa
 import { ITEMS } from './items.js';
 import { inside } from './fluids.js';
 import { explode, pourFire } from './blasts.js';
-import { burden, bulky, countItem } from './inventory.js';
+import { burden, bulky, countItem, trunkCount, trunkTake } from './inventory.js';
 import { VEHICLES, pushFromCar } from './vehicles.js';
 import { PLACES, RIDES, dismount, makeRide, placeAt, placeIn, rideOf } from './rides.js';
 
@@ -331,13 +331,14 @@ const beltOf = (side) => (side < 0 ? 'beltL' : 'beltR');
 export function stepMount(world, p, dt) {
   const side = mounted(p), S = p.ride, r = rideOf(world, p), G = CARRIER.gun, I = p.input, fresh = I.fire && !p.trigger, k = beltOf(side); p.trigger = I.fire; if (!r) return; S.hot = Math.max(0, (S.hot ?? 0) - (I.fire && !S.boil ? 0 : G.cool * dt)); if (S.boil && S.hot < 0.45) S.boil = false; if (!I.fire || p.cool > 0 || p.action) return;
   const no = !open(r, side) ? 'Спершу відсунь двері: E' : Math.abs(swivel(r, side, p.yaw, p.pitch)[2]) > G.arc + 0.25 ? 'Кулемет туди не дістає' : S.boil ? 'Ствол розжарився, дай охолонути' : null; if (no) { if (fresh) world.say(p, no); return; }
-  if (!(r[k] > 0)) { if (fresh) { world.emit({ type: 'empty', player: p.id }); startBelt(world, p); } return; } if (!p.cheat?.ammo) r[k]--; p.cool = G.rate; S.hot += G.hot; if (S.hot >= 1) { S.boil = true; world.say(p, 'Ствол розжарився, дай охолонути'); }
+  if (!(r[k] > 0)) { if (fresh) world.emit({ type: 'empty', player: p.id }); if (fresh || trunkCount([r.cargo], isRound)) startBelt(world, p); return; } if (!p.cheat?.ammo) r[k]--; p.cool = G.rate; S.hot += G.hot; if (S.hot >= 1) { S.boil = true; world.say(p, 'Ствол розжарився, дай охолонути'); }
   const def = { ...ITEMS.pkm.gun, spread: G.spread }, [a, b] = swivel(r, side, p.yaw, p.pitch), yaw = r.yaw - side * Math.PI / 2 + a, q = world.rng.range(0, 6.283), w = Math.sqrt(world.rng.next()) * (G.spread + Math.min(0.6, Math.abs(r.w ?? 0) * 0.5)) * Math.PI / 180, Y = yaw + Math.cos(q) * w, T = b + Math.sin(q) * w, c = Math.cos(T), d = [-Math.sin(Y) * c, Math.sin(T), -Math.cos(Y) * c], o = outOf(r, side * MOUNT.at[0], MOUNT.at[1], MOUNT.at[2]), m = o.map((v, i) => v + d[i] * MOUNT.long);
   world.through = []; const h = world.trace(p, ...m, ...d, def); world.emit({ type: 'shot', player: p.id, item: 'pkm', mount: side, kick: 0.55, quiet: false, x: m[0], y: m[1], z: m[2], hits: [h, ...world.through] }); world.noise(r.x, r.z, def.noise, p);
 }
-/** Нова стрічка: набої 7,62×54 з речей чи з вантажу машини. */
-export function startBelt(world, p) { const r = rideOf(world, p), k = beltOf(mounted(p)); if (!r || p.action) return; if (r[k] >= CARRIER.belt) return world.say(p, 'Стрічка повна'); if (!countItem(p, 'ammo762') && !r.cargo.some((q) => q.item === 'ammo762')) return world.say(p, 'Потрібні набої 7,62×54'); p.action = { type: 'belt', t: 0, dur: CARRIER.gun.load }; world.emit({ type: 'reload', player: p.id, dur: CARRIER.gun.load }); }
-export function finishBelt(world, p) { const r = rideOf(world, p), side = mounted(p), k = beltOf(side); if (!r || !side) return; for (const q of [...r.cargo]) if (q.item === 'ammo762' && r[k] < CARRIER.belt) { const n = Math.min(q.count, CARRIER.belt - r[k]); q.count -= n; r[k] += n; if (!q.count) r.cargo.splice(r.cargo.indexOf(q), 1); } // спершу ящики в машині
+const isRound = (i) => i.item === 'ammo762';
+/** Нова стрічка: набої 7,62×54 з багажника машини (і зі скринь у ньому), тоді з речей. Порожня міняється сама, доки в багажнику є набої. */
+export function startBelt(world, p) { const r = rideOf(world, p), k = beltOf(mounted(p)); if (!r || p.action) return; if (r[k] >= CARRIER.belt) return world.say(p, 'Стрічка повна'); if (!countItem(p, 'ammo762') && !trunkCount([r.cargo], isRound)) return world.say(p, 'Потрібні набої 7,62×54: у багажнику або з собою'); p.action = { type: 'belt', t: 0, dur: CARRIER.gun.load }; world.emit({ type: 'reload', player: p.id, dur: CARRIER.gun.load }); }
+export function finishBelt(world, p) { const r = rideOf(world, p), side = mounted(p), k = beltOf(side); if (!r || !side) return; r[k] += trunkTake([r.cargo], isRound, CARRIER.belt - r[k]);
   if (r[k] < CARRIER.belt) r[k] += world.spend(p, 'ammo762', CARRIER.belt - r[k]); world.tidy(p); world.say(p, r[k] >= CARRIER.belt ? 'Стрічка повна' : 'Стрічку подовжено'); }
 /** B біля кулемета: скільки лишилося, на око. */
 export function checkBelt(world, p) { const r = rideOf(world, p), n = (r?.[beltOf(mounted(p))] ?? 0) / CARRIER.belt; world.say(p, !n ? 'Стрічка порожня' : n < 0.2 ? 'Стрічка майже скінчилася' : n < 0.45 ? 'Лишилося менше половини стрічки' : n < 0.8 ? 'Понад половина стрічки' : 'Стрічка майже повна'); }

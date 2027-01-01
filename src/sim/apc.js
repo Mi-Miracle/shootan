@@ -1,7 +1,7 @@
 import { APC, BLAST, TIME } from './config.js';
 import { ARM, TURRET } from './apcdata.js';
 import { doorway, furnish, guests, juice, outOf, placeInside, roomOf } from './camper.js';
-import { allItems, findSpace, putInCargo } from './inventory.js';
+import { allItems, findSpace, putInCargo, trunkCount, trunkTake } from './inventory.js';
 import { SMOKES } from './armory.js';
 import { ITEMS } from './items.js';
 import { RIFTS, charged, riftsNear } from './rift.js';
@@ -62,7 +62,7 @@ export function stepPost(world, p, dt) {
   const v = world.carOf(p), I = p.input, fresh = I.fire && !p.trigger; p.trigger = I.fire; if (!v) return; if (!juice(v)) { if (fresh) world.say(p, 'Батарея відсіку сіла: заведи двигун'); return; } if (has(v, 'arm')) return stepArm(world, p, v, dt);
   const G = APC.gun, [a, b] = wanted(v, p.yaw, p.pitch), T = (v.tur ??= [0, 0]), step = G.slew * dt, da = turn(a - T[0]), db = b - T[1]; v.tur = [R3(turn(T[0] + clamp(da, -step, step))), R3(T[1] + clamp(db, -step, step))];
   if (!I.fire || p.cool > 0 || p.action) return; if (p.haven && forbids(world, p)) { p.cool = 0.3; return; } if (Math.abs(da) > step + 0.05 || Math.abs(db) > step + 0.05) return; // башта ще довертається
-  if (v.boil) { if (fresh) world.say(p, 'Ствол розжарився, дай охолонути'); return; } if (!(v.belt > 0)) { if (fresh) { world.emit({ type: 'empty', player: p.id }); startShells(world, p); } return; }
+  if (v.boil) { if (fresh) world.say(p, 'Ствол розжарився, дай охолонути'); return; } if (!(v.belt > 0)) { if (fresh) world.emit({ type: 'empty', player: p.id }); if (fresh || trunkCount(around(v), isShell)) startShells(world, p); return; } // порожня стрічка сама береться з багажника
   if (!p.cheat?.ammo) v.belt--; p.cool = G.rate; v.hot = R2((v.hot ?? 0) + G.hot); if (v.hot >= 1) { v.boil = true; world.say(p, 'Ствол розжарився, дай охолонути'); }
   const q = world.rng.range(0, 6.283), w = Math.sqrt(world.rng.next()) * G.spread * Math.PI / 180, d = outward(v, ray(v.tur[0] + Math.cos(q) * w, v.tur[1] + Math.sin(q) * w)), m = muzzleOf(v);
   world.through = []; const h = world.trace(p, ...m, ...d, { name: 'Гармата', damage: G.damage, range: G.range, speed: G.speed, pierce: 0.2, round: 'he', zero: 150 }); world.emit({ type: 'shot', player: p.id, item: 'alligator', turret: v.uid, kick: 1.6, quiet: false, x: m[0], y: m[1], z: m[2], hits: [h, ...world.through] }); world.noise(v.x, v.z, G.noise, p);
@@ -70,14 +70,16 @@ export function stepPost(world, p, dt) {
 }
 /** Дуло башти у світі. */
 export function muzzleOf(v, tur = v.tur ?? [0, 0]) { const c = Math.cos(tur[1]), l = TURRET.barrel; return turretOut(v, tur[0], 0, Math.sin(tur[1]) * l, -c * l); }
-const around = (world, p, v) => [v.cargo, ...Object.values(v.att).filter((a) => a?.cargo).map((a) => a.cargo), ...Object.values(v.house?.store ?? {}).map((s) => s.cargo)];
+const isShell = (i) => i.item === SHELL, isCan = (i) => !!SMOKES[i.item];
+/** Багажник, скрині на місцях і шафи відсіку. */
+const around = (v) => [v.cargo, ...Object.values(v.att).filter((a) => a?.cargo).map((a) => a.cargo), ...Object.values(v.house?.store ?? {}).map((s) => s.cargo)];
 /** R за пультом: нова стрічка зі снарядів у скринях відсіку, у багажнику чи в речах. */
 export function startShells(world, p) {
-  const v = world.carOf(p); if (p.action || !v || !has(v, 'turret')) return; if ((v.belt ?? 0) >= APC.gun.belt) return world.say(p, 'Стрічка повна'); if (!around(world, p, v).some((l) => l.some((i) => i.item === SHELL)) && ![...allItems(p)].some((i) => i.item === SHELL)) return world.say(p, 'Потрібні снаряди 23 мм: у скрині відсіку, у багажнику або з собою');
+  const v = world.carOf(p); if (p.action || !v || !has(v, 'turret')) return; if ((v.belt ?? 0) >= APC.gun.belt) return world.say(p, 'Стрічка повна'); if (!trunkCount(around(v), isShell) && ![...allItems(p)].some(isShell)) return world.say(p, 'Потрібні снаряди 23 мм: у багажнику, у скрині відсіку або з собою');
   const dur = APC.gun.load * ease(p, 'aim', 'reload'); p.action = { type: 'shells', t: 0, dur, label: 'Заряджаю стрічку' }; world.emit({ type: 'reload', player: p.id, dur });
 }
 export function finishShells(world, p) {
-  const v = world.carOf(p); if (!v || !atPost(p)) return; for (const l of around(world, p, v)) for (const it of [...l]) if (it.item === SHELL && v.belt < APC.gun.belt) { const n = Math.min(it.count, APC.gun.belt - v.belt); it.count -= n; v.belt += n; if (!it.count) l.splice(l.indexOf(it), 1); }
+  const v = world.carOf(p); if (!v || !atPost(p)) return; v.belt = (v.belt ?? 0) + trunkTake(around(v), isShell, APC.gun.belt - (v.belt ?? 0));
   if (v.belt < APC.gun.belt) v.belt += world.spend(p, SHELL, APC.gun.belt - v.belt) || 0; world.tidy(p); world.say(p, v.belt >= APC.gun.belt ? 'Стрічка повна' : 'Стрічку подовжено');
 }
 export function checkShells(world, p) { const v = world.carOf(p); if (!v || !has(v, 'turret')) return; const n = (v.belt ?? 0) / APC.gun.belt; world.say(p, !n ? 'Стрічка порожня' : n < 0.25 ? 'Стрічка майже скінчилася' : n < 0.55 ? 'Лишилося десь пів стрічки' : n < 0.95 ? 'Понад половина стрічки' : 'Стрічка повна'); }
@@ -85,14 +87,15 @@ export function checkShells(world, p) { const v = world.carOf(p); if (!v || !has
 // ---------- димова завіса ----------
 /** Залп димових гранат віялом туди, куди дивиться башта. Тисне навідник або водій. */
 export function launchSmoke(world, p, v) {
-  const S = APC.smoke, say = (t) => world.say(p, t); if (!v || !has(v, 'turret')) return; if (!juice(v)) return say('Батарея відсіку сіла: заведи двигун'); if ((v.puff ?? 0) > world.ticks) return; if (!(v.tubes > 0)) return say('Касети порожні: димові гранати ставлять ізсередини відсіку');
+  const S = APC.smoke, say = (t) => world.say(p, t); if (!v || !has(v, 'turret')) return; if (!juice(v)) return say('Батарея відсіку сіла: заведи двигун'); if ((v.puff ?? 0) > world.ticks) return; if (!(v.tubes > 0)) return atPost(p) ? loadTube(world, p, v) : say('Касети порожні: навідник ставить димові гранати з багажника');
   const n = Math.min(S.salvo, v.tubes), yaw = v.yaw + (v.tur?.[0] ?? 0); v.puff = world.ticks + S.wait; if (!p.cheat?.ammo) v.tubes -= n;
   for (let i = 0; i < n; i++) { const a = yaw + (n > 1 ? (i / (n - 1) - 0.5) * 2 * S.arc : 0), far = S.far * (1 + (i % 2) * 0.12), o = [v.x, v.y + 2.6, v.z], t = world.map.col.raycast(...o, -Math.sin(a), 0, -Math.cos(a), far)?.t ?? far, x = v.x - Math.sin(a) * Math.max(4, t - 0.5), z = v.z - Math.cos(a) * Math.max(4, t - 0.5); (world.smokes ??= []).push({ id: world.newId(), x, y: world.map.terrain.floor?.(x, z, v.y + 3) ?? world.map.terrain.height(x, z), z, t: 0.4 }); }
   world.emit({ type: 'puff', uid: v.uid, n, yaw, x: v.x, y: v.y + 3, z: v.z }); world.noise(v.x, v.z, 30, p);
 }
-const canOf = (p) => [...allItems(p)].find((i) => SMOKES[i.item]);
-export function loadTube(world, p, v) { if (p.action) return; if (v.tubes >= APC.smoke.tubes) return world.say(p, 'Касети повні'); if (!canOf(p)) return world.say(p, 'Потрібна димова граната'); p.action = { type: 'tube', t: 0, dur: APC.smoke.load, label: 'Ставлю димову гранату' }; world.emit({ type: 'reload', player: p.id, dur: APC.smoke.load }); }
-export function finishTube(world, p) { const v = world.carOf(p), it = canOf(p); if (!v || !p.room || !it || v.tubes >= APC.smoke.tubes) return; world.spend(p, it.item, 1); v.tubes = (v.tubes ?? 0) + 1; world.tidy(p); world.say(p, `Димових гранат у касетах: ${v.tubes} з ${APC.smoke.tubes}`); }
+const canOf = (p) => [...allItems(p)].find(isCan), cansOf = (p, v) => trunkCount(around(v), isCan) + [...allItems(p)].filter(isCan).reduce((n, i) => n + i.count, 0);
+/** Касети заряджають на залп за раз: спершу з багажника, тоді з речей. */
+export function loadTube(world, p, v) { if (p.action) return; if (v.tubes >= APC.smoke.tubes) return world.say(p, 'Касети повні'); const n = Math.min(APC.smoke.salvo, APC.smoke.tubes - (v.tubes ?? 0), cansOf(p, v)), dur = APC.smoke.load * n; if (!n) return world.say(p, 'Потрібні димові гранати: у багажнику або з собою'); p.action = { type: 'tube', t: 0, dur, n, label: n > 1 ? 'Ставлю димові гранати' : 'Ставлю димову гранату' }; world.emit({ type: 'reload', player: p.id, dur }); }
+export function finishTube(world, p, n = 1) { const v = world.carOf(p); if (!v || !p.room) return; n = Math.min(n, APC.smoke.tubes - (v.tubes ?? 0)); let got = trunkTake(around(v), isCan, n); for (let it; got < n && (it = canOf(p)); got++) world.spend(p, it.item, 1); v.tubes = (v.tubes ?? 0) + got; world.tidy(p); world.say(p, `Димових гранат у касетах: ${v.tubes} з ${APC.smoke.tubes}`); }
 
 // ---------- маніпулятор ----------
 /** Де лежить складена кисть: уздовж даху. */

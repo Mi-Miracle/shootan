@@ -42,6 +42,7 @@ test('«Хрущ»: бортовий кулемет стріляє лише кр
 });
 test('«Хрущ»: кулемет гріється, стрічку поповнюють із вантажу машини', () => {
   const c = crew(2), { w, p, r } = c; r.doorL = true; p.yaw = Math.PI / 2; p.pitch = -0.1; spin(c, 9, { fire: true }); assert.ok(p.ride.boil || r.beltL > 120, 'довга черга спиняє'); r.beltL = 10; p.ride.boil = false; spin(c, 2); r.cargo.push(w.make('ammo762', 120)); w.action(p.id, { type: 'reload' }); assert.equal(p.action?.type, 'belt'); spin(c, CARRIER.gun.load + 0.3); assert.equal(r.beltL, 130); assert.ok(!r.cargo.some((q) => q.item === 'ammo762'));
+  const B = w.make('woodchest'); B.cargo.push(w.make('ammo762', 30)); r.cargo.push(B); r.beltL = 1; p.ride.hot = 0; p.ride.boil = false; spin(c, 1, { fire: true }); assert.equal(p.action?.type, 'belt', 'порожня стрічка береться з багажника сама, і зі скрині'); spin(c, CARRIER.gun.load); assert.ok(r.beltL >= 25 && !B.cargo.length, `${r.beltL}`);
 });
 test('«Хрущ»: із власної зброї стріляють із салону крізь відчинені двері, а з кабіни ні', () => {
   const { w, p, r } = crew(STAND); Object.assign(p.ride, { wx: 0, wz: 0.3 }); assert.match(heliPort(w, p, 1, 0, 0).wait, /відсунь/); r.doorR = true; const q = heliPort(w, p, 1, 0, 0); assert.ok(!q.wait && q.at[0] > r.x + 1.1); assert.ok(heliPort(w, p, 0, 0, -1).wait); const d = crew(1); assert.match(heliPort(d.w, d.p, 1, 0, 0).wait, /салон/);

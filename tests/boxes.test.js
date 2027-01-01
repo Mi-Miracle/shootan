@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { generateWorld } from '../src/sim/worldgen.js';
 import { STEP, generateZone } from '../src/sim/zone.js';
-import { BREAK, MAUL, TIME, LOOT, hourLength } from '../src/sim/config.js';
+import { BREAK, MAUL, TIME, LOOT, hourLength, sunAngle } from '../src/sim/config.js';
 import { STORES, TAPS, openStore, tapWater } from '../src/sim/boxes.js';
 import { RACKS, rackFits, racksOf } from '../src/sim/racks.js';
 import { ITEMS } from '../src/sim/items.js';
@@ -85,6 +85,6 @@ test('Зомбі й авто: справжній зомбі біля двере�
 });
 
 // ---------- доба ----------
-test('Доба: день довгий, ніч минає швидше', () => {
-  assert.equal(hourLength(12), TIME.day); assert.equal(hourLength(23), TIME.night); const light = (TIME.dusk - TIME.dawn) * TIME.day / 60; assert.ok(light >= 35 && TIME.day > TIME.night); const [w] = fresh(); w.time = 12; run(w, 30); assert.ok(Math.abs(w.time - 12 - 30 / TIME.day) < 1e-6);
+test('Доба: світлий день триває годину, ніч пів години, сонце йде за ними', () => {
+  assert.equal(hourLength(12), TIME.day); assert.equal(hourLength(23), TIME.night); let day = 0, night = 0; for (let h = 0; h < 24; h += 0.01) if (Math.sin(sunAngle(h + 0.005)) > 0) day += hourLength(h + 0.005) * 0.01; else night += hourLength(h + 0.005) * 0.01; assert.ok(Math.abs(day - 3600) < 5 && Math.abs(night - 1800) < 5, `${day} ${night}`); const [w] = fresh(); w.time = 12; run(w, 30); assert.ok(Math.abs(w.time - 12 - 30 / TIME.day) < 1e-6);
 });

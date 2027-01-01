@@ -47,6 +47,7 @@ import { Debris } from './debris.js';
 import { Effects } from './effects.js';
 import { Mirrors } from './mirrors.js';
 import { Post } from './post.js';
+import { WORLD_TONE } from './grade.js';
 import { meterOf } from '../sim/radiation.js';
 import { Hud } from './hud.js';
 import { drawScan } from './scanner.js';
@@ -117,7 +118,7 @@ const binds = new Bindings(opts.keys);
 await Promise.all([loadPeople(), loadHerd(), loadGhouls(), loadGuns(), loadWalls()]); load.textContent = 'Створюю Зону…'; await new Promise((r) => setTimeout(r, 40));
 const map = generateZone();
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, /* крізь виріз видно сторінку в магнітолі: post.hole */ antialias: opts.aa > 0, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;
+renderer.toneMapping = WORLD_TONE; renderer.toneMappingExposure = 0.95; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.autoClear = false; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, 1, 0.08, 7000); camera.rotation.order = 'YXZ'; scene.add(camera);
 const env = makeEnv(renderer); scene.environment = env;
 let reelIn = 0;
@@ -598,7 +599,7 @@ function frame(now) {
   if (mode === 'menu' && !started) {
     // Титульний краєвид: село на острові або парк із колесом у Прип'яті
     const v = VIEW, a = t * 0.03 + 2.2, R = 75, x = v.x + Math.cos(a) * R, z = v.z + Math.sin(a) * R; map.focus([v], 2);
-    camera.position.set(x, map.terrain.height(x, z) + 24, z); camera.lookAt(v.x, v.y + 11, v.z); camera.fov = 60; sky.update(16.9, v, t);
+    camera.position.set(x, map.terrain.height(x, z) + 24, z); camera.lookAt(v.x, v.y + 11, v.z); camera.fov = 60; sky.update(19.1, v, t);
   } else {
     const dead = !me.alive; eye = lerp(eye, dead ? 0.25 : eyeOf(me), Math.min(1, dt * (dead || me.prone || eye < 0.8 ? 5 : 11))); { const q = dead || me.climb || me.mantle ? 0 : 1, k = Math.min(1, dt * 14); tip = lerp(tip, (me.lean ?? 0) * q, k); nose = lerp(nose, (me.bow ?? 0) * q, k); }
     if (eyeY === null || Math.abs(p.y - eyeY) > 1.2 || !me.grounded || me.on) eyeY = p.y; else eyeY = lerp(eyeY, p.y, Math.min(1, dt * 16));

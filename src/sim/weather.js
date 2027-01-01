@@ -1,5 +1,5 @@
-import { clamp } from './rng.js';
-import { BOLT, YEAR } from './config.js';
+import { clamp, makeRng } from './rng.js';
+import { BOLT, WEATHER, YEAR } from './config.js';
 import { airAt, frostOf, seasonAt } from './season.js';
 import { smash } from './damage.js';
 import { buildingAt } from './senses.js';
@@ -8,16 +8,27 @@ import { buildingAt } from './senses.js';
  * Погода: fall це хмара, з якої щось сиплеться (0..1), а rain і snowing рахуються з неї й температури. fog туман, wind вітер, snow сніговий покрив, thunder гроза.
  * kind: clear | rain | thunder | fog | wind | blizzard. film мокра дорога, mud багно.
  */
-export const makeWeather = (rng) => ({ kind: 'clear', rain: 0, fall: 0, to: 0, next: rng.range(150, 320), film: 0, mud: 0, fog: 0, wind: 0.2, snowing: 0, snow: 0 });
-const ODDS = { summer: { rain: 4, thunder: 3, fog: 1, wind: 1.5, clear: 3 }, autumn: { rain: 5, thunder: 0.6, fog: 3, wind: 2.5, clear: 2 }, winter: { rain: 5, blizzard: 2, fog: 1.2, wind: 1, clear: 3 }, spring: { rain: 4, thunder: 2, fog: 2.2, wind: 1.5, clear: 2.5 } };
-/** Як довго й наскільки сильно. */
+export const makeWeather = () => ({ kind: 'clear', rain: 0, fall: 0, to: 0, next: 0, film: 0, mud: 0, fog: 0, wind: 0.2, snowing: 0, snow: 0 });
+/**
+ * Розклад на ігрову добу: null (цілий день ясно) або { kind, at, till } у годинах світу. Залежить лише від зерна, дня й пори року, тож нічого не зберігається.
+ * Негода вміщується в одну добу, а першого дня не починається раніше полудня.
+ */
+export function planWeather(world, day = Math.floor(world.time / 24)) {
+  const W = WEATHER, r = makeRng((world.map.cfg.seed ?? 0) * 977 + day * 7919 + 13), id = seasonAt({ time: day * 24 + 12, yearAt: world.yearAt }).id; if (!r.chance(W.chance[id])) return null;
+  const O = Object.entries(W.odds[id]); let n = r.range(0, O.reduce((a, [, v]) => a + v, 0)), kind = O[0][0]; for (const [k, v] of O) { kind = k; if ((n -= v) <= 0) break; }
+  const last = r.range(...W.last), at = day * 24 + r.range(day === 0 ? 12 : 0, 24 - last); return { kind, at, till: at + last };
+}
+/** Чого чекати: погода зараз чи найближча за розкладом. */
+export function comingWeather(world) { const d = Math.floor(world.time / 24); return [planWeather(world, d), planWeather(world, d + 1)].find((P) => P && P.till > world.time) ?? null; }
+/** Наскільки сильно. */
 export function setWeather(w, kind, rng) {
-  w.kind = kind; w.next = kind === 'clear' ? rng.range(170, 400) : kind === 'thunder' ? rng.range(110, 220) : rng.range(90, 240);
+  w.kind = kind; w.next = 0;
   w.to = kind === 'rain' ? rng.range(0.45, 1) : kind === 'thunder' ? rng.range(0.75, 1) : kind === 'blizzard' ? 1 : 0; w.fogTo = kind === 'fog' ? rng.range(0.55, 1) : 0; w.windTo = { wind: 0.95, thunder: 0.8, blizzard: 1, rain: 0.45, fog: 0.05 }[kind] ?? rng.range(0.1, 0.35); w.bolt = rng.range(...BOLT.gap);
 }
+/** w.next: скільки секунд погоду тримає чит (чи тест); далі вона йде за розкладом. */
 export function stepWeather(world, dt) {
-  const w = world.weather, r = world.rng, S = seasonAt(world); w.fall ??= w.rain; w.next -= dt;
-  if (w.next < 0) { let pick = 'clear'; if ((w.kind ?? 'clear') === 'clear') { const O = ODDS[S.id]; let n = r.range(0, Object.values(O).reduce((a, b) => a + b)); for (const [k, v] of Object.entries(O)) if ((n -= v) <= 0) { pick = k; break; } } setWeather(w, pick, r); }
+  const w = world.weather, r = world.rng, S = seasonAt(world); w.fall ??= w.rain;
+  if (w.next > 0) w.next -= dt; else { const P = planWeather(world), kind = P && world.time >= P.at && world.time < P.till ? P.kind : 'clear'; if (w.kind !== kind) setWeather(w, kind, r); }
   const ease = (k, to, s) => { w[k] = (w[k] ?? 0) + clamp((to ?? 0) - (w[k] ?? 0), -dt * s, dt * s); }; ease('fall', w.to, 0.05); ease('fog', w.fogTo, 0.018); ease('wind', w.windTo, 0.03);
   const air = airAt(world), ice = frostOf(air); w.rain = w.fall * (1 - ice); w.snowing = w.fall * ice;
   w.film = clamp((w.film ?? 0) + (w.rain > 0.08 ? w.rain * 0.045 : -0.007) * dt, 0, 1); w.mud = clamp((w.mud ?? 0) + (w.rain > 0.08 ? w.rain * 0.0075 : -0.0018) * dt, 0, 1);

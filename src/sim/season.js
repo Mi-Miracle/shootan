@@ -18,4 +18,4 @@ export const frostOf = (air) => 1 - smoothstep(-0.6, 1.6, air);
 /** Наскільки далеко видно: туман і заметіль. */
 export const haze = (w) => clamp((w.fog ?? 0) * 0.8 + (w.snowing ?? 0) * (0.25 + (w.wind ?? 0) * 0.4), 0, 0.92);
 /** Перейти до пори року (чит, нова гра). */
-export function turnTo(world, id) { const S = SEASONS[id]; if (!S) return; world.yearAt = (world.yearAt ?? 0) + (S.at - yearDay(world)) * 24; Object.assign(world.weather, { snow: id === 'winter' ? 0.85 : 0, next: 60 }); }
+export function turnTo(world, id) { const S = SEASONS[id]; if (!S) return; world.yearAt = (world.yearAt ?? 0) + (S.at - yearDay(world)) * 24; Object.assign(world.weather, { snow: id === 'winter' ? 0.85 : 0, next: 0 }); }

@@ -62,7 +62,7 @@ test('У селищі не стріляють, а за межею все як з
 });
 test('Шафи в селищі відчиняються, а забраний лут вертається за годину справжнього часу', () => {
   const [w, p] = fresh(), o = Object.values(map.breakables).find((q) => q.kind === 'cabinet' && havenAt(map, q.x, q.z)); assert.ok(o); Object.assign(p, { x: o.x - 1, z: o.z, y: o.y }); run(w, 0.2); w.startOpen(p, o); assert.equal(p.action?.type, 'open');
-  assert.ok(Math.abs(LOOT.zoneHours - 29.54) < 0.05); run(w, 5); const l = [...w.loot.values()].find((q) => q.spot >= 0 && Math.hypot(q.x - p.x, q.z - p.z) > LOOT.back + 5); w.loot.delete(l.id); w.life.sweep(); assert.ok(w.life.taken.has(l.spot)); const back = () => [...w.loot.values()].some((q) => q.spot === l.spot);
+  assert.ok(Math.abs(LOOT.zoneHours - 16) < 0.01); run(w, 5); const l = [...w.loot.values()].find((q) => q.spot >= 0 && Math.hypot(q.x - p.x, q.z - p.z) > LOOT.back + 5); w.loot.delete(l.id); w.life.sweep(); assert.ok(w.life.taken.has(l.spot)); const back = () => [...w.loot.values()].some((q) => q.spot === l.spot);
   w.time += LOOT.zoneHours * 0.9; w.life.refill(); assert.ok(!back()); let n = 0; for (let i = 0; i < 40 && !back(); i++, n++) { w.time += LOOT.zoneHours * 1.01; w.life.refill(); } assert.ok(back()); assert.ok(n < 40);
 });
 test('Кожна річ має ціну, а продати дешевше, ніж купити, навіть коли річ сьогодні потрібна', () => {

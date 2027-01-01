@@ -55,7 +55,7 @@ function matOf(kind) { const G = plantGeo.kit(); plantGeo(kind); return [G.bark,
 const facadeTexture = () => { const t = new THREE.CanvasTexture(shadeCanvas(128, (g, n) => { g.fillStyle = '#b3b1a6'; g.fillRect(0, 0, n, n); g.fillStyle = 'rgba(60,58,52,.5)'; g.fillRect(0, 0, n, 3); g.fillRect(0, 0, 3, n); g.fillStyle = '#2a3138'; g.fillRect(n * 0.26, n * 0.24, n * 0.48, n * 0.44); })); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 export function buildZone(map, scene, renderer, sky) {
-  const time = { value: 0 }, T = map.terrain, half = map.cfg.size / 2, south = T.south, N = map.n, rows = map.rows, patches = new Map(), cards = bakeCards(renderer); sky.haze = 0.0016;
+  const time = { value: 0 }, T = map.terrain, half = map.cfg.size / 2, south = T.south, N = map.n, rows = map.rows, patches = new Map(), cards = bakeCards(renderer); sky.haze = 0.0021;
   const flag = new Uint8Array(N * rows), done = new THREE.DataTexture(flag, N, rows, THREE.RedFormat); done.unpackAlignment = 1; done.needsUpdate = true; const gate = (by) => ({ by, map: { value: done }, size: map.cfg.size, deep: T.deep });
 
   // ---------- далека земля: сітка 47 м на всю Зону, щоб пагорби здалеку мали ту саму форму, що й зблизька ----------

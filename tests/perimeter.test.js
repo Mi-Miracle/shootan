@@ -7,6 +7,7 @@ import { BOOM, GATE, wallLine } from '../src/sim/perimeter.js';
 import { HAVENS, havenAt } from '../src/sim/haven.js';
 import { walkAt } from '../src/sim/walks.js';
 import { SPECIAL, shopOf, counterOf } from '../src/sim/trade.js';
+import { SPECIES } from '../src/sim/animals.js';
 import { ITEMS } from '../src/sim/items.js';
 import { LEAF, boomAt, gateAt, hasPass } from '../src/sim/post.js';
 import { POST } from '../src/sim/config.js';
@@ -41,7 +42,7 @@ test('Ходоки: місце залежить лише від годинник
   for (const h of HAVENS) if (h.walks) { at(h.x, h.z); for (const q of h.walks) { assert.deepEqual(walkAt(q, 123.4), walkAt(q, 123.4)); let last = null; for (let t = 0; t < 420; t += 0.3) { const a = walkAt(q, t), x = h.x + a.x, z = h.z + a.z; assert.ok(!blocked(x, z), `${q.id} ${a.x.toFixed(1)} ${a.z.toFixed(1)}`); if (last) assert.ok(Math.hypot(a.x - last.x, a.z - last.z) < q.v * 0.3 + 0.01); last = a; } } }
 });
 test('За периметром ні зомбі, ні мутантів, ні засідок; у Зоні вони лишилися', () => {
-  const [w] = at(-1250, 12500); w.life.fresh = true; for (let i = 0; i < 200; i++) w.step(1 / 20); assert.equal(w.zombies.filter((z) => z.z > fence.south).length, 0); assert.ok(w.animals.every((a) => a.z < fence.south || ['deer', 'hare'].includes(a.type)));
+  const [w] = at(-1250, 12500); w.life.fresh = true; for (let i = 0; i < 200; i++) w.step(1 / 20); assert.equal(w.zombies.filter((z) => z.z > fence.south).length, 0); assert.ok(w.animals.every((a) => a.z < fence.south || !SPECIES[a.type].mutant));
 });
 test('Старе збереження: двері й побите на ділянках стіни забуто, решта лишається', () => {
   const [w] = at(-1078, 11718), s = JSON.parse(JSON.stringify(w.save())), near = Object.keys(map.breakables).map(Number).filter((id) => map.index(-1078, 11700) === Math.floor(id / 16384)).slice(0, 3), far = 16384 * map.index(-690, 9000) + 2; s.dug = 2; s.broken = [...near, far]; s.doors = [[near[0], 1]];
@@ -73,4 +74,12 @@ test('На КПП і базах усе ціле: меблі, шибки, авт�
 test('Крамарі: наука без зброї, військові зі зброєю й бронею', () => {
   const kinds = (id) => { const h = HAVENS.find((q) => q.id === id), l = h.folk.map(shopOf).filter((s) => s?.pool); return new Set(l.flatMap((s) => [...s.sure.map(([k]) => k), ...s.pool]).map((k) => ITEMS[k].kind)); };
   const sci = kinds('science'), army = kinds('army'); for (const k of ['weapon', 'ammo', 'mag']) { assert.ok(!sci.has(k), `наука продає ${k}`); assert.ok(army.has(k)); } for (const k of ['medical', 'food', 'gadget']) assert.ok(sci.has(k), k); assert.ok(army.has('wear'));
+});
+test('За парканом довкола Дитяток живуть звичайні звірі: густо, різні, не на базах; хижаки осторонь людей', () => {
+  const kinds = new Set(); for (const id of ['science', 'army']) {
+    const h = HAVENS.find((q) => q.id === id), [w, p] = at(h.x, h.z); w.life.fresh = true; for (let i = 0; i < 900; i++) { Object.assign(p, { x: h.x, z: h.z, hp: 100 }); w.step(1 / 20); }
+    const out = w.animals.filter((a) => a.z > wall.south); assert.ok(out.length >= 12, `${id}: ${out.length}`); for (const a of out) { kinds.add(a.type); assert.ok(!SPECIES[a.type].mutant && !SPECIES[a.type].home, a.type); assert.ok(!HAVENS.some((q) => Math.hypot(a.x - q.x, a.z - q.z) < q.r - 3), `${a.type} на базі`); assert.ok(a.z > fence.south, `${a.type} у коридорі`); }
+  }
+  assert.ok(kinds.size >= 5, [...kinds].join());
+  const life = at(0, 12000)[0].life, seen = new Set(); for (let ci = 0; ci < 4000; ci++) { const H = life.herdOf({ ci, place: null, out: true, x: -800, z: 12770 }); if (H) seen.add(H.type); } for (const t of ['wolf', 'bear']) assert.ok(!seen.has(t), `${t} біля самої бази`); for (const t of ['deer', 'hare', 'fox', 'boar', 'moose', 'horse']) assert.ok(seen.has(t), t);
 });

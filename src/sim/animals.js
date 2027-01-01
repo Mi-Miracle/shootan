@@ -5,6 +5,7 @@ import { deed } from './journal.js';
 import { flames } from './camp.js';
 import { BEASTS, fury, hears, plate, stepQuills, stepRam } from './beasts.js';
 import { ANIMALS, PLAYER } from './config.js';
+import { beyond } from './geography.js';
 import { spotsNear } from './radiation.js';
 import { sees, wrap } from './senses.js';
 
@@ -100,7 +101,7 @@ export function stepAnimal(world, a, dt) {
   if (a.dodge > 0) { a.dodge -= dt; const s = a.side; [dx, dz] = [dx * 0.2 - dz * s, dz * 0.2 + dx * s]; }
   if (speed > 0 || a.state === 'alert') a.yaw = wrap(a.yaw + wrap(Math.atan2(-dx, -dz) - a.yaw) * Math.min(1, dt * (speed > 3 ? 6 : 3)));
   const k = Math.min(1, dt * 4); a.vx += (-Math.sin(a.yaw) * speed - a.vx) * k; a.vz += (-Math.cos(a.yaw) * speed - a.vz) * k;
-  const ox = a.x, oz = a.z; col.move(a, S.r, S.h, 0.4, PLAYER.gravity, dt); if (S.hunter || S.mutant) fence(world, a); if (a.pen) penned(a); a.pace = Math.hypot(a.x - ox, a.z - oz) / dt;
+  const ox = a.x, oz = a.z; col.move(a, S.r, S.h, 0.4, PLAYER.gravity, dt); if (S.hunter || S.mutant || (!a.pen && beyond(a.x, a.z))) fence(world, a); /* на бази за периметром звірі не заходять */ if (a.pen) penned(a); a.pace = Math.hypot(a.x - ox, a.z - oz) / dt;
   if (speed > 0 && a.pace < speed * 0.25) { a.stuck = (a.stuck ?? 0) + dt; if (a.stuck > 0.4) { a.stuck = 0; a.dodge = r.range(0.5, 1.2); a.side = -(a.side ?? 1); } } else a.stuck = 0;
 }
 

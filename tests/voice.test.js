@@ -5,6 +5,7 @@ import { TICK, VOICE } from '../src/sim/config.js';
 import { Host } from '../src/net/host.js';
 import { Replica } from '../src/net/replica.js';
 import { BYTES, DOWN, FRAME, MARK, NEAR, OVER, RADIO, RATE, UP, numOf, squeeze, unfold } from '../src/net/voice.js';
+import { Voice } from '../src/client/voice.js';
 
 const map = new ZoneMap(), I0 = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, ads: false };
 const speech = (n, k = 0.4) => Float32Array.from({ length: FRAME }, (_, i) => { const t = (n * FRAME + i) / RATE; return k * (Math.sin(t * 900) * 0.6 + Math.sin(t * 2900) * 0.3 + Math.sin(t * 6100) * 0.1) * (0.6 + 0.4 * Math.sin(t * 25)); });
@@ -35,4 +36,10 @@ test('Рація: чути на спільній частоті за кілом�
 });
 test('Рація: частоту чужої рації не видно навіть у повідомленнях сервера', () => {
   const { W, all: [a, b], go } = party(['Оля', 'Тарас']); stand(a.p, 900, 8200); stand(b.p, 905, 8200); give(W, a.p, 1523.75); go(0.4); const seen = b.r.world.players.get(a.r.id).gear.carry; assert.equal(seen?.item, 'radio'); assert.equal(seen.mem, undefined); assert.deepEqual(a.r.me.gear.carry.mem[0], 1523.75);
+});
+
+test('Кнопка рації пищить раз на натискання і раз на відпускання', () => {
+  const heard = [], v = new Voice({ peep: (down) => heard.push(down), click() {} }, () => {}), me = { air: { f: 1440, vol: 2 } }; v.state = 'ready'; v.mic = { state: 'running' };
+  v.key('radio', true, {}); assert.deepEqual(heard, [], 'рація вимкнена'); v.key('radio', true, me); v.key('radio', true, me); assert.deepEqual(heard, [true]); v.key('radio', false); v.key('radio', false); assert.deepEqual(heard, [true, false]);
+  v.key('near', true, me); v.key('near', false); assert.equal(heard.length, 2, 'голос поруч не пищить'); v.key('radio', true, me); v.release(); v.release(); assert.deepEqual(heard.slice(2), [true, false], 'вікно втратило фокус');
 });

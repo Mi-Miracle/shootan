@@ -23,11 +23,11 @@ export class Voice {
   why() { return { http: 'Мікрофон працює лише за адресою https. Попроси в того, хто тримає сервер, інтернет-адресу (trycloudflare)', denied: 'Браузер не дає мікрофон: дозволь його біля рядка адреси', 'none!': 'Мікрофона не знайдено', asking: 'Чекаю на дозвіл браузера' }[this.state] ?? null; }
   /** Клавіша голосу. what: near | radio. */
   key(what, down, me) {
-    if (!down) { const tap = this.keys[what] && what === 'near' && performance.now() - this.at < VOICE.tap; this.keys[what] = false; if (tap) this.toggle(); return; } if (what === 'near' && this.mode === 'off') { this.say('Голос вимкнено в меню'); return; } if (what === 'radio' && !me.air) { this.say('Спершу ввімкни рацію у її вікні'); return; }
-    this.at = performance.now(); this.keys[what] = true; if (this.state !== 'ready') { this.open().then(() => { const w = this.why(); if (w) this.say(w); }); } else if (this.mic.state === 'suspended') this.mic.resume(); if (what === 'radio') this.sound.click(0, 0.14);
+    if (!down) { const tap = this.keys[what] && what === 'near' && performance.now() - this.at < VOICE.tap; if (what === 'radio' && this.keys.radio) this.sound.peep(false); this.keys[what] = false; if (tap) this.toggle(); return; } if (what === 'near' && this.mode === 'off') { this.say('Голос вимкнено в меню'); return; } if (what === 'radio' && !me.air) { this.say('Спершу ввімкни рацію у її вікні'); return; }
+    if (what === 'radio' && !this.keys.radio) this.sound.peep(true); this.at = performance.now(); this.keys[what] = true; if (this.state !== 'ready') { this.open().then(() => { const w = this.why(); if (w) this.say(w); }); } else if (this.mic.state === 'suspended') this.mic.resume();
   }
   toggle() { this.mode = this.mode === 'open' ? 'hold' : 'open'; this.hang = 0; this.onMode?.(this.mode); this.sound.click(0, 0.12); this.say(this.mode === 'open' ? 'Мікрофон слухає весь час' : 'Мікрофон лише поки тримаєш клавішу'); }
-  release() { this.keys.near = this.keys.radio = false; }
+  release() { if (this.keys.radio) this.sound.peep(false); this.keys.near = this.keys.radio = false; }
   /** Звук із мікрофона: середнє до 16 кГц, шматок за шматком. */
   take(b, rate) {
     const step = rate / RATE; for (let i = 0; i < b.length; i++) { this.sum += b[i]; this.cnt++; if (++this.pos < step) continue; this.pos -= step; this.box[this.n++] = this.sum / this.cnt; this.sum = this.cnt = 0; if (this.n === FRAME) { this.n = 0; this.frame(this.box); } }
@@ -45,7 +45,7 @@ export class Voice {
   }
   receive(data) {
     const b = new Uint8Array(data), c = this.sound.ctx; if (!c || b.length !== DOWN + BYTES || b[0] !== MARK) return; const id = b[4] | b[5] << 8, L = this.line(id, b[1]), now = c.currentTime, seq = b[2] | b[3] << 8; if (L.heard && now - L.heard < 1 && (seq - L.seq & 65535) > 32768) return;
-    const fresh = L.next < now + 0.01; if (fresh) L.next = now + VOICE.lag; else if (L.next > now + 0.7) return; L.seq = seq; L.how = b[1]; L.k = b[6] / 255; L.via = b[7] | b[8] << 8; L.heard = now; if (fresh && b[1] !== NEAR) this.sound.click(0, 0.08);
+    const fresh = L.next < now + 0.01; if (fresh) L.next = now + VOICE.lag; else if (L.next > now + 0.7) return; L.seq = seq; L.how = b[1]; L.k = b[6] / 255; L.via = b[7] | b[8] << 8; L.heard = now;
     const x = unfold(b, DOWN), n = Math.round(c.sampleRate * FRAME / RATE), buf = c.createBuffer(1, n, c.sampleRate), o = buf.getChannelData(0), s = FRAME / n; if (fresh) L.last = 0; for (let i = 0; i < n; i++) { const q = i * s, j = Math.floor(q), a = j ? x[j - 1] : L.last; o[i] = a + (x[j] - a) * (q - j); } L.last = x[FRAME - 1];
     const src = c.createBufferSource(); src.buffer = buf; src.connect(L.into); src.start(L.next); L.next += n / c.sampleRate;
   }
@@ -55,6 +55,8 @@ export class Voice {
     for (const [key, L] of this.lines) {
       const live = L.next > now, near = L.how === NEAR; if (!live && now - L.heard > 1.2) { L.air?.stop(); L.p.disconnect(); this.lines.delete(key); continue; } if (live && L.heard) out.push({ name: name(L.id), radio: !near });
       const src = near ? at(L.id) : L.how === RADIO ? null : at(L.via); let v = this.volume * (near ? 1.5 : 1.15), pan = 0, top = near ? 7000 : 2700; if (src) { const dx = src.x - e.x, dz = src.z - e.z, d = Math.hypot(dx, dz), wall = d > 2 && this.sound.wall?.({ x: src.x, y: src.y, z: src.z }), shut = near && (src.vehicle ?? null) !== (me.vehicle ?? null); v *= Sound.fall(d, near ? VOICE.near : VOICE.over) * (wall ? 0.5 : 1) * (shut ? 0.55 : 1); top *= (wall || shut ? 0.2 : 1) / (1 + d / 60); pan = d < 0.6 ? 0 : 0.85 * (dx * Math.cos(e.yaw) - dz * Math.sin(e.yaw)) / d; } else if (near || L.how !== RADIO) v = 0; else v *= [0.45, 0.8, 1.2][(me.air?.vol ?? 2) - 1];
+      // Писк на початку й наприкінці розмови. Чверть секунди тиші ще не кінець: то могла затнутися мережа
+      if (!near) { if (live && !L.talk) { L.talk = true; this.sound.peep(true, 0.1 * v); } else if (L.talk && now - L.next > 0.25) { L.talk = false; this.sound.peep(false, 0.1 * v); } }
       L.g.gain.setTargetAtTime(live ? v : 0, now, 0.04); L.lo.frequency.setTargetAtTime(Math.max(420, top), now, 0.08); L.p.pan.setTargetAtTime(pan, now, 0.06); L.hiss?.gain.setTargetAtTime(live ? 0.02 + (1 - L.k) * 0.32 : 0, now, 0.03);
     } return out;
   }

@@ -1,5 +1,6 @@
 import { railFront } from './railway.js';
-import { TRAP, BLAST } from './config.js';
+import { VEHICLES } from './vehicles.js';
+import { TRAP, BLAST, CLASS } from './config.js';
 import { ITEMS } from './items.js';
 import { hash2 } from './rng.js';
 import { TRAPS } from './trapdata.js';
@@ -55,7 +56,7 @@ export function stepTraps(world, dt) {
       for (const p of world.players.values()) if (p.alive && p.vehicle === null && !p.cheat?.fly && hits(l, p, p.crouched || p.prone)) { who = p; break; }
       if (!who) for (const z of world.zombies) if (z.state !== 'dead' && Math.abs(z.x - l.x) < 3 && hits(l, z, false) && (z.side ? !wild && hash2(z.id, l.id, 3) > TRAP.wary : !wild || z.state === 'chase')) { who = z; break; }
       if (!who && !wild) for (const a of world.animals) if (a.state !== 'dead' && Math.abs(a.x - l.x) < 3 && hits(l, a, false)) { who = a; break; }
-      if (!who) for (const v of world.vehicles) if (Math.abs(v.speed) > 0.6 && Math.hypot(v.x - l.x, v.z - l.z) < (TRAPS[l.it.item].wire ? 2 : 1.5) && Math.abs(v.y - l.y) < 1) { who = v; if (l.it.item === 'landmine') for (const i of [1, 2, 3, 4]) if (v.att[`wheel${i}`] && world.rng.chance(0.5)) v.att[`wheel${i}`].flat = true; break; }
+      if (!who) for (const v of world.vehicles) if (Math.abs(v.speed) > 0.6 && Math.hypot(v.x - l.x, v.z - l.z) < (TRAPS[l.it.item].wire ? 2 : 1.5) && Math.abs(v.y - l.y) < 1) { who = v; if (l.it.item === 'landmine') for (const i of [1, 2, 3, 4]) if (v.att[`wheel${i}`] && world.rng.chance(CLASS.mine[VEHICLES[v.type].cls])) v.att[`wheel${i}`].flat = true; break; }
       if (!who && l.it.item === 'landmine') for (const t of world.trains ?? []) if (Math.abs(t.v) > 1 && Math.abs(t.x - l.x) < 40 && Math.abs(t.z - l.z) < 40) { const [x, z] = railFront(world, t); if (Math.hypot(x - l.x, z - l.z) < 1.8) { who = { att: 1, wear: 1 }; break; } }
       if (who) spring(world, l, who.att && who.wear ? null : who);
     }

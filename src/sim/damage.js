@@ -1,4 +1,4 @@
-import { ARMOR, BREAK, CRASH, MATTER, MAUL } from './config.js';
+import { ARMOR, BREAK, CLASS, CRASH, MATTER, MAUL } from './config.js';
 import { KINDS_OF_ROUND } from './armory.js';
 import { jolt } from './carlock.js';
 import { shielded } from './guard.js';
@@ -66,15 +66,17 @@ const glassGone = (world, v, side, lx, y, lz) => {
   if (v.wear.glass[side]) return; v.wear.glass[side] = 1; if (side === 'front') v.wear.web = [];
   const [x, z] = toWorld(v, lx, lz); world.emit({ type: 'glass', x, y: v.y + y, z, vx: v.vx, vz: v.vz, big: true }); world.noise(x, z, 20);
 };
+/** У скільки разів скло цього авто міцніше за звичайне. */
+const tough = (d) => (d.armor ? 3 : CLASS.glass[d.cls]);
 /** Лобове скло клеєне: вкривається павутинням і вилітає лише після кількох ударів. Бокове й заднє тримають кілька куль (CRASH.pane, у броньованих ARMOR.glass), тоді сиплються. */
 function crackFront(world, v, lx, y, power) {
   const W = v.wear, d = VEHICLES[v.type]; if (W.glass.front) return;
   W.web.push([lx, y, Math.min(1, power)]); const [x, z] = toWorld(v, lx, d.cabin[0]); world.emit({ type: 'glass', x, y: v.y + y, z, vx: v.vx, vz: v.vz });
-  if (W.web.length > CRASH.web[0] * (d.armor ? 2 : 1) || W.web.reduce((s, w) => s + w[2], 0) > CRASH.web[1]) glassGone(world, v, 'front', 0, (d.belt + d.h) / 2, d.cabin[0]);
+  if (W.web.length > CRASH.web[0] * Math.max(1, tough(d) * 0.67) || W.web.reduce((s, w) => s + w[2], 0) > CRASH.web[1]) glassGone(world, v, 'front', 0, (d.belt + d.h) / 2, d.cabin[0]);
 }
 /** Збите тіло закидає на лобове скло. */
 export function crackSome(world, v, x, z, speed) {
-  const d = VEHICLES[v.type], [lx, lz] = toLocal(v, x, z); if (lz < 0 && world.rng.chance(0.35)) crackFront(world, v, Math.max(-0.55, Math.min(0.55, lx)), d.belt + 0.18, speed / 45);
+  const d = VEHICLES[v.type], [lx, lz] = toLocal(v, x, z); if (lz < 0 && world.rng.chance(0.35)) crackFront(world, v, Math.max(-0.55, Math.min(0.55, lx)), d.belt + 0.18, speed / 45 / tough(d));
 }
 
 /**
@@ -105,10 +107,12 @@ export function crumple(world, v, x, z, nx, nz, hit, mat, wide = 0.9) {
     if (F > CRASH.doorOff && Z > d.cabin[0] - 0.2 && Z < d.cabin[0] + 1.4 && v.att[`door${nm(q)}`]) part(world, v, `door${nm(q)}`, 2, q * (hx + 0.5), 0.5, d.cabin[0] + 0.7);
     if (F > CRASH.window) glassGone(world, v, side, q * hx, d.belt + 0.25, 0.2);
   }
-  if (F > CRASH.tyre) { const i = (Z < 0 ? 1 : 3) + (X > 0 ? 1 : 0); if (Math.abs(Math.abs(Z) - d.base / 2) < 0.95 && Math.abs(X) > hx * 0.4) popTyre(world, v, i); }
+  if (F > CRASH.tyre * CLASS.kerb[d.cls]) { const i = (Z < 0 ? 1 : 3) + (X > 0 ? 1 : 0); if (Math.abs(Math.abs(Z) - d.base / 2) < 0.95 && Math.abs(X) > hx * 0.4) popTyre(world, v, i); }
 }
+/** Куля в шину: у міцних класів гума тримає кілька влучань (it.torn), у броньованих удвічі більше, у решти спускає одразу. */
+function shred(world, v, i, dmg) { const t = v.att[`wheel${i}`], d = VEHICLES[v.type]; if (t.flat) return; t.torn = (t.torn ?? 0) + dmg; if (t.torn >= CLASS.tyre[d.cls] * (d.armor ? 2 : 1)) popTyre(world, v, i); }
 export function popTyre(world, v, i) {
-  const t = v.att[`wheel${i}`], d = VEHICLES[v.type]; if (!t || t.flat) return; t.flat = true; v.settled = false;
+  const t = v.att[`wheel${i}`], d = VEHICLES[v.type]; if (!t || t.flat) return; t.flat = true; delete t.torn; v.settled = false;
   const [x, z] = toWorld(v, (i % 2 ? -1 : 1) * d.track / 2, (i < 3 ? -1 : 1) * d.base / 2); world.emit({ type: 'pop', x, y: v.y + 0.3, z }); world.noise(x, z, 26);
 }
 
@@ -123,9 +127,9 @@ export function maul(world, v, x, z, dmg) {
   world.emit({ type: 'thump', x: gx, y: v.y + 0.8, z: gz, car: true }); world.noise(gx, gz, 16); jolt(world, v, null);
   const same = W.dents.find((o) => Math.hypot(o[0] - X, o[2] - Z) < 0.4); if (same) same[5] = Math.max(same[5], Math.min(MAUL.dent, same[5] + deep)); else if (W.dents.length < CRASH.dents) W.dents.push([X, d.belt * world.rng.range(0.55, 0.85), Z, over ? -q : 0, over ? 0 : -Math.sign(lz), deep, 0.3]); W.rev = (W.rev ?? 0) + 1;
   if (over) {
-    const side = q < 0 ? 'left' : 'right'; W.beat ??= {}; W.beat[side] = (W.beat[side] ?? 0) + dmg; if (W.beat[side] > MAUL.glass * (d.armor ? ARMOR.maul : 1) && lz > d.cabin[0] - 0.2 && lz < d.cabin[1] + 0.2) glassGone(world, v, side, q * hx, d.belt + 0.25, Z);
+    const side = q < 0 ? 'left' : 'right'; W.beat ??= {}; W.beat[side] = (W.beat[side] ?? 0) + dmg; if (W.beat[side] > MAUL.glass * (d.armor ? ARMOR.maul : tough(d)) && lz > d.cabin[0] - 0.2 && lz < d.cabin[1] + 0.2) glassGone(world, v, side, q * hx, d.belt + 0.25, Z);
     if (near && door && (door.bash = (door.bash ?? 0) + dmg) >= MAUL.door * sturdy(v)) { door.bash = MAUL.door * 0.5; part(world, v, slot, 2, q * (hx + 0.5), 0.5, d.seat[2]); W.off[slot] = 0; world.noise(gx, gz, 30); }
-  } else if (lz < 0 && Math.abs(lz) - hz < 1 && world.rng.chance(MAUL.front)) crackFront(world, v, Math.max(-0.5, Math.min(0.5, lx)), d.belt + 0.2, 0.35);
+  } else if (lz < 0 && Math.abs(lz) - hz < 1 && world.rng.chance(MAUL.front)) crackFront(world, v, Math.max(-0.5, Math.min(0.5, lx)), d.belt + 0.2, 0.35 / tough(d));
   if (!over && (d.rear ? lz > 0 : lz < 0)) v.hp = Math.max(0, v.hp - dmg * MAUL.motor / sturdy(v)); return false;
 }
 
@@ -134,11 +138,11 @@ export function hitCar(world, v, x, y, z, def, by) {
   const d = VEHICLES[v.type], W = v.wear, [lx, lz] = toLocal(v, x, z), ly = y - v.y, hx = d.wid / 2, hz = d.len / 2, side = Math.abs(lx) / hx > Math.abs(lz) / hz, up = ly > d.belt + 0.03 && !(d.house && lz > d.house[0] - 0.05), cabin = lz > d.cabin[0] - 0.1 && lz < d.cabin[1] + 0.1;
   if (up && cabin && ly < d.h - 0.1) {
     const q = Math.min(Math.abs(lz - d.cabin[0]), Math.abs(lz - d.cabin[1])) < 0.06 ? (lz < 0 ? 'front' : 'rear') : lx < 0 ? 'left' : 'right';
-    const A = d.armor; if (!W.glass[q] && q !== 'front') { W.shot ??= {}; W.shot[q] = (W.shot[q] ?? 0) + (def.melee ? def.damage * 0.3 : def.damage * (KINDS_OF_ROUND[def.round]?.metal ?? 1)); if (W.shot[q] < (A ? ARMOR.glass : CRASH.pane)) { W.holes.push([lx, ly, lz, q === 'rear' ? 0 : Math.sign(lx), q === 'rear' ? 1 : 0]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1; return 'glass'; } } // скло тримає, лише вкривається слідами
-    if (!W.glass[q]) { if (q === 'front') crackFront(world, v, lx, ly, (def.melee ? 0.6 : 0.45) / (A ? 3 : 1)); else glassGone(world, v, q, lx, ly, lz); return 'glass'; }
+    const A = d.armor; if (!W.glass[q] && q !== 'front') { W.shot ??= {}; W.shot[q] = (W.shot[q] ?? 0) + (def.melee ? def.damage * 0.3 : def.damage * (KINDS_OF_ROUND[def.round]?.metal ?? 1)); if (W.shot[q] < (A ? ARMOR.glass : CRASH.pane * tough(d))) { W.holes.push([lx, ly, lz, q === 'rear' ? 0 : Math.sign(lx), q === 'rear' ? 1 : 0]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1; return 'glass'; } } // скло тримає, лише вкривається слідами
+    if (!W.glass[q]) { if (q === 'front') crackFront(world, v, lx, ly, (def.melee ? 0.6 : 0.45) / tough(d)); else glassGone(world, v, q, lx, ly, lz); return 'glass'; }
     return 'metal';
   }
-  if (side && ly < 0.72) for (let i = 1; i < 5; i++) if (Math.sign(lx) === (i % 2 ? -1 : 1) && Math.hypot(Math.abs(lz - (i < 3 ? -1 : 1) * d.base / 2), ly - d.wheelR) < d.wheelR) { if (v.att[`wheel${i}`]) { if (!def.melee || def.damage > 25) popTyre(world, v, i); return 'rubber'; } }
+  if (side && ly < 0.72) for (let i = 1; i < 5; i++) if (Math.sign(lx) === (i % 2 ? -1 : 1) && Math.hypot(Math.abs(lz - (i < 3 ? -1 : 1) * d.base / 2), ly - d.wheelR) < d.wheelR) { if (v.att[`wheel${i}`]) { if (!def.melee || def.damage > 25) shred(world, v, i, def.damage * (KINDS_OF_ROUND[def.round]?.metal ?? 1)); return 'rubber'; } }
   if (!side && lz < 0 && Math.abs(Math.abs(lx) - (d.lamp?.[0] ?? hx - 0.22)) < 0.14 && Math.abs(ly - (d.lamp?.[1] ?? d.belt - 0.25)) < 0.16) W.off[`lamp${lx < 0 ? 'L' : 'R'}`] = 2;
   if (def.melee) return 'metal';
   v.hp = Math.max(0, v.hp - def.damage * (KINDS_OF_ROUND[def.round]?.metal ?? 1) * ((d.rear ? lz > d.cabin[1] : lz < d.cabin[0]) ? 0.09 : 0.02) / sturdy(v)); // влучання в мотор
@@ -156,5 +160,5 @@ export function mend(v) {
   const W = v.wear; W.dents = W.dents.map((q) => [...q.slice(0, 5), q[5] * 0.35, q[6]]).filter((q) => q[5] > 0.03);
   Object.assign(W, { web: [], holes: [], off: {}, bent: 0, glass: freshWear().glass, rev: (W.rev ?? 0) + 1 }); delete W.shot;
   delete v.raw; for (const it of Object.values(v.att)) if (it) { delete it.dye; delete it.bash; } delete W.beat;
-  for (const i of [1, 2, 3, 4]) if (v.att[`wheel${i}`]) delete v.att[`wheel${i}`].flat;
+  for (const i of [1, 2, 3, 4]) if (v.att[`wheel${i}`]) { delete v.att[`wheel${i}`].flat; delete v.att[`wheel${i}`].torn; }
 }

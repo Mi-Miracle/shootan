@@ -26,8 +26,8 @@ const enter = (S) => { aim(S.p, S.v, [0, 1.7, 3.9]); use(S.w); use(S.w); assert.
 function at(S, id, stand) { const T = S.R.things[id], W = S.R.windows[id], f = S.R.floor, c = T ? [(T.box[0] + T.box[1]) / 2, f + (T.box[2] + T.box[3]) / 2, (T.box[4] + T.box[5]) / 2] : W ? [W.side * S.R.wall, f + (W.y0 + W.y1) / 2, (W.z0 + W.z1) / 2] : id === 'hatch' ? [0, 2.62, S.R.hatch.z] : [0, 1.8, 3.72]; S.p.room.x = stand?.[0] ?? 0; S.p.room.z = stand?.[1] ?? Math.max(-0.1, Math.min(3.2, c[2])); run(S.w, 0.03); aim(S.p, S.v, c); return S.w.findInteract(S.p)?.id; }
 const post = (S) => { assert.equal(at(S, 'console', [0, -0.5]), 'console'); use(S.w); assert.ok(S.p.room.post, 'за пультом'); run(S.w, 0.05); return S; };
 
-test('Обидва БТР: топ, брелок, стоять у Зоні після решти авто', () => {
-  const cars = new ZoneMap().plan.cars.filter((c) => c.z < 11664); for (const t of ['apc', 'apclab']) { const V = VEHICLES[t]; assert.ok(V.cls === 4 && V.remote && V.armor > 2 && V.mid.length === 2); assert.equal(cars.filter((c) => c.type === t).length, 3, t); } assert.ok(cars.slice(-6).every((c) => c.type.startsWith('apc')));
+test('Обидва БТР: топ, брелок, можливі місця в Зоні', () => {
+  const cars = new ZoneMap().plan.cars.filter((c) => c.z < 11664); for (const t of ['apc', 'apclab']) { const V = VEHICLES[t]; assert.ok(V.cls === 4 && V.remote && V.armor > 2 && V.mid.length === 2); assert.deepEqual(cars.filter((c) => c.type === t).map((c) => c.rare), [0, 1, 2, 3, 4], t); }
 });
 test('Нерухоме у відсіках не налазить одне на одне і не затуляє вікон', () => {
   for (const type of ['apc', 'apclab']) { const R = roomOf({ type }), l = Object.entries(R.things).filter(([, T]) => T.solid || T.store); for (const [a, A] of l) for (const [b, B] of l) if (a < b) assert.ok([0, 2, 4].some((k) => A.box[k + 1] <= B.box[k] + 1e-6 || B.box[k + 1] <= A.box[k] + 1e-6), `${type}: ${a} і ${b}`);

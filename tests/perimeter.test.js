@@ -8,6 +8,9 @@ import { HAVENS, havenAt } from '../src/sim/haven.js';
 import { walkAt } from '../src/sim/walks.js';
 import { SPECIAL, shopOf, counterOf } from '../src/sim/trade.js';
 import { ITEMS } from '../src/sim/items.js';
+import { LEAF, boomAt, gateAt, hasPass } from '../src/sim/post.js';
+import { POST } from '../src/sim/config.js';
+import { locked } from '../src/sim/carlock.js';
 
 const map = generateZone(), T = map.terrain, { wall, fence, yard, high } = PERIMETER;
 const at = (x, z) => { const w = new World({ map, seed: 5 }), p = w.addPlayer('p'); p.x = x; p.z = z; w.life.visit(x, z); p.y = T.height(x, z); return [w, p]; };
@@ -20,12 +23,12 @@ test('Мапа більша на південь, бази зовні перим�
 });
 test('Велика стіна суцільна й заввишки з п\'ятиповерхівку, прохід один: ворота КПП', () => {
   assert.ok(high >= 15); for (const o of wallLine(64)) assert.ok(map.plan.structs.some((s) => s.type === 'greatwall' && Math.abs(s.x - o.x) <= s.w / 2 + 0.1 && Math.abs(s.z - o.z) <= s.d / 2 + 0.1), `${o.x} ${o.z}`);
-  for (const cx of [GATE.x, -3000, 4100]) { at(cx, wall.south); for (let x = cx - 90; x <= cx + 90; x += 1) { const y = T.height(x, wall.south), on = map.col.near(x, wall.south, 0.3).filter((c) => x > c.minX - 0.3 && x < c.maxX + 0.3 && c.minZ < wall.south && c.maxZ > wall.south), top = Math.max(0, ...on.map((c) => c.maxY - y)); assert.ok(top > high - 2, `діра чи низько в ${x}: ${top}`); if (Math.abs(x - GATE.x) < GATE.w / 2 - 0.6) assert.ok(!blocked(x, wall.south), `ворота зачинено ${x}`); else if (y > 1) assert.ok(blocked(x, wall.south), `прохід у ${x}`); } }
+  for (const cx of [GATE.x, -3000, 4100]) { at(cx, wall.south); for (let x = cx - 90; x <= cx + 90; x += 1) { const y = T.height(x, wall.south), on = map.col.near(x, wall.south, 0.3).filter((c) => x > c.minX - 0.3 && x < c.maxX + 0.3 && c.minZ < wall.south && c.maxZ > wall.south), top = Math.max(0, ...on.map((c) => c.maxY - y)); assert.ok(top > high - 2, `діра чи низько в ${x}: ${top}`); if (Math.abs(x - GATE.x) < GATE.w / 2 - 0.6) assert.ok(!blocked(x, wall.south), `прохід завалено ${x}`); else if (y > 1) assert.ok(blocked(x, wall.south), `прохід у ${x}`); } }
 });
-test('КПП: спереду шлагбаум і паркан із плит, за ними двір, позаду ворота; крізь усе можна пройти', () => {
+test('КПП: спереду шлагбаум і паркан із плит, за ними двір, позаду ворота; з перепусткою крізь усе можна пройти', () => {
   const [w, p] = at(BOOM.x, fence.south + 8); w.step(); const b = map.buildings.find((q) => q.boom && Math.abs(q.z - fence.south) < 4); assert.ok(b); assert.ok(wall.south < b.z);
   for (let x = yard[0] + 1; x < yard[1]; x += 1) if (Math.abs(x - BOOM.x) > BOOM.w / 2 + 0.5) assert.ok(blocked(x, fence.south), `діра в паркані ${x}`);
-  const go = (x, z) => { for (let i = 0; i < 60 * 40; i++) { const dx = x - p.x, dz = z - p.z; if (Math.hypot(dx, dz) < 1.5) return true; w.setInput('p', { yaw: Math.atan2(-dx, -dz), pitch: 0, mz: 1, mx: 0, sprint: false }); w.step(1 / 30); } return false; };
+  w.stow(p, w.make('passsci')); const go = (x, z) => { for (let i = 0; i < 60 * 40; i++) { const dx = x - p.x, dz = z - p.z; if (Math.hypot(dx, dz) < 1.5) return true; w.setInput('p', { yaw: Math.atan2(-dx, -dz), pitch: 0, mz: 1, mx: 0, sprint: false }); w.step(1 / 30); } return false; };
   w.zombies = []; assert.ok(go(BOOM.x, fence.south - 8), 'шлагбаум'); assert.ok(go(GATE.x, wall.south + 24), `двір ${p.x} ${p.z}`); assert.ok(go(GATE.x, wall.south - 12), 'ворота');
 });
 test('На базах є всі, хто має бути; торговці мають товар, який існує', () => {
@@ -41,6 +44,33 @@ test('За периметром ні зомбі, ні мутантів, ні з�
   const [w] = at(-1250, 12500); w.life.fresh = true; for (let i = 0; i < 200; i++) w.step(1 / 20); assert.equal(w.zombies.filter((z) => z.z > fence.south).length, 0); assert.ok(w.animals.every((a) => a.z < fence.south || ['deer', 'hare'].includes(a.type)));
 });
 test('Старе збереження: двері й побите на ділянках стіни забуто, решта лишається', () => {
-  const [w] = at(-1078, 11718), s = JSON.parse(JSON.stringify(w.save())), near = Object.keys(map.breakables).map(Number).filter((id) => map.index(-1078, 11700) === Math.floor(id / 16384)).slice(0, 3), far = 16384 * map.index(-690, 9000) + 2; s.dug = 1; s.broken = [...near, far]; s.doors = [[near[0], 1]];
+  const [w] = at(-1078, 11718), s = JSON.parse(JSON.stringify(w.save())), near = Object.keys(map.breakables).map(Number).filter((id) => map.index(-1078, 11700) === Math.floor(id / 16384)).slice(0, 3), far = 16384 * map.index(-690, 9000) + 2; s.dug = 2; s.broken = [...near, far]; s.doors = [[near[0], 1]];
   const v = new World({ map, seed: 5 }); v.addPlayer('p'); assert.ok(v.load(s)); assert.ok(v.broken.has(far)); for (const id of near) assert.ok(!v.broken.has(id)); assert.equal(v.doors.size, 0);
+});
+
+// ---------- пропускний режим ----------
+/** Іде до точки стільки секунд; повертає, хто що казав і скільки разів стріляла охорона. */
+const stroll = (w, p, x, z, sec) => { const log = { shots: 0, say: [], gate: 0, boom: 0 }; w.zombies = []; for (let i = 0; i < sec * 30; i++) { const dx = x - p.x, dz = z - p.z; w.setInput('p', { yaw: Math.atan2(-dx, -dz), pitch: 0, mz: Math.hypot(dx, dz) > 1 ? 1 : 0, mx: 0, sprint: false }); w.step(1 / 30); log.gate = Math.max(log.gate, gateAt(w)); log.boom = Math.max(log.boom, boomAt(w)); for (const e of w.drainEvents()) { if (e.type === 'say') log.say.push(e.text); if (e.type === 'shot' && e.folk) log.shots++; } } return log; };
+test('Без перепустки: ворота зачинені, вартові попереджають, а тоді стріляють; хто відійшов, того не чіпають', () => {
+  let [w, p] = at(GATE.x, wall.south - 34), l = stroll(w, p, GATE.x, wall.south - 6, 24); assert.ok(!hasPass(p)); assert.equal(l.gate, 0); assert.ok(p.z < LEAF.z); assert.ok(l.say.some((t) => /стій!/i.test(t))); assert.ok(l.shots > 2, `${l.shots}`); assert.ok(p.down > 0 || !p.alive || p.hp < 100);
+  [w, p] = at(GATE.x, wall.south - 34); l = stroll(w, p, GATE.x, wall.south - 14, POST.grace); assert.equal(l.shots, 0); l = stroll(w, p, GATE.x, wall.south - 60, 12); assert.equal(l.shots, 0); assert.equal(p.hp, 100);
+  [w, p] = at(BOOM.x, fence.south + 9); l = stroll(w, p, BOOM.x, fence.south - 8, 5); assert.ok(p.z > fence.south - 1.5, 'стріла не пускає'); assert.equal(l.boom, 0);
+});
+test('Перепустка від військових чи від науки: ворота й шлагбаум відчиняються й зачиняються, ніхто не стріляє', () => {
+  for (const id of ['passmil', 'passsci']) { const [w, p] = at(GATE.x, wall.south - 26); w.stow(p, w.make(id)); const l = stroll(w, p, GATE.x, wall.south + 30, 32); assert.equal(l.shots, 0, id); assert.equal(l.gate, 1); assert.ok(p.z > wall.south + 20, `${p.z}`); assert.equal(gateAt(w), 0, 'зачинилась за спиною'); }
+  const [w, p] = at(BOOM.x, fence.south - 12), l = stroll(w, p, BOOM.x, fence.south + 30, 16); assert.equal(l.shots, 0, 'назовні випускають і без неї'); assert.ok(p.z > fence.south + 14);
+});
+test('Перепустки є де взяти: у селищі, на обох базах, у вбитих військових', () => {
+  const sells = (h, id) => h.folk.some((f) => shopOf(f)?.sure?.some(([k]) => k === id)), by = (id) => HAVENS.find((h) => h.id === id); assert.ok(sells(by('novice'), 'passsci')); assert.ok(sells(by('science'), 'passsci')); assert.ok(sells(by('army'), 'passmil')); assert.ok(ITEMS.passmil.pass && ITEMS.passsci.pass);
+});
+test('На КПП і базах усе ціле: меблі, шибки, авто; авто замкнені', () => {
+  for (const h of HAVENS.slice(1)) {
+    const [w] = at(h.x, h.z), near = (o) => Math.hypot(o.x - h.x, o.z - h.z) < h.r - 6, B = map.buildings.filter(near); assert.ok(B.length > 8); for (const b of B) { for (const q of b.props) assert.ok(!/^(ruin|fallen|rubble|debris|buswreck|boards)/.test(q.type), `${h.id} ${b.type}: ${q.type}`); for (const q of b.panes) assert.ok(q.whole, `${h.id} ${b.type}: шибка`); }
+    const cars = w.vehicles.filter(near); assert.ok(cars.length >= 6, h.id); for (const v of cars) { assert.ok(locked(v), `${h.id} ${v.type} відімкнено`); assert.equal(v.hp, 100); for (const [k, a] of Object.entries(v.att)) if (!/^(rack|gun|bay_)/.test(k)) assert.ok(a, `${v.type}: немає ${k}`); }
+    for (const v of cars) for (const o of cars) if (o !== v) assert.ok(Math.hypot(v.x - o.x, v.z - o.z) > 2.5, `${v.type} у ${o.type}`);
+  }
+});
+test('Крамарі: наука без зброї, військові зі зброєю й бронею', () => {
+  const kinds = (id) => { const h = HAVENS.find((q) => q.id === id), l = h.folk.map(shopOf).filter((s) => s?.pool); return new Set(l.flatMap((s) => [...s.sure.map(([k]) => k), ...s.pool]).map((k) => ITEMS[k].kind)); };
+  const sci = kinds('science'), army = kinds('army'); for (const k of ['weapon', 'ammo', 'mag']) { assert.ok(!sci.has(k), `наука продає ${k}`); assert.ok(army.has(k)); } for (const k of ['medical', 'food', 'gadget']) assert.ok(sci.has(k), k); assert.ok(army.has('wear'));
 });

@@ -41,7 +41,7 @@ export class ZoneLife {
     const w = this.world; for (const o of ch.breakables) if (w.broken.has(o.id)) for (const c of o.cols) c.gone = true; settleMends(w, ch.breakables); settleDoors(w, ch.breakables); if (w.replica) return; // решту надішле сервер
     const kept = ch.buildings.filter((b) => b.hearth).map((b) => b.hearth); w.fires = w.fires.filter((f) => !f.keep || this.map.index(f.x, f.z) !== ch.ci || kept.some((h) => Math.hypot(f.x - h.x, f.z - h.z) < 1)); // селище переїхало, старе вогнище ні
     for (const b of ch.buildings) if (b.hearth) { let f = w.fires.find((q) => Math.hypot(q.x - b.hearth.x, q.z - b.hearth.z) < 1); if (!f) w.fires.push(f = makeFire(w, b.hearth.x, this.map.terrain.height(b.hearth.x, b.hearth.z), b.hearth.z)); f.level = Math.max(2, f.level); f.keep = true; } // вогнище селища не гасне
-    if (!this.seen.has(ch.ci)) { this.seen.add(ch.ci); for (const c of ch.cars) w.vehicles.push(makeCar(w, c, c.ready)); }
+    if (!this.seen.has(ch.ci)) { this.seen.add(ch.ci); for (const c of ch.cars) w.vehicles.push(makeCar(w, c, c.ready || !!c.own)); }
     if (!this.wheels.has(ch.ci)) { this.wheels.add(ch.ci); for (const s of rideSpots(this.map, ch, this.map.cfg.seed)) w.rides.push(makeRide(w, s)); } // велосипеди, мотоцикли, човни; у старих збереженнях теж
   }
 

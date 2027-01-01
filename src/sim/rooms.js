@@ -35,7 +35,7 @@ export class Room {
   }
   seat(x, z, q = this.rng.int(0, 3)) { const r = this.rng.next(); this.b.prop(r > this.wear ? 'chair' : r > this.wear * 0.4 ? `fallen:chair:${this.rng.int(0, 1)}` : 'ruin:chair:0', x, z, q); }
   /** Те, що валяється на підлозі. */
-  mess(n = 2, list = ['papers', 'rubble', 'debris', 'bottles', 'papers', 'boards']) { for (let i = 0; i < n; i++) { const x = this.x0 + 0.5 + this.rng.next() * (this.x1 - this.x0 - 1), z = this.z0 + 0.5 + this.rng.next() * (this.z1 - this.z0 - 1); this.b.prop(this.rng.pick(list), x, z, this.rng.int(0, 3)); } }
+  mess(n = 2, list = ['papers', 'rubble', 'debris', 'bottles', 'papers', 'boards']) { if (this.wear < 0) return; /* тут живуть: ні сміття, ні битого */ for (let i = 0; i < n; i++) { const x = this.x0 + 0.5 + this.rng.next() * (this.x1 - this.x0 - 1), z = this.z0 + 0.5 + this.rng.next() * (this.z1 - this.z0 - 1); this.b.prop(this.rng.pick(list), x, z, this.rng.int(0, 3)); } }
   floorLoot(p = 0.5) { if (this.rng.chance(p)) for (let i = 0; i < 6; i++) { const x = this.x0 + 0.4 + this.rng.next() * (this.x1 - this.x0 - 0.8), z = this.z0 + 0.4 + this.rng.next() * (this.z1 - this.z0 - 0.8); if (this.free(x, z, 0.4, 0.4)) { this.b.loot(this.loot, x, 0.12, z); return; } } }
   /** На стіні: килим, картина, дошка, плакат. */
   wall(type, side, at = 0.5, y = 1.3) { const q = { n: 0, w: 1, s: 2, e: 3 }[side]; this.b.prop(type, side === 'w' ? this.x0 : side === 'e' ? this.x1 : this.x0 + (this.x1 - this.x0) * at, side === 'n' ? this.z0 : side === 's' ? this.z1 : this.z0 + (this.z1 - this.z0) * at, q, null, y); }

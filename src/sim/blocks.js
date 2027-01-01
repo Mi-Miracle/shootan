@@ -82,8 +82,8 @@ function balcony(b, rng, x, zf, y, glazed) {
   if (rng.chance(0.3)) b.prop(rng.pick(['debris', 'boards', 'fallen:chair:1']), x - 0.5, zf + 0.6, 0, null, y);
 }
 /** Дах: труби, антени, сміття; часом чиясь стоянка. */
-function roofTop(b, rng, w, d, y, keep) {
-  const clear = (x, z) => !keep.some(([a, c, r]) => Math.abs(a - x) < r && Math.abs(c - z) < r); for (let i = 0; i < w / 7; i++) { const x = rng.range(-w / 2 + 1.5, w / 2 - 1.5), z = rng.range(-d / 2 + 1.5, 0); if (!clear(x, z)) continue; const q = rng.next(); if (q < 0.4) b.prop('vent', x, z, rng.int(0, 1), [0.9, 1.1, 0.7], y); else if (q < 0.7) b.prop('antenna', x, z, rng.int(0, 3), null, y); else b.prop(rng.pick(['debris', 'boards', 'rubble']), x, z, rng.int(0, 3), null, y); }
+function roofTop(b, rng, w, d, y, keep, kept) {
+  const clear = (x, z) => !keep.some(([a, c, r]) => Math.abs(a - x) < r && Math.abs(c - z) < r); for (let i = 0; i < w / 7; i++) { const x = rng.range(-w / 2 + 1.5, w / 2 - 1.5), z = rng.range(-d / 2 + 1.5, 0); if (!clear(x, z)) continue; const q = rng.next(); if (q < 0.4) b.prop('vent', x, z, rng.int(0, 1), [0.9, 1.1, 0.7], y); else if (q < 0.7) b.prop('antenna', x, z, rng.int(0, 3), null, y); else if (!kept) b.prop(rng.pick(['debris', 'boards', 'rubble']), x, z, rng.int(0, 3), null, y); }
   if (rng.chance(0.3)) { const x = rng.range(-w / 4, w / 4), z = -d / 2 + 1.2; b.prop('sandbags', x, z, 0, [2.6, 0.95, 0.6], y); b.prop('mattress', x, z + 1.6, 1, null, y); b.loot('military', x + 0.8, y + 0.05, z + 1); b.loot('home', x - 0.9, y + 0.05, z + 1.3); }
 }
 /** Житлова панелька: під'їзди по 15 м, по дві квартири на поверсі. slogan: напис на даху. */
@@ -117,7 +117,7 @@ const USE = {
   post: ['military', ['dorm', 'office', 'armory', 'canteen']], hotel: ['home', ['hotel', 'hotel', 'hotel', 'hotel', 'office']], office: ['office', ['office', 'office', 'office', 'office', 'control', 'canteen']], barracks: ['military', ['dorm', 'dorm', 'dorm', 'armory', 'canteen', 'office']], lab: ['military', ['lab', 'lab', 'control', 'office', 'surgery', 'armory']],
 };
 /** Громадська будівля: коридор посередині, кімнати обабіч. use: ключ з USE. */
-export function hall(b, rng, { floors = 3, bays = 7, mat = 'plasterY', use = 'office' }) {
+export function hall(b, rng, { floors = 3, bays = 7, mat = 'plasterY', use = 'office', kept = false }) {
   const w = bays * 6, d = 14.4, H = 3.3 - 0.3, S = STAIR, zf = d / 2, C = 1.2, back = zf - S.deep, X = (i) => (i + 0.5) * 6 - w / 2, st = bays > 5 ? [1, bays - 2] : [Math.floor(bays / 2)], sx = st.map((i) => X(i) - 1.4); base(b, w, d); b.b.paper = 'plasterW'; b.b.h = floors * H + 0.8;
   const [T, kinds] = USE[use], leaf = (at) => ({ ...D(at), leaf: rng.chance(0.55) });
   for (let f = 0; f < floors; f++) {
@@ -134,18 +134,18 @@ export function hall(b, rng, { floors = 3, bays = 7, mat = 'plasterY', use = 'of
     });
     lift(b, f * H, () => {
       for (const i of all) for (const k of [-1, 1]) {
-        if (k > 0 && st.includes(i)) { new Room(b, rng, X(i) + 0.2, C + 0.2, X(i) + 2.8, zf - 0.4).mess(1); continue; }
-        const z0 = k > 0 ? C + 0.08 : -zf + 0.14, z1 = k > 0 ? zf - 0.14 : -C - 0.08, room = new Room(b, rng, X(i) - 2.92, z0, X(i) + 2.92, z1, { table: T, wear: rng.pick([0.25, 0.45, 0.7]), doors: [[X(i) + k * 1.9, k * C, 0.95]] }); FURNISH[rng.pick(kinds)](room);
+        if (k > 0 && st.includes(i)) { new Room(b, rng, X(i) + 0.2, C + 0.2, X(i) + 2.8, zf - 0.4, { wear: kept ? -1 : 0.45 }).mess(1); continue; }
+        const z0 = k > 0 ? C + 0.08 : -zf + 0.14, z1 = k > 0 ? zf - 0.14 : -C - 0.08, room = new Room(b, rng, X(i) - 2.92, z0, X(i) + 2.92, z1, { table: T, wear: kept ? -1 : rng.pick([0.25, 0.45, 0.7]), doors: [[X(i) + k * 1.9, k * C, 0.95]] }); FURNISH[rng.pick(kinds)](room);
         unit(b, `Кімната ${(b.b.units?.length ?? 0) + 1}`, 0.1, [[X(i) - 2.92, z0, X(i) + 2.92, z1]]); if (rng.chance(0.12)) spot(b, X(i) + k * 1.9, 0.1, k * (C + 0.9));
       }
-      new Room(b, rng, -w / 2 + 0.5, -C + 0.2, w / 2 - 0.5, C - 0.2).mess(Math.ceil(bays * 0.8), ['papers', 'rubble', 'debris', 'boards', 'papers', use === 'school' || use === 'kinder' ? 'books' : 'bottles', 'fallen:chair:0']);
+      new Room(b, rng, -w / 2 + 0.5, -C + 0.2, w / 2 - 0.5, C - 0.2, { wear: kept ? -1 : 0.45 }).mess(Math.ceil(bays * 0.8), ['papers', 'rubble', 'debris', 'boards', 'papers', use === 'school' || use === 'kinder' ? 'books' : 'bottles', 'fallen:chair:0']);
     });
   }
-  const top = floors * H + 0.2; slab(b, w, d, top, [sx[0]], 0.3, 'tar', EDGE); parapet(b, w, d, top, mat); hut(b, sx[0], zf, top, mat); roofTop(b, rng, w, d, top, [[sx[0], zf - 2, 4]]); b.ladder(w / 2 + 0.26, 4.6, 1, 0, top + 0.72, 0.95);
+  const top = floors * H + 0.2; slab(b, w, d, top, [sx[0]], 0.3, 'tar', EDGE); parapet(b, w, d, top, mat); hut(b, sx[0], zf, top, mat); roofTop(b, rng, w, d, top, [[sx[0], zf - 2, 4]], kept); b.ladder(w / 2 + 0.26, 4.6, 1, 0, top + 0.72, 0.95);
   // Пілястри, карниз, цоколь
   for (let i = 0; i <= bays; i++) for (const s of [-1, 1]) b.box(i * 6 - w / 2, 0, s * (zf + 0.16), 0.5, floors * H + 0.2, 0.12, 'trim', true); for (const s of [-1, 1]) { b.box(0, top + 0.55, s * (zf + 0.12), w + 0.6, 0.2, 0.4, 'trim', true); b.box(0, top - 0.25, s * (zf + 0.15), w + 0.4, 0.14, 0.14, 'trim', true); b.box(s * (w / 2 + 0.12), top + 0.55, 0, 0.4, 0.2, d, 'trim', true); }
   for (const s of sx) { b.door(s, zf, 0, 1); b.box(s, 2.8, zf + 1.1, 3, 0.16, 2.2, 'concrete'); for (const k of [-1, 1]) b.box(s + k * 1.3, 0, zf + 2, 0.22, 2.8, 0.22, 'trim'); if (use !== 'hotel') b.prop('noticeboard', s + 2.3, zf + 0.24, 0, null, 1); }
-  for (const x of [-w / 2 + 0.5, w / 2 - 0.5]) b.prop(`downpipe:${floors * H}`, x, zf + 0.3, 0, null, 0); for (let i = 0; i < bays / 2; i++) b.prop(rng.pick(['rubble', 'boards', 'ivy']), rng.range(-w / 2, w / 2), rng.pick([-1, 1]) * (zf + 0.9), 0, null, 0);
+  for (const x of [-w / 2 + 0.5, w / 2 - 0.5]) b.prop(`downpipe:${floors * H}`, x, zf + 0.3, 0, null, 0); if (!kept) for (let i = 0; i < bays / 2; i++) b.prop(rng.pick(['rubble', 'boards', 'ivy']), rng.range(-w / 2, w / 2), rng.pick([-1, 1]) * (zf + 0.9), 0, null, 0);
 }
 
 /** Одноповерхова зала: магазини, цехи, басейн. holes: ворота. */

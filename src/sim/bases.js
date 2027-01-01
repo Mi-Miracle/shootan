@@ -17,7 +17,7 @@ const wares = (k, kind, u, v, q) => k.put(`wares:${kind}`, u, v, q, [1.6, 1.95, 
 const shop = (k, kind, id, sit) => { desk(k, 0.1, 2.5); top(k, kind, 0.1, 2.5); if (sit) chair(k, 0.1, 1.75, 0); k.man(id, 0.1, 1.75, 0, sit ? 'sit' : 'stand'); wares(k, kind, -2.6, 1.4, 1); wares(k, kind, -2.6, 3.2, 1); wares(k, kind, 2.6, 1.3, 3); };
 export const ROOMS = {
   sci(k, id) { shop(k, 'sci', id, true); k.put('cabinet', -1.6, 0.4, 0, [0.9, 1.7, 0.42]); k.put('papers', 1, 3.8, 1); k.loot('lab', -1.3, 4.6); },
-  medic(k, id) { shop(k, 'medic', id, true); k.put('sink', 1.6, 0.4, 0, [0.6, 0.85, 0.5]); k.put('medbed', -2.3, 4.2, 1, [0.9, 0.6, 2]); k.loot('medical', 0.4, 4.4); },
+  medic(k, id) { if (id && id !== 'kpmed') shop(k, 'medic', id, true); else { desk(k, 0.1, 2.5); wares(k, 'medic', -2.6, 1.4, 1); if (id) { chair(k, 0.1, 1.75, 0); k.man(id, 0.1, 1.75, 0, 'sit'); } } k.put('sink', 1.6, 0.4, 0, [0.6, 0.85, 0.5]); k.put('medbed', -2.3, 4.2, 1, [0.9, 0.6, 2]); k.loot('medical', 0.4, 4.4); },
   arms(k, id) { shop(k, 'arms', id); k.put('gunrack', -1.5, 0.18, 0, null, 1.1); k.put('ammobox', 1.7, 0.45, 0, [0.98, 0.42, 0.44]); k.put('ammobox', 1.7, 0.45, 0, [0.98, 0.42, 0.44], 0.52); k.loot('military', -1.2, 4.6); },
   general(k, id) { shop(k, 'general', id, true); k.put('crate', -2.2, 4.6, 0, [1.1, 1, 1.1]); k.put('safe', 1.4, 0.4, 0, [0.6, 1.1, 0.55]); k.loot('shop', -0.8, 4.6); },
   bar(k, id) { // їдальня: стійка під вікном, столи ближче до дверей
@@ -31,6 +31,7 @@ export const ROOMS = {
   office(k, id) { desk(k, 0, 2.2); top(k, 'elder', 0, 2.2); if (id) { chair(k, 0, 1.45, 0); k.man(id, 0, 1.45, 0, 'sit'); } chair(k, -0.5, 3.1, 2); k.put('zonemap', -2.86, 2.2, 1, null, 1.2); k.put('cabinet', -2.2, 0.4, 0, [0.9, 1.7, 0.42]); k.put('safe', 2.5, 0.5, 0, [0.6, 1.1, 0.55]); k.put('sofa', -2.4, 4.2, 1, [1.9, 0.75, 0.85]); k.put('flagstand', 2.5, 1.5, 0); k.loot('office', 1, 3.8); },
   dorm(k, id) { for (const u of [-2.4, -0.9, 0.6]) k.put('cot', u, 1.1, 0, [0.8, 0.5, 1.7]); if (id) k.man(id, -2.4, 1.1, 0, 'lie', 0.6); k.put('cot', -2.45, 4, 0, [0.8, 0.5, 1.7]); k.put('lockers', 2.55, 1.2, 3, [1.5, 1.75, 0.5]); k.put('rug', 0.2, 3.2, 0); k.loot('home', -0.7, 4.2); },
   post(k, id) { desk(k, 0.1, 2.3); chair(k, 0.1, 1.55, 0); if (id) k.man(id, 0.1, 1.55, 0, 'sit'); k.put('radio', 0.4, 2.3, 0, null, 0.89); k.put('gunrack', -2.86, 1.6, 1, null, 1.1); k.put('lockers', -1.9, 0.45, 0, [1.5, 1.75, 0.5]); k.put('cot', -2.45, 4, 0, [0.8, 0.5, 1.7]); k.put('zonemap', 2.86, 2, 3, null, 1.2); k.loot('military', 0.8, 4); },
+  mess(k, id) { for (const v of [1.5, 3.7]) { k.put('plaintable', -1.2, v, 0, [1.3, 0.79, 0.8]); k.put('tabletop:bar', -1.2, v, 0, null, 0.89); chair(k, -1.6, v - 0.75, 0); chair(k, -0.8, v + 0.75, 2); } if (id) k.man(id, -1.6, 0.75, 0, 'sit'); k.put('fridge', 2.5, 0.45, 0, [0.62, 1.6, 0.62]); k.put('stove', 1.7, 0.45, 0, [0.6, 0.86, 0.6]); wares(k, 'bar', 2.6, 2.2, 3); k.loot('kitchen', 0.6, 3.4); },
   store(k) { wares(k, 'general', -2.6, 1.2, 1); wares(k, 'mech', -2.6, 3, 1); wares(k, 'general', 2.6, 1.2, 3); for (const [u, v, y] of [[-0.9, 0.8, 0.1], [0.4, 0.8, 0.1], [-0.9, 0.8, 1.1]]) k.put('crate', u, v, 0, [1.1, 1, 1.1], y); k.loot('garage', 0.4, 3.4); },
 };
 /** Одноповерховий корпус завширшки front.length прольотів. Проліт 'entry' це вхід. */
@@ -64,7 +65,7 @@ ZONE_BLOCKS.tentbig = (b) => { Object.assign(b.b, { w: 6, d: 9, h: 3.2 }); b.pro
 /** Курилка: люди на колодах довкола вогню. folk: [хто, x, z, поворот, поза]. */
 ZONE_BLOCKS.fireside = (b, rng, { folk = [] }) => { Object.assign(b.b, { w: 7, d: 7, h: 2 }); b.b.home = 'camp'; for (const [x, z, q] of [[0, 1.9, 0], [1.9, 0, 1], [-1.9, 0.2, 1]]) b.prop('logseat', x, z, q, null, 0); const [x, z] = b.rotXZ(0, 0); b.b.hearth = { x, z }; for (const [id, px, pz, q, pose] of folk) person(b, id, px, 0, pz, q, pose); };
 
-const LAY = {
+const H2 = Math.PI / 2, LAY = {
   science({ o, hall, pad, prop, street, car, X, Z }) {
     street('asphalt', 3, [[-103, 0], [64, 0]]); street('asphalt', 2.6, [[20, 0], [20, 46]]); pad(-14, -19, 74, 30); pad(-62, 24, 40, 40); pad(-10, 31, 46, 34); pad(50, -18, 26, 30); pad(56, 15, 46, 22); pad(2, 60, 14, 14);
     o('lodge', -14, -41, 0, [61.5, 17], { mat: 'freshW', sign: 'НАУКОВИЙ КОРПУС', front: ['sci:ilona', 'medic:savych', 'lab:yurko', 'lab:vira', 'entry', 'radio:panas', 'bar:halya', 'general:tymish', 'office:hai', 'lab'], back: ['dorm', 'dorm:stepan', 'lab', 'cage:bohdan', 'lab', 'lab', 'store', 'dorm', 'dorm', 'lab'] }, 5);
@@ -72,17 +73,17 @@ const LAY = {
     for (const [x, z] of [[-86, -66], [86, 66], [-86, 66]]) o('watchtower', x, z, 0, [3, 3]); o('tank', 82, 4, 0, [9.4, 9.4], { r: 4, h: 5 }); o('containers', 82, -30, 1, [11.3, 10], { n: 3 });
     for (let i = 0; i < 4; i++) prop('solar', X - 74 + i * 6, Z - 30 - (i % 2) * 0, 0, 0.5, 1.6); for (const [x, z] of [[-60, -8], [-26, -8], [8, -8], [36, -14], [36, 14], [-36, 9], [66, 14], [-84, 9]]) prop('streetlamp', X + x, Z + z, z < 0 ? 0 : Math.PI, 0.12, 6); for (const [x, z] of [[-14, -66], [72, -66]]) prop('satdish', X + x, Z + z, 0.6, 0.9, 2.6); for (const [x, z] of [[30, -20], [-44, -27], [16, -27]]) prop('bench', X + x, Z + z, 0); for (const [x, z] of [[-30, 56], [-29, 57], [70, -8]]) prop('barrel', X + x, Z + z, 0, 0.3, 0.9);
     for (const [x, z, k] of [[41, -28, 'crate'], [42.4, -28.3, 'crate'], [41.6, -26.6, 'crate'], [-44, 40, 'crate'], [-43.4, 42, 'crate'], [-48, -14, 'dumpster'], [34, 52, 'crate'], [34.2, 54, 'crate']]) prop(k, X + x, Z + z, hash2(x, z, 4) * 0.5, 0.7, 1); prop('flagpole', X + 24, Z - 14, 0, 0.1, 8);
-    car('van', X + 38, Z + 9, 1.57, { ready: false }); car('hybrid', X - 50, Z + 26, 0.1, { ready: false });
+    const own = { own: 'science', paint: 'white' }; for (const [t, x, z, yaw, more] of [['van', 38, 9, H2], ['van', -70, 48, 0], ['uaz', -52, 48, 0], ['coach', -40.5, 22, 0, { paint: 'sky' }], ['hybrid', -50, 26, 0.1, { paint: null }], ['van', -45.5, 27, 0]]) car(t, X + x, Z + z, yaw, { ...own, ...more });
   },
   army({ o, hall, pad, prop, street, car, X, Z }) {
     street('asphalt', 3, [[113, 0], [-70, 0]]); street('asphalt', 2.6, [[-56, 0], [-56, 40]]); pad(20, 30, 66, 40); pad(18, -22, 64, 24); pad(-46, -22, 56, 24); pad(-50, 34, 92, 28); pad(66, 48, 30, 40); pad(72, -22, 34, 26);
-    o('lodge', 20, -42, 0, [49.5, 17], { mat: 'freshG', sign: 'ШТАБ', front: ['arms:kovtun', 'medic:oksana', 'office:koval', 'entry', 'radio:zvyaz', 'bar:bublyk', 'general:sych', 'post:cherg'], back: ['store', 'dorm', 'post', 'office', 'store', 'dorm', 'dorm', 'store'] }, 5);
+    o('lodge', 20, -42, 0, [49.5, 17], { mat: 'freshG', sign: 'ШТАБ', front: ['arms:kovtun', 'medic:oksana', 'office:koval', 'entry', 'radio:zvyaz', 'bar:bublyk', 'general:sych', 'post:cherg'], back: ['arms:dziuba', 'dorm', 'post', 'office', 'store', 'dorm', 'dorm', 'store'] }, 5);
     o('lodge', -46, -42, 0, [49.5, 17], { mat: 'freshG', sign: 'КАЗАРМА', front: ['dorm:son1', 'dorm', 'dorm', 'entry', 'dorm', 'post', 'dorm', 'dorm'], back: ['dorm', 'dorm', 'dorm:son2', 'store', 'dorm', 'dorm', 'dorm', 'dorm'] }, 5);
     o('depot', -50, 52, 2, [12, 18], { who: 'rud' }); for (const x of [-66, -82]) o('hangar', x, 52, 2, [12, 18]); o('range', -92, -6, 0, [14, 34]); o('helipad', 80, 54, 0, [22, 22], { craft: true }); o('mast', 94, -70, 0, [3, 3], {}, 30);
-    for (const [x, z] of [[58, 36], [58, 48], [58, 60]]) o('btr', x, z, 1, [4.4, 7.4], { clean: true }); for (const [x, k] of [[-26, 1], [-20, 0], [-14, 1]]) o('truck', x, 52, 0, [3, 9.4], { kind: k }); for (let i = 0; i < 3; i++) o('tentbig', 64 + i * 9, -22, 0, [6, 9]); o('fireside', 78, -42, 0, [7, 7], { folk: [['sold1', 0.35, 1.75, 2, 'log'], ['sold2', -1.75, 0.3, 1, 'guitar'], ['sold3', 1.5, -1.4, 3, 'stand']] });
+    for (const [x, z] of [[58, 36], [58, 48], [58, 60]]) o('btr', x, z, 1, [4.4, 7.4], { clean: true }); for (let i = 0; i < 3; i++) o('tentbig', 64 + i * 9, -22, 0, [6, 9]); o('fireside', 78, -42, 0, [7, 7], { folk: [['sold1', 0.35, 1.75, 2, 'log'], ['sold2', -1.75, 0.3, 1, 'guitar'], ['sold3', 1.5, -1.4, 3, 'stand']] });
     for (const [x, z] of [[-98, -76], [98, -76], [98, 76], [-98, 76]]) o('watchtower', x, z, 0, [3, 3]); o('containers', 20, 72, 0, [14.4, 10], { n: 4 }); o('tank', -98, 40, 0, [9.4, 9.4], { r: 4, h: 5 }); for (const z of [-14, 14]) o('bags', 98, z, 1, [3, 1]);
     o('drill', 18, 28, 0, [14, 10]); prop('flagpole', X + 44, Z + 28, 0, 0.1, 8); for (const [x, z] of [[90, -9], [50, -9], [6, -9], [-34, -9], [-70, 9], [30, 9], [70, 9], [-38, 30]]) prop('streetlamp', X + x, Z + z, z < 0 ? 0 : Math.PI, 0.12, 6); for (const [x, z] of [[126, -12], [126, 12], [132, -10], [132, 10]]) prop('hedgehog', X + x, Z + z, x + z, 0.6, 1.1);
-    car('uaz', X + 88, Z + 9.5, 1.57, { ready: false }); car('truck', X - 32, Z + 24, 0.1, { ready: false });
+    const own = { own: 'army', paint: 'khaki' }, top = { paint: 'olive' }; for (const [t, x, z, yaw, more] of [['uaz', 88, 9.5, H2], ['truck', -50, 50, 0, top], ['uaz', -66, 50, 0], ['truck', -82, 50, 0, top], ['truck', -26, 52, 0, top], ['truck', -20, 52, 0, top], ['uaz', -14.5, 51, 0], ['rhino', -32, 24, 0.1, { paint: 'olive' }], ['van', 46, 9.5, H2]]) car(t, X + x, Z + z, yaw, { ...own, ...more });
   },
 };
 /** Шикування на плацу: два ряди й командир. */
@@ -91,9 +92,9 @@ ZONE_BLOCKS.drill = (b) => { Object.assign(b.b, { w: 14, d: 10, h: 2 }); for (le
 /** Ставить обидві бази й сховки вздовж нових доріг. */
 export function placeBases(kit, places, P, terrain) {
   for (const p of places) if (p.kind === 'base') {
-    const { x: X, z: Z } = p, west = p.base === 'science', [w, d] = west ? [95, 76] : [105, 84], o = (t, x, z, r = 0, size = [4, 4], opt = {}, h = 4) => kit.add(t, X + x, Z + z, r, size, opt, { force: true, h });
+    const { x: X, z: Z } = p, west = p.base === 'science', [w, d] = west ? [95, 76] : [105, 84], o = (t, x, z, r = 0, size = [4, 4], opt = {}, h = 4) => kit.add(t, X + x, Z + z, r, size, { kept: true, ...opt }, { force: true, h });
     LAY[p.base]({ ...kit, o, X, Z, pad: (x, z, a, b) => kit.pad(X + x, Z + z, a, b), street: (k, l, pts) => kit.street(k, l, pts.map(([x, z]) => [X + x, Z + z])), hall: kit.hall });
-    o('kppboom', west ? -w - 1.5 : w + 1.5, 0, west ? 3 : 1, [30, 10], { w: 9 }); kit.ring(X, Z, w, d, [[west ? 'w' : 'e', 0, 15]]); const s = west ? -1 : 1; kit.add('townsign', X + s * (w + 12), Z + 11, 1, [4, 1], { text: p.name.replace(/ \(.*/, '').toUpperCase() }, { force: true });
+    o('kppboom', west ? -w - 1.5 : w + 1.5, 0, west ? 3 : 1, [30, 10], { w: 9 }); kit.ring(X, Z, w, d, [[west ? 'w' : 'e', 0, 15]]); const s = west ? -1 : 1; kit.add('townsign', X + s * (w + 12), Z + 11, west ? 3 : 1, [4, 1], { text: p.name.replace(/ \(.*/, '').toUpperCase() }, { force: true });
   }
   // Сховки вздовж доріг за периметром
   for (const r of P.roads) if (r.late) { let next = 70, s = 0; for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; s += l; if (s < next) continue;

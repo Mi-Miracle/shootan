@@ -368,6 +368,8 @@ function handle(e) {
       sound.shot(e.item, e.quiet); if (mine) { const k = e.kick; vm.shot(k, e.item); recoil += k * 0.011 * (input.aiming ? 0.75 : 1); drift += (Math.random() - 0.5) * k * 0.004; }
       fx.shot(mine ? camera.localToWorld(vm.onScreen(vm.muzzle.position, camera, 0.8)) : new THREE.Vector3(e.x, e.y - 0.15, e.z), e.hits, e.quiet); if (mine && vm.def?.load === 'mag' && !e.item.startsWith('ub') && e.item !== 'xbow') { const me = w0().players.get(conn.id); fx.casing(camera.localToWorld(vm.onScreen(PORT, camera, 0.5)), new THREE.Vector3(1, 0, 0.25).applyQuaternion(camera.quaternion), me?.vx, me?.vz); } mark(e.hits); break;
     }
+    case 'gate': if (e.big) { for (let i = 0; i < 9; i++) sound.hiss(0.5, 420, 0.3, { type: 'bandpass', q: 2, end: 300, pos: e, range: 90, delay: i * 0.48 }); sound.tone(4.3, 62, 66, 0.22, { type: 'sawtooth', pos: e, range: 80, top: 420 }); sound.clank(e); sound.tone(0.5, 90, 40, 0.5, { pos: e, range: 120, delay: 4.35 }); } else { sound.tone(1.3, 140, 150, 0.08, { type: 'sawtooth', pos: e, range: 30, top: 700 }); sound.clank(e); } break;
+    case 'halt': if (mine) { sound.click(0, 0.3); shake = Math.min(1, shake + 0.08); } break;
     case 'whizz': if (mine) { sound.hiss(0.09, 5200, 0.22, { type: 'bandpass', end: 1500, q: 2.5, pos: e }); shake = Math.min(1, shake + 0.12); } break;
     case 'foereload': if (Math.hypot(e.x - me.x, e.z - me.z) < 25) { sound.click(0.25, 0.1); sound.click(0.9, 0.16); } break;
     case 'shout': sound.speak(`human${e.she ? '_w' : ''}`, { rage: 'angry', fear: 'scream' }[e.mood] ?? 'angry', Math.floor(e.x * 7), 0.9, { pos: e, range: 75 }); break;

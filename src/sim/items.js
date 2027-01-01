@@ -45,6 +45,7 @@ export const ITEMS = {
 
   // ---------- мапа, світло, посуд ----------
   stashnote: { name: 'Зім\'ята записка', kind: 'tool', size: [1, 1] }, labnote: { name: 'Службова записка', kind: 'tool', size: [1, 1] },
+  passmil: { name: 'Перепустка військових', kind: 'tool', size: [1, 1], pass: true }, passsci: { name: 'Перепустка науковців', kind: 'tool', size: [1, 1], pass: true },
   map: { name: 'Паперова мапа', kind: 'tool', size: [2, 1] },
   compass: { name: 'Компас', kind: 'tool', size: [1, 1] },
   torch: { name: 'Смолоскип', kind: 'light', size: [1, 3] },

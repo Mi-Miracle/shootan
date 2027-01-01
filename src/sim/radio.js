@@ -1,9 +1,10 @@
 import { KINDS } from './happenings.js';
-import { airAt } from './season.js';
+import { airAt, seasonAt } from './season.js';
+import { comingWeather } from './weather.js';
 import { advert } from './trade.js';
 import { rumour } from './war.js';
 import { RIFTS, riftsNear } from './rift.js';
-import { RADIO } from './config.js';
+import { RADIO, TIME } from './config.js';
 import { buildingAt } from './senses.js';
 import { allItems } from './inventory.js';
 import { wornStats } from './wear.js';
@@ -39,12 +40,14 @@ export const sideOf = (dx, dz) => SIDES[Math.round((Math.atan2(dx, -dz) / (Math.
 const far = (d) => (d > 950 ? `${(d / 1000).toFixed(1).replace('.', ',')} км` : `${Math.max(50, Math.round(d / 50) * 50)} м`);
 const by = (l, p) => l.map((q) => [q, Math.hypot(q.x - p.x, q.z - p.z)]).sort((a, b) => a[1] - b[1]);
 const where = (q, p, d) => `${sideOf(q.x - p.x, q.z - p.z)}, ${far(d)}`;
+const SOON = { rain: 'дощ', thunder: 'гроза', fog: 'туман', wind: 'сильний вітер', blizzard: 'хуртовина' };
 /** Текст передачі станції id. */
 export function broadcast(world, p, id = 'weather') {
   const w = world.weather, places = by(world.map.places.filter((q) => q.name), p).filter(([q, d]) => d > q.r);
   const S = world.storm; if (id === 'weather' && S.phase === 'warn') return `Увага, заграва. За ${Math.max(10, Math.round(S.t / 10) * 10)} секунд усім під дах`; if (id === 'weather' && S.phase === 'peak') return 'Не виходьте надвір. Не дивіться на небо';
   if (id === 'weather' && S.t < 300) return 'Прилади сходять з розуму: найближчим часом буде заграва';
-  if (id === 'weather') return `${w.kind === 'thunder' && w.fall > 0.2 ? 'Гроза, тримайтеся далі від високих дерев' : w.kind === 'blizzard' ? 'Хуртовина, видимість майже нульова' : (w.fog ?? 0) > 0.3 ? 'Густий туман' : (w.snowing ?? 0) > 0.1 ? 'Іде сніг' : w.kind === 'wind' ? 'Сильний вітер' : w.to > w.rain + 0.1 ? 'Дощ сильнішає' : w.rain > 0.1 ? `Дощ ущухне десь за ${Math.max(1, Math.round(w.next / 60))} год` : w.next < 150 ? `За ${Math.max(1, Math.round(w.next / 60))} год може задощити` : 'Найближчим часом сухо'}. Повітря ${Math.round(airAt(world))}°${(w.snow ?? 0) > 0.3 ? '. Дороги засніжені' : ''}${(w.mud ?? 0) > 0.35 ? '. Ґрунтові дороги розкисли' : (w.film ?? 0) > 0.3 ? '. Асфальт слизький' : ''}`;
+  const P = comingWeather(world), ahead = (t) => Math.max(1, Math.round(t - world.time));
+  if (id === 'weather') return `${w.kind === 'thunder' && w.fall > 0.2 ? 'Гроза, тримайтеся далі від високих дерев' : w.kind === 'blizzard' ? 'Хуртовина, видимість майже нульова' : (w.fog ?? 0) > 0.3 ? 'Густий туман' : (w.snowing ?? 0) > 0.1 ? 'Іде сніг' : w.kind === 'wind' ? 'Сильний вітер' : w.to > w.rain + 0.1 ? 'Дощ сильнішає' : w.rain > 0.1 ? `Дощ ущухне десь за ${ahead(P?.at <= world.time ? P.till : world.time + w.next / TIME.secondsPerHour)} год` : P && P.at > world.time && P.at - world.time < 8 ? `Поки ясно, десь за ${ahead(P.at)} год ${P.kind === 'rain' && seasonAt(world).temp < 0 ? 'сніг' : SOON[P.kind]}` : 'Ясно, змін не чекаємо'}. Повітря ${Math.round(airAt(world))}°${(w.snow ?? 0) > 0.3 ? '. Дороги засніжені' : ''}${(w.mud ?? 0) > 0.35 ? '. Ґрунтові дороги розкисли' : (w.film ?? 0) > 0.3 ? '. Асфальт слизький' : ''}`;
   if (id === 'army') {
     const ev = by(world.happen.list.filter((e) => KINDS[e.kind].radio && world.time - e.born < 4), p).find(([, d]) => d < 1500); if (ev) { if (!ev[0].heard.includes(p.id)) ev[0].heard.push(p.id); return `${KINDS[ev[0].kind].radio}: ${where(ev[0], p, ev[1])}`; }
     const live = world.zombies.filter((z) => z.state !== 'dead' && !z.side), horde = by(live.filter((z) => z.pack), p).find(([, d]) => d < 450);

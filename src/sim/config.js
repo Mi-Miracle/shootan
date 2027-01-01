@@ -158,12 +158,20 @@ export const CRASH = { from: 2.5, depth: 0.021, maxDepth: 0.5, dents: 16, holes:
 export const ARMOR = { glass: 420, maul: 6, leak: 0.06 };
 export const MAUL = { glass: 65, door: 130, dent: 0.075, motor: 0.3, front: 0.25 };
 
-// Світловий день довгий (від dawn до dusk година триває day секунд), ніч минає вдвічі швидше. secondsPerHour: середнє за добу, для строків у годинах
 /** Пори року: days ігрових діб у році, settle і melt: як швидко лягає й тане сніг. */
 export const YEAR = { days: 20, settle: 0.0055, melt: 0.00035, grip: 0.42 };
 /** Гроза: gap секунд між ударами, near частка близьких, r і damage для тих, хто стоїть поруч. */
 export const BOLT = { gap: [5, 22], near: 0.07, r: 5, damage: 70, burn: 24, noise: 90 };
-export const TIME = { startHour: 9, dawn: 5.5, dusk: 20.5, day: 150, night: 75 };
+/** Погода: звично ясно, раз на добу (chance) буває щось інше: last ігрових годин, odds що саме в яку пору року. Розклад рахує planWeather у weather.js. */
+export const WEATHER = {
+  last: [2, 5], chance: { summer: 0.5, autumn: 0.8, winter: 0.7, spring: 0.65 },
+  odds: { summer: { rain: 4, thunder: 4, wind: 1.2, fog: 0.6 }, autumn: { rain: 5, fog: 4, wind: 3, thunder: 0.4 }, winter: { rain: 5, blizzard: 3.5, fog: 1.2, wind: 1 }, spring: { rain: 5, fog: 2.5, wind: 2, thunder: 1.5 } },
+};
+// Від сходу (dawn) до заходу (dusk) минає справжня година, ніч триває пів години: day і night це секунди на ігрову годину. Сонце на небі (sunAngle) іде за тими ж числами. secondsPerHour: середнє за добу, для строків у годинах
+export const TIME = { startHour: 9, dawn: 5.5, dusk: 20.5 };
+TIME.day = 3600 / (TIME.dusk - TIME.dawn); TIME.night = 1800 / (24 - TIME.dusk + TIME.dawn);
+/** Кут сонця: 0 схід, PI/2 полудень, PI захід, далі під землею. */
+export const sunAngle = (h) => (h >= TIME.dawn && h < TIME.dusk ? (h - TIME.dawn) / (TIME.dusk - TIME.dawn) : 1 + (h - TIME.dusk + 24) % 24 / (24 - TIME.dusk + TIME.dawn)) * Math.PI;
 TIME.secondsPerHour = ((TIME.dusk - TIME.dawn) * TIME.day + (24 - TIME.dusk + TIME.dawn) * TIME.night) / 24;
 /** Скільки справжніх секунд триває ця ігрова година. */
 export const hourLength = (h) => (h >= TIME.dawn && h < TIME.dusk ? TIME.day : TIME.night);

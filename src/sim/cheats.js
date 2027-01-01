@@ -125,7 +125,7 @@ function repair(w, p) {
 }
 function go(w, p, x, z) {
   delete p.sit;
-  const H = w.map.cfg.size / 2 - 30; if (!Number.isFinite(x) || !Number.isFinite(z)) return; x = clamp(x, -H, H); z = clamp(z, -H, H);
+  const H = w.map.cfg.size / 2 - 30; if (!Number.isFinite(x) || !Number.isFinite(z)) return; x = clamp(x, -H, H); z = clamp(z, -H, H + (w.map.cfg.south ?? 0));
   if (p.vehicle !== null) w.leaveCar(p); if (w.life) { w.life.visit(x, z); w.life.fresh = true; }
   let at = [x, z]; for (let r = 0; r < 60; r += 2) { const l = [...Array(r ? 12 : 1)].map((_, i) => [x + Math.cos(i * 0.52) * r, z + Math.sin(i * 0.52) * r]).find(([a, b]) => w.map.terrain.height(a, b) > 0.3 && !blocked(w, a, b, 0.6)); if (l) { at = l; break; } }
   Object.assign(p, { x: at[0], z: at[1], y: w.map.terrain.height(...at), vx: 0, vy: 0, vz: 0, climb: null, action: null, landing: 0, grounded: true });
@@ -198,7 +198,7 @@ export const topUp = (p) => { if (p.cheat?.calm) Object.assign(p, { food: 100, w
 /** Політ: рух за поглядом, стіни не заважають. */
 export function stepFly(w, p, dt) {
   const I = p.input, v = I.sprint ? 60 : 14, cp = Math.cos(p.pitch), s = Math.sin(p.yaw), c = Math.cos(p.yaw), oldX = p.x, oldZ = p.z, H = w.map.cfg.size / 2 - 5;
-  p.x = clamp(p.x + (I.mx * c - I.mz * s * cp) * v * dt, -H, H); p.z = clamp(p.z + (-I.mx * s - I.mz * c * cp) * v * dt, -H, H);
+  p.x = clamp(p.x + (I.mx * c - I.mz * s * cp) * v * dt, -H, H); p.z = clamp(p.z + (-I.mx * s - I.mz * c * cp) * v * dt, -H, H + (w.map.cfg.south ?? 0));
   p.y = clamp(p.y + (I.mz * Math.sin(p.pitch) + (I.jump ? 1 : 0) - (I.crouch ? 1 : 0)) * v * dt, Math.max(-0.5, w.map.terrain.height(p.x, p.z)), 400);
   p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = p.prone = false; p.mantle = null; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);
 }

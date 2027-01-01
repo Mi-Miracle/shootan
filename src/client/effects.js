@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const N = 900, KIND = { plasterW: 'concrete', plasterY: 'concrete', plasterB: 'concrete', trim: 'concrete', floor: 'wood', ceil: 'concrete', roofR: 'brick', roofG: 'brick', roofB: 'brick', dirt: 'ground', hidden: 'wood' };
+const N = 900, KIND = { freshW: 'concrete', freshG: 'concrete', plasterW: 'concrete', plasterY: 'concrete', plasterB: 'concrete', trim: 'concrete', floor: 'wood', ceil: 'concrete', roofR: 'brick', roofG: 'brick', roofB: 'brick', dirt: 'ground', hidden: 'wood' };
 const BITS = { // shape: пропорції крихти, wide: розкид, glow: світіння
   ground: { color: ['#6b5a40', '#5a4a34', '#7b6a4c'], size: 0.035, shape: [1, 0.7, 1], speed: 3, life: 0.8, wide: 0.05, dust: '#8a7a5c' }, flesh: { color: ['#6d1510', '#4e0d0a'], size: 0.035, shape: [1, 1, 1], speed: 3, life: 0.7, wide: 0.03 },
   wood: { color: ['#8a6a48', '#a88660', '#6b5036'], size: 0.05, shape: [0.35, 0.3, 2.4], speed: 4, life: 3.5, wide: 0.25, bounce: 0.25 }, leaf: { color: ['#5b7034', '#74843c', '#46592c'], size: 0.06, shape: [1.2, 0.12, 0.8], speed: 3, life: 2.4, wide: 0.9, g: 3 },

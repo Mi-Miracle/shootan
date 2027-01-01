@@ -14,7 +14,7 @@ import { wornStats } from './wear.js';
  * Усе разом дає p.dose за секунду, вона накопичується в p.rad. Чисте поле: p.field, рахує fieldAt у rift.js.
  */
 const HOT = { npp: 0.55, redforest: 0.4, dump: 0.45, lab: 0.25, duga: 0.2 };
-export const SAFE = new Set(['village', 'station', 'cabin', 'checkpoint', 'camp', 'farm']);
+export const SAFE = new Set(['village', 'station', 'cabin', 'checkpoint', 'camp', 'farm', 'base']);
 
 // ---------- де фонить ----------
 /** Гаряча пляма в клітині мапи: { x, z, r, level } або null. Лише від зерна, заграва її не рухає. */

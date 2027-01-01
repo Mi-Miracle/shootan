@@ -1,3 +1,4 @@
+import { beyond } from './geography.js';
 import { choreOfMan } from './deeds.js';
 import { pushLeaf } from './doors.js';
 import { chorePlace, yardOf } from './yards.js';
@@ -55,12 +56,13 @@ const START = { x: -896, z: 10299 }; // біля селища новачків �
 
 /** Загони, що сьогодні стоять чи йдуть цією ділянкою. */
 export function squadsOf(world, ch) {
-  const m = world.map, day = Math.floor(world.time / 24), out = SQUADS.filter((s) => m.cell(s.x) === m.cell(ch.x) && m.cell(s.z) === m.cell(ch.z)).flatMap((s) => { const c = world.war?.camps[s.key]; return c && !c.side ? [] : [{ ...s, side: c?.side ?? s.side, n: c && !s.boss ? Math.max(1, Math.min(s.n, c.n)) : s.n, boss: c && c.side !== s.side ? undefined : s.boss, kind: 'camp' }]; }); if (out.length || Math.hypot(ch.x - START.x, ch.z - START.z) < 900) return out;
+  if (ch.out) return [];
+  const m = world.map, day = Math.floor(world.time / 24), out = SQUADS.filter((s) => m.cell(s.x) === m.cell(ch.x) && m.row(s.z) === m.row(ch.z)).flatMap((s) => { const c = world.war?.camps[s.key]; return c && !c.side ? [] : [{ ...s, side: c?.side ?? s.side, n: c && !s.boss ? Math.max(1, Math.min(s.n, c.n)) : s.n, boss: c && c.side !== s.side ? undefined : s.boss, kind: 'camp' }]; }); if (out.length || Math.hypot(ch.x - START.x, ch.z - START.z) < 900) return out;
   const r = makeRng(Math.floor(hash2(ch.ci, day * 13 + 5, m.cfg.seed + 611) * 2 ** 31)), roll = r.next(); if (ch.place || roll > PEOPLE.ambush + PEOPLE.roam) return out;
   if (roll < PEOPLE.ambush) { // засідка: лише там, де ділянкою йде дорога
-    for (let i = 0; i < 60; i++) { const x = ch.x + r.range(-110, 110), z = ch.z + r.range(-110, 110); if (!m.isRoad(x, z)) continue; const a = r.range(0, 6.28), q = [x + Math.cos(a) * 9, z + Math.sin(a) * 9]; if (m.isRoad(...q) || m.terrain.height(...q) < 1.6) continue; out.push({ key: `a${ch.ci}.${day}`, side: 'bandit', kind: 'ambush', x: q[0], z: q[1], n: r.int(2, 3) }); break; } return out;
+    for (let i = 0; i < 60; i++) { const x = ch.x + r.range(-110, 110), z = ch.z + r.range(-110, 110); if (!m.isRoad(x, z) || beyond(x, z, -12)) continue; const a = r.range(0, 6.28), q = [x + Math.cos(a) * 9, z + Math.sin(a) * 9]; if (m.isRoad(...q) || m.terrain.height(...q) < 1.6) continue; out.push({ key: `a${ch.ci}.${day}`, side: 'bandit', kind: 'ambush', x: q[0], z: q[1], n: r.int(2, 3) }); break; } return out;
   }
-  const k = r.next(), side = k < 0.58 ? 'loner' : k < 0.72 ? 'bandit' : k < 0.86 ? 'order' : 'free'; for (let i = 0; i < 20; i++) { const x = ch.x + r.range(-100, 100), z = ch.z + r.range(-100, 100); if (m.terrain.height(x, z) < 1.8) continue; out.push({ key: `w${ch.ci}.${day}`, side, kind: 'walk', x, z, way: r.range(0, 6.28), n: side === 'loner' ? r.int(1, 3) : r.int(2, 4) }); break; } return out;
+  const k = r.next(), side = k < 0.58 ? 'loner' : k < 0.72 ? 'bandit' : k < 0.86 ? 'order' : 'free'; for (let i = 0; i < 20; i++) { const x = ch.x + r.range(-100, 100), z = ch.z + r.range(-100, 100); if (m.terrain.height(x, z) < 1.8 || beyond(x, z, -6)) continue; out.push({ key: `w${ch.ci}.${day}`, side, kind: 'walk', x, z, way: r.range(0, 6.28), n: side === 'loner' ? r.int(1, 3) : r.int(2, 4) }); break; } return out;
 }
 export const roomy = (w, x, z, r = 0.45) => { const g = w.map.terrain.height(x, z); return g > 1.5 && !havenAt(w.map, x, z, 6) && !w.map.col.near(x, z, r + 0.4).some((c) => c.maxY > g + 0.4 && c.minY < g + 1.7 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r)); };
 

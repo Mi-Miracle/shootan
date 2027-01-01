@@ -34,15 +34,16 @@ export class Relief {
     this.water = this.bins(rivers.flatMap((r) => r.line.slice(1).map((b, i) => { const a = r.line[i], big = r.w > 50; return { a, b, w: r.w, vale: big ? R.vale : R.creek, m: r.w + R.bank + (big ? R.vale : R.creek)[1] }; })), (o) => o);
     // Уступи під місцями: рівень кожного це середня висота пагорбів довкола. Село лежить на пологому схилі
     const mean = (x, z, r) => { let s = 0; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) s += this.swell(x + i * r, z + j * r); return s / 5; };
-    for (const p of places) {
-      if (['redforest', 'cabin'].includes(p.kind)) continue; const [w, d] = p.flat ?? [p.r, p.r], small = ['farm', 'checkpoint'].includes(p.kind);
+    const ledge = (p) => {
+      const [w, d] = p.flat ?? [p.r, p.r], small = ['farm', 'checkpoint', 'base'].includes(p.kind);
       this.fixed.push({ name: p.name, x: p.x, z: p.z, w: w + 20, d: d + 20, m: small ? R.small : R.place, y: ZERO.test(p.name) ? 0 : Math.round(mean(p.x, p.z, w * 0.8)), lean: p.kind === 'village' ? 0.35 : 0 });
-    }
+    }, flat = places.filter((p) => !['redforest', 'cabin'].includes(p.kind)); for (const p of flat) if (!p.late) ledge(p);
     const by = (n) => this.fixed.find((f) => f.name === n), site = by('РЛС «Дуга»'), base = by('Чорнобиль-2'); if (site && base) base.y = site.y = Math.max(base.y, site.y, 30); const town = by('Чорнобиль'); if (town) town.y = clamp(town.y, 9, 14); // «Дуга» на найвищому пагорбі краю, Чорнобиль на високому березі
     for (const b of decks) this.fixed.push({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, w: (b.x1 - b.x0) / 2 + 70, d: (b.z1 - b.z0) / 2 + 70, m: R.small, y: 0, lean: 0 });
     for (const s of structs) if (s.type === 'sunken' && Math.max(...[...this.near(this.water, s.x, s.z)].map((o) => o.w), 0) < 1) this.fixed.push({ x: s.x, z: s.z, w: 40, d: 40, m: R.small, y: 0, lean: 0 }); // озеро зі скарбом лишається озером
     // Сусідні місця не можуть стояти на різних поверхах: між ними ще прокласти дорогу
     const F = this.fixed, tied = F.map((f) => !f.name || ZERO.test(f.name)); for (let n = 0; n < 60; n++) for (let i = 0; i < F.length; i++) for (let j = 0; j < i; j++) { const a = F[i], b = F[j]; if (tied[i] && tied[j]) continue; const D = Math.hypot(Math.max(0, Math.abs(a.x - b.x) - a.w - b.w), Math.max(0, Math.abs(a.z - b.z) - a.d - b.d)); if (D > 1400) continue; const over = Math.abs(a.y - b.y) - D * R.step - 0.5; if (over <= 0) continue; const [up, low, u, l] = a.y > b.y ? [a, b, tied[i], tied[j]] : [b, a, tied[j], tied[i]]; if (!u) up.y -= l ? over : over / 2; if (!l) low.y += u ? over : over / 2; }
+    for (const p of flat) if (p.late) ledge(p); // бази за периметром: далі за 340 м від старої мапи, тож її рельєф не міняється
     this.fixed = this.bins(this.fixed, (c) => ({ a: [c.x - c.w, c.z - c.d], b: [c.x + c.w, c.z + c.d], m: c.m }));
     // Колія: потяг не лізе вгору крутіше за кілька відсотків, тож її профіль дуже згладжено
     const track = roads.find((r) => r.kind === 'rail' && !r.street), key = ([x, z]) => `${Math.round(x)}|${Math.round(z)}`, pinned = ([x, z]) => this.near(this.fixed, x, z).some((c) => box(c, x, z) <= 0), line = (o) => o;
@@ -51,10 +52,10 @@ export class Relief {
       const pts = track.pts.map((p, i) => ({ y: rise[i], fix: pinned(p) })); ease(pts.slice(1).map((b, i) => [pts[i], b, dist(track.pts[i], track.pts[i + 1])]), R.track, 4000); this.rail = this.bins(track.pts.slice(1).map((b, i) => ({ a: track.pts[i], b, y0: pts[i].y, y1: pts[i + 1].y, m: R.rail })), line);
     }
     // Дороги тримаються пагорбів, але надто круті підйоми зрізано: там виїмка або насип
-    const nodes = new Map(), node = (p) => { const k = key(p); if (!nodes.has(k)) nodes.set(k, { y: this.base(...p), fix: pinned(p) || this.near(this.rail, ...p).some((o) => gap(...p, o.a, o.b, along(...p, o.a, o.b)) < 16) }); return nodes.get(k); }, links = [];
-    for (const r of roads) { const l = r.pts.map(node); if (r !== track) for (let i = 1; i < l.length; i++) links.push([l[i - 1], l[i], dist(r.pts[i - 1], r.pts[i])]); r.nodes = l; } ease(links, R.grade, 500);
+    const nodes = new Map(), node = (p) => { const k = key(p); if (!nodes.has(k)) nodes.set(k, { y: this.base(...p), fix: pinned(p) || this.near(this.rail, ...p).some((o) => gap(...p, o.a, o.b, along(...p, o.a, o.b)) < 16) }); return nodes.get(k); }, links = [], fresh = [];
+    for (const r of roads) { const l = r.pts.map(node); if (r !== track) for (let i = 1; i < l.length; i++) (r.late ? fresh : links).push([l[i - 1], l[i], dist(r.pts[i - 1], r.pts[i])]); r.nodes = l; } ease(links, R.grade, 500); for (const [a, b] of links) a.fix = b.fix = true; ease(fresh, R.grade, 500); // нові дороги пристають до старих, а не навпаки
     this.segs = this.bins(roads.flatMap((r) => { const l = r.nodes; delete r.nodes; return r.pts.slice(1).map((b, i) => ({ a: r.pts[i], b, w: r.w, y0: l[i].y, y1: l[i + 1].y, m: r.w + (r.street ? 44 : 110) })); }), line);
-    this.pads = this.bins(structs.filter((s) => !['bridge', 'sunken', 'tunnel'].includes(s.type)).map((s) => ({ x: s.x, z: s.z, w: Math.max(3, s.w / 2), d: Math.max(3, s.d / 2) })), (c) => ({ a: [c.x - c.w, c.z - c.d], b: [c.x + c.w, c.z + c.d], m: R.pad + R.skirt })); 
+    this.pads = this.bins(structs.filter((s) => !['bridge', 'sunken', 'tunnel', 'greatwall', 'slabgate'].includes(s.type)).map((s) => ({ x: s.x, z: s.z, w: Math.max(3, s.w / 2), d: Math.max(3, s.d / 2) })), (c) => ({ a: [c.x - c.w, c.z - c.d], b: [c.x + c.w, c.z + c.d], m: R.pad + R.skirt })); 
   }
   /** Розкладає речі за клітинками 256 м, до яких вони дотягуються (m метрів за свій прямокутник). */
   bins(list, rect) {

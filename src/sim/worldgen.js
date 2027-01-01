@@ -449,7 +449,7 @@ export function makeBreakables({ buildings, props, wells, trees, rocks, bushes }
     for (const s of b.fence?.parts ?? []) breaks(b.fence.mat === 'wood' ? 'fence' : 'wall', s, [s.col], { len: s.len, vol: s.vol });
     const held = new Map(); for (const o of b.boxes) if (o.prop) { const l = held.get(o.prop); if (l) l.push(o); else held.set(o.prop, [o]); }
     for (const p of b.props) { const k = kindOf(p.type); if (BREAK[k]) breaks(k, p, held.get(p) ?? [], p.type.startsWith('ruin') ? { ruin: true } : p.type.startsWith('fallen') ? { fallen: true } : {}); }
-    b.panes.forEach((p, i) => { p.whole = hash2(p.x, p.z, i) > 0.3; p.opens = canOpen(p); p.inn = inward(b, p); if (p.whole) flat('pane', p, p.w, p.h).pane = p; });
+    b.panes.forEach((p, i) => { p.whole = b.kept || hash2(p.x, p.z, i) > 0.3; p.opens = canOpen(p); p.inn = inward(b, p); if (p.whole) flat('pane', p, p.w, p.h).pane = p; });
     for (const l of b.leaves) if (!l.late) leaf(l);
   }
   for (const o of props) { if (o.late) continue; if (BREAK[o.type]) breaks(o.type, o, o.col ? [o.col] : []); delete o.col; }

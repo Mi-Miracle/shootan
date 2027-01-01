@@ -33,7 +33,7 @@ test('«Бархан»: одна запаска в ніші, без неї ту�
 });
 test('«Бархан»: завжди у своїй лівреї, стоїть у Зоні останнім у списку авто', () => {
   assert.ok(ARTS.raid); for (let uid = 1; uid < 12; uid++) assert.equal(lookOf({ type: 'dune', uid, color: uid * 0.09 }).art, 'raid');
-  const cars = new ZoneMap().plan.cars, l = cars.filter((c) => c.type === 'dune'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-8, -4), l);
+  const cars = new ZoneMap().plan.cars.filter((c) => c.z < 11664), l = cars.filter((c) => c.type === 'dune'); assert.equal(l.length, 4); assert.deepEqual(cars.slice(-8, -4), l);
 });
 test('«Бархан»: запаску з ніші беруть у руки й кладуть назад через E, з боків і ззаду', () => {
   const { w, p, v } = start(), V = VEHICLES.dune, run = (sec) => { for (let i = 0; i < sec * 30; i++) { w.zombies = []; w.animals = []; w.step(1 / 30); } }, [sx, sy, sz] = bedSpares('dune').spare1, it = v.att.spare1;

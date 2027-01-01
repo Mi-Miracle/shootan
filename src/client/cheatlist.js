@@ -83,7 +83,7 @@ const act = (name, what, note = '') => ({ name, note, act: typeof what === 'stri
 const spawn = (what, many = false) => (kind, d) => ({ name: d.name, note: d.about ?? '', act: { do: what, kind }, many });
 const CLEAR = ['Прибрати', [act('Прибрати всіх поруч', 'clear', 'Зомбі, людей і хижаків до 200 м')]], FIX = act('Полагодити речі й авто', 'fix', 'Усе при собі та найближче авто');
 const VILLAGES = { city: 'Міста', town: 'Міста', village: 'Села', farm: 'Господарства', camp: 'Табори' };
-const SITES = { npp: 'ЧАЕС', towers: 'ЧАЕС', duga: 'Військові', military: 'Військові', army: 'Військові', checkpoint: 'Військові', lab: 'Наука', factory: 'Заводи й склади', dump: 'Заводи й склади', rail: 'Заводи й склади' };
+const SITES = { npp: 'ЧАЕС', towers: 'ЧАЕС', duga: 'Військові', military: 'Військові', army: 'Військові', checkpoint: 'Військові', base: 'Бази за периметром', lab: 'Наука', factory: 'Заводи й склади', dump: 'Заводи й склади', rail: 'Заводи й склади' };
 
 /** Усе, крім речей: розділи [назва, картки] за підвкладками. */
 function deeds(places) {

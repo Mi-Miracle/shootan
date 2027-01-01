@@ -14,6 +14,7 @@ import { hash2, makeRng } from './rng.js';
 import { STEP } from './zone.js';
 import { makeCar } from './vehicles.js';
 import { makePack, rollZombie } from './zombies.js';
+import { beyond } from './geography.js';
 import { muster, squadsOf } from './people.js';
 
 const HAUNT = new Set(['npp', 'redforest', 'dump', 'lab', 'duga', 'factory']); // де мутованих звірів не менше, ніж у лісі
@@ -47,7 +48,7 @@ export class ZoneLife {
   step(dt) {
     const w = this.world; this.herdIn -= dt; if ((this.wait -= dt) > 0) return; this.wait = 0.25;
     const at = [...w.players.values()]; if (!at.length) return; this.map.focus(at, 1); this.meet(); if (w.replica) return; const cap = ZONE_LIFE.zombies * Math.min(3, at.length);
-    const near = (ci) => at.some((p) => Math.abs(this.map.cell(p.x) - ci % this.map.n) <= ZONE_LIFE.active && Math.abs(this.map.cell(p.z) - Math.floor(ci / this.map.n)) <= ZONE_LIFE.active);
+    const near = (ci) => at.some((p) => Math.abs(this.map.cell(p.x) - ci % this.map.n) <= ZONE_LIFE.active && Math.abs(this.map.row(p.z) - Math.floor(ci / this.map.n)) <= ZONE_LIFE.active);
     for (const ci of this.active.keys()) if (!near(ci)) this.sleep(ci);
     let one = this.fresh ? 99 : 1; for (const ch of this.map.chunks.values()) if (!this.active.has(ch.ci) && near(ch.ci) && one-- > 0) this.wake(ch); this.fresh = false;
     w.zombies = w.zombies.filter((z) => z.body || !w.farFromPlayers(z.x, z.z, 460)); 
@@ -59,7 +60,7 @@ export class ZoneLife {
     const w = this.world, put = []; this.active.set(ch.ci, put);
     for (const s of squadsOf(w, ch)) if (!w.zombies.some((z) => z.squad?.key === s.key)) muster(w, s, this.fresh ? 40 : 70); // хто з загону ще ходить поруч, той і є загін
     ch.lootSpots.forEach((s, i) => this.lay(ch, s, i, put)); ch.mines.forEach((m, i) => this.bury(ch, m, i, put));
-    const lost = this.slain.filter(([c]) => c === ch.ci).length, home = w.zombies.some((z) => z.squad?.kind === 'camp' && this.map.cell(z.squad.x) === this.map.cell(ch.x) && this.map.cell(z.squad.z) === this.map.cell(ch.z)), horde = !home && ch.danger >= 1 && hash2(ch.ci, 3, 77) < ZONE_LIFE.horde ? w.rng.int(...ZOMBIE.horde) : 0, n = Math.floor(ch.danger * (home ? 0.1 : 1) * w.rng.range(0.6, 1.3) + w.rng.next()) + horde - lost, far = w.time < 9.05 ? 60 : 35; let pack = null;
+    const lost = this.slain.filter(([c]) => c === ch.ci).length, home = w.zombies.some((z) => z.squad?.kind === 'camp' && this.map.cell(z.squad.x) === this.map.cell(ch.x) && this.map.row(z.squad.z) === this.map.row(ch.z)), horde = !home && ch.danger >= 1 && hash2(ch.ci, 3, 77) < ZONE_LIFE.horde ? w.rng.int(...ZOMBIE.horde) : 0, n = Math.floor(ch.danger * (home ? 0.1 : 1) * w.rng.range(0.6, 1.3) + w.rng.next()) + horde - lost, far = w.time < 9.05 ? 60 : 35; let pack = null;
     for (let i = 0; i < Math.min(horde, n) && w.zombies.length < ZONE_LIFE.zombies * Math.min(3, w.players.size); i++) { if (!this.zombie(ch, 70, pack)) break; const b = w.zombies.at(-1); b.pack = pack ??= makePack(w, b.x, b.z); }
     for (let i = horde; i < n && w.zombies.length < ZONE_LIFE.zombies * Math.min(3, w.players.size); i++) this.zombie(ch, far);
   }
@@ -84,7 +85,7 @@ export class ZoneLife {
     const w = this.world, r = w.rng, T = this.map.terrain;
     for (let i = 0; i < 14; i++) {
       let x, z, y = null; if (pack) { x = pack.x + r.range(-7, 7); z = pack.z + r.range(-7, 7); } else if (ch.spots.length && r.chance(0.55)) { [x, y, z] = r.pick(ch.spots); x += r.range(-0.6, 0.6); z += r.range(-0.6, 0.6); } else if (ch.rooms.length && r.chance(0.8)) { const b = r.pick(ch.rooms).inside, a = r.range(0, 6.28), d = r.range(3, 16); x = (b.minX + b.maxX) / 2 + Math.cos(a) * ((b.maxX - b.minX) / 2 + d); z = (b.minZ + b.maxZ) / 2 + Math.sin(a) * ((b.maxZ - b.minZ) / 2 + d); } else { x = ch.x + r.range(-125, 125); z = ch.z + r.range(-125, 125); }
-      const g = T.height(x, z), Y = y ?? g; if (g < 1.5 || havenAt(this.map, x, z, 12) || homeAt(w, x, Y, z, BASE.calm) || !w.farFromPlayers(x, z, far) || this.map.col.near(x, z, 0.8).some((c) => c.maxY > Y + 0.5 && c.minY < Y + 1.7 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 0.45 : x > c.minX - 0.45 && x < c.maxX + 0.45 && z > c.minZ - 0.45 && z < c.maxZ + 0.45))) continue;
+      const g = T.height(x, z), Y = y ?? g; if (g < 1.5 || beyond(x, z) || havenAt(this.map, x, z, 12) || homeAt(w, x, Y, z, BASE.calm) || !w.farFromPlayers(x, z, far) || this.map.col.near(x, z, 0.8).some((c) => c.maxY > Y + 0.5 && c.minY < Y + 1.7 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + 0.45 : x > c.minX - 0.45 && x < c.maxX + 0.45 && z > c.minZ - 0.45 && z < c.maxZ + 0.45))) continue;
       const b = rollZombie(w, x, z, ch.place); b.chunk = ch.ci; if (y !== null) b.y = y + 0.05; w.zombies.push(b); return true;
     }
     return false;
@@ -92,6 +93,7 @@ export class ZoneLife {
 
   /** Чиє це пасовище: { type, n } або null. Залежить лише від ділянки. */
   herdOf(ch) {
+    if (ch.out) { const k = hash2(ch.ci, 47, 61); return ch.place || k > 0.24 ? null : k < 0.1 ? { type: 'deer', n: 2 } : { type: 'hare', n: 1 }; } // за периметром звірі звичайні
     const hot = stainAt(this.map, ch.x, ch.z) + (spotsNear(this.map, ch.x, ch.z, 100).length ? 0.1 : 0); if (hash2(ch.ci, 41, 73) < BEAST.odds[hot > 0.05 ? 0 : 1] * (ch.place && !HAUNT.has(ch.place) ? 0.35 : 1)) { const t = pickBeast(hash2(ch.ci, 43, 79)); return { type: t, n: HERDS[t][0] }; }
     const r = makeRng(Math.floor(hash2(ch.ci, 19, 58) * 2 ** 31)), wild = !ch.place || ['redforest', 'cabin'].includes(ch.place), farm = ['farm', 'village'].includes(ch.place); if (!r.chance(wild ? 0.42 : farm ? 0.75 : 0.3)) return null;
     let k = r.next() * 100; const odds = wild ? [['deer', 20], ['boar', 16], ['hare', 18], ['fox', 12], ['wolf', 11], ['moose', 8], ['horse', 7], ['bear', 5], ['dog', 3]] : farm ? [['chicken', 45], ['cow', 30], ['dog', 15], ['fox', 10]] : [['dog', 75], ['fox', 25]];
@@ -106,7 +108,7 @@ export class ZoneLife {
     for (const ch of this.map.chunks.values()) {
       const H = this.herdOf(ch), mates = live.get(ch.ci) ?? []; if (!H) continue; const first = !this.herded.has(ch.ci); let need = H.n - mates.length - this.culls.filter(([c]) => c === ch.ci).length; if (need <= 0) continue;
       const far = SPECIES[H.type].hunter ? 120 : 80, m = mates[0]; let at = m && w.farFromPlayers(m.x, m.z, far) ? [m.x, m.z] : null;
-      for (let i = 0; i < 12 && !at; i++) { const x = ch.x + r.range(-118, 118), z = ch.z + r.range(-118, 118); if (freeSpot(w, x, z, far)) at = [x, z]; }
+      for (let i = 0; i < 12 && !at; i++) { const x = ch.x + r.range(-118, 118), z = ch.z + r.range(-118, 118); if (beyond(x, z) === !!ch.out && freeSpot(w, x, z, far)) at = [x, z]; }
       if (!at) continue; this.herded.add(ch.ci); if (!first) need = 1; for (let t = 0; need > 0 && t < 20; t++) { const x = at[0] + r.range(-6, 6), z = at[1] + r.range(-6, 6); if (!freeSpot(w, x, z, far * 0.85)) continue; need--; w.animals.push(Object.assign(makeAnimal(w, H.type, x, z), { herd: `z${ch.ci}`, cell: ch.ci })); }
     }
   }

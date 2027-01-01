@@ -15,6 +15,7 @@ import { fallen, ruined } from './homeprops.js';
 import './placeprops.js';
 import './dens3d.js';
 import './labs3d.js';
+import './perimeter3d.js';
 import './tunnels3d.js';
 import './sunk3d.js';
 import './railway3d.js';
@@ -61,7 +62,7 @@ const RIM = 0.003;
 function* buildingMeshes(map, group, lods) {
   const mats = materials(), buckets = new Map(), CH = map.zone ? 128 : 170, ox = map.ox ?? 0, oz = map.oz ?? 0; let own = null, level = 0; // own: лише для цієї будівлі, видно зблизька; level: від якої висоти рахувати малюнок стін
   const bucket = (mat, x, z) => { const to = own ?? buckets, k = own ? mat : `${mat}|${Math.floor((x + 500) / CH)}|${Math.floor((z + 500) / CH)}`; let f = to.get(k); if (!f) to.set(k, f = new Faces(mats[mat].userData.tile, ox, oz)); f.y0 = level; f.tint = tints[mat] ?? WHITE; f.low = low; return f; }, small = new Map(), fineBucket = (mat, x, z) => { const k = `${Math.floor((x + 500) / CH)}|${Math.floor((z + 500) / CH)}`; if (!small.has(k)) small.set(k, new Map()); const m = small.get(k); let f = m.get(mat); if (!f) m.set(mat, f = new Faces(mats[mat].userData.tile, ox, oz)); f.y0 = level; return f; }; let tints = {}, low = -1e4;
-  const WALLS = ['plasterW', 'plasterY', 'plasterB', 'brick', 'wood', 'panel', 'tileW', 'tileB'], X = [0, 0], Y = [0, 0], Z = [0, 0];
+  const WALLS = ['freshW', 'freshG', 'plasterW', 'plasterY', 'plasterB', 'brick', 'wood', 'panel', 'tileW', 'tileB'], X = [0, 0], Y = [0, 0], Z = [0, 0];
   for (const b of map.buildings) {
     if (b.fence && !b.boxes.some((o) => o.mat !== 'hidden')) continue;
     level = b.slim ? b.y + 0.1 : 0; const I = b.inside, paper = b.paper ?? (I && (['house', 'bighouse'].includes(b.type) ? ['paperA', 'paperB', 'paperC', 'paperD'][Math.floor(hash2(b.x, b.z, 3) * 4)] : b.type === 'shop' ? 'plasterW' : null)), mine = new Map(), dark = b.slim ? new Faces(1, ox, oz) : null;
@@ -172,7 +173,7 @@ function* plants(map, group, lods, note, cardsOf = null) {
 
 const H4 = Math.PI / 4, GEOS = {}; let GLASSY = null, RUSTY = null, WIRE = null;
 const glassMats = () => GLASSY ??= propMats.map((m, i) => { if (i !== 3) return m; const g = m.clone(); g.side = THREE.DoubleSide; g.opacity = 0.34; g.depthWrite = false; return g; });
-const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox|labhut|haltshed|haltsign|tunhut|nppump|npplid|nppcrane|howler)/;
+const TALL = /^(cellarhill|roofsign|dugadeck|dugawalk|dugafoot|crane|ship|heli|container|watertower|tank|pipeline|berm|zemlyanka|pohrib|oldwell|heathatch|ruinbits|truck|buswreck|btr|bigpipe|seabox|labhut|haltshed|haltsign|tunhut|nppump|npplid|nppcrane|howler|steelgate|gatesign|watergrate|walllamp|wallpost|hazard|floodmast|flagpole|geodome|labcabin|chopper|radiomast|armytent|streetlamp|satdish)/;
 const quiet = new Set(['rebar', 'logseat', 'radio', 'helm', 'guitar', 'capsule', 'cement', 'papers', 'books', 'rubble', 'debris', 'boards', 'bottles', 'toys', 'gasmasks', 'carpet', 'poster', 'board', 'noticeboard', 'ivy', 'mural', 'picture', 'doorfall', 'mattress', 'rug', 'curtain', 'lamp', 'table', 'chair', 'shelf', 'bed', 'stove', 'fridge', 'sofa', 'tv', 'counter', 'locker', 'wardrobe', 'pane', 'shards', 'picture', 'radiator', 'bulb', 'bar', 'sill', 'flowers', 'mushrooms', 'pebbles', 'step', 'mailbox', 'winframe', 'sash', 'sashbare', 'winbox', 'doorcase']);
 const D = '#6d4c30', D2 = '#5a3d26';
 const CREAM = '#c9c5b6', HANDLE = '#8d8a80';
@@ -223,7 +224,7 @@ function* details(map, group, lods, note, breakables) {
   for (const [k, list] of sets) {
     const [cx, cz, type, level] = k.split('|'), room = level !== '', geo = propGeo(type), im = new THREE.InstancedMesh(geo, type === 'wreck' ? rust : /^(pane$|shards$|sash:)/.test(type) ? glassSide : propMats, list.length);
     list.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); list.forEach((m, i) => { if (m.brk !== undefined) note(m.brk, im, i, m, true, m.after, m.side); }); im.castShadow = !room && !quiet.has(type.split(':')[0]); im.receiveShadow = true; if (type === 'pane' || type.startsWith('sash:')) im.renderOrder = 1;
-    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier', 'dumpster', 'tvmast', 'gasrun', 'gasup', 'steamrun', 'steamup', 'acunit', 'dish'].includes(type) || /^drying:/.test(type) || /^(sign|ladder|mural|downpipe):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(), crowds = (q2.userData.crowds = []); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], crowds, cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } const q2 = groups.get(g); q2.add(im); q2.userData.crowds.push(new Crowd(im)); if (++made % 24 === 0) yield;
+    const far = ['pole', 'tower', 'chimney', 'shopsign', 'pump', 'boat', 'hayroll', 'cpost', 'wreck', 'cpanel', 'wagon', 'wagonopen', 'obelisk', 'angel', 'dome', 'mound', 'signposts', 'barrier', 'dumpster', 'tvmast', 'gasrun', 'gasup', 'steamrun', 'steamup', 'acunit', 'dish', 'jersey', 'hedgehog', 'sandbags', 'boompost', 'solar', 'helimark'].includes(type) || /^drying:/.test(type) || /^(sign|ladder|mural|downpipe):/.test(type), tall = TALL.test(type), g = `${cx}|${cz}|${far}|${tall}|${level}`; if (!groups.has(g)) { const q2 = new THREE.Group(), crowds = (q2.userData.crowds = []); group.add(q2); groups.set(g, q2); const c = room ? ROOM : CH; lods.push({ x: (+cx + 0.5) * c, z: (+cz + 0.5) * c, near: [q2], far: [], crowds, cut: room ? 26 : far ? 420 : tall ? 900 : 120, max: 9e9, ...(room && { r: 20, y0: +level * 6 - 4, y1: +level * 6 + 10 }) }); } const q2 = groups.get(g); q2.add(im); q2.userData.crowds.push(new Crowd(im)); if (++made % 24 === 0) yield;
   }
   // Дроти між стовпами провисають
   const pts = []; for (const [a, b] of map.wires) for (const s of [-0.6, 0.6]) { const o = (p) => [p.x - ox + Math.sin(p.rot) * s + Math.cos(p.rot) * 0.1, p.y + 6.93, p.z - oz + Math.cos(p.rot) * s - Math.sin(p.rot) * 0.1], A = o(a), B = o(b); let last = A; for (let i = 1; i <= 10; i++) { const t = i / 10, c = A.map((v, k) => v + (B[k] - v) * t); c[1] -= Math.sin(t * Math.PI) * 0.5; pts.push(...last, ...c); last = c; } }
@@ -279,7 +280,7 @@ export class Grass {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); g.setIndex(idx);
     const m = leafMaterial(FOLIAGE.grass(), { sway: 0.22, time });
     this.mesh = new THREE.InstancedMesh(g, m, this.max); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; scene.add(this.mesh);
-    this.terrain = map.terrain; this.edge = map.terrain.half - 2;
+    this.terrain = map.terrain; this.edge = map.terrain.half - 2; this.far = (map.terrain.south ?? map.terrain.half) - 2;
   }
   update(x, z) {
     if (this.last && Math.hypot(x - this.last[0], z - this.last[1]) < 5) return;
@@ -291,7 +292,7 @@ export class Grass {
       const gx = cx + i, gz = cz + j, h = hash2(gx, gz, 1), d = Math.hypot(i, j) * st;
       if (d > R || h > (1 - d / R * 0.75) * this.density * 1.15) continue;
       const wx = (gx + hash2(gx, gz, 2) - 0.5) * st, wz = (gz + hash2(gx, gz, 3) - 0.5) * st;
-      if (Math.abs(wx) > this.edge || Math.abs(wz) > this.edge || M.isRoad(wx, wz) || noise2(wx / 7, wz / 7, 4) < 0.24) continue;
+      if (Math.abs(wx) > this.edge || wz < -this.edge || wz > this.far || M.isRoad(wx, wz) || noise2(wx / 7, wz / 7, 4) < 0.24) continue;
       if (this.beds?.some((b) => { const dx = wx - b.x, dz = wz - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw); return Math.abs(dx * c - dz * s) < 1.42 && Math.abs(dx * s + dz * c) < 0.62; })) continue; // на грядці трава не росте
       let y = terrain.height(wx, wz); for (const b of hills) if (Math.abs(wx - b.x) < 12.6 && Math.abs(wz - b.z) < 12.6) y = b.y + PIT + mound(...turned(b.rot, wx - b.x, wz - b.z)) - 0.1;
       if (y < 2.3 || houses.some((b) => wx > b.minX - 0.3 && wx < b.maxX + 0.3 && wz > b.minZ - 0.3 && wz < b.maxZ + 0.3)) continue;

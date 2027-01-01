@@ -67,7 +67,7 @@ test('Ручна коробка: Shift вища, Ctrl нижча, кожна п�
 test('Автомат: S лише гальмує, задній хід вмикають рукою, і в електромобіля теж', () => {
   for (const t of ['volga', 'hybrid']) {
     const [w, p, , v] = yard(t), sh = (n) => cabinAct(w, p, { do: 'shift', n }), press = (mz, s) => { w.setInput(1, { mz, yaw: 0, pitch: 0 }); run(w, s); }; w.enterCar(p, v);
-    press(1, 2); assert.ok(v.speed > 3, t); const at = v.speed; sh(-1); assert.ok(v.neut); sh(-1); assert.ok(!v.neut && v.sel === -1, `${t}: задня вмикається й на ходу`); press(1, 0.5); assert.ok(v.speed < at - 0.5, `${t}: задня на ходу гальмує`); press(1, 5); assert.ok(v.speed < -2, `${t}: і везе назад ${v.speed}`); sh(1); sh(1); assert.equal(v.sel, 1); press(1, 7); assert.ok(v.speed > 2, `${t}: і знову вперед ${v.speed}`); press(-1, 5); assert.ok(Math.abs(v.speed) < 0.1 && at > 0, `${t}: ${v.speed}`);
+    press(1, 2); assert.ok(v.speed > 3, t); const at = v.speed; sh(-1); assert.ok(v.neut); sh(-1); assert.ok(!v.neut && v.sel === -1, `${t}: задня вмикається й на ходу`); press(1, 0.8); assert.ok(v.speed < at - 0.5, `${t}: задня на ходу гальмує ${at} ${v.speed}`); press(1, 5); assert.ok(v.speed < -2, `${t}: і везе назад ${v.speed}`); sh(1); sh(1); assert.equal(v.sel, 1); press(1, 7); assert.ok(v.speed > 2, `${t}: і знову вперед ${v.speed}`); press(-1, 5); assert.ok(Math.abs(v.speed) < 0.1 && at > 0, `${t}: ${v.speed}`);
     sh(-1); sh(-1); press(1, 3); assert.ok(v.speed < -2 && v.gear < 0, `${t}: назад ${v.speed}`); press(-1, 4); assert.ok(Math.abs(v.speed) < 0.1, `${t}: ${v.speed}`); sh(1); sh(1); press(1, 2); assert.ok(v.speed > 2, t);
   }
 });

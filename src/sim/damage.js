@@ -64,15 +64,15 @@ const glassGone = (world, v, side, lx, y, lz) => {
   if (v.wear.glass[side]) return; v.wear.glass[side] = 1; if (side === 'front') v.wear.web = [];
   const [x, z] = toWorld(v, lx, lz); world.emit({ type: 'glass', x, y: v.y + y, z, vx: v.vx, vz: v.vz, big: true }); world.noise(x, z, 20);
 };
-/** Лобове скло клеєне: вкривається павутинням і вилітає лише після кількох ударів. Бокове гартоване: сиплеться одразу. */
+/** Лобове скло клеєне: вкривається павутинням і вилітає лише після кількох ударів. Бокове й заднє тримають кілька куль (CRASH.pane, у броньованих ARMOR.glass), тоді сиплються. */
 function crackFront(world, v, lx, y, power) {
   const W = v.wear, d = VEHICLES[v.type]; if (W.glass.front) return;
   W.web.push([lx, y, Math.min(1, power)]); const [x, z] = toWorld(v, lx, d.cabin[0]); world.emit({ type: 'glass', x, y: v.y + y, z, vx: v.vx, vz: v.vz });
-  if (W.web.length > (d.armor ? 14 : 7) || W.web.reduce((s, w) => s + w[2], 0) > 3.4) glassGone(world, v, 'front', 0, (d.belt + d.h) / 2, d.cabin[0]);
+  if (W.web.length > CRASH.web[0] * (d.armor ? 2 : 1) || W.web.reduce((s, w) => s + w[2], 0) > CRASH.web[1]) glassGone(world, v, 'front', 0, (d.belt + d.h) / 2, d.cabin[0]);
 }
 /** Збите тіло закидає на лобове скло. */
 export function crackSome(world, v, x, z, speed) {
-  const d = VEHICLES[v.type], [lx, lz] = toLocal(v, x, z); if (lz < 0 && world.rng.chance(0.5)) crackFront(world, v, Math.max(-0.55, Math.min(0.55, lx)), d.belt + 0.18, speed / 30);
+  const d = VEHICLES[v.type], [lx, lz] = toLocal(v, x, z); if (lz < 0 && world.rng.chance(0.35)) crackFront(world, v, Math.max(-0.55, Math.min(0.55, lx)), d.belt + 0.18, speed / 45);
 }
 
 /**
@@ -94,7 +94,7 @@ export function crumple(world, v, x, z, nx, nz, hit, mat, wide = 0.9) {
     if (F > CRASH.bumperLoose) part(world, v, front ? 'bumperF' : 'bumperR', F > CRASH.bumperOff ? 2 : 1, 0, 0.45, (front ? -1 : 1) * d.len / 2);
     if (front) {
       if (F > CRASH.hoodUp && d.hood && v.att[frontLid(v.type)] !== null) part(world, v, frontLid(v.type), F > CRASH.hoodOff ? 2 : 1, 0, d.belt, -d.len / 2 + 0.6);
-      if (F > CRASH.windshield) crackFront(world, v, world.rng.range(-0.45, 0.45), world.rng.range(d.belt + 0.1, d.h - 0.2), (F - 3) / 9);
+      if (F > CRASH.windshield) crackFront(world, v, world.rng.range(-0.45, 0.45), world.rng.range(d.belt + 0.1, d.h - 0.2), (F - 5) / 11);
       if (F > CRASH.bend) W.bent = Math.max(-0.07, Math.min(0.07, W.bent + (Math.sign(X) || 1) * (F - CRASH.bend) * -0.006));
     } else if (F > CRASH.window) glassGone(world, v, 'rear', 0, d.belt + 0.25, d.cabin[1]);
   } else {
@@ -132,7 +132,7 @@ export function hitCar(world, v, x, y, z, def, by) {
   const d = VEHICLES[v.type], W = v.wear, [lx, lz] = toLocal(v, x, z), ly = y - v.y, hx = d.wid / 2, hz = d.len / 2, side = Math.abs(lx) / hx > Math.abs(lz) / hz, up = ly > d.belt + 0.03 && !(d.house && lz > d.house[0] - 0.05), cabin = lz > d.cabin[0] - 0.1 && lz < d.cabin[1] + 0.1;
   if (up && cabin && ly < d.h - 0.1) {
     const q = Math.min(Math.abs(lz - d.cabin[0]), Math.abs(lz - d.cabin[1])) < 0.06 ? (lz < 0 ? 'front' : 'rear') : lx < 0 ? 'left' : 'right';
-    const A = d.armor; if (A && !W.glass[q] && q !== 'front') { W.shot ??= {}; W.shot[q] = (W.shot[q] ?? 0) + (def.melee ? def.damage * 0.3 : def.damage * (KINDS_OF_ROUND[def.round]?.metal ?? 1)); if (W.shot[q] < ARMOR.glass) { W.holes.push([lx, ly, lz, q === 'rear' ? 0 : Math.sign(lx), q === 'rear' ? 1 : 0]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1; return 'glass'; } } // бронескло тримає, лише вкривається слідами
+    const A = d.armor; if (!W.glass[q] && q !== 'front') { W.shot ??= {}; W.shot[q] = (W.shot[q] ?? 0) + (def.melee ? def.damage * 0.3 : def.damage * (KINDS_OF_ROUND[def.round]?.metal ?? 1)); if (W.shot[q] < (A ? ARMOR.glass : CRASH.pane)) { W.holes.push([lx, ly, lz, q === 'rear' ? 0 : Math.sign(lx), q === 'rear' ? 1 : 0]); if (W.holes.length > CRASH.holes) W.holes.shift(); W.rev = (W.rev ?? 0) + 1; return 'glass'; } } // скло тримає, лише вкривається слідами
     if (!W.glass[q]) { if (q === 'front') crackFront(world, v, lx, ly, (def.melee ? 0.6 : 0.45) / (A ? 3 : 1)); else glassGone(world, v, q, lx, ly, lz); return 'glass'; }
     return 'metal';
   }

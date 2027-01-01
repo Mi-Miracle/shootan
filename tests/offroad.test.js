@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ZoneMap } from '../src/sim/zone.js';
 import { World } from '../src/sim/world.js';
 import { CLEAR, VEHICLES, makeCar, stepCar } from '../src/sim/vehicles.js';
-import { OFFROAD } from '../src/sim/offroad.js';
+import { OFFROAD, TRASH } from '../src/sim/offroad.js';
 import { SPEC } from '../src/client/carspecs.js';
 
 const map = new ZoneMap(), T = map.terrain;
@@ -12,7 +12,7 @@ const some = [1500, 2250, 3333, 4100, 5210, 6007, 7100, 8000].map((ci) => map.bu
 test('Бездоріжжя: каміння, пеньки, повалені дерева, ями й горби є на мапі й щоразу ті самі', () => {
   const sum = (f) => some.reduce((a, c) => a + f(c), 0), of = (t) => sum((c) => c.litter.filter((l) => l[0] === t).length), d = some.flatMap((c) => T.dentsIn(c.ci));
   console.log(some.map((c) => [c.ci, c.stones.length, c.litter.length, T.dentsIn(c.ci).length].join('/')).join(' '));
-  assert.ok(sum((c) => c.stones.length) > 200 && of('stump') > 40 && of('log') > 15 && of('deadfall') > 8); assert.ok(d.filter(([q]) => q.h > 0).length > 40 && d.filter(([q]) => q.h < 0).length > 40);
+  assert.ok(sum((c) => c.stones.length) > 200 && of('stump') > 40 && of('log') > 15 && of('deadfall') > 30); for (const k in TRASH) assert.ok(of(k) > 2, k); assert.ok(of('bough') > 60); assert.ok(d.filter(([q]) => q.h > 0).length > 40 && d.filter(([q]) => q.h < 0).length > 40);
   const c = map.build(2250); assert.deepEqual([c.stones, c.litter], [some[1].stones, some[1].litter]); assert.equal(c.breakables.length, some[1].breakables.length);
 });
 test('Бездоріжжя: дороги й двори вільні, земля під речами своя', () => {

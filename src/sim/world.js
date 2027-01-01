@@ -44,7 +44,7 @@ import { meetCar, meetTrailer } from './decks.js';
 import { carry, carryCargo, drift, rest, stepAboard } from './aboard.js';
 import { stepMantle, tryMantle } from './climb.js';
 import { pushFromTrain, stepRail, trainGap } from './railway.js';
-import { aimHeli, heliAct, heliKey, heliPort, keepAloft, partHeli, pushFromHeli, rayHeli, shootHeli, soak, stepHelis, useHeli } from './heli.js';
+import { aimHeli, checkBelt, finishBelt, heliAct, heliKey, heliPort, isHeli, keepAloft, mounted, partHeli, pushFromHeli, rayHeli, shootHeli, soak, startBelt, stepHelis, stepMount, useHeli } from './heli.js';
 import { RIDES, dismount, gripping, makeRide, nearbyRides, rideLamp, stepRide, stepRides, useRide } from './rides.js';
 import { barred, carAct, fitAlarm, jolt, rattle, stepCars, useLid } from './carlock.js';
 import { makeWar, stepWar, unionAct, warLoad, warSave } from './war.js';
@@ -605,6 +605,7 @@ export class World {
 
   /** Подивитися, скільки приблизно набоїв: магазин виймають на долоню, барабан відкидають. */
   startCheck(p) {
+    if (mounted(p)) return checkBelt(this, p);
     if (p.action || steering(this, p)) return;
     const load = burden(p), it = load && ITEMS[load.item].cap ? load : this.heldItem(p), d = it && ITEMS[it.item]; if (!d?.cap && !d?.mag) { this.say(p, 'Візьми в руки зброю або магазин'); return; }
     if (fed(it.item) && !it.att.mag) { this.say(p, 'Магазина немає'); return; }
@@ -612,6 +613,7 @@ export class World {
   }
 
   startReload(p, dry = false) {
+    if (mounted(p)) return startBelt(this, p);
     const s = this.heldItem(p), def = this.weaponOf(p), load = burden(p);
     if (s?.jam && !p.action) { p.action = { type: 'unjam', uid: s.uid, t: 0, dur: 1.2 }; this.emit({ type: 'reload', player: p.id, dur: 1.2 }); return; }
     if (p.action?.type === 'rounds') { const A = p.action, m = !A.out && load && ITEMS[load.item].cap && this.gunFor(p, load); p.action = null; if (m) this.startSwap(p, m, load); return; } // R ще раз: досить набивати, магазин на місце
@@ -677,7 +679,7 @@ export class World {
   unknownBag(p) { return this.bagsOf(p).find((b) => !b.known) ?? null; }
 
   finishAction(p) {
-    const a = p.action; p.action = null; if (a.type === 'raise') return finishRaise(this, p, a.id);
+    const a = p.action; p.action = null; if (a.type === 'raise') return finishRaise(this, p, a.id); if (a.type === 'belt') return finishBelt(this, p);
     if (a.type === 'eject') return this.finishEject(p, a.uid); if (a.type === 'craft') return this.finishCraft(p, a.id, a.cloth); if (a.type === 'raze') return razeFort(this, p, a.id); if (a.type === 'mend') return finishMend(this, p, a.id); if (a.type === 'strip') return finishStrip(this, p, a.id);
     if (a.type === 'trap') return finishTrap(this, p, a); if (a.type === 'disarm') return finishDisarm(this, p, a); if (a.type === 'unsnag') { p.snag = 0; return; } if (a.type === 'dig') return finishDig(this, p, a.id);
     if (a.type === 'cap') return finishCap(this, p, a); if (a.type === 'cells') return finishCells(this, p, a); if (a.type === 'paint') return finishPaint(this, p, a); if (a.type === 'lid') return finishLid(this, p, a);
@@ -772,7 +774,7 @@ export class World {
     { const f = towSpot(this, p, eye, dx, dy, dz) ?? aimPort(this, p, eye, dx, dy, dz); if (f) return f; }
     for (const t of this.trains) if (Math.abs(t.x - p.x) < 40 && Math.abs(t.z - p.z) < 40 && trainGap(this.map, t, p) < 1.5 && trainGap(this.map, t, { x: p.x + dx * 1.6, z: p.z + dz * 1.6 }) < 0.3) return { kind: 'ride', ref: t };
     { const h = aimHeli(this, p, eye, dx, dy, dz); if (h) return h; }
-    { let t = 3.2, ref = null; for (const r of this.rides) if (r.kind !== 'heli' && Math.abs(r.x - p.x) < 5 && Math.abs(r.z - p.z) < 5 && Math.abs(r.y - p.y) < 2) { const cart = r.kind === 'trailer', L = RIDES[r.kind].boat ? 1.5 : cart ? 1 : 0.55, sn = Math.sin(r.yaw), cs = Math.cos(r.yaw); for (const d of cart ? [0, 0.5, -0.5, 1, -1, -1.5, -1.95] : [0, L / 2, -L / 2, L, -L]) for (const h of [0.4, 0.8]) { const vx = r.x + sn * d - p.x, vy = r.y + h - eye, vz = r.z + cs * d - p.z, k = vx * dx + vy * dy + vz * dz; if (k > 0 && k < t && Math.hypot(vx - dx * k, vy - dy * k, vz - dz * k) < (RIDES[r.kind].boat || cart ? 0.75 : 0.35)) { t = k; ref = r; } } } if (ref) return { kind: 'ride', ref }; }
+    { let t = 3.2, ref = null; for (const r of this.rides) if (!isHeli(r) && Math.abs(r.x - p.x) < 5 && Math.abs(r.z - p.z) < 5 && Math.abs(r.y - p.y) < 2) { const cart = r.kind === 'trailer', L = RIDES[r.kind].boat ? 1.5 : cart ? 1 : 0.55, sn = Math.sin(r.yaw), cs = Math.cos(r.yaw); for (const d of cart ? [0, 0.5, -0.5, 1, -1, -1.5, -1.95] : [0, L / 2, -L / 2, L, -L]) for (const h of [0.4, 0.8]) { const vx = r.x + sn * d - p.x, vy = r.y + h - eye, vz = r.z + cs * d - p.z, k = vx * dx + vy * dy + vz * dz; if (k > 0 && k < t && Math.hypot(vx - dx * k, vy - dy * k, vz - dz * k) < (RIDES[r.kind].boat || cart ? 0.75 : 0.35)) { t = k; ref = r; } } } if (ref) return { kind: 'ride', ref }; }
     { const g = aimWheel(this, p, eye, dx, dy, dz) ? null : houseSpot(this, p, eye, dx, dy, dz); if (g) return g; }
     { const g = aimGun(this, p, eye, dx, dy, dz); if (g) return { kind: 'gunrack', ref: g.v, slot: g.slot }; }
     { const g = aimWheel(this, p, eye, dx, dy, dz); if (g) return { kind: 'wheel', ref: g.v, slot: g.slot }; }
@@ -806,7 +808,7 @@ export class World {
     if (f.kind === 'crate') return this.emit({ type: 'open', player: p.id, uid: f.ref.uid, mat: 'metal', big: false, x: f.ref.x, y: f.ref.y + 0.5, z: f.ref.z });
     if (f.kind === 'fort') return useFort(this, p, f.ref); if (f.kind === 'leaf') return useLeaf(this, p, f.ref); if (f.kind === 'window') return useWindow(this, p, f.ref); if (f.kind === 'mend') return startMend(this, p, f.ref);
     if (f.kind === 'bed') { const same = p.sit?.id === f.ref.id; if (!same && !sitDown(this, p, f.ref)) return; if (SLEEP.beds.includes(f.ref.kind) && (same || REST[f.ref.kind].lie)) lieDown(this, p); return; }
-    if (f.kind === 'exit') return getOut(this, p, hold); if (f.kind === 'heli') return useHeli(this, p, f, hold); if (f.kind === 'off' && p.ride.kind === 'heli') return heliKey(this, p, hold); if (f.kind === 'off') return Math.abs(p.ride.v) > 4.5 && !RIDES[p.ride.kind].rail ? this.say(p, 'Спершу загальмуй') : dismount(this, p); if (f.kind === 'ride') return useRide(this, p, f.ref);
+    if (f.kind === 'exit') return getOut(this, p, hold); if (f.kind === 'heli') return useHeli(this, p, f, hold); if (f.kind === 'off' && isHeli(p.ride)) return heliKey(this, p, hold); if (f.kind === 'off') return Math.abs(p.ride.v) > 4.5 && !RIDES[p.ride.kind].rail ? this.say(p, 'Спершу загальмуй') : dismount(this, p); if (f.kind === 'ride') return useRide(this, p, f.ref);
     if (f.kind === 'car') return f.part ? useLid(this, p, f.ref, f.part) : f.door ? this.useSide(p, f.ref, f, hold) : barred(p, f.ref) ? rattle(this, p, f.ref) : this.say(p, 'Глянь на двері, капот або багажник');
     if (f.kind === 'camper') return useRoom(this, p, f, hold); if (f.kind === 'gunrack') return useGun(this, p, f); if (f.kind === 'wheel') return useWheel(this, p, f); if (f.kind === 'tow') return useTow(this, p, f); if (f.kind === 'wire') return useWire(this, p, f);
     if (f.kind === 'port') return usePort(this, p, f.ref, f.what);
@@ -1121,7 +1123,7 @@ export class World {
     if (!p.alive || p.cheat?.god) return; if (p.haven && (cause === 'zombie' || cause === 'quill' || cause === 'bullet' || cause === 'player' || SPECIES[cause])) return;
     if (cause === 'zombie' || cause === 'quill' || cause === 'bullet' || cause === 'guard' || cause === 'player' || SPECIES[cause]) {
       const v = cause === 'bullet' || cause === 'guard' || cause === 'player' ? null : this.carOf(p); if (p.room && v) { if (!clawsIn(v, p, from?.x ?? v.x, from?.z ?? v.z)) { maul(this, v, from?.x ?? v.x, from?.z ?? v.z, dmg); return; } } else if (v) { const had = v.att.doorL; if (!maul(this, v, from?.x ?? v.x, from?.z ?? v.z, dmg)) { if (had && !v.att.doorL) this.say(p, 'Твої двері вибито!'); return; } } // у кабіні дістають лише крізь вибиті двері водія
-      if ((cause === 'bullet' || cause === 'guard' || cause === 'player') && p.ride?.kind === 'heli' && !(dmg = soak(this, p, dmg))) return;
+      if ((cause === 'bullet' || cause === 'guard' || cause === 'player') && isHeli(p.ride) && !(dmg = soak(this, p, dmg))) return;
       const a = Math.min(0.92, this.armorOf(p) * bite);
       for (const g of struck(p, this.rng.next(), SPECIES[cause]?.h < 1.2)) { for (const n of batter(g, dmg * 0.8)) this.say(p, `${n}: подерто вщент`); if (guardOf(g) > 0.12) break; } // броня не пускає удар далі
       if (SPECIES[cause]?.dirt) p.dust = Math.min(100, (p.dust ?? 0) + SPECIES[cause].dirt * (1 - a)); dmg *= (1 - a) * (can(p, 'thick') && cause !== 'bullet' && cause !== 'guard' && cause !== 'player' ? SKILL.perk.thick : 1) * (p.gift?.hurt ?? 1) * (p.meds.stone ? 0.6 : 1); if (bleed && this.rng.chance(a)) bleed = false;
@@ -1211,7 +1213,7 @@ export class World {
       if ((p.climbWait = Math.max(0, (p.climbWait ?? 0) - dt)) === 0 && !p.action && !p.broken && mz > 0.3) for (const L of this.map.ladders) if (Math.abs(L.x - p.x) < 1 && Math.abs(L.z - p.z) < 1 && p.y < L.y1 - 1.1 && sin * L.nx + cos * L.nz > 0.7 && Math.abs((p.x - L.x) * L.nz - (p.z - L.z) * L.nx) < 0.4 && this.onLadder(p, L, 0.62) && !(burden(p) && bulky(p.gear.carry))) { this.grabLadder(p, L); break; }
       const ox = p.x, oz = p.z, stood = p.grounded, fell = p.vy;
       const buoyed = float(p, top, dt); this.map.col.move(p, c.radius, p.prone ? c.proneHeight : p.crouched ? c.crouchHeight : c.height, c.step, c.gravity, dt);
-      for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 5 && Math.abs(q.z - p.z) < 5) meetCar(q, p, c.radius, c.step, stood, fell); for (const q of this.rides) if (q.kind === 'trailer' && q.uid !== p.cart && Math.abs(q.x - p.x) < 3 && Math.abs(q.z - p.z) < 3) meetTrailer(q, p, c.radius, c.step, stood, fell); else if (q.kind === 'heli' && Math.abs(q.x - p.x) < 4 && Math.abs(q.z - p.z) < 4) pushFromHeli(q, p, c.radius); for (const t of this.trains) pushFromTrain(this.map, t, p, c.radius);
+      for (const q of this.vehicles) if (Math.abs(q.x - p.x) < 5 && Math.abs(q.z - p.z) < 5) meetCar(q, p, c.radius, c.step, stood, fell); for (const q of this.rides) if (q.kind === 'trailer' && q.uid !== p.cart && Math.abs(q.x - p.x) < 3 && Math.abs(q.z - p.z) < 3) meetTrailer(q, p, c.radius, c.step, stood, fell); else if (isHeli(q) && Math.abs(q.x - p.x) < 7 && Math.abs(q.z - p.z) < 7) pushFromHeli(q, p, c.radius); for (const t of this.trains) pushFromTrain(this.map, t, p, c.radius);
       if (buoyed) { p.landing = 0; p.grounded = true; } // вода тримає, як земля: руками можна працювати
       rest(this, p);
       p.pace = Math.hypot(p.x - ox, p.z - oz) / dt; leanStep(this, p, sprint || wading || !p.grounded ? 0 : I.lean, dt, sprint || wading || !p.grounded ? 0 : I.bow); if (p.grounded && p.pace > 0.3 && p.pace < 15) deed(this, p, 'walk', p.pace * dt); if (p.cheat?.soft && p.grounded) { p.landing = 0; p.cheat.soft = false; } // після польоту приземлення м'яке
@@ -1252,6 +1254,7 @@ export class World {
   }
 
   stepWeapon(p, sprint, dt) {
+    if (mounted(p)) { p.strike = null; p.burst = 0; if (p.input.fire && p.haven && forbids(this, p)) { p.cool = 0.3; return; } return stepMount(this, p, dt); }
     if (p.strike && (p.strike.t -= dt) <= 0) { const { def, item, uid } = p.strike; p.strike = null; this.strike(p, def, item, uid); }
     const I = p.input, def = this.weaponOf(p), hard = !!def.melee && !!I.ads && !I.fire, press = I.fire || hard, fresh = press && !p.trigger; // ПКМ з холодною зброєю: сильний удар
     p.trigger = press;
@@ -1261,7 +1264,7 @@ export class World {
     if (p.haven && forbids(this, p)) { p.cool = 0.3; p.burst = 0; return; }
     if (def.mag && I.low) { p.burst = 0; if (fresh && !(p.lowSaid > this.ticks)) { p.lowSaid = this.ticks + 240; this.say(p, 'Зброю опущено: тримай ПКМ, щоб підняти'); } return; }
     let from = null; if (car) { const cp = Math.cos(p.pitch), q = (p.room ? roomPort : portOf)(car, p, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp); if (q.wait) { p.burst = 0; if (fresh) this.say(p, q.wait); return; } from = q.at; } // крізь вікно авто
-    if (p.ride?.kind === 'heli' && def.mag) { const cp = Math.cos(p.pitch), q = heliPort(this, p, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp); if (q.wait) { p.burst = 0; if (fresh) this.say(p, q.wait); return; } from = q.at; } else if (p.ride?.kind === 'heli') return;
+    if (isHeli(p.ride) && def.mag) { const cp = Math.cos(p.pitch), q = heliPort(this, p, -Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp); if (q.wait) { p.burst = 0; if (fresh) this.say(p, q.wait); return; } from = q.at; } else if (isHeli(p.ride)) return;
     const mode = def.auto ? modeOf(this.heldItem(p)) : null; if (fresh) p.burst = mode === 'burst' ? 3 : 0;
     if (!def.melee && !fresh && mode !== 'auto' && !(mode === 'burst' && p.burst > 0)) return; if (p.burst) p.burst--;
     const s = this.heldItem(p), own = subOn(s)?.it ?? s, load0 = own && def.mag ? own.shell ?? def.ammo : null;
@@ -1322,7 +1325,7 @@ export class World {
     const solid = this.map.col.raycast(x, y, z, dx, dy, dz, max), thin = this.map.soft.raycast(x, y, z, dx, dy, dz, max), wall = thin?.col && !(solid && solid.t <= thin.t) ? thin : solid;
     let t = wall ? wall.t : max, kind = wall?.kind ?? null, victim = null, head = false, car = null, beast = null;
     for (const v of this.vehicles) { if (p.vehicle === v.uid) continue; const h = rayCar(v, x, y, z, dx, dy, dz); if (h !== null && h < t) { t = h; kind = 'metal'; car = v; } }
-    let heli = null; for (const r of this.rides) if (r.kind === 'heli' && p.ride?.uid !== r.uid) { const h = rayHeli(r, x, y, z, dx, dy, dz); if (h && h[0] < t) { t = h[0]; kind = 'metal'; car = null; heli = [r, h[1]]; } }
+    let heli = null; for (const r of this.rides) if (isHeli(r) && p.ride?.uid !== r.uid) { const h = rayHeli(r, x, y, z, dx, dy, dz); if (h && h[0] < t) { t = h[0]; kind = 'metal'; car = null; heli = [r, h[1]]; } }
     for (const b of this.zombies) {
       if (b.state === 'dead') continue;
       const fx = b.x - x, fz = b.z - z, along = fx * dx + fz * dz;

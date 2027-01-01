@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { HELI } from '../sim/config.js';
+import { CARRIER, HELI } from '../sim/config.js';
+import { RIDES } from '../sim/rides.js';
 import { DRIVE, VEHICLES, surface } from '../sim/vehicles.js';
 
 /*
@@ -25,8 +26,8 @@ export class Press {
       if (Math.abs(v.x - cam.x) > NEAR || Math.abs(v.z - cam.z) > NEAR) continue; const V = VEHICLES[v.type], a = this.cars.get(v.uid), still = a && Math.hypot(v.x - a.x, v.z - a.z) < 0.12 && Math.abs(v.yaw - a.yaw) < 0.02; if (still && t < a.t) continue; this.cars.set(v.uid, { x: v.x, z: v.z, yaw: v.yaw, t: t + 2 });
       this.rect(v, -V.wid / 2 + 0.1, V.wid / 2 - 0.1, -V.len / 2 + 0.1, V.len / 2 - 0.1, 1, still ? 3 : 2.6, t); if (Math.abs(v.speed) > 0.3) for (const s of [-1, 1]) for (const e of [-1, 1]) this.rect(v, s * V.track / 2 - 0.16, s * V.track / 2 + 0.16, e * V.base / 2 - 0.1, e * V.base / 2 + 0.1, 0.96, LIFE, t);
     }
-    for (const r of world.rides) if (r.kind === 'heli') { if (r.rpm > 0.5 && r.y - world.map.terrain.height(r.x, r.z) < 9 && Math.hypot(r.x - cam.x, r.z - cam.z) < NEAR) for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 5.5; this.stamp(r.x + Math.cos(a) * d, r.z + Math.sin(a) * d, 0.75, 4, t); } else if (r.down && Math.hypot(r.x - cam.x, r.z - cam.z) < NEAR) for (const s of [-1, 1]) this.rect(r, s - 0.1, s + 0.1, -1.95, 1.5, 0.9, 3, t); } else if (r.v && Math.abs(r.x - cam.x) < NEAR && Math.abs(r.z - cam.z) < NEAR && !/boat/.test(r.kind)) this.stamp(r.x, r.z, 0.8, LIFE / 2, t);
-    for (const q of HELI.pads) if (world.map.zone && Math.hypot(q[0] - cam.x, q[1] - cam.z) < NEAR && !((this.padAt ?? 0) > t)) { this.padAt = t + 3; for (let a = -5.1; a <= 5.1; a += CELL * 0.9) for (let b = -5.1; b <= 5.1; b += CELL * 0.9) if (a * a + b * b < 27) this.stamp(q[0] + a, q[1] + b, 1, 4, t); }
+    for (const r of world.rides) if (RIDES[r.kind].air) { if (r.rpm > 0.5 && r.y - world.map.terrain.height(r.x, r.z) < 9 && Math.hypot(r.x - cam.x, r.z - cam.z) < NEAR) for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * (r.kind === 'heli' ? 5.5 : 9); this.stamp(r.x + Math.cos(a) * d, r.z + Math.sin(a) * d, 0.75, 4, t); } else if (r.down && Math.hypot(r.x - cam.x, r.z - cam.z) < NEAR) if (r.kind === 'heli') for (const s of [-1, 1]) this.rect(r, s - 0.1, s + 0.1, -1.95, 1.5, 0.9, 3, t); else { for (const s of [-1, 1]) this.rect(r, s * 1.45 - 0.2, s * 1.45 + 0.2, -2.3, -1.5, 0.95, 3, t); this.rect(r, -0.15, 0.15, 5.8, 6.2, 0.95, 3, t); this.rect(r, -1, 1, -3.6, 3, 0.55, 3, t); } } else if (r.v && Math.abs(r.x - cam.x) < NEAR && Math.abs(r.z - cam.z) < NEAR && !/boat/.test(r.kind)) this.stamp(r.x, r.z, 0.8, LIFE / 2, t);
+    for (const [l, R] of [[HELI.pads, 5.2], [CARRIER.pads, 8]]) for (const q of l) if (world.map.zone && Math.hypot(q[0] - cam.x, q[1] - cam.z) < NEAR && !((this.padAt ?? 0) > t)) { this.padAt = t + 3; for (let a = -R; a <= R; a += CELL * 0.9) for (let b = -R; b <= R; b += CELL * 0.9) if (a * a + b * b < R * R) this.stamp(q[0] + a, q[1] + b, 1, 4, t); }
     if (t < this.next) return; this.next = t + 0.5; let dirty = false;
     for (const [n, c] of this.cells) { const far = Math.abs(c.i * CELL - cam.x) > NEAR || Math.abs(c.j * CELL - cam.z) > NEAR, v = far ? 0 : Math.round(Math.max(this.left(c, t), c.full > t ? 1 : 0) * 255); if (data[n] !== v) { data[n] = v; dirty = true; } if (!v) this.cells.delete(n); }
     if (this.cars.size > 200) this.cars.clear(); if (dirty) tex.needsUpdate = true;

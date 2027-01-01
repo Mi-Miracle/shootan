@@ -4,6 +4,7 @@ import { ITEMS } from '../sim/items.js';
 import { hasItem } from '../sim/inventory.js';
 import { havensOf } from '../sim/haven.js';
 import { PVP } from '../sim/mates.js';
+import { RIDES } from '../sim/rides.js';
 import { deedOf } from '../sim/deeds.js';
 import { BYTES, DOWN, MARK, RADIO, UP, loudness, numOf, routes, unfold } from './voice.js';
 import { KINDS, MOVES, NET, PROTO, WHOLE, readInput, wrap } from './wire.js';
@@ -111,7 +112,7 @@ export class Host {
       const r = this.track.see(key, this.view(kind, o), t, kind === 'v' ? 1e4 : k, !!MOVES[kind]), s = this.track.diff(r, id, known); c.known.set(key, t); if (s) (e[kind] ??= []).push(s);
     };
     const near = (o, r) => Math.abs(o.x - p.x) < r && Math.abs(o.z - p.z) < r;
-    for (const z of w.zombies) if (near(z, R.z)) put('z', z.id, z); for (const a of w.animals) if (near(a, R.a)) put('a', a.id, a); for (const v of w.vehicles) if (near(v, R.v)) put('v', v.uid, v); for (const r of w.rides) if (near(r, r.kind === 'heli' ? R.heli : R.r)) put('r', r.uid, r); for (const t of w.trains) if (near(t, R.t)) put('t', t.uid, t);
+    for (const z of w.zombies) if (near(z, R.z)) put('z', z.id, z); for (const a of w.animals) if (near(a, R.a)) put('a', a.id, a); for (const v of w.vehicles) if (near(v, R.v)) put('v', v.uid, v); for (const r of w.rides) if (near(r, RIDES[r.kind].air ? R.heli : R.r)) put('r', r.uid, r); for (const t of w.trains) if (near(t, R.t)) put('t', t.uid, t);
     for (const q of w.players.values()) if (q !== p && near(q, R.p)) put('p', q.id, q); for (const o of w.happen?.list ?? []) put('e', o.id, o);
     const slow = (kind, list, id) => { if ((n + 'fdohlb'.indexOf(kind)) % 4) { for (const key of c.known.keys()) if (key[0] === kind) now.add(key); if (kind === 'l') for (const o of list) if (o.fly && near(o, R.l)) put('l', o.id, o, 1e3); return; } for (const o of list) if (near(o, R[kind] + (c.known.has(kind + id(o)) ? 6 : 0))) put(kind, id(o), o, 1e3); };
     slow('l', w.loot.values(), (o) => o.id); slow('b', w.boxes.values(), (o) => o.box); slow('f', w.fires, (o) => o.id); slow('d', w.beds, (o) => o.id); slow('o', w.forts, (o) => o.id); slow('h', w.homes, (o) => o.id);

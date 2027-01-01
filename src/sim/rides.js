@@ -22,16 +22,17 @@ export const RIDES = {
   motorboat: { name: 'Моторка', grid: [8, 5], seats: 4, boat: true, max: 9.5, accel: 2.6, brake: 2, eye: 1.05, sit: 0.36, r: 0.85, turn: 0.85, tank: 24, burn: 0.009, noise: 58, hp: 110 },
   drezyna: { name: 'Мотодрезина', rail: true, grid: [8, 5], seats: 3, max: 11, eye: 1.62, sit: 0, r: 1.4, hp: 160 },
   heli: { name: 'Гелікоптер «Бабка»', air: true, lamp: true, grid: [8, 5], seats: 4, max: 55, eye: 1.74, sit: 0.92, r: 1, tank: 120, hp: 100 },
+  carrier: { name: 'Гелікоптер «Хрущ»', air: true, lamp: true, grid: [10, 10], seats: 12, max: 44, eye: 1.78, sit: 0.92, r: 1.5, tank: 320, hp: 100 },
   train: { name: 'Мотовоз', rail: true, grid: [10, 8], seats: 4, max: 9, eye: 1.62, sit: 0, r: 1.4, hp: 420 },
 };
 /** Де сидять пасажири: [вбік, вгору, назад]. */
-export const PLACES = { heli: [[-0.37, 0, -0.95], [0.37, 0, -0.95], [-0.37, 0, 0.6], [0.37, 0, 0.6]], trailer: [], bicycle: [[0, 0, 0.18]], moto: [[0, 0, 0.12], [0, 0.06, 0.52]], rowboat: [[0, 0, 0.1], [0, 0, 1.15], [0, 0.02, -1.15]], motorboat: [[0.32, 0, 0.42], [-0.38, 0, 0.42], [0.38, 0, 1.3], [-0.38, 0, 1.3]] };
+export const PLACES = { carrier: [[-0.5, 0, -2.5], [0.5, 0, -2.5], [-0.42, 0.36, -0.72], [0.42, 0.36, -0.72], ...[-1.75, 1.85].flatMap((z) => [-0.81, -0.27, 0.27, 0.81].map((x) => [x, 0, z]))], heli: [[-0.37, 0, -0.95], [0.37, 0, -0.95], [-0.37, 0, 0.6], [0.37, 0, 0.6]], trailer: [], bicycle: [[0, 0, 0.18]], moto: [[0, 0, 0.12], [0, 0.06, 0.52]], rowboat: [[0, 0, 0.1], [0, 0, 1.15], [0, 0.02, -1.15]], motorboat: [[0.32, 0, 0.42], [-0.38, 0, 0.42], [0.38, 0, 1.3], [-0.38, 0, 1.3]] };
 export const rideOf = (world, p) => (p.ride ? (RIDES[p.ride.kind].rail ? world.trains : world.rides).find((r) => r.uid === p.ride.uid) ?? null : null);
 /** Обидві руки зайняті кермом: ні стріляти, ні перезаряджати. */
 export const gripping = (p) => !!p.ride && !RIDES[p.ride.kind].boat && p.ride.seat === 0;
 export const DEEP = -0.32, afloat = (world, x, z) => world.map.terrain.height(x, z) < DEEP;
 export function makeRide(world, s) {
-  const K = RIDES[s.kind]; return { uid: world.newId(), kind: s.kind, name: K.name, x: s.x, z: s.z, y: K.boat && afloat(world, s.x, s.z) ? 0 : world.map.terrain.height(s.x, s.z), yaw: s.yaw, hp: Math.round(K.hp * (0.55 + hash2(s.x, s.z, 7) * 0.45)), fuel: K.tank ? Math.round(K.tank * hash2(s.x, s.z, 8) * 0.55 * 10) / 10 : 0, pockets: K.grid, cargo: [], crew: {}, tone: Math.floor(hash2(s.x, s.z, 9) * 5), ...(K.air ? fresh() : {}) };
+  const K = RIDES[s.kind]; return { uid: world.newId(), kind: s.kind, name: K.name, x: s.x, z: s.z, y: K.boat && afloat(world, s.x, s.z) ? 0 : world.map.terrain.height(s.x, s.z), yaw: s.yaw, hp: Math.round(K.hp * (0.55 + hash2(s.x, s.z, 7) * 0.45)), fuel: K.tank ? Math.round(K.tank * hash2(s.x, s.z, 8) * 0.55 * 10) / 10 : 0, pockets: K.grid, cargo: [], crew: {}, tone: Math.floor(hash2(s.x, s.z, 9) * 5), ...(K.air ? fresh(s.kind) : {}) };
 }
 /** Де стоять на ділянці: велосипеди й мотоцикли біля хат і гаражів, човни вздовж берега. Залежить лише від зерна. */
 export function rideSpots(map, ch, seed) {
@@ -42,7 +43,9 @@ export function rideSpots(map, ch, seed) {
   return out;
 }
 const freeSeat = (world, r) => { for (let i = RIDES[r.kind].rail ? 1 : 0; i < RIDES[r.kind].seats; i++) { const id = r.crew[i], q = id !== undefined && world.players.get(id); if (!q || !q.alive || q.ride?.uid !== r.uid) return i; } return -1; };
-export const placeAt = (r, seat) => { const [x, y, z] = PLACES[r.kind][seat] ?? [0, 0, 0], s = Math.sin(r.yaw), c = Math.cos(r.yaw); return [r.x + x * c + z * s, r.y + y, r.z - x * s + z * c]; };
+/** Місце в осях засобу; S.wx, S.wz: де стоїть той, хто ходить салоном. */
+export const placeIn = (kind, seat, S) => PLACES[kind][seat] ?? (S?.wx === undefined ? [0, 0, 0] : [S.wx, 0.5, S.wz]);
+export const placeAt = (r, seat, S) => { const [x, y, z] = placeIn(r.kind, seat, S), s = Math.sin(r.yaw), c = Math.cos(r.yaw); return [r.x + x * c + z * s, r.y + y, r.z - x * s + z * c]; };
 /** Сісти. */
 export function mount(world, p, r) {
   const K = RIDES[r.kind]; if (K.rail) { const no = trainTrouble(world, r, p); if (no) return world.say(p, no); } if (!K.seats || p.ride || p.vehicle !== null || p.sit || p.climb) return; if (burden(p) && bulky(p.gear.carry)) return world.say(p, 'Спершу поклади те, що несеш'); if (r.hp <= 0) return world.say(p, `${K.name}: розбито. Візьми в руки набір інструментів і натисни E`); if (K.boat && !afloat(world, r.x, r.z)) return shove(world, p, r);
@@ -109,4 +112,4 @@ export function stepRides(world) { for (const r of world.rides) for (const [s, i
 /** Поїзди, чий вантаж ніхто не стереже. */
 const wrecks = (world, p) => (world.trains ?? []).filter((t) => looseCargo(t) && t.cargo && Math.abs(t.x - p.x) < 40 && Math.abs(t.z - p.z) < 40 && trainGap(world.map, t, p) < 1.6);
 export const nearbyRides = (world, p) => [...wrecks(world, p), ...nearRides(world, p)];
-const nearRides = (world, p) => world.rides.filter((r) => Math.abs(r.x - p.x) < 4 && Math.abs(r.z - p.z) < 4 && (p.ride?.uid === r.uid || Math.hypot(r.x - p.x, r.z - p.z) < (RIDES[r.kind].boat ? 3.4 : r.kind === 'trailer' || RIDES[r.kind].air ? 2.8 : 2.2)));
+const nearRides = (world, p) => world.rides.filter((r) => Math.abs(r.x - p.x) < 4 && Math.abs(r.z - p.z) < 4 && (p.ride?.uid === r.uid || Math.hypot(r.x - p.x, r.z - p.z) < (RIDES[r.kind].boat ? 3.4 : r.kind === 'trailer' || r.kind === 'heli' ? 2.8 : r.kind === 'carrier' ? 3.3 : 2.2)));

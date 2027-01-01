@@ -166,7 +166,7 @@ export class RideView {
   /** Сідає в гелікоптер чи встає: шлях очей у координатах машини, як boarding() для авто. Час рахує екран сам. */
   step(o, q, seat, dt) {
     const R = q.ride, K = RIDES[o.kind], big = !!o.guns; o.steps ??= new Map(); let c = o.steps.get(q.id); if (!c || c.go !== R.go) o.steps.set(q.id, (c = { go: R.go, t: 0 })); c.t += dt;
-    const [px, py, pz] = placeIn(o.kind, seat, R), E = [px, K.eye + py, pz - (seat >= STAND ? 0 : 0.16)], e = Math.min(1, c.t / goTime(R)), k = R.go === 'out' ? 1 - e : e, u = k * k * (3 - 2 * k), side = (R.ax || px) < 0 ? -1 : 1, O = [R.ax, R.ay + 1.65, R.az], M = big ? [side * 1.25, seat < 2 ? 1.75 : 2, seat < 2 ? -2.5 : 0.3] : [side * 0.92, 1.66, seat < 2 ? -0.55 : 0.62], w = Math.min(1, k * 1.15);
+    const [px, py, pz] = placeIn(o.kind, seat, R), E = [px, K.eye + py, pz - (seat >= STAND ? 0 : 0.16)], e = Math.min(1, c.t / goTime(R)), k = R.go === 'out' ? 1 - e : e, u = k * k * (3 - 2 * k), side = (R.ax || px) < 0 ? -1 : 1, O = [R.ax, R.ay + 1.65, R.az], M = big ? [side * 1.25, seat < 2 ? 1.75 : 2, seat < 2 ? -2.5 : 0.3] : [side * 0.92, 1.66, seat < 2 ? -1.12 : 0.34], w = Math.min(1, k * 1.15);
     return Object.assign(c, { eye: O.map((a, i) => { const m = 2 * M[i] - (a + E[i]) / 2; return a * (1 - u) ** 2 + 2 * m * u * (1 - u) + E[i] * u * u; }), turn: (R.go === 'out' ? -1.15 : 0.95) * side * (1 - w * w * (3 - 2 * w)), k, at: [R.ax, R.ay, R.az], S: E, side, drives: false });
   }
   /** Екіпаж на своїх місцях. */

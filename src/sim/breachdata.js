@@ -1,29 +1,37 @@
 import { clamp, hash2, lerp, noise2, smoothstep } from './rng.js';
+import { ROOTCORE, rootRaw } from './rootdata.js';
 
 /*
  * Розлом: портал у Зоні веде в окремий маленький світ. Тут лише дані про нього, без імпортів світу.
  * Світ лежить у тих самих координатах, але далеко за межами Зони («кишеня» 512×512 м), тому ділянки Зони, коло яких уже немає гравців, самі вивантажуються,
  * а онлайн ті, хто зайшов, і ті, хто лишився, не бачать і не чують одні одних.
- * Ділянка кишені: POCKET.ci + номер Розлому × 16 + 0..3, тож у кожного нового Розлому свої номери речей.
+ * Світів два: «Замерзле селище» (ice, тут) і «Корінь Каменя» (root, rootdata.js); який це, видно з самого місця: kindAt(x). Вхід і зворотний портал в обох на тих самих місцях.
+ * Ділянка кишені: POCKET.ci + номер Розлому × 16 + 0..3 (у Корені 4..7), тож у кожного нового Розлому свої номери речей.
  */
 export const HEART = 'frostheart';
-export const POCKET = { x: 16128, z: 0, half: 256, edge: 13000, ci: 20000, R: 148 };
+export const ROOTHEART = 'rootheart', HEARTITEMS = [HEART, ROOTHEART];
+export const POCKET = { x: 16128, root: 17152, z: 0, half: 256, edge: 13000, ci: 20000, R: 148 };
 /** Повітря у світі Розлому: ані вітру, ані снігопаду, сніг лежить усюди. Для екрана: що бачить і чує той, хто в точці x. */
-const STILL = { rain: 0, snowing: 0, fog: 0, wind: 0, snow: 1, film: 0, mud: 0 };
-export const airIn = (world, x) => (inPocket(x) ? STILL : world.weather);
+/** Який світ лежить у цій точці кишені й де його середина. */
+export const kindAt = (x) => (x > (POCKET.x + POCKET.root) / 2 ? 'root' : 'ice');
+export const midOf = (x) => (kindAt(x) === 'root' ? POCKET.root : POCKET.x);
+export const heartItem = (kind) => (kind === 'root' ? ROOTHEART : HEART);
+const STILL = { rain: 0, snowing: 0, fog: 0, wind: 0, snow: 1, film: 0, mud: 0 }, DUST = { ...STILL, snow: 0 };
+export const airIn = (world, x) => (!inPocket(x) ? world.weather : kindAt(x) === 'root' ? DUST : STILL);
 /** Чи точка вже не в Зоні, а у світі Розлому. */
 export const inPocket = (x) => x > POCKET.edge;
 export const isPocket = (ci) => ci >= POCKET.ci;
 export const pocketOf = (ci) => Math.floor((ci - POCKET.ci) / 16);
-export const pocketIndex = (n, x, z) => POCKET.ci + n * 16 + (z >= POCKET.z ? 2 : 0) + (x >= POCKET.x ? 1 : 0);
-export const pocketOrigin = (ci) => { const k = (ci - POCKET.ci) % 16; return { x: POCKET.x + (k & 1 ? 128 : -128), z: POCKET.z + (k & 2 ? 128 : -128) }; };
+export const pocketIndex = (n, x, z) => POCKET.ci + n * 16 + (kindAt(x) === 'root' ? 4 : 0) + (z >= POCKET.z ? 2 : 0) + (x >= midOf(x) ? 1 : 0);
+export const pocketOrigin = (ci) => { const k = (ci - POCKET.ci) % 16; return { x: (k & 4 ? POCKET.root : POCKET.x) + (k & 1 ? 128 : -128), z: POCKET.z + (k & 2 ? 128 : -128) }; };
 
 /** Де з'являється гість, де стоїть зворотний портал і де лежить Серце (у метрах від середини світу). */
 export const ENTRY = { x: 0, z: 124 }, GATE = { x: 0, z: 131 }, CORE = { x: 0, z: -106 };
-export const at = (o) => ({ x: POCKET.x + o.x, z: POCKET.z + o.z });
+export const at = (o, kind = 'ice') => ({ x: (kind === 'root' ? POCKET.root : POCKET.x) + o.x, z: POCKET.z + o.z });
+export const coreAt = (kind) => at(kind === 'root' ? ROOTCORE : CORE, kind);
 
 // ---------- земля: така сама сітка 4 м, як у Зони, щоб ноги стояли точно на тому, що видно ----------
-const N = 129, S = 4; let GRID = null;
+const N = 129, S = 4; const GRIDS = {};
 function raw(x, z) {
   const r = Math.hypot(x, z), e = Math.hypot(x - CORE.x, z - CORE.z), g = Math.hypot(x - ENTRY.x, z - ENTRY.z);
   let h = 6.4 + (noise2(x / 38, z / 38, 501) - 0.5) * 2.6 + (noise2(x / 13, z / 13, 502) - 0.5) * 0.5;
@@ -32,8 +40,8 @@ function raw(x, z) {
   return h + smoothstep(POCKET.R - 4, 245, r) * (30 + noise2(x / 45, z / 45, 503) * 26);
 }
 export function pocketHeight(x, z) {
-  if (!GRID) { GRID = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) GRID[j * N + i] = raw(i * S - POCKET.half, j * S - POCKET.half); }
-  const gx = clamp((x - POCKET.x + POCKET.half) / S, 0, N - 1.001), gz = clamp((z - POCKET.z + POCKET.half) / S, 0, N - 1.001), i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, k = j * N + i, b = GRID[k + 1], c = GRID[k + N];
+  const kind = kindAt(x), fn = kind === 'root' ? rootRaw : raw; let GRID = GRIDS[kind]; if (!GRID) { GRID = GRIDS[kind] = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) GRID[j * N + i] = fn(i * S - POCKET.half, j * S - POCKET.half); }
+  const gx = clamp((x - midOf(x) + POCKET.half) / S, 0, N - 1.001), gz = clamp((z - POCKET.z + POCKET.half) / S, 0, N - 1.001), i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, k = j * N + i, b = GRID[k + 1], c = GRID[k + N];
   if (fx + fz <= 1) { const a = GRID[k]; return a + (b - a) * fx + (c - a) * fz; } const d = GRID[k + N + 1]; return d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
 }
 

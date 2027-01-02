@@ -22,7 +22,7 @@ export function growYard(world, Y, s, side, h) {
 export function stepYards(world, dt) {
   if (world.replica || !world.life || (world.yardIn = (world.yardIn ?? 0) - dt) > 0) return; world.yardIn = 0.5; world.yards ??= {}; const h = world.time - (world.yardAt ?? world.time); world.yardAt = world.time;
   for (const s of SQUADS) {
-    const Y = (world.yards[s.key] ??= start(s, world.map.cfg.seed)), side = world.war?.camps[s.key]?.side ?? null; if (h > 0) growYard(world, Y, s, side, h); const close = [...world.players.values()].some((p) => near(s, p, YARD.show)), B = close && yardOf(world, s.key); if (!B) continue;
+    const Y = (world.yards[s.key] ??= start(s, world.map.cfg.seed)), side = world.war?.camps[s.key]?.side ?? null; if (h > 0) growYard(world, Y, s, side, h); const c = s.old ? { x: s.old[0], z: s.old[1] } : s, close = [...world.players.values()].some((p) => near(c, p, YARD.show)), B = close && yardOf(world, s.key); if (!B) continue;
     for (const type of ['chicken', 'goat']) { const l = world.animals.filter((a) => a.pen === s.key && a.type === type && a.state !== 'dead'), want = Y[type === 'goat' ? 'goat' : 'hen']; for (let i = l.length; i < want; i++) { const x = world.rng.range(B.pen.minX + 0.8, B.pen.maxX - 0.8), z = world.rng.range(B.pen.minZ + 0.8, B.pen.maxZ - 0.8); world.animals.push(Object.assign(makeAnimal(world, type, x, z), { pen: s.key, box: B.pen, y: B.y, homeX: (B.pen.minX + B.pen.maxX) / 2, homeZ: (B.pen.minZ + B.pen.maxZ) / 2 })); } }
   }
 }
@@ -57,4 +57,4 @@ export function finishYard(world, p, { key, what }) {
   if (what === 'honey' && !p.gear.face && !(p.gear.carry?.lit)) { world.hurt(p, YARD.sting, 'bees'); world.say(p, 'Бджоли покусали. Прикрий обличчя або візьми смолоскип'); } caught(world, key, p, YARD.theft);
 }
 /** Куди людині табору піти попорати худобу: біля корита, кубла чи вуликів. */
-export function chorePlace(world, z) { const B = z.squad?.kind === 'camp' && yardOf(world, z.squad.key); return B ? world.rng.pick(B.work) : null; }
+export function chorePlace(world, z) { const B = z.squad?.kind === 'camp' && yardOf(world, z.squad.key); if (!B || Math.hypot(B.work[0].x - z.squad.x, B.work[0].z - z.squad.z) > 75) return null; return world.rng.pick(B.work); }

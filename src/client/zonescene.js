@@ -7,7 +7,7 @@ import { cleared, wallLine } from '../sim/perimeter.js';
 import { ZONE_BLOCKS } from '../sim/blocks.js';
 import { Builder } from '../sim/worldgen.js';
 import { LANDMARK } from '../sim/zone.js';
-import { inPocket } from '../sim/breachdata.js';
+import { POCKET, inPocket, kindAt } from '../sim/breachdata.js';
 import { Grass, PickSync, buildPatch, crowdStep, groundMaterial, lodStep, makeWater, plantGeo, propGeo } from './scenery.js';
 import { Crowd, allow } from './lod.js';
 import { propMats } from './props3d.js';
@@ -24,6 +24,7 @@ const clampTo = (v) => Math.max(-0.9, Math.min(0.9, v));
 /** Колір землі в точці (лінійний RGB). */
 const G1 = new THREE.Color();
 export function groundColor(x, z, h, sl, out, o) {
+  if (inPocket(x) && kindAt(x) === 'root') { const k = 0.7 + noise2(x / 7, z / 7, 45) * 0.6, a = noise2(x / 26, z / 26, 46), m = Math.hypot(x - POCKET.root, z), e = Math.max(0, 1 - m / 42); out[o] = (0.095 + a * 0.05 - e * 0.05) * k; out[o + 1] = (0.07 + a * 0.035 - e * 0.045) * k; out[o + 2] = (0.05 + a * 0.01 - e * 0.02) * k; return; } // земля Кореня: бура, до середини чорна
   if (inPocket(x)) { const k = 0.86 + noise2(x / 9, z / 9, 44) * 0.2; out[o] = 0.3 * k; out[o + 1] = 0.37 * k; out[o + 2] = 0.46 * k; return; } // сніг світу Розлому
   const n = fbm(x / 34, z / 34, 41, 2), big = noise2(x / 110, z / 110, 43); let r = lerp(92, 134, n * 0.6 + big * 0.4), g = lerp(94, 114, n), b = lerp(52, 66, n); // суха осіння трава
   const f = woods(x, z) * 0.6, red = redness(x, z) * 0.7; r = lerp(r, 74, f); g = lerp(g, 74, f); b = lerp(b, 42, f); r = lerp(r, 118, red); g = lerp(g, 78, red); b = lerp(b, 48, red);

@@ -1,7 +1,7 @@
 import { ARMORY_PRICE } from './armory.js';
 import { DIVEPRICE } from './divegear.js';
 import { giveFob, myAlarms, stripAlarm } from './carlock.js';
-import { APC, TRADE, WAR } from './config.js';
+import { APC, HIRE, TRADE, TUNE, WAR } from './config.js';
 import { dayRng, forbids, havenAt, havensOf } from './haven.js';
 import { freshHealth } from './health.js';
 import { deed } from './journal.js';
@@ -12,9 +12,10 @@ import { KEEPSAKES } from './sundries.js';
 import { VEHICLES, cooled } from './vehicles.js';
 import { levelOf } from './fluids.js';
 import { FACTIONS } from './factions.js';
-import { rankIn, wareRank } from './union.js';
+import { rankIn, rankOf, wareRank } from './union.js';
+import { gainWord, tunable, tuneTrouble } from './tune.js';
 import { folkBy, talkable } from './people.js';
-import { rumour } from './war.js';
+import { hireList, hireOut, rumour } from './war.js';
 import { countItem, inside, takeItem } from './inventory.js';
 
 /*
@@ -48,7 +49,7 @@ export function price(id) {
     case 'wear': return Math.round([60, 190, 620, 1900][d.tier ?? 0] * (0.55 + (d.armor ?? 0) * 3.2 + (d.cargo ? d.cargo[0] * d.cargo[1] / 45 : 0)) / 5) * 5;
     case 'module': return Math.round((60 + (d.armor ?? 0) * 3000 + (d.cargo ? d.cargo[0] * d.cargo[1] * 14 : 0)) / 5) * 5;
     case 'food': case 'drink': return Math.max(2, Math.round((d.food ?? 0) * 0.95 + Math.max(0, d.water ?? 0) * 0.45 + 2));
-    case 'find': return d.heart ? 7800 : d.rare ? 4200 : 1100;
+    case 'find': return id === 'rootheart' ? 14500 : d.heart ? 7800 : d.rare ? 4200 : 1100;
     case 'seed': return 6;
     default: return 20 + cells * 8;
   }
@@ -188,15 +189,21 @@ export function services(world, p, f) {
   if (T.car) for (const v of myAlarms(world, p)) { const N = VEHICLES[v.type].name; out.push({ id: 'fob', uid: v.uid, name: 'Новий брелок', note: `${N}: старі брелоки теж працюють`, cost: TRADE.fob, off: null }); if (world.nearbyFixable(p) === v) out.push({ id: 'unalarm', uid: v.uid, name: 'Зняти сигналізацію', note: `${N}: набір із замком повернеться тобі`, cost: TRADE.fob, off: null }); }
   if (T.car) for (const { it } of goods(world, p)) if (ITEMS[it.item].gas && (it.left ?? 1) < 0.95) out.push({ id: 'gas', uid: it.uid, item: it.item, name: 'Заправити газовий балон', note: `Лишилося ${Math.round(it.left * 100)}%`, cost: Math.ceil(TRADE.gas * (1 - it.left)), off: null });
   if (T.fix) for (const { it } of goods(world, p)) if (T.fix.includes(ITEMS[it.item].kind) && fixCost(it) > 0) out.push({ id: 'fix', uid: it.uid, item: it.item, name: `Полагодити: ${ITEMS[it.item].name}`, note: `Стан ${Math.round(it.cond)}%`, cost: fixCost(it) });
+  if (T.tune) { const find = cheapFind(world, p); for (const { it } of goods(world, p)) if (tunable(it.item)) { const n = it.up ?? 0; if (n < TUNE.max) out.push({ id: 'tune', uid: it.uid, item: it.item, name: `Поліпшити: ${ITEMS[it.item].name}`, note: `Рівень ${n + 1} з ${TUNE.max}: ${gainWord(it.item, n + 1)}${n + 1 >= TUNE.find && find ? `. Піде знахідка: ${ITEMS[find].name}` : ''}`, cost: TUNE.cost[n], off: tuneTrouble(p, it, find) }); } }
+  if (T.hire && p.union?.side === 'merid') { const wait = (p.hiredAt ?? -1e9) + HIRE.rest - world.time, off = rankOf(p) < HIRE.rank ? `Потрібне вище звання (${HIRE.rank + 1} з 5)` : wait > 0 ? `Наступний загін за ${Math.ceil(wait)} год` : null, l = hireList(world); for (const q of l) out.push({ id: 'hire', uid: q.uid, name: `Найняти загін. ${q.name}`, note: q.note, cost: q.cost, off }); if (!l.length) out.push({ id: 'hire', name: 'Найняти загін', note: '', cost: 0, off: 'Зараз нема куди: чекай заграви або Розлому' }); }
   return out;
 }
+/** Найдешевша знахідка гравця: піде на осердя поліпшення. */
+const cheapFind = (world, p) => [...new Set([...goods(world, p)].map((g) => g.it.item))].filter((id) => ITEMS[id].kind === 'find' && countItem(p, id) > 0).sort((a, b) => (PRICE[a] ?? 0) - (PRICE[b] ?? 0))[0] ?? null;
 function serve(world, p, f, a, no) {
   const s = services(world, p, f).find((q) => q.id === a.service && (q.uid ?? null) === (a.uid ?? null)); if (!s) return no('Такого тут не роблять'); if (s.off) return no(s.off); if (countItem(p, 'coupon') < s.cost) return no('Не вистачає купонів');
+  const made = s.id === 'tune' && [...goods(world, p)].find((q) => q.it.uid === s.uid)?.it, core = made && (made.up ?? 0) + 1 >= TUNE.find ? cheapFind(world, p) : null;
   takeItem(p, 'coupon', s.cost); counterOf(world, f).cash += s.cost; world.tidy(p);
   if (s.id === 'heal') { const { bloodType, bloodKnown, meds, germs } = p; Object.assign(p, freshHealth(world.rng), { bloodType, bloodKnown, meds, germs, hp: 100, blood: 100, broken: false, arm: false, knit: null }); }
   else if (s.id === 'wash') p.dust = 0; else if (s.id === 'purge') { p.rad = 0; p.inner = 0; } else if (s.id === 'meal') { p.food = Math.min(100, p.food + 70); p.water = Math.min(100, p.water + 60); p.warmth = Math.max(p.warmth, 80); }
   else if (s.id === 'car') { const v = world.nearbyFixable(p); v.hp = 100; mend(v); } else if (s.id === 'fuel') { const v = world.nearbyFixable(p); v.fuel = VEHICLES[v.type].tank; } else if (s.id === 'fluids') { const v = world.nearbyFixable(p); v.water = v.oil = 1; if (v.boiled) { v.boiled = false; v.heat = 0.8; } } else if (s.id === 'fix') { const g = [...goods(world, p)].find((q) => q.it.uid === s.uid); g.it.cond = 100; g.it.jam = false; }
   if (s.id === 'fob' || s.id === 'unalarm') { const v = world.vehicles.find((q) => q.uid === s.uid); if (s.id === 'fob') giveFob(world, p, v); else stripAlarm(world, p, v); }
+  if (made) { if (core) takeItem(p, core, 1); made.up = (made.up ?? 0) + 1; } if (s.id === 'hire') hireOut(world, p, hireList(world).find((q) => q.uid === s.uid));
   if (s.id === 'gas') [...goods(world, p)].find((q) => q.it.uid === s.uid).it.left = 1;
   p.trust = (p.trust ?? 0) + s.cost; deed(world, p, 'trade', s.cost); world.emit({ type: 'use', player: p.id, kind: s.id === 'meal' ? 'food' : s.id === 'heal' || s.id === 'purge' ? 'medical' : 'service' }); world.emit({ type: 'traded', player: p.id, with: f.id, ok: true, net: -s.cost, text: 'Готово' });
 }

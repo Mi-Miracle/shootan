@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from '../sim/rng.js';
 import { seasonAt } from '../sim/season.js';
-import { airIn, inPocket } from '../sim/breachdata.js';
+import { airIn, inPocket, kindAt } from '../sim/breachdata.js';
 import { PRESS } from './press.js';
 
 /*
@@ -37,7 +37,7 @@ if (uSnow > .004) { float sp = sN(vSn.xz * ${leaf === 'tree' ? '2.6 + vSn.y * 1.
 export class SeasonView {
   constructor(map) { this.map = map; this.x = this.z = 1e9; this.version = -1; }
   update(world, cam, t) {
-    const S = seasonAt(world), w = airIn(world, cam.x), ice = inPocket(cam.x); SEASON.uAutumn.value = ice ? 0 : S.autumn; SEASON.uBare.value = ice ? 1 : S.bare; SEASON.uGreen.value = ice ? 0 : S.green; SEASON.uTime.value = t; SEASON.uSnow.value = clamp(w.snow ?? 0, 0, 1); SEASON.uWind.value = ice ? 0 : lerp(SEASON.uWind.value, w.wind ?? 0.2, 0.05);
+    const S = seasonAt(world), w = airIn(world, cam.x), ice = inPocket(cam.x), root = ice && kindAt(cam.x) === 'root'; SEASON.uAutumn.value = root ? 0.8 : ice ? 0 : S.autumn; SEASON.uBare.value = root ? 0.7 : ice ? 1 : S.bare; SEASON.uGreen.value = ice ? 0 : S.green; SEASON.uTime.value = t; SEASON.uSnow.value = clamp(w.snow ?? 0, 0, 1); SEASON.uWind.value = ice ? 0 : lerp(SEASON.uWind.value, w.wind ?? 0.2, 0.05);
     if ((w.snow ?? 0) > 0.004 && (Math.abs(cam.x - this.x) > 24 || Math.abs(cam.z - this.z) > 24 || this.map.version !== this.version)) this.roof(cam);
   }
   /** Найвища точка споруд у кожній клітинці довкола. */

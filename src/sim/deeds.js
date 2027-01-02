@@ -10,7 +10,7 @@ const USE = { food: 'eat', drink: 'eat', medical: 'dress' }, ACT = {
 };
 export function deedOf(p) {
   const a = p.action; if (!a) return p.shove ? 'push' : undefined; if (a.type === 'use') return USE[ITEMS[a.item]?.kind] ?? 'craft';
-  if (a.type === 'forage') return a.high ? 'high' : 'pick'; if (a.type === 'yard') return a.what === 'honey' ? 'high' : 'pick'; if (a.type === 'tend') return a.do === 'water' ? 'pour' : a.do === 'reap' ? 'reap' : 'sow'; return ACT[a.type];
+  if (a.type === 'forage') return a.high ? 'high' : 'pick'; if (a.type === 'memo') return 'high'; if (a.type === 'yard') return a.what === 'honey' ? 'high' : 'pick'; if (a.type === 'tend') return a.do === 'water' ? 'pour' : a.do === 'reap' ? 'reap' : 'sow'; return ACT[a.type];
 }
 /** Те саме для людей Зони: перев'язується, обшукує тіло, порається біля худоби. */
 export const choreOfMan = (z) => (z.state === 'chase' && z.patch > 0 ? 'dress' : z.prey && z.rob > 0 ? 'kneel' : z.job2 && z.low && z.state !== 'chase' ? 'sow' : undefined);

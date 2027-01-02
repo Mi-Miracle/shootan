@@ -17,7 +17,7 @@ import { DENS, denOf } from './dens.js';
 import './labplan.js';
 import { nailUp } from './shelter.js';
 import { makePlan } from './zoneplan.js';
-import { POCKET, inPocket, isPocket, pocketIndex, pocketOf, pocketOrigin } from './breachdata.js';
+import { POCKET, inPocket, isPocket, pocketIndex, pocketOf, pocketOrigin, midOf } from './breachdata.js';
 import { buildPocket } from './breachland.js';
 
 /*
@@ -38,7 +38,7 @@ export class ZoneMap {
     for (const r of this.roads) for (let i = 1; i < r.pts.length; i++) { const [a, b] = [r.pts[i - 1], r.pts[i]], m = r.w + 6, c0 = this.cell(Math.min(a[0], b[0]) - m), c1 = this.cell(Math.max(a[0], b[0]) + m), d0 = this.row(Math.min(a[1], b[1]) - m), d1 = this.row(Math.max(a[1], b[1]) + m); for (let z = d0; z <= d1; z++) for (let x = c0; x <= c1; x++) bin(z * this.n + x).roads.push({ a, b, w: r.w, kind: r.kind, r, i }); }
     for (const p of this.plan.pads) for (let z = this.row(p.z - p.d - 3); z <= this.row(p.z + p.d + 3); z++) for (let x = this.cell(p.x - p.w - 3); x <= this.cell(p.x + p.w + 3); x++) bin(z * this.n + x).pads.push(p);
     // Тінь будівлі, що заходить на сусідні ділянки: там не ростуть дерева
-    for (const s of this.plan.structs) if (s.w > 60 || s.d > 60) for (let z = this.row(s.z - s.d / 2); z <= this.row(s.z + s.d / 2); z++) for (let x = this.cell(s.x - s.w / 2); x <= this.cell(s.x + s.w / 2); x++) (bin(z * this.n + x).shade ??= []).push(s);
+    for (const s of this.plan.structs) if (s.w > 60 || s.d > 60 || s.type === 'outpost') for (let z = this.row(s.z - s.d / 2); z <= this.row(s.z + s.d / 2); z++) for (let x = this.cell(s.x - s.w / 2); x <= this.cell(s.x + s.w / 2); x++) (bin(z * this.n + x).shade ??= []).push(s);
     // Точки появи: околиці сіл і дороги на краю Зони
     this.spawns = []; const r = makeRng(cfg.seed + 5); for (const p of this.places) if (p.kind === 'village') for (let i = 0; i < 4; i++) { const a = r.range(0, 6.28), x = p.x + Math.cos(a) * (p.r + 60), z = p.z + Math.sin(a) * (p.r + 60); if (this.terrain.at(x, z) > 2 && !this.plan.onRoad(x, z, 2, 2) && !this.plan.taken(x, z, 4, 4)) this.spawns.push({ x, z }); }
   }
@@ -60,7 +60,7 @@ export class ZoneMap {
   refresh() { if (!this.dirty) return; this.dirty = false; this.version++; const all = [...this.chunks.values()]; for (const k of LISTS) this[k] = all.flatMap((c) => c[k]); }
   /** Тримає ділянки навколо точок: ближні одразу, далекі по budget за виклик. */
   focus(points, budget = 1, far = 2) {
-    const want = [], inner = points.filter((p) => inPocket(p.x)); if (inner.length) { points = points.filter((p) => !inPocket(p.x)); for (const p of inner) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const ci = pocketIndex(this.pocket, POCKET.x + i, POCKET.z + j), o = pocketOrigin(ci); if (!this.chunks.has(ci)) want.push([Math.max(Math.abs(o.x - p.x), Math.abs(o.z - p.z)) - 128, ci]); } }
+    const want = [], inner = points.filter((p) => inPocket(p.x)); if (inner.length) { points = points.filter((p) => !inPocket(p.x)); for (const p of inner) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const ci = pocketIndex(this.pocket, midOf(p.x) + i, POCKET.z + j), o = pocketOrigin(ci); if (!this.chunks.has(ci)) want.push([Math.max(Math.abs(o.x - p.x), Math.abs(o.z - p.z)) - 128, ci]); } }
     for (const ci of [...this.chunks.keys()]) if (isPocket(ci) && (!inner.length || pocketOf(ci) !== this.pocket)) this.drop(ci);
     for (const { x, z } of points) { const cx = this.cell(x), cz = this.row(z); for (let j = -far; j <= far; j++) for (let i = -far; i <= far; i++) { const X = cx + i, Z = cz + j; if (X < 0 || Z < 0 || X >= this.n || Z >= this.rows) continue; const ci = Z * this.n + X; if (!this.chunks.has(ci)) { const o = this.origin(ci), d = Math.max(Math.abs(o.x - x), Math.abs(o.z - z)) - 128; want.push([d, ci]); } } }
     want.sort((a, b) => a[0] - b[0]); let n = 0; for (const [d, ci] of want) { if (d > 90 && n >= budget) break; n++; this.load(ci); }

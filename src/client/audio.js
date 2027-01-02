@@ -49,6 +49,8 @@ export class Sound {
   /** Луна: той самий звук тричі, щоразу далі. */
   fold(pos) { for (let i = 0; i < 3; i++) this.tone(0.5, 760 - i * 120, 190, 0.16 / (i + 1), { type: 'triangle', delay: i * 0.16, top: 3000, pos: i ? pos : undefined, range: 60 }); this.hiss(0.5, 400, 0.4, { type: 'bandpass', end: 3800 }); }
   /** Гул Розлому поблизу (near 0..1) і тиша його світу (inside): лише далекий дзвін криги, зрідка тріск. end: світ розпадається. */
+  /** Земля гуде: довге низьке наростання (Корінь Каменя). */
+  quake(dur, k) { this.tone(dur, 34, 52, 0.5 * k, { type: 'sawtooth', trem: 7, top: 190 }); this.hiss(dur, 120, 0.55 * k, { end: 260 }); }
   breach(near, inside, end, dt) {
     if (!this.ctx) return; const T = performance.now() / 1000; this.hum('breach', 52 + Math.sin(T * 0.6) * 4, near ** 1.5 * 0.11, 'triangle'); this.hum('breach2', 417 + Math.sin(T * 0.23) * 22, near ** 2 * 0.014); this.hum('icehush', 1310 + Math.sin(T * 0.11) * 40, inside ? 0.0035 : 0); this.hum('icelow', 38, inside ? (end ? 0.12 : 0.04) : 0, 'triangle');
     if (inside && Math.random() < dt * (end ? 1.6 : 0.09)) { const f = 1400 + Math.random() * 1900; this.hiss(0.05, f * 1.6, end ? 0.5 : 0.16, { type: 'bandpass', q: 3 }); this.tone(0.9, f, f * 0.55, end ? 0.07 : 0.03, { type: 'triangle', top: 5200 }); if (end) this.tone(1.4, 74, 31, 0.35, { type: 'triangle' }); }

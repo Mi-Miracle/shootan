@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BREACH } from '../sim/config.js';
-import { BEASTS, FOLK, inPocket } from '../sim/breachdata.js';
-import { HEART, gateNear } from '../sim/breach.js';
+import { BEASTS, FOLK, HEARTITEMS, inPocket, kindAt } from '../sim/breachdata.js';
+import { RootView, rock } from './root3d.js';
+import { gateNear } from '../sim/breach.js';
 import { SPECIES } from '../sim/animals.js';
 import { makeAnimal } from './animals3d.js';
 import { Folk } from './folk3d.js';
@@ -112,9 +113,9 @@ const breath = () => new THREE.Points(dust(190), new THREE.ShaderMaterial({ tran
   vertexShader: 'attribute float id; uniform float t, px, wide; varying float o; float h(float n){ return fract(sin(n * 91.7) * 4375.5); } void main(){ float a = h(id) * 6.283, l = fract(h(id + .3) + t * (.05 + h(id + .5) * .09)), r = mix(5.5, .25, l * l), y = mix(.15 + h(id + .8) * 3.4, 2.1, l * l); a += l * 2.6; vec4 p = modelViewMatrix * vec4(cos(a) * r, y, sin(a) * r, 1.); o = sin(l * 3.14) * .9 * smoothstep(0., .2, wide); gl_PointSize = px * (.025 + h(id + .9) * .03) / max(.3, -p.z); gl_Position = projectionMatrix * p; }',
   fragmentShader: `varying float o; uniform float warm, day; void main(){ vec3 tone = mix(vec3(.8, .93, 1.), vec3(1., .9, .7), warm) * (.35 + .65 * day); ${DOT} }` }));
 /** Сніг, що завис у повітрі світу Розлому: кожна сніжинка має своє нерухоме місце, довкола камери їх видно завжди. */
-const HANG = 30, still = () => { const g = dust(2600), P0 = g.attributes.position; for (let i = 0; i < P0.count; i++) P0.setXYZ(i, R(i) * HANG, R(i + 0.37) * HANG, R(i + 0.71) * HANG); const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 800 }, eye: { value: new THREE.Vector3() } },
-  vertexShader: `attribute float id; uniform float px; uniform vec3 eye; varying float o; void main(){ vec3 w = eye + mod(position - eye, ${HANG}.) - ${HANG / 2}.; vec4 p = viewMatrix * vec4(w, 1.); float d = -p.z; o = smoothstep(${HANG / 2}., 9., length(w - eye)) * smoothstep(.25, .8, d) * .85; gl_PointSize = px * (.011 + fract(id * .618) * .02) / max(.3, d); gl_Position = projectionMatrix * p; }`,
-  fragmentShader: `varying float o; void main(){ vec3 tone = vec3(.72, .84, .95); ${DOT} }` })); m.frustumCulled = false; return m; };
+const HANG = 30, still = () => { const g = dust(2600), P0 = g.attributes.position; for (let i = 0; i < P0.count; i++) P0.setXYZ(i, R(i) * HANG, R(i + 0.37) * HANG, R(i + 0.71) * HANG); const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 800 }, dusk: { value: 0 }, t: { value: 0 }, eye: { value: new THREE.Vector3() } },
+  vertexShader: `attribute float id; uniform float px, dusk, t; uniform vec3 eye; varying float o; void main(){ vec3 w = eye + mod(position + dusk * vec3(sin(t * .3 + id) * .6, t * (.25 + fract(id * .37) * .5), cos(t * .2 + id)) - eye, ${HANG}.) - ${HANG / 2}.; vec4 p = viewMatrix * vec4(w, 1.); float d = -p.z; o = smoothstep(${HANG / 2}., 9., length(w - eye)) * smoothstep(.25, .8, d) * .85; gl_PointSize = px * (.011 + fract(id * .618) * .02) / max(.3, d); gl_Position = projectionMatrix * p; }`,
+  fragmentShader: `varying float o; uniform float dusk; void main(){ vec3 tone = mix(vec3(.72, .84, .95), vec3(1., .52, .16), dusk); ${DOT} }` })); m.frustumCulled = false; return m; };
 /** Іній на землі довкола порталу. */
 const rime = () => new THREE.Mesh(new THREE.PlaneGeometry(15, 15, 20, 20).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -120, uniforms: U,
   vertexShader: 'varying vec2 q; varying float far; void main(){ q = uv * 2. - 1.; vec4 p = modelViewMatrix * vec4(position, 1.); far = -p.z; gl_Position = projectionMatrix * p; }',
@@ -130,17 +131,18 @@ const beacon = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 46).t
 export class BreachView {
   constructor(scene, map, propMats, propGeo) {
     this.map = map; this.propGeo = propGeo; this.scene = scene; this.root = new THREE.Group(); this.tear = tear(); this.breath = breath(); this.rime = rime(); this.key = ''; this.wide = 0; this.near = 0; this.warmed = 0;
-    this.chips = Array.from({ length: 11 }, (_, i) => { const g = merge(spike(i + 200, 0.07 + R(i) * 0.12, 0.45 + R(i * 2) * 0.9, [0, 0, 0])); g.translate(0, -0.4, 0); const m = new THREE.Mesh(g, propMats); m.castShadow = true; m.userData.a = i / 11 * 6.283; this.root.add(m); return m; }); // уламки повітря кружляють довкола
+    this.chips = Array.from({ length: 11 }, (_, i) => { const g = merge(spike(i + 200, 0.07 + R(i) * 0.12, 0.45 + R(i * 2) * 0.9, [0, 0, 0])); g.translate(0, -0.4, 0); const m = new THREE.Mesh(g, propMats); m.castShadow = true; m.userData.a = i / 11 * 6.283; m.userData.g = [g, null]; this.root.add(m); return m; }); // уламки повітря кружляють довкола
     this.beam = beacon(); this.seek = 0; scene.add(this.beam); this.tear.renderOrder = 3; this.breath.renderOrder = 4; this.breath.frustumCulled = false; this.root.add(this.tear, this.breath); this.root.visible = this.rime.visible = false; this.still = still(); this.still.visible = false; scene.add(this.root, this.rime, this.still);
   }
   /** px: висота полотна в точках. Повертає { near: 0..1 як близько портал, x, y, z }. */
   update(world, cam, dt, t, day, px = 900) {
     const inner = inPocket(cam.x), g = gateNear(world, cam.x), b = world.breach, d = g ? Math.hypot(g.x - cam.x, g.z - cam.z) : 1e9, on = d < 420; this.still.visible = inner; if (inner) { this.still.material.uniforms.eye.value.copy(cam); this.still.material.uniforms.px.value = px; }
-    if ((this.seek -= dt) < 0) { this.seek = 0.3; this.core = null; for (const l of world.loot.values()) if (l.it.item === HEART && Math.hypot(l.x - cam.x, l.z - cam.z) < 400) { this.core = l; break; } } { const l = this.core, B = this.beam; B.visible = !!l; if (l) { B.position.set(l.x, l.y + 0.12, l.z); B.rotation.y = Math.atan2(cam.x - l.x, cam.z - l.z); U.t.value = t; } }
-    if (!inner && d < 90 && this.warmed < STATUES.length) this.propGeo(STATUES[this.warmed++]); // по одній статуї за кадр, щоб перехід не завмирав
+    if ((this.seek -= dt) < 0) { this.seek = 0.3; this.core = null; for (const l of world.loot.values()) if (HEARTITEMS.includes(l.it.item) && Math.hypot(l.x - cam.x, l.z - cam.z) < 400) { this.core = l; break; } } { const l = this.core, B = this.beam; B.visible = !!l; if (l) { B.position.set(l.x, l.y + 0.12, l.z); B.rotation.y = Math.atan2(cam.x - l.x, cam.z - l.z); U.t.value = t; } }
+    this.deep ??= new RootView(this.scene, this.map); this.deep.update(world, cam, dt, t); const root = inner ? kindAt(cam.x) === 'root' : b?.kind === 'root'; this.still.material.uniforms.dusk.value = root ? 1 : 0; this.still.material.uniforms.t.value = t; if (!inner && !root && d < 90 && this.warmed < STATUES.length) this.propGeo(STATUES[this.warmed++]); // по одній статуї за кадр, щоб перехід не завмирав
     this.near = on ? Math.max(0, 1 - d / 34) : 0; this.root.visible = this.rime.visible = on; if (!on) { this.key = ''; return; }
+    if (root !== this.dark) { this.dark = root; this.chips.forEach((m, i) => { m.geometry = m.userData.g[+root] ??= merge([rock(i + 200, 0.1 + R(i) * 0.14, 0.45 + R(i * 2) * 0.7, [0, -0.3, 0])]); }); } // довкола Розлому до Кореня кружляє не крига, а чорний камінь
     const key = `${g.n}|${inner}`; if (key !== this.key) { this.key = key; this.wide = 0; this.root.position.set(g.x, g.y, g.z); this.root.rotation.y = g.yaw; this.rime.position.set(g.x, 0, g.z); const q = this.rime.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, this.map.terrain.height(g.x + q.getX(i), g.z + q.getZ(i)) + 0.03); q.needsUpdate = true; this.rime.geometry.computeBoundingSphere(); }
-    const end = b.phase === 'closing' ? Math.max(0.12, Math.min(1, b.t / BREACH.close)) * (0.9 + Math.sin(t * 17) * 0.07) : 1; this.wide += (end - this.wide) * Math.min(1, dt * 1.6); Object.assign(this, { x: g.x, y: g.y + 2, z: g.z }); U.t.value = t; U.wide.value = this.wide; U.warm.value = inner ? 1 : 0; U.day.value = inner ? 0.7 : day; this.breath.material.uniforms.px.value = px;
+    const end = b.phase === 'closing' ? Math.max(0.12, Math.min(1, b.t / BREACH.close)) * (0.9 + Math.sin(t * 17) * 0.07) : 1; this.wide += (end - this.wide) * Math.min(1, dt * 1.6); Object.assign(this, { x: g.x, y: g.y + 2, z: g.z }); U.t.value = t; U.wide.value = this.wide; U.warm.value = inner || root ? 1 : 0; U.day.value = inner ? 0.7 : day; this.breath.material.uniforms.px.value = px;
     this.chips.forEach((m, i) => { const a = m.userData.a + t * 0.07 * (i % 2 ? 1 : -1), r = 1.9 + R(i + 3) * 1.1; m.position.set(Math.sin(a) * r, 0.9 + R(i * 5) * 3.6 + Math.sin(t * 0.6 + i) * 0.14, Math.cos(a) * r * 0.55); m.rotation.set(t * 0.13 + i, t * 0.09 * (i % 3 - 1), i * 1.3); });
   }
 }

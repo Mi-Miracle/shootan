@@ -1,6 +1,6 @@
 import { DUTY, MATES, TASKS, WAR } from './config.js';
 import { FACTIONS, FOES, SETTLED, repOf } from './factions.js';
-import { HEART, inPocket } from './breachdata.js';
+import { HEART, HEARTITEMS, inPocket } from './breachdata.js';
 import { credit, rankIn } from './union.js';
 import { dayRng, havenAt, havensOf } from './haven.js';
 import { allItems, countItem, takeItem } from './inventory.js';
@@ -106,9 +106,11 @@ export function offers(world, p, f) {
   }
   return out;
 }
+/** Завдання на Серце приймає будь-яке: коли Крижаного немає, піде Серце Каменя, і за нього доплатять. */
+const heartFor = (p, t) => (t.item === HEART && !countItem(p, HEART) ? HEARTITEMS.find((i) => countItem(p, i) > 0) ?? HEART : t.item);
 /** Скільки вже зроблено. */
 export function progress(p, t) {
-  if (t.kind === 'bring') return Math.min(t.n, t.kindOf ? [...allItems(p)].filter((i) => ITEMS[i.item].kind === t.kindOf).length : countItem(p, t.item)); if (t.kind === 'hunt') return Math.min(t.n, Math.floor((p.deeds?.[t.key] ?? 0) - t.from));
+  if (t.kind === 'bring') return Math.min(t.n, t.kindOf ? [...allItems(p)].filter((i) => ITEMS[i.item].kind === t.kindOf).length : countItem(p, heartFor(p, t))); if (t.kind === 'hunt') return Math.min(t.n, Math.floor((p.deeds?.[t.key] ?? 0) - t.from));
   if (t.kind === 'fetch') return [...allItems(p)].some((i) => i.task === t.id) ? 1 : 0; return Math.min(t.n, t.got ?? 0);
 }
 export const ready = (p, t) => progress(p, t) >= t.n;
@@ -125,7 +127,7 @@ export function taskAct(world, p, a) {
     if (t.kind === 'clear') t.got = campOf(world, t.squad).side !== (t.foe ?? 'bandit') ? t.n : Math.min(t.n, world.life?.fallen.get(t.squad)?.length ?? 0); if (t.kind === 'raid' && world.war) dispatch(world, t.side, t.squad, f); if (t.kind === 'escort') { const g = world.war && convoy(world, f.side, f, t.at.x, t.at.z); if (!g) return say('Дорогу розмило. Сьогодні не підемо'); t.gid = g.id; say(`${f.name}: Група вже чекає, ${sideOf(g.x - p.x, g.z - p.z)}, ${Math.round(Math.hypot(g.x - p.x, g.z - p.z))} м. Іди поруч, без тебе вони стоятимуть`, true); t.half = far(f, t.at) / 2; } p.tasks.push({ ...t, from: p.deeds?.[t.key] ?? 0, due: t.story ? null : world.time + TASKS.hours }); return say(`Нове завдання: ${t.title}`, true);
   }
   if (a.do !== 'finish') return; const t = p.tasks.find((q) => q.id === a.id && q.by === f.id); if (!t) return; if (!ready(p, t)) return say('Ще не все зроблено');
-  if (t.kind === 'bring') { if (t.kindOf) { const it = [...allItems(p)].filter((i) => ITEMS[i.item].kind === t.kindOf).sort((x, y) => price(x.item) - price(y.item))[0]; world.detach(p, world.locate(p, it.uid)); } else takeItem(p, t.item, t.n); }
+  if (t.kind === 'bring') { if (t.kindOf) { const it = [...allItems(p)].filter((i) => ITEMS[i.item].kind === t.kindOf).sort((x, y) => price(x.item) - price(y.item))[0]; world.detach(p, world.locate(p, it.uid)); } else { const what = heartFor(p, t); takeItem(p, what, t.n); if (what !== t.item) t.pay = Math.round(t.pay * TASKS.root); } }
   if (t.kind === 'fetch') { const it = [...allItems(p)].find((i) => i.task === t.id); world.detach(p, world.locate(p, it.uid)); }
   const l = partners(world, p, t); for (const q of [p, ...l]) reward(world, q, q.tasks.find((k) => k.id === t.id), f, l.length > 0, q === p ? null : p.name);
 }
@@ -155,7 +157,7 @@ function guardBreach(world, p, t) {
 }
 /** Стежить за взятими завданнями: дійшов до місця, поклав пакунок, минув строк. */
 export function stepTasks(world, p, dt) {
-  if ((p.taskIn = (p.taskIn ?? 0) - dt) > 0) return; p.taskIn = 0.5; const had = !!p.hearted; p.hearted = countItem(p, HEART) > 0; if (p.hearted && !had && !inPocket(p.x)) world.say(p, 'Серце чути здалеку. Діти Каменя йтимуть за ним'); if (!p.tasks?.length) return;
+  if ((p.taskIn = (p.taskIn ?? 0) - dt) > 0) return; p.taskIn = 0.5; const had = !!p.hearted; p.hearted = HEARTITEMS.some((i) => countItem(p, i) > 0); if (p.hearted && !had && !inPocket(p.x)) world.say(p, 'Серце чути здалеку. Діти Каменя йтимуть за ним'); if (!p.tasks?.length) return;
   for (const t of [...p.tasks]) {
     if (t.due && world.time > t.due) { p.tasks.splice(p.tasks.indexOf(t), 1); p.done[t.id] = world.time; world.say(p, `Час вийшов: ${t.title}`); continue; }
     if (t.kind === 'hold' || t.kind === 'seal') { guardBreach(world, p, t); if (!p.tasks.includes(t)) continue; }

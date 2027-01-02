@@ -1,3 +1,4 @@
+import { FACTIONS } from './factions.js';
 import { pushLeaf } from './doors.js';
 import { fence } from './haven.js';
 import { hash2 } from './rng.js';
@@ -40,7 +41,7 @@ export const JOBS = {
   worker: { name: 'робітник', she: 0.25, her: 'робітниця', table: 'worker', looks: [9], dress: { work: 1 }, clothed: 0.55, odds: { head: 0.45, face: 0.1, hands: 0.35, back: 0.08, vest: 0.3 } },
   soldier: { name: 'військовий', she: 0.12, her: 'військова', table: 'soldier', looks: [8], dress: { mil: 9, tac: 1 }, clothed: 0.6, odds: { head: 0.55, face: 0.25, hands: 0.15, back: 0.18, vest: 0.42 } },
   medic: { name: 'медик', she: 0.6, her: 'медикиня', table: 'medic', looks: [10], dress: { med: 1 }, clothed: 0.5, odds: { face: 0.45, hands: 0.3, back: 0.2 } },
-  bandit: { name: 'бандит' }, loner: { name: 'бродяга' }, order: { name: '«Сторожа»' }, free: { name: '«Вольниця»' }, // лише назви: одяг і кишені в people.js
+  ...Object.fromEntries(Object.entries(FACTIONS).map(([k, F]) => [k, { name: F.one.toLowerCase() }])), // лише назви: одяг і кишені в people.js
   lab: { name: 'науковець', she: 0.45, her: 'науковиця', table: 'lab', looks: [11], dress: { med: 1 }, clothed: 0.4, odds: { face: 0.8, hands: 0.4, back: 0.05 } },
 };
 const WHO = { // хто трапляється в яких місцях, решта мешканці

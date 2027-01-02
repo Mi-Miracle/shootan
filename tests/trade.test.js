@@ -114,9 +114,9 @@ test('Купони трапляються в луті', () => { for (const t of 
 const stage = (w, side, dist, z = 0, squad = null) => { const p = w.players.get(1), m = makePerson(w, side, p.x + dist, p.z + z, squad); m.yaw = Math.PI / 2; w.zombies.push(m); return m; };
 const FIELD = { x: 1240, z: 8850 };
 test('Загони: табори повні, ватажки на місці, біля селища засідок нема, той самий день дає те саме', () => {
-  const [w] = fresh(); for (const s of SQUADS) { assert.ok(!havenAt(map, s.x, s.z, 200), s.key); assert.ok(SIDES[s.side], s.key); } assert.deepEqual(BOSSES.map((b) => b.side).sort(), ['free', 'order']);
+  const [w] = fresh(); for (const s of SQUADS) { assert.ok(!havenAt(map, s.x, s.z, 200), s.key); assert.ok(SIDES[s.side], s.key); } assert.deepEqual(BOSSES.map((b) => b.side).sort(), ['bandit', 'free', 'inst', 'liq', 'loner', 'merid', 'order', 'tuty']);
   let n = 0, near = 0; for (let ci = 0; ci < 9216; ci += 7) { const c = map.chunkInfo?.(ci) ?? { ci, x: (ci % 94 - 47) * 256 + 128, z: (Math.floor(ci / 94) - 47) * 256 + 128 }; const l = squadsOf(w, c); assert.deepEqual(l, squadsOf(w, c)); n += l.length; if (l.length && Math.hypot(c.x - H.x, c.z - H.z) < 900) near++; } assert.ok(n > 40, `${n}`); assert.equal(near, 0);
-  const s = SQUADS.find((q) => q.key === 'atp'), [v, p] = fresh(s); tele(v, p, s.x + 70, s.z); clear(v); assert.equal(muster(v, s, 20), s.n); for (const z of v.zombies) { assert.equal(z.side, 'bandit'); assert.ok(z.name && ITEMS[z.gun]); assert.equal(z.squad, v.zombies[0].squad); }
+  const s = SQUADS.find((q) => q.key === 'atp'), [v, p] = fresh(s); tele(v, p, s.x + 70, s.z); clear(v); assert.equal(muster(v, s, 20), s.n); for (const z of v.zombies) { assert.equal(z.side, 'loner'); assert.ok(z.name && ITEMS[z.gun]); assert.equal(z.squad, v.zombies[0].squad); }
 });
 test('Одяг людей справжній, а зброя має набої', () => { for (const [k, S] of Object.entries(SIDES)) { for (const [g] of S.guns) assert.ok(ITEMS[g]?.mag && ITEMS[ITEMS[g].ammo], g); assert.equal(OUTFITS[k].length, 4); for (const o of OUTFITS[k]) { assert.ok(o.every((i) => ITEMS[i]?.kind === 'wear' || ITEMS[i]?.slots), o.join()); assert.equal(new Set(o.map((i) => ITEMS[i].slots[0])).size, o.length, o.join()); } } });
 test('Бандити стріляють у гравця, а бродяги ні, доки він не вистрілить першим', () => {
@@ -127,7 +127,7 @@ test('Бандити й «Сторожа» б\'ються між собою, а 
   const [w, p] = fresh(FIELD); for (let i = 0; i < 2; i++) { stage(w, 'bandit', 30, i * 3); stage(w, 'order', 44, i * 3); } p.x -= 30; run(w, 30); const dead = w.zombies.filter((z) => z.state === 'dead'); assert.ok(dead.length, 'усі живі'); const d = dead[0]; assert.ok(dead.some((b) => b.robbed || b.cargo.some((i) => i.item === 'coupon'))); assert.ok(Object.keys(d.att).length > 2); assert.ok(dead.some((b) => b.robbed || [...w.loot.values()].some((l) => l.it.item === b.gun))); assert.equal(p.kills, 0);
 });
 test('Убитий псує стосунки зі своїми й поліпшує з ворогами; розібрати людину не можна', () => {
-  const [w, p] = fresh(FIELD), m = stage(w, 'order', 6); w.hurtZombie(m, 999, p, 0, 1, 0); assert.equal(m.state, 'dead'); assert.ok(p.rep.order <= PEOPLE.enemy); assert.ok(p.rep.free > 0); assert.equal(p.deeds.man, 1); const b = stage(w, 'bandit', 6, 3); w.hurtZombie(b, 999, p, 0, 1, 0); assert.equal(p.deeds.bandit, 1); assert.equal(p.rep.bandit, undefined);
+  const [w, p] = fresh(FIELD), m = stage(w, 'order', 6); w.hurtZombie(m, 999, p, 0, 1, 0); assert.equal(m.state, 'dead'); assert.ok(p.rep.order <= PEOPLE.enemy); assert.ok(p.rep.free > 0); assert.equal(p.deeds.man, 1); const b = stage(w, 'bandit', 6, 3); w.hurtZombie(b, 999, p, 0, 1, 0); assert.equal(p.deeds.bandit, 1); assert.ok(p.rep.bandit < -60);
   p.held = have(w, p, 'knife').uid; Object.assign(p, { x: m.x, z: m.z + 0.5 }); w.action(1, { type: 'butcher', id: m.id }); assert.notEqual(p.action?.kind, 'skin');
 });
 test('Загін пам\'ятає загиблих, і збереження теж', () => {
@@ -150,8 +150,8 @@ test('Не більше п\'яти справ; відмова й строк; з�
 });
 test('Полювання рахує від миті, коли взявся', () => { const [w, p] = fresh(); p.deeds = { ...p.deeds, zombie: 50 }; const t = { id: 'x', by: 'hnat', who: 'Дід', kind: 'hunt', key: 'zombie', n: 2, from: 50, title: 'Т' }; p.tasks = [t]; assert.equal(progress(p, t), 0); p.deeds.zombie = 51; assert.equal(progress(p, t), 1); p.deeds.zombie = 60; assert.equal(progress(p, t), 2); });
 test('Дійти до місця й вибити загін', () => {
-  const s = SQUADS.find((q) => q.key === 'atp'), [w, p] = fresh(s); p.done = {}; p.tasks = [{ ...STORY.hnat[1], id: 'a', by: 'hnat', who: 'Дід Гнат', n: 1, got: 0 }, { ...STORY.hnat[2], id: 'b', by: 'hnat', who: 'Дід Гнат', n: s.n, got: 0, at: { x: s.x, z: s.z, r: 60, name: s.name } }]; run(w, 1); assert.ok(ready(p, p.tasks[0]));
-  clear(w); p.x += 70; muster(w, s, 20); for (const z of w.zombies) w.hurtZombie(z, 999, p, 0, 1, 0); assert.ok(ready(p, p.tasks[1])); assert.equal(p.deeds.bandit, s.n);
+  const s = SQUADS.find((q) => q.key === 'ferma'), [w, p] = fresh({ x: STORY.hnat[1].at.x, z: STORY.hnat[1].at.z }); p.done = {}; p.tasks = [{ ...STORY.hnat[1], id: 'a', by: 'hnat', who: 'Дід Гнат', n: 1, got: 0 }, { ...STORY.hnat[2], id: 'b', by: 'hnat', who: 'Дід Гнат', n: s.n, got: 0, at: { x: s.x, z: s.z, r: 60, name: s.name } }]; run(w, 1); assert.ok(ready(p, p.tasks[0]));
+  tele(w, p, s.x + 70, s.z); clear(w); muster(w, s, 20); for (const z of w.zombies) w.hurtZombie(z, 999, p, 0, 1, 0); assert.ok(ready(p, p.tasks[1])); assert.equal(p.deeds.bandit, s.n);
 });
 test('Пакунок лежить на місці, чекає й після повернення, його приймають лише за своє завдання', () => {
   const a = STORY.pavuk[0].at, [w, p] = fresh(a); p.done = {}; p.tasks = [{ ...STORY.pavuk[0], id: 'pavuk:0', by: 'pavuk', who: 'Павук', n: 1, got: 0 }]; run(w, 1); const it = [...w.loot.values()].find((l) => l.it.item === 'parcel'); assert.ok(it, 'пакунка нема'); assert.ok(Math.hypot(it.x - a.x, it.z - a.z) < a.r); assert.ok(it.y > T.at(it.x, it.z) - 0.6);

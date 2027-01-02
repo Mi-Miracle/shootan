@@ -1,4 +1,5 @@
-import { beyond } from './geography.js';
+import { ZONE_PLACES, beyond } from './geography.js';
+import { FACTIONS, FOES, repOf } from './factions.js';
 import { choreOfMan } from './deeds.js';
 import { pushLeaf } from './doors.js';
 import { chorePlace, yardOf } from './yards.js';
@@ -18,81 +19,115 @@ import { KINDS } from './zombies.js';
 import { guide } from './nav.js';
 import { fight, pinned, plunder } from './tactics.js';
 import { garrison, march } from './war.js';
+import { haulOf } from './aims.js';
 
 /*
- * Живі люди Зони: бандити, бродяги й два угруповання. Вони лежать у тому самому списку, що й зомбі (world.zombies, kind: 'human'),
+ * Живі люди Зони: десять фракцій (хто вони: factions.js). Вони лежать у тому самому списку, що й зомбі (world.zombies, kind: 'human'),
  * тож кулі, вибухи, авто й обшук тіл працюють для них без змін; думає за них stepPerson().
  * Де чий загін, залежить від зерна (табори SQUADS) або ще й від дня (засідки на дорогах і мандрівники): squadsOf(). Загиблих пам'ятає life.fallen.
- * Ставлення угруповань до гравця: p.rep { сторона: число }, нижче PEOPLE.enemy стріляють. Бандити вороги завжди.
+ * Ставлення угруповань до гравця: p.rep { сторона: число }, нижче PEOPLE.enemy стріляють; поки не знайомі, діє repOf. Діти Каменя стріляють і в кожного, хто несе Серце (p.hearted).
  */
-export const SIDES = {
-  bandit: { name: 'Бандити', one: 'Бандит', skill: 0.4, job: 'bandit', foes: ['loner', 'order', 'free'], guns: [['sawnoff', 5], ['pistol', 5], ['tec9', 4], ['shotgun', 4], ['tt', 3], ['win1200', 2], ['aksu', 1], ['mac10', 1], ['integral', 0.8]] },
-  loner: { name: 'Бродяги', one: 'Бродяга', skill: 0.42, job: 'loner', foes: ['bandit'], guns: [['shotgun', 5], ['sks', 4], ['pistol', 3], ['rifle', 2], ['aksu', 2], ['step', 2], ['mossberg', 1]] },
-  order: { name: '«Сторожа»', one: 'Сторожовий', skill: 0.58, job: 'order', foes: ['bandit', 'free'], guns: [['ak', 7], ['aksu', 4], ['saiga', 2], ['ak12', 1.5], ['fort221', 1], ['pkm', 0.5]] },
-  free: { name: '«Вольниця»', one: 'Вольник', skill: 0.5, job: 'free', foes: ['bandit', 'order'], guns: [['akm', 5], ['mp5', 3], ['pump', 3], ['sks', 2], ['m4', 1.5], ['mg4', 0.4], ['m14', 0.6]] },
+/** Вишкіл і зброя кожної фракції; імена, вороги й решта у factions.js. */
+const KIT = {
+  bandit: { skill: 0.4, guns: [['sawnoff', 5], ['pistol', 5], ['tec9', 4], ['shotgun', 4], ['tt', 3], ['win1200', 2], ['aksu', 1], ['mac10', 1], ['integral', 0.8]], boss: 'akm' },
+  loner: { skill: 0.45, guns: [['shotgun', 5], ['sks', 4], ['pistol', 3], ['rifle', 2], ['aksu', 2], ['step', 2], ['mossberg', 1]], boss: 'sks' },
+  order: { skill: 0.58, guns: [['ak', 7], ['aksu', 4], ['saiga', 2], ['ak12', 1.5], ['fort221', 1], ['pkm', 0.5]], boss: 'ak' },
+  free: { skill: 0.52, guns: [['akm', 5], ['mp5', 3], ['pump', 3], ['sks', 2], ['m4', 1.5], ['mg4', 0.4], ['m14', 0.6]], boss: 'akm' },
+  liq: { skill: 0.54, guns: [['aksu', 5], ['ak', 3], ['saiga', 3], ['shotgun', 2], ['pump', 1]], boss: 'ak' },
+  stone: { skill: 0.48, guns: [['sks', 4], ['rifle', 3], ['sawnoff', 3], ['tt', 2], ['akm', 2]], boss: 'sks' },
+  inst: { skill: 0.38, guns: [['pistol', 4], ['mp5', 4], ['fort221', 2]], boss: 'mp5' },
+  merid: { skill: 0.6, guns: [['m4', 5], ['mp5', 5], ['fort221', 2], ['m14', 0.6]], boss: 'm4' },
+  tuty: { skill: 0.36, guns: [['shotgun', 6], ['rifle', 3], ['sks', 1]], boss: 'shotgun' },
+  echo: { skill: 0.3, guns: [['tt', 1]], boss: 'tt' },
 };
+/** Сторони: те, що питає бій і решта коду. */
+export const SIDES = Object.fromEntries(Object.entries(KIT).map(([k, q]) => [k, { ...q, name: FACTIONS[k].name, one: FACTIONS[k].one, job: k, foes: FOES[k] }]));
 /** По чотири вигляди на сторону: одяг це справжні речі, їх можна зняти з тіла. hair: колір волосся під спільне обличчя з тим самим номером. */
 export const OUTFITS = {
   bandit: [['leather', 'jeans', 'boots', 'mask', 'gloves'], ['hoodie', 'cargopants', 'workboots', 'beanie'], ['denim', 'jeans', 'boots', 'bandana', 'mask'], ['leather', 'cargopants', 'boots', 'cap']],
   loner: [['jacket', 'cargopants', 'hiking', 'beanie', 'schoolbag'], ['raincoat', 'jeans', 'boots', 'hunthat', 'backpack'], ['fieldjacket', 'milpants', 'boots', 'ushanka'], ['workjacket', 'workpants', 'workboots', 'cap', 'schoolbag']],
   order: [['milcoat', 'milpants', 'boots', 'helmet', 'platevest', 'gloves'], ['milcoat', 'milpants', 'boots', 'beret', 'chestrig'], ['fieldjacket', 'milpants', 'boots', 'sfera', 'platevest', 'mask'], ['gorka', 'gorkapants', 'boots', 'taccap', 'chestrig']],
-  free: [['gorka', 'gorkapants', 'hiking', 'shemagh', 'chestrig'], ['fieldjacket', 'cargopants', 'hiking', 'panama', 'policevest'], ['hoodie', 'milpants', 'boots', 'bandana', 'chestrig'], ['raincoat', 'gorkapants', 'boots', 'beanie']],
+  free: [['gorka', 'gorkapants', 'hiking', 'shemagh', 'chestrig'], ['fieldjacket', 'cargopants', 'hiking', 'panama', 'policevest'], ['camohoodie', 'milpants', 'boots', 'bandana', 'chestrig'], ['ghillie', 'gorkapants', 'boots', 'beanie']],
+  liq: [['firecoat', 'firepants', 'fireboots', 'firehelmet', 'gloves'], ['liquidcoat', 'liquidpants', 'sealboots', 'gasmask', 'sealgloves'], ['firecoat', 'workpants', 'workboots', 'hardhat', 'respirator'], ['workjacket', 'firepants', 'workboots', 'beanie', 'hivis']],
+  stone: [['trench', 'slacks', 'kirza', 'scarf'], ['furcoat', 'wadded', 'valenky', 'ushanka', 'scarf'], ['trench', 'jeans', 'boots', 'skullmask'], ['hoodie', 'wadded', 'kirza', 'scarf']],
+  inst: [['medcoat', 'slacks', 'shoes', 'respirator'], ['medcoat', 'workpants', 'hiking', 'rubbergloves'], ['ecosuit', 'ecopants', 'sealboots', 'petalmask'], ['softshell', 'cargopants', 'hiking', 'cap', 'sack']],
+  merid: [['softshell', 'combatpants', 'tacshoes', 'highcut', 'carrier', 'tacgloves'], ['kevjacket', 'combatpants', 'assaultboots', 'taccap'], ['softshell', 'cargopants', 'tacshoes', 'cap', 'policevest'], ['mercjacket', 'mercpants', 'mercboots', 'opscore', 'carrier']],
+  tuty: [['vatnyk', 'wadded', 'valenky', 'ushanka'], ['sweater', 'slacks', 'gumboots', 'strawhat'], ['vatnyk', 'workpants', 'kirza', 'hunthat', 'sack'], ['embroidered', 'slacks', 'shoes', 'scarf']],
+  echo: [['suitjacket', 'slacks', 'shoes', 'pilotka'], ['trench', 'slacks', 'shoes', 'cap'], ['filmsuit', 'filmpants', 'gumboots', 'gauze'], ['medcoat', 'slacks', 'shoes', 'gauze']],
 };
 /** Яка частка жінок і як їх звуть. */
-const HERS = { bandit: 0.12, loner: 0.3, order: 0.2, free: 0.35 }, SHE_NAMES = { bandit: ['Гадюка', 'Голка', 'Руда', 'Кусачка'], loner: ['Оксана', 'Ластівка', 'Мавка', 'Дарка', 'Калина', 'Сова', 'Рута'], order: ['Сталь', 'Варта', 'Криця', 'Рись'], free: ['Зірка', 'Іскра', 'Веремія', 'Ружа', 'Хуртовина'] };
+const HERS = { bandit: 0.12, loner: 0.3, order: 0.2, free: 0.3, liq: 0.25, stone: 0.4, inst: 0.5, merid: 0.35, tuty: 0.5, echo: 0.5 };
+const SHE_NAMES = { bandit: ['Гадюка', 'Голка', 'Руда', 'Кусачка'], loner: ['Оксана', 'Ластівка', 'Мавка', 'Дарка', 'Калина', 'Сова', 'Рута'], order: ['Сталь', 'Варта', 'Криця', 'Рись'], free: ['Зірка', 'Іскра', 'Веремія', 'Ружа', 'Хуртовина'], liq: ['Іскрина', 'Жарина', 'Глея', 'Роса'], stone: ['Сестра Тиша', 'Сестра Круча', 'Сестра Слюда', 'Сестра Ніч'], inst: ['Лаборантка Віта', 'Докторка Лящ', 'Інженерка Кос', 'Аспірантка Юля'], merid: ['Кайт', 'Фрост', 'Нова', 'Іден'], tuty: ['Ганна', 'Мотря', 'Одарка', 'Христя', 'Параска'], echo: ['Телефоністка', 'Вчителька', 'Кіномеханік'] };
 const NAMES = {
   bandit: ['Кривий', 'Шило', 'Рудий', 'Цвях', 'Бугай', 'Фікса', 'Чиряк', 'Сивий', 'Косар', 'Штир', 'Хрящ', 'Тумба'], loner: ['Сашко', 'Їжак', 'Береза', 'Пилип', 'Мартин', 'Сойка', 'Чумак', 'Левко', 'Грак', 'Осика', 'Тихий', 'Журба'],
-  order: ['Граніт', 'Щит', 'Засув', 'Крук', 'Довбня', 'Мур', 'Статут', 'Кремінець'], free: ['Вітер', 'Джміль', 'Хміль', 'Бурлака', 'Полин', 'Стриж', 'Реп\'ях', 'Гопак'],
+  order: ['Граніт', 'Щит', 'Засув', 'Сокіл', 'Довбня', 'Мур', 'Статут', 'Кремінець'], free: ['Вітер', 'Джміль', 'Хміль', 'Бурлака', 'Полин', 'Стриж', 'Реп\'ях', 'Гопак'], liq: ['Попіл', 'Сажа', 'Гідрант', 'Вуглик', 'Кайло', 'Дим', 'Брандт', 'Чад'],
+  stone: ['Брат Щебінь', 'Брат Кремінь', 'Брат Осад', 'Брат Базальт', 'Брат Мовчун', 'Брат Пил'], inst: ['Доктор Яворський', 'Інженер Пух', 'Лаборант Гусак', 'Доцент Ремез', 'Аспірант Тимко'], merid: ['Кросс', 'Вектор', 'Лінк', 'Сойєр', 'Барт', 'Клерк'], tuty: ['Охрім', 'Гаврило', 'Юхим', 'Тиміш', 'Свирид', 'Карпо'], echo: ['Черговий', 'Фотограф', 'Вожатий'],
 };
 /** Постійні табори. boss: ватажок угруповання, він дає завдання. */
 export const SQUADS = [
-  { key: 'atp', side: 'bandit', x: 984, z: 9360, n: 3, name: 'Автобаза' }, { key: 'junk', side: 'bandit', x: 1990, z: 5270, n: 5, name: 'Брухтовище' }, { key: 'darkv', side: 'bandit', x: 6388, z: -3230, n: 6, name: 'Тінистий яр' }, { key: 'ferma', side: 'bandit', x: 3000, z: 7350, n: 4, name: 'Стара ферма' }, { key: 'dump', side: 'bandit', x: -11250, z: -4930, n: 4, name: 'Звалище техніки' },
+  { key: 'atp', side: 'loner', x: 984, z: 9360, n: 6, name: 'Автобаза', boss: { id: 'renata', name: 'Рената Стрибунка', she: 1 } }, { key: 'junk', side: 'bandit', x: 1990, z: 5270, n: 5, name: 'Брухтовище' }, { key: 'darkv', side: 'bandit', x: 6388, z: -3230, n: 6, name: 'Тінистий яр', boss: { id: 'kruk', name: 'Старий Крук' } }, { key: 'ferma', side: 'bandit', x: 3000, z: 7350, n: 4, name: 'Стара ферма' }, { key: 'dump', side: 'bandit', x: -11250, z: -4930, n: 4, name: 'Звалище техніки' },
   { key: 'sklad', side: 'order', x: -2504, z: 1420, n: 6, name: 'Військові комори', boss: { id: 'kremin', name: 'Полковник Кремінь' } }, { key: 'lelivpost', side: 'order', x: -215, z: 268, n: 3, name: 'КПП «Лелів»' }, { key: 'agro', side: 'order', x: -4636, z: -270, n: 4, name: 'НДІ «Агросвіт»' },
-  { key: 'rostok', side: 'free', x: 2744, z: 1916, n: 6, name: 'Завод «Паросток»', boss: { id: 'vykhor', name: 'Отаман Вихор' } }, { key: 'jup', side: 'free', x: -9824, z: 2924, n: 4, name: 'Завод «Сатурн»' },
-  { key: 'zaton', side: 'loner', x: 454, z: -3986, n: 4, name: 'Стара заводь' }, { key: 'yantar', side: 'loner', x: -8596, z: -2582, n: 3, name: 'Бурштинове' }, { key: 'lisny', side: 'loner', x: -3350, z: 5650, n: 3, name: 'Лісництво' },
+  { key: 'rostok', side: 'liq', x: 2744, z: 1916, n: 6, name: 'Завод «Паросток»' }, { key: 'jup', side: 'free', x: -9824, z: 2924, n: 4, name: 'Завод «Сатурн»' },
+  { key: 'zaton', side: 'loner', x: 454, z: -3986, n: 4, name: 'Стара заводь' }, { key: 'yantar', side: 'inst', x: -8596, z: -2582, n: 3, name: 'Бурштинове' }, { key: 'lisny', side: 'free', x: -3350, z: 5650, n: 6, name: 'Лісництво', boss: { id: 'vykhor', name: 'Отаман Вихор' } },
+  // late: додані з фракціями; господарство мають лише ті, де є yard
+  { key: 'pozh', side: 'liq', x: 5220, z: 5392, n: 6, name: 'Пожежна частина', late: true, boss: { id: 'hrim', name: 'Начальник зміни Грім' } }, { key: 'chb2', side: 'inst', x: -5500, z: 1850, n: 5, name: 'Чорнобиль-2', late: true, boss: { id: 'ostap', name: 'Професор Остапчук' } },
+  { key: 'misia', side: 'merid', x: -6470, z: -8840, n: 6, name: 'Місія «Меридіана»', late: true, boss: { id: 'vald', name: 'Координаторка Вальд', she: 1 } }, { key: 'cherevach', side: 'tuty', x: -700, z: 11050, n: 5, name: 'Черевач', late: true, yard: true, boss: { id: 'yavdokha', name: 'Баба Явдоха', she: 1 } },
+  { key: 'zalis', side: 'tuty', x: 1500, z: 7700, n: 3, name: 'Залісся', late: true, yard: true }, { key: 'parysh', side: 'merid', x: 10600, z: 2560, n: 4, name: 'Паришів', late: true }, { key: 'korohod', side: 'free', x: -9140, z: 6500, n: 4, name: 'Корогод', late: true }, { key: 'zymov', side: 'liq', x: 2300, z: -10600, n: 4, name: 'Зимовище', late: true },
 ];
+/** Схованка Дітей Каменя: хатина чи хутір, після кожної заграви інші. Знає про неї лише той, хто дійшов, або свій. */
+const LAIRS = ZONE_PLACES.filter((q) => ['farm', 'cabin', 'forester', 'camp'].includes(q.kind) && !q.haven && q.z < 7500 && !SQUADS.some((s) => Math.hypot(s.x - q.x, s.z - q.z) < 500));
+export function lairOf(world) { const n = world.storm?.n ?? 0, q = LAIRS[Math.floor(hash2(n, 77, 913) * LAIRS.length)]; return { key: `stone.${n}`, side: 'stone', x: q.x + 9, z: q.z + 9, n: 6, name: 'Схованка Дітей Каменя', boss: { id: 'starets', name: 'Старець Кряж' } }; }
+/** Де зараз база фракції (null: бази немає). */
+export const baseOf = (world, side) => (side === 'stone' ? lairOf(world) : SQUADS.find((s) => s.key === FACTIONS[side].base) ?? null);
 export const BOSSES = SQUADS.filter((s) => s.boss).map((s) => ({ ...s.boss, side: s.side, kind: 'boss', x: s.x, z: s.z, place: s.name }));
 const START = { x: -896, z: 10299 }; // біля селища новачків засідок немає
 
+/** Хто ходить Зоною сам по собі: сумарна частка. */
+const WALKERS = [['loner', 0.4], ['tuty', 0.48], ['bandit', 0.6], ['order', 0.7], ['free', 0.78], ['liq', 0.87], ['inst', 0.92], ['merid', 0.97], ['stone', 1.01]];
 /** Загони, що сьогодні стоять чи йдуть цією ділянкою. */
 export function squadsOf(world, ch) {
   if (ch.out || ch.pocket) return [];
-  const m = world.map, day = Math.floor(world.time / 24), out = SQUADS.filter((s) => m.cell(s.x) === m.cell(ch.x) && m.row(s.z) === m.row(ch.z)).flatMap((s) => { const c = world.war?.camps[s.key]; return c && !c.side ? [] : [{ ...s, side: c?.side ?? s.side, n: c && !s.boss ? Math.max(1, Math.min(s.n, c.n)) : s.n, boss: c && c.side !== s.side ? undefined : s.boss, kind: 'camp' }]; }); if (out.length || Math.hypot(ch.x - START.x, ch.z - START.z) < 900) return out;
+  const m = world.map, day = Math.floor(world.time / 24), out = SQUADS.filter((s) => m.cell(s.x) === m.cell(ch.x) && m.row(s.z) === m.row(ch.z)).flatMap((s) => { const c = world.war?.camps[s.key]; return c && !c.side ? [] : [{ ...s, side: c?.side ?? s.side, n: c && !s.boss ? Math.max(1, Math.min(s.n, c.n)) : s.n, boss: c && c.side !== s.side ? undefined : s.boss, kind: 'camp' }]; }); const lair = lairOf(world); if (m.cell(lair.x) === m.cell(ch.x) && m.row(lair.z) === m.row(ch.z)) out.push({ ...lair, kind: 'camp' }); if (out.length || Math.hypot(ch.x - START.x, ch.z - START.z) < 900) return out;
   const r = makeRng(Math.floor(hash2(ch.ci, day * 13 + 5, m.cfg.seed + 611) * 2 ** 31)), roll = r.next(); if (ch.place || roll > PEOPLE.ambush + PEOPLE.roam) return out;
   if (roll < PEOPLE.ambush) { // засідка: лише там, де ділянкою йде дорога
     for (let i = 0; i < 60; i++) { const x = ch.x + r.range(-110, 110), z = ch.z + r.range(-110, 110); if (!m.isRoad(x, z) || beyond(x, z, -12)) continue; const a = r.range(0, 6.28), q = [x + Math.cos(a) * 9, z + Math.sin(a) * 9]; if (m.isRoad(...q) || m.terrain.height(...q) < 1.6) continue; out.push({ key: `a${ch.ci}.${day}`, side: 'bandit', kind: 'ambush', x: q[0], z: q[1], n: r.int(2, 3) }); break; } return out;
   }
-  const k = r.next(), side = k < 0.58 ? 'loner' : k < 0.72 ? 'bandit' : k < 0.86 ? 'order' : 'free'; for (let i = 0; i < 20; i++) { const x = ch.x + r.range(-100, 100), z = ch.z + r.range(-100, 100); if (m.terrain.height(x, z) < 1.8 || beyond(x, z, -6)) continue; out.push({ key: `w${ch.ci}.${day}`, side, kind: 'walk', x, z, way: r.range(0, 6.28), n: side === 'loner' ? r.int(1, 3) : r.int(2, 4) }); break; } return out;
+  const k = r.next(), side = WALKERS.find(([, w]) => k < w)[0]; for (let i = 0; i < 20; i++) { const x = ch.x + r.range(-100, 100), z = ch.z + r.range(-100, 100); if (m.terrain.height(x, z) < 1.8 || beyond(x, z, -6)) continue; out.push({ key: `w${ch.ci}.${day}`, side, kind: 'walk', x, z, way: r.range(0, 6.28), n: side === 'loner' ? r.int(1, 3) : r.int(2, 4) }); break; } return out;
 }
 export const roomy = (w, x, z, r = 0.45) => { const g = w.map.terrain.height(x, z); return g > 1.5 && !havenAt(w.map, x, z, 6) && !w.map.col.near(x, z, r + 0.4).some((c) => c.maxY > g + 0.4 && c.minY < g + 1.7 && (c.cyl ? Math.hypot(c.x - x, c.z - z) < c.r + r : x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r)); };
 
+/** Обличчя людини для розмов, торгівлі й завдань. Онлайн з сервера приходять лише id, вид та ім'я, решту беремо з самої людини. */
+export const faceOf = (z) => (z.face.man === z ? z.face : (z.face = { id: z.face.id, kind: z.face.kind, side: z.side, name: z.face.name, haven: null, man: z, get x() { return z.x; }, get y() { return z.y; }, get z() { return z.z; }, get yaw() { return z.yaw; } }));
 export function makePerson(world, side, x, z, squad = null, no = 0, boss = null) {
   const r = world.rng, S = SIDES[side], id = world.newId(), look = boss ? 0 : r.int(0, 3), att = {}; for (const i of OUTFITS[side][look]) att[ITEMS[i].slots[0]] = world.make(i, 1, { cond: r.int(35, 95) });
-  let k = r.next() * S.guns.reduce((s, q) => s + q[1], 0); const gun = boss ? { order: 'ak', free: 'akm' }[side] : S.guns.find(([, w]) => (k -= w) < 0)[0], G = ITEMS[gun], l = NAMES[side], from = squad ? (squad.names ??= r.int(0, 99)) : r.int(0, 99), name = boss?.name ?? l[(from + no * 5) % l.length];
-  const she = !boss && hash2(id, 43) < HERS[side], her = SHE_NAMES[side];
-  const z0 = { id, uid: id, kind: 'human', ...(she ? { she: 1 } : {}), job: S.job, side, look, att, name: she ? her[(from + no * 3) % her.length] : name, x, z, y: world.map.terrain.height(x, z), vx: 0, vy: 0, vz: 0, grounded: true, yaw: r.range(-3, 3), hp: boss ? 220 : r.int(...PEOPLE.hp), state: 'idle', homeX: x, homeZ: z, tx: x, tz: z, speed: r.range(...KINDS.human.speed), timer: r.range(0, 5), sense: r.next() * 0.25, target: null, lost: 0, stuck: 0, dodge: 0, dodgeSide: 1, attack: 0, cool: 0, stun: 0, deadFor: 0, pace: 0, aware: 0,
+  let k = r.next() * S.guns.reduce((s, q) => s + q[1], 0); const gun = boss ? S.boss : S.guns.find(([, w]) => (k -= w) < 0)[0], G = ITEMS[gun], l = NAMES[side], from = squad ? (squad.names ??= r.int(0, 99)) : r.int(0, 99), name = boss?.name ?? l[(from + no * 5) % l.length];
+  const she = boss ? !!boss.she : hash2(id, 43) < HERS[side], her = SHE_NAMES[side];
+  const z0 = { id, uid: id, kind: 'human', ...(she ? { she: 1 } : {}), job: S.job, side, look, att, name: she && !boss ? her[(from + no * 3) % her.length] : name, x, z, y: world.map.terrain.height(x, z), vx: 0, vy: 0, vz: 0, grounded: true, yaw: r.range(-3, 3), hp: boss ? 220 : r.int(...PEOPLE.hp), state: 'idle', homeX: x, homeZ: z, tx: x, tz: z, speed: r.range(...KINDS.human.speed), timer: r.range(0, 5), sense: r.next() * 0.25, target: null, lost: 0, stuck: 0, dodge: 0, dodgeSide: 1, attack: 0, cool: 0, stun: 0, deadFor: 0, pace: 0, aware: 0,
     gun, ammo: G.mag, burst: 0, ready: 0, load: 0, bitten: 0, foe: null, squad, no };
-  z0.face = { id: boss?.id ?? `p${id}`, kind: boss ? 'boss' : side === 'loner' ? 'loner' : 'man', side, name: z0.name, haven: null, man: z0, get x() { return z0.x; }, get y() { return z0.y; }, get z() { return z0.z; }, get yaw() { return z0.yaw; } };
+  z0.face = { id: boss?.id ?? `p${id}`, kind: side === 'echo' ? 'echo' : boss?.keeper ? 'quarter' : boss ? 'boss' : side === 'loner' || side === 'tuty' ? 'loner' : 'man', name: z0.name }; faceOf(z0);
   return z0;
 }
+const KEEPER_HERS = new Set(['stone', 'inst']);
 /** Виводить загін у світ. fallen: ключ → коли кожен із загиблих упав. */
 export function muster(world, s, far = 60) {
   const S = { ...s, tx: s.x, tz: s.z, next: 0, foes: new Set() }, dead = world.life?.fallen.get(s.key) ?? []; let n = 0;
-  for (let i = 0; i < s.n; i++) { if (dead.some(([no]) => no === i)) continue; for (let k = 0; k < 40; k++) { const a = world.rng.range(0, 6.28), d = s.kind === 'camp' ? world.rng.range(2, 6 + k * 0.4) : world.rng.range(0.5, 3 + k * 0.2), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (!roomy(world, x, z) || !world.farFromPlayers(x, z, far)) continue; const m = makePerson(world, s.side, x, z, S, i, i === 0 ? s.boss : null); if (s.kind === 'ambush') { m.homeX = x; m.homeZ = z; } world.zombies.push(m); n++; break; } }
+  for (let i = 0; i < s.n; i++) { if (dead.some(([no]) => no === i)) continue; for (let k = 0; k < 40; k++) { const a = world.rng.range(0, 6.28), d = s.kind === 'camp' ? world.rng.range(2, 6 + k * 0.4) : world.rng.range(0.5, 3 + k * 0.2), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (!roomy(world, x, z) || !world.farFromPlayers(x, z, far)) continue; const m = makePerson(world, s.side, x, z, S, i, i === 0 ? s.boss ?? null : i === 1 && s.boss && FACTIONS[s.side].keeper ? { id: `q_${s.side}`, name: FACTIONS[s.side].keeper, keeper: true, she: KEEPER_HERS.has(s.side) } : null); if (s.kind === 'ambush') { m.homeX = x; m.homeZ = z; } world.zombies.push(m); n++; break; } }
   return n;
 }
 
 // ---------- ставлення ----------
-export const foeOf = (z, p) => z.side === 'bandit' || !!z.squad?.foes.has(p.id) || (p.rep?.[z.side] ?? 0) <= PEOPLE.enemy;
+export const foeOf = (z, p) => !!z.squad?.foes.has(p.id) || (p.union?.side !== z.side && (repOf(p, z.side) <= PEOPLE.enemy || (z.side === 'stone' && !!p.hearted)));
 export const repName = (v) => (v <= PEOPLE.enemy ? 'ворог' : v < -5 ? 'підозрілий' : v < 15 ? 'чужий' : v < 45 ? 'знайомий' : 'свій');
-export function addRep(p, side, n) { if (!SIDES[side] || side === 'bandit') return; p.rep = { ...p.rep, [side]: clamp((p.rep?.[side] ?? 0) + n, -100, 100) }; }
+export function addRep(p, side, n) { if (!SIDES[side]) return; p.rep = { ...p.rep, [side]: clamp(repOf(p, side) + n, -100, 100) }; }
 /** Людина, з якою можна поговорити: мирна, жива й не в бою. */
 export const talkable = (z, p) => z.side && z.state !== 'dead' && z.state !== 'chase' && !foeOf(z, p);
+const faceIn = (z) => (z ? faceOf(z) : null);
 /** Мешканець селища або людина Зони за id. */
-export const folkBy = (world, id) => world.map.folk?.find((q) => q.id === id) ?? world.zombies.find((z) => z.side && z.state !== 'dead' && z.face.id === id)?.face ?? null;
+export const folkBy = (world, id) => world.map.folk?.find((q) => q.id === id) ?? faceIn(world.zombies.find((z) => z.side && z.state !== 'dead' && z.face.id === id));
 
 const mates = (world, z) => world.zombies.filter((q) => q.side === z.side && q.state !== 'dead' && (q === z || (q.squad && q.squad === z.squad)) && Math.hypot(q.x - z.x, q.z - z.z) < PEOPLE.shout);
-const HAIL = { bandit: ['Он іще один ходячий гаманець!', 'Стій! Рюкзак на землю!', 'Мочи його!'], loner: ['Ти сам це почав!', 'Здурів? Стріляй у нього!'], order: ['Порушник! Вогонь!', 'Ціль бачу!'], free: ['Гуртом його, хлопці!', 'Ану, ковток свинцю!'] };
+const HAIL = { bandit: ['Он іще один ходячий гаманець!', 'Стій! Рюкзак на землю!', 'Мочи його!'], loner: ['Ти сам це почав!', 'Здурів? Стріляй у нього!'], order: ['Порушник! Вогонь!', 'Ціль бачу!'], free: ['Гуртом його, хлопці!', 'Ану, ковток свинцю!'],
+  liq: ['Чужий на периметрі!', 'Гасіть його!'], stone: ['Поверни, що взяв!', 'Камінь бачить тебе!', 'Серце не твоє!'], inst: ['Охорона! Сюди!', 'Відійдіть від приладів!'], merid: ['Ціль підтверджено', 'Контракт розірвано'], tuty: ['Люди добрі, стріляють!', 'Геть із двору!'], echo: ['Ти ще не народився...'] };
 /** Загін береться до гравця. */
 function engage(world, z, p) {
   const first = !mates(world, z).some((q) => q.state === 'chase' && q.target === p.id); for (const q of mates(world, z)) if (q.state !== 'chase' || q.target !== p.id) Object.assign(q, { state: 'chase', target: p.id, foe: null, lost: 0, tx: p.x, tz: p.z, ready: 0, aware: 1, cool: world.rng.range(0.3, 1.1) });
@@ -100,20 +135,23 @@ function engage(world, z, p) {
 }
 /** Влучили в людину. by: гравець, інша людина (by.man) або ніхто. */
 export function struckPerson(world, z, by) {
+  if (z.side === 'echo') { z.fade = 1; z.hp = Math.max(1, z.hp); if (by.gear) addRep(by, 'echo', -10); return; } // відлуння розчиняється
   z.load = Math.max(z.load, 0); if (by.gear) { if (!foeOf(z, by)) { z.squad?.foes.add(by.id); addRep(by, z.side, -PEOPLE.hurtRep); if (!z.squad) addRep(by, z.side, -60); } if (z.state !== 'dead') engage(world, z, by); }
   if (z.state !== 'dead') pinned(world, z, 0.35); if (by.gear) return; if (by.man && by.man.state !== 'dead' && z.state !== 'dead' && z.target === null) { z.foe = by.man; z.state = 'chase'; z.lost = 0; }
 }
 /** Загинув: зброя падає поруч, загін пам'ятає втрату, стосунки міняються. */
 export function fallPerson(world, z, by) {
+  const haul = haulOf(z); if (haul) { world.placeLoot(world.make(haul), z.x, z.y + 0.5, z.z); z.squad.group.haul = 0; }
   const G = ITEMS[z.gun], r = world.rng, it = world.make(z.gun, 1, { cond: r.int(28, 70), ammo: Math.min(z.ammo, G.mag) }); if (fed(z.gun)) { it.att.mag ??= world.make(magFor(z.gun)); it.att.mag.ammo = 0; } world.placeLoot(it, z.x - Math.cos(z.yaw) * 0.6, z.y + 0.4, z.z + Math.sin(z.yaw) * 0.6);
   if (z.squad && world.life && !z.squad.group) world.life.fallen.set(z.squad.key, [...(world.life.fallen.get(z.squad.key) ?? []), [z.no, world.time]]);
   for (const p of world.players.values()) for (const t of p.tasks ?? []) if (t.kind === 'clear' && t.squad === z.squad?.key) t.got = Math.min(t.n, (t.got ?? 0) + 1);
-  if (!by.gear) return; deed(world, by, z.side === 'bandit' ? 'bandit' : 'man'); addRep(by, z.side, -PEOPLE.killRep); for (const [k, S] of Object.entries(SIDES)) if (S.foes.includes(z.side)) addRep(by, k, PEOPLE.thankRep);
+  if (!by.gear) return; deed(world, by, z.side === 'bandit' ? 'bandit' : 'man'); deed(world, by, `k_${z.side}`); addRep(by, z.side, -PEOPLE.killRep); for (const [k, S] of Object.entries(SIDES)) if (S.foes.includes(z.side)) addRep(by, k, PEOPLE.thankRep);
 }
+const RICH = { order: [25, 110], free: [25, 110], liq: [20, 90], inst: [30, 120], merid: [60, 220] };
 /** Кишені загиблого: купони, набої до його зброї й те, що носять такі люди. */
 export function fillPerson(world, z) {
-  const r = world.rng, put = (o, it) => { const s = findSpace(o, it); if (s) putInCargo(o, it, s.x, s.y, s.r); }; z.pockets = [6, 3]; z.cargo = []; put(z, world.make('coupon', r.int(...(z.side === 'order' || z.side === 'free' ? [25, 110] : [12, 75])))); put(z, world.make(ITEMS[z.gun].ammo, r.int(4, 16)));
-  const T = { bandit: 'pockets', loner: 'hunter', order: 'soldier', free: 'soldier' }[z.side], roll = (o, n) => { for (let i = 0; i < n; i++) { const l = rollLoot(T, r); put(o, world.make(l.item, l.count, l)); } }; roll(z, r.int(1, 3)); if (z.att.back) roll(z.att.back, r.int(1, 4));
+  const r = world.rng, put = (o, it) => { const s = findSpace(o, it); if (s) putInCargo(o, it, s.x, s.y, s.r); }; z.pockets = [6, 3]; z.cargo = []; put(z, world.make('coupon', r.int(...(RICH[z.side] ?? [12, 75])))); put(z, world.make(ITEMS[z.gun].ammo, r.int(4, 16)));
+  const T = { bandit: 'pockets', loner: 'hunter', order: 'soldier', free: 'soldier', liq: 'soldier', stone: 'hunter', inst: 'medical', merid: 'soldier', tuty: 'kitchen', echo: 'pockets' }[z.side], roll = (o, n) => { for (let i = 0; i < n; i++) { const l = rollLoot(T, r); put(o, world.make(l.item, l.count, l)); } }; roll(z, r.int(1, 3)); if (z.att.back) roll(z.att.back, r.int(1, 4));
 }
 
 // ---------- бій ----------
@@ -152,10 +190,10 @@ export function shoot(world, z, F, d) {
 }
 // ---------- життя ----------
 function wander(world, z, dt) {
-  const r = world.rng, S = z.squad; z.timer -= dt; const pal = [...world.players.values()].find((p) => p.alive && p.vehicle === null && Math.hypot(p.x - z.x, p.z - z.z) < 3.2 && !foeOf(z, p)); if (pal) return { gx: z.x, gz: z.z, speed: 0, face: Math.atan2(-(pal.x - z.x), -(pal.z - z.z)) }; // хтось підійшов поговорити
+  const r = world.rng, S = z.squad; z.timer -= dt; const pal = [...world.players.values()].find((p) => p.alive && p.vehicle === null && Math.hypot(p.x - z.x, p.z - z.z) < (S?.group?.escort ? 1.4 : 3.2) && !foeOf(z, p)); if (pal) return { gx: z.x, gz: z.z, speed: 0, face: Math.atan2(-(pal.x - z.x), -(pal.z - z.z)) }; // хтось підійшов поговорити
   const loot = plunder(world, z, dt); if (loot) return loot; z.low = 0;
   if (S?.group) { // загін зі своєю метою (war.js)
-    const m = march(world, S, z); if (!m.rest) { const l = Math.hypot(m.x - z.x, m.z - z.z), side = m.hurry || z.no === 0 ? 0 : 1.4; const a = Math.atan2(m.x - z.x, m.z - z.z) + Math.PI / 2, w = (z.no % 2 ? 1 : -1) * side; return { gx: m.x + Math.sin(a) * w, gz: m.z + Math.cos(a) * w, speed: l < 1 ? 0 : m.hurry ? 2.9 : 1.65 }; }
+    const m = march(world, S, z); if (!m.rest) { const l = Math.hypot(m.x - z.x, m.z - z.z), side = m.hurry || z.no === 0 ? 0 : 1.4; const a = Math.atan2(m.x - z.x, m.z - z.z) + Math.PI / 2, w = (z.no % 2 ? 1 : -1) * side; return { gx: m.x + Math.sin(a) * w, gz: m.z + Math.cos(a) * w, speed: l < 1 ? 0 : m.hurry ? 2.9 : S.group.escort ? 2.2 : 1.65 }; }
     if (!z.rest || Math.hypot(z.rest.x - m.x, z.rest.z - m.z) > 1) { const a = z.no * 2.2 + S.group.id, d = S.group.goal === 'camp' ? 1.9 : r.range(2, 6); z.rest = { x: m.x, z: m.z, gx: m.x + Math.cos(a) * d, gz: m.z + Math.sin(a) * d }; }
     if (S.group.goal !== 'camp' && z.timer < 0) { z.timer = r.range(5, 14); const a = r.range(0, 6.28), d = r.range(2, 11), x = m.x + Math.cos(a) * d, q = m.z + Math.sin(a) * d; if (roomy(world, x, q)) { z.rest.gx = x; z.rest.gz = q; } }
     const l = Math.hypot(z.rest.gx - z.x, z.rest.gz - z.z), fire = S.group.goal === 'camp' && S.group.fire; if (l < 0.9 && fire) z.low = 1; return { gx: z.rest.gx, gz: z.rest.gz, speed: l > 0.9 ? 1.3 : 0, face: l > 0.9 ? undefined : Math.atan2(-(m.x - z.x), -(m.z - z.z)) };

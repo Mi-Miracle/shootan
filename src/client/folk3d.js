@@ -143,8 +143,10 @@ Object.assign(Folk.prototype, { aim: Driver.prototype.aim, reach: Driver.prototy
 export class Man extends Folk {
   constructor(z) {
     const f = z.face, M = z.mate, o = M ? { id: f.id, kind: 'man', name: f.name, man: z, look: M?.p.she ? { she: 1, tress: 'bob', face: z.id % 3, hair: HAIR[z.id % 3], wear: '' } : { face: z.id % 3, hair: HAIR[z.id % 3], wear: '' }, gear: M.p.gear, gun: M.gun, get x() { return z.x; }, get y() { return z.y; }, get z() { return z.z; }, get yaw() { return z.yaw; } } : { id: f.id, kind: 'man', name: f.name, man: z, look: z.she ? { ...outfit(z.side, z.look), she: 1, hair: HERS[z.id % HERS.length], tress: TRESS[z.id % TRESS.length] } : outfit(z.side, z.look), gun: { item: z.gun, uid: 0, ammo: 5, att: fed(z.gun) ? { mag: { item: magFor(z.gun), ammo: 5, att: {} } } : {} }, get x() { return z.x; }, get y() { return z.y; }, get z() { return z.z; }, get yaw() { return z.yaw; } };
-    super(o); this.z = z; this.phase = z.id; this.wear = worn(z); this.fat = 0; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.way = 1;
+    super(o); this.z = z; this.phase = z.id; this.wear = worn(z); this.fat = 0; this.tilt = ((z.id * 7) % 10) / 10 - 0.5; this.way = 1; if (z.side === 'echo') this.fade();
   }
+  /** Відлунята: напівпривиди, крізь них видно, зброї в руках немає. */
+  fade() { const made = new Map(), thin = (m) => { if (!made.has(m)) { const q = m.clone(); Object.assign(q, { transparent: true, opacity: 0.42, depthWrite: true, onBeforeCompile: m.onBeforeCompile, customProgramCacheKey: m.customProgramCacheKey }); q.emissive?.set('#5f86a8'); if (q.emissiveIntensity !== undefined) q.emissiveIntensity = 0.55; made.set(m, q); } return made.get(m); }; this.root.traverse((o) => { if (o.material) { o.material = Array.isArray(o.material) ? o.material.map(thin) : thin(o.material); o.castShadow = false; } }); if (this.gun) this.gun.visible = false; }
   update(me, S, dt, t) {
     const z = this.z, P = this.root.position, b = this.h.b, q = Math.min(1, dt * 18); if (Math.hypot(z.x - P.x, z.z - P.z) > 4) P.set(z.x, z.y, z.z); else P.set(P.x + (z.x - P.x) * q, P.y + (z.y - P.y) * q, P.z + (z.z - P.z) * q);
     if (z.state === 'dead') { this.gun.visible = false; this.root.rotation.y = this.yaw; if (this.h.lids) this.h.lids.visible = true; return Body.prototype.stride.call(this, z, dt, t); }

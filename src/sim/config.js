@@ -79,7 +79,7 @@ export const MUTANT = { leap: [14, 22], psyRange: 26, psy: 4.5, cloud: 4.2, clou
 export const RAD = { gamma: 0.7, settle: 1.15, dustDose: 0.34, dustFade: 0.02, rain: 0.45, wade: 2.2, breath: 0.95, innerDose: 0.36, innerFade: 0.035, bind: 0.75, dirtyHands: 0.07, water: 60, weakAt: 30, drop: 1.5, cell: [175, 300], chance: [0.34, 0.2], spot: [8, 22], trail: [4600, 420, 0.24], aura: 8 };
 // Мутовані звірі (beasts.js). keen: у скільки разів далі сліпий чує кроки; rage: як лютує, коли здоров'я менше rageAt; plate: що лишається від удару в лоб; shell: що лишається від удару в панцир, soft: у роззявлену пащу; wind, ram, gasp: секунд рикає, мчить, хапає повітря; голки: здалеку, як часто, швидкість, удар; odds: шанс стада на гарячій ділянці й деінде; isle: скільки гуртів на острові
 export const BEAST = { keen: 3, rage: 1.3, rageAt: 0.45, plate: 0.35, shell: 0.28, soft: 1.5, wind: 0.75, ram: 1.7, gasp: 2.4, ramEvery: [1.5, 3], quillFar: 17, quillEvery: [2.2, 3.6], quillSpeed: 19, quill: [5, 9], odds: [0.7, 0.05], isle: 3 };
-// Випадкові події (happenings.js). first, every: секунд до першої й між подіями; far, close: за скільки метрів від гравця; haven, home: не ближче до безпечних зон і домів; hours: ігрових годин до прибирання; relic: шанс артефакту в супутнику; thanks: повага бродяг за порятунок
+// Випадкові події (happenings.js). first, every: секунд до першої й між подіями; far, close: за скільки метрів від гравця; haven, home: не ближче до безпечних зон і домів; hours: ігрових годин до прибирання; relic: шанс артефакту в супутнику; thanks: повага Ріфтерів за порятунок
 export const HAPPEN = { first: [260, 460], every: [420, 840], far: [150, 300], close: [95, 130], haven: 190, home: 170, hours: 11, relic: 0.35, thanks: 12 };
 // Навички (skills.js). base, curve: досвід на рівень l це base × l^curve; keep: частка після смерті; gain: найбільший вплив на десятому рівні; xp: скільки дає одна справа; sneakBy: як близько має бути ворог
 export const SKILL = { base: 16, curve: 1.8, keep: 0.65, sneakBy: 24, gain: { spread: 0.65, kick: 0.6, reload: 0.5, jam: 0.8, wrench: 0.6, care: 1, craft: 0.5, medic: 0.6, last: 1, mend: 30, seen: 0.5, step: 0.65, stab: 2,
@@ -237,7 +237,7 @@ export const TASKS = { most: 5, hours: 72, daily: 3 };
 /** Безпечні зони: охорона стріляє по зомбі за reach метрів, хибить кожен третій раз; push: на скільки метрів углиб межа ще відпихає зомбі. */
 /** Пост на КПП: за скільки метрів попереджають і де вже червона межа, скільки секунд на роздуми, як часто перевіряють, стрільба вартових, час ходу стулки й стріли. */
 export const POST = { warn: 32, red: 17, near: 15, grace: 7, leave: 45, again: 14, every: 0.2, reach: 62, aim: [0.8, 1.7], hit: 0.5, damage: [15, 26], gate: 4.5, boom: 1.6 };
-export const HAVEN = { reach: 52, rim: 20, aim: [0.7, 1.5], hit: 0.66, damage: 60, push: 4, scold: 2.5, seen: 230, bank: [10, 7] };
+export const HAVEN = { reach: 52, rim: 20, aim: [0.7, 1.5], hit: 0.66, damage: 60, push: 4, scold: 2.5, seen: 230, bank: [10, 7], vault: [10, 12] };
 /**
  * Торгівля в купонах. sell: яку частку ціни дає торговець, buy: скільки просить; [для новачка, для свого]. trust: на скільки купонів наторгувати, щоб стати своїм.
  * want: у скільки разів дорожче беруть те, що сьогодні потрібне. Після будь-яких змін продаж має лишатися дешевшим за купівлю (є тест).
@@ -252,7 +252,11 @@ export const SEATS = { time: 0.95, jump: 0.5, coast: 14, pace: 0.6 }; // jump: �
  * meet: на якій відстані вороги далеко від гравців сходяться в бій; every: секунд між кроками далекого життя; trip: метрів, як далеко зазвичай ходять; raid: шанс, що вільний загін піде брати табір; grow: ігрових годин на одного новобранця;
  * wait: ігрових годин, скільки порожній табір чекає господаря; look: скільки місць оглядає людина, шукаючи укриття; join: яке ставлення треба, щоб узяли до загону; pay: купонів на день своєму, ranks: за скільки спільних справ росте звання.
  */
-export const WAR = { groups: { loner: 34, bandit: 24, order: 20, free: 20 }, size: { loner: [1, 3], bandit: [2, 4], order: [3, 5], free: [2, 5] }, pace: 1.7, show: 210, hide: 330, meet: 90, every: 1, trip: 4200, raid: 0.16, grow: 5, wait: 3, look: 22, news: 14, join: 30, pay: [60, 110, 180, 280], ranks: [0, 8, 24, 60] };
+export const WAR = { groups: { loner: 24, bandit: 15, order: 13, free: 10, liq: 11, inst: 6, merid: 8, stone: 5, tuty: 6 }, size: { loner: [1, 3], bandit: [2, 4], order: [3, 5], free: [2, 5], liq: [3, 5], inst: [2, 3], merid: [3, 4], stone: [2, 4], tuty: [2, 3] }, pace: 1.7, show: 210, hide: 330, meet: 90, every: 1, trip: 4200, raid: 0.16, grow: 5, wait: 3, look: 22, news: 14, quit: -40, pay: [60, 110, 170, 240, 320], ranks: [0, 5, 15, 35, 70], vault: 1, off: 0.9, bonus: 0.12 };
+/** Цілі загонів за лором (aims.js). far, near: з якої відстані сходяться до Розлому; sealAfter: ігрових годин після появи, коли Ліквідатори беруться його закрити; seal: скільки годин стоять; dive: скільки Ріфтери всередині; lost: шанс не повернутись одному; scent: звідки Діти Каменя чують Серце. */
+export const AIMS = { far: 9000, near: 4500, sealAfter: 30, seal: 0.35, dive: [1.5, 3.5], lost: 0.3, scent: 2500 };
+/** Завдання фракцій біля Розлому й супровід. ring: як близько стояти до порталу; foes: за скільки секунд приходять чужі й скільки їх; escort: [найближча, найдальша] точка, lag: як далеко можна відстати. rival: скільки довіри губиться у ворогів за кожну справу, floor: нижче якої вона без вступу не падає. */
+export const DUTY = { ring: 15, foesAt: 12, foes: [3, 4], escort: [250, 1100], lag: 40, rival: 3, floor: -15, heartRep: 18 };
 
 /* Підземні лабораторії й ЧАЕС (labplan.js, labs.js). back: ігрових годин, за скільки споруду знову заселено; power: скільки тримається струм; hum, doorNoise: на скільки метрів чути генератор і двері;
    red: яскравість аварійного світла без струму. */

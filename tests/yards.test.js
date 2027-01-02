@@ -11,7 +11,7 @@ const run = (w, sec, f) => { for (let i = 0; i < sec * 60; i++) { f?.(); w.step(
 const face = (p, o, y = 0.6) => { p.x = o.x + 1.1; p.z = o.z; p.yaw = Math.PI / 2; p.pitch = Math.atan2(y - 1.6, 1.1); };
 
 test('Кожен табір має господарство на рівному місці, а звірі не виходять із загороди', () => {
-  const l = map.plan.structs.filter((s) => s.type === 'yard'); assert.equal(l.length, SQUADS.length, SQUADS.filter((s) => !l.some((q) => q.opt.key === s.key)).map((s) => s.key).join());
+  const l = map.plan.structs.filter((s) => s.type === 'yard'), own = SQUADS.filter((s) => !s.late || s.yard); assert.equal(l.length, own.length, own.filter((s) => !l.some((q) => q.opt.key === s.key)).map((s) => s.key).join());
   const [w, p] = fresh('sklad'); run(w, 12, () => { w.zombies = w.zombies.filter((z) => z.side); p.cheat.ghost = true; }); const B = yardOf(w, 'sklad'), pets = w.animals.filter((a) => a.pen === 'sklad'), Y = w.yards.sklad; assert.equal(pets.length, Y.hen + Y.goat); assert.ok(Y.goat > 0 && Y.hen > 2);
   for (const a of pets) assert.ok(a.x > B.pen.minX && a.x < B.pen.maxX && a.z > B.pen.minZ && a.z < B.pen.maxZ && Math.abs(a.y - B.y) < 1.2, `${a.type} ${a.y - B.y}`);
 });

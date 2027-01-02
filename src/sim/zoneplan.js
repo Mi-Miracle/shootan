@@ -9,6 +9,7 @@ import { HAVENS } from './haven.js';
 import { placeMines } from './trapdata.js';
 import { placeSunk } from './sunk.js';
 import { placeTunnels } from './tunnels.js';
+import { placeOutposts } from './outposts.js';
 import { placeYards } from './yard.js';
 import { placeHalts } from './halts.js';
 import { placeLabs } from './labplan.js';
@@ -164,5 +165,6 @@ export function makePlan(cfg, roads, terrain) {
   // За периметром: дороги, великий паркан, бази. Усе після решти, щоб стара мапа не зсунулася
   for (const r of outerRoads()) { roads.push(r); for (let i = 1; i < r.pts.length; i++) roadIn(r.pts[i - 1], r.pts[i], r.w); }
   const P = { mines, structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, rings, onRoad, taken, roads }; placePerimeter({ add, fence, prop, car, pad, hall }, P, terrain); placeBases({ add, street, pad, prop, car, ring, hall }, ZONE_PLACES, P, terrain);
+  placeOutposts({ add, onRoad, taken }, terrain); placeYards({ add, onRoad, taken }, terrain, true); // бази фракцій
   return { mines, structs: S, pads, fences, props, wires, wells, pumps, cars, wrecks, rings, onRoad, taken };
 }

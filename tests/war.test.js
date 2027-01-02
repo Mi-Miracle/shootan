@@ -4,7 +4,8 @@ import { World } from '../src/sim/world.js';
 import { ZoneMap } from '../src/sim/zone.js';
 import { TICK, WAR } from '../src/sim/config.js';
 import { BOSSES, SIDES, SQUADS, folkBy, muster } from '../src/sim/people.js';
-import { atlasOf, campOf, dispatch, garrison, rankOf, rumour, stepWar, take } from '../src/sim/war.js';
+import { atlasOf, campOf, dispatch, garrison, rumour, stepWar, take } from '../src/sim/war.js';
+import { rankOf } from '../src/sim/union.js';
 import { offers } from '../src/sim/tasks.js';
 import { broadcast } from '../src/sim/radio.js';
 
@@ -27,7 +28,7 @@ test('Війна: загін штурмує табір на очах і займ
 });
 test('Війна: вступ, платня, звання, спільний штурм і чутки', () => {
   const b = BOSSES.find((q) => q.side === 'order'), [w, p] = fresh(b.x, b.z); for (let i = 0; i < 60; i++) w.step(TICK); if (!folkBy(w, b.id)) muster(w, SQUADS.find((q) => q.boss?.id === b.id), 0); const f = folkBy(w, b.id); assert.ok(f, 'ватажка немає на місці'); Object.assign(p, { x: f.x + 1, z: f.z, y: f.y, cheat: { god: true } }); const act = (a) => w.action('a', { type: 'union', with: b.id, ...a });
-  act({ do: 'join' }); assert.equal(p.union, null); p.rep = { order: 60 }; act({ do: 'join' }); assert.equal(p.union.side, 'order'); assert.ok(p.rep.free < 0); act({ do: 'pay' }); assert.ok(![...Object.values(p.gear)].some((i) => i?.item === 'coupon')); w.time += 24; act({ do: 'pay' }); assert.equal(p.union.paid, Math.floor(w.time / 24));
-  const t = offers(w, p, f).find((q) => q.kind === 'raid'); assert.ok(t); assert.ok(SIDES.order.foes.includes(campOf(w, t.squad).side)); const n = w.war.groups.length; w.action('a', { type: 'task', do: 'take', with: b.id, id: t.id }); assert.equal(w.war.groups.length, n + 1); take(w, t.squad, 'order', 3); assert.equal(p.tasks.find((q) => q.id === t.id).got, 1); w.action('a', { type: 'task', do: 'finish', with: b.id, id: t.id }); assert.equal(p.union.done, 1); p.union.done = 99; assert.equal(rankOf(p), 3);
+  act({ do: 'join' }); assert.equal(p.union, null); p.rep = { order: 60 }; p.intro = { order: 1 }; act({ do: 'join' }); assert.equal(p.union.side, 'order'); assert.ok(p.rep.free < 0); act({ do: 'pay' }); assert.ok(![...Object.values(p.gear)].some((i) => i?.item === 'coupon')); w.time += 24; act({ do: 'pay' }); assert.equal(p.union.paid, Math.floor(w.time / 24));
+  const t = offers(w, p, f).find((q) => q.kind === 'raid'); assert.ok(t); assert.ok(SIDES.order.foes.includes(campOf(w, t.squad).side)); const n = w.war.groups.length; w.action('a', { type: 'task', do: 'take', with: b.id, id: t.id }); assert.equal(w.war.groups.length, n + 1); take(w, t.squad, 'order', 3); assert.equal(p.tasks.find((q) => q.id === t.id).got, 1); w.action('a', { type: 'task', do: 'finish', with: b.id, id: t.id }); assert.equal(p.union.done, 1); p.union.done = 99; assert.equal(rankOf(p), 4);
   let heard = 0; for (let i = 0; i < 30; i++) if (rumour(w, p)) heard++; assert.ok(heard > 10); assert.ok(broadcast(w, p, 'stalkers')); assert.ok(garrison(w, SQUADS.find((q) => q.key === t.squad)) > 0); act({ do: 'leave' }); assert.equal(p.union, null);
 });

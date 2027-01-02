@@ -16,7 +16,7 @@ import { wornStats } from './wear.js';
  * Перший канал порожній: на ньому перемовляються гравці. Чути одне одного можна на будь-якій спільній частоті (src/net/voice.js).
  */
 export const STATIONS = {
-  weather: { f: 1443, name: 'Метеостанція' }, army: { f: 1451, name: 'Військові' }, stalkers: { f: 1458, name: 'Бродяги (Сталкери)' },
+  weather: { f: 1443, name: 'Метеостанція' }, army: { f: 1451, name: 'Військові' }, stalkers: { f: 1458, name: 'Ріфтери' },
   rescue: { f: 1465, name: 'Рятувальники' }, numbers: { f: 1472, name: 'Числова станція' }, trade: { f: 1446, name: 'Торгова хвиля' },
 };
 export const TALK = 1440;

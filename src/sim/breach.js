@@ -1,4 +1,4 @@
-import { CORE, GATE, POCKET, at, inPocket, isPocket } from './breachdata.js';
+import { CORE, GATE, HEART, POCKET, at, inPocket, isPocket } from './breachdata.js';
 import { BREACH } from './config.js';
 import { beyond } from './geography.js';
 import { HAVENS, havenAt } from './haven.js';
@@ -14,7 +14,7 @@ import { clamp } from './rng.js';
  * У світі одне Серце: річ frostheart з полем breach (номер Розлому). Хто винесе її крізь портал, той закриває Розлом: решта має BREACH.close секунд, тоді світ викидає всіх і все назовні.
  * Працює лише на сервері (в одиночній грі це та сама програма); гравцеві онлайн стан іде полем breach із WHOLE, перехід подією breach.
  */
-export const HEART = 'frostheart';
+export { HEART };
 const TAU = Math.PI * 2;
 /** Куди виводить портал: перед ним, обличчям від нього. inner: зворотний портал у світі Розлому. */
 function exitOf(world, inner, k = 0) {
@@ -40,7 +40,7 @@ function findSite(world, from, [lo, hi]) {
 /** Відкриває новий Розлом. site: точне місце (чит-меню, тести). */
 export function openBreach(world, site = null) {
   if (!world.life) return null; const was = world.breach, first = !was, ps = [...world.players.values()].filter((p) => p.alive && !inPocket(p.x)), from = first || !ps.length ? HAVENS[0].start : world.rng.pick(ps), s = site ?? findSite(world, Array.isArray(from) ? { x: from[0], z: from[1] } : from, first ? BREACH.first : BREACH.next); if (!s) return null;
-  if (was && was.phase !== 'shut') shut(world); const n = (was?.n ?? 0) + 1; world.breach = { n, phase: 'open', x: s.x, y: s.y ?? world.map.terrain.height(s.x, s.z), z: s.z, yaw: s.yaw ?? 0, t: 0, heart: false, next: 0 }; world.map.pocket = n;
+  if (was && was.phase !== 'shut') shut(world); const n = (was?.n ?? 0) + 1; world.breach = { n, phase: 'open', x: s.x, y: s.y ?? world.map.terrain.height(s.x, s.z), z: s.z, yaw: s.yaw ?? 0, t: 0, heart: false, next: 0, at: world.time }; world.map.pocket = n;
   world.emit({ type: 'breach', do: 'open', x: s.x, y: world.breach.y, z: s.z, far: true }); for (const p of world.players.values()) world.say(p, 'Десь у Зоні розійшлося повітря: відкрився Розлом. Місце видно на мапі'); sos(world, 'Усім, хто чує. Прилади бачать Розлом, за ним чужий холод. Місце передаємо на мапи. Без теплого одягу туди не ходіть'); return world.breach;
 }
 
@@ -62,9 +62,9 @@ function heartLives(world) {
   return [...world.loot.values()].some((l) => within(l.it, t)) || [...world.players.values(), ...world.away.values()].some((p) => [...allItems(p)].some(t)) || world.zombies.some(any) || [...world.boxes.values()].some(any) || world.vehicles.some(any) || world.rides.some(any);
 }
 /** Серце винесли: світ почав розвалюватись. */
-function closing(world) {
+function closing(world, text = null) {
   const b = world.breach, inside = [...world.players.values()].filter((p) => p.alive && inPocket(p.x)); Object.assign(b, { phase: 'closing', t: inside.length ? BREACH.close : BREACH.calm }); world.emit({ type: 'breach', do: 'closing', x: b.x, y: b.y, z: b.z, far: true });
-  for (const p of world.players.values()) world.say(p, inPocket(p.x) ? `Серце винесли, і світ тріщить. Є ${BREACH.close} секунд, щоб вийти` : 'Серце забрали. Розлом закривається');
+  for (const p of world.players.values()) world.say(p, inPocket(p.x) ? `${text ? 'Розлом закривають ззовні' : 'Серце винесли, і світ тріщить'}. Є ${BREACH.close} секунд, щоб вийти` : text ?? 'Серце забрали. Розлом закривається');
 }
 /** Світ зник: усе, що в ньому лишалося, опиняється там, де був портал. */
 function shut(world) {
@@ -83,6 +83,7 @@ export function expel(world, p) { if (!inPocket(p.x) || !world.breach) return; c
 export function stepBreach(world, dt) {
   if (!world.life || world.replica) return; const b = world.breach;
   if (!b) { if (world.players.size && (world.breachIn = (world.breachIn ?? BREACH.wait) - dt) < 0) { world.breachIn = 20; openBreach(world); } return; }
+  if (b.phase === 'open' && b.end) { closing(world, b.end); delete b.end; } // b.end: хтось закрив його ззовні (Ліквідатори в aims.js, завдання seal у tasks.js)
   if (b.phase === 'shut') { if (world.storm.n >= b.next && world.players.size && (world.breachIn = (world.breachIn ?? 0) - dt) < 0) { world.breachIn = 20; openBreach(world); } return; }
   const g = gateNear(world, POCKET.x), low = Math.ceil(b.t);
   for (const p of world.players.values()) {

@@ -6,6 +6,7 @@ import { clamp, hash2, lerp, noise2, smoothstep } from './rng.js';
  * а онлайн ті, хто зайшов, і ті, хто лишився, не бачать і не чують одні одних.
  * Ділянка кишені: POCKET.ci + номер Розлому × 16 + 0..3, тож у кожного нового Розлому свої номери речей.
  */
+export const HEART = 'frostheart';
 export const POCKET = { x: 16128, z: 0, half: 256, edge: 13000, ci: 20000, R: 148 };
 /** Повітря у світі Розлому: ані вітру, ані снігопаду, сніг лежить усюди. Для екрана: що бачить і чує той, хто в точці x. */
 const STILL = { rain: 0, snowing: 0, fog: 0, wind: 0, snow: 1, film: 0, mud: 0 };

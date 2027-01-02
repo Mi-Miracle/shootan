@@ -86,7 +86,7 @@ export const WEARABLES = {
   camohoodie: W('Камуфляжне худі', 'body', 0, [3, 2], { cargo: [6, 2], armor: 0.03, warm: 4.5, hide: 0.05, hp: 60, cloth: true,from: { hunt: 4, civ: 2 } }),
   policejacket: W('Поліцейська куртка', 'body', 1, [3, 3], { cargo: [6, 3], armor: 0.07, warm: 6, dry: 0.5, hp: 95, cloth: true,from: { mil: 2.5 }, att: ['lining', 'patch'] }),
   firecoat: W('Бойовка пожежника', 'body', 0, [4, 3], { cargo: [6, 4], armor: 0.12, warm: 9, dry: 0.95, air: 0.08, seal: 0.6, set: 'fire', hide: -0.08, slow: 0.02, hp: 190,from: { work: 1.5, med: 1.5 } }),
-  stalkercoat: W('Плащ бродяги (сталкера)', 'body', 2, [3, 3], { cargo: [9, 4], armor: 0.1, warm: 7, dry: 0.9, air: 0.12, seal: 0.6, set: 'rover', hide: 0.08, hp: 130, cloth: true,from: { hunt: 1, tac: 2, mil: 0.5 }, att: ['lining', 'elbow', 'patch', 'soft'] }),
+  stalkercoat: W('Плащ шукача', 'body', 2, [3, 3], { cargo: [9, 4], armor: 0.1, warm: 7, dry: 0.9, air: 0.12, seal: 0.6, set: 'rover', hide: 0.08, hp: 130, cloth: true,from: { hunt: 1, tac: 2, mil: 0.5 }, att: ['lining', 'elbow', 'patch', 'soft'] }),
   // ---------- жилети ----------
   hivis: W('Сигнальний жилет', 'vest', 0, [2, 2], { cargo: [3, 1], armor: 0.01, hide: -0.25, hp: 30, cloth: true,from: { work: 6 } }),
   fishvest: W('Рибальський жилет', 'vest', 0, [3, 2], { cargo: [8, 2], armor: 0.02, warm: 1, hp: 50, cloth: true,from: { hunt: 5, civ: 1.5 } }),
@@ -138,7 +138,7 @@ export const WEARABLES = {
   skipants: W('Лижні штани', 'legs', 0, [3, 2], { cargo: [5, 2], armor: 0.04, warm: 8, dry: 0.8, hp: 70, cloth: true,from: { civ: 2, hunt: 1 } }),
   policepants: W('Поліцейські штани', 'legs', 1, [2, 3], { cargo: [6, 3], armor: 0.05, warm: 3.5, dry: 0.2, hp: 90, cloth: true,from: { mil: 2.5 }, att: ['knee', 'lining'] }),
   firepants: W('Штани пожежника', 'legs', 0, [3, 3], { cargo: [6, 3], armor: 0.09, warm: 6, dry: 0.95, seal: 0.6, set: 'fire', hide: -0.04, hp: 170,from: { work: 1.5, med: 1 } }),
-  stalkerpants: W('Штани бродяги (сталкера)', 'legs', 2, [2, 3], { cargo: [8, 4], armor: 0.07, warm: 4.5, dry: 0.6, air: 0.05, seal: 0.55, set: 'rover', hide: 0.05, hp: 130, cloth: true,from: { hunt: 1, tac: 2, mil: 0.5 }, att: ['knee', 'lining', 'pouch1', 'side'] }),
+  stalkerpants: W('Штани шукача', 'legs', 2, [2, 3], { cargo: [8, 4], armor: 0.07, warm: 4.5, dry: 0.6, air: 0.05, seal: 0.55, set: 'rover', hide: 0.05, hp: 130, cloth: true,from: { hunt: 1, tac: 2, mil: 0.5 }, att: ['knee', 'lining', 'pouch1', 'side'] }),
   // ---------- взуття ----------
   flippers: W('Ласти', 'feet', 0, [2, 2], { fins: 1.8, slow: 0.16, quiet: 1.35, dry: 0.3, hp: 40 }),
   shoes: W('Туфлі', 'feet', 0, [2, 1], { armor: 0.005, warm: 0.5, quiet: 1.1, hp: 30, from: { civ: 4, med: 4 } }),

@@ -7,7 +7,7 @@ import { ease } from './skills.js';
 import { inside } from './fluids.js';
 import { pushFromCar } from './vehicles.js';
 import { trailerWord, useTrailer } from './tow.js';
-import { fresh, leaveHeli, rideHeli } from './heli.js';
+import { fresh, leaveHeli, rideHeli, sealed } from './heli.js';
 import { carsOf, looseCargo, seatAt, trainGap, trainTrouble, trainWord } from './railway.js';
 
 /*
@@ -115,4 +115,4 @@ export function stepRides(world) { for (const r of world.rides) for (const [s, i
 /** Поїзди, чий вантаж ніхто не стереже. */
 const wrecks = (world, p) => (world.trains ?? []).filter((t) => looseCargo(t) && t.cargo && Math.abs(t.x - p.x) < 40 && Math.abs(t.z - p.z) < 40 && trainGap(world.map, t, p) < 1.6);
 export const nearbyRides = (world, p) => [...wrecks(world, p), ...nearRides(world, p)];
-const nearRides = (world, p) => world.rides.filter((r) => Math.abs(r.x - p.x) < 10 && Math.abs(r.z - p.z) < 10 && (p.ride?.uid === r.uid || p.on?.uid === r.uid || Math.hypot(r.x - p.x, r.z - p.z) < (RIDES[r.kind].boat ? 3.4 : r.kind === 'trailer' || r.kind === 'heli' ? 2.8 : r.kind === 'carrier' ? 3.3 : r.kind === 'gunship' ? 4 : r.kind === 'hauler' ? 5 : 2.2)));
+const nearRides = (world, p) => world.rides.filter((r) => !sealed(r) && Math.abs(r.x - p.x) < 10 && Math.abs(r.z - p.z) < 10 && (p.ride?.uid === r.uid || p.on?.uid === r.uid || Math.hypot(r.x - p.x, r.z - p.z) < (RIDES[r.kind].boat ? 3.4 : r.kind === 'trailer' || r.kind === 'heli' ? 2.8 : r.kind === 'carrier' ? 3.3 : r.kind === 'gunship' ? 4 : r.kind === 'hauler' ? 5 : 2.2)));

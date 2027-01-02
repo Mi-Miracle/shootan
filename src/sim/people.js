@@ -65,17 +65,17 @@ const NAMES = {
 };
 /** Постійні табори. boss: ватажок угруповання, він дає завдання. */
 export const SQUADS = [
-  { key: 'atp', side: 'loner', x: 984, z: 9360, n: 6, name: 'Автобаза', boss: { id: 'renata', name: 'Рената Стрибунка', she: 1 } }, { key: 'junk', side: 'bandit', x: 1990, z: 5270, n: 5, name: 'Брухтовище' }, { key: 'darkv', side: 'bandit', x: 6388, z: -3230, n: 6, name: 'Тінистий яр', boss: { id: 'kruk', name: 'Старий Крук' } }, { key: 'ferma', side: 'bandit', x: 3000, z: 7350, n: 4, name: 'Стара ферма' }, { key: 'dump', side: 'bandit', x: -11250, z: -4930, n: 4, name: 'Звалище техніки' },
-  { key: 'sklad', side: 'order', x: -2504, z: 1420, n: 6, name: 'Військові комори', boss: { id: 'kremin', name: 'Полковник Кремінь' } }, { key: 'lelivpost', side: 'order', x: -215, z: 268, n: 3, name: 'КПП «Лелів»' }, { key: 'agro', side: 'order', x: -4636, z: -270, n: 4, name: 'НДІ «Агросвіт»' },
+  { key: 'atp', side: 'loner', x: 952, z: 9410, seat: 2, old: [984, 9360], n: 8, name: 'Автобаза', boss: { id: 'renata', name: 'Рената Стрибунка', she: 1 } }, { key: 'junk', side: 'bandit', x: 1990, z: 5270, n: 5, name: 'Брухтовище' }, { key: 'darkv', side: 'bandit', x: 6457, z: -3259, seat: 3, old: [6388, -3230], n: 8, name: 'Тінистий яр', boss: { id: 'kruk', name: 'Старий Крук' } }, { key: 'ferma', side: 'bandit', x: 3000, z: 7350, n: 4, name: 'Стара ферма' }, { key: 'dump', side: 'bandit', x: -11250, z: -4930, n: 4, name: 'Звалище техніки' },
+  { key: 'sklad', side: 'order', x: -2517, z: 1361, seat: 0, old: [-2504, 1420], n: 8, name: 'Військові комори', boss: { id: 'kremin', name: 'Полковник Кремінь' } }, { key: 'lelivpost', side: 'order', x: -215, z: 268, n: 3, name: 'КПП «Лелів»' }, { key: 'agro', side: 'order', x: -4636, z: -270, n: 4, name: 'НДІ «Агросвіт»' },
   { key: 'rostok', side: 'liq', x: 2744, z: 1916, n: 6, name: 'Завод «Паросток»' }, { key: 'jup', side: 'free', x: -9824, z: 2924, n: 4, name: 'Завод «Сатурн»' },
-  { key: 'zaton', side: 'loner', x: 454, z: -3986, n: 4, name: 'Стара заводь' }, { key: 'yantar', side: 'inst', x: -8596, z: -2582, n: 3, name: 'Бурштинове' }, { key: 'lisny', side: 'free', x: -3350, z: 5650, n: 6, name: 'Лісництво', boss: { id: 'vykhor', name: 'Отаман Вихор' } },
-  // late: додані з фракціями; господарство мають лише ті, де є yard
-  { key: 'pozh', side: 'liq', x: 5220, z: 5392, n: 6, name: 'Пожежна частина', late: true, boss: { id: 'hrim', name: 'Начальник зміни Грім' } }, { key: 'chb2', side: 'inst', x: -5500, z: 1850, n: 5, name: 'Чорнобиль-2', late: true, boss: { id: 'ostap', name: 'Професор Остапчук' } },
-  { key: 'misia', side: 'merid', x: -6470, z: -8840, n: 6, name: 'Місія «Меридіана»', late: true, boss: { id: 'vald', name: 'Координаторка Вальд', she: 1 } }, { key: 'cherevach', side: 'tuty', x: -700, z: 11050, n: 5, name: 'Черевач', late: true, yard: true, boss: { id: 'yavdokha', name: 'Баба Явдоха', she: 1 } },
+  { key: 'zaton', side: 'loner', x: 454, z: -3986, n: 4, name: 'Стара заводь' }, { key: 'yantar', side: 'inst', x: -8596, z: -2582, n: 3, name: 'Бурштинове' }, { key: 'lisny', side: 'free', x: -3407, z: 5632, seat: 1, old: [-3350, 5650], n: 8, name: 'Лісництво', boss: { id: 'vykhor', name: 'Отаман Вихор' } },
+  // late: додані з фракціями; господарство мають лише ті, де є yard. seat: куди дивиться брама великої бази (strongholds.js), old: де табір стояв до неї
+  { key: 'pozh', side: 'liq', x: 5230, z: 5466, seat: 2, old: [5220, 5392], n: 8, name: 'Пожежна частина', late: true, boss: { id: 'hrim', name: 'Начальник зміни Грім' } }, { key: 'chb2', side: 'inst', x: -5454, z: 1909, seat: 2, old: [-5500, 1850], n: 7, name: 'Чорнобиль-2', late: true, boss: { id: 'ostap', name: 'Професор Остапчук' } },
+  { key: 'misia', side: 'merid', x: -6430, z: -8920, seat: 0, old: [-6470, -8840], n: 8, name: 'Місія «Меридіана»', late: true, boss: { id: 'vald', name: 'Координаторка Вальд', she: 1 } }, { key: 'cherevach', side: 'tuty', x: -729, z: 10981, seat: 0, old: [-700, 11050], n: 7, name: 'Черевач', late: true, yard: true, boss: { id: 'yavdokha', name: 'Баба Явдоха', she: 1 } },
   { key: 'zalis', side: 'tuty', x: 1500, z: 7700, n: 3, name: 'Залісся', late: true, yard: true }, { key: 'parysh', side: 'merid', x: 10600, z: 2560, n: 4, name: 'Паришів', late: true }, { key: 'korohod', side: 'free', x: -9140, z: 6500, n: 4, name: 'Корогод', late: true }, { key: 'zymov', side: 'liq', x: 2300, z: -10600, n: 4, name: 'Зимовище', late: true },
 ];
 /** Схованка Дітей Каменя: хатина чи хутір, після кожної заграви інші. Знає про неї лише той, хто дійшов, або свій. */
-const LAIRS = ZONE_PLACES.filter((q) => ['farm', 'cabin', 'forester', 'camp'].includes(q.kind) && !q.haven && q.z < 7500 && !SQUADS.some((s) => Math.hypot(s.x - q.x, s.z - q.z) < 500));
+const LAIRS = ZONE_PLACES.filter((q) => ['farm', 'cabin', 'forester', 'camp'].includes(q.kind) && !q.haven && q.z < 7500 && !SQUADS.some((s) => Math.hypot((s.old?.[0] ?? s.x) - q.x, (s.old?.[1] ?? s.z) - q.z) < 500));
 export function lairOf(world) { const n = world.storm?.n ?? 0, q = LAIRS[Math.floor(hash2(n, 77, 913) * LAIRS.length)]; return { key: `stone.${n}`, side: 'stone', x: q.x + 9, z: q.z + 9, n: 6, name: 'Схованка Дітей Каменя', boss: { id: 'starets', name: 'Старець Кряж' } }; }
 /** Де зараз база фракції (null: бази немає). */
 export const baseOf = (world, side) => (side === 'stone' ? lairOf(world) : SQUADS.find((s) => s.key === FACTIONS[side].base) ?? null);
@@ -108,6 +108,10 @@ export function makePerson(world, side, x, z, squad = null, no = 0, boss = null)
   return z0;
 }
 const KEEPER_HERS = new Set(['stone', 'inst']);
+/** Місце людини на базі: ватажок у кабінеті, комірник за столом, двоє біля брами. null: базу ще не складено або місця немає. */
+function seatOf(world, z) { if (z.no > 3 || z.squad?.kind !== 'camp') return null; if (z.seat) return z.seat; if ((z.seatIn ?? 0) > world.ticks) return null; z.seatIn = world.ticks + 1; for (const b of world.map.buildings) if (b.seats && Math.abs(b.x - z.squad.x) < 30 && Math.abs(b.z - z.squad.z) < 30) { const s = b.seats.find((q) => q.no === z.no); if (s) return (z.seat = s); } return null; }
+/** Сидить на своєму місці; здалеку від очей опиняється там одразу. */
+function settleIn(world, z) { const s = seatOf(world, z); if (!s) return null; const l = Math.hypot(s.x - z.x, s.z - z.z); if (l > 2 && world.farFromPlayers(z.x, z.z, 16) && world.farFromPlayers(s.x, s.z, 16)) { Object.assign(z, { x: s.x, z: s.z, y: s.y + 0.02, vx: 0, vz: 0, homeX: s.x, homeZ: s.z, tx: s.x, tz: s.z, yaw: s.yaw }); return { gx: s.x, gz: s.z, speed: 0, face: s.yaw }; } return { gx: s.x, gz: s.z, speed: l > 0.5 ? 1.3 : 0, face: l > 0.5 ? undefined : s.yaw }; }
 /** Виводить загін у світ. fallen: ключ → коли кожен із загиблих упав. */
 export function muster(world, s, far = 60) {
   const S = { ...s, tx: s.x, tz: s.z, next: 0, foes: new Set() }, dead = world.life?.fallen.get(s.key) ?? []; let n = 0;
@@ -116,7 +120,9 @@ export function muster(world, s, far = 60) {
 }
 
 // ---------- ставлення ----------
-export const foeOf = (z, p) => !!z.squad?.foes.has(p.id) || (p.union?.side !== z.side && (repOf(p, z.side) <= PEOPLE.enemy || (z.side === 'stone' && !!p.hearted)));
+/** На кого людина працює: найманець на того, хто платить. */
+export const sideOfMan = (z) => z.squad?.group?.hired ?? z.side;
+export const foeOf = (z, p) => !!z.squad?.foes.has(p.id) || (p.union?.side !== z.side && p.union?.side !== (z.squad?.group?.hired ?? 0) && (repOf(p, z.side) <= PEOPLE.enemy || (z.side === 'stone' && !!p.hearted)));
 export const repName = (v) => (v <= PEOPLE.enemy ? 'ворог' : v < -5 ? 'підозрілий' : v < 15 ? 'чужий' : v < 45 ? 'знайомий' : 'свій');
 export function addRep(p, side, n) { if (!SIDES[side]) return; p.rep = { ...p.rep, [side]: clamp(repOf(p, side) + n, -100, 100) }; }
 /** Людина, з якою можна поговорити: мирна, жива й не в бою. */
@@ -169,7 +175,7 @@ function lookAround(world, z) {
     z.aware += (0.25 + k * 2.6) * 0.25; if (z.aware >= 1) { z.vis = true; engage(world, z, p); return; } if (z.aware > 0.35 && !chase) { z.state = 'alert'; z.timer = 2.5; z.tx = p.x; z.tz = p.z; }
   }
   if (z.target !== null) { z.vis = false; return; }
-  for (const b of world.zombies) { if (b === z || b.state === 'dead' || (b.side && !SIDES[z.side].foes.includes(b.side)) || Math.abs(b.x - z.x) > 48 || Math.abs(b.z - z.z) > 48) continue; const d = Math.hypot(b.x - z.x, b.z - z.z); if (d < bd && (b.side ? d < 48 : d < (b === z.foe ? 38 : 26)) && world.map.col.clear(z.x, z.y + 1.55, z.z, b.x, b.y + (KINDS[b.kind].low ? 0.4 : 1.2), b.z)) { bd = d; best = b; } }
+  for (const b of world.zombies) { if (b === z || b.state === 'dead' || (b.side && !SIDES[sideOfMan(z)].foes.includes(sideOfMan(b))) || Math.abs(b.x - z.x) > 48 || Math.abs(b.z - z.z) > 48) continue; const d = Math.hypot(b.x - z.x, b.z - z.z); if (d < bd && (b.side ? d < 48 : d < (b === z.foe ? 38 : 26)) && world.map.col.clear(z.x, z.y + 1.55, z.z, b.x, b.y + (KINDS[b.kind].low ? 0.4 : 1.2), b.z)) { bd = d; best = b; } }
   for (const a of world.animals) { if (a.state === 'dead' || !SPECIES[a.type].hunter) continue; const d = Math.hypot(a.x - z.x, a.z - z.z); if (d < bd && d < 26 && world.map.col.clear(z.x, z.y + 1.55, z.z, a.x, a.y + 0.6, a.z)) { bd = d; best = a; } }
   if (best) { if (z.foe !== best) { z.foe = best; z.ready = 0; } z.state = 'chase'; z.lost = 0; z.vis = true; z.tx = best.x; z.tz = best.z; } else if (z.foe) z.vis = false;
 }
@@ -191,7 +197,7 @@ export function shoot(world, z, F, d) {
 // ---------- життя ----------
 function wander(world, z, dt) {
   const r = world.rng, S = z.squad; z.timer -= dt; const pal = [...world.players.values()].find((p) => p.alive && p.vehicle === null && Math.hypot(p.x - z.x, p.z - z.z) < (S?.group?.escort ? 1.4 : 3.2) && !foeOf(z, p)); if (pal) return { gx: z.x, gz: z.z, speed: 0, face: Math.atan2(-(pal.x - z.x), -(pal.z - z.z)) }; // хтось підійшов поговорити
-  const loot = plunder(world, z, dt); if (loot) return loot; z.low = 0;
+  const post = settleIn(world, z); if (post) { z.low = 0; return post; } const loot = plunder(world, z, dt); if (loot) return loot; z.low = 0;
   if (S?.group) { // загін зі своєю метою (war.js)
     const m = march(world, S, z); if (!m.rest) { const l = Math.hypot(m.x - z.x, m.z - z.z), side = m.hurry || z.no === 0 ? 0 : 1.4; const a = Math.atan2(m.x - z.x, m.z - z.z) + Math.PI / 2, w = (z.no % 2 ? 1 : -1) * side; return { gx: m.x + Math.sin(a) * w, gz: m.z + Math.cos(a) * w, speed: l < 1 ? 0 : m.hurry ? 2.9 : S.group.escort ? 2.2 : 1.65 }; }
     if (!z.rest || Math.hypot(z.rest.x - m.x, z.rest.z - m.z) > 1) { const a = z.no * 2.2 + S.group.id, d = S.group.goal === 'camp' ? 1.9 : r.range(2, 6); z.rest = { x: m.x, z: m.z, gx: m.x + Math.cos(a) * d, gz: m.z + Math.sin(a) * d }; }

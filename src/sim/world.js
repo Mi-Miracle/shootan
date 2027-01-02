@@ -1,5 +1,6 @@
-import { expel, stepBreach } from './breach.js';
-import { inPocket } from './breachdata.js';
+import { expel, finishMemo, memoOpen, stepBreach, touchMemo } from './breach.js';
+import { at, inPocket } from './breachdata.js';
+import { EPOCHS } from './rootdata.js';
 import { leafAt, settleDoors, useLeaf } from './doors.js';
 import { useWindow, windowAt } from './windows.js';
 import { finishMend, finishStrip, mendAt, settleMends, startMend, startStrip, stripAt } from './refurbish.js';
@@ -8,6 +9,7 @@ import { deed } from './journal.js';
 import { stepWalks } from './walks.js';
 import { settlePost, stepPost } from './post.js';
 import { baseCells, ringCells } from './perimeter.js';
+import { clearForts, fortCells } from './strongholds.js';
 import { forbids, havenAt, havensOf, insult, stepFolk, stepHaven } from './haven.js';
 import { fallPerson, struckPerson, faceOf, talkable } from './people.js';
 import { givesWork, stepTasks, taskAct } from './tasks.js';
@@ -52,7 +54,8 @@ import { aimHeli, checkBelt, holdShot, inBay, stepOut, wake, finishBelt, heliAct
 import { finishPods, rocketeer, stepDarts, stepPods } from './rockets.js';
 import { RIDES, dismount, gripping, makeRide, nearbyRides, rideLamp, stepRide, stepRides, useRide } from './rides.js';
 import { barred, carAct, fitAlarm, jolt, rattle, stepCars, useLid } from './carlock.js';
-import { makeWar, stepWar, warLoad, warSave } from './war.js';
+import { makeWar, news, stepWar, warLoad, warSave } from './war.js';
+import { settlePoints, stepPoints } from './points.js';
 import { openVault, unionAct, vaultTrouble } from './union.js';
 import { makeHappen, stepHappen, wakeHappen } from './happenings.js';
 import { gifts, makeStorm, riftsNear, stepRift, stepStorm } from './rift.js';
@@ -695,7 +698,7 @@ export class World {
     if (a.type === 'wrench') { grow(this, p, 'repair', SKILL.xp.wrench); return this.finishWrench(p, a); }
     if (a.type === 'skin') return this.finishSkin(p, a.id);
     if (a.type === 'forage') return a.wild ? this.finishWild(p, a) : this.finishForage(p, a.id);
-    if (a.type === 'yard') return finishYard(this, p, a); if (a.type === 'tend') return finishTend(this, p, a);
+    if (a.type === 'yard') return finishYard(this, p, a); if (a.type === 'memo') return finishMemo(this, p, a); if (a.type === 'tend') return finishTend(this, p, a);
     if (a.type === 'open') return this.finishOpen(p, a.id, a.pick);
     if (a.type === 'sleep') return wakeUp(this, p);
     if (a.type === 'build') return this.finishBuild(p, a);
@@ -757,6 +760,7 @@ export class World {
     if (best) return best; { const f = wireSpot(this, p, eye, dx, dy, dz); if (f) return f; }
     for (const l of this.loot.values()) if (l.fuse === undefined && Math.abs(l.x - p.x) < 3 && Math.abs(l.z - p.z) < 3) test('loot', l, l.x, l.y + 0.08, l.z, PLAYER.reach);
     if (best) return best;
+    if (inPocket(p.x)) for (const [i, e] of EPOCHS.entries()) if (memoOpen(this, i)) { const c = at(e, 'root'); test('memo', { i }, c.x, this.map.terrain.height(c.x, c.z) + 1.3, c.z, 3); }
     for (const f of this.map.folk ?? []) if (Math.abs(f.x - p.x) < 4 && Math.abs(f.z - p.z) < 4 && Math.abs(f.y - p.y) < 2) test('folk', f, f.x, clamp(eye, f.y + 0.6, f.y + 1.6), f.z, 3.6);
     for (const z of this.zombies) if (z.side && Math.abs(z.x - p.x) < 4 && Math.abs(z.z - p.z) < 4 && Math.abs(z.y - p.y) < 2 && talkable(z, p)) test('folk', faceOf(z), z.x, clamp(eye, z.y + 0.6, z.y + 1.6), z.z, 3.6);
     for (const b of this.map.banks ?? []) if (Math.abs(b.x - p.x) < 4 && Math.abs(b.z - p.z) < 4) test('bank', b, b.x, b.y + 0.7, b.z, 2.6);
@@ -833,7 +837,7 @@ export class World {
     if (f.kind === 'body') return; // обшук: екран інвентарю показує тіло поруч
     if (f.kind === 'fire') return this.useFire(p, f.ref);
     if (f.kind === 'stash') return digStash(this, p, f.ref);
-    if (f.kind === 'yard') return useYard(this, p, f.ref); if (f.kind === 'plot') return tend(this, p, f.ref);
+    if (f.kind === 'memo') return touchMemo(this, p, f.ref.i); if (f.kind === 'yard') return useYard(this, p, f.ref); if (f.kind === 'plot') return tend(this, p, f.ref);
     if (f.kind === 'wild') { p.action = { type: 'forage', wild: f.ref, t: 0, dur: FORAGE.wild * ease(p, 'gather', 'pluck'), label: `Збираю: ${ITEMS[f.ref.item].name.toLowerCase()}` }; this.emit({ type: 'rustle', x: f.ref.x, y: f.ref.y + 0.2, z: f.ref.z, kind: 'bush' }); return; }
     if (FORAGE[f.kind]) {
       if (this.pickedOf(f.ref.id) >= FORAGE[f.kind].max) { this.say(p, isFruit(f.kind) ? 'Плоди вже зібрано, нові виростуть згодом' : f.kind === 'bush' ? 'З цього куща вже все обламано' : 'Дрібного каміння тут більше немає'); return; }
@@ -1438,7 +1442,7 @@ export class World {
     for (const v of this.vehicles) if (v.driver !== null && this.players.get(v.driver)?.queue) continue; else if (!this.life || v.driver !== null || !this.farFromPlayers(v.x, v.z, 300)) this.drive(v, dt);
     carryCargo(this);
     for (const p of this.players.values()) this.stepPlayer(p, dt);
-    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepWar(this, dt); stepLabs(this, dt); stepBodies(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepCars(this, dt); stepTow(this, dt); stepWires(this, dt); stepRides(this); stepHelis(this, dt); stepRail(this, dt); stepAboard(this); stepYards(this, dt); stepTraps(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt); stepPost(this, dt); stepWalks(this.map, this.ticks); stepBreach(this, dt);
+    stepWeather(this, dt); stepStorm(this, dt); stepHappen(this, dt); stepWar(this, dt); stepPoints(this, dt, (t, x, z) => news(this, t, x, z)); stepLabs(this, dt); stepBodies(this, dt); stepBase(this, dt, dt / hourLength(this.hour)); stepCars(this, dt); stepTow(this, dt); stepWires(this, dt); stepRides(this); stepHelis(this, dt); stepRail(this, dt); stepAboard(this); stepYards(this, dt); stepTraps(this, dt); stepClouds(this, dt); this.stepThings(dt); stepGadgets(this, dt); stepFolk(this, dt); stepPost(this, dt); stepWalks(this.map, this.ticks); stepBreach(this, dt);
     for (const z of this.zombies) stepZombie(this, z, dt);
     const live = this.zombies.filter((z) => z.state !== 'dead');
     separateZombies(live);
@@ -1464,7 +1468,7 @@ export class World {
     const players = [...this.players.values()].concat([...this.away.values()]).map(({ input, action, mantle, queue, turns, mute, ack, asleep, ...p }) => p);
     const zone = this.life?.save();
     const bodies = keepBodies(this), boxes = [...this.boxes.values()].filter((b) => b.mine || this.time - b.t < LOOT.boxHours);
-    return { v: 11, dug: 5, hills: 2, doors: [...this.doors], mended: [...this.mended], bodies, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, rare: this.rare, storm: this.storm, breach: this.breach ?? null, happen: this.happen, war: warSave(this), labs: this.labs ?? {}, homes: this.homes, forts: this.forts, wires: this.wires, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, yearAt: this.yearAt ?? 0, rides: this.rides, pads: this.pads, yards: this.yards, trains: this.trains.map(({ live, crew, ...t }) => t), fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, coast: 0, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
+    return { v: 11, dug: 6, hills: 2, doors: [...this.doors], mended: [...this.mended], bodies, trade: [...this.trade], boxes, picked: [...this.picked].filter(([id]) => this.pickedOf(id)), fleet: 6, rare: this.rare, storm: this.storm, breach: this.breach ?? null, happen: this.happen, war: warSave(this), points: this.points, pointsN: this.pointsN, labs: this.labs ?? {}, homes: this.homes, forts: this.forts, wires: this.wires, taken: [...this.riftTaken], zone, slain: this.respawns, culled: this.animalRespawns, broken: [...this.broken], weather: this.weather, yearAt: this.yearAt ?? 0, rides: this.rides, pads: this.pads, yards: this.yards, trains: this.trains.map(({ live, crew, ...t }) => t), fires: this.fires, beds: this.beds, seed: this.map.cfg.seed, time: this.time, nextId: this.nextId, players, loot: [...this.loot.values()].filter((l) => !zone || this.life.keeps(l)), vehicles: this.vehicles.map((v) => ({ ...v, driver: null, riders: undefined, coast: 0, speed: 0, vx: 0, vy: 0, vz: 0, w: 0, pv: 0, rv: 0, settled: false })) };
   }
 
   /** Збереження до магазинів і хвороб: кожна зброя дістає свій магазин, стара «хвороба» стає отруєнням. */
@@ -1553,9 +1557,9 @@ export class World {
     if (![4, 5, 6, 7, 8, 9, 10, 11].includes(data?.v) || data.seed !== this.map.cfg.seed) return false;
     data = lift(this, data); this.breach = data.breach ?? null; this.map.pocket = this.breach?.n ?? 0; this.beds = data.beds ?? []; this.upgrade(data); this.picked = new Map(data.picked ?? []); this.boxes = new Map((data.boxes ?? []).map((b) => [b.box, b]));
     for (const v of data.vehicles) v.wear ??= freshWear();
-    this.labs = data.labs ?? {}; const moved = !data.labs ? ['lab', 'sarcophagus', 'gallery', 'reactor', ...DUG] : (data.dug ?? 0) < 1 ? DUG : []; if (this.life && (data.dug ?? 0) < 5) { const cells = new Set((data.dug ?? 0) >= 2 ? [] : this.map.plan.structs.filter((s) => moved.includes(s.type)).map((s) => this.map.index(s.x, s.z))); for (const c of (data.dug ?? 0) < 2 ? ringCells(this.map) : []) cells.add(c); if ((data.dug ?? 0) < 4) for (const c of baseCells(this.map)) cells.add(c); for (const s of this.map.plan.structs) if (s.opt?.since === 5) cells.add(this.map.index(s.x, s.z)); /* подвір'я фракцій */ const old = (id) => !cells.has(Math.floor(id / 16384)); data = { ...data, broken: data.broken.filter(old), doors: data.doors?.filter(([id]) => old(id)), mended: data.mended?.filter(([id]) => old(id)), zone: { ...data.zone, taken: data.zone.taken.filter(([id]) => old(id)) } }; this.picked = new Map([...this.picked].filter(([id]) => typeof id !== 'number' || old(id))); for (const id of this.boxes.keys()) if (!old(id)) this.boxes.delete(id); } /* там, де тепер лабораторії, номери речей зсунулися */ if (this.life) { this.life.load(data.zone); this.rare = data.rare ?? rareFor(this, data.vehicles, this.life.seen); } const park = this.life && (data.dug ?? 0) < 4;
+    this.labs = data.labs ?? {}; const moved = !data.labs ? ['lab', 'sarcophagus', 'gallery', 'reactor', ...DUG] : (data.dug ?? 0) < 1 ? DUG : []; if (this.life && (data.dug ?? 0) < 6) { const cells = new Set((data.dug ?? 0) >= 2 ? [] : this.map.plan.structs.filter((s) => moved.includes(s.type)).map((s) => this.map.index(s.x, s.z))); for (const c of (data.dug ?? 0) < 2 ? ringCells(this.map) : []) cells.add(c); if ((data.dug ?? 0) < 4) for (const c of baseCells(this.map)) cells.add(c); for (const c of fortCells(this.map)) cells.add(c); /* бази фракцій */ const old = (id) => !cells.has(Math.floor(id / 16384)); data = { ...data, broken: data.broken.filter(old), doors: data.doors?.filter(([id]) => old(id)), mended: data.mended?.filter(([id]) => old(id)), zone: { ...data.zone, taken: data.zone.taken.filter(([id]) => old(id)) } }; this.picked = new Map([...this.picked].filter(([id]) => typeof id !== 'number' || old(id))); for (const id of this.boxes.keys()) if (!old(id)) this.boxes.delete(id); } /* там, де тепер лабораторії, номери речей зсунулися */ if (this.life) { this.life.load(data.zone); this.rare = data.rare ?? rareFor(this, data.vehicles, this.life.seen); } const park = this.life && (data.dug ?? 0) < 4;
     for (const id of data.broken) { const o = this.map.breakables[id]; if (!o) { if (this.life) this.broken.add(id); continue; } this.broken.add(id); for (const c of o.cols) c.gone = true; } this.doors = new Map(data.doors ?? []); settleDoors(this); this.mended = new Map(data.mended ?? []); settleMends(this);
-    this.trade = new Map(data.trade ?? []); this.time = data.time; this.weather = data.weather; this.yearAt = data.yearAt ?? -(data.time - data.time % 24); this.fires = data.fires; if (data.storm) this.storm = data.storm; if (data.happen) { this.happen = data.happen; wakeHappen(this); } warLoad(this, data.war); this.homes = data.homes ?? []; this.forts = data.forts ?? []; this.wires = data.wires ?? null; wakeBase(this); this.riftTaken = new Set(data.taken ?? []);
+    this.trade = new Map(data.trade ?? []); this.time = data.time; this.weather = data.weather; this.yearAt = data.yearAt ?? -(data.time - data.time % 24); this.fires = data.fires; if (data.storm) this.storm = data.storm; if (data.happen) { this.happen = data.happen; wakeHappen(this); } warLoad(this, data.war); this.points = data.points ?? []; this.pointsN = data.pointsN ?? this.storm.n; settlePoints(this); this.homes = data.homes ?? []; this.forts = data.forts ?? []; this.wires = data.wires ?? null; wakeBase(this); this.riftTaken = new Set(data.taken ?? []);
     this.loot = new Map(data.loot.map((l) => [l.id, l]));
     this.nextId = Math.max(data.nextId, this.nextId);
     if (!this.wires) wireUp(this);
@@ -1572,6 +1576,7 @@ export class World {
     for (const v of this.vehicles) for (const s of slotsOf(v.type)) if (v.att[s] === undefined) v.att[s] = /^spare\d/.test(s) || (v.raw && isChair(s)) ? null : this.make(partFor(s)); for (const v of this.vehicles) for (const s of racksOf(v.type)) v.att[s] ??= null; for (const v of this.vehicles) evict(this, v, slotsOf(v.type)); // раніше двері, капот і двигун не були окремими речами
     if (!this.life && (data.fleet ?? 0) < 6) for (const s of this.map.carSpots) if ((s.late === 6 || (s.late === 4 && (data.fleet ?? 0) < 5) || (s.late === 3 && (data.fleet ?? 0) < 4) || (s.late && (data.fleet ?? 0) < 3 && (!data.fleet || s.late === 2))) && !this.vehicles.some((v) => Math.hypot(v.x - s.x, v.z - s.z) < 7) && this.farFromPlayers(s.x, s.z, 7)) this.vehicles.push(makeCar(this, s, s.ready)); // збереження до появи нових авто
     this.yards = data.yards ?? {}; this.trains = (data.trains ?? []).map((t) => ({ ...t, live: false, crew: {} })); this.rides = (data.rides ?? []).filter((r) => RIDES[r.kind] && !RIDES[r.kind].rail); /* чит колись клав дрезину просто на землю, і гра зависала */ for (const q of [...this.players.values(), ...this.away.values()]) if (q.ride && !(this.players.has(q.id) && keepAloft(this, q))) dismount(this, q); for (const r of this.rides) r.crew = {}; for (const q of this.players.values()) if (q.ride) this.rides.find((r) => r.uid === q.ride.uid).crew[q.ride.seat] = q.id; this.pads = data.pads ?? {};
+    if (this.life && (data.dug ?? 0) < 6) clearForts(this);
     for (const [it, q] of this.lost ?? []) this.dropNear(q, it); delete this.lost;
     if (!this.life) { this.respawns = data.slain ?? []; this.animalRespawns = data.culled ?? []; this.zombies.splice(0, this.respawns.length); for (const q of this.animalRespawns) { const i = this.animals.findIndex((a) => a.type === q.type); if (i >= 0) this.animals.splice(i, 1); } } // вбиті лишаються вбитими, поки не мине час
     this.zombies = this.zombies.filter((z) => this.farFromPlayers(z.x, z.z, 30)); this.animals = this.animals.filter((z) => this.farFromPlayers(z.x, z.z, 30)); this.zombies.push(...(data.bodies ?? []));

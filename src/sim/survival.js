@@ -1,4 +1,4 @@
-import { inPocket } from './breachdata.js';
+import { inPocket, kindAt } from './breachdata.js';
 import { airy } from './carlock.js';
 import { airAt } from './season.js';
 import { agape } from './seats.js';
@@ -24,7 +24,7 @@ const skyOf = (world, p) => (inPocket(p.x) ? STILL : world.weather);
 export function feltTemp(world, p) {
   if (p.room) { const v = world.carOf(p), a = airAt(world), F = v && world.fires.some((f) => f.car === v.uid && f.fuel > 0); return a + wornStats(p).warm * (1 - p.wet * 0.6) - p.wet * 8 + (v ? roomHeat(v, a, p) : 0) + (F ? 5 : 0); }
   const roof = aloft(world, p) || !!buildingAt(world, p.x, p.z, p.y), car = p.vehicle !== null, V = car && world.carOf(p), shut = car && !agape(V), { warm } = wornStats(p);
-  const W = skyOf(world, p), air = W === STILL ? BREACH.air : airAt(world), wind = W.wind ?? 0; let t = air + (roof || car ? W.rain * 4 + wind * 2.5 : -(W.snowing ?? 0) * 2) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 + Math.max(0, 4 - air) * 0.8 : 0) + (car ? (shut ? airy(V) ? 5 : 10 + 9 * (V.heat ?? 0) : 2) : 0) + (p.pace > 5 ? 4 : 0) - (p.swim ? DIVE.chill * (1 - p.wet * 0.4) : 0);
+  const W = skyOf(world, p), air = W === STILL ? (kindAt(p.x) === 'root' ? BREACH.rootAir : BREACH.air) : airAt(world), wind = W.wind ?? 0; let t = air + (roof || car ? W.rain * 4 + wind * 2.5 : -(W.snowing ?? 0) * 2) + warm * (1 - p.wet * 0.6) - p.wet * 8 + (roof ? 3 + Math.max(0, 4 - air) * 0.8 : 0) + (car ? (shut ? airy(V) ? 5 : 10 + 9 * (V.heat ?? 0) : 2) : 0) + (p.pace > 5 ? 4 : 0) - (p.swim ? DIVE.chill * (1 - p.wet * 0.4) : 0);
   for (const f of world.fires) if (f.fuel > 0) { const d = Math.hypot(f.x - p.x, f.z - p.z); const R = f.gas ? 3.5 : f.level > 2 ? 6.5 : 5; if (d < R) t += (f.gas ? 12 : f.level > 2 ? 32 : 26) * (1 - d / R) + 4; }
   return t;
 }

@@ -1,3 +1,4 @@
+import { TUNE } from './config.js';
 /*
  * Гардероб: увесь одяг, спорядження й модулі до них.
  * tier: 0 цивільне, 1..3 клас тактичного. Клас каже, скільки гнізд у att (SLOTS, перевіряє тест) і скільки броні; у цивільного модулів немає, крім рюкзаків. Модуль стоїть лише там, де йому місце: рація на жилеті, піхви на поясі, жилеті й берцях. armor: частка удару, яку тримає ціла річ; hp: скільки шкоди витримає, доки не порветься;
@@ -302,6 +303,7 @@ export function wornStats(p) {
       if (d.light) S.light = true; if (d.nv) S.nv = Math.max(S.nv || 0, d.nv); if (d.hear) S.hear = true;
     }
     const D = ALL[g.item], k = firmness(g); const cover = COVER[slot === 'under' && !p.gear.body ? 'body' : slot]; if (cover) S.seal += cover * sealOf(D, slot) * Math.min(1, k * 1.05); if (D.set && k > 0.5) sets[D.set] = (sets[D.set] ?? 0) + 1;
+    if (g.up && D.set && k > 0) { const u = g.up * Math.min(1, k + 0.2); if (cover) S.seal += cover * Math.min(TUNE.seal * u, 1 - sealOf(D, slot)); S.through *= 1 - TUNE.lead * u; S.slow = Math.max(0, S.slow - TUNE.slow * u); } // доведено в Інституті: tune.js
     if (slot === 'face') { let leak = 1; for (const a of Object.values(g.att ?? {})) { const m = a && ALL[a.item]; if (m?.hot && fresh(a, m)) leak *= 1 - m.hot; } S.hot = k ? Math.max(D.hot ?? 0, (D.fit ?? 0) * Math.max(0.12, 1 - leak)) * Math.min(1, k * 1.05) : 0; }
     S.dry += Math.min(1, dry) * (DRY[slot] === 1 ? 0.15 : DRY[slot] ?? 0);
   }

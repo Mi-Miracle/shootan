@@ -1,4 +1,5 @@
-import { CORE, POCKET, at, inPocket } from './breachdata.js';
+import { POCKET, at, coreAt, inPocket, midOf } from './breachdata.js';
+import { EPOCHS } from './rootdata.js';
 import { openBreach, pass as enter } from './breach.js';
 import { mendAll } from './refurbish.js';
 import { settleDoors } from './doors.js';
@@ -11,7 +12,9 @@ import { breakLimb } from './wounds.js';
 import { SKILLS, level, needFor } from './skills.js';
 import { paneKey, buildFort, fortify } from './base.js';
 import { KINDS as HAPPENINGS, happen } from './happenings.js';
-import { CARRIER, GUNSHIP, LABS, PEOPLE, ROCKETS, TRADE, WAR } from './config.js';
+import { CARRIER, GUNSHIP, LABS, PEOPLE, ROCKETS, TRADE, TUNE, WAR } from './config.js';
+import { goods } from './trade.js';
+import { tunable } from './tune.js';
 import { codeOf } from './labdata.js';
 import { havensOf } from './haven.js';
 import { SPECIES, makeAnimal } from './animals.js';
@@ -29,7 +32,8 @@ import { RIFTS, nestsNear, startStorm } from './rift.js';
 import { KINDS, rollZombie } from './zombies.js';
 import { FACTIONS, FOES, repOf } from './factions.js';
 import { SIDES, baseOf, muster, SQUADS } from './people.js';
-import { dispatch } from './war.js';
+import { dispatch, hireOut } from './war.js';
+import { openPoints } from './points.js';
 import { RANKS, rankOf } from './union.js';
 import { goalText, ready } from './tasks.js';
 
@@ -155,10 +159,18 @@ export function cheat(w, p, a) {
     case 'mend': { const n = mendAll(w, p); w.say(p, n ? `Полагоджено меблів: ${n}` : 'Тут немає твоїх побитих меблів. Спершу займи дім'); break; }
     case 'airing': { const l = w.map.panes.filter((o) => isPane(o) && !w.broken.has(o.id) && Math.hypot(o.x - p.x, o.z - p.z) < 14 && Math.abs(o.y - p.y) < 2.5 && !w.boarded(o.pane) && !w.forts.some((f) => f.pane === paneKey(o.pane))), on = l.some((o) => !o.open); for (const o of l) w.doors.set(o.id, on ? 1 : 0); w.vents = (w.vents ?? 0) + 1; settleDoors(w, l); w.say(p, !l.length ? 'Поруч немає цілих вікон зі стулками' : on ? 'Вікна поруч відчинено' : 'Вікна поруч зачинено'); break; }
     case 'breach': { // what: 'in' до порталу (немає: відкриває), 'heart' просто до Серця, 'new' новий Розлом просто перед гравцем
-      if (!w.life) break; let b = w.breach; if (a.what === 'new') { if (inPocket(p.x)) { w.say(p, 'Спершу вийди назовні'); break; } const s = spot(w, p, 9, 3.2); if (!s) { w.say(p, 'Тут немає вільного місця для порталу'); break; } openBreach(w, { x: s[0], z: s[1], yaw: Math.atan2(p.x - s[0], p.z - s[1]) }); break; }
-      if (!b || b.phase !== 'open') b = openBreach(w); if (!b) { w.say(p, 'Не знайшлося місця для Розлому'); break; } if (a.what === 'heart') { if (!inPocket(p.x)) enter(w, p, true); const c = at(CORE); go(w, p, c.x, c.z + 7); p.yaw = 0; w.say(p, 'Серце просто перед тобою'); break; }
+      if (!w.life) break; let b = w.breach; if (a.what === 'new') { if (inPocket(p.x)) { w.say(p, 'Спершу вийди назовні'); break; } const s = spot(w, p, 9, 3.2); if (!s) { w.say(p, 'Тут немає вільного місця для порталу'); break; } openBreach(w, { x: s[0], z: s[1], yaw: Math.atan2(p.x - s[0], p.z - s[1]), ...(a.kind === 'root' ? { kind: 'root' } : {}) }); break; }
+      if (a.what === 'memo') { if (b?.kind !== 'root' || b.phase !== 'open') b = openBreach(w, null, 'root'); if (!b) break; if (!inPocket(p.x)) enter(w, p, true); const i = EPOCHS.findIndex((_, k) => !(b.lit >> k & 1)); if (i < 0) { const c = coreAt('root'); go(w, p, c.x, c.z + 5); p.yaw = 0; w.say(p, 'Серце Каменя просто перед тобою'); break; } const c = at(EPOCHS[i], 'root'), k = Math.hypot(EPOCHS[i].x, EPOCHS[i].z); go(w, p, c.x - EPOCHS[i].x / k * 2.2, c.z - EPOCHS[i].z / k * 2.2); p.yaw = Math.atan2(p.x - c.x, p.z - c.z); w.say(p, `${EPOCHS[i].name}: торкнися каменя`); break; }
+      if (!b || b.phase !== 'open') b = openBreach(w); if (!b) { w.say(p, 'Не знайшлося місця для Розлому'); break; } if (a.what === 'heart') { if (!inPocket(p.x)) enter(w, p, true); if (b.kind === 'root') { b.lit = 63; if (!b.heart) { enter(w, p, false); enter(w, p, true); } } const c = coreAt(b.kind); go(w, p, c.x, c.z + (b.kind === 'root' ? 4 : 7)); p.yaw = 0; w.say(p, 'Серце просто перед тобою'); break; }
       if (inPocket(p.x)) { w.say(p, 'Ти вже за порталом'); break; } go(w, p, b.x + Math.sin(b.yaw) * 9, b.z + Math.cos(b.yaw) * 9); p.yaw = Math.atan2(p.x - b.x, p.z - b.z); w.say(p, 'Розлом просто перед тобою'); break;
     }
+    case 'point': { // по черзі до спірних точок; немає жодної: підіймає їх, ніби щойно минула заграва; 'storm' нові точки
+      if (!w.life) break; if (!w.points?.length || a.what === 'new') { w.storm.n++; openPoints(w); } if (!w.points.length) { w.say(p, 'Не знайшлося місця для точок'); break; }
+      const q = w.points[(p.pointNo = ((p.pointNo ?? -1) + 1) % w.points.length)]; go(w, p, q.x, q.z + 6); p.yaw = 0; w.say(p, `${q.name}. ${q.side ? FACTIONS[q.side].name : 'Нічия'}${p.union ? '' : '. Щоб брати точки, вступи у фракцію'}`); break;
+    }
+    case 'tune': { const l = [...goods(w, p)].map((g) => g.it).filter((i) => tunable(i.item)); for (const i of l) i.up = (i.up ?? 0) >= TUNE.max ? 0 : (i.up ?? 0) + 1; w.say(p, l.length ? `Поліпшено до рівня ${l[0].up}: ${l.length}` : 'При тобі немає ні сканера, ні захисного костюма'); break; }
+    case 'hire': { // найманий загін «Меридіана» просто поруч іде на найближчу точку
+      if (!w.war) break; if (!w.points?.length) { w.storm.n++; openPoints(w); } const q = [...w.points].sort((b, c) => Math.hypot(b.x - p.x, b.z - p.z) - Math.hypot(c.x - p.x, c.z - p.z))[0]; if (!q) break; hireOut(w, p, { x: q.x, z: q.z, name: q.name, job: q.id }); go(w, p, q.x, q.z + 16); w.say(p, `Найманці «Меридіана» йдуть сюди: ${q.name}`); break; }
     case 'happen': { const e = happen(w, p, a.kind || null); w.say(p, e ? `Подія: ${HAPPENINGS[e.kind].name}, ${Math.round(Math.hypot(e.x - p.x, e.z - p.z))} м` : 'Поруч немає вільного місця'); break; }
     case 'storm': if (w.storm.phase === 'calm') startStorm(w); else w.storm.t = 0; break;
     case 'rift': { const K = Object.keys(RIFTS), k = K[(p.riftNo = ((p.riftNo ?? -1) + 1) % K.length)], a = nearestRift(w, p, k) ?? nearestRift(w, p); if (!a) { w.say(p, 'Поблизу немає зсувів'); break; } go(w, p, a.x + a.r + 5, a.z); Object.assign(p, { yaw: Math.atan2(p.x - a.x, p.z - a.z) }); w.say(p, `Поруч: ${RIFTS[a.kind].name}`); break; }
@@ -211,7 +223,7 @@ export function cheat(w, p, a) {
 export const topUp = (p) => { if (p.cheat?.calm) Object.assign(p, { food: 100, water: 100, stamina: 100, warmth: 90, wet: 0, winded: false }); };
 /** Політ: рух за поглядом, стіни не заважають. */
 export function stepFly(w, p, dt) {
-  const I = p.input, v = I.sprint ? 60 : 14, cp = Math.cos(p.pitch), s = Math.sin(p.yaw), c = Math.cos(p.yaw), oldX = p.x, oldZ = p.z, far = inPocket(p.x), cx = far ? POCKET.x : 0, H = far ? POCKET.half - 14 : w.map.cfg.size / 2 - 5; // у світі Розлому свої межі
+  const I = p.input, v = I.sprint ? 60 : 14, cp = Math.cos(p.pitch), s = Math.sin(p.yaw), c = Math.cos(p.yaw), oldX = p.x, oldZ = p.z, far = inPocket(p.x), cx = far ? midOf(p.x) : 0, H = far ? POCKET.half - 14 : w.map.cfg.size / 2 - 5; // у світі Розлому свої межі
   p.x = clamp(p.x + (I.mx * c - I.mz * s * cp) * v * dt, cx - H, cx + H); p.z = clamp(p.z + (-I.mx * s - I.mz * c * cp) * v * dt, -H, H + (far ? 0 : w.map.cfg.south ?? 0));
   p.y = clamp(p.y + (I.mz * Math.sin(p.pitch) + (I.jump ? 1 : 0) - (I.crouch ? 1 : 0)) * v * dt, Math.max(-0.5, w.map.terrain.height(p.x, p.z)), 400);
   p.vx = p.vy = p.vz = 0; p.landing = 0; p.grounded = false; p.crouched = p.prone = false; p.mantle = null; p.pace = 0; return Math.hypot(p.x - oldX, p.z - oldZ);

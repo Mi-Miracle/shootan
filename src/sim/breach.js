@@ -1,4 +1,6 @@
-import { CORE, GATE, HEART, POCKET, at, inPocket, isPocket } from './breachdata.js';
+import { GATE, HEART, POCKET, at, coreAt, heartItem, inPocket, isPocket, kindAt } from './breachdata.js';
+import { EPOCHS, TRUNK } from './rootdata.js';
+import { ITEMS } from './items.js';
 import { BREACH } from './config.js';
 import { beyond } from './geography.js';
 import { HAVENS, havenAt } from './haven.js';
@@ -12,18 +14,19 @@ import { clamp } from './rng.js';
  * Розлом: портал у Зоні, крізь який пішки заходять в окремий світ (breachdata.js: земля, розклад, крижані речі; breachland.js складає ділянки).
  * world.breach: { n номер, phase: 'open' | 'closing' | 'shut', x, y, z, yaw, t скільки секунд до закриття, heart чи вже покладено Серце, next після якої заграви відкриється новий }.
  * У світі одне Серце: річ frostheart з полем breach (номер Розлому). Хто винесе її крізь портал, той закриває Розлом: решта має BREACH.close секунд, тоді світ викидає всіх і все назовні.
+ * b.kind 'root': рідкісний світ «Корінь Каменя» (rootdata.js). Серце там проступає, коли торкнутися всіх шести каменів пам'яті (b.lit, біт на епоху), а Корінь раз у раз б'є хвилею: хто стоїть відкрито, того ранить.
  * Працює лише на сервері (в одиночній грі це та сама програма); гравцеві онлайн стан іде полем breach із WHOLE, перехід подією breach.
  */
 export { HEART };
 const TAU = Math.PI * 2;
 /** Куди виводить портал: перед ним, обличчям від нього. inner: зворотний портал у світі Розлому. */
 function exitOf(world, inner, k = 0) {
-  const b = world.breach, g = inner ? at(GATE) : b, yaw = inner ? Math.PI : b.yaw, d = inner ? 6.5 : 3.4, a = yaw + (k % 5 - 2) * 0.22, x = g.x + Math.sin(a) * d, z = g.z + Math.cos(a) * d;
+  const b = world.breach, g = inner ? at(GATE, b.kind) : b, yaw = inner ? Math.PI : b.yaw, d = inner ? 6.5 : 3.4, a = yaw + (k % 5 - 2) * 0.22, x = g.x + Math.sin(a) * d, z = g.z + Math.cos(a) * d;
   return { x, z, y: world.map.terrain.height(x, z) + 0.05, yaw: yaw + Math.PI };
 }
 /** Сам портал, крізь який зараз можна пройти з точки x: { x, y, z, yaw } або null. Для екрана й для підказок. */
 export function gateNear(world, x) {
-  const b = world.breach; if (!b || b.phase === 'shut') return null; if (!inPocket(x)) return b; const g = at(GATE); return { ...g, y: world.map.terrain.height(g.x, g.z), yaw: Math.PI, n: b.n, phase: b.phase, t: b.t };
+  const b = world.breach; if (!b || b.phase === 'shut') return null; if (!inPocket(x)) return b; const g = at(GATE, kindAt(x)); return { ...g, y: world.map.terrain.height(g.x, g.z), yaw: Math.PI, n: b.n, phase: b.phase, t: b.t };
 }
 
 /** Вільне рівне місце в дикому полі. */
@@ -38,10 +41,10 @@ function findSite(world, from, [lo, hi]) {
   return null;
 }
 /** Відкриває новий Розлом. site: точне місце (чит-меню, тести). */
-export function openBreach(world, site = null) {
+export function openBreach(world, site = null, want = null) {
   if (!world.life) return null; const was = world.breach, first = !was, ps = [...world.players.values()].filter((p) => p.alive && !inPocket(p.x)), from = first || !ps.length ? HAVENS[0].start : world.rng.pick(ps), s = site ?? findSite(world, Array.isArray(from) ? { x: from[0], z: from[1] } : from, first ? BREACH.first : BREACH.next); if (!s) return null;
-  if (was && was.phase !== 'shut') shut(world); const n = (was?.n ?? 0) + 1; world.breach = { n, phase: 'open', x: s.x, y: s.y ?? world.map.terrain.height(s.x, s.z), z: s.z, yaw: s.yaw ?? 0, t: 0, heart: false, next: 0, at: world.time }; world.map.pocket = n;
-  world.emit({ type: 'breach', do: 'open', x: s.x, y: world.breach.y, z: s.z, far: true }); for (const p of world.players.values()) world.say(p, 'Десь у Зоні розійшлося повітря: відкрився Розлом. Місце видно на мапі'); sos(world, 'Усім, хто чує. Прилади бачать Розлом, за ним чужий холод. Місце передаємо на мапи. Без теплого одягу туди не ходіть'); return world.breach;
+  if (was && was.phase !== 'shut') shut(world); const n = (was?.n ?? 0) + 1, kind = want ?? site?.kind ?? (n % BREACH.root === 0 ? 'root' : 'ice'), deep = kind === 'root'; world.breach = { n, phase: 'open', x: s.x, y: s.y ?? world.map.terrain.height(s.x, s.z), z: s.z, yaw: s.yaw ?? 0, t: 0, heart: false, next: 0, ...(deep ? { kind, lit: 0, beat: BREACH.beat } : {}), at: world.time }; world.map.pocket = n;
+  world.emit({ type: 'breach', do: 'open', x: s.x, y: world.breach.y, z: s.z, far: true }); for (const p of world.players.values()) world.say(p, deep ? 'Земля загула: відкрився Розлом до самого Кореня Каменя. Таке буває рідко. Місце видно на мапі' : 'Десь у Зоні розійшлося повітря: відкрився Розлом. Місце видно на мапі'); sos(world, deep ? 'Усім, хто чує. За новим Розломом прилади бачать сам Корінь. Він б\'ється, як серце. Почуєте гул, ховайтеся за камінь. Місце на мапах' : 'Усім, хто чує. Прилади бачать Розлом, за ним чужий холод. Місце передаємо на мапи. Без теплого одягу туди не ходіть'); return world.breach;
 }
 
 /** Чому гравець не може ввійти просто зараз: рядок або null. */
@@ -50,11 +53,11 @@ function hindered(p) { return p.cart ? 'Спершу відпусти причі
 export function pass(world, p, into) {
   const from = { x: p.x, y: p.y, z: p.z }, e = exitOf(world, into, world.pass = ((world.pass ?? 0) + 1) % 5); for (const q of world.players.values()) if (q.hauled === p.id) q.hauled = null;
   Object.assign(p, { x: e.x, y: e.y, z: e.z, yaw: e.yaw, vx: 0, vy: 0, vz: 0, landing: 0, grounded: true, on: null, climb: null, mantle: null, action: null, haul: null, hauled: null, emote: null, den: null, swim: 0, warp: BREACH.rest }); delete p.sit; if (p.input) p.input.yaw = e.yaw;
-  world.life?.visit(p.x, p.z); if (into && !world.breach.heart) layHeart(world);
+  world.life?.visit(p.x, p.z); if (into && !world.breach.heart && (world.breach.kind !== 'root' || allLit(world.breach))) layHeart(world);
   world.emit({ type: 'breach', do: 'pass', player: p.id, into, yaw: e.yaw, x: p.x, y: p.y, z: p.z }); world.emit({ type: 'breach', do: 'cross', ...from }); world.emit({ type: 'breach', do: 'cross', x: p.x, y: p.y, z: p.z });
 }
-const own = (world, it) => it.item === HEART && it.breach === world.breach.n;
-function layHeart(world) { const c = at(CORE), it = world.make(HEART); it.breach = world.breach.n; world.breach.heart = true; world.placeLoot(it, c.x, world.map.terrain.height(c.x, c.z) + 1.1, c.z); }
+const own = (world, it) => !!ITEMS[it.item].heart && it.breach === world.breach.n;
+function layHeart(world) { const k = world.breach.kind, c = coreAt(k), it = world.make(heartItem(k)); it.breach = world.breach.n; world.breach.heart = true; world.placeLoot(it, c.x, world.map.terrain.height(c.x, c.z) + 1.1, c.z); }
 const within = (it, test) => test(it) || (it.cargo ?? []).some((i) => within(i, test)) || Object.values(it.att ?? {}).some((i) => i && within(i, test));
 /** Чи Серце досі десь є: на землі, в гравця, в тілі, в ящику чи в авто. */
 function heartLives(world) {
@@ -80,17 +83,38 @@ function shut(world) {
 /** Гравець, що вийшов із гри всередині або вернувся вже після закриття, опиняється коло порталу. */
 export function expel(world, p) { if (!inPocket(p.x) || !world.breach) return; const e = exitOf(world, false); Object.assign(p, { x: e.x, y: e.y, z: e.z, yaw: e.yaw, vx: 0, vy: 0, vz: 0, on: null }); delete p.sit; if (world.breach.phase === 'open' && [...allItems(p)].some((i) => own(world, i))) closing(world); }
 
+// ---------- Корінь Каменя ----------
+export const litOf = (b) => EPOCHS.reduce((n, _, i) => n + (b.lit >> i & 1), 0);
+const allLit = (b) => litOf(b) === EPOCHS.length;
+/** Камінь пам'яті під руками: чи він ще мовчить. */
+export const memoOpen = (world, i) => world.breach?.kind === 'root' && world.breach.phase === 'open' && !(world.breach.lit >> i & 1);
+export function touchMemo(world, p, i) { if (!memoOpen(world, i)) return; p.action = { type: 'memo', i, t: 0, dur: BREACH.touch, label: 'Слухаю камінь' }; }
+export function finishMemo(world, p, { i }) {
+  const b = world.breach, e = EPOCHS[i]; if (!e || !memoOpen(world, i)) return; b.lit |= 1 << i; const n = litOf(b), c = at(e, 'root'); world.say(p, `${e.name}. ${e.text}`); world.emit({ type: 'breach', do: 'memo', i, x: c.x, y: world.map.terrain.height(c.x, c.z) + 1.4, z: c.z });
+  for (const q of world.players.values()) if (inPocket(q.x)) world.say(q, n < EPOCHS.length ? `Відгукнулося каменів: ${n} з ${EPOCHS.length}` : 'Усі пам\'яті зійшлися. Під Коренем проступило Серце Каменя'); if (n === EPOCHS.length && !b.heart) layHeart(world);
+}
+/** Чи прикрито гравця від Кореня: між ними на рівні грудей є щось тверде. */
+export function rootShelter(world, p) {
+  const dx = POCKET.root - p.x, dz = -p.z, d = Math.hypot(dx, dz), l = Math.min(24, d - TRUNK - 0.6); if (l < 0.5) return false; const y = p.y + (p.prone ? 0.3 : p.crouched ? 0.75 : 1.15); return !world.map.col.clear(p.x, y, p.z, p.x + dx / d * l, y, p.z + dz / d * l);
+}
+function stepRoot(world, b, dt) {
+  const was = b.beat; b.beat -= dt; if (![...world.players.values()].some((p) => inPocket(p.x))) { if (b.beat < BREACH.warn + 1) b.beat = BREACH.beat; return; } const c = { x: POCKET.root, z: 0, y: world.map.terrain.height(POCKET.root, 0) + 6 };
+  if (was > BREACH.warn && b.beat <= BREACH.warn) world.emit({ type: 'breach', do: 'warn', ...c }); if (b.beat > 0) return; b.beat = BREACH.beat - litOf(b) * BREACH.faster; world.emit({ type: 'breach', do: 'beat', ...c });
+  for (const p of world.players.values()) if (p.alive && inPocket(p.x) && !rootShelter(world, p)) { const k = 1 - Math.min(1, Math.hypot(p.x - c.x, p.z) / 150); p.stamina = Math.min(p.stamina, 15); world.hurt(p, BREACH.blow[0] + (BREACH.blow[1] - BREACH.blow[0]) * k, 'root'); if (!p.toldRoot) { p.toldRoot = true; world.say(p, 'Корінь б\'є хвилею. Почуєш гул, стань за камінь, стіну чи корінь, щоб закрили тебе від нього'); } }
+}
+
 export function stepBreach(world, dt) {
   if (!world.life || world.replica) return; const b = world.breach;
   if (!b) { if (world.players.size && (world.breachIn = (world.breachIn ?? BREACH.wait) - dt) < 0) { world.breachIn = 20; openBreach(world); } return; }
   if (b.phase === 'open' && b.end) { closing(world, b.end); delete b.end; } // b.end: хтось закрив його ззовні (Ліквідатори в aims.js, завдання seal у tasks.js)
   if (b.phase === 'shut') { if (world.storm.n >= b.next && world.players.size && (world.breachIn = (world.breachIn ?? 0) - dt) < 0) { world.breachIn = 20; openBreach(world); } return; }
-  const g = gateNear(world, POCKET.x), low = Math.ceil(b.t);
+  if (b.kind === 'root') stepRoot(world, b, dt);
+  const g = gateNear(world, b.kind === 'root' ? POCKET.root : POCKET.x), low = Math.ceil(b.t);
   for (const p of world.players.values()) {
     if (p.warp > 0) { p.warp -= dt; continue; } if (!p.alive || p.vehicle !== null || p.ride || p.room || p.cheat?.fly) continue; const into = !inPocket(p.x), o = into ? b : g, dx = p.x - o.x, dz = p.z - o.z; if (dx * dx + dz * dz > BREACH.reach ** 2 || Math.abs(p.y - o.y) > 3) continue;
     const s = Math.sin(o.yaw), c = Math.cos(o.yaw); if (Math.abs(dx * s + dz * c) > 0.55) continue; // портал пласкою стіною: торкнутися треба самої тріщини
     const no = hindered(p); if (no) { if (!((p.warpSay ?? -1) > world.ticks)) { p.warpSay = world.ticks + 4; world.say(p, no); } continue; }
-    pass(world, p, into); if (into) world.say(p, b.phase === 'closing' ? 'Цей світ уже розпадається' : 'Тут усе завмерло. Холод забирає тепло, у хатах тепліше'); else if (b.phase === 'open' && [...allItems(p)].some((i) => own(world, i))) closing(world);
+    pass(world, p, into); if (into) world.say(p, b.phase === 'closing' ? 'Цей світ уже розпадається' : b.kind === 'root' ? `Корінь Каменя. Тут лежать уламки всіх часів. Торкнися шести каменів пам'яті, а коли загуде, ховайся${b.lit ? `. Відгукнулося ${litOf(b)} з 6` : ''}` : 'Тут усе завмерло. Холод забирає тепло, у хатах тепліше'); else if (b.phase === 'open' && [...allItems(p)].some((i) => own(world, i))) closing(world);
   }
   if (world.breach.phase === 'closing') { b.t -= dt; for (const k of [30, 10]) if (low > k && Math.ceil(b.t) <= k) for (const p of world.players.values()) if (inPocket(p.x)) world.say(p, `До закриття ${k} секунд`); if (b.t <= 0) shut(world); return; }
   if ((b.look = (b.look ?? 5) - dt) < 0) { b.look = 5; if (b.heart && !heartLives(world)) { b.heart = false; if ([...world.players.values()].some((p) => inPocket(p.x))) layHeart(world); } }

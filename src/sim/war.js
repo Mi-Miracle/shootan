@@ -1,4 +1,5 @@
-import { CAMP, DUTY, WAR } from './config.js';
+import { CAMP, DUTY, WAR, HIRE, POINTS } from './config.js';
+import { CLAIM, flagOf, pointFor } from './points.js';
 import { makeFire } from './camp.js';
 import { HAVENS, havenAt } from './haven.js';
 import { AIM, aim, arrived, done, rush, stepEchoes } from './aims.js';
@@ -60,7 +61,8 @@ function choose(world, W, g, r) {
   const A = atlasOf(world.map), camps = SQUADS.map((s) => ({ s, c: W.camps[s.key], d: Math.hypot(s.x - g.x, s.z - g.z) })), mine = camps.filter((q) => q.c.side === g.side).sort((a, b) => a.d - b.d), foes = camps.filter((q) => q.c.side !== g.side && !HOLY.has(q.s.key) && (!q.c.side || SIDES[g.side].foes.includes(q.c.side)) && q.d < WAR.trip * 2).sort((a, b) => a.d - b.d);
   const set = (goal, x, z, to = null) => { const path = A.path(g.x, g.z, x, z); if (!path) return false; Object.assign(g, { goal, to, path, stay: 0, gx: x, gz: z }); return true; }, near = (q, m) => [q.x + r.range(-m, m), q.z + r.range(-m, m)];
   if (g.order) { const s = SQUADS.find((q) => q.key === g.order); if (W.camps[g.order].side !== g.side && set('raid', s.x, s.z, s.key)) return; g.order = null; }
-  done(world, W, g, (t, x, z) => news(world, t, x, z)); if (!NIGHT(world) || g.haul || g.side === 'stone' || g.side === 'bandit') { if (aim(world, W, g, r, set)) return; }
+  if (g.hired && world.time > g.until) { news(world, `${NAME[g.side]} відпрацювали на «Меридіана» і знову самі по собі`, g.x, g.z); delete g.hired; delete g.until; delete g.job; }
+  done(world, W, g, (t, x, z) => news(world, t, x, z)); if (g.job && hired(world, g, set)) return; if (!g.haul && !g.inside && g.n > 1 && CLAIM.includes(g.side) && r.chance(POINTS.go * (g.hired ? 1.6 : 1))) { const q = pointFor(world, g, r); if (q && set('point', q.x + r.range(-2, 2), q.z + r.range(-2, 2), q.id)) return; } if (!NIGHT(world) || g.haul || g.side === 'stone' || g.side === 'bandit') { if (aim(world, W, g, r, set)) return; }
   const calm = SETTLED.has(g.side); if (g.n < WAR.size[g.side][0] + 1 && mine.length && r.chance(0.35) && set('home', ...near(mine[0].s, 40), mine[0].s.key)) return;
   const empty = foes.find((q) => !q.c.side || !garrison(world, q.s)); if (!calm && empty && g.n > 1 && r.chance(0.5) && set('raid', empty.s.x, empty.s.z, empty.s.key)) return;
   if (!calm && g.n >= 3 && foes.length && r.chance(WAR.raid)) { const q = foes[r.int(0, Math.min(2, foes.length - 1))]; if (set('raid', q.s.x, q.s.z, q.s.key)) { const pal = W.groups.filter((o) => o !== g && o.side === g.side && !o.live && o.goal !== 'raid' && Math.hypot(o.x - g.x, o.z - g.z) < 3500).slice(0, 2); for (const o of pal) { const p = A.path(o.x, o.z, q.s.x, q.s.z); if (p) Object.assign(o, { goal: 'raid', to: q.s.key, path: p, stay: 0, gx: q.s.x, gz: q.s.z }); } return; } }
@@ -71,7 +73,7 @@ function choose(world, W, g, r) {
   }
   g.stay = 0.5; g.goal = 'rest';
 }
-const GOAL = { raid: 'ідуть брати', loot: 'шукають здобич', hunt: 'полюють', trade: 'ідуть торгувати', home: 'вертаються до своїх', rest: 'відпочивають', camp: 'стали на ночівлю', ...AIM };
+const GOAL = { point: 'ідуть на точку', rob: 'перехоплюють чужу здобич', raid: 'ідуть брати', loot: 'шукають здобич', hunt: 'полюють', trade: 'ідуть торгувати', home: 'вертаються до своїх', rest: 'відпочивають', camp: 'стали на ночівлю', ...AIM };
 export const goalWord = (g) => GOAL[g.goal] ?? GOAL.rest;
 
 /** Сторона словом: хто й кого. Слова завжди в множині. */
@@ -126,7 +128,7 @@ function settle(world, g, s) {
 export function stepWar(world, dt) {
   const W = world.war; if (!W || world.replica) return; if ((world.warIn = (world.warIn ?? 0) - dt) > 0) return; const s = WAR.every; world.warIn += s; if (world.warIn < 0) world.warIn = 0; const r = world.rng, h = world.time - (world.warAt ?? world.time); world.warAt = world.time; const calm = world.storm.phase === 'calm', ps = [...world.players.values()], dist = (g) => ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - g.x, p.z - g.z)), Infinity), A = atlasOf(world.map); let busy = 0;
   const skip = h > 0.06 ? h / 0.0067 : 1; // проспали ніч: далекі загони пройшли свою дорогу
-  rush(world, W, (g, goal, x, z) => { const path = A.path(g.x, g.z, x, z); if (path) Object.assign(g, { goal, to: null, path, stay: 0, gx: x, gz: z }); }); stepEchoes(world);
+  rush(world, W, (g, goal, x, z) => { const path = A.path(g.x, g.z, x, z); if (path) Object.assign(g, { goal, to: null, path, stay: 0, gx: x, gz: z }); }); toPoints(world, W, A, r); stepEchoes(world);
   for (const g of [...W.groups]) {
     if (g.live) { // живі люди: лічимо, хто лишився
       const l = alive(world, `g${g.id}`); if (l.length) { g.n = l.length; g.x = l[0].x; g.z = l[0].z; } else { if (world.zombies.some((z) => z.squad?.key === `g${g.id}`) || g.n) { W.groups = W.groups.filter((q) => q !== g); continue; } }
@@ -145,7 +147,8 @@ export function stepWar(world, dt) {
   for (const p of ps) if (p.union && p.alive) for (const t of SQUADS) if (Math.abs(t.x - p.x) < 40 && Math.abs(t.z - p.z) < 40 && !HOLY.has(t.key) && W.camps[t.key].side !== p.union.side && !alive(world, t.key).length && !garrison(world, t)) { take(world, t.key, p.union.side, 2); world.say(p, `${t.name}: тепер це наш табір`); } // гравець сам вибив усіх для своїх
   // Зустрічі ворогів, яких ніхто не бачить
   if ((W.next -= s) <= 0) {
-    W.next = 5; const l = W.groups.filter((g) => !g.live); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a.n <= 0 || b.n <= 0 || a.inside || b.inside || a.escort || b.escort || Math.abs(a.x - b.x) > WAR.meet || Math.abs(a.z - b.z) > WAR.meet || !SIDES[a.side].foes.includes(b.side)) continue; if (dist(a) < 420) continue; const [x, y] = clash(r, a.side, a.n, b.side, b.n); a.n -= x; b.n -= y; const win = a.n * SIDES[a.side].skill > b.n * SIDES[b.side].skill ? a : b, lost = win === a ? b : a; lost.path = null; lost.stay = 0.01; news(world, `${placeName(world, a.x, a.z)}: стрілянина, ${did(win.side, 'взяли', 'взяла')} гору, ${did(lost.side, 'відступили', 'відступила')}`, a.x, a.z); }
+    W.next = 5; const l = W.groups.filter((g) => !g.live); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a.n <= 0 || b.n <= 0 || a.inside || b.inside || a.escort || b.escort || Math.abs(a.x - b.x) > WAR.meet || Math.abs(a.z - b.z) > WAR.meet || !SIDES[flagOf(a)].foes.includes(flagOf(b))) continue; if (dist(a) < 420) continue; const [x, y] = clash(r, a.side, a.n, b.side, b.n); a.n -= x; b.n -= y; const win = a.n * SIDES[a.side].skill > b.n * SIDES[b.side].skill ? a : b, lost = win === a ? b : a; lost.path = null; lost.stay = 0.01; news(world, `${placeName(world, a.x, a.z)}: стрілянина, ${did(win.side, 'взяли', 'взяла')} гору, ${did(lost.side, 'відступили', 'відступила')}`, a.x, a.z); }
+    recruit(world, W, r);
     W.groups = W.groups.filter((g) => g.n > 0 || g.live); for (const [side, n] of Object.entries(WAR.groups)) if (W.groups.filter((g) => g.side === side).length < n && r.chance(0.12 * Math.min(30, skip))) enlist(world, W, side, r);
     for (const t of SQUADS) { // табори поповнюються, порожні чекають на господаря
       const c = W.camps[t.key]; if (c.side) { if (c.n < t.n && world.time - c.t > WAR.grow && !alive(world, t.key).length) { c.n++; c.t = world.time; } const F = world.life.fallen.get(t.key)?.length ?? 0; if (F >= (c.n ?? t.n) && !HOLY.has(t.key) && !alive(world, t.key).length) fallen(world, t); continue; }
@@ -155,6 +158,32 @@ export function stepWar(world, dt) {
 }
 /** Ночівля: вогнище посеред загону. */
 function hearth(world, g, l) { const z = l[0]; g.fire = true; if (world.map.terrain.height(z.x, z.z) < 1.5 || world.map.isRoad(z.x, z.z) || world.map.buildingAt?.(z.x, z.z)) return; const x = z.x + 1.2, q = z.z; if (world.fires.some((f) => Math.hypot(f.x - x, f.z - q) < 8 && f.fuel > 0)) return; world.fires.push(makeFire(world, x, world.map.terrain.height(x, q), q, CAMP.max)); g.sx = x; g.sz = q; }
+
+/** Щойно з'явилися нові точки: найближчі загони різних фракцій кидають справи й рушають до них. */
+function toPoints(world, W, A, r) {
+  if (!world.points || W.pointRush === world.pointsN) return; W.pointRush = world.pointsN; for (const q of world.points) { const seen = new Set(), l = W.groups.filter((g) => CLAIM.includes(g.side) && !g.live && !g.inside && !g.haul && !g.escort && !g.job && g.goal !== 'point').sort((a, b) => d2(a, q) - d2(b, q)); for (const g of l) { const side = flagOf(g); if (seen.size >= POINTS.rush) break; if (seen.has(side) || d2(g, q) > POINTS.far) continue; const path = A.path(g.x, g.z, q.x + r.range(-2, 2), q.z + r.range(-2, 2)); if (!path) continue; seen.add(side); Object.assign(g, { goal: 'point', to: q.id, path, stay: 0, gx: q.x, gz: q.z }); } }
+}
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+// ---------- найманці «Меридіана» ----------
+/** «Меридіан» наймає чужі загони: на людях свої знаки, а працюють на нього (g.hired). */
+function recruit(world, W, r) {
+  if (W.groups.filter((g) => g.hired && !g.job).length >= HIRE.bots || !r.chance(0.12)) return; const M = baseOf(world, 'merid'), g = W.groups.filter((q) => HIRES.includes(q.side) && !q.hired && !q.live && !q.haul && !q.inside && !q.escort && !q.order && q.n > 1 && d2(q, M) < HIRE.far).sort((a, b) => d2(a, M) - d2(b, M))[0]; if (!g) return;
+  g.hired = 'merid'; g.until = world.time + HIRE.hours; g.path = null; g.stay = 0.02; news(world, `«Меридіан» найняв загін: ${NAME[g.side]} тепер за гроші`, g.x, g.z);
+}
+const HIRES = ['loner', 'bandit', 'free'];
+/** Справа, яку замовив гравець: тримати точку або підхід до Розлому. */
+function hired(world, g, set) {
+  const q = g.job === 'breach' ? world.breach?.phase === 'open' && world.breach : world.points?.find((o) => o.id === g.job); if (!q) { g.until = 0; delete g.job; return false; } return g.job === 'breach' ? set('prey', q.x + world.rng.range(-18, 18), q.z + world.rng.range(-18, 18)) : set('point', q.x + world.rng.range(-3, 3), q.z + world.rng.range(-3, 3), q.id);
+}
+/** Куди «Меридіан» пошле найманців за гроші гравця: [{ uid, name, x, z, job, cost }]. */
+export const hireList = (world) => [...(world.points ?? []).filter((q) => q.side !== 'merid').map((q) => ({ uid: 1 + world.points.indexOf(q), name: q.name, note: `Відбити точку й тримати ${HIRE.hours} год`, x: q.x, z: q.z, job: q.id, cost: HIRE.cost })), ...(world.breach?.phase === 'open' ? [{ uid: 99, name: 'До Розлому', note: 'Стерегти підхід до порталу', x: world.breach.x, z: world.breach.z, job: 'breach', cost: HIRE.heart }] : [])];
+/** Загін, найнятий гравцем: підходить здалеку й діє сам, за гравцем не бігає. */
+export function hireOut(world, p, q) {
+  const W = world.war, r = world.rng, A = atlasOf(world.map), g = { id: ++W.id, side: r.pick(HIRES), n: HIRE.n, x: q.x, z: q.z, goal: 'rest', path: null, stay: 0.02, luck: 0, hired: 'merid', until: world.time + HIRE.hours, job: q.job };
+  for (let i = 0; i < 40; i++) { const a = r.range(0, 6.283), d = r.range(...HIRE.near), x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (A.dry(x, z) && Math.abs(x) < A.half - 200 && Math.abs(z) < A.half - 200 && world.farFromPlayers(x, z, 100)) { g.x = x; g.z = z; break; } }
+  W.groups.push(g); p.hiredAt = world.time; news(world, `«Меридіан» послав найманців. ${q.name}`, q.x, q.z); return g;
+}
 
 /** Загін на прохання ватажка: іде брати табір разом із гравцем. */
 export function dispatch(world, side, key, from) {

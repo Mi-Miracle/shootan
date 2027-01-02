@@ -55,7 +55,7 @@ export class Relief {
     const nodes = new Map(), node = (p) => { const k = key(p); if (!nodes.has(k)) nodes.set(k, { y: this.base(...p), fix: pinned(p) || this.near(this.rail, ...p).some((o) => gap(...p, o.a, o.b, along(...p, o.a, o.b)) < 16) }); return nodes.get(k); }, links = [], fresh = [];
     for (const r of roads) { const l = r.pts.map(node); if (r !== track) for (let i = 1; i < l.length; i++) (r.late ? fresh : links).push([l[i - 1], l[i], dist(r.pts[i - 1], r.pts[i])]); r.nodes = l; } ease(links, R.grade, 500); for (const [a, b] of links) a.fix = b.fix = true; ease(fresh, R.grade, 500); // нові дороги пристають до старих, а не навпаки
     this.segs = this.bins(roads.flatMap((r) => { const l = r.nodes; delete r.nodes; return r.pts.slice(1).map((b, i) => ({ a: r.pts[i], b, w: r.w, y0: l[i].y, y1: l[i + 1].y, m: r.w + (r.street ? 44 : 110) })); }), line);
-    this.pads = this.bins(structs.filter((s) => !['bridge', 'sunken', 'tunnel', 'greatwall', 'slabgate'].includes(s.type)).map((s) => ({ x: s.x, z: s.z, w: Math.max(3, s.w / 2), d: Math.max(3, s.d / 2) })), (c) => ({ a: [c.x - c.w, c.z - c.d], b: [c.x + c.w, c.z + c.d], m: R.pad + R.skirt })); 
+    this.pads = this.bins(structs.filter((s) => !s.opt?.yard && !['bridge', 'sunken', 'tunnel', 'greatwall', 'slabgate'].includes(s.type)).map((s) => ({ x: s.x, z: s.z, w: Math.max(3, s.w / 2), d: Math.max(3, s.d / 2) })), (c) => ({ a: [c.x - c.w, c.z - c.d], b: [c.x + c.w, c.z + c.d], m: R.pad + R.skirt })); 
   }
   /** Розкладає речі за клітинками 256 м, до яких вони дотягуються (m метрів за свій прямокутник). */
   bins(list, rect) {

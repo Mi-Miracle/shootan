@@ -8,7 +8,7 @@ import { pathTo } from '../sim/scanpath.js';
  * «Флюгер»: стрілка до Серця. «Штурман»: мінікарта, угорі те, що перед гравцем: стіни й вода довкола, стежка (scanpath.js) і зсуви червоним.
  */
 const N = 192, FINE = 2, VIEW = 62, INK = '#bfeaff', WALL = '#4d6f80', HOT = '#ff6a3c', GOLD = '#ffd76a'; // N: у яких одиницях малюємо, FINE: у скільки разів полотно дрібніше; VIEW: метрів до краю мінікарти
-const WORD = { heart: 'СЕРЦЕ', gate: 'РОЗЛОМ', exit: 'ВИХІД' }, metres = (d) => (d < 1000 ? `${Math.round(d)} м` : `${(d / 1000).toFixed(1).replace('.', ',')} км`);
+const WORD = { heart: 'СЕРЦЕ', gate: 'РОЗЛОМ', exit: 'ВИХІД', memo: 'КАМІНЬ' }, metres = (d) => (d < 1000 ? `${Math.round(d)} м` : `${(d / 1000).toFixed(1).replace('.', ',')} км`);
 let c = null, g = null, tex = null, last = 0, way = null;
 export function scanTex() {
   if (tex) return tex; c = document.createElement('canvas'); c.width = c.height = N * FINE; g = c.getContext('2d'); g.scale(FINE, FINE); tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; paint(null, 0); return tex;

@@ -1,4 +1,4 @@
-import { AIMS } from './config.js';
+import { AIMS, POINTS } from './config.js';
 import { FACTIONS } from './factions.js';
 import { inPocket } from './breachdata.js';
 import { DUGA } from './geography.js';
@@ -20,6 +20,7 @@ const ring = (b, r, d) => { const a = r.range(0, 6.283); return [b.x + Math.cos(
 /** Чи є в загону своя мета просто зараз. set(goal, x, z, to) прокладає шлях і каже, чи вийшло. */
 export function aim(world, W, g, r, set) {
   const b = open(world), B = ripe(world), close = (q, far) => q && d2(q, g) < far;
+  if (g.hired) { const l = W.groups.filter((q) => q.haul && !q.hired && q !== g && d2(q, g) < AIMS.far).sort((p, q) => d2(p, g) - d2(q, g))[0]; if (l && r.chance(0.5)) return set('rob', l.x, l.z); if (close(B, AIMS.near) && r.chance(0.4)) return set('prey', ...ring(B, r, r.range(40, 70))); return false; }
   switch (g.side) {
     case 'liq': if (close(B, AIMS.far) && world.time - (B.at ?? 0) > AIMS.sealAfter && r.chance(0.6)) return set('seal', B.x, B.z); break;
     case 'loner': if (g.haul) return set('home', ...home(world, g, r), FACTIONS.loner.base); if (close(b, AIMS.far) && r.chance(0.3)) return set('dive', b.x, b.z); break;
@@ -40,7 +41,7 @@ export function arrived(world, g, hide) {
   switch (g.goal) {
     case 'seal': return at ? AIMS.seal : 0.05;
     case 'dive': if (!at) return 0.1; g.inside = b.n; if (g.live) { hide(g); world.emit({ type: 'breach', do: 'cross', x: b.x, y: b.y, z: b.z }); } return world.rng.range(...AIMS.dive);
-    case 'prey': case 'guard': return world.rng.range(1.5, 3); case 'measure': return world.rng.range(0.7, 1.4); case 'post': return world.rng.range(3, 6); case 'caravan': case 'arms': case 'deal': return world.rng.range(0.6, 1.2); case 'pilgrim': return world.rng.range(1, 2); case 'chase': return 0.03;
+    case 'prey': case 'guard': return world.rng.range(1.5, 3); case 'measure': return world.rng.range(0.7, 1.4); case 'post': return world.rng.range(3, 6); case 'caravan': case 'arms': case 'deal': return world.rng.range(0.6, 1.2); case 'pilgrim': return world.rng.range(1, 2); case 'point': return world.rng.range(...POINTS.hold); case 'rob': return 0.2; case 'chase': return 0.03;
   }
   return null;
 }
@@ -50,6 +51,7 @@ export function done(world, W, g, tell) {
   if (g.inside) { const ok = b?.n === g.inside; g.inside = 0; if (ok && b) { g.x = b.x; g.z = b.z; } if (world.rng.chance(AIMS.lost) && g.n > 1) g.n--; g.haul = 1; g.goal = 'rest'; tell('Ріфтери вийшли з Розлому живі й не з порожніми руками', g.x, g.z); return; }
   if (g.goal === 'seal' && b && d2(b, g) < 120) { g.goal = 'rest'; tell('Ліквідатори закрили Розлом', b.x, b.z); b.end = 'Ліквідатори закрили Розлом. Він згортається'; return; }
   if (g.goal === 'deal') { const q = W.groups.find((o) => o.haul && !o.live && d2(o, g) < 400); if (q) { q.haul = 0; tell('«Меридіан» викупив здобич у Ріфтерів', g.x, g.z); } }
+  if (g.goal === 'rob') { const q = W.groups.find((o) => o.haul && !o.live && d2(o, g) < 500); if (q) { q.haul = 0; if (q.n > 1) q.n--; tell('Найманці «Меридіана» перехопили здобич у Ріфтерів', g.x, g.z); } }
   if (g.goal === 'arms') { const c = W.camps[g.to], s = SQUADS.find((q) => q.key === g.to); if (c?.side === 'bandit' && c.n < s.n) { c.n++; } tell('Лісові привезли Воронню зброю', g.x, g.z); }
   if (g.goal === 'home' && g.haul) { g.haul = 0; tell('Ріфтери принесли на базу здобич із Розлому', g.x, g.z); }
   if (g.goal === 'caravan') tell('Обоз Тутів дійшов до своїх', g.x, g.z);

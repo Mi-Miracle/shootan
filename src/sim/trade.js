@@ -1,7 +1,7 @@
 import { ARMORY_PRICE } from './armory.js';
 import { DIVEPRICE } from './divegear.js';
 import { giveFob, myAlarms, stripAlarm } from './carlock.js';
-import { APC, TRADE } from './config.js';
+import { APC, TRADE, WAR } from './config.js';
 import { dayRng, forbids, havenAt, havensOf } from './haven.js';
 import { freshHealth } from './health.js';
 import { deed } from './journal.js';
@@ -11,6 +11,8 @@ import { clamp } from './rng.js';
 import { KEEPSAKES } from './sundries.js';
 import { VEHICLES, cooled } from './vehicles.js';
 import { levelOf } from './fluids.js';
+import { FACTIONS } from './factions.js';
+import { rankIn, wareRank } from './union.js';
 import { folkBy, talkable } from './people.js';
 import { rumour } from './war.js';
 import { countItem, inside, takeItem } from './inventory.js';
@@ -80,6 +82,10 @@ const TRADERS = {
   loner: { name: 'Обмін', text: 'Що в рюкзаку, те й на обмін', any: true, buys: ['food', 'drink', 'medical', 'ammo'], cash: 320, n: 5, sure: [['ammo12', 4], ['bandage', 1]],
     pool: ['bread', 'stew', 'jerky', 'matches', 'water', 'charcoal', 'painkillers', 'ammo9', 'ammo39', 'ammo545', 'cells', 'map', 'compass', 'rope', 'knife', 'dosstrip', 'filterrag', 'lighter', 'snare', 'iodide', 'hide', 'stashnote'] },
 };
+Object.assign(TRADERS, {
+  quarter: { name: 'Комора', text: 'Кращий товар лише для своїх і за званням', any: true, buys: ['weapon', 'ammo', 'mag', 'medical', 'find', 'food', 'armor'], cash: 6000, n: 5, sure: [], pool: ['bandage', 'water', 'stew', 'bread', 'cells', 'matches', 'painkillers', 'rope', 'cloth', 'cleankit', 'charcoal', 'tape'] },
+  echo: { name: 'Речі з учора', text: 'Міняє те, чого вже давно немає', any: true, buys: ['keep', 'find', 'book'], cash: 900, n: 3, sure: [['pocketwatch', 1], ['pilotka', 1]], pool: ['harmonica', 'wallclock', 'camera', 'telnyashka', 'filmsuit', 'kirza', 'frostbead', 'mirrorchip', 'stormseed', 'spark1'] },
+});
 /** Бази за периметром торгують серйозніше за селище: своє слово, більше грошей і кращий товар. */
 export const SPECIAL = {
   orest: { sure: [['passsci', 3]] },
@@ -94,7 +100,10 @@ export const SPECIAL = {
   halya: { text: 'Їдальня для своїх і для тих, хто чемний', cash: 4500, n: 16 }, bublyk: { text: 'Польова кухня: каша, компот, добавка' },
 };
 /** Крамниця цієї людини: загальна для її справи, а на базах ще й своє. only: лише своє, без загального. */
-export const shopOf = (f) => { const T = TRADERS[f.kind], S = SPECIAL[f.id]; return !T || !S ? T : S.only ? { ...T, ...S, pool: S.pool.filter((i) => ITEMS[i]) } : { ...T, ...S, sure: [...(S.sure ?? []), ...T.sure.filter(([i]) => !S.sure?.some(([k]) => k === i))], pool: [...new Set([...(S.pool ?? []).filter((i) => ITEMS[i]), ...(S.n > 15 && f.kind === 'arms' ? [] : T.pool)])] }; };
+/** Комірник фракції: товар із factions.js, дещо лише за званням (wareRank). */
+const depots = new Map();
+const depotOf = (f) => depots.get(f.side) ?? depots.set(f.side, { ...TRADERS.quarter, ...FACTIONS[f.side].serve, name: `Комора: ${FACTIONS[f.side].name}`, sure: FACTIONS[f.side].wares.flat().map((id) => [id, (ITEMS[id].stack ?? 1) > 1 ? Math.min(30, ITEMS[id].stack) : ITEMS[id].kind === 'mag' ? 2 : 1]) }).get(f.side);
+export const shopOf = (f) => { if (f.kind === 'quarter') return depotOf(f); const T = TRADERS[f.kind], S = SPECIAL[f.id]; return !T || !S ? T : S.only ? { ...T, ...S, pool: S.pool.filter((i) => ITEMS[i]) } : { ...T, ...S, sure: [...(S.sure ?? []), ...T.sure.filter(([i]) => !S.sure?.some(([k]) => k === i))], pool: [...new Set([...(S.pool ?? []).filter((i) => ITEMS[i]), ...(S.n > 15 && f.kind === 'arms' ? [] : T.pool)])] }; };
 export { TRADERS };
 const HERBS = new Set(['chlorine', 'ivset', 'mint', 'chamomile', 'fireweed', 'rosehip', 'bearmarrow']), METAL = new Set(['scrap', 'wire', 'nails', 'glue', 'rubber', 'spring', 'circuit', 'motor', 'cells', 'rope', 'plastic', 'bulb', 'tape']), TROPHY = new Set(['veilgland', 'springtendon', 'thirdeye', 'bilesac', 'floatbone', 'lancet', 'twinfang', 'glowantler', 'bearmarrow', 'quill', 'rotorgan', 'glowfin', 'glowfillet', 'glowcap', 'filter', 'filterdust', 'filtergas', 'filtercombo', 'leadcase', 'leadfive', 'leadsix', 'leadseven', 'leadeight', 'leadnine', 'leadten']);
 /** Чи це його товар. */
@@ -108,6 +117,7 @@ const WANTS = {
   medic: ['bandage', 'medkit', 'morphine', 'adrenaline', 'suture', 'spirit', 'saline', 'chamomile', 'rosehip', 'pills', 'iodine', 'bloodbag', 'ointment'], mech: ['battery', 'wheel', 'carb', 'gen', 'rad', 'scrap', 'wire', 'motor', 'circuit', 'drill', 'toolbox', 'fan', 'rubber'],
   sci: ['veilgland', 'springtendon', 'thirdeye', 'bilesac', 'floatbone', 'lancet', 'twinfang', 'glowantler', 'quill', 'rotorgan', 'frostbead', 'stormseed', 'emberheart', 'glowfin', 'mirrorchip', 'greenbile'], loner: ['bandage', 'water', 'stew', 'cells', 'matches', 'ammo12', 'ammo39', 'bread', 'charcoal'], bar: ['meat', 'fish', 'pike', 'carp', 'honey', 'porcini', 'potato', 'cabbage', 'jam', 'wheat', 'apple', 'haunch', 'coffee', 'liver', 'lard', 'pumpkin'],
 };
+WANTS.quarter = [...WANTS.arms, ...WANTS.medic]; WANTS.echo = ['cells', 'bread', 'honey', 'coffee', 'chocolate', 'camera', 'wallclock'];
 export { WANTS };
 export const wantsOf = (world, f) => { const r = dayRng(world, f.id, 3), l = [...WANTS[f.kind]], out = []; while (out.length < TRADE.wants) out.push(l.splice(r.int(0, l.length - 1), 1)[0]); return out; };
 /** Наскільки гравець свій: 0..1. */
@@ -118,7 +128,9 @@ export function payFor(world, f, p, it) {
   const T = TRADERS[f.kind], own = wantsKind(f.kind, it.item); if (it.item === 'coupon' || (!own && !T.any && !wantsOf(world, f).includes(it.item))) return 0;
   const k = lerp(TRADE.sell, trustOf(p)); return value(it) / it.count * (wantsOf(world, f).includes(it.item) ? k * TRADE.want : own ? k : TRADE.odd);
 }
-export const askFor = (p, it) => value(it) / it.count * lerp(TRADE.buy, trustOf(p));
+export const askFor = (p, it, f = null) => value(it) / it.count * lerp(TRADE.buy, trustOf(p)) * (f?.kind === 'quarter' && rankIn(p, f.side) >= 4 ? WAR.off : 1);
+/** Чого бракує, щоб комірник продав цю річ: рядок або null. */
+export const lockedWare = (p, f, item) => { if (f.kind !== 'quarter') return null; const k = wareRank(f.side, item); return k > 0 && rankIn(p, f.side) < k ? `Лише зі звання «${FACTIONS[f.side].ranks[k]}»` : null; };
 /** Суми округлюємо на користь торговця, тож на копійках не наживешся. */
 export const payout = (each, n) => Math.floor(each * n + 1e-6), charge = (each, n) => Math.max(1, Math.ceil(each * n - 1e-6));
 
@@ -146,7 +158,7 @@ export function weigh(world, p, f, a) {
   const S = counterOf(world, f), own = new Map([...goods(world, p)].map((g) => [g.it.uid, g])), all = new Map([...S.stock, ...S.back].map((it) => [it.uid, it])), sell = [], buy = []; let give = 0, take = 0, trouble = null;
   const list = (l) => { const m = new Map(); for (const q of Array.isArray(l) ? l.slice(0, 200) : []) if (Number.isFinite(q?.n) && q.n >= 1) m.set(q.uid, Math.floor(q.n)); return m; };
   for (const [uid, n] of list(a.sell)) { const g = own.get(uid); if (!g) { trouble ??= 'Цієї речі вже немає при собі'; continue; } const k = Math.min(n, g.it.count), each = payFor(world, f, p, g.it); if (full(g.it)) { trouble ??= `${ITEMS[g.it.item].name}: спершу спорожни`; continue; } if (!payout(each, k)) { trouble ??= `${ITEMS[g.it.item].name}: такого не беру`; continue; } sell.push({ ...g, n: k }); give += payout(each, k); }
-  for (const [uid, n] of list(a.buy)) { const it = all.get(uid); if (!it) { trouble ??= 'Цього вже немає на прилавку'; continue; } const k = Math.min(n, it.count); buy.push({ it, n: k }); take += charge(askFor(p, it), k); }
+  for (const [uid, n] of list(a.buy)) { const it = all.get(uid); if (!it) { trouble ??= 'Цього вже немає на прилавку'; continue; } const k = Math.min(n, it.count), lock = S.stock.includes(it) ? lockedWare(p, f, it.item) : null; if (lock) { trouble ??= `${ITEMS[it.item].name}: ${lock.toLowerCase()}`; continue; } buy.push({ it, n: k }); take += charge(askFor(p, it, f), k); }
   const net = give - take; if (!sell.length && !buy.length) trouble ??= 'Кошик порожній'; if (-net > countItem(p, 'coupon')) trouble ??= 'Не вистачає купонів'; if (net > S.cash) trouble ??= 'У торговця стільки купонів немає. Візьми щось навзамін'; return { sell, buy, give, take, net, trouble };
 }
 const part = (world, it, n) => { if (n >= it.count) return it; it.count -= n; const { uid, count, cx, cy, cr, ...more } = it; return { ...structuredClone(more), uid: world.newId(), count: n }; };
@@ -168,7 +180,7 @@ function mergeBack(l, it) { const m = ITEMS[it.item].stack ?? 1; if (m > 1 && it
 export const fixCost = (it) => (it?.cond === undefined || it.cond > 99 ? 0 : Math.ceil(price(it.item) * 0.75 * (100 - it.cond) / 100 * TRADE.fix));
 /** Послуги цього торговця: [{ id, name, note, cost, uid?, off? }]. */
 export function services(world, p, f) {
-  const T = TRADERS[f.kind], out = [];
+  const T = shopOf(f), out = [];
   if (T.heal) { const n = Object.keys(p.ills ?? {}).length, c = Math.ceil((100 - p.hp) * 1.6 + (100 - p.blood) * 1.4 + p.bleeding * 30 + n * 90 + (p.broken ? 120 : 0) + (p.arm ? 120 : 0) + (p.knit ? 40 : 0)); out.push({ id: 'heal', name: 'Вилікувати', note: 'Рани, кров, перелом, хвороби', cost: c ? c + TRADE.heal : 0, off: c ? null : 'Ти здоровий' }); }
   if (T.wash) { const d = p.dust ?? 0, r = (p.rad ?? 0) + (p.inner ?? 0); out.push({ id: 'wash', name: 'Змити пил', note: 'Радіоактивний пил зі шкіри й одягу', cost: Math.ceil(TRADE.wash + d), off: d > 1 ? null : 'Пилу немає' }, { id: 'purge', name: 'Вивести радіацію', note: 'Крапельниця: доза й те, що всередині', cost: Math.ceil(80 + r * TRADE.purge), off: r > 1 ? null : 'Нема чого виводити' }); }
   if (T.meal) out.push({ id: 'meal', name: 'Гарячий обід', note: 'Борщ, хліб і чай: ситий і зігрітий', cost: TRADE.meal, off: p.food > 95 && p.water > 95 ? 'Ти ситий' : null });
@@ -191,11 +203,18 @@ function serve(world, p, f, a, no) {
 
 // ---------- розмови ----------
 const LINES = {
-  novice: ['Павук сидить у підвалі, під насипом. Гукни його, як щось треба', 'Мій перший тиждень тут. А здається, що рік', 'Не лізь у мерехтіння. Дочекайся, доки вщухне, тоді йди', 'Дід Гнат каже, що за залізницею знову вештаються бандити', 'Сідай до вогню, ноги відпочинуть', 'Хочеш грошей, то питай роботу: у кожного тут щось болить', 'Заграву перечікуй під дахом, а краще в підвалі'],
+  novice: ['Павук сидить у підвалі, під насипом. Гукни його, як щось треба', 'Мій перший тиждень тут. А здається, що рік', 'Не лізь у мерехтіння. Дочекайся, доки вщухне, тоді йди', 'Дід Гнат каже, що за залізницею знову вештається Вороння', 'Сідай до вогню, ноги відпочинуть', 'Хочеш грошей, то питай роботу: у кожного тут щось болить', 'Заграву перечікуй під дахом, а краще в підвалі'],
   tysha: ['Ніна каже, житиму', 'Тихіше... Голова гуде'], sonya: ['Дай доспати. Я з нічної варти'],
-  order: ['Тримайся дороги й не роби дурниць', 'Зона має бути закрита. Крапка', '«Вольниця» тобі не друзі, запам\'ятай', 'Полковник Кремінь у Військових коморах. Шукаєш діла, то до нього'],
-  free: ['Зона нічия, то й ми нічиї', 'Стороною проходив? То сідай, не бійся', 'Отаман Вихор на «Паростку» роботу дає всім', '«Сторожа» хоче паркан. А ми хочемо жити'],
-  guard: ['Зброю в кобуру, і проблем не буде', 'Зомбі сюди не пускаємо. Бандитів теж', 'Крамниця в підвалі, сходи з боку дороги', 'Заганяєш до нас мерців, то прибираємо ми', 'Ніч перечекай тут, надворі неспокійно'],
+  order: ['Тримайся дороги й не роби дурниць', 'Периметр тримаємо ми. За окрему плату ще й відчиняємо', 'Лісові тобі не друзі, запам\'ятай. Присягу вони зламали', 'Полковник Кремінь у Військових коморах. Шукаєш діла, то до нього'],
+  free: ['Я теж колись стояв на периметрі. Вистачило', 'Стороною проходив? То сідай, не бійся', 'Отаман Вихор біля Лісництва роботу дає всім', 'Звідки зброя, не питай. Стріляє, і добре'],
+  liq: ['Кожен Розлом це рана. Рани зашивають', 'Серце не товар. Серце треба знищити', 'Наша частина в Чорнобилі. Старі ворота, червоний прапор', 'Ріфтери торгують тим, що нас усіх уб\'є'],
+  stone: ['Він один. Ми всі його уламки', 'Чуєш гул під ногами? Він кличе', 'Не тримай Серце довго. Воно не любить чужих рук'],
+  inst: ['Ми ведемо реєстр Розломів. Якщо вижили всередині, зайдіть, запишемо', 'Не стійте між приладом і Розломом', 'Професор Остапчук у Чорнобилі-2 купує все, що світиться', 'Дані чесні. Це люди підганяють висновки'],
+  merid: ['Гуманітарна місія. Усмішка входить у комплект', 'Маєте Серце? Маємо рахунок', 'Координаторка Вальд не любить питань. І я не люблю', 'Інститут заздрить нашому бюджету'],
+  tuty: ['Ми тут ще до стіни жили. І після неї житимемо', 'Болотом не йди, обійди через луг', 'Заходь у Черевач, Баба Явдоха нагодує', 'Від Тріщин добре допомагає піти геть'],
+  bandit: ['Лісові сказали, що ти нормальний. Побачимо', 'Навіщо лізти в Розлом, як можна зачекати біля нього', 'Руки тримай, щоб я бачив'],
+  echo: ['Годинник іде назад. Це нормально', 'Я бачив, як ти звідси підеш', 'Тут була вулиця. Ось вона, глянь. Ні, вже немає', 'Твій голос я чув учора. У приймачі'],
+  guard: ['Зброю в кобуру, і проблем не буде', 'Зомбі сюди не пускаємо. Вороння теж', 'Крамниця в підвалі, сходи з боку дороги', 'Заганяєш до нас мерців, то прибираємо ми', 'Ніч перечекай тут, надворі неспокійно'],
   post: ['Документи показувати не треба, просто не роби дурниць', 'За стіною Зона. Сюди мерці не доходять', 'Машину постав так, щоб не заважала', 'Стіна шістнадцять метрів. Лізти марно, вже пробували', 'Ворота на КПП одні, обходу немає'],
   soldier: ['Тут порядок. Тримай зброю за спиною', 'Зброя в штабі «Дитяток-4», у старшини Ковтуна. Броня й форма в Сича', 'Без перепустки на КПП не сунься, стріляють без розмов', 'Перепустку випише Ковтун або Сич, не безкоштовно', 'Машину лагодить Рудь, його ангар на півдні бази', 'Відслужу й поїду на море', 'Вночі за стіною таке виє, що й чай не лізе', 'На стрільбище без інструктора не ходи', 'Майор сьогодні добрий. Це насторожує'],
   scientist: ['Не чіпайте колби, прошу вас', 'Перепустку в Зону дає Професорка Ілона. На КПП без неї стріляють', 'Професорка Ілона купує знахідки. І трофеї мутантів теж', 'Три дні без сну, зате графік красивий', 'Під куполом тепло, як у тропіках. І фонить менше, ніж на кухні', 'Зсуви рухаються після кожної заграви. Ми досі не знаємо чому', 'У Галі сьогодні сирники, раджу поспішити', 'Дозиметр мовчить, і це найкраща музика'],

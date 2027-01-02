@@ -1,3 +1,5 @@
+import { FACTIONS } from '../sim/factions.js';
+import { vaultTrouble } from '../sim/union.js';
 import { TICK, VOICE } from '../sim/config.js';
 import { World } from '../sim/world.js';
 import { ITEMS } from '../sim/items.js';
@@ -57,7 +59,12 @@ export class Host {
     if (m.hi !== undefined) return this.enter(c, m); if (c.id === null) return; const p = this.world.players.get(c.id); if (!p) return;
     if (Array.isArray(m.i) && Array.isArray(m.i[1])) { const n0 = Number(m.i[0]) || 0, acts = Array.isArray(m.a) ? m.a.slice(0, 40) : []; if (Number.isFinite(m.s)) p.saw = m.s; m.i[1].slice(0, 30).forEach((a, i) => { if (p.queue.length < 90) p.queue.push({ n: n0 + i, I: readInput(a), acts: acts.filter((q) => q?.[0] === n0 + i && this.fair(q[1])).map((q) => q[1]) }); }); }
     if (m.now && this.fair(m.now)) this.world.action(c.id, m.now); // поява після смерті: руху ще нема
-    if (typeof m.chat === 'string' && Date.now() - c.chatAt > 400) { c.chatAt = Date.now(); const s = m.chat.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 160); if (s) { for (const q of this.clients) q.ev.push({ type: 'chat', name: p.name, text: s, own: q === c }); this.log(`${p.name}: ${s}`); } }
+    if (typeof m.chat === 'string' && Date.now() - c.chatAt > 400) { c.chatAt = Date.now(); const s = m.chat.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 160); if (s) this.say(c, p, s); }
+  }
+  /** Чат: усім, а «/ф …» лише тим, хто в тій самій фракції. */
+  say(c, p, s) {
+    const own = /^\/(ф|f)(\s+|$)/i.exec(s), text = own ? s.slice(own[0].length) : s, side = p.union?.side; if (!text) return; if (own && !side) { c.ev.push({ type: 'chat', name: '', text: 'Ти ще не у фракції: «/ф» пише лише своїм', own: true }); return; }
+    for (const q of this.clients) if (q.id !== null && (!own || this.world.players.get(q.id)?.union?.side === side)) q.ev.push({ type: 'chat', name: own ? `[${FACTIONS[side].name}] ${p.name}` : p.name, text, own: q === c }); this.log(own ? `[${side}] ${p.name}: ${text}` : `${p.name}: ${text}`);
   }
   /** Шматок голосу від гравця: роздає тим, хто його чує. Шум чують і зомбі. */
   hear(c, d) {
@@ -102,7 +109,7 @@ export class Host {
   // ---------- знімок ----------
   view(kind, o) {
     if (kind === 'p') return [...LOOKS.map((k) => [k, o[k]]), ['act', o.action?.type], ['deed', deedOf(o)], ['down', Math.ceil(o.down ?? 0)], ['ads', !!o.input?.ads || (o.input?.low === false && o.held !== null && !!hasItem(o, o.held) && !!ITEMS[hasItem(o, o.held).item].mag)], ...Object.entries(o.gear).map(([s, it]) => [`gear.${s}`, it && bare(it)])];
-    if (kind === 'z') return Object.entries(o).filter(([k]) => !HIDE.z.has(k) && ((k !== 'cargo' && k !== 'pockets') || o.state === 'dead') && (o.side || (k !== 'tx' && k !== 'tz' && k !== 'vx' && k !== 'vz'))).map(([k, v]) => (k === 'face' ? [k, v && { id: v.id, name: v.name }] : k === 'attack' || k === 'load' || k === 'stun' ? [k, Math.round(Math.max(0, v) * 20) / 20] : k === 'deadFor' ? [k, Math.min(6, Math.round(v * 5) / 5)] : [k, v]));
+    if (kind === 'z') return Object.entries(o).filter(([k]) => !HIDE.z.has(k) && ((k !== 'cargo' && k !== 'pockets') || o.state === 'dead') && (o.side || (k !== 'tx' && k !== 'tz' && k !== 'vx' && k !== 'vz'))).map(([k, v]) => (k === 'face' ? [k, v && { id: v.id, kind: v.kind, name: v.name }] : k === 'attack' || k === 'load' || k === 'stun' ? [k, Math.round(Math.max(0, v) * 20) / 20] : k === 'deadFor' ? [k, Math.min(6, Math.round(v * 5) / 5)] : [k, v]));
     const H = HIDE[kind]; return Object.entries(o).filter(([k]) => !H?.has(k));
   }
   shot(c) {
@@ -115,7 +122,7 @@ export class Host {
     for (const z of w.zombies) if (near(z, R.z)) put('z', z.id, z); for (const a of w.animals) if (near(a, R.a)) put('a', a.id, a); for (const v of w.vehicles) if (near(v, R.v)) put('v', v.uid, v); for (const r of w.rides) if (near(r, RIDES[r.kind].air ? R.heli : R.r)) put('r', r.uid, r); for (const t of w.trains) if (near(t, R.t)) put('t', t.uid, t);
     for (const q of w.players.values()) if (q !== p && near(q, R.p)) put('p', q.id, q); for (const o of w.happen?.list ?? []) put('e', o.id, o);
     const slow = (kind, list, id) => { if ((n + 'fdohlb'.indexOf(kind)) % 4) { for (const key of c.known.keys()) if (key[0] === kind) now.add(key); if (kind === 'l') for (const o of list) if (o.fly && near(o, R.l)) put('l', o.id, o, 1e3); return; } for (const o of list) if (near(o, R[kind] + (c.known.has(kind + id(o)) ? 6 : 0))) put(kind, id(o), o, 1e3); };
-    slow('l', w.loot.values(), (o) => o.id); slow('b', w.boxes.values(), (o) => o.box); slow('f', w.fires, (o) => o.id); slow('d', w.beds, (o) => o.id); slow('o', w.forts, (o) => o.id); slow('h', w.homes, (o) => o.id);
+    slow('l', w.loot.values(), (o) => o.id); slow('b', [...w.boxes.values()].filter((o) => !o.box?.startsWith?.('vault:') || !vaultTrouble(p, o.box.slice(6))), (o) => o.box); slow('f', w.fires, (o) => o.id); slow('d', w.beds, (o) => o.id); slow('o', w.forts, (o) => o.id); slow('h', w.homes, (o) => o.id);
     for (const key of c.known.keys()) if (!now.has(key)) { c.known.delete(key); (x[key[0]] ??= []).push(key.slice(1)); } // зникло або далеко
     // Речі, яких уже немає у світі, прибираємо одразу, а не за чергою
     for (const [kind, has] of [['l', (i) => w.loot.has(+i)], ['b', (i) => w.boxes.has(+i) || w.boxes.has(i)]]) for (const key of c.known.keys()) if (key[0] === kind && !has(key.slice(1))) { c.known.delete(key); (x[kind] ??= []).push(key.slice(1)); }

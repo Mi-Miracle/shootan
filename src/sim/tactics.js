@@ -17,7 +17,7 @@ const gang = (world, z) => (z.squad ? world.zombies.filter((q) => q.squad === z.
 /** Раз на секунду: ролі й дух загону. */
 function command(world, z, F) {
   const S = z.squad; if (!S || (S.thinkAt ?? 0) > world.ticks) return; S.thinkAt = world.ticks + 1; const l = gang(world, z), hurt = l.reduce((s, q) => s + clamp(q.hp / 100, 0, 1), 0); S.peak = Math.max(S.peak ?? 0, l.length);
-  const foes = F.b?.side ? world.zombies.filter((q) => q.side === F.b.side && q.state !== 'dead' && Math.hypot(q.x - F.x, q.z - F.z) < 30).length : 1, brave = { bandit: 0.34, loner: 0.3, order: 0.16, free: 0.2 }[z.side] ?? 0.3;
+  const foes = F.b?.side ? world.zombies.filter((q) => q.side === F.b.side && q.state !== 'dead' && Math.hypot(q.x - F.x, q.z - F.z) < 30).length : 1, brave = { bandit: 0.34, loner: 0.3, order: 0.16, free: 0.2, liq: 0.18, stone: 0.05, inst: 0.45, merid: 0.18, tuty: 0.45 }[z.side] ?? 0.3;
   if (S.kind !== 'camp' && !S.raid && S.peak > 1 && !S.fleeing && hurt < S.peak * brave && hurt < foes) { // сил більше немає: відходять разом
     const a = Math.atan2(z.x - F.x, z.z - F.z); S.fleeing = world.ticks + 14; S.fx = z.x + Math.sin(a) * 70; S.fz = z.z + Math.cos(a) * 70; world.emit({ type: 'shout', x: z.x, y: z.y + 1.5, z: z.z, she: z.she, mood: 'fear' }); for (const p of world.players.values()) if (Math.hypot(p.x - z.x, p.z - z.z) < 45) world.say(p, `${z.name}: ${world.rng.pick(['Відходимо!', 'Назад, назад!', 'Їх забагато, тікаймо!'])}`);
   }

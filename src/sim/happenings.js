@@ -15,7 +15,7 @@ import { buildingAt } from './senses.js';
 import { rollZombie } from './zombies.js';
 
 /*
- * Випадкові події поруч із гравцем, удень і вночі: падає гелікоптер, грабують колону, спускається вантаж, бродяги відбиваються від мертвих…
+ * Випадкові події поруч із гравцем, удень і вночі: падає гелікоптер, грабують колону, спускається вантаж, Ріфтери відбиваються від мертвих…
  * world.happen: { next: секунд до наступної, n: лічильник, list }. Подія: { id, kind, x, y, z, rot, t: секунд від початку, phase: 'air' | 'on', born, props, crates, heard }.
  * props: що стоїть на місці (модель, зсув уздовж і впоперек, нахил), перешкоди з них піднімає stand(). crates: ящики, самі вони лежать у world.boxes під ключем ev<id>:<номер>.
  * Подія ніколи не стається біля безпечної зони чи дому гравця: site().
@@ -37,7 +37,7 @@ export const KINDS = {
   heli: { name: 'Збитий гелікоптер', often: 20, air: 11, hear: 900, say: 'Над лісом захлинається гелікоптер. Падає десь', radio: 'Втрачено зв\'язок із бортом. Останній відгук', begin() {}, land: crash },
   convoy: { name: 'Напад на колону', often: 19, road: true, hear: 620, say: 'Чути стрілянину: на дорозі б\'ються', radio: 'Колону обстріляно на дорозі, потрібна допомога', begin: ambush },
   drop: { name: 'Скинутий вантаж', often: 17, air: 32, hear: 900, say: 'Гуде літак, під куполом спускається вантаж', radio: 'Вантаж скинуто', begin(world, e) { world.emit({ type: 'plane', x: e.x, y: e.y + 160, z: e.z, rot: e.rot }); }, land: delivered },
-  siege: { name: 'Бродяги в облозі', often: 15, hear: 520, say: 'Хтось кличе на поміч і відстрілюється', radio: 'Нас обступили мертві, хто чує, допоможіть', begin: siege },
+  siege: { name: 'Ріфтери в облозі', often: 15, hear: 520, say: 'Хтось кличе на поміч і відстрілюється', radio: 'Нас обступили мертві, хто чує, допоможіть', begin: siege },
   stampede: { name: 'Перелякане стадо', often: 9, close: true, hear: 260, say: 'Земля гуде від копит: звірі тікають', begin: stampede },
   sputnik: { name: 'Уламок супутника', often: 9, air: 5, hear: 1400, say: 'Небо розкреслив вогняний слід. Упало', radio: 'Спостерігаємо падіння об\'єкта з орбіти', begin() {}, land: impact },
   clash: { name: 'Сутичка загонів', often: 11, hear: 560, say: 'Два загони не поділили дорогу, стріляють', radio: 'Веду бій, потрібне підкріплення', begin: clash },
@@ -104,9 +104,9 @@ function delivered(world, e) {
   const a = world.rng.range(0, TAU), d = 85, x = e.x + Math.cos(a) * d, z = e.z + Math.sin(a) * d; team(world, e, 'b', world.rng.pick(['bandit', 'bandit', 'free', 'order']), x, z, world.rng.int(2, 4), [e.x, e.z], true);
 }
 function siege(world, e) {
-  crate(world, e, 'Скарб бродяг', 0, 0, ['hunter', 'home', 'medical'], [2, 4]); stand(world, e); const l = team(world, e, 'g', 'loner', e.x, e.z, 3); e.friends = l.map((q) => q.id); const was = new Set(world.zombies); drawn(world, e, world.rng.int(7, 10), [16, 34]); e.foes = world.zombies.filter((q) => !was.has(q)).map((q) => q.id);
+  crate(world, e, 'Скарб Ріфтерів', 0, 0, ['hunter', 'home', 'medical'], [2, 4]); stand(world, e); const l = team(world, e, 'g', 'loner', e.x, e.z, 3); e.friends = l.map((q) => q.id); const was = new Set(world.zombies); drawn(world, e, world.rng.int(7, 10), [16, 34]); e.foes = world.zombies.filter((q) => !was.has(q)).map((q) => q.id);
 }
-/** Облогу знято: бродяги дякують тим, хто поруч. */
+/** Облогу знято: Ріфтери дякують тим, хто поруч. */
 function relieved(world, e) {
   const live = (ids) => ids.map((id) => world.zombies.find((q) => q.id === id)).filter((q) => q && q.state !== 'dead'), us = live(e.friends); if (!us.length) { e.over = true; return; } if (live(e.foes).length) return; e.over = true;
   for (const p of near(world, e, 75)) { if (us[0].squad.foes.has(p.id)) continue; addRep(p, 'loner', HAPPEN.thanks); deed(world, p, 'rescue'); world.giveOrDrop(p, world.make('coupon', world.rng.int(60, 140))); world.giveOrDrop(p, world.make(world.rng.pick(['medkit', 'stew', 'ammo12', 'whetstone', 'bandage']))); world.say(p, `${us[0].name}: Без тебе нас би вже їли. Тримай, це тобі`); }
@@ -125,7 +125,7 @@ export function stepHappen(world, dt) {
   const H = world.happen, r = world.rng;
   for (const e of H.list) {
     e.t += dt; const K = KINDS[e.kind]; if (e.phase === 'air' && e.t >= K.air) { e.phase = 'on'; K.land(world, e); }
-    if (e.patrol && e.phase === 'on' && (e.patrol -= dt) <= 0) { e.patrol = 0; if (near(world, e, 220).length) { const a = r.range(0, TAU); team(world, e, 'p', 'order', e.x + Math.cos(a) * 85, e.z + Math.sin(a) * 85, 3, [e.x, e.z], true); for (const p of near(world, e, 90)) world.say(p, '«Сторожа» вже йде до місця падіння'); } }
+    if (e.patrol && e.phase === 'on' && (e.patrol -= dt) <= 0) { e.patrol = 0; if (near(world, e, 220).length) { const a = r.range(0, TAU); team(world, e, 'p', 'order', e.x + Math.cos(a) * 85, e.z + Math.sin(a) * 85, 3, [e.x, e.z], true); for (const p of near(world, e, 90)) world.say(p, 'Заслін уже йде до місця падіння'); } }
     if (e.kind === 'siege' && !e.over && (e.check = (e.check ?? 2) - dt) < 0) { e.check = 1; relieved(world, e); }
   }
   if ((H.sweep = (H.sweep ?? 0) - dt) < 0) { H.sweep = 5; for (const e of [...H.list]) if (world.time - e.born > HAPPEN.hours && world.farFromPlayers(e.x, e.z, 130)) end(world, e); }

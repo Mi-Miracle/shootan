@@ -43,7 +43,7 @@ export const LANDMARKS = {
   },
   watertower(b) { size(b, 3.4, 3.4, 14); b.prop('watertower', 0, 0, 0, null, 0); b.box(0, -0.8, 0, 2.6, 1, 2.6, 'concrete'); b.b.posts = [[0, 0, 0.75, 9], [0, 0, 1.55, 14, 9]]; b.ladder(1.72, 0, 1, 0, 14, 1); b.loot('garage', -0.4, 14.02, 0.3); },
   tank(b, rng, { r = 5, h = 6 }) { size(b, r * 2, r * 2, h); b.prop(`tank:${r}:${h}`, 0, 0, 0, null, 0); b.b.posts = [[0, 0, r, h]]; b.ladder(0, r + 0.18, 0, 0, h, 1); if (rng.chance(0.6)) b.loot('garage', 0.5, h + 0.02, 0.8); },
-  /** Недобуд: каркас, перекриття, сходи без перил, на поверхах сплять бандити й сталкери. */
+  /** Недобуд: каркас, перекриття, сходи без перил, на поверхах сплять чужі люди. */
   unfinished(b, rng, { floors = 4, bays = 5 }) {
     const w = bays * 6, d = 12, S = STAIR, mid = [-w / 2 + 3]; size(b, w, d, floors * FLOOR); b.box(0, -1.9, 0, w + 0.4, 2, d + 0.4, 'concrete');
     for (let f = 0; f < floors; f++) {

@@ -11,7 +11,7 @@ import { breakLimb } from './wounds.js';
 import { SKILLS, level, needFor } from './skills.js';
 import { paneKey, buildFort, fortify } from './base.js';
 import { KINDS as HAPPENINGS, happen } from './happenings.js';
-import { CARRIER, GUNSHIP, LABS, ROCKETS, TRADE } from './config.js';
+import { CARRIER, GUNSHIP, LABS, PEOPLE, ROCKETS, TRADE, WAR } from './config.js';
 import { codeOf } from './labdata.js';
 import { havensOf } from './haven.js';
 import { SPECIES, makeAnimal } from './animals.js';
@@ -27,8 +27,10 @@ import { VEHICLES, carDistance, makeCar, slotsOf } from './vehicles.js';
 import { spareClash } from './racks.js';
 import { RIFTS, nestsNear, startStorm } from './rift.js';
 import { KINDS, rollZombie } from './zombies.js';
-import { SIDES, muster, SQUADS } from './people.js';
-import { RANKS, dispatch, rankOf } from './war.js';
+import { FACTIONS, FOES, repOf } from './factions.js';
+import { SIDES, baseOf, muster, SQUADS } from './people.js';
+import { dispatch } from './war.js';
+import { RANKS, rankOf } from './union.js';
 import { goalText, ready } from './tasks.js';
 
 /*
@@ -175,11 +177,14 @@ export function cheat(w, p, a) {
     case 'trust': p.trust = (p.trust ?? 0) >= TRADE.trust ? 0 : TRADE.trust; p.grudge = {}; w.trade.clear(); w.say(p, p.trust ? 'Торговці вважають тебе своїм. Товар оновлено' : 'Для торговців ти знову чужий. Товар оновлено'); break;
     case 'goal': { const l = (p.tasks ?? []).filter((t) => t.at && !ready(p, t)), t = l[(p.goalNo = ((p.goalNo ?? -1) + 1) % (l.length || 1))]; if (!t) { w.say(p, 'Немає завдання з місцем на мапі'); break; } go(w, p, t.at.x + Math.min(60, t.at.r * 0.7), t.at.z); w.say(p, goalText(t)); break; }
     case 'done': for (const t of p.tasks ?? []) { t.got = t.n; if (t.kind === 'hunt') t.from = (p.deeds[t.key] ?? 0) - t.n; if (t.kind === 'bring' && t.item) give(w, p, t.item, t.n); if (t.kindOf) give(w, p, Object.keys(ITEMS).find((i) => ITEMS[i].kind === t.kindOf)); if (t.kind === 'fetch') { const it = w.make('parcel'); it.task = t.id; t.put = it.uid; pack(w, p, it); } } w.say(p, p.tasks?.length ? 'Лишилося віддати завдання' : 'Завдань немає'); break;
-    case 'rep': { const v = (p.rep?.order ?? 0) > 0 ? -60 : 60; p.rep = { loner: v, order: v, free: v }; for (const z of w.zombies) z.squad?.foes.clear(); w.say(p, v > 0 ? 'Для всіх угруповань ти свій' : 'Усі угруповання вважають тебе ворогом'); break; }
+    case 'rep': { const v = (p.rep?.order ?? 0) > 0 ? -60 : 60; p.rep = Object.fromEntries(Object.keys(SIDES).map((k) => [k, v])); for (const z of w.zombies) z.squad?.foes.clear(); w.say(p, v > 0 ? 'Для всіх угруповань ти свій' : 'Усі угруповання вважають тебе ворогом'); break; }
     case 'squad': if (SIDES[a.kind]) { const s = spot(w, p, 22, 1); if (s) muster(w, { key: `cheat${w.newId()}`, side: a.kind, kind: 'camp', x: s[0], z: s[1], n: clamp(a.n ?? 3, 1, 8) }, 0); } break;
     case 'war': { // загін ворогів найближчого табору виходить на нього просто зараз
       if (!w.war) break; const s = SQUADS.filter((q) => !q.boss && w.camps[q.key]).sort((x, y) => Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z))[0], side = SIDES[w.camps[s.key]].foes.find((k) => k !== 'loner') ?? 'bandit'; const g = dispatch(w, side, s.key, { x: s.x + 150, z: s.z + 60 }); go(w, p, s.x + 95, s.z - 70); w.say(p, `${s.name}: ${SIDES[side].name}, ${g.n} людей, ідуть на штурм`); break; }
-    case 'union': if (p.union) { p.union.done += 4; w.say(p, `Звання: ${RANKS[p.union.side][rankOf(p)]}`); } else { p.union = { side: 'order', since: w.time, paid: Math.floor(w.time / 24) - 1, done: 0 }; p.rep = { ...p.rep, order: 60, free: -60 }; w.say(p, 'Тепер ти у «Сторожі»'); } break;
+    case 'union': { // без kind: вище звання; з kind: одразу у фракцію, а як уже там, на базу
+      const side = SIDES[a.kind] && !FACTIONS[a.kind].closed ? a.kind : null; if (!side || p.union?.side === side) { if (!p.union) { w.say(p, 'Спершу обери фракцію'); break; } p.union.done = WAR.ranks[Math.min(WAR.ranks.length - 1, rankOf(p) + 1)]; w.say(p, `Звання: ${RANKS[p.union.side][rankOf(p)]}`); break; }
+      p.union = { side, since: w.time, paid: Math.floor(w.time / 24) - 1, done: 0 }; p.intro = { ...p.intro, [side]: 1 }; p.rep = { ...p.rep, [side]: 60, ...Object.fromEntries(FOES[side].map((k) => [k, -60])) }; w.say(p, `${FACTIONS[side].name}: тепер ти ${RANKS[side][0].toLowerCase()}`); break; }
+    case 'seat': { const s = SIDES[a.kind] && baseOf(w, a.kind); if (!s) break; if (repOf(p, a.kind) <= PEOPLE.enemy) p.rep = { ...p.rep, [a.kind]: 20 }; go(w, p, s.x + 7, s.z + 5); if (!w.zombies.some((z) => z.squad?.key === s.key)) muster(w, { kind: 'camp', ...s }, 0); w.say(p, `${s.name}: ${FACTIONS[a.kind].name}`); break; }
     case 'down': p.cheat.god = false; w.hurt(p, p.hp + 5, 'zombie'); break; case 'bone': breakLimb(w, p, p.broken ? 'arm' : 'leg'); break;
     case 'booze': tipple(w, p, 35); break;
     case 'scorch': fallIll(w, p, 'sky', (p.ills.sky ?? 0) + 35); break;

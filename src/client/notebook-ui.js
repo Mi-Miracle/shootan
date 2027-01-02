@@ -1,3 +1,5 @@
+import { FACTIONS, FOES, repOf } from '../sim/factions.js';
+import { RANKS, rankOf } from '../sim/union.js';
 import { LAB_SITES, codeOf } from '../sim/labdata.js';
 import { PERKS, SKILLS, mastery, TOP, level, needFor } from '../sim/skills.js';
 import { SKILL } from '../sim/config.js';
@@ -6,7 +8,7 @@ import { nearItems, toolName } from '../sim/combine.js';
 import { ITEMS } from '../sim/items.js';
 import { BENCHES, craftTime } from '../sim/benches.js';
 import { DEEDS, GOALS } from '../sim/journal.js';
-import { SIDES, repName } from '../sim/people.js';
+import { repName } from '../sim/people.js';
 import { giverAt, goalText, progress, ready } from '../sim/tasks.js';
 import { STASHES } from '../sim/stash.js';
 import { kgText } from '../sim/fishing.js';
@@ -90,7 +92,10 @@ export class NotebookUI {
     const way = (q) => wayTo(me, q);
     return me.tasks?.length ? `<ol>${me.tasks.map((t) => { const g = giverAt(world, t), ok = ready(me, t); return `<li><b>${t.title}</b><p>${goalText(t)}${t.n > 1 ? `. Зроблено ${progress(me, t)} з ${t.n}` : ''}.${t.at && !ok ? ` ${way(t.at)}.` : ''}</p><p>${ok ? 'Готово. ' : ''}${t.who} дасть ${t.pay} купонів${g ? `: ${way(g)}` : ''}.${t.due ? ` Лишилося ${Math.max(0, Math.ceil(t.due - world.time))} год.` : ''}</p></li>`; }).join('')}</ol>` : '<p>Завдань немає. У селищі новачків робота є майже в кожного: Павук у підвалі, Дід Гнат у хаті наприкінці вулиці. Угруповання теж шукають помічників.</p>';
   }
-  sides(me) { return `<h2>Угруповання</h2><p>Хто як до тебе ставиться. Допомагаєш одним, гніваєш інших.</p><ul class="tally">${Object.entries(SIDES).map(([k, S]) => `<li><span>${S.name}<small>${{ bandit: 'грабують на дорогах, з ними не домовишся', loner: 'ходять самі, міняються речами біля вогню', order: 'військові, хочуть закрити Зону. База: Військові комори', free: 'вільні люди. База: завод «Паросток»' }[k]}</small></span><b>${k === 'bandit' ? 'ворог' : repName(me.rep?.[k] ?? 0)}</b></li>`).join('')}</ul>`; }
+  sides(me) {
+    const U = me.union, list = (l) => l.map((k) => FACTIONS[k].name).join(', ');
+    return `<h2>Угруповання</h2><p>${U ? `Ти в рядах: ${FACTIONS[U.side].name}. Звання: ${RANKS[U.side][rankOf(me)]}.` : 'Ти сам по собі. Щоб вступити, поговори з ватажком на базі: він дасть вступне завдання. Бути можна лише в одній фракції.'} Робота для одних сердить їхніх ворогів.</p><ul class="tally">${Object.entries(FACTIONS).map(([k, F]) => `<li><span><i class="fban" style="background:${F.color}"></i>${F.name}<small>${F.text} База: ${F.where}.${FOES[k].length ? ` Вороги: ${list(FOES[k])}.` : ' Ворогів не мають.'}</small></span><b>${U?.side === k ? 'свої' : repName(repOf(me, k))}<small>${Math.round(repOf(me, k))}</small></b></li>`).join('')}</ul>`;
+  }
   /** Журнал: прожите, справи, схованки, рекорди риб. */
   deeds(world, me, sub) {
     const D = me.deeds ?? {}, num = (k) => { const [, , per] = DEEDS[k], v = D[k] ?? 0; return per ? (v / per).toFixed(1).replace('.', ',') : k === 'sleep' ? v.toFixed(1).replace('.', ',') : v; }, days = Math.floor((world.time - me.bornAt) / 24), hours = Math.floor((world.time - me.bornAt) % 24), line = (a, b) => `<li><span>${a}</span><b>${b}</b></li>`, fish = Object.entries(me.catches ?? {}).sort((a, b) => b[1].kg - a[1].kg);

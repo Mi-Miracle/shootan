@@ -5,6 +5,9 @@ import { TICK } from '../src/sim/config.js';
 import { Host } from '../src/net/host.js';
 import { Replica } from '../src/net/replica.js';
 import { allItems } from '../src/sim/inventory.js';
+import { SQUADS, folkBy, muster } from '../src/sim/people.js';
+import { offers } from '../src/sim/tasks.js';
+import { vendorNear } from '../src/sim/trade.js';
 
 const mapS = new ZoneMap(), I0 = { mx: 0, mz: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false, fire: false, ads: false };
 /** Сервер і гравці в одному процесі, рядки між ними запізнюються на lag кроків. */
@@ -75,4 +78,11 @@ test('Онлайн: у кузові їде разом з авто і в себе
   N.run(6, (k, g) => { fast = Math.max(fast, Math.hypot(v.vx, v.vz)); return { ...I0, yaw: g.r.me.yaw, mz: k ? 0 : 1, mx: k ? 0 : 0.25 }; });
   assert.ok(fast > 6, `${fast}`); assert.deepEqual(far.map((q) => q < 0.12), [true, true, true], far.join()); assert.equal(B.on?.uid, v.uid);
   let jerk = 0, last = null; N.run(1.2, (k, g) => { if (g === b) { const V = b.r.live.v.get(String(v.uid)), l = toLocal(V, ...((q) => [q.x, q.z])(b.r.position())); if (last) jerk = Math.max(jerk, Math.hypot(l[0] - last[0], l[1] - last[1])); last = l; } return { ...I0, yaw: v.yaw, mz: k === 2 ? 0 : 0.5 }; }); assert.ok(jerk < 0.12, `хода кузовом рівна ${jerk}`);
+});
+test('Онлайн: ватажок говорить і бере у фракцію, скриню й фракційний чат бачать лише свої', () => {
+  const N = net(), a = N.join('Оля', { lag: 2 }), b = N.join('Тарас', { lag: 2 }); N.run(0.4); const W = N.host.world, [A, B] = [a, b].map((g) => W.players.get(g.r.id)), s = SQUADS.find((q) => q.key === 'atp'); W.war.groups = [];
+  for (const p of [A, B]) { p.cheat = { god: true, ghost: true }; Object.assign(p, { x: s.x, z: s.z + 1, y: W.map.terrain.height(s.x, s.z + 1), intro: { loner: 1 } }); } W.life.visit(s.x, s.z); W.zombies = []; W.life.fallen.delete('atp'); muster(W, { ...s, kind: 'camp' }, 0); const f = folkBy(W, 'renata'); for (const p of [A, B]) Object.assign(p, { x: f.x + 1, z: f.z, y: f.y }); N.run(0.6);
+  const c = vendorNear(a.r.world, a.r.me, 'renata'); assert.ok(c, 'гравець онлайн бачить ватажка'); assert.equal(c.kind, 'boss'); assert.equal(c.side, 'loner'); assert.ok(offers(a.r.world, a.r.me, c).length); a.r.act({ type: 'union', do: 'join', with: 'renata' }); N.run(0.4); assert.equal(a.r.me.union?.side, 'loner'); assert.equal(B.union, null);
+  A.union.done = 6; a.r.act({ type: 'union', do: 'vault', with: 'renata' }); N.run(0.6); assert.ok(a.r.world.boxes.get('vault:loner'), 'свій бачить скриню'); assert.ok(!b.r.world.boxes.has('vault:loner'), 'чужому вміст не йде');
+  a.ev = []; b.ev = []; a.r.chat('/ф зустріч біля Розлому'); b.r.chat('/ф агов'); N.run(0.4); assert.ok(a.ev.some((e) => e.type === 'chat' && e.text === 'зустріч біля Розлому')); assert.ok(!b.ev.some((e) => e.text === 'зустріч біля Розлому')); assert.ok(!a.ev.some((e) => e.text === 'агов')); assert.ok(b.ev.some((e) => e.type === 'chat' && !e.name), 'пояснення, чому не пішло');
 });
